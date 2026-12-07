@@ -54,6 +54,13 @@ B'nin onayıyla (2026-12-07) bu adımları A da yapabilir; `ext_panel` B'nin mig
 - [ ] 6. Exe kurulumu: `BASLA.md` "Masaüstü uygulaması" (GitHub belirteci: Contents, Pull requests, Actions: Read-only; servis anahtarı ortaktan güvenli kanaldan). **Devir (2026-12-07):** A exe'yi indirip kurulum ekranına kadar getirdi (v0.1.2); anahtarların girilmesi ve 6–7. adımlar B'de (pucrix). A'nın anahtarları henüz girilmedi.
 - [ ] 7. Elle deneme: açılışta "açılıyor…" penceresi → Gelişim açılır, üst çubukta `TEST` ve sürüm; Gelişim'de PR'lar, CI, istekler, kararlar, sayılar; eksik migration kutusu yalnızca beklenenleri gösterir. Firmalar'da Prusa ve Örnek Makine "yayında". Gelen kutusu açılır. Menü → "Anahtarları değiştir" çalışır. İnternet kapalıyken açılış uyarıyla açılır. Yanlış belirteçle kurulum ekranı sorunlu anahtarı adıyla söyler. Sonuç ve takılan şey bu bölüme yazılır.
 
+## Devir: firma kur sihirbazı (2026-12-08, B → A; PR #39 birleşti, v0.1.4)
+B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
+- [ ] 1. Test DB'ye `supabase/migrations/20261210090000_core_kilavuz_fonksiyonlari.sql`'i ad `core_kilavuz_fonksiyonlari` ile uygula (Supabase MCP `apply_migration` ya da SQL Editor'a dosyayı olduğu gibi). Uygulanmadan sihirbazın 4. adımı ve sonrası "migration uygulanmamış" der. `ext_kurulum` uygulandı (kovalar `kaynak`/`yayin` ve `kurulum_taslagi` doğrulandı).
+- [ ] 2. GitHub belirtecine **Actions: Read-only** izni ekle (Checks yerine; panelin CI sütunu için). `BASLA.md` güncel.
+- [ ] 3. Exe'yi v0.1.4'e güncelle (açılışta kendisi). Firmalar → **Yeni firma** ile bir test firmasını 8 adımın sonuna götür: 10 MB üstü PDF yükleme; 4. adımda `/kilavuz-isle` çıktısı `paket.<dil>.json` (örnek: `musteriler/ornek-makine/pk-200/islenmis/paket.tr.json`, firma/ürün adresi, dil ve revizyon sihirbazdakiyle aynı olmalı); iki pencerede aynı firmayı düzenleyince "sayfayı yenileyin" uyarısı; onay metninde "TEST — üretici onayı değildir"; QR PNG indir + A4 yazdır; yayından sonra `/c/<firma>` ve `/p/<ürün>` açılır. Sonucu buraya yaz.
+- Bilinen açıklar (kararlı, sonra): QR göreli adres taşır (`SITE_URL` masaüstüne bağlı değil, alan adı kararı bekliyor); kılavuz PDF'i onaydan önce açık kovada (tahmin edilemez adres); yüklemede dosya içeriği (magic bytes) denetlenmiyor.
+
 ## İstekler (karşı kulvardan)
 | Tarih | Kimden → Kime | İstek | Durum |
 | --- | --- | --- | --- |
