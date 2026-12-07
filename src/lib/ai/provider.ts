@@ -37,8 +37,43 @@ export function createClaudeProvider(apiKey: string, model = "claude-haiku-5-5")
   };
 }
 
-/** Ortam değişkenlerinden sağlayıcı seç; yoksa null (cevap doğrudan kılavuz alıntısı olur). */
+/** Gemini generateContent REST (ham fetch). Canlı anahtarla henüz denenmedi; model adını GEMINI_MODEL ile geçersiz kıl. */
+export function createGeminiProvider(apiKey: string, model = "gemini-3.8-flash"): LlmProvider {
+  return {
+    name: `gemini:${model}`,
+    async complete({ system, user }) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: "user", parts: [{ text: user }] }],
+            generationConfig: { temperature: 0, maxOutputTokens: 700, responseMimeType: "application/json" },
+          }),
+          signal: AbortSignal.timeout(20_000),
+        },
+      );
+      if (!res.ok) throw new Error(`Gemini API ${res.status}`);
+      const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("");
+      if (!text) throw new Error("Gemini API boş cevap");
+      return text;
+    },
+  };
+}
+
+/**
+ * Ortam değişkenlerinden sağlayıcı seç; yoksa null (cevap doğrudan kılavuz alıntısı olur).
+ * LLM_PROVIDER=claude|gemini açıkça seçer; verilmezse ANTHROPIC_API_KEY, sonra GEMINI_API_KEY.
+ */
 export function pickProvider(env: Record<string, string | undefined> = process.env): LlmProvider | null {
-  if (env.ANTHROPIC_API_KEY) return createClaudeProvider(env.ANTHROPIC_API_KEY, env.ANTHROPIC_MODEL || undefined);
-  return null;
+  const claude = () =>
+    env.ANTHROPIC_API_KEY ? createClaudeProvider(env.ANTHROPIC_API_KEY, env.ANTHROPIC_MODEL || undefined) : null;
+  const gemini = () =>
+    env.GEMINI_API_KEY ? createGeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL || undefined) : null;
+  if (env.LLM_PROVIDER === "gemini") return gemini();
+  if (env.LLM_PROVIDER === "claude") return claude();
+  return claude() ?? gemini();
 }
