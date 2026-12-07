@@ -1,0 +1,175 @@
+"use client";
+// Sahip: B. <model-viewer> ile 3D görünüm + parça seçici. AR yalnızca yerleştirme içindir.
+// Parça seçimi iki yoldan: modelde parçaya dokunmak (malzeme adı = parts.tag) ya da alttaki parça listesi.
+import { useEffect, useRef, useState, type HTMLAttributes, type Ref } from "react";
+import type { PartTag, ProductSlug } from "../../lib/contracts";
+import type { Locale } from "../../lib/types";
+import { track } from "../olcum";
+import type { Model3D } from "./katalog";
+
+type MvMaterial = { name: string; setEmissiveFactor(rgb: [number, number, number]): void };
+type MvElement = HTMLElement & {
+  materialFromPoint(x: number, y: number): MvMaterial | null;
+  model?: { materials: MvMaterial[] };
+};
+
+declare module "react" {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace JSX {
+    interface IntrinsicElements {
+      "model-viewer": HTMLAttributes<HTMLElement> & {
+        src: string;
+        alt: string;
+        ar?: boolean;
+        "ar-modes"?: string;
+        "camera-controls"?: boolean;
+        "touch-action"?: string;
+        "shadow-intensity"?: string;
+        "camera-orbit"?: string;
+        ref?: Ref<HTMLElement>;
+      };
+    }
+  }
+}
+
+const METIN: Record<Locale, { baslik: string; ipucu: string; secili: string; parcalar: string; alt: string }> = {
+  tr: {
+    baslik: "3D görünüm",
+    ipucu: "Döndürmek için sürükleyin, parçayı seçmek için dokunun.",
+    secili: "Seçilen parça",
+    parcalar: "Parçalar",
+    alt: "Ürünün 3D modeli",
+  },
+  en: {
+    baslik: "3D view",
+    ipucu: "Drag to rotate, tap a part to select it.",
+    secili: "Selected part",
+    parcalar: "Parts",
+    alt: "3D model of the product",
+  },
+  de: {
+    baslik: "3D-Ansicht",
+    ipucu: "Zum Drehen ziehen, zum Auswählen auf ein Teil tippen.",
+    secili: "Ausgewähltes Teil",
+    parcalar: "Teile",
+    alt: "3D-Modell des Produkts",
+  },
+};
+
+const VURGU: [number, number, number] = [0.35, 0.3, 0];
+const SIFIR: [number, number, number] = [0, 0, 0];
+
+export function ModelViewer3D({
+  model,
+  productSlug,
+  locale,
+  onPartSelect,
+}: {
+  model: Model3D;
+  productSlug: ProductSlug;
+  locale: Locale;
+  onPartSelect?: (tag: PartTag) => void;
+}) {
+  const t = METIN[locale];
+  const ref = useRef<MvElement | null>(null);
+  const [hazir, setHazir] = useState(false);
+  const [secili, setSecili] = useState<PartTag | null>(null);
+  const etiketler = new Map(model.parts.map((p) => [p.tag, p.label]));
+
+  // Web bileşeni yalnızca tarayıcıda yüklenir (sunucuda window yok).
+  useEffect(() => {
+    let iptal = false;
+    import("@google/model-viewer").then(() => !iptal && setHazir(true)).catch(() => {});
+    return () => {
+      iptal = true;
+    };
+  }, []);
+
+  // Ölçüm: model yüklenince view_3d, AR oturumu başlayınca view_ar (oturum başına bir kez).
+  useEffect(() => {
+    const el = ref.current;
+    if (!hazir || !el) return;
+    let arGitti = false;
+    const yuklendi = () => track({ event: "view_3d", productSlug, locale });
+    const ar = (e: Event) => {
+      if (!arGitti && (e as CustomEvent<{ status: string }>).detail?.status === "session-started") {
+        arGitti = true;
+        track({ event: "view_ar", productSlug, locale });
+      }
+    };
+    el.addEventListener("load", yuklendi, { once: true });
+    el.addEventListener("ar-status", ar);
+    return () => {
+      el.removeEventListener("load", yuklendi);
+      el.removeEventListener("ar-status", ar);
+    };
+  }, [hazir, productSlug, locale]);
+
+  // Seçili parçanın malzemesini vurgula.
+  useEffect(() => {
+    const mats = ref.current?.model?.materials ?? [];
+    for (const m of mats) m.setEmissiveFactor(m.name === secili ? VURGU : SIFIR);
+  }, [secili]);
+
+  function sec(tag: PartTag) {
+    if (!etiketler.has(tag)) return;
+    setSecili(tag);
+    onPartSelect?.(tag);
+  }
+
+  return (
+    <section aria-labelledby="viewer3d" className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+      <h2 id="viewer3d" className="text-lg font-semibold">
+        {t.baslik}
+      </h2>
+      <p className="mt-1 text-sm text-neutral-500">{t.ipucu}</p>
+
+      <div className="mt-3 aspect-square w-full overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900">
+        {hazir && (
+          <model-viewer
+            ref={(el) => {
+              ref.current = el as MvElement | null;
+            }}
+            src={model.glbUrl}
+            alt={t.alt}
+            camera-controls
+            touch-action="pan-y"
+            shadow-intensity="0.6"
+            camera-orbit="35deg 70deg auto"
+            ar
+            ar-modes="webxr scene-viewer quick-look"
+            style={{ width: "100%", height: "100%" }}
+            onClick={(e) => {
+              const m = ref.current?.materialFromPoint(e.clientX, e.clientY);
+              if (m) sec(m.name);
+            }}
+          />
+        )}
+      </div>
+
+      <p className="mt-3 min-h-6 text-sm" aria-live="polite" data-testid="secili-parca">
+        {secili && (
+          <>
+            {t.secili}: <strong>{etiketler.get(secili)}</strong>
+          </>
+        )}
+      </p>
+
+      <h3 className="mt-2 text-sm font-medium">{t.parcalar}</h3>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {model.parts.map((p) => (
+          <li key={p.tag}>
+            <button
+              type="button"
+              aria-pressed={secili === p.tag}
+              onClick={() => sec(p.tag)}
+              className="min-h-11 rounded-full border border-neutral-300 px-4 text-sm aria-pressed:border-amber-500 aria-pressed:bg-amber-50 dark:border-neutral-700 dark:aria-pressed:bg-amber-950"
+            >
+              {p.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

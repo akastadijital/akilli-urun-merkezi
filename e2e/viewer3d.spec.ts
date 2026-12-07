@@ -1,0 +1,39 @@
+import { expect, test } from "@playwright/test";
+
+// Sahip: B. 3D parça seçici, telefon (375px). Örnek model: public/3d/ornek-pk-200.glb (scripts/3d/ornek-model.mjs)
+
+test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
+  test("model yüklenir, view_3d olayı gider, parça listeden seçilir, yatay kaydırma yok", async ({ browser }) => {
+    const ctx = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      locale: "tr-TR",
+      extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" },
+    });
+    const page = await ctx.newPage();
+    const view3d = page.waitForRequest(
+      (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"view_3d"'),
+      { timeout: 20_000 },
+    );
+    await page.goto("/demo/ornek-makine/pk-200");
+    await expect(page.getByRole("heading", { name: "3D görünüm" })).toBeVisible();
+    await expect(page.locator("model-viewer")).toBeAttached();
+
+    const body = JSON.parse((await view3d).postData() ?? "{}");
+    expect(Object.keys(body).sort()).toEqual(["event", "locale", "productSlug", "sessionId"]);
+    expect(body).toMatchObject({ event: "view_3d", productSlug: "pk-200" });
+
+    const sensor = page.getByRole("button", { name: "Basınç sensörü" });
+    await sensor.click();
+    await expect(sensor).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
+  test("başka firmanın yolu 404 verir", async ({ page }) => {
+    await page.goto("/demo/baska-firma/pk-200");
+    await expect(page.getByText(/404|could not be found|not found/i).first()).toBeVisible();
+  });
+});

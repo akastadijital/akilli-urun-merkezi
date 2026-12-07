@@ -1,8 +1,3 @@
-// Sahip: B. STUB: 3D modeli yokken sayfa kırılmasın diye null döner.
-// B gerçek bileşeni yazınca bu dosyayı değiştirir, imza (Viewer3DProps) aynı kalır.
-import type { Viewer3DProps } from "../../lib/contracts";
-
-export function Viewer3D(props: Viewer3DProps): null {
-  void props;
-  return null;
-}
+// Sahip: B. Ürün sayfasının kullandığı 3D yüzeyi (sözleşme: docs/sozlesmeler.md bölüm 1).
+// Viewer3D bir istemci bileşenidir; onPartSelect'i bir istemci bileşeni verir. Model yoksa null çizer.
+export { Viewer3D } from "./Viewer3D";

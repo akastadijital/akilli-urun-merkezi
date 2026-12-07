@@ -27,8 +27,8 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Ortak B: şu an
 | Konu | Durum | Not |
 | --- | --- | --- |
-| 0. Ortak kurulum (BASLA.md) | tamam, 2026-12-07 | Windows, Node 24; `npm run check` ve `test:e2e` yeşil. Supabase publishable anahtar ve pluginler bekliyor |
-| 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | sırada | `src/modules/viewer3d/`; 3D dosya <5 MB; örnek model |
+| 0. Ortak kurulum (BASLA.md) | tamam, 2026-12-07 | Windows, Node 24; `npm run check` ve `test:e2e` yeşil; Supabase publishable anahtar, pluginler ve Supabase MCP girişi tamam |
+| 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | PR'da (b/viewer3d-parca-secici) | Dokunarak ve listeden seçim, vurgu, `view_3d`/`view_ar` ölçümü; örnek GLB 7 KB (`scripts/3d/ornek-model.mjs`); demo: `/demo/ornek-makine/pk-200` |
 | 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | sırada | `src/modules/olcum/`, `src/app/admin/` |
 | 3. Tanıtım sitesi + alan adı / marka adı kararı | sırada | `src/app/(site)/` |
 | 4. `/demo-hazirla` hattı: ilk hedef firma listesi | sırada | `satis/takip.csv` |
@@ -36,7 +36,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## İstekler (karşı kulvardan)
 | Tarih | Kimden → Kime | İstek | Durum |
 | --- | --- | --- | --- |
-| | | | |
+| 2026-12-07 | B → A | `/p/[slug]`'da `Viewer3D`'i, sohbet paneliyle birlikte saran istemci bileşenine al ve `onPartSelect` ver (sözleşme bölüm 1). Sayfa şu an yalnızca `product.model3dUrl` doluysa çiziyor; Viewer3D modeli kendisi `assets_3d`'den getiriyor, bu koşul `assets_3d` kaydına bağlanabilir | açık |
 
 ## Engeller / bekleyen
 - Gerçek kılavuz (tanıdık üretici) henüz yok
