@@ -25,8 +25,9 @@ Next.js (App Router) + TypeScript + Tailwind · `<model-viewer>` · Supabase AB 
 - Oturum başında kullanıcı "Ben A'yım" veya "Ben B'yim" der; söylemediyse sor.
 - **A: çekirdek** = QR ürün sayfası, kılavuz hattı, AI asistan, çekirdek şema.
 - **B: deneyim ve büyüme** = 3D/AR, ölçüm, demo motoru, tanıtım sitesi, `/admin`.
-- Klasör sahipliği `docs/kulvarlar.md` ve `.github/CODEOWNERS`'ta. Kullanıcının kulvarı dışındaki klasörü değiştirmeden önce dur, sor; gerekiyorsa issue/PR notu hazırla.
-- Kulvarlar arası arayüzler `docs/sozlesmeler.md`'de. Bunları sessizce değiştirme.
+- **2026-12-08'den beri kulvar sınırı yok:** iki ortak da her klasörde çalışır, karşı tarafın onayı gerekmez (`docs/kararlar.md`). Kulvar yalnızca "kim neyi daha iyi biliyor" rehberi (`docs/kulvarlar.md`).
+- Çakışmayı önleme: işe başlarken `docs/durum.md` "Şu an kim neyin üzerinde" tablosuna satır yaz; dalı erken taslak PR olarak aç; her adımda push et; bitince satırı kaldır. Başlamadan o tabloya ve açık PR'lara bak, aynı dosyalarda çalışan varsa kullanıcıya söyle.
+- Arayüzler `docs/sozlesmeler.md`'de; değiştirirsen aynı PR'da belgele ve `sozlesme` etiketi koy (bilgi için).
 - Branch: `a/<konu>` veya `b/<konu>`. Migration: `<zaman>_core_*` (A), `<zaman>_ext_*` (B).
 
 ## Çalışma

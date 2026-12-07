@@ -16,6 +16,11 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 - [x] CODEOWNERS etkin, `sozlesme` etiketi var. Branch protection özel depoda bedava planda yok (GitHub Pro/Team ya da public gerekir): açık karar
 - [x] Geçici çalışma adı: **Akıllı Ürün Merkezi** (2026-12-07). Kalıcı marka adı ve alan adı açık; site iletişimi (e-posta/WhatsApp) boş, karar gelince `src/app/(site)/site.ts`
 
+## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
+| Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
+| --- | --- | --- | --- | --- |
+| B (pucrix) | Firma kur sihirbazı (panel aşama 4): kılavuz fonksiyonları, kurulum taslağı, 8 adım | `b/firma-sihirbazi` (taslak PR) | `supabase/migrations/` (yeni core + ext), `src/modules/kurulum/`, `src/modules/panel/`, `src/app/admin/`, `tests/db/migrations.test.ts`, `e2e/panel.spec.ts`, `docs/sozlesmeler.md` | 2026-12-08 |
+
 ## Ortak A: şu an
 | Konu | Durum | Not |
 | --- | --- | --- |
