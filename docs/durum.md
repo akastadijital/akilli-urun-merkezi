@@ -30,6 +30,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 | 0. Ortak kurulum (BASLA.md) | tamam, 2026-12-07 | Windows, Node 24; `npm run check` ve `test:e2e` yeşil; Supabase publishable anahtar, pluginler ve Supabase MCP girişi tamam |
 | 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | PR'da (b/viewer3d-parca-secici) | Dokunarak ve listeden seçim, vurgu, `view_3d`/`view_ar` ölçümü; örnek GLB 7 KB (`scripts/3d/ornek-model.mjs`); demo: `/demo/ornek-makine/pk-200` |
 | 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | sırada | `src/modules/olcum/`, `src/app/admin/` |
+| 5. 3D araç zinciri (aşama 1) | **PR'da** (b/3d-arac-zinciri, bağımlılık #24) | `npm run 3d -- denetle/hazirla`: malzeme adı = parça etiketi denetimi, parts.tag karşılaştırma, quantize + isteğe bağlı sadeleştirme, 5 MB sınırı. Rehber `scripts/3d/README.md`. Gerçek müşteri modeliyle henüz denenmedi |
 | 3. Tanıtım sitesi + alan adı / marka adı kararı | sırada | `src/app/(site)/` |
 | 4. `/demo-hazirla` hattı: ilk hedef firma listesi | sırada | `satis/takip.csv` |
 
