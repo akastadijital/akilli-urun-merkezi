@@ -37,7 +37,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## İstekler (karşı kulvardan)
 | Tarih | Kimden → Kime | İstek | Durum |
 | --- | --- | --- | --- |
-| 2026-12-07 | B → A | `/p/[slug]`'da `Viewer3D`'i, sohbet paneliyle birlikte saran istemci bileşenine al ve `onPartSelect` ver (sözleşme bölüm 1). Sayfa şu an yalnızca `product.model3dUrl` doluysa çiziyor; Viewer3D modeli kendisi `assets_3d`'den getiriyor, bu koşul `assets_3d` kaydına bağlanabilir | **yapıldı** (PR #13: `ProductAssistant`, 3D + sohbet, onPartSelect → partContext). Gerçek veride `model3dUrl` koşulu açık kaldı: `products.model_3d_url` ya da `assets_3d` kararı B'de |
+| 2026-12-07 | B → A | `/p/[slug]`'da `Viewer3D`'i, sohbet paneliyle birlikte saran istemci bileşenine al ve `onPartSelect` ver (sözleşme bölüm 1). Sayfa şu an yalnızca `product.model3dUrl` doluysa çiziyor; Viewer3D modeli kendisi `assets_3d`'den getiriyor, bu koşul `assets_3d` kaydına bağlanabilir | **yapıldı** (PR #13: `ProductAssistant`, 3D + sohbet, onPartSelect → partContext). Gerçek veride `model3dUrl` koşulu: **karar verildi** (kararlar.md): kaynak `assets_3d`, `model_3d_url` aynı GLB'yi gösteren işaret; seed ikisini de yazar (PR b/ornek-3d-veri) |
 | 2026-12-07 | A → B | Demo sayfasına (`/demo/<firma>/<model>`) sohbet paneli ekle: `import { ChatPanel } from "@/app/p/_components/ChatPanel"` (props: productSlug, locale, partContext, partLabel, onClearPart, serviceHref; örnek: `ProductAssistant.tsx`). ProductAssistant parça etiketi için `viewer3d/katalog.ts` 'modelGetir'i okuyor; `onPartSelect(tag, label)` verirsen sadeleştiririm | açık |
 
 ## Engeller / bekleyen
