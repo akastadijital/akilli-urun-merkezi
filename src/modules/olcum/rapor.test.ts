@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { ayDonemi, oncekiDonem, ornekRaporHam, pilotDonemi, raporKur, type RaporHam } from "./rapor";
+
+describe("dönem", () => {
+  it("ay: sınırlar, yıl geçişi, etiket; geçersiz ay null", () => {
+    expect(ayDonemi("2026-12")).toEqual({ tur: "ay", bas: "2026-12-01", bit: "2027-01-01", etiket: "Aralık 2026" });
+    expect(ayDonemi("2026-02")?.bit).toBe("2026-03-01");
+    expect(ayDonemi("2026-13")).toBeNull();
+    expect(ayDonemi("26-01")).toBeNull();
+  });
+
+  it("pilot: son gün dahil, en fazla 366 gün, ters/geçersiz tarih null", () => {
+    expect(pilotDonemi("2026-01-10", "2026-04-09")).toEqual({
+      tur: "pilot",
+      bas: "2026-01-10",
+      bit: "2026-04-10",
+      etiket: "10 Ocak 2026 – 9 Nisan 2026",
+    });
+    expect(pilotDonemi("2026-04-09", "2026-01-10")).toBeNull();
+    expect(pilotDonemi("2026-02-30", "2026-03-10")).toBeNull();
+    expect(pilotDonemi("2026-01-01", "2027-06-01")).toBeNull();
+  });
+
+  it("önceki dönem: önceki takvim ayı; pilotta aynı uzunlukta hemen önceki aralık", () => {
+    expect(oncekiDonem(ayDonemi("2027-01")!)).toMatchObject({ bas: "2026-12-01", bit: "2027-01-01" });
+    expect(oncekiDonem(ayDonemi("2026-03")!)).toMatchObject({ bas: "2026-02-01", bit: "2026-03-01" });
+    expect(oncekiDonem(pilotDonemi("2026-04-01", "2026-04-10")!)).toMatchObject({ bas: "2026-03-22", bit: "2026-04-01" });
+  });
+});
+
+describe("raporKur", () => {
+  const ham = ornekRaporHam("ornek-makine")!;
+  const donem = ayDonemi("2026-12")!;
+
+  it("toplam, 3 gösterge ve önceki döneme göre değişim", () => {
+    const r = raporKur(ham, ornekRaporHam("ornek-makine", 0.5), donem);
+    expect(r.toplam.acilis).toBe(240);
+    expect(r.gostergeler.map((g) => g.ad)).toEqual(["QR açılışı", "Kılavuzdan cevaplanan soru", "Teklif isteği"]);
+    expect(r.gostergeler[0]).toMatchObject({ deger: 240, onceki: 120, degisim: 100 });
+    expect(r.oncekiDonem.etiket).toBe("Kasım 2026");
+  });
+
+  it("önceki dönem yoksa değişim null", () => {
+    expect(raporKur(ham, null, donem).gostergeler.every((g) => g.degisim === null)).toBe(true);
+  });
+
+  it("özet tam 3 satır, sayılar veriden; uydurma yok", () => {
+    const r = raporKur(ham, null, donem);
+    expect(r.ozet).toHaveLength(3);
+    expect(r.ozet[0]).toBe("Bu ay asistan 49 soruyu kılavuzdan, sayfa numarasıyla cevapladı (sorulan 58 sorunun 40 tanesi yabancı dilde).");
+    expect(r.ozet[1]).toBe("9 soru kılavuzda olmadığı için uydurulmadan servisinize aktarıldı.");
+    expect(r.ozet[2]).toBe("En sık konu: Bant sıkışması (E-12) (17 soru).");
+  });
+
+  it("boş dönem: soru yok, aktarım yok, konu yerine açılış", () => {
+    const bos: RaporHam = {
+      ...ham,
+      urunler: ham.urunler.map((u) => ({ ...u, acilis: 3, pdf: 1 })),
+      sohbet: { soru: 0, kaynakli: 0, aktarim: 0, riskli: 0, yabanci_dil: 0 },
+      konular: [],
+    };
+    const r = raporKur(bos, null, pilotDonemi("2026-01-01", "2026-03-31")!);
+    expect(r.ozet).toEqual([
+      "Pilot döneminde asistana soru sorulmadı; QR 3 kez açıldı.",
+      "Servise aktarılan soru olmadı.",
+      "QR 3 kez açıldı, 1 kez PDF indirildi.",
+    ]);
+  });
+
+  it("örnek veri yalnızca örnek firma için", () => {
+    expect(ornekRaporHam("baska-firma")).toBeNull();
+  });
+});

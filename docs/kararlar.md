@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-07 | Aylık/pilot rapor dosya olarak repoya yazılmaz; `/admin/rapor` sayfasından A4 tek sayfa PDF alınıp müşteriye gönderilir. Veri tek SQL fonksiyonundan (`rapor_ozet`), yalnızca yayındaki ürünler | Müşteri verisi depoda tutulmaz; `musteriler/` A'nın klasörü; tek kaynak ve test edilebilir sorgu | B (Claude) |
 | 2026-12-07 | 3D web sıkıştırması `KHR_mesh_quantization` (+ dedup/weld/reorder, isteğe bağlı sadeleştirme); `EXT_meshopt_compression` ve Draco kullanılmaz. Malzeme adı = parça etiketi olduğundan malzemeler asla birleştirilmez | model-viewer meshopt/Draco için harici çözücü betiği (CDN) yükletiyor: ek istek, KVKK ve çevrimdışı riski. Quantize three.js'te yerleşik; tarayıcıda parça seçimi orijinalle birebir doğrulandı | B (Claude) |
 | 2026-12-07 | Geçici çalışma adı **Akıllı Ürün Merkezi**; site ve belgelerde bu kullanılır. Kalıcı marka/alan adı sonra | Marka netleşmeden site ve demo ilerlesin; ad tek yerde (`site.ts` `MARKA`) değişir | B (kullanıcı) |
 | 2026-12-07 | 3D'nin tek doğru kaynağı `assets_3d` (en yeni kayıt; `Viewer3D`/`modelGetir` buradan okur). `products.model_3d_url` ürün sayfasının "3D var" işaretidir ve aynı GLB'yi gösterir; 3D yüklenince ikisi birlikte yazılır | Sayfa koşulu (`model3dUrl`, A) ile Viewer3D verisi (B) aynı GLB'ye bağlansın; ileride sayfa koşulu doğrudan `assets_3d`'ye taşınabilir (A ile) | B (Claude) |
