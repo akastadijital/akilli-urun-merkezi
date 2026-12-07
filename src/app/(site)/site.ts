@@ -1,0 +1,24 @@
+// Sahip: B. Tanıtım sitesinin tek ayar dosyası. Marka ve iletişim kararı verilince yalnızca burası değişir.
+
+/** Geçici çalışma adı. Marka kararı: docs/kararlar.md (açık). */
+export const MARKA = "Akıllı Ürün Merkezi";
+
+/**
+ * Satış iletişimi. Boşsa iletişim bölümü ve "pilot için yazın" düğmeleri görünmez (sahte adres gösterilmez).
+ * whatsapp: uluslararası biçimde numara (örn. "+90 5xx xxx xx xx"); email: satış adresi.
+ */
+export const ILETISIM: { email: string | null; whatsapp: string | null } = {
+  email: null,
+  whatsapp: null,
+};
+
+/** Sitenin kalıcı adresi (QR ve arama motoru için). Yoksa istek başlığındaki adres kullanılır. */
+export const SITE_URL = process.env.SITE_URL?.replace(/\/+$/, "") || null;
+
+export function iletisimBaglantisi(): string | null {
+  const mesaj = "Merhaba, makinemiz için Kurucu Pilot hakkında bilgi almak istiyoruz.";
+  const numara = ILETISIM.whatsapp?.replace(/\D/g, "");
+  if (numara) return `https://wa.me/${numara}?text=${encodeURIComponent(mesaj)}`;
+  if (ILETISIM.email) return `mailto:${ILETISIM.email}?subject=${encodeURIComponent("Kurucu Pilot")}&body=${encodeURIComponent(mesaj)}`;
+  return null;
+}

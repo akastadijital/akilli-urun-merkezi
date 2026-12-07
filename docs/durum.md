@@ -30,7 +30,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 | 0. Ortak kurulum (BASLA.md) | tamam, 2026-12-07 | Windows, Node 24; `npm run check` ve `test:e2e` yeşil; Supabase publishable anahtar, pluginler ve Supabase MCP girişi tamam |
 | 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | PR'da (b/viewer3d-parca-secici) | Dokunarak ve listeden seçim, vurgu, `view_3d`/`view_ar` ölçümü; örnek GLB 7 KB (`scripts/3d/ornek-model.mjs`); demo: `/demo/ornek-makine/pk-200` |
 | 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | sırada | `src/modules/olcum/`, `src/app/admin/` |
-| 3. Tanıtım sitesi + alan adı / marka adı kararı | sırada | `src/app/(site)/` |
+| 3. Tanıtım sitesi + alan adı / marka adı kararı | PR'da (b/tanitim-sitesi); **marka/alan adı ve satış iletişimi kararı bekliyor** | `/`: tip etiketi hero (gerçek QR → `/p/pk-200`), sorun, E-14 senaryosu, süreç, 2023/1230 şartları, paketler (fiyatsız), SSS; robots/sitemap. Marka ve iletişim tek dosyada: `src/app/(site)/site.ts`. Üretimde `SITE_URL` gerekir |
 | 4. `/demo-hazirla` hattı: ilk hedef firma listesi | sırada | `satis/takip.csv` |
 
 ## İstekler (karşı kulvardan)
