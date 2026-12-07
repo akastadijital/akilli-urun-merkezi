@@ -627,3 +627,116 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     });
   });
 });
+
+describe("firma kur sihirbazı (B): kurulum_taslagi ve Storage kovaları", () => {
+  const rolleri = `
+    create role anon nologin;
+    create role authenticated nologin;
+    create role service_role nologin bypassrls;
+  `;
+  const migrationlar = async (x: PGlite) => {
+    for (const f of migrationFiles) await x.exec(withoutVector(readFileSync(join(dir, "migrations", f), "utf8")));
+  };
+  const izinler = `
+    grant usage on schema public to anon, authenticated, service_role;
+    grant all on all tables in schema public to anon, authenticated, service_role;
+  `;
+  const rolde = async <T>(x: PGlite, rol: string, fn: () => Promise<T>): Promise<T> => {
+    await x.exec(`set role ${rol}`);
+    try {
+      return await fn();
+    } finally {
+      await x.exec("reset role");
+    }
+  };
+
+  it("tablo var, RLS açık, anon/authenticated okuyamaz-yazamaz, service_role yazar; firma_slug benzersiz", async () => {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    try {
+      await x.exec(rolleri);
+      await migrationlar(x);
+      await x.exec(izinler); // Supabase'in geniş varsayılan yetkisi geri gelse bile RLS (politikasız) korur
+      const rls = await x.query<{ relrowsecurity: boolean }>(
+        "select relrowsecurity from pg_class where oid = 'public.kurulum_taslagi'::regclass",
+      );
+      expect(rls.rows[0].relrowsecurity).toBe(true);
+      const ekle = (slug: string) =>
+        x.exec(`insert into kurulum_taslagi (firma_slug, adim, veri) values ('${slug}', 1, '{}'::jsonb)`);
+      await rolde(x, "service_role", async () => {
+        await ekle("firma-1");
+        await expect(ekle("firma-1")).rejects.toThrow(/duplicate key|unique/);
+        await expect(
+          x.exec("insert into kurulum_taslagi (firma_slug, adim, veri) values ('x', 9, '{}'::jsonb)"),
+        ).rejects.toThrow(/check/);
+      });
+      for (const rol of ["anon", "authenticated"]) {
+        await rolde(x, rol, async () => {
+          expect((await x.query("select * from kurulum_taslagi")).rows).toHaveLength(0);
+          await expect(ekle("firma-2")).rejects.toThrow(/row-level security/);
+        });
+      }
+    } finally {
+      await x.close();
+    }
+  });
+
+  it("migration'dan sonra anon/authenticated'ın tabloda yetkisi yok (izinler geri verilmeden)", async () => {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    try {
+      await x.exec(rolleri);
+      await migrationlar(x);
+      await x.exec("grant usage on schema public to anon, authenticated");
+      for (const rol of ["anon", "authenticated"])
+        await rolde(x, rol, async () => {
+          await expect(x.query("select * from kurulum_taslagi")).rejects.toThrow(/permission denied/);
+        });
+    } finally {
+      await x.close();
+    }
+  });
+
+  it("storage şeması yoksa hata vermez; varsa kaynak (özel) ve yayin (açık) kovaları açılır, tekrar çalışınca çoğalmaz", async () => {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    try {
+      await x.exec(`
+        create schema storage;
+        create table storage.buckets (id text primary key, name text, public boolean);
+        create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+      `);
+      await migrationlar(x);
+      await x.exec(
+        withoutVector(readFileSync(join(dir, "migrations", "20261210091000_ext_kurulum.sql"), "utf8")),
+      );
+      const r = await x.query<{ id: string; public: boolean }>("select id, public from storage.buckets order by id");
+      expect(r.rows).toEqual([
+        { id: "kaynak", public: false },
+        { id: "yayin", public: true },
+      ]);
+    } finally {
+      await x.close();
+    }
+  });
+
+  it("gerçek Supabase sütunları (file_size_limit, allowed_mime_types) varsa sınır ve tipler yazılır", async () => {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    try {
+      await x.exec(`
+        create schema storage;
+        create table storage.buckets (id text primary key, name text, public boolean,
+          file_size_limit bigint, allowed_mime_types text[]);
+      `);
+      await migrationlar(x);
+      const r = await x.query<{ id: string; file_size_limit: string; allowed_mime_types: string[] }>(
+        "select id, file_size_limit::text, allowed_mime_types from storage.buckets order by id",
+      );
+      expect(r.rows).toHaveLength(2);
+      for (const k of r.rows) {
+        expect(k.file_size_limit).toBe("52428800");
+        expect(k.allowed_mime_types).toContain("application/pdf");
+        expect(k.allowed_mime_types).toContain("image/svg+xml");
+      }
+    } finally {
+      await x.close();
+    }
+  });
+});
