@@ -24,6 +24,8 @@ async function CompanyContent({ params }: { params: Promise<{ firma: string }> }
   const company = await getCompany(firma);
   if (!company) notFound();
   const products = await getCompanyProducts(company.slug);
+  // Yayında ürünü olmayan firma (panelde kurulumu süren taslak) dışarıya görünmez.
+  if (products.length === 0) notFound();
 
   return (
     <div lang={locale} className="flex flex-col gap-4">
