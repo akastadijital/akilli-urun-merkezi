@@ -58,6 +58,10 @@ describe("dosyaDenetle", () => {
       "Yalnızca PNG, JPG, WebP ya da SVG yüklenebilir.",
     );
     expect(dosyaDenetle({ ad: "p.txt", tip: "text/plain", boyut: 10 }, "paket")).toBe("Yalnızca JSON paket yüklenebilir.");
+    // Windows bazen .json için boş tip bildirir: adı .json ise kabul.
+    expect(dosyaDenetle({ ad: "paket.tr.JSON", tip: "", boyut: 10 }, "paket")).toBeNull();
+    expect(dosyaDenetle({ ad: "paket.txt", tip: "", boyut: 10 }, "paket")).toBe("Yalnızca JSON paket yüklenebilir.");
+    expect(dosyaDenetle({ ad: "k.pdf", tip: "", boyut: 10 }, "pdf")).toBe("Yalnızca PDF yüklenebilir.");
     expect(dosyaDenetle({ ad: "p.json", tip: "application/json", boyut: 30 * MB }, "paket")).toBe(
       "Paket en çok 20 MB olabilir.",
     );

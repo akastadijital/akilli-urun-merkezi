@@ -4,6 +4,7 @@ import {
   aktarimSonrasi,
   formDamgasi,
   kilavuzDegisir,
+  urunSahipligi,
   kontrolMaddeleri,
   kontrolSonrasi,
 } from "./akis";
@@ -34,6 +35,27 @@ describe("formDamgasi", () => {
   it("boş damga eski formdan gelmiş sayılır", () => {
     expect(formDamgasi("")).toEqual({ tamam: false, neden: "Bu kurulum başka bilgisayarda değişti; sayfayı yenileyin." });
     expect(formDamgasi("2026-12-08T10:00:00.000Z")).toEqual({ tamam: true, damga: "2026-12-08T10:00:00.000Z" });
+  });
+});
+
+describe("formDamgasi: kayıtlı damgayla", () => {
+  it("formdaki damga kayıtlıdan farklıysa (eski sayfa) yazmadan önce reddedilir", () => {
+    expect(formDamgasi("2026-12-08T10:00:00.000Z", "2026-12-08T11:00:00.000Z")).toEqual({
+      tamam: false,
+      neden: "Bu kurulum başka bilgisayarda değişti; sayfayı yenileyin.",
+    });
+    expect(formDamgasi("2026-12-08T10:00:00.000Z", "2026-12-08T10:00:00.000Z")).toEqual({
+      tamam: true,
+      damga: "2026-12-08T10:00:00.000Z",
+    });
+  });
+});
+
+describe("urunSahipligi", () => {
+  it("çekirdekte yoksa ya da aynı firmanınsa null; başka firmanınsa hata", () => {
+    expect(urunSahipligi(null, "ornek-makine")).toBeNull();
+    expect(urunSahipligi("ornek-makine", "ornek-makine")).toBeNull();
+    expect(urunSahipligi("baska-firma", "ornek-makine")).toBe("Bu ürün adresi başka bir firmaya ait.");
   });
 });
 

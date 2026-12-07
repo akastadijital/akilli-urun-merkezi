@@ -229,7 +229,7 @@ function KilavuzSaltOkunur({ u, ileri }: { u: UrunTaslagi; ileri: string }) {
 /** 5. adım: taslak kılavuzun içeriği veritabanından okunur, maddeler sunucuda hesaplanır. */
 async function KontrolBolumu({ t, u, geri }: { t: KurulumTaslagi; u: UrunTaslagi; geri: string }) {
   if (!u.kilavuz || !u.kilitli) return <Yok neden="Önce paketi aktarın (4. adım)." />;
-  const r = await taslakIcerik(u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
+  const r = await taslakIcerik(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
   if (r.durum === "yok") return <Yok neden={r.neden} />;
   const maddeler = kontrolMaddeleri(r.veri, u.paketUyarilari ?? []);
   return (

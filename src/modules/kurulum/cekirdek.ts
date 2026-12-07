@@ -29,6 +29,26 @@ export async function cekirdekFirma(slug: string): Promise<Bolum<CekirdekFirma |
   }
 }
 
+/** Çekirdekte bu adresle ürün varsa firmasının adresi, yoksa null; anahtar yok ya da okunamadıysa "yok". */
+export async function cekirdekUrunFirmasi(urunSlug: string): Promise<Bolum<string | null>> {
+  const sb = getServiceSupabase();
+  if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
+  try {
+    const u = await sb.from("products").select("company_id").eq("slug", urunSlug).maybeSingle();
+    if (u.error) throw u.error;
+    if (!u.data) return { durum: "tamam", veri: null };
+    const c = await sb
+      .from("companies")
+      .select("slug")
+      .eq("id", (u.data as { company_id: string }).company_id)
+      .maybeSingle();
+    if (c.error || !c.data) throw c.error ?? new Error("firma yok");
+    return { durum: "tamam", veri: (c.data as { slug: string }).slug };
+  } catch {
+    return { durum: "yok", neden: ULASILAMADI };
+  }
+}
+
 /** Sunucu anahtarı tanımlı mı (yazma ekranları anahtarsız kapalı gösterilir). */
 export const servisVar = (): boolean => getServiceSupabase() !== null;
 
@@ -99,12 +119,30 @@ export interface TaslakIcerik {
   hataKodlari: { kod: string; anlam: string; sayfa: number }[];
 }
 
-/** Ürünün bu dil+revizyondaki kılavuzunun (taslak ya da yayında) parçaları ve hata kodları, sayfa sırasıyla. */
-export async function taslakIcerik(urunSlug: string, dil: string, revizyon: string): Promise<Bolum<TaslakIcerik>> {
+/**
+ * Firmanın ürününün bu dil+revizyondaki kılavuzunun parçaları ve hata kodları, sayfa sırasıyla.
+ * Durumdan bağımsız okunur (taslak, yayında, eskimiş): 5–6. adımlar aktarılan taslağı gösterir, yayından sonra
+ * da aynı revizyonun içeriği görülebilsin. Firma adresiyle de daraltılır (başka firmanın ürünü okunmaz).
+ */
+export async function taslakIcerik(
+  firmaSlug: string,
+  urunSlug: string,
+  dil: string,
+  revizyon: string,
+): Promise<Bolum<TaslakIcerik>> {
   const sb = getServiceSupabase();
   if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
+  const BULUNAMADI = "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın.";
   try {
-    const urun = await sb.from("products").select("id").eq("slug", urunSlug).maybeSingle();
+    const firma = await sb.from("companies").select("id").eq("slug", firmaSlug).maybeSingle();
+    if (firma.error) throw firma.error;
+    if (!firma.data) return { durum: "yok", neden: BULUNAMADI };
+    const urun = await sb
+      .from("products")
+      .select("id")
+      .eq("slug", urunSlug)
+      .eq("company_id", (firma.data as { id: string }).id)
+      .maybeSingle();
     if (urun.error) throw urun.error;
     const kilavuz = urun.data
       ? await sb
@@ -116,7 +154,7 @@ export async function taslakIcerik(urunSlug: string, dil: string, revizyon: stri
           .maybeSingle()
       : null;
     if (kilavuz?.error) throw kilavuz.error;
-    if (!kilavuz?.data) return { durum: "yok", neden: "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın." };
+    if (!kilavuz?.data) return { durum: "yok", neden: BULUNAMADI };
     const id = (kilavuz.data as { id: string }).id;
     const [parcalar, kodlar] = await Promise.all([
       sb

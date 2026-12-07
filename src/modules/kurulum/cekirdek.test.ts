@@ -4,7 +4,7 @@ const servis = vi.hoisted(() => ({ istemci: null as unknown }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
 
 import type { Paket } from "@/lib/manual/paket";
-import { cekirdekFirma, kilavuzAktar, kilavuzYayinla, taslakIcerik } from "./cekirdek";
+import { cekirdekFirma, cekirdekUrunFirmasi, kilavuzAktar, kilavuzYayinla, taslakIcerik } from "./cekirdek";
 
 type Yanit = { data: unknown; error: { code?: string; message: string } | null };
 
@@ -98,7 +98,11 @@ describe("kilavuzYayinla", () => {
 
 describe("taslakIcerik", () => {
   const tablolar = {
-    products: [{ id: "p1", slug: "pk-200" }],
+    companies: [
+      { id: "c1", slug: "ornek-makine" },
+      { id: "c2", slug: "baska" },
+    ],
+    products: [{ id: "p1", slug: "pk-200", company_id: "c1" }],
     manuals: [
       { id: "m1", product_id: "p1", locale: "tr", revision: "Rev. 3" },
       { id: "m2", product_id: "p1", locale: "en", revision: "Rev. 3" },
@@ -112,7 +116,7 @@ describe("taslakIcerik", () => {
   };
   it("kılavuzun parçalarını (sayfa sırasıyla) ve hata kodlarını okur", async () => {
     servis.istemci = sahte({ tablolar });
-    expect(await taslakIcerik("pk-200", "tr", "Rev. 3")).toEqual({
+    expect(await taslakIcerik("ornek-makine", "pk-200", "tr", "Rev. 3")).toEqual({
       durum: "tamam",
       veri: {
         parcalar: [
@@ -124,14 +128,28 @@ describe("taslakIcerik", () => {
     });
   });
   it("kılavuz yoksa, anahtar yoksa, okuma düşerse 'yok'", async () => {
-    expect(await taslakIcerik("pk-200", "tr", "Rev. 3")).toEqual({ durum: "yok", neden: "Sunucu anahtarı yok" });
+    expect(await taslakIcerik("ornek-makine", "pk-200", "tr", "Rev. 3")).toEqual({ durum: "yok", neden: "Sunucu anahtarı yok" });
     servis.istemci = sahte({ tablolar });
-    expect(await taslakIcerik("pk-200", "de", "Rev. 3")).toEqual({
-      durum: "yok",
-      neden: "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın.",
-    });
+    const bulunamadi = { durum: "yok", neden: "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın." };
+    expect(await taslakIcerik("ornek-makine", "pk-200", "de", "Rev. 3")).toEqual(bulunamadi);
+    // Ürün başka firmanınsa okunmaz.
+    expect(await taslakIcerik("baska", "pk-200", "tr", "Rev. 3")).toEqual(bulunamadi);
+    expect(await taslakIcerik("olmayan", "pk-200", "tr", "Rev. 3")).toEqual(bulunamadi);
     servis.istemci = sahte({ hata: true });
-    expect(await taslakIcerik("pk-200", "tr", "Rev. 3")).toEqual({ durum: "yok", neden: "Veritabanına ulaşılamadı" });
+    expect(await taslakIcerik("ornek-makine", "pk-200", "tr", "Rev. 3")).toEqual({ durum: "yok", neden: "Veritabanına ulaşılamadı" });
+  });
+});
+
+describe("cekirdekUrunFirmasi", () => {
+  it("çekirdekteki ürünün firma adresi; ürün yoksa null; okunamazsa 'yok'", async () => {
+    expect(await cekirdekUrunFirmasi("pk-200")).toEqual({ durum: "yok", neden: "Sunucu anahtarı yok" });
+    servis.istemci = sahte({
+      tablolar: { companies: [{ id: "c1", slug: "ornek-makine" }], products: [{ id: "p1", slug: "pk-200", company_id: "c1" }] },
+    });
+    expect(await cekirdekUrunFirmasi("pk-200")).toEqual({ durum: "tamam", veri: "ornek-makine" });
+    expect(await cekirdekUrunFirmasi("yok")).toEqual({ durum: "tamam", veri: null });
+    servis.istemci = sahte({ hata: true });
+    expect(await cekirdekUrunFirmasi("pk-200")).toEqual({ durum: "yok", neden: "Veritabanına ulaşılamadı" });
   });
 });
 

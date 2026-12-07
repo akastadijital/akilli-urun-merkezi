@@ -6,8 +6,16 @@
 import { redirect } from "next/navigation";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { denetle } from "@/lib/manual/paket";
-import { aktarimEki, aktarimSonrasi, formDamgasi, kilavuzDegisir, kontrolMaddeleri, kontrolSonrasi } from "@/modules/kurulum/akis";
-import { cekirdekFirma, kilavuzAktar, servisVar, taslakIcerik } from "@/modules/kurulum/cekirdek";
+import {
+  aktarimEki,
+  aktarimSonrasi,
+  formDamgasi,
+  kilavuzDegisir,
+  kontrolMaddeleri,
+  kontrolSonrasi,
+  urunSahipligi,
+} from "@/modules/kurulum/akis";
+import { cekirdekFirma, cekirdekUrunFirmasi, kilavuzAktar, servisVar, taslakIcerik } from "@/modules/kurulum/cekirdek";
 import { dosyaDenetle, dosyaYukle } from "@/modules/kurulum/dosya";
 import { firmaFormuDenetle, kilavuzFormuDenetle, urunFormuDenetle, type AlanHatalari, type Dil } from "@/modules/kurulum/form";
 import { paketUyumu } from "@/modules/kurulum/paket-uyum";
@@ -263,7 +271,9 @@ export async function paketAktar(_onceki: FormDurumu, fd: FormData): Promise<For
   const u = t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
   if (!u) return { hatalar: {}, genel: "Ürün bu kurulumda yok; Ürünler adımından seçin." };
   if (!u.kilavuz) return { hatalar: {}, genel: "Önce 3. adımda kılavuz bilgilerini kaydedin." };
-  const damga = formDamgasi(metin(fd, "guncelleme"));
+  // Aktarım çekirdeğe yazar ve geri alınmaz: eski sayfadan gelen istek rpc'den ÖNCE reddedilir (taslakKaydet'in
+  // kilidi aktarımdan sonra çalışır; aradaki kısa yarış için de o kilit kalır).
+  const damga = formDamgasi(metin(fd, "guncelleme"), t.guncelleme);
   if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
 
   const d = dosya(fd, "paket");
@@ -282,6 +292,11 @@ export async function paketAktar(_onceki: FormDurumu, fd: FormData): Promise<For
   const uyum = paketUyumu(den.paket, t.veri.firma, u);
   if (uyum.length > 0)
     return { hatalar: {}, genel: "Paket bu ürünle uyuşmuyor; aktarılmadı.", liste: uyum, uyarilar: den.uyarilar };
+
+  const sahip = await cekirdekUrunFirmasi(u.slug);
+  if (sahip.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+  const sahiplik = urunSahipligi(sahip.veri, t.firmaSlug);
+  if (sahiplik) return { hatalar: {}, genel: sahiplik };
 
   const a = await kilavuzAktar(den.paket, aktarimEki(t, u));
   if (!a.tamam) return { hatalar: {}, genel: a.neden, uyarilar: den.uyarilar };
@@ -304,7 +319,7 @@ export async function kontrolKaydet(_onceki: FormDurumu, fd: FormData): Promise<
   const damga = formDamgasi(metin(fd, "guncelleme"));
   if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
 
-  const icerik = await taslakIcerik(u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
+  const icerik = await taslakIcerik(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
   if (icerik.durum === "yok") return { hatalar: {}, genel: icerik.neden };
   const maddeler = kontrolMaddeleri(icerik.veri, u.paketUyarilari ?? []).map((m) => m.anahtar);
   const isaretli = fd.getAll("kontrol").filter((v): v is string => typeof v === "string");

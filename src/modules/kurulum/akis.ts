@@ -5,9 +5,21 @@ import type { KurulumTaslagi, UrunTaslagi } from "./taslak";
 
 export const CAKISMA = "Bu kurulum başka bilgisayarda değişti; sayfayı yenileyin.";
 
-/** Var olan taslağı güncelleyen formun damgası. Boşsa form eski/bozuk sayılır (taze damgaya düşülmez). */
-export function formDamgasi(deger: string): { tamam: true; damga: string } | { tamam: false; neden: string } {
-  return deger ? { tamam: true, damga: deger } : { tamam: false, neden: CAKISMA };
+/**
+ * Var olan taslağı güncelleyen formun damgası. Boşsa form eski/bozuk sayılır (taze damgaya düşülmez).
+ * kayitli verilirse (yan etkili işten önce, ör. çekirdeğe aktarım) farklı damga da hemen reddedilir.
+ */
+export function formDamgasi(
+  deger: string,
+  kayitli?: string,
+): { tamam: true; damga: string } | { tamam: false; neden: string } {
+  if (!deger || (kayitli !== undefined && deger !== kayitli)) return { tamam: false, neden: CAKISMA };
+  return { tamam: true, damga: deger };
+}
+
+/** Çekirdekte bu adresle ürün varsa aynı firmanın olmalı (sahip: ürünün firma adresi, yoksa null). */
+export function urunSahipligi(sahip: string | null, firmaSlug: string): string | null {
+  return sahip !== null && sahip !== firmaSlug ? "Bu ürün adresi başka bir firmaya ait." : null;
 }
 
 /** Aktarılmış (kilitli) ürünün kılavuz bilgisi değişmez; değişebilirse null. */

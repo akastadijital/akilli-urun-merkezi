@@ -21,7 +21,9 @@ const TUR_METNI: Record<DosyaTuru, { buyuk: string; tip: string }> = {
 export function dosyaDenetle(d: { ad: string; tip: string; boyut: number }, tur: DosyaTuru): string | null {
   const sinir = SINIRLAR[tur];
   if (d.boyut <= 0) return "Dosya boş.";
-  if (!sinir.tipler.includes(d.tip)) return TUR_METNI[tur].tip;
+  // Windows bazı makinelerde .json için boş tip bildirir: paket için ada bakılır (içerik sunucuda JSON olarak denetlenir).
+  const bosTipJson = tur === "paket" && d.tip === "" && /\.json$/i.test(d.ad);
+  if (!sinir.tipler.includes(d.tip) && !bosTipJson) return TUR_METNI[tur].tip;
   if (d.boyut > sinir.bayt) return `${TUR_METNI[tur].buyuk} en çok ${sinir.bayt / MB} MB olabilir.`;
   return null;
 }
