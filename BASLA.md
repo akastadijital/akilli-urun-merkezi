@@ -51,7 +51,7 @@ npm run check        # lint + tür + birim + veritabanı (PGlite) testleri
 npm run test:e2e     # 375px Playwright
 npm run dev          # http://localhost:3000/p/pk-200 açılmalı
 ```
-Gerçek Supabase bağlıysa `/p/pk-200` açılınca Supabase'de `analytics_events` tablosuna `open` satırı düşer (Table Editor'dan bakılabilir). Test hataları çıkarsa önce `node -v` (22 mi), sonra `npm ci` tekrar.
+Ölçüm olayları yalnızca sunucudan, servis rolüyle yazılır: `SUPABASE_SERVICE_ROLE_KEY` tanımlıysa `/p/pk-200` açılınca `analytics_events` tablosuna `open` satırı düşer (Table Editor'dan bakılabilir); anahtar yoksa olay yazılmaz, bu normaldir. Test hataları çıkarsa önce `node -v` (22 mi), sonra `npm ci` tekrar.
 
 ## Adım 5: Claude Code ortamı
 Depodaki `CLAUDE.md`, `.claude/`, `.mcp.json` otomatik gelir. Pluginleri kendin kur (kişisel kurulum, commit edilmez). `claude` komutu PATH'te yoksa (masaüstü uygulaması) uygulamanın paketli exe'sini kullan: `Get-ChildItem "$env:LOCALAPPDATA\Claude-Data" -Filter claude.exe -Recurse -Depth 5`. Sonra, `claude` yerine o exe ile, depo klasöründe:

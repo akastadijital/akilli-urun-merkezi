@@ -56,7 +56,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 - 2026-12-07 Viewer3D parça seçici (B, PR #12): model-viewer, dokunarak/listeden seçim, örnek GLB, /demo sayfası
 - 2026-12-07 /api/chat gerçek RAG: onaylı parçalardan kaynak sayfalı cevap, uydurmaz (handoff), risk uyarısı, hız sınırı, konu bazlı kayıt; 19 yeni test
 - 2026-12-07 BASLA.md: yeni ortağın Claude'u için uçtan uca kurulum rehberi
-- 2026-12-07 Supabase güvenlik sertleştirmesi (canlıya uygulandı; migration 130000/130100). Not: analytics_events spam riski için sunucu tarafı hız sınırı sonra (A/B ortak)
+- 2026-12-07 Supabase güvenlik sertleştirmesi (canlıya uygulandı; migration 130000/130100). Not: analytics_events spam riski için sunucu tarafı hız sınırı sonra (A/B ortak) → **yapıldı** (b/olcum-hiz-siniri)
 - 2026-12-07 Proje kiti kuruldu, kulvarlar ve sözleşmeler yazıldı
 - 2026-12-07 Uygulama iskeleti birleşti (PR #1)
 - 2026-12-07 Supabase geliştirme projesi kuruldu, migration'lar uygulandı, RLS gerçek veritabanında sınandı
