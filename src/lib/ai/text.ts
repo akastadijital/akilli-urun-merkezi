@@ -18,7 +18,7 @@ const STOP = new Set(
     "demek kac hangi var yok lutfen " +
     "makine makinem makinenin urun cihaz " +
     "the a an is are how what do does i can to of in on and or for my it this that mean please " +
-    "machine product device " +
+    "machine product device long good best recommend tell about there which when where why who should would could get make " +
     "der die das ein eine und ist wie was ich kann zu bei mit von fur maschine produkt gerat"
   ).split(" "),
 );

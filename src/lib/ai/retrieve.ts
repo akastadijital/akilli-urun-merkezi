@@ -16,7 +16,7 @@ export interface RetrieveOptions {
 
 /**
  * Soruyla ilgili parçalar, en ilgili önce. İlgisiz soruda BOŞ döner (uydurmanın ilk bariyeri):
- * bir parça ancak ≥2 sözcük, bir hata kodu, tek sözcüklü soruda o sözcük ya da
+ * bir parça ancak ≥2 sözcük, bir hata kodu, tek sözcüklü soruda o sözcük, başlıkta geçen nadir tek sözcük ya da
  * seçili parçaya ait olup ≥1 sözcük eşleştiğinde ilgili sayılır.
  */
 export function retrieve(question: string, chunks: ChunkRecord[], opts: RetrieveOptions = {}): Scored[] {
@@ -41,12 +41,15 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
     let score = 0;
     let matched = 0;
     let codeHit = false;
+    let rareTitleHit = false;
     for (const q of qTokens) {
       const s = stem(q);
       const inTitle = c.title.has(s);
       const inBody = c.body.has(s);
       if (!inTitle && !inBody) continue;
+      const share = (df.get(s) ?? 0) / indexed.length;
       matched++;
+      if (inTitle && share <= 0.1) rareTitleHit = true;
       const idf = Math.log(1 + indexed.length / (1 + (df.get(s) ?? 0)));
       score += idf * (inTitle ? 1.5 : 1);
       if (/\d/.test(q) && c.exact.has(q)) {
@@ -59,7 +62,7 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
     const partHit = opts.partContext !== undefined && c.chunk.partTag === opts.partContext;
     if (partHit) score += 1.5;
 
-    const relevant = matched >= 2 || codeHit || (qTokens.length === 1 && matched === 1) || (partHit && matched >= 1);
+    const relevant = matched >= 2 || codeHit || (qTokens.length === 1 && matched === 1) || (matched === 1 && rareTitleHit) || (partHit && matched >= 1);
     if (relevant) results.push({ chunk: c.chunk, score });
   }
 
