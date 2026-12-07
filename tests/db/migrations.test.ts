@@ -121,15 +121,32 @@ describe("RLS (anon = tarayıcıdaki ziyaretçi)", () => {
     expect(cols).toEqual(["created_at", "grounded", "handoff", "locale", "product_id", "risk", "topic"]);
   });
 
-  it("anonim olay yazabilir ama okuyamaz; bilinmeyen olay adı reddedilir", async () => {
+  it("anonim olay yalnızca yayınlanmış ürüne yazılır; okunamaz", async () => {
+    const draftId = (await db.query<{ id: string }>("select id from products where slug = 'taslak-urun'")).rows[0].id;
     await asAnon(async () => {
-      await db.exec(`insert into analytics_events (session_id, event, locale) values ('s-12345678', 'open', 'de')`);
-      expect(await count("select count(*) n from analytics_events")).toBe(0);
+      await db.exec(`insert into analytics_events (product_id, session_id, event, locale)
+        select id, 's-12345678', 'open', 'de' from products where slug = 'pk-200'`);
+      expect(await count("select count(*) n from analytics_events")).toBe(0); // okuma politikası yok
+      // ürünsüz, taslak ürüne bağlı, bilinmeyen olay adı, kısa oturum kimliği: hepsi reddedilir
+      await expect(db.exec("insert into analytics_events (session_id, event) values ('s-12345678', 'open')")).rejects.toThrow();
       await expect(
-        db.exec(`insert into analytics_events (session_id, event) values ('s-12345678', 'login')`),
+        db.exec(`insert into analytics_events (product_id, session_id, event) values ('${draftId}', 's-12345678', 'open')`),
+      ).rejects.toThrow();
+      await expect(
+        db.exec(`insert into analytics_events (product_id, session_id, event)
+          select id, 's-12345678', 'login' from products where slug = 'pk-200'`),
+      ).rejects.toThrow();
+      await expect(
+        db.exec(`insert into analytics_events (product_id, session_id, event)
+          select id, 'kisa', 'open' from products where slug = 'pk-200'`),
       ).rejects.toThrow();
     });
     expect(await count("select count(*) n from analytics_events where event = 'open'")).toBe(1);
+  });
+
+  it("rls_auto_enable() varsa anon çağıramaz (Supabase'in eklediği SECURITY DEFINER fonksiyon)", async () => {
+    // Test motorunda fonksiyon yok; migration'ın korumalı bloğunun hatasız çalıştığı beforeAll'da görüldü.
+    expect((await db.query("select to_regprocedure('public.rls_auto_enable()') as f")).rows[0]).toEqual({ f: null });
   });
 
   it("anonim kullanıcı kılavuz/ürün verisini yazamaz", async () => {
