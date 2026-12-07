@@ -545,6 +545,24 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     expect({ name: sonra.rows[0].name, pname: sonra.rows[0].pname, model: sonra.rows[0].model }).toEqual(once.rows[0]);
   });
 
+  it("ek: service_whatsapp ve service_email yalnızca verilince güncellenir", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "kanal-urun";
+    p.firma.slug = "kanal-firma";
+    await aktar(d, p, { service_whatsapp: "905321234567", service_email: "servis@firma.com" });
+    const kanal = async () =>
+      (
+        await d.query<{ service_whatsapp: string | null; service_email: string | null }>(
+          "select service_whatsapp, service_email from companies where slug = 'kanal-firma'",
+        )
+      ).rows[0];
+    expect(await kanal()).toEqual({ service_whatsapp: "905321234567", service_email: "servis@firma.com" });
+    await aktar(d, p, { logo_url: "L" });
+    expect(await kanal()).toEqual({ service_whatsapp: "905321234567", service_email: "servis@firma.com" });
+    await aktar(d, p, { service_email: "yeni@firma.com" });
+    expect(await kanal()).toEqual({ service_whatsapp: "905321234567", service_email: "yeni@firma.com" });
+  });
+
   it("zorunlu alan eksikse Paket eksik hatası", async () => {
     const p = ornekPaket();
     p.urun.slug = "eksik-urun";

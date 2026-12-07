@@ -1,0 +1,113 @@
+// Sahip: B. Sihirbaz eylemlerinin saf kuralları (adım 1–5): iyimser kilit damgası, kilitli ürün, aktarım eki,
+// aktarım sonrası taslak, 5. adım kontrol maddeleri. eylemler.ts çağırır; burada veritabanı yok.
+import type { AktarimEki, TaslakIcerik } from "./cekirdek";
+import type { KurulumTaslagi, UrunTaslagi } from "./taslak";
+
+export const CAKISMA = "Bu kurulum başka bilgisayarda değişti; sayfayı yenileyin.";
+
+/** Var olan taslağı güncelleyen formun damgası. Boşsa form eski/bozuk sayılır (taze damgaya düşülmez). */
+export function formDamgasi(deger: string): { tamam: true; damga: string } | { tamam: false; neden: string } {
+  return deger ? { tamam: true, damga: deger } : { tamam: false, neden: CAKISMA };
+}
+
+/** Aktarılmış (kilitli) ürünün kılavuz bilgisi değişmez; değişebilirse null. */
+export function kilavuzDegisir(u: UrunTaslagi): string | null {
+  return u.kilitli ? "Bu ürünün kılavuzu aktarıldı; dil, revizyon ve PDF artık değiştirilemez." : null;
+}
+
+/** kilavuz_aktar'ın ek'i: firma logosu, ürün fotoğrafı, 3. adım PDF'i, servis kanalları; boşlar gönderilmez. */
+export function aktarimEki(t: KurulumTaslagi, u: UrunTaslagi): AktarimEki {
+  const f = t.veri.firma;
+  const ek: AktarimEki = {};
+  if (f.logo) ek.logo_url = f.logo;
+  if (u.foto) ek.image_url = u.foto;
+  if (u.kilavuz?.pdf) ek.pdf_url = u.kilavuz.pdf;
+  if (f.whatsapp) ek.service_whatsapp = f.whatsapp;
+  if (f.eposta) ek.service_email = f.eposta;
+  return ek;
+}
+
+/**
+ * Aktarım başarılı: firma ve ürün adresi kilitlenir, ürün 5. adıma geçer (yeniden aktarımda da: içerik
+ * yenilendiği için kontrol işaretleri sıfırlanır). Diğer ürünler değişmez.
+ */
+export function aktarimSonrasi(t: KurulumTaslagi, urunSlug: string, uyarilar: string[]): KurulumTaslagi {
+  return {
+    ...t,
+    adim: Math.max(t.adim, 5),
+    veri: {
+      ...t.veri,
+      firmaKilitli: true,
+      urunler: t.veri.urunler.map((u) => {
+        if (u.slug !== urunSlug) return u;
+        const yeni: UrunTaslagi = { ...u, kilitli: true, adim: 5, paketUyarilari: uyarilar };
+        delete yeni.kontrol;
+        return yeni;
+      }),
+    },
+  };
+}
+
+export interface KontrolMaddesi {
+  anahtar: string;
+  tur: "risk" | "uyari" | "kod";
+  baslik: string;
+  ayrinti: string;
+  sayfa?: string;
+}
+
+/** 5. adım maddeleri: risk işaretli parçalar, paket uyarıları ("üreticiye sor"), hata kodları. */
+export function kontrolMaddeleri(icerik: TaslakIcerik, uyarilar: string[]): KontrolMaddesi[] {
+  // Aynı başlık+sayfa iki kez geçebilir (denetle yalnızca uyarır): anahtar tekil kalsın diye sıra eki.
+  const gorulen = new Map<string, number>();
+  const tekil = (a: string) => {
+    const n = gorulen.get(a) ?? 0;
+    gorulen.set(a, n + 1);
+    return n === 0 ? a : `${a}#${n + 1}`;
+  };
+  return [
+    ...icerik.parcalar
+      .filter((p) => p.risk)
+      .map(
+        (p): KontrolMaddesi => ({
+          anahtar: tekil(`risk:${p.sayfa}:${p.baslik}`),
+          tur: "risk",
+          baslik: p.baslik,
+          ayrinti: p.metin,
+          sayfa: p.sayfa,
+        }),
+      ),
+    ...uyarilar.map((u, i): KontrolMaddesi => ({ anahtar: `uyari:${i}`, tur: "uyari", baslik: "Üreticiye sor", ayrinti: u })),
+    ...icerik.hataKodlari.map(
+      (k): KontrolMaddesi => ({ anahtar: `kod:${k.kod}`, tur: "kod", baslik: k.kod, ayrinti: k.anlam, sayfa: String(k.sayfa) }),
+    ),
+  ];
+}
+
+/**
+ * 5. adım kaydı: yalnızca bilinen maddelerin işareti yazılır. devam=true ise her madde işaretli olmalı;
+ * o zaman ürün 6. adıma geçer.
+ */
+export function kontrolSonrasi(
+  t: KurulumTaslagi,
+  urunSlug: string,
+  isaretli: string[],
+  maddeler: string[],
+  devam: boolean,
+): { t: KurulumTaslagi } | { neden: string } {
+  const u = t.veri.urunler.find((x) => x.slug === urunSlug);
+  if (!u || !u.kilitli) return { neden: "Önce paketi aktarın (4. adım)." };
+  const bilinen = new Set(maddeler);
+  const kontrol: Record<string, true> = {};
+  for (const a of isaretli) if (bilinen.has(a)) kontrol[a] = true;
+  const hepsi = maddeler.every((m) => kontrol[m]);
+  if (devam && !hepsi) return { neden: "Devam etmek için her maddeyi gözden geçirin." };
+  const adim = devam ? (Math.max(u.adim, 6) as UrunTaslagi["adim"]) : u.adim;
+  return {
+    t: {
+      ...t,
+      adim: devam ? Math.max(t.adim, 6) : t.adim,
+      veri: { ...t.veri, urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, kontrol, adim } : x)) },
+    },
+  };
+}

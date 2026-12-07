@@ -1,4 +1,4 @@
-// Sahip: B. Firma kur sihirbazı: süren kurulum. Yollar: ?adim=1|2 (firma düzeyi), ?urun=<slug>&adim=3..8 (ürün başına).
+// Sahip: B. Firma kur sihirbazı: süren kurulum (adım 1–5; 6–8 sonraki görev). Yollar: ?adim=1|2 (firma düzeyi), ?urun=<slug>&adim=3..8 (ürün başına).
 // Parametresiz: kurulum 1–2. adımdaysa o adım, değilse ürünlerin özeti (her ürün kendi adımından sürer).
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,7 +6,9 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
-import { cekirdekFirma } from "@/modules/kurulum/cekirdek";
+import { kontrolMaddeleri } from "@/modules/kurulum/akis";
+import { cekirdekFirma, taslakIcerik } from "@/modules/kurulum/cekirdek";
+import { DIL_ADI } from "@/modules/kurulum/form";
 import { taslakOku, type KurulumTaslagi, type UrunTaslagi } from "@/modules/kurulum/taslak";
 import { Yok } from "../../_panel/Parcalar";
 import {
@@ -24,7 +26,9 @@ import {
 } from "../../_panel/stil";
 import { ADIMLAR, AdimCubugu } from "../_bilesen/AdimCubugu";
 import { FirmaFormu } from "../_bilesen/FirmaFormu";
+import { IslemeAdimi } from "../_bilesen/IslemeAdimi";
 import { KilavuzFormu } from "../_bilesen/KilavuzFormu";
+import { KontrolAdimi } from "../_bilesen/KontrolAdimi";
 import { UrunEklemeBaslat } from "../_bilesen/UrunEklemeBaslat";
 import { UrunlerFormu } from "../_bilesen/UrunlerFormu";
 
@@ -154,7 +158,9 @@ function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: nu
           Tüm ürünler
         </Link>
       </p>
-      {adim === 3 ? (
+      {adim === 3 && u.kilitli && u.kilavuz ? (
+        <KilavuzSaltOkunur u={u} ileri={baglanti(4)} />
+      ) : adim === 3 ? (
         <KilavuzFormu
           firma={t.firmaSlug}
           urun={u.slug}
@@ -162,6 +168,16 @@ function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: nu
           mevcut={u.kilavuz}
           geri={yol(t.firmaSlug, "?adim=2")}
         />
+      ) : adim === 4 ? (
+        <IslemeAdimi
+          firma={t.veri.firma}
+          urun={u}
+          guncelleme={t.guncelleme}
+          geri={baglanti(3)}
+          kontrol={u.kilitli ? baglanti(5) : undefined}
+        />
+      ) : adim === 5 ? (
+        <KontrolBolumu t={t} u={u} geri={baglanti(4)} />
       ) : (
         <div className="mt-8 max-w-xl">
           <h2 className={H2}>
@@ -174,6 +190,57 @@ function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: nu
         </div>
       )}
     </>
+  );
+}
+
+/** Aktarılmış ürünün kılavuz bilgisi (3. adım): kilitli, değiştirilemez. */
+function KilavuzSaltOkunur({ u, ileri }: { u: UrunTaslagi; ileri: string }) {
+  const k = u.kilavuz!;
+  return (
+    <section aria-label="Kılavuz bilgileri" className={`mt-8 max-w-xl rounded-xl px-6 py-5 ${YUZEY}`}>
+      <dl className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px] ${MUREKKEP}`}>
+        <dt className={SOLUK}>Dil</dt>
+        <dd>{DIL_ADI[k.dil]}</dd>
+        <dt className={SOLUK}>Revizyon</dt>
+        <dd className="break-words">{k.revizyon}</dd>
+        <dt className={SOLUK}>Yayın tarihi</dt>
+        <dd>{k.tarih}</dd>
+        <dt className={SOLUK}>PDF</dt>
+        <dd>
+          {k.pdf ? (
+            <a href={k.pdf} target="_blank" rel="noreferrer" className={`${BAGLANTI} underline`}>
+              Yüklü PDF&apos;i aç
+            </a>
+          ) : (
+            "—"
+          )}
+        </dd>
+      </dl>
+      <p className={`mt-4 text-sm ${SOLUK}`}>
+        Paket aktarıldığı için kılavuz bilgileri kilitli. Yeni revizyon ayrı bir kılavuz olarak eklenir.
+      </p>
+      <Link href={ileri} className={`mt-4 inline-flex min-h-11 items-center ${BAGLANTI} underline`}>
+        İşleme adımına geç
+      </Link>
+    </section>
+  );
+}
+
+/** 5. adım: taslak kılavuzun içeriği veritabanından okunur, maddeler sunucuda hesaplanır. */
+async function KontrolBolumu({ t, u, geri }: { t: KurulumTaslagi; u: UrunTaslagi; geri: string }) {
+  if (!u.kilavuz || !u.kilitli) return <Yok neden="Önce paketi aktarın (4. adım)." />;
+  const r = await taslakIcerik(u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
+  if (r.durum === "yok") return <Yok neden={r.neden} />;
+  const maddeler = kontrolMaddeleri(r.veri, u.paketUyarilari ?? []);
+  return (
+    <KontrolAdimi
+      firma={t.firmaSlug}
+      urun={u.slug}
+      guncelleme={t.guncelleme}
+      maddeler={maddeler}
+      isaretli={Object.keys(u.kontrol ?? {})}
+      geri={geri}
+    />
   );
 }
 
@@ -217,7 +284,15 @@ function Ozet({ t }: { t: KurulumTaslagi }) {
 
 /** Taslak yok: çekirdekte firma varsa ürün ekleme kipi önerilir, yoksa 404. */
 async function KurulumYok({ firma }: { firma: string }) {
-  const c = await cekirdekFirma(firma);
+  const r = await cekirdekFirma(firma);
+  if (r.durum === "yok")
+    return (
+      <>
+        <h1 className={`mt-6 ${H1}`}>Firma kurulumu</h1>
+        <Yok neden={r.neden} />
+      </>
+    );
+  const c = r.veri;
   if (!c) notFound();
   return (
     <>

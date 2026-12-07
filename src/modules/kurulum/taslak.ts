@@ -12,6 +12,8 @@ export interface UrunTaslagi {
   kilitli: boolean;
   kilavuz?: { dil: "tr" | "en" | "de"; revizyon: string; tarih: string; pdf?: string };
   kontrol?: Record<string, true>;
+  /** Aktarılan paketin denetle() uyarıları (5. adımda "üreticiye sor" maddeleri). */
+  paketUyarilari?: string[];
   yayinda?: boolean;
 }
 export interface KurulumVeri {
@@ -111,12 +113,15 @@ export async function taslakKaydet(
   }
 }
 
-/** Çekirdekteki (companies/products) ve diğer taslaklardaki firma/ürün adresleri. */
-export async function doluAdresler(): Promise<{ firmalar: Set<string>; urunler: Set<string> }> {
+/**
+ * Çekirdekteki (companies/products) ve diğer taslaklardaki firma/ürün adresleri.
+ * Okunamazsa "yok": boş küme dönmez (adres boş sanılıp kaydedilmesin).
+ */
+export async function doluAdresler(): Promise<Bolum<{ firmalar: Set<string>; urunler: Set<string> }>> {
   const firmalar = new Set<string>();
   const urunler = new Set<string>();
   const sb = getServiceSupabase();
-  if (!sb) return { firmalar, urunler };
+  if (!sb) return { durum: "yok", neden: "Sunucu anahtarı yok" };
   try {
     const [f, u, t] = await Promise.all([
       sb.from("companies").select("slug"),
@@ -133,7 +138,7 @@ export async function doluAdresler(): Promise<{ firmalar: Set<string>; urunler: 
       for (const p of s.veri?.urunler ?? []) urunler.add(p.slug);
     }
   } catch {
-    // Boş döner; benzersizlik kısıtı veritabanında zaten korur.
+    return { durum: "yok", neden: "Veritabanına ulaşılamadı" };
   }
-  return { firmalar, urunler };
+  return { durum: "tamam", veri: { firmalar, urunler } };
 }

@@ -7,6 +7,10 @@ export interface FormDurumu {
   genel?: string;
   /** 1. adımda girilen adres çekirdekte var olan firmaya aitse: ürün ekleme bağlantısı. */
   varOlan?: string;
+  /** Genel hatanın maddeleri (4. adım: paket denetim hataları ya da sihirbazla uyuşmayan alanlar). */
+  liste?: string[];
+  /** Paketin durdurmayan uyarıları (4. adım). */
+  uyarilar?: string[];
 }
 
 export const BOS_DURUM: FormDurumu = { hatalar: {} };

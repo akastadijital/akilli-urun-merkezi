@@ -17,7 +17,8 @@ export function useFormGonder(eylem: (d: FormDurumu, fd: FormData) => Promise<Fo
   const [durum, gonder, bekliyor] = useActionState(eylem, BOS_DURUM);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    // Basılan düğmenin name/value'su da gitsin (ör. 5. adımda islem=kaydet|devam).
+    const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
     startTransition(() => gonder(fd));
   };
   return { durum, bekliyor, onSubmit };
@@ -72,23 +73,41 @@ export const alanAria = (ad: string, hata?: string, ipucu?: boolean) => ({
 export function GenelHata({ durum }: { durum: FormDurumu }) {
   if (!durum.genel) return null;
   return (
-    <p role="alert" className="rounded-lg border-l-[3px] border-[#b3261e] bg-[#fbeceb] px-4 py-3 text-sm text-[#5c1410] dark:bg-[#2a1614] dark:text-[#f2b8b5]">
+    <div role="alert" className="rounded-lg border-l-[3px] border-[#b3261e] bg-[#fbeceb] px-4 py-3 text-sm text-[#5c1410] dark:bg-[#2a1614] dark:text-[#f2b8b5]">
       {durum.genel}
-    </p>
+      {durum.liste && durum.liste.length > 0 && (
+        <ul className="mt-2 list-disc space-y-1 pl-5 break-words">
+          {durum.liste.map((m, i) => (
+            <li key={i}>{m}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
-export function Dugmeler({ geri, bekliyor, kapali }: { geri: string; bekliyor: boolean; kapali?: boolean }) {
+export const ANA_DUGME = `min-h-11 rounded-md bg-[#2b5a86] px-5 text-[15px] font-medium text-white hover:bg-[#244d73] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#8db4dc] dark:text-[#12171c] ${ODAK}`;
+export const IKINCIL_DUGME = `flex min-h-11 items-center rounded-md px-4 text-[15px] ${MUREKKEP} hover:bg-[#e9edf1] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-[#212a33] ${ODAK}`;
+
+export function Dugmeler({
+  geri,
+  bekliyor,
+  kapali,
+  etiket = "Kaydet ve devam",
+  bekleyenEtiket = "Kaydediliyor…",
+}: {
+  geri: string;
+  bekliyor: boolean;
+  kapali?: boolean;
+  etiket?: string;
+  bekleyenEtiket?: string;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-3 pt-2">
-      <button
-        type="submit"
-        disabled={bekliyor || kapali}
-        className={`min-h-11 rounded-md bg-[#2b5a86] px-5 text-[15px] font-medium text-white hover:bg-[#244d73] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#8db4dc] dark:text-[#12171c] ${ODAK}`}
-      >
-        {bekliyor ? "Kaydediliyor…" : "Kaydet ve devam"}
+      <button type="submit" disabled={bekliyor || kapali} className={ANA_DUGME}>
+        {bekliyor ? bekleyenEtiket : etiket}
       </button>
-      <Link href={geri} className={`flex min-h-11 items-center rounded-md px-4 text-[15px] ${MUREKKEP} hover:bg-[#e9edf1] dark:hover:bg-[#212a33] ${ODAK}`}>
+      <Link href={geri} className={IKINCIL_DUGME}>
         Geri
       </Link>
     </div>

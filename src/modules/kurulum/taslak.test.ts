@@ -153,8 +153,15 @@ describe("doluAdresler", () => {
       products: [{ slug: "urun-a" }],
       kurulum_taslagi: [satir("firma-b", ["urun-b1", "urun-b2"])],
     });
-    const d = await doluAdresler();
-    expect([...d.firmalar].sort()).toEqual(["firma-a", "firma-b"]);
-    expect([...d.urunler].sort()).toEqual(["urun-a", "urun-b1", "urun-b2"]);
+    const r = await doluAdresler();
+    expect(r.durum).toBe("tamam");
+    if (r.durum !== "tamam") return;
+    expect([...r.veri.firmalar].sort()).toEqual(["firma-a", "firma-b"]);
+    expect([...r.veri.urunler].sort()).toEqual(["urun-a", "urun-b1", "urun-b2"]);
+  });
+  it("okunamazsa boş küme yerine 'yok' (adres boş sanılmasın)", async () => {
+    expect(await doluAdresler()).toEqual({ durum: "yok", neden: "Sunucu anahtarı yok" });
+    servis.istemci = sahte({}, "boom");
+    expect(await doluAdresler()).toEqual({ durum: "yok", neden: "Veritabanına ulaşılamadı" });
   });
 });

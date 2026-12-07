@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const servis = vi.hoisted(() => ({ istemci: null as unknown }));
+vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
+
+import type { Paket } from "@/lib/manual/paket";
+import { cekirdekFirma, kilavuzAktar, kilavuzYayinla, taslakIcerik } from "./cekirdek";
+
+type Yanit = { data: unknown; error: { code?: string; message: string } | null };
+
+/** Sahte istemci: rpc çağrılarını kaydeder; tablolar eq filtresi + order ile okunur. */
+function sahte(o: { rpc?: (ad: string, arg: unknown) => Yanit | Promise<Yanit>; tablolar?: Record<string, Record<string, unknown>[]>; hata?: boolean }) {
+  const cagrilar: { ad: string; arg: unknown }[] = [];
+  return {
+    cagrilar,
+    rpc: async (ad: string, arg: unknown) => {
+      cagrilar.push({ ad, arg });
+      return o.rpc ? o.rpc(ad, arg) : { data: null, error: null };
+    },
+    from: (tablo: string) => {
+      const filtre: [string, unknown][] = [];
+      let sira: string | null = null;
+      const calistir = (): Yanit => {
+        if (o.hata) return { data: null, error: { message: "boom" } };
+        const satirlar = (o.tablolar?.[tablo] ?? []).filter((s) => filtre.every(([k, v]) => s[k] === v));
+        if (sira) satirlar.sort((a, b) => Number(a[sira!]) - Number(b[sira!]));
+        return { data: satirlar, error: null };
+      };
+      const q = {
+        select: () => q,
+        eq: (k: string, v: unknown) => (filtre.push([k, v]), q),
+        order: (k: string) => ((sira = k), q),
+        maybeSingle: async () => {
+          const r = calistir();
+          return r.error ? r : { data: (r.data as unknown[])[0] ?? null, error: null };
+        },
+        then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(calistir()).then(res, rej),
+      };
+      return q;
+    },
+  };
+}
+
+const paket = { surum: 1, firma: { slug: "f", ad: "F" } } as unknown as Paket;
+const EKSIK = "Kılavuz fonksiyonları veritabanında yok: kilavuz_fonksiyonlari migration'ı uygulanmamış.";
+const YAYINDA = "Bu revizyon zaten yayınlanmış/eskimiş; yeni revizyon numarasıyla aktarın.";
+
+beforeEach(() => {
+  servis.istemci = null;
+});
+
+describe("kilavuzAktar", () => {
+  it("rpc('kilavuz_aktar', {paket, ek}) çağırır; parça ve hata kodu sayısı döner", async () => {
+    const s = sahte({ rpc: () => ({ data: { urun_id: "u", kilavuz_id: "k", parca: 12, hata_kodu: 3 }, error: null }) });
+    servis.istemci = s;
+    const ek = { pdf_url: "https://y/k.pdf" };
+    expect(await kilavuzAktar(paket, ek)).toEqual({ tamam: true, parca: 12, hataKodu: 3 });
+    expect(s.cagrilar).toEqual([{ ad: "kilavuz_aktar", arg: { paket, ek } }]);
+  });
+  it("fonksiyon yoksa (PGRST202) migration uyarısı", async () => {
+    servis.istemci = sahte({ rpc: () => ({ data: null, error: { code: "PGRST202", message: "Could not find" } }) });
+    expect(await kilavuzAktar(paket, {})).toEqual({ tamam: false, neden: EKSIK });
+  });
+  it("raise exception mesajı olduğu gibi döner", async () => {
+    servis.istemci = sahte({ rpc: () => ({ data: null, error: { code: "P0001", message: YAYINDA } }) });
+    const r = await kilavuzAktar(paket, {});
+    expect(r).toEqual({ tamam: false, neden: YAYINDA });
+    expect(!r.tamam && r.neden).toMatch(/yayınlanmış/);
+  });
+  it("anahtar yok; başka hata ya da istisna", async () => {
+    expect(await kilavuzAktar(paket, {})).toEqual({ tamam: false, neden: "Sunucu anahtarı yok" });
+    servis.istemci = sahte({ rpc: () => ({ data: null, error: { code: "42501", message: "permission denied" } }) });
+    expect(await kilavuzAktar(paket, {})).toEqual({ tamam: false, neden: "Veritabanına ulaşılamadı" });
+    servis.istemci = sahte({ rpc: () => Promise.reject(new Error("ağ")) });
+    expect(await kilavuzAktar(paket, {})).toEqual({ tamam: false, neden: "Veritabanına ulaşılamadı" });
+  });
+});
+
+describe("kilavuzYayinla", () => {
+  const g = { urun: "pk-200", dil: "tr", revizyon: "Rev. 3", onaylayan: "TEST — üretici onayı değildir", not: "n" };
+  it("rpc('kilavuz_yayinla', {urun, dil, revizyon, onaylayan, not_})", async () => {
+    const s = sahte({ rpc: () => ({ data: { kilavuz_id: "k", eskiyen: 0 }, error: null }) });
+    servis.istemci = s;
+    expect(await kilavuzYayinla(g)).toEqual({ tamam: true });
+    expect(s.cagrilar).toEqual([
+      { ad: "kilavuz_yayinla", arg: { urun: "pk-200", dil: "tr", revizyon: "Rev. 3", onaylayan: g.onaylayan, not_: "n" } },
+    ]);
+  });
+  it("aynı hata kalıbı", async () => {
+    expect(await kilavuzYayinla(g)).toEqual({ tamam: false, neden: "Sunucu anahtarı yok" });
+    servis.istemci = sahte({ rpc: () => ({ data: null, error: { code: "PGRST202", message: "x" } }) });
+    expect(await kilavuzYayinla(g)).toEqual({ tamam: false, neden: EKSIK });
+    const m = "Taslak kılavuz bulunamadı (önce aktarın) ya da zaten yayında.";
+    servis.istemci = sahte({ rpc: () => ({ data: null, error: { code: "P0001", message: m } }) });
+    expect(await kilavuzYayinla(g)).toEqual({ tamam: false, neden: m });
+  });
+});
+
+describe("taslakIcerik", () => {
+  const tablolar = {
+    products: [{ id: "p1", slug: "pk-200" }],
+    manuals: [
+      { id: "m1", product_id: "p1", locale: "tr", revision: "Rev. 3" },
+      { id: "m2", product_id: "p1", locale: "en", revision: "Rev. 3" },
+    ],
+    manual_chunks: [
+      { manual_id: "m1", section_title: "Temizlik", page_start: 9, page_end: 9, is_risk: false, content: "Bez." },
+      { manual_id: "m1", section_title: "Güvenlik", page_start: 3, page_end: 4, is_risk: true, content: "Voltaj." },
+      { manual_id: "m2", section_title: "Safety", page_start: 3, page_end: 3, is_risk: true, content: "x" },
+    ],
+    error_codes: [{ manual_id: "m1", code: "E-14", meaning: "Basınç düşük", page: 22 }],
+  };
+  it("kılavuzun parçalarını (sayfa sırasıyla) ve hata kodlarını okur", async () => {
+    servis.istemci = sahte({ tablolar });
+    expect(await taslakIcerik("pk-200", "tr", "Rev. 3")).toEqual({
+      durum: "tamam",
+      veri: {
+        parcalar: [
+          { baslik: "Güvenlik", sayfa: "3–4", risk: true, metin: "Voltaj." },
+          { baslik: "Temizlik", sayfa: "9", risk: false, metin: "Bez." },
+        ],
+        hataKodlari: [{ kod: "E-14", anlam: "Basınç düşük", sayfa: 22 }],
+      },
+    });
+  });
+  it("kılavuz yoksa, anahtar yoksa, okuma düşerse 'yok'", async () => {
+    expect(await taslakIcerik("pk-200", "tr", "Rev. 3")).toEqual({ durum: "yok", neden: "Sunucu anahtarı yok" });
+    servis.istemci = sahte({ tablolar });
+    expect(await taslakIcerik("pk-200", "de", "Rev. 3")).toEqual({
+      durum: "yok",
+      neden: "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın.",
+    });
+    servis.istemci = sahte({ hata: true });
+    expect(await taslakIcerik("pk-200", "tr", "Rev. 3")).toEqual({ durum: "yok", neden: "Veritabanına ulaşılamadı" });
+  });
+});
+
+describe("cekirdekFirma", () => {
+  it("var / yok / okunamadı ayrılır", async () => {
+    expect(await cekirdekFirma("f")).toEqual({ durum: "yok", neden: "Sunucu anahtarı yok" });
+    servis.istemci = sahte({ tablolar: { companies: [{ slug: "f", name: "F", logo_url: null }] } });
+    expect(await cekirdekFirma("f")).toEqual({ durum: "tamam", veri: { slug: "f", ad: "F", logo: null } });
+    expect(await cekirdekFirma("g")).toEqual({ durum: "tamam", veri: null });
+    servis.istemci = sahte({ hata: true });
+    expect(await cekirdekFirma("f")).toEqual({ durum: "yok", neden: "Veritabanına ulaşılamadı" });
+  });
+});

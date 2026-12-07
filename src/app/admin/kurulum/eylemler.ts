@@ -1,12 +1,16 @@
 "use server";
-// Sahip: B. Firma kur sihirbazı adım 1–3 sunucu eylemleri: doğrula → dosya yükle → taslağı kaydet → sonraki adım.
+// Sahip: B. Firma kur sihirbazı adım 1–5 sunucu eylemleri: doğrula → dosya yükle / paketi aktar → taslağı kaydet
+// → sonraki adım.
 // Servis anahtarı yalnızca burada (sunucu) kullanılır. /admin/kurulum/... sayfasına POST edilir; src/proxy.ts
 // matcher'ı (/admin/:path*) bu istekleri de Basic Auth'tan geçirir.
 import { redirect } from "next/navigation";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
-import { cekirdekFirma, servisVar } from "@/modules/kurulum/cekirdek";
+import { denetle } from "@/lib/manual/paket";
+import { aktarimEki, aktarimSonrasi, formDamgasi, kilavuzDegisir, kontrolMaddeleri, kontrolSonrasi } from "@/modules/kurulum/akis";
+import { cekirdekFirma, kilavuzAktar, servisVar, taslakIcerik } from "@/modules/kurulum/cekirdek";
 import { dosyaDenetle, dosyaYukle } from "@/modules/kurulum/dosya";
 import { firmaFormuDenetle, kilavuzFormuDenetle, urunFormuDenetle, type AlanHatalari, type Dil } from "@/modules/kurulum/form";
+import { paketUyumu } from "@/modules/kurulum/paket-uyum";
 import {
   doluAdresler,
   taslakKaydet,
@@ -19,6 +23,7 @@ import type { FormDurumu } from "./_bilesen/durum";
 const ANAHTAR_YOK = "Sunucu anahtarı yok; kayıt yapılamaz.";
 const BULUNAMADI = "Kurulum bulunamadı; Firmalar ekranından yeniden açın.";
 const ADRES_DOLU = "Bu adres kullanılıyor.";
+const VT_YOK = "Veritabanına ulaşılamadı; tekrar deneyin.";
 
 const metin = (fd: FormData, ad: string): string => {
   const v = fd.get(ad);
@@ -51,6 +56,8 @@ export async function firmaKaydet(_onceki: FormDurumu, fd: FormData): Promise<Fo
     mevcut = g.t;
     if (mevcut.veri.urunEkleme) return { hatalar: {}, genel: "Ürün ekleme kipinde firma bilgileri değiştirilemez." };
   }
+  const damga = mevcut ? formDamgasi(metin(fd, "guncelleme")) : null;
+  if (damga && !damga.tamam) return { hatalar: {}, genel: damga.neden };
   const slug = mevcut?.veri.firmaKilitli ? mevcut.firmaSlug : metin(fd, "slug");
   const ad = metin(fd, "ad");
   const whatsapp = metin(fd, "whatsapp");
@@ -58,10 +65,15 @@ export async function firmaKaydet(_onceki: FormDurumu, fd: FormData): Promise<Fo
   const logo = dosya(fd, "logo");
 
   // Çekirdekte var olan firma: ürün ekleme kipine yönlendir (kendi adresi değilse).
-  if (slug && slug !== mevcut?.firmaSlug && (await cekirdekFirma(slug)))
-    return { hatalar: { slug: "Bu firma zaten var." }, varOlan: slug };
+  if (slug && slug !== mevcut?.firmaSlug) {
+    const c = await cekirdekFirma(slug);
+    if (c.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+    if (c.veri) return { hatalar: { slug: "Bu firma zaten var." }, varOlan: slug };
+  }
 
-  const dolu = (await doluAdresler()).firmalar;
+  const adresler = await doluAdresler();
+  if (adresler.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+  const dolu = adresler.veri.firmalar;
   if (mevcut) dolu.delete(mevcut.firmaSlug);
   const hatalar = firmaFormuDenetle(
     { ad, slug, logoVar: !!logo || !!mevcut?.veri.firma.logo, whatsapp, eposta },
@@ -85,7 +97,7 @@ export async function firmaKaydet(_onceki: FormDurumu, fd: FormData): Promise<Fo
     : { firmaSlug: slug, adim: 2, guncelleme: "", veri: { firma, firmaKilitli: false, urunEkleme: false, urunler: [] } };
   const k = await taslakKaydet(
     t,
-    mevcut ? metin(fd, "guncelleme") || mevcut.guncelleme : null,
+    damga?.tamam ? damga.damga : null,
     mevcut && mevcut.firmaSlug !== slug ? mevcut.firmaSlug : undefined,
   );
   if (!k.tamam) return k.neden === ADRES_DOLU ? { hatalar: { slug: k.neden } } : { hatalar: {}, genel: k.neden };
@@ -99,7 +111,9 @@ export async function urunEklemeBaslat(_onceki: FormDurumu, fd: FormData): Promi
   const var_ = await taslakOku(slug);
   if (var_.durum === "yok") return { hatalar: {}, genel: var_.neden };
   if (!var_.veri) {
-    const c = await cekirdekFirma(slug);
+    const cr = await cekirdekFirma(slug);
+    if (cr.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+    const c = cr.veri;
     if (!c) return { hatalar: {}, genel: "Bu adresle kurulmuş firma bulunamadı." };
     const k = await taslakKaydet(
       {
@@ -127,6 +141,8 @@ export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise
   const g = await taslakGetir(metin(fd, "firma"));
   if ("hata" in g) return g.hata;
   const t = g.t;
+  const damga = formDamgasi(metin(fd, "guncelleme"));
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
 
   const siralar = [...fd.keys()]
     .map((k) => /^urunler\.(\d+)\.ad$/.exec(k)?.[1])
@@ -150,7 +166,9 @@ export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise
   if (t.veri.urunler.some((u) => u.kilitli && !kalan.has(u.slug)))
     return { hatalar: {}, genel: "Adresi kilitli ürün listeden çıkarılamaz." };
 
-  const dolu = (await doluAdresler()).urunler;
+  const adresler = await doluAdresler();
+  if (adresler.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+  const dolu = adresler.veri.urunler;
   for (const u of t.veri.urunler) dolu.delete(u.slug);
   const hatalar = urunFormuDenetle(satirlar, dolu);
   satirlar.forEach((s, i) => {
@@ -179,7 +197,7 @@ export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise
 
   const k = await taslakKaydet(
     { ...t, adim: Math.max(t.adim, 3), veri: { ...t.veri, urunler } },
-    metin(fd, "guncelleme") || t.guncelleme,
+    damga.damga,
   );
   if (!k.tamam) return { hatalar: {}, genel: k.neden };
   const sirada = urunler.find((u) => u.adim === 3);
@@ -195,6 +213,10 @@ export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<
   const urunSlug = metin(fd, "urun");
   const u = t.veri.urunler.find((x) => x.slug === urunSlug);
   if (!u) return { hatalar: {}, genel: "Ürün bu kurulumda yok; Ürünler adımından seçin." };
+  const kilitli = kilavuzDegisir(u);
+  if (kilitli) return { hatalar: {}, genel: kilitli };
+  const damga = formDamgasi(metin(fd, "guncelleme"));
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
 
   const dil = metin(fd, "dil");
   const revizyon = metin(fd, "revizyon");
@@ -222,8 +244,74 @@ export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<
       adim: Math.max(t.adim, 4),
       veri: { ...t.veri, urunler: t.veri.urunler.map((x) => (x.slug === u.slug ? yeni : x)) },
     },
-    metin(fd, "guncelleme") || t.guncelleme,
+    damga.damga,
   );
   if (!k.tamam) return { hatalar: {}, genel: k.neden };
   redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=4`));
+}
+
+/**
+ * Adım 4 (ürün başına): /kilavuz-isle paketini (JSON) yükle → denetle → sihirbazla uyum → kilavuz_aktar (TASLAK).
+ * Paket kovaya yazılmaz; doğrudan veritabanına aktarılır. Başarılıysa firma ve ürün adresi kilitlenir, ürün 5.
+ * adıma geçer. Aynı revizyon taslaksa yeniden aktarılabilir (içerik yenilenir); yayınlanmışsa fonksiyonun hatası.
+ */
+export async function paketAktar(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const t = g.t;
+  const u = t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
+  if (!u) return { hatalar: {}, genel: "Ürün bu kurulumda yok; Ürünler adımından seçin." };
+  if (!u.kilavuz) return { hatalar: {}, genel: "Önce 3. adımda kılavuz bilgilerini kaydedin." };
+  const damga = formDamgasi(metin(fd, "guncelleme"));
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
+
+  const d = dosya(fd, "paket");
+  if (!d) return { hatalar: { paket: "Paket dosyasını seçin." } };
+  const dosyaHata = dosyaDenetle({ ad: d.name, tip: d.type, boyut: d.size }, "paket");
+  if (dosyaHata) return { hatalar: { paket: dosyaHata } };
+  let girdi: unknown;
+  try {
+    girdi = JSON.parse(await d.text());
+  } catch {
+    return { hatalar: { paket: "Paket okunamadı: geçerli bir JSON değil." } };
+  }
+  const den = denetle(girdi);
+  if (!den.paket)
+    return { hatalar: {}, genel: "Paket denetimden geçmedi; aktarılmadı.", liste: den.hatalar, uyarilar: den.uyarilar };
+  const uyum = paketUyumu(den.paket, t.veri.firma, u);
+  if (uyum.length > 0)
+    return { hatalar: {}, genel: "Paket bu ürünle uyuşmuyor; aktarılmadı.", liste: uyum, uyarilar: den.uyarilar };
+
+  const a = await kilavuzAktar(den.paket, aktarimEki(t, u));
+  if (!a.tamam) return { hatalar: {}, genel: a.neden, uyarilar: den.uyarilar };
+  const k = await taslakKaydet(aktarimSonrasi(t, u.slug, den.uyarilar), damga.damga);
+  if (!k.tamam) return { hatalar: {}, genel: `Kılavuz taslak olarak aktarıldı ama kurulum kaydedilemedi: ${k.neden}` };
+  redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=5`));
+}
+
+/**
+ * Adım 5 (ürün başına): "kontrol" onay kutuları. islem=devam ise her madde işaretli olmalı; ürün 6. adıma geçer.
+ * Maddeler sunucuda, veritabanındaki taslak kılavuzdan yeniden hesaplanır (istemciye güvenilmez).
+ */
+export async function kontrolKaydet(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const t = g.t;
+  const u = t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
+  if (!u?.kilavuz) return { hatalar: {}, genel: "Ürün bu kurulumda yok; Ürünler adımından seçin." };
+  const damga = formDamgasi(metin(fd, "guncelleme"));
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
+
+  const icerik = await taslakIcerik(u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
+  if (icerik.durum === "yok") return { hatalar: {}, genel: icerik.neden };
+  const maddeler = kontrolMaddeleri(icerik.veri, u.paketUyarilari ?? []).map((m) => m.anahtar);
+  const isaretli = fd.getAll("kontrol").filter((v): v is string => typeof v === "string");
+  const devam = metin(fd, "islem") === "devam";
+  const s = kontrolSonrasi(t, u.slug, isaretli, maddeler, devam);
+  if ("neden" in s) return { hatalar: {}, genel: s.neden };
+  const k = await taslakKaydet(s.t, damga.damga);
+  if (!k.tamam) return { hatalar: {}, genel: k.neden };
+  redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=${devam ? 6 : 5}`));
 }

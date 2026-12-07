@@ -40,6 +40,10 @@ describe("firmaFormuDenetle", () => {
     expect(firmaFormuDenetle(firma({ slug: "Örnek" }), bos, false).slug).toMatch(/^Adres yalnızca küçük harf/);
     expect(firmaFormuDenetle(firma({ slug: "yeni" }), bos, false).slug).toBe("Bu adres panelde ayrılmış; başka bir adres seçin.");
   });
+  it("unvan en çok 200 karakter", () => {
+    expect(firmaFormuDenetle(firma({ ad: "a".repeat(200) }), bos, false)).toEqual({});
+    expect(firmaFormuDenetle(firma({ ad: "a".repeat(201) }), bos, false).ad).toBe("En çok 200 karakter.");
+  });
 });
 
 describe("urunFormuDenetle", () => {
@@ -54,6 +58,16 @@ describe("urunFormuDenetle", () => {
     const h = urunFormuDenetle([u("pk-200", { ad: "", model: " " })], bos);
     expect(h["urunler.0.ad"]).toBe("Ürün adı gerekli.");
     expect(h["urunler.0.model"]).toBe("Model gerekli.");
+  });
+  it("ad, model, seri en çok 200 karakter", () => {
+    const uzun = "a".repeat(201);
+    const h = urunFormuDenetle([{ ...u("pk-200", { ad: uzun, model: uzun }), seri: uzun }], bos);
+    expect(h).toEqual({
+      "urunler.0.ad": "En çok 200 karakter.",
+      "urunler.0.model": "En çok 200 karakter.",
+      "urunler.0.seri": "En çok 200 karakter.",
+    });
+    expect(urunFormuDenetle([{ ...u("pk-200", { ad: "a".repeat(200) }), seri: "a".repeat(200) }], bos)).toEqual({});
   });
   it("aynı adres iki üründe: ikincisinde hata", () => {
     const h = urunFormuDenetle([u("pk-200"), u("pk-200")], bos);
@@ -87,6 +101,10 @@ describe("kilavuzFormuDenetle", () => {
       tarih: "Tarih YYYY-AA-GG biçiminde olmalı.",
       pdf: "Kılavuz PDF'i gerekli.",
     });
+  });
+  it("revizyon en çok 200 karakter", () => {
+    expect(kilavuzFormuDenetle(k({ revizyon: "r".repeat(201) })).revizyon).toBe("En çok 200 karakter.");
+    expect(kilavuzFormuDenetle(k({ revizyon: "r".repeat(200) }))).toEqual({});
   });
   it("var olmayan tarih reddedilir", () => {
     expect(kilavuzFormuDenetle(k({ tarih: "2026-02-31" })).tarih).toBe("Tarih YYYY-AA-GG biçiminde olmalı.");

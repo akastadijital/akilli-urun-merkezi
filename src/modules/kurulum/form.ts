@@ -13,6 +13,9 @@ const AYRILMIS = new Set(["yeni"]);
 const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WHATSAPP = /^[1-9][0-9]{7,14}$/;
 const TARIH = /^(\d{4})-(\d{2})-(\d{2})$/;
+const EN_COK = 200;
+const UZUN = "En çok 200 karakter.";
+const uzun = (s: string | undefined) => (s ?? "").trim().length > EN_COK;
 
 /** adresDenetle'nin metnini form diline çevirir (nokta ile biter). */
 function adresHatasi(slug: string, dolu: Set<string>): string | null {
@@ -27,6 +30,7 @@ export function firmaFormuDenetle(
 ): AlanHatalari {
   const h: AlanHatalari = {};
   if (!g.ad.trim()) h.ad = "Firma unvanı gerekli.";
+  else if (uzun(g.ad)) h.ad = UZUN;
   const slugHata = AYRILMIS.has(g.slug)
     ? "Bu adres panelde ayrılmış; başka bir adres seçin."
     : adresHatasi(g.slug, dolu);
@@ -41,13 +45,19 @@ export function firmaFormuDenetle(
 }
 
 /** Anahtarlar: "urunler" (liste boş) ya da "urunler.<i>.<alan>". */
-export function urunFormuDenetle(urunler: { ad: string; model: string; slug: string }[], dolu: Set<string>): AlanHatalari {
+export function urunFormuDenetle(
+  urunler: { ad: string; model: string; slug: string; seri?: string }[],
+  dolu: Set<string>,
+): AlanHatalari {
   const h: AlanHatalari = {};
   if (urunler.length === 0) return { urunler: "En az bir ürün ekleyin." };
   const gorulen = new Set<string>();
   urunler.forEach((u, i) => {
     if (!u.ad.trim()) h[`urunler.${i}.ad`] = "Ürün adı gerekli.";
+    else if (uzun(u.ad)) h[`urunler.${i}.ad`] = UZUN;
     if (!u.model.trim()) h[`urunler.${i}.model`] = "Model gerekli.";
+    else if (uzun(u.model)) h[`urunler.${i}.model`] = UZUN;
+    if (uzun(u.seri)) h[`urunler.${i}.seri`] = UZUN;
     const slugHata = adresHatasi(u.slug, dolu);
     if (slugHata) h[`urunler.${i}.slug`] = slugHata;
     else if (gorulen.has(u.slug)) h[`urunler.${i}.slug`] = "Bu adres başka bir üründe de var.";
@@ -67,6 +77,7 @@ export function kilavuzFormuDenetle(g: { dil: string; revizyon: string; tarih: s
   const h: AlanHatalari = {};
   if (!(DILLER as readonly string[]).includes(g.dil)) h.dil = "Dil seçin: Türkçe, İngilizce ya da Almanca.";
   if (!g.revizyon.trim()) h.revizyon = "Revizyon gerekli.";
+  else if (uzun(g.revizyon)) h.revizyon = UZUN;
   if (!gecerliTarih(g.tarih)) h.tarih = "Tarih YYYY-AA-GG biçiminde olmalı.";
   if (!g.pdfVar) h.pdf = "Kılavuz PDF'i gerekli.";
   return h;

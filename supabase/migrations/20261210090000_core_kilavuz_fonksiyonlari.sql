@@ -57,6 +57,12 @@ begin
   if nullif(ek ->> 'logo_url', '') is not null then
     update companies set logo_url = ek ->> 'logo_url' where slug = v_firma_slug;
   end if;
+  if nullif(ek ->> 'service_whatsapp', '') is not null then
+    update companies set service_whatsapp = ek ->> 'service_whatsapp' where slug = v_firma_slug;
+  end if;
+  if nullif(ek ->> 'service_email', '') is not null then
+    update companies set service_email = ek ->> 'service_email' where slug = v_firma_slug;
+  end if;
   if nullif(ek ->> 'image_url', '') is not null then
     update products set image_url = ek ->> 'image_url' where slug = v_urun_slug;
   end if;

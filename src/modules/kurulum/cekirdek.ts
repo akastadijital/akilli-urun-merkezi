@@ -1,5 +1,12 @@
-// Sahip: B. Sihirbazın çekirdek firma sorgusu (companies, yalnızca okuma; servis rolü, sunucu tarafı).
+// Sahip: B. Sihirbazın çekirdekle konuştuğu yer (servis rolü, yalnızca sunucu): firma okuma, A'nın
+// kilavuz_aktar / kilavuz_yayinla fonksiyonları (docs/sozlesmeler.md bölüm 4), taslak kılavuz içeriği.
+import type { Paket } from "@/lib/manual/paket";
 import { getServiceSupabase } from "@/lib/supabase";
+import type { Bolum } from "@/modules/gelisim/veri";
+
+const ANAHTAR_YOK = "Sunucu anahtarı yok";
+const ULASILAMADI = "Veritabanına ulaşılamadı";
+const FONKSIYON_YOK = "Kılavuz fonksiyonları veritabanında yok: kilavuz_fonksiyonlari migration'ı uygulanmamış.";
 
 export interface CekirdekFirma {
   slug: string;
@@ -7,19 +14,135 @@ export interface CekirdekFirma {
   logo: string | null;
 }
 
-/** Çekirdekte bu adresle firma varsa döner; yoksa, anahtar yoksa ya da okunamazsa null. */
-export async function cekirdekFirma(slug: string): Promise<CekirdekFirma | null> {
+/** Çekirdekte bu adresle firma: varsa veri, yoksa null; anahtar yok ya da okunamadıysa "yok". */
+export async function cekirdekFirma(slug: string): Promise<Bolum<CekirdekFirma | null>> {
   const sb = getServiceSupabase();
-  if (!sb) return null;
+  if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
   try {
     const r = await sb.from("companies").select("slug, name, logo_url").eq("slug", slug).maybeSingle();
-    if (r.error || !r.data) return null;
+    if (r.error) throw r.error;
+    if (!r.data) return { durum: "tamam", veri: null };
     const c = r.data as { slug: string; name: string; logo_url: string | null };
-    return { slug: c.slug, ad: c.name, logo: c.logo_url ?? null };
+    return { durum: "tamam", veri: { slug: c.slug, ad: c.name, logo: c.logo_url ?? null } };
   } catch {
-    return null;
+    return { durum: "yok", neden: ULASILAMADI };
   }
 }
 
 /** Sunucu anahtarı tanımlı mı (yazma ekranları anahtarsız kapalı gösterilir). */
 export const servisVar = (): boolean => getServiceSupabase() !== null;
+
+/** kilavuz_aktar'ın ek'i: yalnızca verilen anahtarlar çekirdekte güncellenir. */
+export interface AktarimEki {
+  logo_url?: string;
+  image_url?: string;
+  pdf_url?: string;
+  service_whatsapp?: string;
+  service_email?: string;
+}
+
+type RpcHata = { code?: string; message?: string } | null;
+
+/** PostgREST hatasını Türkçe nedene çevirir: fonksiyon yok / raise exception metni / genel. */
+function rpcNedeni(e: RpcHata): string {
+  if (e?.code === "PGRST202") return FONKSIYON_YOK;
+  // P0001 = plpgsql raise exception: fonksiyonun kendi Türkçe metni (ör. yayınlanmış revizyon).
+  if (e?.code === "P0001" && e.message) return e.message;
+  return ULASILAMADI;
+}
+
+/** Paketi TASLAK olarak aktarır (aynı revizyonun taslağı varsa içeriği yenilenir; yayınlanmışsa hata). */
+export async function kilavuzAktar(
+  p: Paket,
+  ek: AktarimEki,
+): Promise<{ tamam: true; parca: number; hataKodu: number } | { tamam: false; neden: string }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { tamam: false, neden: ANAHTAR_YOK };
+  try {
+    const r = await sb.rpc("kilavuz_aktar", { paket: p, ek });
+    if (r.error) return { tamam: false, neden: rpcNedeni(r.error) };
+    const d = r.data as { parca: number; hata_kodu: number };
+    return { tamam: true, parca: d.parca, hataKodu: d.hata_kodu };
+  } catch {
+    return { tamam: false, neden: ULASILAMADI };
+  }
+}
+
+/** Taslak kılavuzu üretici onayıyla yayınlar (approvals kaydı fonksiyonun içinde). */
+export async function kilavuzYayinla(g: {
+  urun: string;
+  dil: string;
+  revizyon: string;
+  onaylayan: string;
+  not?: string;
+}): Promise<{ tamam: true } | { tamam: false; neden: string }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { tamam: false, neden: ANAHTAR_YOK };
+  try {
+    const r = await sb.rpc("kilavuz_yayinla", {
+      urun: g.urun,
+      dil: g.dil,
+      revizyon: g.revizyon,
+      onaylayan: g.onaylayan,
+      not_: g.not ?? null,
+    });
+    if (r.error) return { tamam: false, neden: rpcNedeni(r.error) };
+    return { tamam: true };
+  } catch {
+    return { tamam: false, neden: ULASILAMADI };
+  }
+}
+
+export interface TaslakIcerik {
+  /** sayfa: "3" ya da "3–4" */
+  parcalar: { baslik: string; sayfa: string; risk: boolean; metin: string }[];
+  hataKodlari: { kod: string; anlam: string; sayfa: number }[];
+}
+
+/** Ürünün bu dil+revizyondaki kılavuzunun (taslak ya da yayında) parçaları ve hata kodları, sayfa sırasıyla. */
+export async function taslakIcerik(urunSlug: string, dil: string, revizyon: string): Promise<Bolum<TaslakIcerik>> {
+  const sb = getServiceSupabase();
+  if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
+  try {
+    const urun = await sb.from("products").select("id").eq("slug", urunSlug).maybeSingle();
+    if (urun.error) throw urun.error;
+    const kilavuz = urun.data
+      ? await sb
+          .from("manuals")
+          .select("id")
+          .eq("product_id", (urun.data as { id: string }).id)
+          .eq("locale", dil)
+          .eq("revision", revizyon)
+          .maybeSingle()
+      : null;
+    if (kilavuz?.error) throw kilavuz.error;
+    if (!kilavuz?.data) return { durum: "yok", neden: "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın." };
+    const id = (kilavuz.data as { id: string }).id;
+    const [parcalar, kodlar] = await Promise.all([
+      sb
+        .from("manual_chunks")
+        .select("section_title, page_start, page_end, is_risk, content")
+        .eq("manual_id", id)
+        .order("page_start"),
+      sb.from("error_codes").select("code, meaning, page").eq("manual_id", id).order("page"),
+    ]);
+    if (parcalar.error) throw parcalar.error;
+    if (kodlar.error) throw kodlar.error;
+    type P = { section_title: string; page_start: number; page_end: number; is_risk: boolean; content: string };
+    type K = { code: string; meaning: string; page: number };
+    return {
+      durum: "tamam",
+      veri: {
+        parcalar: ((parcalar.data ?? []) as P[]).map((p) => ({
+          baslik: p.section_title,
+          sayfa: p.page_end > p.page_start ? `${p.page_start}–${p.page_end}` : String(p.page_start),
+          risk: p.is_risk,
+          metin: p.content,
+        })),
+        hataKodlari: ((kodlar.data ?? []) as K[]).map((k) => ({ kod: k.code, anlam: k.meaning, sayfa: k.page })),
+      },
+    };
+  } catch {
+    return { durum: "yok", neden: ULASILAMADI };
+  }
+}
