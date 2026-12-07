@@ -24,6 +24,7 @@ Girdi: Firma adı, web sitesi, açık PDF (katalog veya kılavuz), hedef dil(ler
 - Adım 1–3 sonrası: `demolar/<firma>/demo.json` + `demolar/<firma>/<model>/paket.<dil>.json` (A'nın paket biçimi), sonra `npm run demo -- denetle demolar/<firma>`. Hata varsa durma noktası.
 - Adım 6–7: `npm run demo -- hazirla demolar/<firma> --site https://<site> --takip` → `qr.png`, `mesaj.md`, `satis/takip.csv` satırı.
 - Her hafta: `npm run demo -- suresi-dolan`; listelenenleri sil.
+- Satış bloğunda: `npm run demo -- kuyruk` (haftada 5), elle gönder, `npm run demo -- asama <firma> gonderildi`; görüşme/pilot olunca yine `asama`. Oran: `npm run demo -- ozet`.
 
 ## Kurallar
 - Demo sayfasına "Bu bir tanıtım demosudur, firmanın resmi kılavuzu değildir" notunu ekle.

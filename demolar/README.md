@@ -42,5 +42,18 @@ npm run demo -- suresi-dolan
 - `hazirla`: QR PNG + en fazla 4 cümlelik gönderim mesajı; `--takip` ile `satis/takip.csv`'ye `demo_hazir` satırı (aynı link varsa eklemez).
 - `suresi-dolan`: silinme günü gelmiş demoları listeler; dizini ve veritabanındaki demo kaydını kaldırın.
 
+## Haftalık gönderim (satış bloğu)
+
+```
+npm run demo -- kuyruk            # bu haftanın 5 demosu: mesaj, QR yolu, numarasız WhatsApp bağlantısı
+npm run demo -- asama <firma> gonderildi [--kanal linkedin]
+npm run demo -- asama <firma> gorusme | pilot | kapandi [--not "…"]
+npm run demo -- ozet              # gönderilen → görüşme → pilot oranı
+```
+
+- Mesajlar **otomatik gönderilmez**; ortak, satış bloğunda elle gönderir ve `asama` ile işler. Telefon/e-posta saklanmaz.
+- Kuyruk: aşaması `demo_hazir`, `demo.json`'u geçerli ve silinmeye en az 3 gün kalan demolar, en eski önce.
+- `takip.csv`'ye CRM'den gelen satırlar da yazılabilir; `demo_url`'si olmayan satırlar kuyruğa girmez.
+
 ## Açık konu
 Asistan yalnızca **yayınlanmış** (üretici onaylı) kılavuzdan cevap verir. Hedef firmanın onayı olmayan demo paketinin sohbette nasıl kullanılacağı A ile birlikte karara bağlanacak (`docs/durum.md` İstekler). O zamana kadar demo sohbeti yalnızca örnek ürünle (`ornek-makine/pk-200`) çalışır.
