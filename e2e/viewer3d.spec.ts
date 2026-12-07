@@ -27,6 +27,15 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     await expect(sensor).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
 
+    // Teklif: örnek firmada yalnızca e-posta var → mailto; tıklama quote_click olayı gönderir.
+    const teklif = page.getByRole("link", { name: "Bu parça için teklif iste" });
+    await expect(teklif).toHaveAttribute("href", /^mailto:servis@example\.com\?subject=/);
+    const quote = page.waitForRequest(
+      (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"quote_click"'),
+    );
+    await teklif.click({ noWaitAfter: true });
+    expect(JSON.parse((await quote).postData() ?? "{}")).toMatchObject({ event: "quote_click", productSlug: "pk-200" });
+
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await ctx.close();

@@ -28,8 +28,8 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 | Konu | Durum | Not |
 | --- | --- | --- |
 | 0. Ortak kurulum (BASLA.md) | tamam, 2026-12-07 | Windows, Node 24; `npm run check` ve `test:e2e` yeşil; Supabase publishable anahtar, pluginler ve Supabase MCP girişi tamam |
-| 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | PR'da (b/viewer3d-parca-secici) | Dokunarak ve listeden seçim, vurgu, `view_3d`/`view_ar` ölçümü; örnek GLB 7 KB (`scripts/3d/ornek-model.mjs`); demo: `/demo/ornek-makine/pk-200` |
-| 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | sırada | `src/modules/olcum/`, `src/app/admin/` |
+| 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | **bitti** (PR #12) | Dokunarak ve listeden seçim, vurgu, `view_3d`/`view_ar` ölçümü; örnek GLB 7 KB (`scripts/3d/ornek-model.mjs`); demo: `/demo/ornek-makine/pk-200` |
+| 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | PR'da (b/olcum-huni) | `view_3d`/`view_ar` #12'de; `quote_click`: seçili parça için "teklif iste" (WhatsApp/e-posta, mesaj hazır). `/admin`: Basic Auth (`ADMIN_KULLANICI`/`ADMIN_PAROLA`, yoksa 404), KPI + huni + günlük açılış + tablo; veri `huni_ozet`/`olay_gunluk` (migration `20261208090000_ext_huni.sql`, birleşince uygulanacak). Gerçek veri için `SUPABASE_SERVICE_ROLE_KEY` gerekir |
 | 3. Tanıtım sitesi + alan adı / marka adı kararı | sırada | `src/app/(site)/` |
 | 4. `/demo-hazirla` hattı: ilk hedef firma listesi | sırada | `satis/takip.csv` |
 
@@ -42,11 +42,12 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Engeller / bekleyen
 - Gerçek kılavuz (tanıdık üretici) henüz yok
 - AI sağlayıcı testi (20 soru) yapılmadı
-- Embedding araması (model kararı açık) sonra; şimdilik sözcük araması. Gerçek veride /api/chat için SUPABASE_SERVICE_ROLE_KEY gerekir
-- `view_3d`, `view_ar`, `quote_click`, `chat_question`, `chat_escalation` olayları ilgili özellikler yazılınca bağlanacak
+- Embedding araması (model kararı açık) sonra; şimdilik sözcük araması. Gerçek veride /api/chat ve /admin için SUPABASE_SERVICE_ROLE_KEY gerekir
+- Ölçüm olaylarının hepsi bağlandı: `chat_question`/`chat_escalation` (A, #13), `view_3d`/`view_ar`/`quote_click` (B)
 
 ## Bitti
 - 2026-12-07 Ürün sayfasında servis asistanı arayüzü (ChatPanel + ProductAssistant): risk kırmızı uyarı, kaynak sayfa, servise aktarma, chat_question/chat_escalation olayları, 3D parça seçimi → partContext; 375px e2e (4 test)
+- 2026-12-07 Viewer3D parça seçici (B, PR #12): model-viewer, dokunarak/listeden seçim, örnek GLB, /demo sayfası
 - 2026-12-07 /api/chat gerçek RAG: onaylı parçalardan kaynak sayfalı cevap, uydurmaz (handoff), risk uyarısı, hız sınırı, konu bazlı kayıt; 19 yeni test
 - 2026-12-07 BASLA.md: yeni ortağın Claude'u için uçtan uca kurulum rehberi
 - 2026-12-07 Supabase güvenlik sertleştirmesi (canlıya uygulandı; migration 130000/130100). Not: analytics_events spam riski için sunucu tarafı hız sınırı sonra (A/B ortak)

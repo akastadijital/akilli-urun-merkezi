@@ -1,0 +1,41 @@
+import { expect, test } from "@playwright/test";
+
+// Sahip: B. /admin huni paneli, telefon (375px). Kimlik: playwright.config.ts webServer.env (yalnızca test değeri).
+// Supabase boş → panel örnek veriyle çalışır.
+const KIMLIK = { username: "test-admin", password: "test-parola" };
+
+test.describe("/admin (ölçüm hunisi)", () => {
+  test("kimliksiz ve yanlış kimlikle 401 + Basic Auth isteği", async ({ request }) => {
+    const yok = await request.get("/admin");
+    expect(yok.status()).toBe(401);
+    expect(yok.headers()["www-authenticate"]).toMatch(/^Basic /);
+
+    const yanlis = await request.get("/admin", {
+      headers: { authorization: `Basic ${Buffer.from("test-admin:yanlis").toString("base64")}` },
+    });
+    expect(yanlis.status()).toBe(401);
+  });
+
+  test("doğru kimlikle huni, KPI ve tablo görünür; aralık seçilir; yatay kaydırma yok", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+    const page = await ctx.newPage();
+    const yanit = await page.goto("/admin");
+    expect(yanit?.status()).toBe(200);
+    expect(yanit?.headers()["x-robots-tag"]).toContain("noindex");
+
+    await expect(page.getByRole("heading", { level: 1, name: "Ölçüm hunisi" })).toBeVisible();
+    await expect(page.getByText("Örnek veri")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Son 30 gün" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Huni: QR açılışından teklife" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "Paketleme Makinesi (PK-200)" })).toBeVisible();
+
+    await page.getByRole("link", { name: "Son 7 gün" }).click();
+    await expect(page).toHaveURL(/\/admin\?gun=7$/);
+    await expect(page.getByRole("link", { name: "Son 7 gün" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("img", { name: /açılış$/ })).toHaveCount(7);
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+});

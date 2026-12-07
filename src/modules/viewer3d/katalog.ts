@@ -1,7 +1,9 @@
 // Sahip: B. 3D model verisi: Supabase (assets_3d + parts) ya da Supabase yokken örnek katalog.
+import { demoCompanies, demoProducts } from "../../lib/demo-data";
 import { getSupabase } from "../../lib/supabase";
 import type { PartTag, ProductSlug } from "../../lib/contracts";
 import type { Locale } from "../../lib/types";
+import type { Iletisim } from "./teklif";
 
 export interface Part3D {
   /** parts.tag; GLB'de bu parçanın malzeme adı da aynıdır. */
@@ -12,6 +14,10 @@ export interface Part3D {
 export interface Model3D {
   glbUrl: string;
   parts: Part3D[];
+  /** Teklif mesajında geçen ürün adı ve modeli. */
+  urun: { name: string; model: string };
+  /** Üreticinin servis kanalı; yoksa teklif bağlantısı gösterilmez. */
+  iletisim: Iletisim | null;
 }
 
 // Örnek veri: gerçek müşteri modeli değildir. GLB: scripts/3d/ornek-model.mjs üretir.
@@ -32,7 +38,14 @@ const ORNEK: Record<string, { glbUrl: string; parts: { tag: PartTag; label: Reco
 export function ornekModel(slug: ProductSlug, locale: Locale): Model3D | null {
   const m = ORNEK[slug];
   if (!m) return null;
-  return { glbUrl: m.glbUrl, parts: m.parts.map((p) => ({ tag: p.tag, label: p.label[locale] })) };
+  const urun = demoProducts.find((p) => p.slug === slug);
+  const firma = urun && demoCompanies.find((c) => c.slug === urun.companySlug);
+  return {
+    glbUrl: m.glbUrl,
+    parts: m.parts.map((p) => ({ tag: p.tag, label: p.label[locale] })),
+    urun: { name: urun?.name ?? slug, model: urun?.model ?? slug },
+    iletisim: firma ? { whatsapp: firma.serviceWhatsapp, email: firma.serviceEmail } : null,
+  };
 }
 
 /**
@@ -45,7 +58,9 @@ export async function modelGetir(slug: ProductSlug, locale: Locale): Promise<Mod
 
   const { data, error } = await db
     .from("products")
-    .select("assets_3d(glb_url, created_at), parts(tag, label)")
+    .select(
+      "name, model, assets_3d(glb_url, created_at), parts(tag, label), companies(service_whatsapp, service_email)",
+    )
     .eq("slug", slug)
     .maybeSingle();
   if (error || !data) return null;
@@ -53,5 +68,12 @@ export async function modelGetir(slug: ProductSlug, locale: Locale): Promise<Mod
   const assets = [...(data.assets_3d ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const glbUrl = assets[0]?.glb_url;
   if (!glbUrl) return null;
-  return { glbUrl, parts: (data.parts ?? []).map((p) => ({ tag: p.tag, label: p.label })) };
+  // Tekil ilişki PostgREST'te nesne döner; tip üretimi olmadığı için dizi ihtimaline karşı da bakılır.
+  const firma = Array.isArray(data.companies) ? data.companies[0] : data.companies;
+  return {
+    glbUrl,
+    parts: (data.parts ?? []).map((p) => ({ tag: p.tag, label: p.label })),
+    urun: { name: data.name, model: data.model },
+    iletisim: firma ? { whatsapp: firma.service_whatsapp, email: firma.service_email } : null,
+  };
 }

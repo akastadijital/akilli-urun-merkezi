@@ -24,9 +24,15 @@ async function DemoContent({ params }: { params: Promise<{ firma: string; model:
 
   const product = await getProduct(slug);
   if (!product || product.companySlug !== firma) notFound();
-  const model3d = ornekModel(product.slug, locale);
-  if (!model3d) notFound();
+  const ornek = ornekModel(product.slug, locale);
+  if (!ornek) notFound();
   const company = await getCompany(firma);
+  // Ürün adı ve servis kanalı gerçek kayıttan (Supabase bağlıysa oradan) gelir; model ve parçalar örnek katalogdan.
+  const model3d = {
+    ...ornek,
+    urun: { name: product.name, model: product.model },
+    iletisim: company ? { whatsapp: company.serviceWhatsapp, email: company.serviceEmail } : null,
+  };
 
   return (
     <div lang={locale} className="flex flex-col gap-6">

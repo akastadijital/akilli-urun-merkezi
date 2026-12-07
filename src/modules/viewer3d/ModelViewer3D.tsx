@@ -6,6 +6,7 @@ import type { PartTag, ProductSlug } from "../../lib/contracts";
 import type { Locale } from "../../lib/types";
 import { track } from "../olcum";
 import type { Model3D } from "./katalog";
+import { teklifBaglantisi } from "./teklif";
 
 type MvMaterial = { name: string; setEmissiveFactor(rgb: [number, number, number]): void };
 type MvElement = HTMLElement & {
@@ -32,13 +33,17 @@ declare module "react" {
   }
 }
 
-const METIN: Record<Locale, { baslik: string; ipucu: string; secili: string; parcalar: string; alt: string }> = {
+const METIN: Record<
+  Locale,
+  { baslik: string; ipucu: string; secili: string; parcalar: string; alt: string; teklif: string }
+> = {
   tr: {
     baslik: "3D görünüm",
     ipucu: "Döndürmek için sürükleyin, parçayı seçmek için dokunun.",
     secili: "Seçilen parça",
     parcalar: "Parçalar",
     alt: "Ürünün 3D modeli",
+    teklif: "Bu parça için teklif iste",
   },
   en: {
     baslik: "3D view",
@@ -46,6 +51,7 @@ const METIN: Record<Locale, { baslik: string; ipucu: string; secili: string; par
     secili: "Selected part",
     parcalar: "Parts",
     alt: "3D model of the product",
+    teklif: "Request a quote for this part",
   },
   de: {
     baslik: "3D-Ansicht",
@@ -53,6 +59,7 @@ const METIN: Record<Locale, { baslik: string; ipucu: string; secili: string; par
     secili: "Ausgewähltes Teil",
     parcalar: "Teile",
     alt: "3D-Modell des Produkts",
+    teklif: "Angebot für dieses Teil anfordern",
   },
 };
 
@@ -111,6 +118,8 @@ export function ModelViewer3D({
     for (const m of mats) m.setEmissiveFactor(m.name === secili ? VURGU : SIFIR);
   }, [secili]);
 
+  const teklifHref = secili ? teklifBaglantisi(model.iletisim, locale, model.urun, etiketler.get(secili) ?? secili) : null;
+
   function sec(tag: PartTag) {
     if (!etiketler.has(tag)) return;
     setSecili(tag);
@@ -154,6 +163,17 @@ export function ModelViewer3D({
           </>
         )}
       </p>
+      {teklifHref && (
+        <a
+          href={teklifHref}
+          target={teklifHref.startsWith("https:") ? "_blank" : undefined}
+          rel="noopener noreferrer"
+          onClick={() => track({ event: "quote_click", productSlug, locale })}
+          className="mt-2 flex min-h-11 items-center justify-center rounded-lg bg-amber-500 px-4 text-center font-medium text-neutral-950 hover:bg-amber-400"
+        >
+          {t.teklif}
+        </a>
+      )}
 
       <h3 className="mt-2 text-sm font-medium">{t.parcalar}</h3>
       <ul className="mt-2 flex flex-wrap gap-2">
