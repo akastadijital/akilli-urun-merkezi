@@ -1,0 +1,63 @@
+// Sahip: B. Kurulum sihirbazı dosya yükleme: denetim + Storage (kaynak: özel asıl, yayin: açık kopya).
+import { randomBytes } from "node:crypto";
+import { getServiceSupabase } from "@/lib/supabase";
+
+export type DosyaTuru = "pdf" | "gorsel" | "paket";
+
+const MB = 1024 * 1024;
+export const SINIRLAR: Record<DosyaTuru, { bayt: number; tipler: string[] }> = {
+  pdf: { bayt: 50 * MB, tipler: ["application/pdf"] },
+  gorsel: { bayt: 5 * MB, tipler: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"] },
+  paket: { bayt: 20 * MB, tipler: ["application/json"] },
+};
+
+const TUR_METNI: Record<DosyaTuru, { buyuk: string; tip: string }> = {
+  pdf: { buyuk: "PDF", tip: "Yalnızca PDF yüklenebilir." },
+  gorsel: { buyuk: "Görsel", tip: "Yalnızca PNG, JPG, WebP ya da SVG yüklenebilir." },
+  paket: { buyuk: "Paket", tip: "Yalnızca JSON paket yüklenebilir." },
+};
+
+/** Hata metni ya da null (geçerli). */
+export function dosyaDenetle(d: { ad: string; tip: string; boyut: number }, tur: DosyaTuru): string | null {
+  const sinir = SINIRLAR[tur];
+  if (d.boyut <= 0) return "Dosya boş.";
+  if (!sinir.tipler.includes(d.tip)) return TUR_METNI[tur].tip;
+  if (d.boyut > sinir.bayt) return `${TUR_METNI[tur].buyuk} en çok ${sinir.bayt / MB} MB olabilir.`;
+  return null;
+}
+
+const HARFLER: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
+
+export function guvenliAd(ad: string): string {
+  const temiz = ad
+    .replace(/İ/g, "i")
+    .toLowerCase()
+    .replace(/[çğıöşü]/g, (h) => HARFLER[h] ?? h)
+    .replace(/[^a-z0-9.-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return temiz || "dosya";
+}
+
+/** yayin kovasına <firmaSlug>/<12 hex>-<güvenli ad> yazar, kaynak kovasına aynı baytları; adres yayin'in açık URL'i. */
+export async function dosyaYukle(
+  d: File,
+  tur: "pdf" | "gorsel",
+  firmaSlug: string,
+): Promise<{ tamam: true; adres: string } | { tamam: false; neden: string }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { tamam: false, neden: "Sunucu anahtarı yok" };
+  const hata = dosyaDenetle({ ad: d.name, tip: d.type, boyut: d.size }, tur);
+  if (hata) return { tamam: false, neden: hata };
+  const yol = `${firmaSlug}/${randomBytes(6).toString("hex")}-${guvenliAd(d.name)}`;
+  try {
+    const baytlar = new Uint8Array(await d.arrayBuffer());
+    const secenek = { contentType: d.type, upsert: false };
+    for (const kova of ["kaynak", "yayin"] as const) {
+      const r = await sb.storage.from(kova).upload(yol, baytlar, secenek);
+      if (r.error) return { tamam: false, neden: "Dosya yüklenemedi" };
+    }
+    return { tamam: true, adres: sb.storage.from("yayin").getPublicUrl(yol).data.publicUrl };
+  } catch {
+    return { tamam: false, neden: "Dosya yüklenemedi" };
+  }
+}
