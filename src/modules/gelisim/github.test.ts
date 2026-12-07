@@ -62,9 +62,22 @@ describe("githubOku", () => {
     expect(s.acik.map((p) => p.ci)).toEqual(["basarisiz", "yok"]);
   });
 
+  it("check-runs izni yoksa Actions iş akışı koşularından okur", async () => {
+    const { getir, cagrilar } = sahte((yol) => {
+      if (yol.includes("/check-runs")) return json({}, 403);
+      if (yol.startsWith("/actions/runs?head_sha=bbb222"))
+        return json({ workflow_runs: [{ status: "completed", conclusion: "success" }] });
+      if (yol.startsWith("/actions/runs?head_sha=ccc333")) return json({ workflow_runs: [{ status: "in_progress", conclusion: null }] });
+      return json({}, 500);
+    });
+    const s = await githubOku("o/r", "tok", getir);
+    expect(s.acik.map((p) => p.ci)).toEqual(["basarili", "suruyor"]);
+    expect(cagrilar.some((c) => c.url.includes("/actions/runs?head_sha=bbb222"))).toBe(true);
+  });
+
   const sabit = (r: () => Response) => (async () => r()) as unknown as typeof fetch;
   const HIZ = "GitHub hız sınırı; birkaç dakika sonra yenileyin";
-  const IZIN = "GitHub belirtecinin izni yetmiyor (Contents ve Pull requests: Read gerekir)";
+  const IZIN = "GitHub belirtecinin izni yetmiyor (Contents, Pull requests ve Actions: Read gerekir)";
 
   it("403 + x-ratelimit-remaining: 0 ve 429 hız sınırı mesajı fırlatır", async () => {
     const r403 = () => new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0" } });
