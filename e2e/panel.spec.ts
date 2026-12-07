@@ -106,6 +106,24 @@ test("/admin/kurulum/<firma> anahtarsız: neden gösterilir", async ({ page }) =
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
+test("/admin/kurulum/<firma> 8. adım (QR) anahtarsız: neden gösterilir, taşma yok", async ({ page }) => {
+  const yanit = await page.goto("/admin/kurulum/ornek-makine?urun=pk-200&adim=8");
+  expect(yanit?.status()).toBe(200);
+  await expect(page.getByText("Sunucu anahtarı yok")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("QR rotası anahtarsız da PNG döner (indirme); geçersiz adres 400; kimliksiz 401", async ({ request, baseURL }) => {
+  const r = await request.get("/admin/kurulum/ornek-makine/qr/pk-200");
+  expect(r.status()).toBe(200);
+  expect(r.headers()["content-type"]).toBe("image/png");
+  expect(r.headers()["content-disposition"]).toBe('attachment; filename="pk-200-qr.png"');
+  expect((await r.body()).subarray(1, 4).toString("ascii")).toBe("PNG");
+  expect((await request.get("/admin/kurulum/ornek-makine/qr/PK_200")).status()).toBe(400);
+  const kimliksiz = await fetch(`${baseURL}/admin/kurulum/ornek-makine/qr/pk-200`, { redirect: "manual" });
+  expect(kimliksiz.status).toBe(401);
+});
+
 test("sihirbaz sunucu eylemi POST'u da Basic Auth'tan geçer (kimliksiz 401)", async ({ baseURL }) => {
   const res = await fetch(`${baseURL}/admin/kurulum/yeni`, {
     method: "POST",

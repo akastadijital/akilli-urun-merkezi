@@ -1,10 +1,11 @@
-// Sahip: B. Firma kur sihirbazı: süren kurulum (adım 1–5; 6–8 sonraki görev). Yollar: ?adim=1|2 (firma düzeyi), ?urun=<slug>&adim=3..8 (ürün başına).
+// Sahip: B. Firma kur sihirbazı: süren kurulum (adım 1–8). Yollar: ?adim=1|2 (firma düzeyi), ?urun=<slug>&adim=3..8 (ürün başına).
 // Parametresiz: kurulum 1–2. adımdaysa o adım, değilse ürünlerin özeti (her ürün kendi adımından sürer).
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { SITE_URL } from "@/app/(site)/site";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { kontrolMaddeleri } from "@/modules/kurulum/akis";
 import { cekirdekFirma, taslakIcerik } from "@/modules/kurulum/cekirdek";
@@ -29,6 +30,9 @@ import { FirmaFormu } from "../_bilesen/FirmaFormu";
 import { IslemeAdimi } from "../_bilesen/IslemeAdimi";
 import { KilavuzFormu } from "../_bilesen/KilavuzFormu";
 import { KontrolAdimi } from "../_bilesen/KontrolAdimi";
+import { OnayAdimi } from "../_bilesen/OnayAdimi";
+import { OnizlemeAdimi } from "../_bilesen/OnizlemeAdimi";
+import { QrAdimi } from "../_bilesen/QrAdimi";
 import { UrunEklemeBaslat } from "../_bilesen/UrunEklemeBaslat";
 import { UrunlerFormu } from "../_bilesen/UrunlerFormu";
 
@@ -40,7 +44,7 @@ export const metadata: Metadata = {
 export default function KurulumSayfasi({ params, searchParams }: PageProps<"/admin/kurulum/[firma]">) {
   return (
     <div className={SAYFA}>
-      <Link href="/admin/firmalar" className={`${BAGLANTI} text-sm ${SOLUK}`}>
+      <Link href="/admin/firmalar" className={`${BAGLANTI} text-sm print:hidden ${SOLUK}`}>
         ← Tüm firmalar
       </Link>
       <Suspense fallback={<div className={`mt-8 h-96 ${YER_TUTUCU}`} aria-hidden />}>
@@ -82,9 +86,9 @@ async function Icerik({ params, searchParams }: Pick<PageProps<"/admin/kurulum/[
   return <FirmaAdimi t={t} adim={adim} />;
 }
 
-function Baslik({ t, alt }: { t: KurulumTaslagi; alt?: string }) {
+function Baslik({ t, alt, baskidaGizli }: { t: KurulumTaslagi; alt?: string; baskidaGizli?: boolean }) {
   return (
-    <header className="mt-6">
+    <header className={`mt-6 ${baskidaGizli ? "print:hidden" : "print:mt-0"}`}>
       <h1 className={`${H1} break-words`}>{t.veri.firma.ad || t.firmaSlug}</h1>
       <p className={`mt-2 text-[15px] ${SOLUK}`}>
         {t.veri.urunEkleme ? "Ürün ekleme" : "Firma kurulumu"}
@@ -151,9 +155,9 @@ function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: nu
   const baglanti = (n: number) => (n <= 2 ? yol(t.firmaSlug, `?adim=${n}`) : yol(t.firmaSlug, `?urun=${u.slug}&adim=${n}`));
   return (
     <>
-      <Baslik t={t} alt={`${u.ad} (${u.model})`} />
+      <Baslik t={t} alt={`${u.ad} (${u.model})`} baskidaGizli={adim === 8} />
       <AdimCubugu etkin={adim} ulasilan={u.adim} baglanti={baglanti} />
-      <p className="mt-4 text-sm">
+      <p className="mt-4 text-sm print:hidden">
         <Link href={yol(t.firmaSlug)} className={`${BAGLANTI} ${SOLUK}`}>
           Tüm ürünler
         </Link>
@@ -178,16 +182,37 @@ function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: nu
         />
       ) : adim === 5 ? (
         <KontrolBolumu t={t} u={u} geri={baglanti(4)} />
+      ) : adim === 6 ? (
+        <OnizlemeBolumu t={t} u={u} geri={baglanti(5)} ileri={u.adim >= 7 ? baglanti(7) : undefined} />
+      ) : adim === 7 ? (
+        u.yayinda ? (
+          <section aria-label="Onay" className={`mt-8 max-w-xl rounded-xl px-6 py-5 ${YUZEY}`}>
+            <h2 className={H2}>Yayında</h2>
+            <p className={ACIKLAMA}>Bu kılavuz onaylandı ve yayında. Onay kaydı değiştirilemez.</p>
+            <Link href={baglanti(8)} className={`mt-4 inline-flex min-h-11 items-center ${BAGLANTI} underline`}>
+              QR etiketine geç
+            </Link>
+          </section>
+        ) : u.kilavuz ? (
+          <OnayAdimi
+            firma={t.firmaSlug}
+            urun={u.slug}
+            guncelleme={t.guncelleme}
+            ortam={ortamBilgisi().ortam}
+            kunye={kunye(u.kilavuz)}
+            geri={baglanti(6)}
+          />
+        ) : (
+          <Yok neden="Önce paketi aktarın (4. adım)." />
+        )
       ) : (
-        <div className="mt-8 max-w-xl">
-          <h2 className={H2}>
-            {adim}. {ADIMLAR[adim - 1]}
-          </h2>
-          <p className={ACIKLAMA}>Bu adım yakında.</p>
-          <Link href={baglanti(adim - 1)} className={`mt-4 inline-flex min-h-11 items-center ${BAGLANTI} underline`}>
-            Geri
-          </Link>
-        </div>
+        <QrAdimi
+          firma={t.firmaSlug}
+          urun={{ slug: u.slug, ad: u.ad, model: u.model }}
+          test={ortamBilgisi().ortam !== "CANLI"}
+          siteVar={SITE_URL !== null}
+          geri={baglanti(7)}
+        />
       )}
     </>
   );
@@ -223,6 +248,27 @@ function KilavuzSaltOkunur({ u, ileri }: { u: UrunTaslagi; ileri: string }) {
         İşleme adımına geç
       </Link>
     </section>
+  );
+}
+
+const kunye = (k: NonNullable<UrunTaslagi["kilavuz"]>) => `${DIL_ADI[k.dil]} · ${k.revizyon} · ${k.tarih}`;
+
+/** 6. adım: aktarılan kılavuzun özeti (veritabanından). */
+async function OnizlemeBolumu({ t, u, geri, ileri }: { t: KurulumTaslagi; u: UrunTaslagi; geri: string; ileri?: string }) {
+  if (!u.kilavuz || !u.kilitli) return <Yok neden="Önce paketi aktarın (4. adım)." />;
+  const r = await taslakIcerik(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
+  if (r.durum === "yok") return <Yok neden={r.neden} />;
+  return (
+    <OnizlemeAdimi
+      firma={t.firmaSlug}
+      urun={u.slug}
+      guncelleme={t.guncelleme}
+      kunye={kunye(u.kilavuz)}
+      icerik={r.veri}
+      yayinda={!!u.yayinda}
+      geri={geri}
+      ileri={ileri}
+    />
   );
 }
 
@@ -265,7 +311,7 @@ function Ozet({ t }: { t: KurulumTaslagi }) {
               href={yol(t.firmaSlug, `?urun=${u.slug}&adim=${u.adim}`)}
               className={`flex min-h-11 shrink-0 items-center ${BAGLANTI} underline`}
             >
-              Sürdür
+              {u.yayinda ? "QR etiketi" : "Sürdür"}
             </Link>
           </li>
         ))}

@@ -123,3 +123,51 @@ export function kontrolSonrasi(
     },
   };
 }
+
+const AKTARILMADI = "Önce paketi aktarın (4. adım).";
+const KONTROL_BITMEDI = "Önce 5. adımda her maddeyi gözden geçirin.";
+const URUN_YOK = "Ürün bu kurulumda yok; Ürünler adımından seçin.";
+
+/** 6. adım "Onaya geç": kontrolü bitmiş (adım ≥ 6) ürün 7. adıma geçer; ileri adımdaki ürün geri düşmez. */
+export function onizlemeSonrasi(t: KurulumTaslagi, urunSlug: string): { t: KurulumTaslagi } | { neden: string } {
+  const u = t.veri.urunler.find((x) => x.slug === urunSlug);
+  if (!u) return { neden: URUN_YOK };
+  if (!u.kilitli) return { neden: AKTARILMADI };
+  if (u.adim < 6) return { neden: KONTROL_BITMEDI };
+  const adim = Math.max(u.adim, 7) as UrunTaslagi["adim"];
+  return {
+    t: {
+      ...t,
+      adim: Math.max(t.adim, 7),
+      veri: { ...t.veri, urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, adim } : x)) },
+    },
+  };
+}
+
+/**
+ * 7. adım "Yayınla"dan önce (kilavuz_yayinla çağrılmadan): ürün aktarılmış (kilitli), 5. adımın her maddesi
+ * işaretlenmiş (adım ≥ 6) ve henüz yayında değil olmalı.
+ */
+export function yayinOncesi(
+  t: KurulumTaslagi,
+  urunSlug: string,
+): { u: UrunTaslagi; kilavuz: NonNullable<UrunTaslagi["kilavuz"]> } | { neden: string } {
+  const u = t.veri.urunler.find((x) => x.slug === urunSlug);
+  if (!u) return { neden: URUN_YOK };
+  if (!u.kilitli || !u.kilavuz) return { neden: AKTARILMADI };
+  if (u.adim < 6) return { neden: KONTROL_BITMEDI };
+  if (u.yayinda) return { neden: "Bu ürün zaten yayında." };
+  return { u, kilavuz: u.kilavuz };
+}
+
+/** Yayın başarılı: ürün yayında ve 8. adımda (QR). Taslak silinmez: QR etiketi için 8. adım açılabilsin. */
+export function yayinSonrasi(t: KurulumTaslagi, urunSlug: string): KurulumTaslagi {
+  return {
+    ...t,
+    adim: Math.max(t.adim, 8),
+    veri: {
+      ...t.veri,
+      urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, yayinda: true, adim: 8 } : x)),
+    },
+  };
+}

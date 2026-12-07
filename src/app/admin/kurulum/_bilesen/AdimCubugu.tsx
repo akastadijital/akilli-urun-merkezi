@@ -19,7 +19,7 @@ export function AdimCubugu({
   baglanti?: (adim: number) => string | null;
 }) {
   return (
-    <nav aria-label="Kurulum adımları" className="mt-8">
+    <nav aria-label="Kurulum adımları" className="mt-8 print:hidden">
       <ol className={`grid grid-cols-4 gap-x-2 gap-y-3 border-b pb-4 sm:grid-cols-8 ${CIZGI}`}>
         {ADIMLAR.map((ad, i) => {
           const n = i + 1;

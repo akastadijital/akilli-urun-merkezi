@@ -1,5 +1,5 @@
 "use server";
-// Sahip: B. Firma kur sihirbazı adım 1–5 sunucu eylemleri: doğrula → dosya yükle / paketi aktar → taslağı kaydet
+// Sahip: B. Firma kur sihirbazı adım 1–7 sunucu eylemleri: doğrula → dosya yükle / paketi aktar → taslağı kaydet
 // → sonraki adım.
 // Servis anahtarı yalnızca burada (sunucu) kullanılır. /admin/kurulum/... sayfasına POST edilir; src/proxy.ts
 // matcher'ı (/admin/:path*) bu istekleri de Basic Auth'tan geçirir.
@@ -13,11 +13,22 @@ import {
   kilavuzDegisir,
   kontrolMaddeleri,
   kontrolSonrasi,
+  onizlemeSonrasi,
   urunSahipligi,
+  yayinOncesi,
+  yayinSonrasi,
 } from "@/modules/kurulum/akis";
-import { cekirdekFirma, cekirdekUrunFirmasi, kilavuzAktar, servisVar, taslakIcerik } from "@/modules/kurulum/cekirdek";
+import {
+  cekirdekFirma,
+  cekirdekUrunFirmasi,
+  kilavuzAktar,
+  kilavuzYayinla,
+  servisVar,
+  taslakIcerik,
+} from "@/modules/kurulum/cekirdek";
 import { dosyaDenetle, dosyaYukle } from "@/modules/kurulum/dosya";
 import { firmaFormuDenetle, kilavuzFormuDenetle, urunFormuDenetle, type AlanHatalari, type Dil } from "@/modules/kurulum/form";
+import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
 import { paketUyumu } from "@/modules/kurulum/paket-uyum";
 import {
   doluAdresler,
@@ -329,4 +340,53 @@ export async function kontrolKaydet(_onceki: FormDurumu, fd: FormData): Promise<
   const k = await taslakKaydet(s.t, damga.damga);
   if (!k.tamam) return { hatalar: {}, genel: k.neden };
   redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=${devam ? 6 : 5}`));
+}
+
+/** Adım 6 (ürün başına): önizleme okundu → onay adımına geç (kontrolü bitmiş ürün). */
+export async function onizlemeGec(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const t = g.t;
+  const urun = metin(fd, "urun");
+  const damga = formDamgasi(metin(fd, "guncelleme"));
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
+  const s = onizlemeSonrasi(t, urun);
+  if ("neden" in s) return { hatalar: {}, genel: s.neden };
+  const k = await taslakKaydet(s.t, damga.damga);
+  if (!k.tamam) return { hatalar: {}, genel: k.neden };
+  redirect(kurulumYolu(t.firmaSlug, `?urun=${urun}&adim=7`));
+}
+
+/**
+ * Adım 7 (ürün başına): onaylayanın adı + unvanı → kilavuz_yayinla (approvals kaydı fonksiyonun içinde).
+ * Yayından ÖNCE: damga kayıtlıyla aynı, ürün aktarılmış ve kontrolü bitmiş. Onay metni yalnızca burada, ortama
+ * göre kurulur (CANLI dışında "TEST — üretici onayı değildir" öneki; istemciden gelen metne güvenilmez).
+ * Ad ve unvan taslağa yazılmaz; yalnızca approvals'a gider. Sonra ürün yayında, 8. adımda (QR).
+ */
+export async function yayinla(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const t = g.t;
+  const damga = formDamgasi(metin(fd, "guncelleme"), t.guncelleme);
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
+  const once = yayinOncesi(t, metin(fd, "urun"));
+  if ("neden" in once) return { hatalar: {}, genel: once.neden };
+
+  const ad = metin(fd, "ad");
+  const unvan = metin(fd, "unvan");
+  const hatalar = onayDenetle(ad, unvan);
+  if (hataVar(hatalar)) return { hatalar };
+
+  const y = await kilavuzYayinla({
+    urun: once.u.slug,
+    dil: once.kilavuz.dil,
+    revizyon: once.kilavuz.revizyon,
+    onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan),
+  });
+  if (!y.tamam) return { hatalar: {}, genel: y.neden };
+  const k = await taslakKaydet(yayinSonrasi(t, once.u.slug), damga.damga);
+  if (!k.tamam) return { hatalar: {}, genel: `Kılavuz yayınlandı ama kurulum kaydedilemedi: ${k.neden}` };
+  redirect(kurulumYolu(t.firmaSlug, `?urun=${once.u.slug}&adim=8`));
 }

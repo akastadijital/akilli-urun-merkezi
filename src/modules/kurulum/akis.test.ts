@@ -7,6 +7,9 @@ import {
   urunSahipligi,
   kontrolMaddeleri,
   kontrolSonrasi,
+  onizlemeSonrasi,
+  yayinOncesi,
+  yayinSonrasi,
 } from "./akis";
 import type { KurulumTaslagi, UrunTaslagi } from "./taslak";
 
@@ -140,5 +143,52 @@ describe("kontrolSonrasi", () => {
   });
   it("kilitli olmayan (aktarılmamış) üründe hata", () => {
     expect(kontrolSonrasi(taslak(), "pk-200", [], [], true)).toEqual({ neden: "Önce paketi aktarın (4. adım)." });
+  });
+});
+
+describe("onizlemeSonrasi (6 → 7)", () => {
+  it("kontrolü bitmiş ürün 7. adıma geçer", () => {
+    const r = onizlemeSonrasi(taslak([urun({ kilitli: true, adim: 6 })]), "pk-200");
+    expect("t" in r && r.t.veri.urunler[0].adim).toBe(7);
+    expect("t" in r && r.t.adim).toBe(7);
+  });
+  it("kontrolü bitmemiş ürün geçemez", () => {
+    expect(onizlemeSonrasi(taslak([urun({ kilitli: true, adim: 5 })]), "pk-200")).toEqual({
+      neden: "Önce 5. adımda her maddeyi gözden geçirin.",
+    });
+  });
+  it("ileri adımdaki ürün geri düşmez", () => {
+    const r = onizlemeSonrasi(taslak([urun({ kilitli: true, adim: 8, yayinda: true })]), "pk-200");
+    expect("t" in r && r.t.veri.urunler[0].adim).toBe(8);
+  });
+});
+
+describe("yayinOncesi", () => {
+  it("ürün yoksa hata", () =>
+    expect(yayinOncesi(taslak(), "yok")).toEqual({ neden: "Ürün bu kurulumda yok; Ürünler adımından seçin." }));
+  it("aktarılmamış (kilitsiz) ürün yayınlanamaz", () =>
+    expect(yayinOncesi(taslak([urun({ adim: 6 })]), "pk-200")).toEqual({ neden: "Önce paketi aktarın (4. adım)." }));
+  it("kontrol bitmeden (adım < 6) yayınlanamaz", () =>
+    expect(yayinOncesi(taslak([urun({ kilitli: true, adim: 5 })]), "pk-200")).toEqual({
+      neden: "Önce 5. adımda her maddeyi gözden geçirin.",
+    }));
+  it("zaten yayındaysa yeniden yayınlanmaz", () =>
+    expect(yayinOncesi(taslak([urun({ kilitli: true, adim: 8, yayinda: true })]), "pk-200")).toEqual({
+      neden: "Bu ürün zaten yayında.",
+    }));
+  it("kilitli, kontrolü bitmiş ürün: ürün ve kılavuz döner", () => {
+    const r = yayinOncesi(taslak([urun({ kilitli: true, adim: 7 })]), "pk-200");
+    expect("u" in r && r.u.slug).toBe("pk-200");
+    expect("u" in r && r.kilavuz.revizyon).toBe("Rev. 3");
+  });
+});
+
+describe("yayinSonrasi", () => {
+  it("ürün yayında, 8. adımda; diğer ürün değişmez", () => {
+    const t = taslak([urun({ kilitli: true, adim: 7 }), urun({ slug: "pk-300", adim: 3, kilavuz: undefined })]);
+    const r = yayinSonrasi(t, "pk-200");
+    expect(r.veri.urunler[0]).toMatchObject({ yayinda: true, adim: 8 });
+    expect(r.veri.urunler[1]).toEqual(t.veri.urunler[1]);
+    expect(r.adim).toBe(8);
   });
 });

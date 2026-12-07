@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const servis = vi.hoisted(() => ({ istemci: null as unknown }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
 
+import { yayinSonrasi } from "@/modules/kurulum/akis";
 import type { KurulumTaslagi } from "@/modules/kurulum/taslak";
 import { adimBul, firmalar, kurulumEtiketi, kurulumuBirlestir, type FirmaKarti } from "./firmalar";
 
@@ -34,6 +35,16 @@ describe("kurulumEtiketi", () => {
     ));
   it("hepsi yayındaysa etiket yok", () =>
     expect(kurulumEtiketi(taslak("a", 8, [{ slug: "x", yayinda: true }]))).toBeNull());
+});
+
+describe("kurulumEtiketi: sihirbazda yayınlama", () => {
+  it("son ürün yayınlanınca (yayinSonrasi) etiket kalkar; taslak satırı silinmez", () => {
+    const t = taslak("a", 7, [{ slug: "x", yayinda: true }, { slug: "y" }]);
+    expect(kurulumEtiketi(t)).toBe("kurulumda: 1/2 ürün yayında");
+    const sonra = yayinSonrasi(t, "y");
+    expect(kurulumEtiketi(sonra)).toBeNull();
+    expect(kurulumuBirlestir([kart("a", 2, 2)], [sonra])[0].kurulum).toBeUndefined();
+  });
 });
 
 describe("kurulumuBirlestir", () => {
