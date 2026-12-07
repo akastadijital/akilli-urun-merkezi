@@ -1,0 +1,91 @@
+// Kılavuz kalite testi: musteriler/*/*/islenmis/ altındaki HER paket, yanındaki test-sorulari.<dil>.json ile
+// asistana karşı sınanır (sağlayıcısız: arama + risk + kaynak sayfa). Yeni kılavuz = yeni paket + soru dosyası; CI otomatik çalıştırır.
+// Soru dosyası: [{ soru, beklenenSayfa: number|null, risk: boolean, handoff: boolean }]. /kilavuz-isle adım 8 üretir.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { answerQuestion } from "@/lib/ai/answer";
+import type { ChunkStore } from "@/lib/ai/store";
+import { denetle } from "./paket";
+
+interface Soru {
+  soru: string;
+  beklenenSayfa: number | null;
+  risk: boolean;
+  handoff: boolean;
+}
+
+const kok = join(process.cwd(), "musteriler");
+const paketler: { ad: string; yol: string; sorular: string }[] = [];
+if (existsSync(kok)) {
+  for (const firma of readdirSync(kok, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+    for (const model of readdirSync(join(kok, firma.name), { withFileTypes: true }).filter((d) => d.isDirectory())) {
+      const isl = join(kok, firma.name, model.name, "islenmis");
+      if (!existsSync(isl)) continue;
+      for (const f of readdirSync(isl).filter((x) => /^paket\.[a-z]{2}\.json$/.test(x))) {
+        paketler.push({
+          ad: `${firma.name}/${model.name}/${f}`,
+          yol: join(isl, f),
+          sorular: join(isl, f.replace("paket.", "test-sorulari.")),
+        });
+      }
+    }
+  }
+}
+
+describe("kılavuz paketleri", () => {
+  it("en az bir paket var (örnek)", () => {
+    expect(paketler.length).toBeGreaterThan(0);
+  });
+
+  for (const p of paketler) {
+    describe(p.ad, () => {
+      const d = denetle(JSON.parse(readFileSync(p.yol, "utf8")));
+
+      it("paket geçerli (risk işaretleri, sayfa numaraları, kodlar)", () => {
+        expect(d.hatalar).toEqual([]);
+      });
+
+      it("test soruları dosyası var ve boş değil", () => {
+        expect(existsSync(p.sorular), `${p.sorular} yok: /kilavuz-isle adım 8`).toBe(true);
+        expect((JSON.parse(readFileSync(p.sorular, "utf8")) as Soru[]).length).toBeGreaterThan(0);
+      });
+
+      if (!d.paket || !existsSync(p.sorular)) return;
+      const paket = d.paket;
+      const store: ChunkStore = {
+        async load() {
+          return {
+            productId: null,
+            manualLocale: paket.kilavuz.dil,
+            chunks: paket.parcalar.map((c, i) => ({
+              id: `c${i}`,
+              pageStart: c.sayfaBaslangic,
+              sectionTitle: c.baslik,
+              partTag: c.parcaEtiketi,
+              isRisk: c.risk,
+              content: c.metin,
+            })),
+          };
+        },
+      };
+
+      for (const s of JSON.parse(readFileSync(p.sorular, "utf8")) as Soru[]) {
+        it(`"${s.soru}"`, async () => {
+          const a = await answerQuestion(
+            { productSlug: paket.urun.slug, locale: paket.kilavuz.dil, sessionId: "kalite-testi-1", question: s.soru },
+            { store },
+          );
+          expect(a).not.toBeNull();
+          expect(a!.handoff, "servise aktarma").toBe(s.handoff);
+          expect(a!.risk, "risk uyarısı").toBe(s.risk);
+          if (s.beklenenSayfa === null) {
+            expect(a!.sources, "uydurma kaynak").toEqual([]);
+          } else {
+            expect(a!.sources.map((x) => x.pageStart), "kaynak sayfa").toContain(s.beklenenSayfa);
+          }
+        });
+      }
+    });
+  }
+});
