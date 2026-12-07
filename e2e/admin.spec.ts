@@ -23,7 +23,7 @@ test.describe("/admin (ölçüm hunisi)", () => {
     expect(yanit?.status()).toBe(200);
     expect(yanit?.headers()["x-robots-tag"]).toContain("noindex");
 
-    await expect(page.getByRole("heading", { level: 1, name: "Ölçüm hunisi" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ölçüm", exact: true })).toBeVisible();
     await expect(page.getByText("Örnek veri")).toBeVisible();
     await expect(page.getByRole("link", { name: "Son 30 gün" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Huni: QR açılışından teklife" })).toBeVisible();

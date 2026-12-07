@@ -38,7 +38,15 @@ function tabloSatirlari(satirlar: string[]): string[][] {
     );
 }
 
-const temizle = (s: string) => s.replace(/[*_`]/g, "").trim();
+/** Markdown vurgu işaretlerini atar: * ve ` her yerde; _ yalnızca sözcük sınırında (chat_logs gibi adlar korunur). */
+export const temizle = (s: string) =>
+  s
+    .replace(/[*`]/g, "")
+    .replace(/(^|[\s(])_+(?=\S)|(?<=\S)_+(?=$|[\s.,;:!?)])/g, "$1")
+    .trim();
+
+/** İstek hâlâ açık mı: durum hücresi (işaretler atılınca) "açık" ile başlar. */
+export const istekAcikMi = (i: IstekSatiri) => temizle(i.durum).toLowerCase().startsWith("açık");
 
 export function durumAyristir(durumMd: string, kararlarMd: string, kararSayisi = 5): DurumOzeti {
   const istekBolumu = bolum(durumMd, "İstekler");
@@ -47,10 +55,7 @@ export function durumAyristir(durumMd: string, kararlarMd: string, kararSayisi =
         .filter((h) => h.length >= 4)
         .map((h) => ({ tarih: h[0], yon: h[1], istek: h[2], durum: h.slice(3).join("|") }))
     : null;
-  if (istekler) {
-    const acik = (i: IstekSatiri) => temizle(i.durum).toLowerCase().startsWith("açık");
-    istekler.sort((a, b) => Number(acik(b)) - Number(acik(a))); // sıralama kararlı: açıklar başa
-  }
+  if (istekler) istekler.sort((a, b) => Number(istekAcikMi(b)) - Number(istekAcikMi(a))); // kararlı: açıklar başa
 
   const engelBolumu = bolum(durumMd, "Engeller");
   const engeller = engelBolumu

@@ -36,7 +36,7 @@ const ulkeAdi = (kod: string) => {
 
 export default function RaporSayfasi(props: PageProps<"/admin/rapor">) {
   return (
-    <main className="rapor mx-auto w-full max-w-3xl flex-1 px-4 py-6 print:max-w-none print:p-0">
+    <div className="rapor mx-auto w-full max-w-3xl flex-1 px-4 py-6 print:max-w-none print:p-0">
       <style>{`
         @page { size: A4; margin: 12mm; }
         @media print {
@@ -48,7 +48,7 @@ export default function RaporSayfasi(props: PageProps<"/admin/rapor">) {
       <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-900" />}>
         <RaporIcerik searchParams={props.searchParams} />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

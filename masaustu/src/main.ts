@@ -24,7 +24,7 @@ import { rastgeleYetki, yetkiBasligi } from "./yetki";
 
 const BASLIK = "Akıllı Ürün Merkezi";
 /** Aşama 1: Gelişim ekranı henüz yok; sonraki görev "/admin/gelisim" yapar. */
-const ACILIS_YOLU = "/admin";
+const ACILIS_YOLU = "/admin/gelisim";
 const ORTAM: SunucuAyari["ortam"] = "test";
 const GUNCELLEME_ZAMAN_ASIMI_MS = 10_000;
 const SAATLIK_MS = 60 * 60 * 1000;

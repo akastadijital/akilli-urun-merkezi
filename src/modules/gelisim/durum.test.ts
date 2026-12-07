@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { durumAyristir } from "./durum";
+import { durumAyristir, istekAcikMi, temizle } from "./durum";
 
 const durumMd = readFileSync(join(__dirname, "fixtures", "durum.md"), "utf8");
 const kararlarMd = [
@@ -46,5 +46,18 @@ describe("durumAyristir", () => {
 
   it("başlık yoksa alan null, fırlatmaz", () => {
     expect(durumAyristir("# boş", "# boş")).toEqual({ istekler: null, engeller: null, kararlar: null });
+  });
+
+  it("temizle vurguyu atar, tanımlayıcılardaki alt çizgiyi korur", () => {
+    expect(temizle("**açık** `chat_logs.topic` _vurgu_ SUPABASE_SERVICE_ROLE_KEY")).toBe(
+      "açık chat_logs.topic vurgu SUPABASE_SERVICE_ROLE_KEY",
+    );
+  });
+
+  it("istekAcikMi: durum (işaretler atılınca) 'açık' ile başlar", () => {
+    const i = (durum: string) => ({ tarih: "", yon: "", istek: "", durum });
+    expect(istekAcikMi(i("**açık**"))).toBe(true);
+    expect(istekAcikMi(i("Açık, bekliyor"))).toBe(true);
+    expect(istekAcikMi(i("**yapıldı** (PR #13)"))).toBe(false);
   });
 });
