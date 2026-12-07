@@ -1,10 +1,11 @@
 // Sahip: B. Panel "Firmalar": firma kartları, ürün sayısı ve yayın durumu (salt okunur; firma kurma aşama 4).
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import Link from "next/link";
 import { Suspense } from "react";
 import { firmalar, type FirmaKarti } from "@/modules/panel/firmalar";
 import { Bos, Yok } from "../_panel/Parcalar";
-import { ACIKLAMA, BASLIK_YAZISI, CIP, H1, MUREKKEP, SAYFA, SOLUK, YER_TUTUCU, YUZEY } from "../_panel/stil";
+import { ACIKLAMA, BASLIK_YAZISI, CIP, H1, MUREKKEP, ODAK, SAYFA, SOLUK, YER_TUTUCU, YUZEY } from "../_panel/stil";
 
 export const metadata: Metadata = {
   title: "Panel · Firmalar",
@@ -40,7 +41,11 @@ async function Icerik() {
   return (
     <ul className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {sonuc.veri.map((f) => (
-        <li key={f.slug} className={`flex min-w-0 flex-col gap-6 rounded-xl px-6 py-5 ${YUZEY}`}>
+        <li key={f.slug} className="min-w-0">
+          <Link
+            href={`/admin/firmalar/${f.slug}`}
+            className={`flex h-full min-w-0 flex-col gap-6 rounded-xl px-6 py-5 transition-colors hover:bg-[#e9edf1] dark:hover:bg-[#212a33] ${YUZEY} ${ODAK}`}
+          >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {f.logo && (
@@ -70,6 +75,7 @@ async function Icerik() {
             </dl>
             <p className={`truncate text-xs ${SOLUK}`}>/c/{f.slug}</p>
           </div>
+          </Link>
         </li>
       ))}
     </ul>

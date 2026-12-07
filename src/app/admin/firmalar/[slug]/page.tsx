@@ -1,0 +1,134 @@
+// Sahip: B. Panel "Firma ayrıntısı": firmanın ürünleri ve kılavuz durumları (salt okunur).
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { firmaDetay, type UrunSatiri } from "@/modules/panel/firma-detay";
+import { Bos, Yok } from "../../_panel/Parcalar";
+import {
+  AYRAC,
+  BAGLANTI,
+  BASLIK_YAZISI,
+  CIP,
+  CIZGI,
+  H1,
+  MUREKKEP,
+  ODAK,
+  SAYFA,
+  SOLUK,
+  VURGU,
+  YER_TUTUCU,
+  YUZEY,
+} from "../../_panel/stil";
+
+export const metadata: Metadata = {
+  title: "Panel · Firma",
+  robots: { index: false, follow: false },
+};
+
+const NOKTA: Record<UrunSatiri["durum"], string> = {
+  yayında: "bg-[#2e7d32] dark:bg-[#6fbf73]",
+  taslak: "bg-[#d99a00] dark:bg-[#f0c04a]",
+  arşiv: "bg-[#c3cbd3] dark:bg-[#4a5866]",
+};
+
+export default function FirmaSayfasi({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <div className={SAYFA}>
+      <Link href="/admin/firmalar" className={`${BAGLANTI} text-sm ${SOLUK}`}>
+        ← Tüm firmalar
+      </Link>
+      <Suspense
+        fallback={<div className={`mt-8 h-48 ${YER_TUTUCU}`} aria-hidden />}
+      >
+        <Icerik params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
+  await connection();
+  const { slug } = await params;
+  const sonuc = await firmaDetay(slug);
+  if (!sonuc) notFound();
+  if (sonuc.durum === "yok")
+    return (
+      <>
+        <h1 className={`mt-6 ${H1}`}>Firma</h1>
+        <Yok neden={sonuc.neden} />
+      </>
+    );
+  const f = sonuc.veri;
+  const yayinda = f.urunler.filter((u) => u.durum === "yayında").length;
+  return (
+    <>
+      <header className="mt-6">
+        <h1 className={`${H1} break-words`}>{f.ad}</h1>
+        <p className={`mt-2 text-[15px] ${SOLUK}`}>
+          {f.urunler.length} ürün, {yayinda} yayında
+        </p>
+      </header>
+      {f.urunler.length === 0 ? (
+        <Bos>Bu firmaya henüz ürün eklenmemiş.</Bos>
+      ) : (
+        <ul className={`mt-8 divide-y rounded-xl px-6 ${AYRAC} ${YUZEY}`}>
+          {f.urunler.map((u) => (
+            <li key={u.slug} className="flex min-w-0 flex-col gap-3 py-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2
+                    className={`${BASLIK_YAZISI} text-lg leading-snug font-semibold break-words ${MUREKKEP}`}
+                  >
+                    {u.ad}
+                  </h2>
+                  {u.model && (
+                    <p className={`text-sm break-words ${SOLUK}`}>{u.model}</p>
+                  )}
+                </div>
+                <span className={`${CIP} shrink-0 pt-1.5 ${SOLUK}`}>
+                  <span
+                    aria-hidden
+                    className={`size-1.5 rounded-full ${NOKTA[u.durum]}`}
+                  />
+                  {u.durum}
+                </span>
+              </div>
+              <ul className="flex flex-wrap gap-2" aria-label="Kılavuzlar">
+                {u.kilavuzlar.length === 0 ? (
+                  <li className={`text-xs ${SOLUK}`}>Kılavuz yok</li>
+                ) : (
+                  u.kilavuzlar.map((k) => (
+                    <li
+                      key={`${k.dil}-${k.revizyon}`}
+                      className={`rounded-md border px-2 py-1 text-xs ${MUREKKEP} ${CIZGI}`}
+                    >
+                      {k.dil.toUpperCase()} · rev {k.revizyon} · {k.durum} ·{" "}
+                      {k.onayli ? "onaylı" : "onay bekliyor"}
+                    </li>
+                  ))
+                )}
+              </ul>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                {u.uc3d && <span className={SOLUK}>3D var</span>}
+                {u.durum === "yayında" && (
+                  <Link
+                    href={`/p/${u.slug}`}
+                    className={`rounded-[2px] underline-offset-4 hover:underline ${VURGU} ${ODAK}`}
+                  >
+                    Ürün sayfasını aç
+                  </Link>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

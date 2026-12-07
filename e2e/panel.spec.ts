@@ -58,3 +58,13 @@ for (const [yol, baslik, gezinmeAdi] of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   });
 }
+
+test("/admin/firmalar/ornek-makine: anahtar yok mesajı, Firmalar işaretli, taşma yok", async ({ page }) => {
+  const yanit = await page.goto("/admin/firmalar/ornek-makine");
+  expect(yanit?.status()).toBe(200);
+  await expect(page.getByText("Sunucu anahtarı yok")).toBeVisible();
+  const gezinme = page.getByRole("navigation", { name: "Panel" });
+  await expect(gezinme.getByRole("link", { name: "Firmalar" })).toHaveAttribute("aria-current", "page");
+  await expect(gezinme.getByRole("link", { name: "Ölçüm" })).not.toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
