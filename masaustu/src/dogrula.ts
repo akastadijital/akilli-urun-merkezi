@@ -2,7 +2,21 @@ import type { Anahtarlar } from "./anahtarlar";
 
 export type DogrulamaSonucu =
   | { tamam: true }
-  | { tamam: false; alan: "supabaseServis" | "githubBelirteci" | "anthropic"; mesaj: string };
+  | {
+      tamam: false;
+      alan: "supabaseServis" | "githubBelirteci" | "anthropic";
+      mesaj: string;
+      /** gecersiz: anahtar reddedildi (401/403, GitHub 404, anon). ag: doğrulanamadı (ağ, sunucu, yapılandırma). */
+      tur: "gecersiz" | "ag";
+    };
+
+export type AcilisKarari = "baslat" | "kurulum" | "uyariylaBaslat";
+
+/** Açılışta kayıtlı anahtar denetimi: geçersizse kurulum ekranı, doğrulanamadıysa (çevrimdışı) uyarıyla devam. */
+export function acilisKarari(s: DogrulamaSonucu): AcilisKarari {
+  if (s.tamam) return "baslat";
+  return s.tur === "gecersiz" ? "kurulum" : "uyariylaBaslat";
+}
 
 type Alan = "supabaseServis" | "githubBelirteci" | "anthropic";
 
@@ -33,6 +47,7 @@ export async function anahtarDogrula(
       tamam: false,
       alan: "supabaseServis",
       mesaj: "Supabase adresi bu sürümün derlemesinde yok; yeni sürümü bekleyin.",
+      tur: "ag",
     };
   }
 
@@ -41,6 +56,7 @@ export async function anahtarDogrula(
       tamam: false,
       alan: "supabaseServis",
       mesaj: "Bu yayınlanabilir (anon) anahtar; servis (secret) anahtarı gerekir.",
+      tur: "gecersiz",
     };
   }
 
@@ -79,12 +95,12 @@ export async function anahtarDogrula(
         signal: AbortSignal.timeout(10000),
       });
       if (!r.ok) {
-        if (adim.gecersiz.includes(r.status)) return { tamam: false, alan: adim.alan, mesaj: adim.mesaj };
-        return { tamam: false, alan: adim.alan, mesaj: `Sunucu yanıt vermedi (HTTP ${r.status}).` };
+        if (adim.gecersiz.includes(r.status)) return { tamam: false, alan: adim.alan, mesaj: adim.mesaj, tur: "gecersiz" };
+        return { tamam: false, alan: adim.alan, mesaj: `Sunucu yanıt vermedi (HTTP ${r.status}).`, tur: "ag" };
       }
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      return { tamam: false, alan: adim.alan, mesaj: `Bağlantı kurulamadı: ${m}` };
+      return { tamam: false, alan: adim.alan, mesaj: `Bağlantı kurulamadı: ${m}`, tur: "ag" };
     }
   }
   return { tamam: true };

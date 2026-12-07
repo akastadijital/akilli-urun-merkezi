@@ -16,9 +16,9 @@ import {
 } from "electron";
 import type { AppUpdater } from "electron-updater";
 import { ANAHTAR_DOSYASI, anahtarKasasi, type Anahtarlar, type Sifreleyici } from "./anahtarlar";
-import { anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
+import { acilisKarari, anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
 import { guncellemeKarari, guncelleyiciKur } from "./guncelleme";
-import { KANAL_KAYDET, KANAL_MEVCUT } from "./kurulum/kanallar";
+import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
 import { bosPortBul, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
 import { rastgeleYetki, yetkiBasligi } from "./yetki";
 
@@ -258,6 +258,8 @@ function hataPenceresiniKapat(): void {
 // ---------- kurulum ----------
 
 let kurulumBekleyen: ((a: Anahtarlar | null) => void) | null = null;
+/** Kurulum ekranı açılırken gösterilecek alan hatası (açılışta kayıtlı anahtar reddedildiyse). */
+let kurulumOnHata: KurulumMevcut["hata"];
 
 function metin(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -270,19 +272,21 @@ function birlestir(gelen: unknown, kayitli: Anahtarlar | null): Anahtarlar | Dog
   const supabaseServis = metin(g.supabaseServis) || kayitli?.supabaseServis || "";
   const githubBelirteci = metin(g.githubBelirteci) || kayitli?.githubBelirteci || "";
   const anthropic = metin(g.anthropic) || kayitli?.anthropic || "";
-  if (!supabaseServis) return { tamam: false, alan: "supabaseServis", mesaj: "Bu alan gerekli." };
-  if (!githubBelirteci) return { tamam: false, alan: "githubBelirteci", mesaj: "Bu alan gerekli." };
-  if (!kim) return { tamam: false, alan: "supabaseServis", mesaj: "A veya B seçin." };
+  if (!supabaseServis) return { tamam: false, alan: "supabaseServis", mesaj: "Bu alan gerekli.", tur: "gecersiz" };
+  if (!githubBelirteci) return { tamam: false, alan: "githubBelirteci", mesaj: "Bu alan gerekli.", tur: "gecersiz" };
+  if (!kim) return { tamam: false, alan: "supabaseServis", mesaj: "A veya B seçin.", tur: "gecersiz" };
   const a: Anahtarlar = { supabaseServis, githubBelirteci, kim };
   if (anthropic) a.anthropic = anthropic;
   return a;
 }
 
 function kurulumKanallari(): void {
-  ipcMain.handle(KANAL_MEVCUT, (e) => {
+  ipcMain.handle(KANAL_MEVCUT, (e): KurulumMevcut => {
     if (e.sender !== kurulumPenceresi?.webContents) throw new Error("izin yok");
     const k = kasaAl().oku();
-    return { kim: k?.kim, githubVar: !!k?.githubBelirteci, anthropicVar: !!k?.anthropic };
+    const m: KurulumMevcut = { kim: k?.kim, githubVar: !!k?.githubBelirteci, anthropicVar: !!k?.anthropic };
+    if (kurulumOnHata) m.hata = kurulumOnHata;
+    return m;
   });
   ipcMain.handle(KANAL_KAYDET, async (e, gelen: unknown): Promise<DogrulamaSonucu> => {
     if (e.sender !== kurulumPenceresi?.webContents) throw new Error("izin yok");
@@ -301,7 +305,8 @@ function kurulumKanallari(): void {
 }
 
 /** Kurulum penceresini açar; kaydedilince anahtarları, kaydetmeden kapatılınca null döner. */
-function kurulumAc(): Promise<Anahtarlar | null> {
+function kurulumAc(onHata?: KurulumMevcut["hata"]): Promise<Anahtarlar | null> {
+  kurulumOnHata = onHata;
   if (kurulumPenceresi && !kurulumPenceresi.isDestroyed()) {
     kurulumPenceresi.focus();
     return new Promise((coz) => {
@@ -331,6 +336,7 @@ function kurulumAc(): Promise<Anahtarlar | null> {
     sayfayiKilitle(w);
     w.on("closed", () => {
       if (kurulumPenceresi === w) kurulumPenceresi = null;
+      kurulumOnHata = undefined;
       const bekleyen = kurulumBekleyen;
       kurulumBekleyen = null;
       bekleyen?.(null);
@@ -531,6 +537,17 @@ async function acilisAkisi(): Promise<void> {
   if (!a) {
     a = await kurulumAc();
     if (!a) return; // kurulum kaydedilmeden kapatıldı
+  } else {
+    // Kayıtlı anahtarlar dönmüş/süresi dolmuş olabilir: sunucu ve güncelleyiciden önce denetle.
+    const sonuc = await anahtarDogrula(a, supabaseAdresi());
+    const karar = acilisKarari(sonuc);
+    if (karar === "kurulum" && !sonuc.tamam) {
+      // Kaydet, yeni anahtarları zaten doğrular; vazgeçilirse başlatılmaz.
+      a = await kurulumAc({ alan: sonuc.alan, mesaj: sonuc.mesaj });
+      if (!a) return;
+    } else if (karar === "uyariylaBaslat" && !sonuc.tamam) {
+      bildir(`Anahtarlar doğrulanamadı: ${sonuc.mesaj}`);
+    }
   }
 
   if (app.isPackaged) guncelleyici = guncelleyiciKur(a.githubBelirteci);

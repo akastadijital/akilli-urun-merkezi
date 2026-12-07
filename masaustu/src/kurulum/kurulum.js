@@ -19,6 +19,11 @@
     kayitli.githubBelirteci = !!m.githubVar;
     kayitli.anthropic = !!m.anthropicVar;
     ALANLAR.forEach(function (k) { document.getElementById("rozet-" + k).hidden = !kayitli[k]; });
+    // Açılışta kayıtlı anahtar reddedildiyse ilgili alanın altında göster.
+    if (m.hata && ALANLAR.indexOf(m.hata.alan) !== -1) {
+      hataYaz(m.hata.alan, m.hata.mesaj);
+      document.getElementById(m.hata.alan).focus();
+    }
   });
 
   form.addEventListener("submit", function (e) {
