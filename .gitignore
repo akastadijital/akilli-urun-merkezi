@@ -6,3 +6,11 @@ node_modules/
 .claude/settings.local.json
 *.blend1
 .DS_Store
+/.next/
+/out/
+/build
+/coverage
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.vercel

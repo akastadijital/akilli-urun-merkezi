@@ -1,0 +1,29 @@
+export type Locale = "tr" | "en" | "de";
+
+export interface Company {
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  /** Servis WhatsApp numarası, ülke koduyla, sadece rakam (örn. 905551112233) */
+  serviceWhatsapp: string | null;
+  serviceEmail: string | null;
+}
+
+export interface ManualVersion {
+  locale: Locale;
+  revision: string;
+  publishedAt: string;
+  pdfUrl: string;
+}
+
+export interface Product {
+  slug: string;
+  companySlug: string;
+  name: string;
+  model: string;
+  serialRange: string | null;
+  imageUrl: string | null;
+  /** 3D model (GLB) adresi; yoksa 3D sekmesi gösterilmez */
+  model3dUrl: string | null;
+  manuals: ManualVersion[];
+}
