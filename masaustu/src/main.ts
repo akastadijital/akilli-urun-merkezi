@@ -315,17 +315,15 @@ function metin(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-/** Boş alan = kayıtlıyı koru. İlk kurulumda Supabase, GitHub ve "kim" zorunlu. */
+/** Boş alan = kayıtlıyı koru. İlk kurulumda Supabase ve GitHub zorunlu. */
 function birlestir(gelen: unknown, kayitli: Anahtarlar | null): Anahtarlar | DogrulamaSonucu {
   const g = (gelen && typeof gelen === "object" ? gelen : {}) as Record<string, unknown>;
-  const kim = g.kim === "A" || g.kim === "B" ? g.kim : kayitli?.kim;
   const supabaseServis = metin(g.supabaseServis) || kayitli?.supabaseServis || "";
   const githubBelirteci = metin(g.githubBelirteci) || kayitli?.githubBelirteci || "";
   const anthropic = metin(g.anthropic) || kayitli?.anthropic || "";
   if (!supabaseServis) return { tamam: false, alan: "supabaseServis", mesaj: "Bu alan gerekli.", tur: "gecersiz" };
   if (!githubBelirteci) return { tamam: false, alan: "githubBelirteci", mesaj: "Bu alan gerekli.", tur: "gecersiz" };
-  if (!kim) return { tamam: false, alan: "supabaseServis", mesaj: "A veya B seçin.", tur: "gecersiz" };
-  const a: Anahtarlar = { supabaseServis, githubBelirteci, kim };
+  const a: Anahtarlar = { supabaseServis, githubBelirteci };
   if (anthropic) a.anthropic = anthropic;
   return a;
 }
@@ -334,7 +332,7 @@ function kurulumKanallari(): void {
   ipcMain.handle(KANAL_MEVCUT, (e): KurulumMevcut => {
     if (e.sender !== kurulumPenceresi?.webContents) throw new Error("izin yok");
     const k = kasaAl().oku();
-    const m: KurulumMevcut = { kim: k?.kim, githubVar: !!k?.githubBelirteci, anthropicVar: !!k?.anthropic };
+    const m: KurulumMevcut = { supabaseVar: !!k?.supabaseServis, githubVar: !!k?.githubBelirteci, anthropicVar: !!k?.anthropic };
     if (kurulumOnHata) m.hata = kurulumOnHata;
     return m;
   });
@@ -606,7 +604,7 @@ async function acilisAkisi(): Promise<void> {
 /** --duman-testi: pencere, kurulum ve güncelleme yok; sahte anahtarlarla sunucu açılıyor mu? */
 async function dumanTesti(): Promise<void> {
   try {
-    const adres = await sunucuyuAc({ supabaseServis: "duman", githubBelirteci: "duman", kim: "B" });
+    const adres = await sunucuyuAc({ supabaseServis: "duman", githubBelirteci: "duman" });
     process.stdout.write(`DUMAN TAMAM ${new URL(adres).port}\n`);
     sunucuyuDurdur();
     app.exit(0);

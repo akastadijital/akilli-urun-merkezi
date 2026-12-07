@@ -33,10 +33,9 @@ export default function PanelDuzeni({ children }: LayoutProps<"/admin">) {
 
 async function OrtamPlakasi() {
   await connection();
-  const { ortam, surum, kim } = ortamBilgisi();
+  const { ortam, surum } = ortamBilgisi();
   return (
     <div className="flex items-center gap-3 text-sm">
-      {kim && <span className="text-[#a9b6c2]">Ortak {kim}</span>}
       {surum && (
         <span className={`${BASLIK_YAZISI} text-[#d5dde4] tabular-nums`}>
           <span className="sr-only">Sürüm </span>v{surum}

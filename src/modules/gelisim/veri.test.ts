@@ -117,8 +117,7 @@ describe("ortamBilgisi", () => {
     vi.stubEnv("UYGULAMA_ORTAMI", "test");
     expect(ortamBilgisi().ortam).toBe("TEST");
     vi.stubEnv("UYGULAMA_ORTAMI", "canli");
-    vi.stubEnv("UYGULAMA_KULLANICI", "B");
     vi.stubEnv("GUNCELLEME_DURUMU", "garip");
-    expect(ortamBilgisi()).toMatchObject({ ortam: "CANLI", kim: "B", guncelleme: null, surum: null });
+    expect(ortamBilgisi()).toMatchObject({ ortam: "CANLI", guncelleme: null, surum: null });
   });
 });

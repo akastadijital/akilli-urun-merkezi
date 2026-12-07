@@ -30,7 +30,6 @@ export function sunucuOrtami(a: Anahtarlar, s: SunucuAyari): Record<string, stri
     UYGULAMA_ORTAMI: s.ortam,
     UYGULAMA_SURUMU: s.surum,
     GUNCELLEME_DURUMU: s.guncelleme,
-    UYGULAMA_KULLANICI: a.kim,
   };
   if (a.anthropic) o.ANTHROPIC_API_KEY = a.anthropic;
   return o;
