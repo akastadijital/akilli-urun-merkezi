@@ -24,14 +24,27 @@ describe("POST /api/track", () => {
   });
 });
 
-describe("POST /api/chat (iskelet)", () => {
-  it("uydurmaz: her soruyu servise aktarır, kaynak yok", async () => {
+describe("POST /api/chat", () => {
+  it("kılavuzda olmayan soruyu uydurmadan servise aktarır, kaynak yok", async () => {
     const res = await chat(post("/api/chat", goodChat));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ answer: "", sources: [], risk: false, handoff: true });
+    const body = await res.json();
+    expect(body).toMatchObject({ sources: [], risk: false, handoff: true });
+    expect(body.answer.length).toBeGreaterThan(0);
   });
   it("geçersiz istekte 400", async () => {
     expect((await chat(post("/api/chat", { ...goodChat, question: "" }))).status).toBe(400);
     expect((await chat(post("/api/chat", "nope", true))).status).toBe(400);
+  });
+  it("örnek kılavuzdan riskli cevap: uyarı, yetkili teknisyen, kaynak sayfa 12", async () => {
+    const res = await chat(post("/api/chat", { ...goodChat, locale: "tr", sessionId: "risk-session-01", question: "basınç sensörünü nasıl değiştiririm" }));
+    const body = await res.json();
+    expect(body).toMatchObject({ risk: true, handoff: false });
+    expect(body.sources[0]).toMatchObject({ pageStart: 12 });
+    expect(body.answer).toMatch(/yetkili teknisyen/i);
+  });
+  it("bilinmeyen üründe 404 (Supabase yokken örnek veri modunda)", async () => {
+    const res = await chat(post("/api/chat", { ...goodChat, productSlug: "yok-urun", sessionId: "nf-session-0001" }));
+    expect(res.status).toBe(404);
   });
 });

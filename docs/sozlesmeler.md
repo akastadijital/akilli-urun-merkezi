@@ -31,7 +31,7 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 | Uç nokta | Sahip | Sözleşme |
 | --- | --- | --- |
 | `POST /api/track` | B | Gövde `TrackEvent` (+ `sessionId`). Geçersiz → 400, geçerli → 204 (veritabanı hatası kullanıcıya yansımaz, sunucu günlüğüne yazılır). Ülke yalnızca `cf-ipcountry`/`x-vercel-ip-country` başlığından; IP okunmaz. |
-| `POST /api/chat` | A | Gövde `ChatRequest` → cevap `ChatAnswer`. Geçersiz → 400. Şu an iskelet: her soruyu `handoff: true` ile servise aktarır, hiçbir şey uydurmaz. |
+| `POST /api/chat` | A | Gövde `ChatRequest` → cevap `ChatAnswer`. Geçersiz → 400. Cevap yalnızca onaylı kılavuz parçalarından, kaynak sayfayla; bulamazsa `handoff: true`, riskte `risk: true` + uyarı metni. Aşırı istekte 429, ürün yoksa 404. Sözleşme alanları değişmedi. |
 
 `ChatAnswer`: `answer`, `sources[]`, `risk`, `handoff`. Alan eklemek serbest (geriye uyumlu); silmek veya yeniden adlandırmak sözleşme değişikliğidir.
 

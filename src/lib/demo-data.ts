@@ -1,4 +1,4 @@
-import type { Company, Product } from "./types";
+import type { Company, Locale, Product } from "./types";
 
 // Supabase bağlanana kadar kullanılan örnek veri. Gerçek müşteri verisi değildir.
 export const demoCompanies: Company[] = [
@@ -42,3 +42,36 @@ export const demoProducts: Product[] = [
     ],
   },
 ];
+
+// Örnek kılavuz parçaları (supabase/seed.sql ile aynı). Yalnızca Supabase hiç ayarlı değilken kullanılır.
+// Gerçek müşteri verisi değildir. Yapı: ürün slug -> kılavuz dili -> parçalar.
+export const demoChunks: Record<
+  string,
+  Partial<
+    Record<
+      Locale,
+      {
+        id: string;
+        pageStart: number;
+        sectionTitle: string;
+        partTag: string | null;
+        isRisk: boolean;
+        content: string;
+      }[]
+    >
+  >
+> = {
+  "pk-200": {
+    tr: [
+      {
+        id: "demo-pk200-tr-12",
+        pageStart: 12,
+        sectionTitle: "ÖRNEK: Basınç sensörü bakımı",
+        partTag: "basinc_sensoru",
+        isRisk: true,
+        content:
+          "ÖRNEK METİN. Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO) ve yetkili teknisyen çağırın.",
+      },
+    ],
+  },
+};

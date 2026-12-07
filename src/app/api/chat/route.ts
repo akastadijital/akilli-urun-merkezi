@@ -1,12 +1,30 @@
-// Sahip: A. AI servis asistanı uç noktası: ŞİMDİLİK İSKELET.
-// Sözleşme: ChatRequest -> ChatAnswer (src/lib/contracts.ts). Gerçek akış (sonraki PR):
-//   1. ürünü ve onaylı kılavuz parçalarını getir (partContext varsa o parçayı öncele),
-//   2. yalnızca bu parçalarla LLM'e sor; kaynak sayfa dön, bilmiyorsa uydurma,
-//   3. risk (is_risk) varsa risk=true; chat_logs'a konu özetini yaz (ham metin yok),
-//   4. hız sınırı ve kötüye kullanım koruması.
-// İskelet hiçbir şey uydurmaz: her soruyu servise aktarır.
+// Sahip: A. AI servis asistanı uç noktası. Sözleşme: ChatRequest -> ChatAnswer (src/lib/contracts.ts).
+// Akış: doğrula -> hız sınırı -> onaylı kılavuz parçalarını getir -> ara -> (varsa LLM) -> kaynak sayfayla cevap.
+// Bilmiyorsa uydurmaz (handoff), riskte uyarı verir; chat_logs'a yalnızca konu özeti yazılır.
 import type { ChatAnswer } from "@/lib/contracts";
+import { answerQuestion } from "@/lib/ai/answer";
+import { messages } from "@/lib/ai/messages";
+import { pickProvider } from "@/lib/ai/provider";
+import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
+import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
+import { getServiceSupabase } from "@/lib/supabase";
 import { parseChatRequest } from "@/lib/validate";
+
+const perSession = createRateLimiter({ limit: 20, windowMs: 10 * 60_000 });
+const perIp = createRateLimiter({ limit: 60, windowMs: 10 * 60_000 });
+
+function clientIp(request: Request): string {
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+}
+
+/** Supabase ayarlıysa servis rolüyle gerçek veri; hiç ayarlı değilse örnek veri; ayarlı ama anahtar yoksa güvenli yol (aktarma). */
+function resolveBackend(): { store: ChunkStore; log?: ChatLogger } | null {
+  const service = getServiceSupabase();
+  if (service) return { store: createSupabaseStore(service), log: createSupabaseLogger(service) };
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return { store: createDemoStore() };
+  console.warn("SUPABASE_SERVICE_ROLE_KEY yok: /api/chat kılavuz parçalarını okuyamaz, her soruyu servise aktarır.");
+  return null;
+}
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -18,6 +36,24 @@ export async function POST(request: Request) {
   const req = parseChatRequest(body);
   if (!req) return Response.json({ error: "invalid_request" }, { status: 400 });
 
-  const answer: ChatAnswer = { answer: "", sources: [], risk: false, handoff: true };
-  return Response.json(answer);
+  if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request))) {
+    return Response.json({ error: "rate_limited" }, { status: 429 });
+  }
+
+  const backend = resolveBackend();
+  if (!backend) {
+    const fallback: ChatAnswer = { answer: messages[req.locale].handoff, sources: [], risk: false, handoff: true };
+    return Response.json(fallback);
+  }
+
+  try {
+    const answer = await answerQuestion(req, { ...backend, provider: pickProvider() });
+    if (!answer) return Response.json({ error: "not_found" }, { status: 404 });
+    return Response.json(answer);
+  } catch (err) {
+    console.error("/api/chat hatası:", err instanceof Error ? err.message : err);
+    // Hata durumunda da uydurmayız: servise aktar.
+    const fallback: ChatAnswer = { answer: messages[req.locale].handoff, sources: [], risk: false, handoff: true };
+    return Response.json(fallback, { status: 503 });
+  }
 }

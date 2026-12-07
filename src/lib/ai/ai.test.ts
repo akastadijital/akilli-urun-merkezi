@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import { answerQuestion } from "./answer";
+import type { LlmProvider } from "./provider";
+import { allowRequest, createRateLimiter } from "./ratelimit";
+import { retrieve } from "./retrieve";
+import { detectRisk } from "./risk";
+import type { ChunkRecord, ChunkStore } from "./store";
+import { normalize, tokenize } from "./text";
+import type { ChatRequest } from "@/lib/contracts";
+
+const chunks: ChunkRecord[] = [
+  {
+    id: "c1",
+    pageStart: 12,
+    sectionTitle: "Basınç sensörü bakımı",
+    partTag: "basinc_sensoru",
+    isRisk: true,
+    content:
+      "Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO) ve yetkili teknisyen çağırın.",
+  },
+  {
+    id: "c2",
+    pageStart: 20,
+    sectionTitle: "Hata kodları",
+    partTag: null,
+    isRisk: false,
+    content: "E-12: Bant sıkışması. Bandı durdurun, ürün kalıntısını temizleyin ve yeniden başlatın.",
+  },
+  {
+    id: "c3",
+    pageStart: 31,
+    sectionTitle: "Günlük temizlik",
+    partTag: null,
+    isRisk: false,
+    content: "Günlük temizlikte yüzeyleri nemli bezle silin. Çözücü kullanmayın.",
+  },
+];
+
+const store = (list: ChunkRecord[] | null): ChunkStore => ({
+  async load() {
+    return list ? { productId: "p1", chunks: list, manualLocale: "tr" } : null;
+  },
+});
+
+const req = (question: string, extra: Partial<ChatRequest> = {}): ChatRequest => ({
+  productSlug: "pk-200",
+  locale: "tr",
+  sessionId: "abcd1234-ef",
+  question,
+  ...extra,
+});
+
+async function ask(...args: Parameters<typeof answerQuestion>) {
+  const a = await answerQuestion(...args);
+  if (!a) throw new Error("ürün bulunamadı");
+  return a;
+}
+
+describe("text", () => {
+  it("Türkçe ve Almanca harfleri sadeleştirir", () => {
+    expect(normalize("Basınç ŞİŞE Größe")).toBe("basinc sise grosse");
+    expect(tokenize("E-12 hatası nedir?")).toContain("e-12");
+  });
+});
+
+describe("retrieve", () => {
+  it("hata kodunu tam eşleşmeyle bulur", () => {
+    const r = retrieve("E-12 hatası ne demek", chunks);
+    expect(r[0]?.chunk.id).toBe("c2");
+  });
+  it("ek almış sözcükleri eşler (sensörü ~ sensörüne)", () => {
+    expect(retrieve("basınç sensörü nasıl değişir", chunks)[0]?.chunk.id).toBe("c1");
+  });
+  it("kılavuzla ilgisiz soruda boş döner", () => {
+    expect(retrieve("bugün hava nasıl olacak", chunks)).toEqual([]);
+    expect(retrieve("makine", chunks)).toEqual([]);
+  });
+  it("partContext olan parçayı öne alır", () => {
+    const r = retrieve("bakım nasıl yapılır", chunks, { partContext: "basinc_sensoru" });
+    expect(r[0]?.chunk.id).toBe("c1");
+  });
+});
+
+describe("risk", () => {
+  it("riskli sözcükleri üç dilde yakalar", () => {
+    expect(detectRisk("yüksek voltaj kablosunu çıkarabilir miyim")).toBe(true);
+    expect(detectRisk("can I bypass the safety sensor")).toBe(true);
+    expect(detectRisk("Not-Aus überbrücken")).toBe(true);
+    expect(detectRisk("günlük temizlik nasıl yapılır")).toBe(false);
+  });
+});
+
+describe("answerQuestion", () => {
+  it("kılavuzda olanı kaynak sayfayla cevaplar (sağlayıcı yokken alıntı)", async () => {
+    const a = await ask(req("E-12 hatası ne demek"), { store: store(chunks) });
+    expect(a.handoff).toBe(false);
+    expect(a.risk).toBe(false);
+    expect(a.sources).toEqual([{ chunkId: "c2", pageStart: 20, sectionTitle: "Hata kodları" }]);
+    expect(a.answer).toContain("Bant sıkışması");
+  });
+
+  it("bilmiyorsa uydurmaz, servise aktarır", async () => {
+    const a = await ask(req("garanti süresi kaç yıl"), { store: store(chunks) });
+    expect(a).toMatchObject({ sources: [], handoff: true, risk: false });
+  });
+
+  it("riskli kılavuz parçası: risk=true, uyarı + yetkili teknisyen", async () => {
+    const a = await ask(req("basınç sensörünü nasıl değiştiririm"), { store: store(chunks) });
+    expect(a.risk).toBe(true);
+    expect(a.answer).toMatch(/yetkili teknisyen/i);
+    expect(a.sources[0]?.chunkId).toBe("c1");
+  });
+
+  it("riskli soru kılavuzda yoksa yine uyarır ve aktarır", async () => {
+    const a = await ask(req("emniyet sensörünü iptal edebilir miyim"), { store: store(chunks) });
+    expect(a).toMatchObject({ risk: true, handoff: true, sources: [] });
+    expect(a.answer).toMatch(/yetkili teknisyen/i);
+  });
+
+  it("ürün yoksa null döner", async () => {
+    expect(await answerQuestion(req("E-12"), { store: store(null) })).toBeNull();
+  });
+
+  it("sağlayıcı cevabı yalnızca getirilen parçaları kaynak gösterebilir", async () => {
+    const provider: LlmProvider = {
+      name: "fake",
+      async complete() {
+        return JSON.stringify({ answer: "Bandı durdurun ve temizleyin.", sourceIds: ["c2", "uydurma-id"] });
+      },
+    };
+    const a = await ask(req("E-12 hatası ne demek"), { store: store(chunks), provider });
+    expect(a.answer).toBe("Bandı durdurun ve temizleyin.");
+    expect(a.sources.map((s) => s.chunkId)).toEqual(["c2"]);
+  });
+
+  it("sağlayıcı kaynak göstermiyorsa cevap reddedilir ve servise aktarılır", async () => {
+    const provider: LlmProvider = {
+      name: "fake",
+      async complete() {
+        return JSON.stringify({ answer: "Bence 2 yıl.", sourceIds: [] });
+      },
+    };
+    const a = await ask(req("E-12 hatası ne demek"), { store: store(chunks), provider });
+    expect(a).toMatchObject({ handoff: true, sources: [] });
+    expect(a.answer).not.toContain("2 yıl");
+  });
+
+  it("sağlayıcı hata verirse kılavuz alıntısına düşer", async () => {
+    const provider: LlmProvider = {
+      name: "fake",
+      async complete() {
+        throw new Error("ağ hatası");
+      },
+    };
+    const a = await ask(req("E-12 hatası ne demek"), { store: store(chunks), provider });
+    expect(a.handoff).toBe(false);
+    expect(a.answer).toContain("Bant sıkışması");
+  });
+
+  it("sağlayıcıya yalnızca getirilen parçalar gider, kişisel veri gitmez", async () => {
+    let seen = "";
+    const provider: LlmProvider = {
+      name: "fake",
+      async complete({ system, user }) {
+        seen = `${system}\n${user}`;
+        return JSON.stringify({ answer: "x", sourceIds: ["c2"] });
+      },
+    };
+    await ask(req("E-12 hatası ne demek"), { store: store(chunks), provider });
+    expect(seen).toContain("Bant sıkışması");
+    expect(seen).not.toContain("Günlük temizlikte");
+    expect(seen).not.toContain("abcd1234-ef");
+  });
+
+  it("cevabı konu özetiyle (soru metni değil) kaydeder", async () => {
+    const logs: unknown[] = [];
+    await ask(req("E-12 hatası ne demek, benim adım Ali"), {
+      store: store(chunks),
+      log: async (e) => void logs.push(e),
+    });
+    expect(logs).toHaveLength(1);
+    const entry = logs[0] as Record<string, unknown>;
+    expect(entry).toMatchObject({ grounded: true, risk: false, handoff: false, topic: "Hata kodları" });
+    expect(JSON.stringify(entry)).not.toContain("Ali");
+  });
+});
+
+describe("hız sınırı", () => {
+  it("pencere içinde limiti aşanı reddeder, süre dolunca açar", () => {
+    const rl = createRateLimiter({ limit: 2, windowMs: 1000 });
+    expect(allowRequest(rl, "s1", 0)).toBe(true);
+    expect(allowRequest(rl, "s1", 10)).toBe(true);
+    expect(allowRequest(rl, "s1", 20)).toBe(false);
+    expect(allowRequest(rl, "s2", 20)).toBe(true);
+    expect(allowRequest(rl, "s1", 1100)).toBe(true);
+  });
+});

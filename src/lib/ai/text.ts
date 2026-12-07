@@ -1,0 +1,39 @@
+// Sahip: A. Arama için metin sadeleştirme: Türkçe/Almanca harfleri ASCII'ye indirir.
+
+/** Küçük harf + aksan/Türkçe harf sadeleştirme: "Basınç ŞİŞE Größe" -> "basinc sise grosse". */
+export function normalize(input: string): string {
+  return input
+    .replace(/İ/g, "i")
+    .toLowerCase()
+    .replace(/ı/g, "i")
+    .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+
+// Ayırt edici olmayan sözcükler (tr/en/de) ve her kılavuzda geçen genel sözcükler.
+const STOP = new Set(
+  (
+    "ne nasil nedir mi mu miyim muyum bir ve ile icin bu su o da de ben benim biz olur olacak yapilir yapilmali " +
+    "demek kac hangi var yok lutfen " +
+    "makine makinem makinenin urun cihaz " +
+    "the a an is are how what do does i can to of in on and or for my it this that mean please " +
+    "machine product device " +
+    "der die das ein eine und ist wie was ich kann zu bei mit von fur maschine produkt gerat"
+  ).split(" "),
+);
+
+/** Anlamlı, sadeleştirilmiş sözcükler (tekrarsız). "e-12" gibi kodlar tek parça kalır. */
+export function tokenize(input: string): string[] {
+  const out = new Set<string>();
+  for (const raw of normalize(input).split(/[^a-z0-9-]+/)) {
+    const t = raw.replace(/^-+|-+$/g, "");
+    if (t.length >= 2 && !STOP.has(t)) out.add(t);
+  }
+  return [...out];
+}
+
+/** Ek almış sözcükleri eşlemek için kaba kök: ilk 5 harf ("sensoru" ~ "sensorune"). */
+export function stem(token: string): string {
+  return token.length > 5 ? token.slice(0, 5) : token;
+}
