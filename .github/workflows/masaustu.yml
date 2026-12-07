@@ -22,6 +22,16 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE }}
     steps:
+      - name: Ön koşullar (main dalı, test ortamı değişkenleri)
+        shell: bash
+        run: |
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::Sürüm yalnızca main dalından derlenir (şu an: ${{ github.ref }})."; exit 1
+          fi
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Depo Actions değişkenleri TEST_SUPABASE_URL ve TEST_SUPABASE_PUBLISHABLE tanımlı değil."; exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
