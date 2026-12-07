@@ -30,7 +30,7 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 | Uç nokta | Sahip | Sözleşme |
 | --- | --- | --- |
-| `POST /api/track` | B | Gövde `TrackEvent` (+ `sessionId`). Geçersiz → 400, geçerli → 204 (veritabanı hatası kullanıcıya yansımaz, sunucu günlüğüne yazılır). Ülke yalnızca `cf-ipcountry`/`x-vercel-ip-country` başlığından; IP okunmaz. |
+| `POST /api/track` | B | Gövde `TrackEvent` (+ `sessionId`). Geçersiz → 400, gövde 2 KB üstü → 413, hız sınırı aşımı → 429 (`retry-after`; oturum başına 10 dk'da 60, IP başına 300), geçerli → 204 (veritabanı hatası kullanıcıya yansımaz, sunucu günlüğüne yazılır). Ülke yalnızca `cf-ipcountry`/`x-vercel-ip-country` başlığından. IP yalnızca bellek içi sayaç anahtarıdır; saklanmaz, günlüğe yazılmaz. Tabloya yalnızca bu uç nokta servis rolüyle yazar (anon yazamaz); veritabanı ayrıca oturum başına saatte 100 olay sınırı uygular. |
 | `POST /api/chat` | A | Gövde `ChatRequest` → cevap `ChatAnswer`. Geçersiz → 400. Cevap yalnızca onaylı kılavuz parçalarından, kaynak sayfayla; bulamazsa `handoff: true`, riskte `risk: true` + uyarı metni. Aşırı istekte 429, ürün yoksa 404. Sözleşme alanları değişmedi. |
 
 `ChatAnswer`: `answer`, `sources[]`, `risk`, `handoff`. Alan eklemek serbest (geriye uyumlu); silmek veya yeniden adlandırmak sözleşme değişikliğidir.

@@ -29,7 +29,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 | --- | --- | --- |
 | 0. Ortak kurulum (BASLA.md) | tamam, 2026-12-07 | Windows, Node 24; `npm run check` ve `test:e2e` yeşil; Supabase publishable anahtar, pluginler ve Supabase MCP girişi tamam |
 | 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | **bitti** (PR #12) | Dokunarak ve listeden seçim, vurgu, `view_3d`/`view_ar` ölçümü; örnek GLB 7 KB (`scripts/3d/ornek-model.mjs`); demo: `/demo/ornek-makine/pk-200` |
-| 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | **bitti** (PR #15) | `view_3d`/`view_ar` #12'de; `quote_click`: seçili parça için "teklif iste" (WhatsApp/e-posta, mesaj hazır). `/admin`: Basic Auth (`ADMIN_KULLANICI`/`ADMIN_PAROLA`, yoksa 404), KPI + huni + günlük açılış + tablo; veri `huni_ozet`/`olay_gunluk` (migration `20261208090000_ext_huni.sql`, birleşince uygulanacak). Gerçek veri için `SUPABASE_SERVICE_ROLE_KEY` gerekir |
+| 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | **bitti** (PR #15) | `view_3d`/`view_ar` #12'de; `quote_click`: seçili parça için "teklif iste" (WhatsApp/e-posta, mesaj hazır). `/admin`: Basic Auth (`ADMIN_KULLANICI`/`ADMIN_PAROLA`, yoksa 404), KPI + huni + günlük açılış + tablo; veri `huni_ozet`/`olay_gunluk` (migration `20261208090000_ext_huni.sql`, **geliştirme DB'sine uygulandı 2026-12-07**; anon/authenticated çağıramaz, service_role çağırır). Gerçek veri için `SUPABASE_SERVICE_ROLE_KEY` gerekir |
 | 6. Aylık rapor + pilot dönem raporu (aşama 4) | **PR'da** (b/aylik-rapor) | `/admin/rapor`: firma seç, ay ya da pilot aralığı; 3 satır özet, önceki döneme göre 3 gösterge, sık konular, ülke/dil, ürün tablosu, 2023/1230 uyum; A4 tek sayfa PDF. Veri `rapor_ozet()` (migration `20261208110000`, birleşince uygulanacak). Eksik: aktarılan soruların konusu (İstekler) |
 | 3. Tanıtım sitesi + alan adı / marka adı kararı | **bitti** (PR #19); **marka/alan adı ve satış iletişimi kararı bekliyor** | `/`: tip etiketi hero (gerçek QR → `/p/pk-200`), sorun, E-14 senaryosu, süreç, 2023/1230 şartları, paketler (fiyatsız), SSS; robots/sitemap. Marka ve iletişim tek dosyada: `src/app/(site)/site.ts`. Üretimde `SITE_URL` gerekir |
 | 4. `/demo-hazirla` hattı: ilk hedef firma listesi | **hat bitti** (PR #21), hedef liste sırada | `npm run demo -- denetle/hazirla/suresi-dolan`: demo.json doğrulama (30 gün, https kaynak, kişisel veri yok), A'nın paket doğrulayıcısı, QR PNG, ≤4 cümle mesaj, `takip.csv` satırı. Demo sayfasında "tanıtım demosu" notu, noindex, 3D isteğe bağlı. Açık: onaysız demo paketi sohbette nasıl kullanılır (İstekler) |
@@ -44,6 +44,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 | 2026-12-07 | B → A | Aylık rapordaki "kılavuza eklenmesi önerilen konular" için: servise aktarılan sorularda `chat_logs.topic` boş kalıyor (yalnızca kaynaklı cevapta dolu). Soru metni saklamadan bir konu özeti (örn. eşleşen hata kodu/parça etiketi ya da 2–3 anahtar sözcük) yazılabilir mi? Rapor hazır, alan dolunca kendiliğinden gösterir | açık |
 
 ## Engeller / bekleyen
+- Geliştirme DB (2026-12-07, B kontrol etti): `ext_huni` ve örnek 3D verisi (pk-200: 5 parça, assets_3d, model_3d_url) uygulandı. **A'nın `20261207140000_core_onay_kilidi.sql` migration'ı henüz uygulanmamış** (`manuals_onay_kilidi`, `approvals_degismez` yok)
 - Gerçek kılavuz (tanıdık üretici) henüz yok
 - AI sağlayıcı testi (20 soru) yapılmadı
 - Embedding araması (model kararı açık) sonra; şimdilik sözcük araması. Gerçek veride /api/chat ve /admin için SUPABASE_SERVICE_ROLE_KEY gerekir
@@ -57,7 +58,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 - 2026-12-07 Viewer3D parça seçici (B, PR #12): model-viewer, dokunarak/listeden seçim, örnek GLB, /demo sayfası
 - 2026-12-07 /api/chat gerçek RAG: onaylı parçalardan kaynak sayfalı cevap, uydurmaz (handoff), risk uyarısı, hız sınırı, konu bazlı kayıt; 19 yeni test
 - 2026-12-07 BASLA.md: yeni ortağın Claude'u için uçtan uca kurulum rehberi
-- 2026-12-07 Supabase güvenlik sertleştirmesi (canlıya uygulandı; migration 130000/130100). Not: analytics_events spam riski için sunucu tarafı hız sınırı sonra (A/B ortak)
+- 2026-12-07 Supabase güvenlik sertleştirmesi (canlıya uygulandı; migration 130000/130100). Not: analytics_events spam riski için sunucu tarafı hız sınırı sonra (A/B ortak) → **yapıldı** (b/olcum-hiz-siniri)
 - 2026-12-07 Proje kiti kuruldu, kulvarlar ve sözleşmeler yazıldı
 - 2026-12-07 Uygulama iskeleti birleşti (PR #1)
 - 2026-12-07 Supabase geliştirme projesi kuruldu, migration'lar uygulandı, RLS gerçek veritabanında sınandı
