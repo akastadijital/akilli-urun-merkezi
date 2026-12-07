@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TRACK_EVENT_NAMES } from "../../src/lib/contracts";
+import { aktarimSql, yayinSql, type Paket } from "../../src/lib/manual/paket";
 import { ornekModel } from "../../src/modules/viewer3d/katalog";
 
 const dir = join(process.cwd(), "supabase");
@@ -423,6 +424,337 @@ describe("masaüstü paneli (B): uygulanan_migrationlar", () => {
     } finally {
       await db.exec("reset role");
       await db.exec("drop schema supabase_migrations cascade");
+    }
+  });
+});
+
+describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla", () => {
+  const paketYolu = join(process.cwd(), "musteriler", "ornek-makine", "pk-200", "islenmis", "paket.tr.json");
+  const ornekPaket = (): Paket => {
+    const p = JSON.parse(readFileSync(paketYolu, "utf8")) as Paket;
+    p.firma.slug = "esdeger-firma";
+    p.firma.ad = "Eşdeğer Firma";
+    p.urun.slug = "esdeger-urun";
+    return p;
+  };
+
+  async function yeniDb(): Promise<PGlite> {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    await x.exec(`
+      create role anon nologin;
+      create role authenticated nologin;
+      create role service_role nologin bypassrls;
+    `);
+    for (const f of migrationFiles) await x.exec(withoutVector(readFileSync(join(dir, "migrations", f), "utf8")));
+    await x.exec(`
+      grant usage on schema public to anon, authenticated, service_role;
+      grant all on all tables in schema public to anon, authenticated, service_role;
+    `);
+    return x;
+  }
+  const asRole = async <T>(x: PGlite, rol: string, fn: () => Promise<T>): Promise<T> => {
+    await x.exec(`set role ${rol}`);
+    try {
+      return await fn();
+    } finally {
+      await x.exec("reset role");
+    }
+  };
+  type AktarSonuc = { urun_id: string; kilavuz_id: string; parca: number; hata_kodu: number };
+  const aktar = (x: PGlite, p: Paket, ek: object = {}) =>
+    x.query<{ r: AktarSonuc }>("select public.kilavuz_aktar($1::jsonb, $2::jsonb) as r", [
+      JSON.stringify(p),
+      JSON.stringify(ek),
+    ]);
+  const yayinla = (x: PGlite, p: Paket, onaylayan: string, not?: string | null) =>
+    x.query<{ r: { kilavuz_id: string; eskiyen: number } }>("select public.kilavuz_yayinla($1, $2, $3, $4, $5) as r", [
+      p.urun.slug,
+      p.kilavuz.dil,
+      p.kilavuz.revizyon,
+      onaylayan,
+      not ?? null,
+    ]);
+  const durum = async (x: PGlite) => {
+    const q = async (sql: string) => (await x.query(sql)).rows;
+    return {
+      companies: await q("select slug, name, logo_url from companies order by slug"),
+      products: await q("select slug, name, model, serial_range, status, image_url from products order by slug"),
+      manuals: await q(
+        "select p.slug, m.locale, m.revision, m.published_at::text as published_at, m.pdf_url, m.status from manuals m join products p on p.id = m.product_id order by 1,2,3",
+      ),
+      chunks: await q(
+        "select section_title, page_start, page_end, part_tag, is_risk, content from manual_chunks order by page_start, section_title, content",
+      ),
+      codes: await q("select code, meaning, cause, solution_steps, page from error_codes order by code"),
+      approvals: await q("select approved_by, note from approvals order by approved_by"),
+    };
+  };
+  const sayi = async (x: PGlite, sql: string, par: unknown[] = []) =>
+    Number((await x.query<{ n: string }>(sql, par)).rows[0].n);
+
+  let d: PGlite;
+  beforeAll(async () => {
+    d = await yeniDb();
+  });
+  afterAll(async () => d.close());
+
+  it("kilavuz_aktar aktarimSql ile aynı satırları yazar (eşdeğerlik)", async () => {
+    const p = ornekPaket();
+    const sql = await yeniDb();
+    const fn = await yeniDb();
+    try {
+      await sql.exec(aktarimSql(p));
+      const r = await aktar(fn, p);
+      expect(r.rows[0].r.parca).toBe(p.parcalar.length);
+      expect(r.rows[0].r.hata_kodu).toBe(p.hataKodlari.length);
+      const a = await durum(sql);
+      expect(await durum(fn)).toEqual(a);
+      expect(a.chunks.length).toBe(p.parcalar.length);
+    } finally {
+      await sql.close();
+      await fn.close();
+    }
+  });
+
+  it("aynı paketi iki kez aktarmak çoğaltmaz", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "tekrar-urun";
+    p.firma.slug = "tekrar-firma";
+    await aktar(d, p);
+    const r = (await aktar(d, p)).rows[0].r;
+    expect(r.parca).toBe(p.parcalar.length);
+    expect(await sayi(d, "select count(*) n from manual_chunks where manual_id = $1", [r.kilavuz_id])).toBe(p.parcalar.length);
+    expect(await sayi(d, "select count(*) n from error_codes where manual_id = $1", [r.kilavuz_id])).toBe(p.hataKodlari.length);
+    expect(await sayi(d, "select count(*) n from products where slug = 'tekrar-urun'")).toBe(1);
+  });
+
+  it("ek: yalnızca logo_url, image_url, pdf_url değişir; var olan firma/ürün de güncellenir", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "ek-urun";
+    p.firma.slug = "ek-firma";
+    await aktar(d, p);
+    const once = await d.query(
+      "select c.name, p.name pname, p.model from companies c join products p on p.company_id = c.id where p.slug = 'ek-urun'",
+    );
+    await aktar(d, p, { logo_url: "L", image_url: "I", pdf_url: "P" });
+    const sonra = await d.query<{ name: string; pname: string; model: string; logo_url: string; image_url: string; pdf_url: string }>(
+      `select c.name, p.name pname, p.model, c.logo_url, p.image_url, m.pdf_url
+         from companies c join products p on p.company_id = c.id join manuals m on m.product_id = p.id where p.slug = 'ek-urun'`,
+    );
+    expect(sonra.rows[0]).toMatchObject({ logo_url: "L", image_url: "I", pdf_url: "P" });
+    expect({ name: sonra.rows[0].name, pname: sonra.rows[0].pname, model: sonra.rows[0].model }).toEqual(once.rows[0]);
+  });
+
+  it("ek: service_whatsapp ve service_email yalnızca verilince güncellenir", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "kanal-urun";
+    p.firma.slug = "kanal-firma";
+    await aktar(d, p, { service_whatsapp: "905321234567", service_email: "servis@firma.com" });
+    const kanal = async () =>
+      (
+        await d.query<{ service_whatsapp: string | null; service_email: string | null }>(
+          "select service_whatsapp, service_email from companies where slug = 'kanal-firma'",
+        )
+      ).rows[0];
+    expect(await kanal()).toEqual({ service_whatsapp: "905321234567", service_email: "servis@firma.com" });
+    await aktar(d, p, { logo_url: "L" });
+    expect(await kanal()).toEqual({ service_whatsapp: "905321234567", service_email: "servis@firma.com" });
+    await aktar(d, p, { service_email: "yeni@firma.com" });
+    expect(await kanal()).toEqual({ service_whatsapp: "905321234567", service_email: "yeni@firma.com" });
+  });
+
+  it("zorunlu alan eksikse Paket eksik hatası", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "eksik-urun";
+    p.firma.slug = "";
+    await expect(aktar(d, p)).rejects.toThrow(/Paket eksik: firma\.slug/);
+  });
+
+  it("yayınlanmış revizyon yeniden aktarılamaz", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "yayin-urun";
+    p.firma.slug = "yayin-firma";
+    await aktar(d, p);
+    await yayinla(d, p, "TEST onaylayan");
+    await expect(aktar(d, p)).rejects.toThrow(/yayınlanmış/);
+  });
+
+  it("kilavuz_yayinla yayinSql ile eşdeğer: onay, yayın, önceki revizyon superseded", async () => {
+    const p1 = ornekPaket();
+    const p2 = ornekPaket();
+    p2.kilavuz.revizyon = "Rev. 2.0";
+    const yg = (p: Paket, not?: string) => ({
+      urunSlug: p.urun.slug,
+      dil: p.kilavuz.dil,
+      revizyon: p.kilavuz.revizyon,
+      onaylayan: "A. Teknik",
+      not,
+    });
+    const sql = await yeniDb();
+    const fn = await yeniDb();
+    try {
+      await sql.exec(aktarimSql(p1));
+      await sql.exec(yayinSql(yg(p1, "ok")));
+      await sql.exec(aktarimSql(p2));
+      await sql.exec(yayinSql(yg(p2)));
+
+      await aktar(fn, p1);
+      expect((await yayinla(fn, p1, "A. Teknik", "ok")).rows[0].r.eskiyen).toBe(0);
+      await aktar(fn, p2);
+      expect((await yayinla(fn, p2, "A. Teknik")).rows[0].r.eskiyen).toBe(1);
+
+      const a = await durum(sql);
+      expect(await durum(fn)).toEqual(a);
+      expect(a.manuals.map((m) => (m as { status: string }).status).sort()).toEqual(["published", "superseded"]);
+      expect((a.products[0] as { status: string }).status).toBe("published");
+      expect(a.approvals.length).toBe(2);
+    } finally {
+      await sql.close();
+      await fn.close();
+    }
+  });
+
+  it("onaylayan boş ya da taslak yoksa hata", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "hata-urun";
+    p.firma.slug = "hata-firma";
+    await expect(yayinla(d, p, "X")).rejects.toThrow(/Taslak kılavuz bulunamadı/);
+    await aktar(d, p);
+    await expect(yayinla(d, p, "   ")).rejects.toThrow(/onaylayan gerekli/);
+    expect(
+      await sayi(
+        d,
+        "select count(*) n from approvals a join manuals m on m.id = a.manual_id join products p on p.id = m.product_id where p.slug = 'hata-urun'",
+      ),
+    ).toBe(0);
+  });
+
+  it("anon ve authenticated çalıştıramaz, service_role çalıştırır", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "rol-urun";
+    p.firma.slug = "rol-firma";
+    for (const rol of ["anon", "authenticated"]) {
+      await asRole(d, rol, async () => {
+        await expect(aktar(d, p)).rejects.toThrow(/permission denied/);
+        await expect(yayinla(d, p, "X")).rejects.toThrow(/permission denied/);
+      });
+    }
+    await asRole(d, "service_role", async () => {
+      await aktar(d, p);
+      await yayinla(d, p, "TEST onaylayan");
+    });
+  });
+});
+
+describe("firma kur sihirbazı (B): kurulum_taslagi ve Storage kovaları", () => {
+  const rolleri = `
+    create role anon nologin;
+    create role authenticated nologin;
+    create role service_role nologin bypassrls;
+  `;
+  const migrationlar = async (x: PGlite) => {
+    for (const f of migrationFiles) await x.exec(withoutVector(readFileSync(join(dir, "migrations", f), "utf8")));
+  };
+  const izinler = `
+    grant usage on schema public to anon, authenticated, service_role;
+    grant all on all tables in schema public to anon, authenticated, service_role;
+  `;
+  const rolde = async <T>(x: PGlite, rol: string, fn: () => Promise<T>): Promise<T> => {
+    await x.exec(`set role ${rol}`);
+    try {
+      return await fn();
+    } finally {
+      await x.exec("reset role");
+    }
+  };
+
+  it("tablo var, RLS açık, anon/authenticated okuyamaz-yazamaz, service_role yazar; firma_slug benzersiz", async () => {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    try {
+      await x.exec(rolleri);
+      await migrationlar(x);
+      await x.exec(izinler); // Supabase'in geniş varsayılan yetkisi geri gelse bile RLS (politikasız) korur
+      const rls = await x.query<{ relrowsecurity: boolean }>(
+        "select relrowsecurity from pg_class where oid = 'public.kurulum_taslagi'::regclass",
+      );
+      expect(rls.rows[0].relrowsecurity).toBe(true);
+      const ekle = (slug: string) =>
+        x.exec(`insert into kurulum_taslagi (firma_slug, adim, veri) values ('${slug}', 1, '{}'::jsonb)`);
+      await rolde(x, "service_role", async () => {
+        await ekle("firma-1");
+        await expect(ekle("firma-1")).rejects.toThrow(/duplicate key|unique/);
+        await expect(
+          x.exec("insert into kurulum_taslagi (firma_slug, adim, veri) values ('x', 9, '{}'::jsonb)"),
+        ).rejects.toThrow(/check/);
+      });
+      for (const rol of ["anon", "authenticated"]) {
+        await rolde(x, rol, async () => {
+          expect((await x.query("select * from kurulum_taslagi")).rows).toHaveLength(0);
+          await expect(ekle("firma-2")).rejects.toThrow(/row-level security/);
+        });
+      }
+    } finally {
+      await x.close();
+    }
+  });
+
+  it("migration'dan sonra anon/authenticated'ın tabloda yetkisi yok (izinler geri verilmeden)", async () => {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    try {
+      await x.exec(rolleri);
+      await migrationlar(x);
+      await x.exec("grant usage on schema public to anon, authenticated");
+      for (const rol of ["anon", "authenticated"])
+        await rolde(x, rol, async () => {
+          await expect(x.query("select * from kurulum_taslagi")).rejects.toThrow(/permission denied/);
+        });
+    } finally {
+      await x.close();
+    }
+  });
+
+  it("storage şeması yoksa hata vermez; varsa kaynak (özel) ve yayin (açık) kovaları açılır, tekrar çalışınca çoğalmaz", async () => {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    try {
+      await x.exec(`
+        create schema storage;
+        create table storage.buckets (id text primary key, name text, public boolean);
+        create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+      `);
+      await migrationlar(x);
+      await x.exec(
+        withoutVector(readFileSync(join(dir, "migrations", "20261210091000_ext_kurulum.sql"), "utf8")),
+      );
+      const r = await x.query<{ id: string; public: boolean }>("select id, public from storage.buckets order by id");
+      expect(r.rows).toEqual([
+        { id: "kaynak", public: false },
+        { id: "yayin", public: true },
+      ]);
+    } finally {
+      await x.close();
+    }
+  });
+
+  it("gerçek Supabase sütunları (file_size_limit, allowed_mime_types) varsa sınır ve tipler yazılır", async () => {
+    const x = new PGlite({ extensions: { pgcrypto } });
+    try {
+      await x.exec(`
+        create schema storage;
+        create table storage.buckets (id text primary key, name text, public boolean,
+          file_size_limit bigint, allowed_mime_types text[]);
+      `);
+      await migrationlar(x);
+      const r = await x.query<{ id: string; file_size_limit: string; allowed_mime_types: string[] }>(
+        "select id, file_size_limit::text, allowed_mime_types from storage.buckets order by id",
+      );
+      expect(r.rows).toHaveLength(2);
+      for (const k of r.rows) {
+        expect(k.file_size_limit).toBe("52428800");
+        expect(k.allowed_mime_types).toContain("application/pdf");
+        expect(k.allowed_mime_types).toContain("image/svg+xml");
+      }
+    } finally {
+      await x.close();
     }
   });
 });

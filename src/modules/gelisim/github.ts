@@ -60,7 +60,7 @@ export async function githubOku(depo: string, belirtec: string, getir: typeof fe
       yanit.status === 429 || (yanit.status === 403 && yanit.headers.get("x-ratelimit-remaining") === "0");
     if (hizSiniri) throw new GithubHatasi("GitHub hız sınırı; birkaç dakika sonra yenileyin");
     if (yanit.status === 403 || yanit.status === 404)
-      throw new GithubHatasi("GitHub belirtecinin izni yetmiyor (Contents ve Pull requests: Read gerekir)");
+      throw new GithubHatasi("GitHub belirtecinin izni yetmiyor (Contents, Pull requests ve Actions: Read gerekir)");
     if (yanit.status === 401) throw new GithubHatasi("GitHub belirteci geçersiz ya da süresi dolmuş");
     if (!yanit.ok) throw new GithubHatasi("GitHub'a ulaşılamadı");
     return yanit;
@@ -87,7 +87,13 @@ export async function githubOku(depo: string, belirtec: string, getir: typeof fe
         const k = await (await cagir(`/commits/${sha}/check-runs`)).json();
         return { ...satir, ci: ciDurumu((k as { check_runs?: unknown })?.check_runs) };
       } catch {
-        return satir; // CI okunamadıysa "yok"
+        // Fine-grained belirteçte "Checks" izni yok: Actions: Read ile iş akışı koşularından okunur.
+        try {
+          const a = await (await cagir(`/actions/runs?head_sha=${sha}&per_page=20`)).json();
+          return { ...satir, ci: ciDurumu((a as { workflow_runs?: unknown })?.workflow_runs) };
+        } catch {
+          return satir; // CI okunamadıysa "yok"
+        }
       }
     }),
   );

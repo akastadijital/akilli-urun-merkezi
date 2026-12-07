@@ -14,6 +14,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `0001_init.sql`: ilk şema (ortak başlangıç).
 - `20261207120000_core_chat_logs.sql` (A): `chat_logs`, `v_chat_ozet`, `error_codes.cause/solution_steps`. Ham soru metni tutulmaz, yalnızca konu özeti (açık karar: `docs/kararlar.md`).
 - `20261208090000_ext_huni.sql` (B): `huni_ozet(baslangic, bitis)` ve `olay_gunluk(baslangic, bitis)` fonksiyonları: `/admin` paneli için yalnızca oturum SAYILARI döner; yalnızca servis rolü çağırır (anon/authenticated'dan EXECUTE kaldırıldı).
+- `20261210090000_core_kilavuz_fonksiyonlari.sql` (A): `kilavuz_aktar(paket, ek)` ve `kilavuz_yayinla(...)` fonksiyonları: `aktarimSql`/`yayinSql` ile aynı kural, panel ve CLI ortak kullanır; yalnızca servis rolü çağırır.
 
 ## Planlanan eklemeler (henüz yok)
 

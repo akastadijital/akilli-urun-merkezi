@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const servis = vi.hoisted(() => ({ istemci: null as unknown }));
+vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
+
+import { dosyaDenetle, dosyaYukle, SINIRLAR } from "./dosya";
+
+const MB = 1024 * 1024;
+
+function sahteStorage(hata: { kova: string } | null = null) {
+  const yuklenen: { kova: string; yol: string; secenek: unknown; boyut: number }[] = [];
+  const silinen: { kova: string; yollar: string[] }[] = [];
+  return {
+    yuklenen,
+    silinen,
+    storage: {
+      from: (kova: string) => ({
+        remove: async (yollar: string[]) => {
+          silinen.push({ kova, yollar });
+          return { data: [], error: null };
+        },
+        upload: async (yol: string, govde: Blob | ArrayBuffer | Uint8Array, secenek: unknown) => {
+          if (hata?.kova === kova) return { data: null, error: { message: "x" } };
+          const boyut = govde instanceof Blob ? govde.size : (govde as Uint8Array).byteLength;
+          yuklenen.push({ kova, yol, secenek, boyut });
+          return { data: { path: yol }, error: null };
+        },
+        getPublicUrl: (yol: string) => ({ data: { publicUrl: `https://x.supabase.co/storage/v1/object/public/${kova}/${yol}` } }),
+      }),
+    },
+  };
+}
+
+beforeEach(() => {
+  servis.istemci = null;
+});
+
+describe("dosyaDenetle", () => {
+  it("sınırlar", () => {
+    expect(SINIRLAR.pdf.bayt).toBe(50 * MB);
+    expect(SINIRLAR.gorsel.bayt).toBe(5 * MB);
+    expect(SINIRLAR.paket.bayt).toBe(20 * MB);
+    expect(SINIRLAR.paket.tipler).toEqual(["application/json"]);
+  });
+  it("60 MB PDF, .docx, boş dosya reddedilir", () => {
+    expect(dosyaDenetle({ ad: "a.pdf", tip: "application/pdf", boyut: 60 * MB }, "pdf")).toBe("PDF en çok 50 MB olabilir.");
+    expect(
+      dosyaDenetle(
+        { ad: "a.docx", tip: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", boyut: 10 },
+        "pdf",
+      ),
+    ).toBe("Yalnızca PDF yüklenebilir.");
+    expect(dosyaDenetle({ ad: "a.pdf", tip: "application/pdf", boyut: 0 }, "pdf")).toBe("Dosya boş.");
+  });
+  it("görsel ve paket kuralları; geçerli dosya null", () => {
+    expect(dosyaDenetle({ ad: "a.png", tip: "image/png", boyut: 6 * MB }, "gorsel")).toBe("Görsel en çok 5 MB olabilir.");
+    expect(dosyaDenetle({ ad: "a.gif", tip: "image/gif", boyut: 10 }, "gorsel")).toBe(
+      "Yalnızca PNG, JPG, WebP ya da SVG yüklenebilir.",
+    );
+    expect(dosyaDenetle({ ad: "p.txt", tip: "text/plain", boyut: 10 }, "paket")).toBe("Yalnızca JSON paket yüklenebilir.");
+    // Windows bazen .json için boş tip bildirir: adı .json ise kabul.
+    expect(dosyaDenetle({ ad: "paket.tr.JSON", tip: "", boyut: 10 }, "paket")).toBeNull();
+    expect(dosyaDenetle({ ad: "paket.txt", tip: "", boyut: 10 }, "paket")).toBe("Yalnızca JSON paket yüklenebilir.");
+    expect(dosyaDenetle({ ad: "k.pdf", tip: "", boyut: 10 }, "pdf")).toBe("Yalnızca PDF yüklenebilir.");
+    expect(dosyaDenetle({ ad: "p.json", tip: "application/json", boyut: 30 * MB }, "paket")).toBe(
+      "Paket en çok 20 MB olabilir.",
+    );
+    expect(dosyaDenetle({ ad: "a.pdf", tip: "application/pdf", boyut: 5 * MB }, "pdf")).toBeNull();
+    expect(dosyaDenetle({ ad: "a.svg", tip: "image/svg+xml", boyut: 100 }, "gorsel")).toBeNull();
+  });
+});
+
+describe("dosyaYukle", () => {
+  it("anahtar yoksa neden söyler", async () => {
+    const f = new File([new Uint8Array(10)], "a.pdf", { type: "application/pdf" });
+    expect(await dosyaYukle(f, "pdf", "ornek-makine")).toEqual({ tamam: false, neden: "Sunucu anahtarı yok" });
+  });
+  it("denetimden geçmeyen dosya yüklenmez", async () => {
+    const s = sahteStorage();
+    servis.istemci = s;
+    const f = new File([], "a.pdf", { type: "application/pdf" });
+    expect(await dosyaYukle(f, "pdf", "ornek-makine")).toEqual({ tamam: false, neden: "Dosya boş." });
+    expect(s.yuklenen).toHaveLength(0);
+  });
+  it("iki kovaya aynı yola yazar; yol firma/12hex-güvenliad; yayin adresi döner", async () => {
+    const s = sahteStorage();
+    servis.istemci = s;
+    const f = new File([new Uint8Array(1234)], "Kullanım Kılavuzu ÇŞ.PDF", { type: "application/pdf" });
+    const r = await dosyaYukle(f, "pdf", "ornek-makine");
+    expect(r.tamam).toBe(true);
+    expect(s.yuklenen.map((y) => y.kova).sort()).toEqual(["kaynak", "yayin"]);
+    const yol = s.yuklenen[0].yol;
+    expect(yol).toMatch(/^ornek-makine\/[0-9a-f]{12}-kullanim-kilavuzu-cs\.pdf$/);
+    expect(s.yuklenen[1].yol).toBe(yol);
+    for (const y of s.yuklenen) {
+      expect(y.boyut).toBe(1234);
+      expect(y.secenek).toEqual({ contentType: "application/pdf", upsert: false });
+    }
+    if (r.tamam) expect(r.adres).toBe(`https://x.supabase.co/storage/v1/object/public/yayin/${yol}`);
+  });
+  it("yükleme hatasında neden söyler", async () => {
+    servis.istemci = sahteStorage({ kova: "yayin" });
+    const f = new File([new Uint8Array(10)], "a.png", { type: "image/png" });
+    expect(await dosyaYukle(f, "gorsel", "ornek-makine")).toEqual({ tamam: false, neden: "Dosya yüklenemedi" });
+  });
+  it("yayin yüklemesi düşerse kaynaktaki kopya silinir (yetim dosya kalmaz)", async () => {
+    const s = sahteStorage({ kova: "yayin" });
+    servis.istemci = s;
+    const f = new File([new Uint8Array(10)], "a.png", { type: "image/png" });
+    await dosyaYukle(f, "gorsel", "ornek-makine");
+    expect(s.yuklenen.map((y) => y.kova)).toEqual(["kaynak"]);
+    expect(s.silinen).toEqual([{ kova: "kaynak", yollar: [s.yuklenen[0].yol] }]);
+  });
+  it("kaynak yüklemesi düşerse silme denenmez", async () => {
+    const s = sahteStorage({ kova: "kaynak" });
+    servis.istemci = s;
+    const f = new File([new Uint8Array(10)], "a.png", { type: "image/png" });
+    await dosyaYukle(f, "gorsel", "ornek-makine");
+    expect(s.silinen).toEqual([]);
+  });
+});

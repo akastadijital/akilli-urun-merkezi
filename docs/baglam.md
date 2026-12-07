@@ -15,7 +15,7 @@
 ## Kimiz, kim ne yapar
 - **A: çekirdek** (QR sayfası, kılavuz hattı, AI, çekirdek şema)
 - **B: deneyim ve büyüme** (3D/AR, ölçüm, demo motoru, site, `/admin`)
-- **A = yigittopuz, B = pucrix** (2026-12-07, `docs/kararlar.md`). Sahiplik: `docs/kulvarlar.md`, `.github/CODEOWNERS`.
+- **A = yigittopuz, B = pucrix** (2026-12-07, `docs/kararlar.md`). Kulvarlar ilk geliştirme içindi; 2026-12-08'den beri ikisi de her yerde çalışır, eşgüdüm `docs/durum.md` "Şu an kim neyin üzerinde" tablosuyla.
 - Satış ayrı kişi değil: haftada 4 saat ortak blok, demo otomasyonu.
 
 ## Ortak sözcükler

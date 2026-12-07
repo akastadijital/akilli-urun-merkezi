@@ -65,7 +65,7 @@ describe("gelisimVerisi", () => {
     const v = await gelisimVerisi();
     expect(v.github).toEqual({
       durum: "yok",
-      neden: "GitHub belirtecinin izni yetmiyor (Contents ve Pull requests: Read gerekir)",
+      neden: "GitHub belirtecinin izni yetmiyor (Contents, Pull requests ve Actions: Read gerekir)",
     });
     expect(v.migration.durum).toBe("yok");
   });

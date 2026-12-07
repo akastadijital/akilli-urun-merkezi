@@ -45,6 +45,7 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 - `0001_init.sql` ortak başlangıçtır. Sonrası: `<zaman>_core_*.sql` (A), `<zaman>_ext_*.sql` (B).
 - Şema değişikliği isteği: GitHub issue (şablon "Sözleşme / şema isteği") veya `docs/durum.md` "İstekler".
+- Çekirdek fonksiyonlar (`20261210090000_core_kilavuz_fonksiyonlari.sql`, yalnızca `service_role`): `kilavuz_aktar(paket jsonb, ek jsonb default '{}') returns jsonb` (`{urun_id, kilavuz_id, parca, hata_kodu}`; `ek`: isteğe bağlı `logo_url`, `image_url`, `pdf_url`, `service_whatsapp`, `service_email`; yalnızca verilen ve boş olmayan anahtar yazılır) ve `kilavuz_yayinla(urun text, dil text, revizyon text, onaylayan text, not_ text default null) returns jsonb` (`{kilavuz_id, eskiyen}`). Panel (B) çağırır; kuralların sahibi A: `src/lib/manual/paket.ts` (`aktarimSql`/`yayinSql`) değişirse fonksiyon da değişir (eşdeğerlik testi `tests/db/migrations.test.ts`).
 - Veri erişim kuralları testle korunur (`tests/db/migrations.test.ts`): anon yalnızca yayınlanmış ürün/kılavuzu okur, `manual_chunks`/`chat_logs`/`approvals` okunamaz, anon olay yazabilir ama okuyamaz.
 
 ## 5. Demo sayfası (B) ↔ çekirdek (A)

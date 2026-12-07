@@ -1,5 +1,7 @@
 # Kulvarlar: iki yazılımcı ortak, çakışmasız iş bölümü
 
+> **2026-12-08:** Aşağıdaki sahiplik yalnızca ilk geliştirme dönemi içindi. Artık iki ortak da her klasörde çalışabilir, karşı tarafın onayı gerekmez. Çakışmayı önleyen kural: işe başlamadan `docs/durum.md` "Şu an kim neyin üzerinde" tablosuna yaz, dalı erken taslak PR olarak aç, her adımda push et (`docs/kararlar.md`). Aşağıdaki tablo "kim neyi daha iyi biliyor" rehberi olarak kalır.
+
 Satış/saha için ayrı ortak yok. İki ortak da yazılımcı. Satış, ürün-öncülüğünde ve otomatik yürür (aşağıda "Satış-lite"). Çakışmayı önlemenin tek yolu: **her klasörün tek sahibi var.**
 
 ## Kim ne yapar

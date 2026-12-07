@@ -20,7 +20,9 @@ export default function PanelDuzeni({ children }: LayoutProps<"/admin">) {
               <OrtamPlakasi />
             </Suspense>
           </div>
-          <Gezinme />
+          <Suspense fallback={<div className="h-12" aria-hidden />}>
+            <Gezinme />
+          </Suspense>
         </div>
       </header>
       <Suspense fallback={null}>

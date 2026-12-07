@@ -1,0 +1,252 @@
+// Sahip: B. Sihirbaz eylemlerinin saf kuralları (adım 1–5): iyimser kilit damgası, kilitli ürün, aktarım eki,
+// aktarım sonrası taslak, 5. adım kontrol maddeleri. eylemler.ts çağırır; burada veritabanı yok.
+import type { Bolum } from "@/modules/gelisim/veri";
+import type { AktarimEki, KilavuzDurumu, TaslakIcerik } from "./cekirdek";
+import type { KurulumTaslagi, KurulumVeri, UrunTaslagi } from "./taslak";
+
+export const CAKISMA = "Bu kurulum başka bilgisayarda değişti; sayfayı yenileyin.";
+
+/**
+ * Var olan taslağı güncelleyen formun damgası. Boşsa form eski/bozuk sayılır (taze damgaya düşülmez).
+ * kayitli verilirse (yan etkili işten önce, ör. çekirdeğe aktarım) farklı damga da hemen reddedilir.
+ */
+export function formDamgasi(
+  deger: string,
+  kayitli?: string,
+): { tamam: true; damga: string } | { tamam: false; neden: string } {
+  if (!deger || (kayitli !== undefined && deger !== kayitli)) return { tamam: false, neden: CAKISMA };
+  return { tamam: true, damga: deger };
+}
+
+/** Çekirdekte bu adresle ürün varsa aynı firmanın olmalı (sahip: ürünün firma adresi, yoksa null). */
+export function urunSahipligi(sahip: string | null, firmaSlug: string): string | null {
+  return sahip !== null && sahip !== firmaSlug ? "Bu ürün adresi başka bir firmaya ait." : null;
+}
+
+/**
+ * Firma adresi kilitli mi: taslakta kilitli ya da (yeni firma kipinde) önceki aktarım çekirdeğe yazıp taslağı
+ * kaydedememiş: firma çekirdekte VE taslağın bir ürünü çekirdekte bu firmanın (oncekiAktarim). Ürünü olmayan
+ * çekirdek firması başka bir kayıttır (CLI vb.); kilit sayılmaz (bkz. yeniFirmaAktarimi).
+ */
+export function firmaKilitliMi(v: KurulumVeri, cekirdekte: boolean, oncekiAktarim: boolean): boolean {
+  return v.firmaKilitli || (!v.urunEkleme && cekirdekte && oncekiAktarim);
+}
+
+/** Ürün adresi kilitli mi: taslakta kilitli ya da çekirdekte bu firmanın ürünü (önceki aktarım başarılı). */
+export function urunKilitliMi(u: UrunTaslagi, cekirdekSahibi: string | null, firmaSlug: string): boolean {
+  return u.kilitli || cekirdekSahibi === firmaSlug;
+}
+
+/** Kilitli kalıcı adres değiştirilemez; sorun yoksa null. */
+export function adresDegisimi(eski: string, yeni: string, kilitli: boolean): string | null {
+  return kilitli && eski !== yeni ? "Bu adres ilk aktarımla kilitlendi; artık değişmez. Sayfayı yenileyin." : null;
+}
+
+type FirmaBilgisi = KurulumVeri["firma"];
+export type FirmaGuncellemesi = { logo_url?: string; service_whatsapp?: string | null; service_email?: string | null };
+
+/**
+ * Kilitli (çekirdekte var olan) firmada 1. adımda değişen logo/servis kanalları çekirdeğe de yazılır (taslak ve
+ * çekirdek ayrışmasın). Yalnızca değişen alanlar; boşaltılan kanal null. Kilitsizse ya da değişiklik yoksa null.
+ */
+export function firmaCekirdekGuncellemesi(eski: FirmaBilgisi, yeni: FirmaBilgisi, kilitli: boolean): FirmaGuncellemesi | null {
+  if (!kilitli) return null;
+  const g: FirmaGuncellemesi = {};
+  if (yeni.logo && yeni.logo !== eski.logo) g.logo_url = yeni.logo;
+  if ((yeni.whatsapp ?? null) !== (eski.whatsapp ?? null)) g.service_whatsapp = yeni.whatsapp ?? null;
+  if ((yeni.eposta ?? null) !== (eski.eposta ?? null)) g.service_email = yeni.eposta ?? null;
+  return Object.keys(g).length > 0 ? g : null;
+}
+
+/**
+ * Yeni firma kipinde aktarımdan önce: firma adresi çekirdekte varsa başka bir kayıttır (red). Ama taslağın bir
+ * ürünü çekirdekte zaten bu firmanınsa bu taslağın önceki aktarımı başarılı olmuştur (izin). Sorun yoksa null.
+ */
+export function yeniFirmaAktarimi(v: KurulumVeri, cekirdekte: boolean, oncekiAktarim: boolean): string | null {
+  if (v.firmaKilitli || v.urunEkleme || !cekirdekte || oncekiAktarim) return null;
+  return "Bu firma adresi başka bir kayıtta kullanılıyor; sayfayı yenileyin.";
+}
+
+/** Aktarılmış (kilitli) ürünün kılavuz bilgisi değişmez; değişebilirse null. */
+export function kilavuzDegisir(u: UrunTaslagi): string | null {
+  return u.kilitli ? "Bu ürünün kılavuzu aktarıldı; dil, revizyon ve PDF artık değiştirilemez." : null;
+}
+
+/** kilavuz_aktar'ın ek'i: firma logosu, ürün fotoğrafı, 3. adım PDF'i, servis kanalları; boşlar gönderilmez. */
+export function aktarimEki(t: KurulumTaslagi, u: UrunTaslagi): AktarimEki {
+  const f = t.veri.firma;
+  const ek: AktarimEki = {};
+  if (f.logo) ek.logo_url = f.logo;
+  if (u.foto) ek.image_url = u.foto;
+  if (u.kilavuz?.pdf) ek.pdf_url = u.kilavuz.pdf;
+  if (f.whatsapp) ek.service_whatsapp = f.whatsapp;
+  if (f.eposta) ek.service_email = f.eposta;
+  return ek;
+}
+
+/**
+ * Aktarım başarılı: firma ve ürün adresi kilitlenir, ürün 5. adıma geçer (yeniden aktarımda da: içerik
+ * yenilendiği için kontrol işaretleri sıfırlanır). Diğer ürünler değişmez.
+ */
+export function aktarimSonrasi(t: KurulumTaslagi, urunSlug: string, uyarilar: string[]): KurulumTaslagi {
+  return {
+    ...t,
+    adim: Math.max(t.adim, 5),
+    veri: {
+      ...t.veri,
+      firmaKilitli: true,
+      urunler: t.veri.urunler.map((u) => {
+        if (u.slug !== urunSlug) return u;
+        const yeni: UrunTaslagi = { ...u, kilitli: true, adim: 5, paketUyarilari: uyarilar };
+        delete yeni.kontrol;
+        return yeni;
+      }),
+    },
+  };
+}
+
+export interface KontrolMaddesi {
+  anahtar: string;
+  tur: "risk" | "uyari" | "kod";
+  baslik: string;
+  ayrinti: string;
+  sayfa?: string;
+}
+
+/** 5. adım maddeleri: risk işaretli parçalar, paket uyarıları ("üreticiye sor"), hata kodları. */
+export function kontrolMaddeleri(icerik: TaslakIcerik, uyarilar: string[]): KontrolMaddesi[] {
+  // Aynı başlık+sayfa (ya da hata kodu) iki kez geçebilir (denetle yalnızca uyarır): anahtar tekil kalsın diye
+  // sıra eki.
+  const gorulen = new Map<string, number>();
+  const tekil = (a: string) => {
+    const n = gorulen.get(a) ?? 0;
+    gorulen.set(a, n + 1);
+    return n === 0 ? a : `${a}#${n + 1}`;
+  };
+  return [
+    ...icerik.parcalar
+      .filter((p) => p.risk)
+      .map(
+        (p): KontrolMaddesi => ({
+          anahtar: tekil(`risk:${p.sayfa}:${p.baslik}`),
+          tur: "risk",
+          baslik: p.baslik,
+          ayrinti: p.metin,
+          sayfa: p.sayfa,
+        }),
+      ),
+    ...uyarilar.map((u, i): KontrolMaddesi => ({ anahtar: `uyari:${i}`, tur: "uyari", baslik: "Üreticiye sor", ayrinti: u })),
+    ...icerik.hataKodlari.map(
+      (k): KontrolMaddesi => ({ anahtar: tekil(`kod:${k.kod}`), tur: "kod", baslik: k.kod, ayrinti: k.anlam, sayfa: String(k.sayfa) }),
+    ),
+  ];
+}
+
+/**
+ * 5. adım kaydı: yalnızca bilinen maddelerin işareti yazılır. devam=true ise her madde işaretli olmalı;
+ * o zaman ürün 6. adıma geçer.
+ */
+export function kontrolSonrasi(
+  t: KurulumTaslagi,
+  urunSlug: string,
+  isaretli: string[],
+  maddeler: string[],
+  devam: boolean,
+): { t: KurulumTaslagi } | { neden: string } {
+  const u = t.veri.urunler.find((x) => x.slug === urunSlug);
+  if (!u || !u.kilitli) return { neden: "Önce paketi aktarın (4. adım)." };
+  const bilinen = new Set(maddeler);
+  const kontrol: Record<string, true> = {};
+  for (const a of isaretli) if (bilinen.has(a)) kontrol[a] = true;
+  const hepsi = maddeler.every((m) => kontrol[m]);
+  if (devam && !hepsi) return { neden: "Devam etmek için her maddeyi gözden geçirin." };
+  const adim = devam ? (Math.max(u.adim, 6) as UrunTaslagi["adim"]) : u.adim;
+  return {
+    t: {
+      ...t,
+      adim: devam ? Math.max(t.adim, 6) : t.adim,
+      veri: { ...t.veri, urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, kontrol, adim } : x)) },
+    },
+  };
+}
+
+const AKTARILMADI = "Önce paketi aktarın (4. adım).";
+const KONTROL_BITMEDI = "Önce 5. adımda her maddeyi gözden geçirin.";
+const URUN_YOK = "Ürün bu kurulumda yok; Ürünler adımından seçin.";
+
+/** 6. adım "Onaya geç": kontrolü bitmiş (adım ≥ 6) ürün 7. adıma geçer; ileri adımdaki ürün geri düşmez. */
+export function onizlemeSonrasi(t: KurulumTaslagi, urunSlug: string): { t: KurulumTaslagi } | { neden: string } {
+  const u = t.veri.urunler.find((x) => x.slug === urunSlug);
+  if (!u) return { neden: URUN_YOK };
+  if (!u.kilitli) return { neden: AKTARILMADI };
+  if (u.adim < 6) return { neden: KONTROL_BITMEDI };
+  const adim = Math.max(u.adim, 7) as UrunTaslagi["adim"];
+  return {
+    t: {
+      ...t,
+      adim: Math.max(t.adim, 7),
+      veri: { ...t.veri, urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, adim } : x)) },
+    },
+  };
+}
+
+/**
+ * 7. adım "Yayınla"dan önce (kilavuz_yayinla çağrılmadan): ürün aktarılmış (kilitli), 5. adımın her maddesi
+ * işaretlenmiş (adım ≥ 6) ve henüz yayında değil olmalı.
+ */
+export function yayinOncesi(
+  t: KurulumTaslagi,
+  urunSlug: string,
+): { u: UrunTaslagi; kilavuz: NonNullable<UrunTaslagi["kilavuz"]> } | { neden: string } {
+  const u = t.veri.urunler.find((x) => x.slug === urunSlug);
+  if (!u) return { neden: URUN_YOK };
+  if (!u.kilitli || !u.kilavuz) return { neden: AKTARILMADI };
+  if (u.adim < 6) return { neden: KONTROL_BITMEDI };
+  if (u.yayinda) return { neden: "Bu ürün zaten yayında." };
+  return { u, kilavuz: u.kilavuz };
+}
+
+/** Yayın başarılı: ürün yayında ve 8. adımda (QR). Taslak silinmez: QR etiketi için 8. adım açılabilsin. */
+export function yayinSonrasi(t: KurulumTaslagi, urunSlug: string): KurulumTaslagi {
+  return {
+    ...t,
+    adim: Math.max(t.adim, 8),
+    veri: {
+      ...t.veri,
+      urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, yayinda: true, adim: 8 } : x)),
+    },
+  };
+}
+
+/**
+ * Çekirdekteki kılavuz durumuna göre "Yayınla": taslaksa yayınla; zaten yayındaysa (önceki deneme yayınlayıp
+ * taslağı kaydedemedi) yalnızca taslağı kaydet. Onay kaydı varlığını DB tetikleyicisi (onay kilidi) güvenceler.
+ */
+export function yayinKarari(durum: KilavuzDurumu | null): "yayinla" | "sadece-taslak" | { neden: string } {
+  if (durum === "draft") return "yayinla";
+  if (durum === "published") return "sadece-taslak";
+  if (durum === "superseded") return { neden: "Bu revizyon eskimiş; yeni revizyon aktarın." };
+  return { neden: "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın." };
+}
+
+type Kaydet = (t: KurulumTaslagi, damga: string) => Promise<{ tamam: true } | { tamam: false; neden: string }>;
+type Oku = (firmaSlug: string) => Promise<Bolum<KurulumTaslagi | null>>;
+
+/**
+ * Yayından sonra taslağı kaydeder (ürün yayında, 8. adım). Yayın geri alınmadığı için çakışmada taslak bir kez
+ * yeniden okunur ve taze damgayla yeniden denenir (başka bilgisayarın değişikliği korunur).
+ */
+export async function yayinKaydet(
+  t: KurulumTaslagi,
+  urunSlug: string,
+  kaydet: Kaydet,
+  oku: Oku,
+): Promise<{ tamam: true } | { tamam: false; neden: string }> {
+  const ilk = await kaydet(yayinSonrasi(t, urunSlug), t.guncelleme);
+  if (ilk.tamam) return { tamam: true };
+  const taze = await oku(t.firmaSlug);
+  if (taze.durum === "yok") return { tamam: false, neden: taze.neden };
+  if (!taze.veri) return { tamam: false, neden: ilk.neden };
+  const ikinci = await kaydet(yayinSonrasi(taze.veri, urunSlug), taze.veri.guncelleme);
+  return ikinci.tamam ? { tamam: true } : { tamam: false, neden: ikinci.neden };
+}
