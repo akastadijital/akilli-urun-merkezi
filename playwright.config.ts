@@ -29,6 +29,9 @@ export default defineConfig({
       // Testler örnek veriyle çalışmalı: yerel .env.local Supabase'i gerçek veriye bağlamasın.
       NEXT_PUBLIC_SUPABASE_URL: "",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
+      // /admin testleri için yalnızca test kimliği (gerçek parola değil; e2e/admin.spec.ts).
+      ADMIN_KULLANICI: "test-admin",
+      ADMIN_PAROLA: "test-parola",
     },
   },
 });

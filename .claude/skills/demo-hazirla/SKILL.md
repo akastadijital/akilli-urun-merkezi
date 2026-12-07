@@ -20,6 +20,11 @@ Girdi: Firma adı, web sitesi, açık PDF (katalog veya kılavuz), hedef dil(ler
 6. **QR:** Demo linki için QR PNG üret.
 7. **Gönderim mesajı:** WhatsApp/LinkedIn için en fazla 4 cümlelik Türkçe mesaj taslağı: kişinin adı, makinenin adı, "kendi makinenizle deneyin" çağrısı, link. Randevu isteme; denemeye davet et.
 
+## Komutlar (biçim: `demolar/README.md`)
+- Adım 1–3 sonrası: `demolar/<firma>/demo.json` + `demolar/<firma>/<model>/paket.<dil>.json` (A'nın paket biçimi), sonra `npm run demo -- denetle demolar/<firma>`. Hata varsa durma noktası.
+- Adım 6–7: `npm run demo -- hazirla demolar/<firma> --site https://<site> --takip` → `qr.png`, `mesaj.md`, `satis/takip.csv` satırı.
+- Her hafta: `npm run demo -- suresi-dolan`; listelenenleri sil.
+
 ## Kurallar
 - Demo sayfasına "Bu bir tanıtım demosudur, firmanın resmi kılavuzu değildir" notunu ekle.
 - Demo verisini 30 gün sonra silinecek şekilde etiketle.

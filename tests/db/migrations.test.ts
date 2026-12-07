@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TRACK_EVENT_NAMES } from "../../src/lib/contracts";
+import { ornekModel } from "../../src/modules/viewer3d/katalog";
 
 const dir = join(process.cwd(), "supabase");
 const migrationFiles = readdirSync(join(dir, "migrations")).filter((f) => f.endsWith(".sql")).sort();
@@ -67,6 +68,25 @@ describe("migration'lar", () => {
         and not exists (select 1 from parts p where p.product_id = m.product_id and p.tag = c.part_tag)`);
     expect(orphans).toBe(0);
     expect(await count("select count(*) n from manual_chunks where part_tag = 'basinc_sensoru' and is_risk")).toBe(1);
+  });
+
+  it("örnek 3D verisi: pk-200 parçaları örnek katalogla aynı, tek GLB, seed tekrarında çoğalmaz", async () => {
+    await db.exec(readFileSync(join(dir, "seed.sql"), "utf8"));
+    const katalog = ornekModel("pk-200", "tr");
+    expect(katalog).not.toBeNull();
+    const parts = await db.query<{ tag: string; label: string }>(
+      `select tag, label from parts p join products pr on pr.id = p.product_id where pr.slug = 'pk-200' order by tag`,
+    );
+    expect(parts.rows).toEqual(
+      [...katalog!.parts].sort((a, b) => a.tag.localeCompare(b.tag)).map(({ tag, label }) => ({ tag, label })),
+    );
+    const assets = await db.query<{ glb_url: string; model_3d_url: string }>(
+      `select a.glb_url, pr.model_3d_url from assets_3d a join products pr on pr.id = a.product_id where pr.slug = 'pk-200'`,
+    );
+    expect(assets.rows).toEqual([{ glb_url: katalog!.glbUrl, model_3d_url: katalog!.glbUrl }]);
+    // Anonim okuyucu yayınlanmış ürünün 3D varlığını ve parçalarını görür (Viewer3D bunu okur).
+    const anon = await asAnon(() => count("select count(*) n from assets_3d"));
+    expect(anon).toBe(1);
   });
 
   it("TrackEventName tipi analytics_events kısıtıyla birebir aynı", () => {
@@ -194,5 +214,80 @@ describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
     await asAnon(async () => {
       await expect(db.exec("select public.manuals_onay_kilidi()")).rejects.toThrow();
     });
+  });
+});
+
+describe("ölçüm hunisi (B): huni_ozet, olay_gunluk", () => {
+  // Diğer testlerin olaylarından ayrı kalsın diye ileri bir tarih aralığı kullanılır.
+  const ARALIK = "'2030-01-01T00:00:00Z', '2030-01-08T00:00:00Z'";
+
+  beforeAll(async () => {
+    const olay = (oturum: string, event: string, zaman: string) =>
+      `insert into analytics_events (product_id, session_id, event, locale, created_at)
+        select id, '${oturum}', '${event}', 'tr', '${zaman}' from products where slug = 'pk-200';`;
+    await db.exec(
+      [
+        // s-a: açılış → 3D → teklif (aynı olay iki kez: oturum bir kez sayılır)
+        olay("s-aaaaaaaa", "open", "2030-01-02T09:00:00Z"),
+        olay("s-aaaaaaaa", "view_3d", "2030-01-02T09:01:00Z"),
+        olay("s-aaaaaaaa", "view_3d", "2030-01-02T09:02:00Z"),
+        olay("s-aaaaaaaa", "quote_click", "2030-01-02T09:03:00Z"),
+        // s-b: açılış → PDF
+        olay("s-bbbbbbbb", "open", "2030-01-03T10:00:00Z"),
+        olay("s-bbbbbbbb", "pdf_download", "2030-01-03T10:01:00Z"),
+        // s-c: açılış → 3D (teklif yok)
+        olay("s-cccccccc", "open", "2030-01-03T11:00:00Z"),
+        olay("s-cccccccc", "view_3d", "2030-01-03T11:01:00Z"),
+        // s-d: demo sayfası: açılış YOK, 3D + teklif var → huniye girmez, olay sayısına girer
+        olay("s-dddddddd", "view_3d", "2030-01-04T12:00:00Z"),
+        olay("s-dddddddd", "quote_click", "2030-01-04T12:01:00Z"),
+        // aralık dışı
+        olay("s-eeeeeeee", "open", "2030-02-01T12:00:00Z"),
+      ].join("\n"),
+    );
+  });
+
+  it("oturum bazında sayar; huni açılıştan başlar ve aralık dışını almaz", async () => {
+    const r = (await db.query<Record<string, string>>(`select * from huni_ozet(${ARALIK})`)).rows;
+    expect(r).toHaveLength(1);
+    const n = Object.fromEntries(Object.entries(r[0]).filter(([k]) => k !== "product_id").map(([k, v]) => [k, Number(v)]));
+    expect(n).toEqual({
+      acilis: 3,
+      pdf_indirme: 1,
+      soru: 0,
+      aktarim: 0,
+      goruntu_3d: 3,
+      ar: 0,
+      teklif: 2,
+      acilis_3d: 2,
+      acilis_3d_teklif: 1,
+    });
+  });
+
+  it("olay_gunluk İstanbul gününe göre olay başına oturum sayar", async () => {
+    const r = (
+      await db.query<{ gun: string; event: string; oturum: string }>(
+        `select gun::text, event, oturum from olay_gunluk(${ARALIK}) where event = 'view_3d' order by gun`,
+      )
+    ).rows.map((x) => [x.gun, Number(x.oturum)]);
+    expect(r).toEqual([
+      ["2030-01-02", 1],
+      ["2030-01-03", 1],
+      ["2030-01-04", 1],
+    ]);
+  });
+
+  it("anon (tarayıcı) özet fonksiyonlarını çağıramaz; çıktıda oturum kimliği yok", async () => {
+    await asAnon(async () => {
+      await expect(db.query(`select * from huni_ozet(${ARALIK})`)).rejects.toThrow(/permission denied/);
+      await expect(db.query(`select * from olay_gunluk(${ARALIK})`)).rejects.toThrow(/permission denied/);
+    });
+    const cols = (
+      await db.query<{ name: string }>(
+        `select unnest(proargnames) as name from pg_proc where proname in ('huni_ozet', 'olay_gunluk')`,
+      )
+    ).rows.map((x) => x.name);
+    expect(cols).not.toContain("session_id");
+    expect(cols).not.toContain("country");
   });
 });
