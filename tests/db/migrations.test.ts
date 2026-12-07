@@ -160,3 +160,39 @@ describe("RLS (anon = tarayıcıdaki ziyaretçi)", () => {
     expect(await count("select count(*) n from products where name = 'hacked'")).toBe(0);
   });
 });
+
+describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
+  const yeniKilavuz = async (durum: string, rev: string) =>
+    db.exec(`insert into manuals (product_id, locale, revision, pdf_url, status)
+      select id, 'tr', '${rev}', '#', '${durum}' from products where slug = 'pk-200'`);
+
+  it("doğrudan 'published' olarak eklenemez", async () => {
+    await expect(yeniKilavuz("published", "Rev. kilit-1")).rejects.toThrow(/onay_kilidi/);
+  });
+
+  it("taslak onaysız yayına çevrilemez; onayla çevrilir", async () => {
+    await yeniKilavuz("draft", "Rev. kilit-2");
+    const publish = "update manuals set status = 'published' where revision = 'Rev. kilit-2'";
+    await expect(db.exec(publish)).rejects.toThrow(/onay_kilidi/);
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'Test Sorumlu' from manuals where revision = 'Rev. kilit-2'`);
+    await db.exec(publish);
+    expect(await count("select count(*) n from manuals where revision = 'Rev. kilit-2' and status = 'published'")).toBe(1);
+  });
+
+  it("yayındaki kılavuzun onay kaydı değiştirilemez ve silinemez", async () => {
+    await expect(db.exec("update approvals set approved_by = 'Başkası'")).rejects.toThrow(/onay_kilidi/);
+    await expect(db.exec("delete from approvals")).rejects.toThrow(/onay_kilidi/);
+  });
+
+  it("onaysız eski sürümü 'superseded' yapmak serbest (kilit yalnızca yayını korur)", async () => {
+    await yeniKilavuz("draft", "Rev. kilit-3");
+    await db.exec("update manuals set status = 'superseded' where revision = 'Rev. kilit-3'");
+    expect(await count("select count(*) n from manuals where revision = 'Rev. kilit-3' and status = 'superseded'")).toBe(1);
+  });
+
+  it("anon kilit fonksiyonunu çağıramaz", async () => {
+    await asAnon(async () => {
+      await expect(db.exec("select public.manuals_onay_kilidi()")).rejects.toThrow();
+    });
+  });
+});

@@ -25,6 +25,7 @@ type Dict = {
   serial: string;
   revision: string;
   downloadPdf: string;
+  downloadHtml: string;
   printedCopy: string;
   manual: string;
   assistantTitle: string;
@@ -43,6 +44,7 @@ export const dict: Record<Locale, Dict> = {
     serial: "Seri",
     revision: "Kılavuz revizyonu",
     downloadPdf: "Kılavuzu indir (PDF)",
+    downloadHtml: "Kılavuzu HTML olarak indir",
     printedCopy: "Basılı kopya iste",
     manual: "Kullanım kılavuzu",
     assistantTitle: "Sorun mu var?",
@@ -60,6 +62,7 @@ export const dict: Record<Locale, Dict> = {
     serial: "Serial",
     revision: "Manual revision",
     downloadPdf: "Download manual (PDF)",
+    downloadHtml: "Download manual as HTML",
     printedCopy: "Request a printed copy",
     manual: "Operating instructions",
     assistantTitle: "Having a problem?",
@@ -77,6 +80,7 @@ export const dict: Record<Locale, Dict> = {
     serial: "Seriennummer",
     revision: "Revision der Anleitung",
     downloadPdf: "Betriebsanleitung herunterladen (PDF)",
+    downloadHtml: "Betriebsanleitung als HTML herunterladen",
     printedCopy: "Gedrucktes Exemplar anfordern",
     manual: "Betriebsanleitung",
     assistantTitle: "Gibt es ein Problem?",

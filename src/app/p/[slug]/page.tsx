@@ -83,6 +83,15 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
         ) : (
           <p className="text-sm text-neutral-500">{t.noManual}</p>
         )}
+        {manual && (
+          <a
+            href={`/api/export?slug=${encodeURIComponent(product.slug)}&locale=${manual.locale}&format=html`}
+            download
+            className="text-center text-sm underline"
+          >
+            {t.downloadHtml}
+          </a>
+        )}
         {printedHref && (
           <a href={printedHref} className="text-center text-sm underline">
             {t.printedCopy}

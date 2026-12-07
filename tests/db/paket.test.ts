@@ -65,7 +65,7 @@ describe("paket aktarımı ve yayını", () => {
     await db.exec(
       yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: REV, onaylayan: "Ayşe Yılmaz (Teknik Sorumlu)", not: "ilk onay" }),
     );
-    expect(await n("select count(*) n from approvals")).toBe(1);
+    expect(await n("select count(*) n from approvals where approved_by <> 'Örnek Üretici (seed)'")).toBe(1);
     expect(await n(`select count(*) n from manuals where revision = '${REV}' and status = 'published'`)).toBe(1);
     expect(await n("select count(*) n from manuals where revision = 'Rev. 1.0' and locale = 'tr' and status = 'superseded'")).toBe(1);
     // Dil başına tek yayınlanmış kılavuz; eski revizyon erişilebilir kalır (superseded)
@@ -82,6 +82,6 @@ describe("paket aktarımı ve yayını", () => {
       db.exec(yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: REV, onaylayan: "x" })),
     ).rejects.toThrow(/Taslak kılavuz bulunamadı/);
     await db.exec("rollback");
-    expect(await n("select count(*) n from approvals")).toBe(1);
+    expect(await n("select count(*) n from approvals where approved_by <> 'Örnek Üretici (seed)'")).toBe(1);
   });
 });

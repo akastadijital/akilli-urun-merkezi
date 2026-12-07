@@ -1,0 +1,56 @@
+// Sahip: A. Tek tıkla dışa aktarma: GET /api/export?slug=<ürün>&locale=<tr|en|de>&format=html|pdf
+//  - html: onaylı kılavuzun tek dosyalık, yazdırılabilir HTML'i (indirme)
+//  - pdf : onaylı kılavuzun PDF'ine (manuals.pdf_url, üreticinin kendi dosyası) yönlendirir
+// Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
+import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
+import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
+import { locales } from "@/lib/i18n";
+import { getServiceSupabase } from "@/lib/supabase";
+import type { Locale } from "@/lib/types";
+
+const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+function resolveStore(): ExportStore | null {
+  const service = getServiceSupabase();
+  if (service) return createSupabaseExportStore(service);
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return createDemoExportStore();
+  console.warn("SUPABASE_SERVICE_ROLE_KEY yok: /api/export kılavuzu okuyamaz.");
+  return null;
+}
+
+export async function GET(request: Request) {
+  const q = new URL(request.url).searchParams;
+  const slug = q.get("slug") ?? "";
+  const locale = q.get("locale") ?? "";
+  const format = q.get("format") ?? "html";
+  if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf")) {
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
+
+  const store = resolveStore();
+  if (!store) return Response.json({ error: "unavailable" }, { status: 503 });
+
+  let manual;
+  try {
+    manual = await store.load(slug, locale as Locale);
+  } catch (e) {
+    console.error("export hatası:", e instanceof Error ? e.message : e);
+    return Response.json({ error: "unavailable" }, { status: 503 });
+  }
+  if (!manual) return Response.json({ error: "not_found" }, { status: 404 });
+
+  if (format === "pdf") {
+    const pdf = safeHttpUrl(manual.pdfUrl);
+    if (!pdf) return Response.json({ error: "pdf_not_available" }, { status: 404 });
+    return Response.redirect(pdf, 302);
+  }
+
+  return new Response(renderManualHtml(manual), {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${exportFileName(slug, manual)}"`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

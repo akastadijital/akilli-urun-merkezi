@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { GET } from "@/app/api/export/route";
+import { esc, exportFileName, renderManualHtml, safeHttpUrl, type ExportManual } from "./html";
+
+const base: ExportManual = {
+  productName: "Makine <b>",
+  model: "X-1",
+  companyName: "Firma & Ortakları",
+  locale: "tr",
+  revision: "Rev. 1.0",
+  publishedAt: "2026-12-07",
+  pdfUrl: "https://ornek.test/k.pdf",
+  approvedBy: "Teknik Sorumlu",
+  approvedAt: "2026-12-07T10:00:00Z",
+  chunks: [
+    { pageStart: 12, sectionTitle: "Basınç", isRisk: true, content: "Satır 1\nSatır 2\n\n<script>alert(1)</script>" },
+    { pageStart: 3, sectionTitle: "Giriş", isRisk: false, content: "Merhaba" },
+  ],
+  errorCodes: [{ code: "E-12", meaning: "Aşırı basınç", page: 12 }],
+};
+
+describe("renderManualHtml", () => {
+  const html = renderManualHtml(base);
+  it("kaçışlar: betik/etiket metin olarak çıkar", () => {
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("Makine &lt;b&gt;");
+    expect(html).toContain("Firma &amp; Ortakları");
+  });
+  it("revizyon, onay, sayfa, hata kodu, risk uyarısı var", () => {
+    expect(html).toContain("Rev. 1.0");
+    expect(html).toContain("Teknik Sorumlu");
+    expect(html).toContain("Sayfa 12");
+    expect(html).toContain("E-12");
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('<html lang="tr">');
+  });
+  it("dış kaynak ve betik yok", () => {
+    expect(html).not.toMatch(/<script|<link |<img |@import/);
+  });
+  it("yalnızca http(s) PDF bağlantısı", () => {
+    expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
+    expect(safeHttpUrl("#")).toBeNull();
+    expect(safeHttpUrl("https://a.test/x.pdf")).toBe("https://a.test/x.pdf");
+    expect(renderManualHtml({ ...base, pdfUrl: "javascript:alert(1)" })).not.toContain("javascript:");
+  });
+  it("dosya adı güvenli", () => {
+    expect(exportFileName("pk-200", { locale: "tr", revision: 'Rev. 1.0 "x"/..' })).toBe("pk-200-tr-rev-1-0-x.html");
+    expect(esc(`<>&"'`)).toBe("&lt;&gt;&amp;&quot;&#39;");
+  });
+});
+
+const get = (qs: string) => GET(new Request(`http://localhost/api/export?${qs}`));
+
+describe("GET /api/export (örnek veri modu)", () => {
+  it("html: indirilebilir dosya, onaylı kılavuz metni", async () => {
+    const res = await get("slug=pk-200&locale=tr&format=html");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="pk-200-tr-.*\.html"$/);
+    expect(await res.text()).toContain("Basınç sensörü");
+  });
+  it("pdf: bağlantı yoksa 404 (örnek veride pdf_url '#')", async () => {
+    expect((await get("slug=pk-200&locale=tr&format=pdf")).status).toBe(404);
+  });
+  it("bilinmeyen ürün 404; geçersiz parametre 400", async () => {
+    expect((await get("slug=yok-urun&locale=tr")).status).toBe(404);
+    expect((await get("slug=pk-200&locale=xx")).status).toBe(400);
+    expect((await get("slug=../etc&locale=tr")).status).toBe(400);
+    expect((await get("slug=pk-200&locale=tr&format=zip")).status).toBe(400);
+  });
+});

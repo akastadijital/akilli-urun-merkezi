@@ -77,3 +77,16 @@ test.describe("API sözleşmeleri", () => {
     expect(res.status()).toBe(400);
   });
 });
+
+test("HTML dışa aktarma bağlantısı 375px'te görünür ve onaylı kılavuzu indirir", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/p/pk-200");
+  const link = page.getByRole("link", { name: /HTML/ });
+  await expect(link).toBeVisible();
+  const href = await link.getAttribute("href");
+  expect(href).toContain("/api/export?slug=pk-200");
+  const res = await request.get(href!);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-disposition"]).toContain("attachment");
+  expect(await res.text()).toContain("<html");
+});
