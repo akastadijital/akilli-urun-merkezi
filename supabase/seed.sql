@@ -16,9 +16,28 @@ from products p, (values ('tr'), ('en'), ('de')) as l(locale)
 where p.slug = 'pk-200'
 on conflict (product_id, locale, revision) do nothing;
 
+-- Parçalar: örnek 3D modelin (public/3d/ornek-pk-200.glb, scripts/3d/ornek-model.mjs) malzeme adlarıyla birebir.
+-- src/modules/viewer3d/katalog.ts ile aynı; tests/db/migrations.test.ts eşitliği denetler.
 insert into parts (product_id, tag, label)
-select p.id, 'basinc_sensoru', 'Basınç sensörü' from products p where p.slug = 'pk-200'
+select p.id, v.tag, v.label
+from products p,
+     (values ('basinc_sensoru', 'Basınç sensörü'),
+             ('kontrol_paneli', 'Kontrol paneli'),
+             ('acil_stop', 'Acil stop butonu'),
+             ('konveyor', 'Konveyör'),
+             ('govde', 'Gövde')) as v(tag, label)
+where p.slug = 'pk-200'
 on conflict (product_id, tag) do nothing;
+
+-- 3D: tek doğru kaynak assets_3d (Viewer3D buradan okur). products.model_3d_url ürün sayfasının
+-- "3D var" işaretidir ve aynı GLB'yi gösterir (docs/kararlar.md 2026-12-07).
+insert into assets_3d (product_id, glb_url, size_bytes)
+select p.id, '/3d/ornek-pk-200.glb', 7164 from products p
+where p.slug = 'pk-200'
+  and not exists (select 1 from assets_3d a where a.product_id = p.id and a.glb_url = '/3d/ornek-pk-200.glb');
+
+update products set model_3d_url = '/3d/ornek-pk-200.glb'
+where slug = 'pk-200' and model_3d_url is null;
 
 -- Örnek kılavuz parçaları (embedding yok; arama testi için tam metin alanı yeterli)
 insert into manual_chunks (manual_id, section_title, page_start, page_end, part_tag, is_risk, content)

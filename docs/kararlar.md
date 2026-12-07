@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-07 | 3D'nin tek doğru kaynağı `assets_3d` (en yeni kayıt; `Viewer3D`/`modelGetir` buradan okur). `products.model_3d_url` ürün sayfasının "3D var" işaretidir ve aynı GLB'yi gösterir; 3D yüklenince ikisi birlikte yazılır | Sayfa koşulu (`model3dUrl`, A) ile Viewer3D verisi (B) aynı GLB'ye bağlansın; ileride sayfa koşulu doğrudan `assets_3d`'ye taşınabilir (A ile) | B (Claude) |
 | 2026-12-07 | /api/chat sağlayıcıdan bağımsız yazıldı (`src/lib/ai/`): LLM yoksa kılavuz alıntısı döner; LLM varsa cevap yalnızca getirilen parçalara atıf yaparsa kabul edilir. Arama şimdilik sözcük tabanlı (embedding modeli kararı açık) | Sağlayıcı/embedding kararı beklemeden uydurmaz çekirdeği çalışsın | A (Claude) |
 | 2026-12-07 | **Ortak A = yigittopuz** (çekirdek: QR + kılavuz + AI). **Ortak B = pucrix** (3D/AR, ölçüm, demo motoru, site). CODEOWNERS etkinleştirildi. Supabase organizasyonunda ikisi de Owner | Ortaklar kendileri seçti | A + B |
 | 2026-12-07 | Uygulama iskeleti: Next.js 16 (App Router, Cache Components) + TypeScript + Tailwind; Supabase veri modeli taslağı | CLAUDE.md teknoloji kararı; Supabase yokken örnek veriyle çalışır | Claude (PR) |

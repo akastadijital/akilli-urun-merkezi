@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TRACK_EVENT_NAMES } from "../../src/lib/contracts";
+import { ornekModel } from "../../src/modules/viewer3d/katalog";
 
 const dir = join(process.cwd(), "supabase");
 const migrationFiles = readdirSync(join(dir, "migrations")).filter((f) => f.endsWith(".sql")).sort();
@@ -67,6 +68,25 @@ describe("migration'lar", () => {
         and not exists (select 1 from parts p where p.product_id = m.product_id and p.tag = c.part_tag)`);
     expect(orphans).toBe(0);
     expect(await count("select count(*) n from manual_chunks where part_tag = 'basinc_sensoru' and is_risk")).toBe(1);
+  });
+
+  it("örnek 3D verisi: pk-200 parçaları örnek katalogla aynı, tek GLB, seed tekrarında çoğalmaz", async () => {
+    await db.exec(readFileSync(join(dir, "seed.sql"), "utf8"));
+    const katalog = ornekModel("pk-200", "tr");
+    expect(katalog).not.toBeNull();
+    const parts = await db.query<{ tag: string; label: string }>(
+      `select tag, label from parts p join products pr on pr.id = p.product_id where pr.slug = 'pk-200' order by tag`,
+    );
+    expect(parts.rows).toEqual(
+      [...katalog!.parts].sort((a, b) => a.tag.localeCompare(b.tag)).map(({ tag, label }) => ({ tag, label })),
+    );
+    const assets = await db.query<{ glb_url: string; model_3d_url: string }>(
+      `select a.glb_url, pr.model_3d_url from assets_3d a join products pr on pr.id = a.product_id where pr.slug = 'pk-200'`,
+    );
+    expect(assets.rows).toEqual([{ glb_url: katalog!.glbUrl, model_3d_url: katalog!.glbUrl }]);
+    // Anonim okuyucu yayınlanmış ürünün 3D varlığını ve parçalarını görür (Viewer3D bunu okur).
+    const anon = await asAnon(() => count("select count(*) n from assets_3d"));
+    expect(anon).toBe(1);
   });
 
   it("TrackEventName tipi analytics_events kısıtıyla birebir aynı", () => {
