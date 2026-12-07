@@ -1,0 +1,34 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Mobil öncelikli: tüm testler 375px genişlikte (CLAUDE.md değişmez kuralı).
+// Üretim derlemesi üzerinde çalışır; ortam değişkenleri boşsa uygulama örnek veriyle çalışır.
+const PORT = 3100;
+
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: "retain-on-failure",
+  },
+  projects: [
+    {
+      name: "mobil-375",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true },
+    },
+  ],
+  webServer: {
+    command: `npm run build && npm run start -- --port ${PORT}`,
+    url: `http://localhost:${PORT}/p/pk-200`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 240_000,
+    env: {
+      // Testler örnek veriyle çalışmalı: yerel .env.local Supabase'i gerçek veriye bağlamasın.
+      NEXT_PUBLIC_SUPABASE_URL: "",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
+    },
+  },
+});

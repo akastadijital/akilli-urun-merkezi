@@ -1,0 +1,44 @@
+# Canlı durum panosu
+
+Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"ye taşı. Kısa yaz.
+
+**Aşama:** 1. Temel (bkz. `docs/kulvarlar.md` aşama tablosu)
+**Son güncelleme:** 2026-12-07
+
+## Faz 0 (birlikte, 1. gün)
+- [ ] Kulvar ataması: A kim, B kim (`docs/kararlar.md`)
+- [x] Next.js iskeleti: PR #1 (`/p/[slug]`, `/c/[firma]`, Supabase şeması, örnek veri)
+- [x] Sözleşmeler: `src/lib/contracts.ts`, `validate.ts`; `/api/track` (B) ve `/api/chat` iskeleti (A) çalışıyor; ürün sayfası `open` ve `pdf_download` olaylarını gönderiyor
+- [x] `chat_logs` + `v_chat_ozet` migration'ı, `supabase/seed.sql`
+- [x] Testler: birim + migration/RLS (PGlite) + 375px uçtan uca (Playwright); CI (`.github/workflows/ci.yml`)
+- [x] PR/issue şablonları, `.gitattributes`, `.nvmrc`, müşteri dosyaları için .gitignore koruması
+- [x] Supabase geliştirme projesi kuruldu ve doğrulandı (eu-west-1; migration + seed; pgvector/hnsw çalışıyor; uygulama gerçek veritabanıyla denendi). Kalan: diğer ortağı organizasyona davet etmek
+- [ ] `.github/CODEOWNERS.taslak` → `CODEOWNERS`, kullanıcı adları + main branch protection (PR + code owner + CI zorunlu) + `sozlesme` etiketi
+- [ ] Marka adı / alan adı kararı ya da geçici çalışma adı
+
+## Ortak A: şu an
+| Konu | Durum | Not |
+| --- | --- | --- |
+| | | |
+
+## Ortak B: şu an
+| Konu | Durum | Not |
+| --- | --- | --- |
+| | | |
+
+## İstekler (karşı kulvardan)
+| Tarih | Kimden → Kime | İstek | Durum |
+| --- | --- | --- | --- |
+| | | | |
+
+## Engeller / bekleyen
+- Gerçek kılavuz (tanıdık üretici) henüz yok
+- AI sağlayıcı testi (20 soru) yapılmadı
+- `/api/chat` iskelet: gerçek RAG, hız sınırı ve `chat_logs` yazımı (servis rolü istemcisi) A'nın ilk işi
+- `view_3d`, `view_ar`, `quote_click`, `chat_question`, `chat_escalation` olayları ilgili özellikler yazılınca bağlanacak
+
+## Bitti
+- 2026-12-07 Proje kiti kuruldu, kulvarlar ve sözleşmeler yazıldı
+- 2026-12-07 Uygulama iskeleti birleşti (PR #1)
+- 2026-12-07 Supabase geliştirme projesi kuruldu, migration'lar uygulandı, RLS gerçek veritabanında sınandı
+- 2026-12-07 Temel tamamlandı: sözleşmeler, ölçüm hattı, chat iskeleti, DB testleri, e2e, CI

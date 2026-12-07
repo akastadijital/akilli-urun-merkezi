@@ -1,24 +1,23 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { demoCompanies, demoProducts } from "./demo-data";
+import { getSupabase as supabase } from "./supabase";
 import type { Company, Locale, ManualVersion, Product } from "./types";
 
-// Supabase ortam değişkenleri yoksa örnek veriyle çalışır.
-function supabase(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false } });
+// Supabase ortam değişkenleri yoksa (src/lib/supabase.ts) örnek veriyle çalışır.
+// Veritabanı HATASI "ürün yok" sayılmaz: kalıcı QR sayfası 404 yerine hata sayfası gösterir.
+function check(error: { message: string } | null, what: string) {
+  if (error) throw new Error(`${what} sorgusu başarısız: ${error.message}`);
 }
 
 export async function getCompany(slug: string): Promise<Company | null> {
   const db = supabase();
   if (!db) return demoCompanies.find((c) => c.slug === slug) ?? null;
 
-  const { data } = await db
+  const { data, error } = await db
     .from("companies")
     .select("slug, name, logo_url, service_whatsapp, service_email")
     .eq("slug", slug)
     .maybeSingle();
+  check(error, "companies");
   if (!data) return null;
   return {
     slug: data.slug,
@@ -33,7 +32,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
   const db = supabase();
   if (!db) return demoProducts.find((p) => p.slug === slug) ?? null;
 
-  const { data } = await db
+  const { data, error } = await db
     .from("products")
     .select(
       "slug, name, model, serial_range, image_url, model_3d_url, companies(slug), manuals(locale, revision, published_at, pdf_url, status)",
@@ -41,6 +40,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
     .eq("slug", slug)
     .eq("status", "published")
     .maybeSingle();
+  check(error, "products");
   if (!data) return null;
 
   const company = data.companies as unknown as { slug: string } | null;
@@ -75,12 +75,13 @@ export async function getCompanyProducts(companySlug: string): Promise<Product[]
   const db = supabase();
   if (!db) return demoProducts.filter((p) => p.companySlug === companySlug);
 
-  const { data } = await db
+  const { data, error } = await db
     .from("products")
     .select("slug, name, model, image_url, companies!inner(slug)")
     .eq("companies.slug", companySlug)
     .eq("status", "published")
     .order("name");
+  check(error, "products");
 
   return (data ?? []).map((p) => ({
     slug: p.slug,
