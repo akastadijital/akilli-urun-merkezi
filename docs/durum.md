@@ -14,7 +14,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 - [x] PR/issue şablonları, `.gitattributes`, `.nvmrc`, müşteri dosyaları için .gitignore koruması
 - [x] Supabase geliştirme projesi kuruldu ve doğrulandı (eu-west-1; migration + seed; pgvector/hnsw çalışıyor; uygulama gerçek veritabanıyla denendi). Güvenlik sertleştirmesi uygulandı (rls_auto_enable kapalı, vector ayrı şemada, analytics politikası daraltıldı). İki ortak da (yigittopuz, pucrix) Supabase organizasyonunda Owner. Kurulum rehberi: BASLA.md
 - [x] CODEOWNERS etkin, `sozlesme` etiketi var. Branch protection özel depoda bedava planda yok (GitHub Pro/Team ya da public gerekir): açık karar
-- [ ] Marka adı / alan adı kararı ya da geçici çalışma adı
+- [x] Geçici çalışma adı: **Akıllı Ürün Merkezi** (2026-12-07). Kalıcı marka adı ve alan adı açık; site iletişimi (e-posta/WhatsApp) boş, karar gelince `src/app/(site)/site.ts`
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
