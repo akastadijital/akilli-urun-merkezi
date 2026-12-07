@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getCompany, getProduct } from "@/lib/data";
 import { dict, pickLocale } from "@/lib/i18n";
+import { Viewer3D } from "@/modules/viewer3d";
+import { TrackOnMount, TrackedLink } from "@/modules/olcum";
 
 // Kalıcı QR adresi: /p/<slug>. Bu yol asla değiştirilmez.
 export default function ProductPage(props: PageProps<"/p/[slug]">) {
@@ -39,6 +41,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
 
   return (
     <div lang={locale} className="flex flex-col gap-6">
+      <TrackOnMount event="open" productSlug={product.slug} locale={locale} />
       <header className="flex flex-col gap-1">
         {company && <p className="text-sm text-neutral-500">{company.name}</p>}
         <h1 className="text-2xl font-semibold">{product.name}</h1>
@@ -67,13 +70,16 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           {t.manual}
         </h2>
         {manual ? (
-          <a
+          <TrackedLink
+            event="pdf_download"
+            productSlug={product.slug}
+            locale={locale}
             href={manual.pdfUrl}
             download
             className="rounded-lg bg-neutral-900 px-4 py-3 text-center font-medium text-white dark:bg-white dark:text-neutral-900"
           >
             {t.downloadPdf}
-          </a>
+          </TrackedLink>
         ) : (
           <p className="text-sm text-neutral-500">{t.noManual}</p>
         )}
@@ -83,6 +89,9 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           </a>
         )}
       </section>
+
+      {/* 3D yuvası (sahip: B). 3D modeli olmayan üründe hiçbir şey çizilmez. */}
+      {product.model3dUrl && <Viewer3D productSlug={product.slug} locale={locale} />}
 
       <section
         aria-labelledby="assistant"

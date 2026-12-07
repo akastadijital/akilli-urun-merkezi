@@ -1,0 +1,145 @@
+// Migration + seed + RLS testi: gerçek bir Postgres motorunda (PGlite) çalışır.
+// SINIR: pgvector PGlite'ta yok. Yalnızca vektör satırları (uzantı, vector(1024) kolonu, hnsw indeksi)
+// devre dışı bırakılır; geri kalan her şey (tablolar, kısıtlar, RLS, görünüm, seed) birebir çalışır.
+// Vektör kısmı gerçek Supabase projesinde doğrulanır (docs/durum.md).
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TRACK_EVENT_NAMES } from "../../src/lib/contracts";
+
+const dir = join(process.cwd(), "supabase");
+const migrationFiles = readdirSync(join(dir, "migrations")).filter((f) => f.endsWith(".sql")).sort();
+
+function withoutVector(sql: string): string {
+  return sql
+    .replace(/create extension if not exists vector;/g, "")
+    .replace(/vector\(\d+\)/g, "text")
+    .replace(/^create index .* using hnsw .*;$/gm, "");
+}
+
+let db: PGlite;
+
+beforeAll(async () => {
+  db = new PGlite({ extensions: { pgcrypto } });
+  for (const f of migrationFiles) await db.exec(withoutVector(readFileSync(join(dir, "migrations", f), "utf8")));
+  await db.exec(readFileSync(join(dir, "seed.sql"), "utf8"));
+  // Supabase'in anon rolünü taklit et: tablolara yetki ver, korumayı RLS'ye bırak.
+  await db.exec(`
+    create role anon nologin;
+    grant usage on schema public to anon;
+    grant all on all tables in schema public to anon; -- Supabase varsayılanı: yetki geniş, koruma RLS'de
+    grant usage on all sequences in schema public to anon;
+  `);
+});
+afterAll(async () => db.close());
+
+const asAnon = async <T>(fn: () => Promise<T>): Promise<T> => {
+  await db.exec("set role anon");
+  try {
+    return await fn();
+  } finally {
+    await db.exec("reset role");
+  }
+};
+const count = async (sql: string) => Number((await db.query<{ n: string }>(sql)).rows[0].n);
+
+describe("migration'lar", () => {
+  it("sırasıyla hatasız uygulanır, seed tekrar çalıştırılabilir", async () => {
+    await db.exec(readFileSync(join(dir, "seed.sql"), "utf8"));
+    expect(await count("select count(*) n from products where slug = 'pk-200'")).toBe(1);
+    expect(await count("select count(*) n from manuals")).toBe(3);
+  });
+
+  it("kalıcı QR adresi: products.slug benzersiz", async () => {
+    await expect(
+      db.exec(`insert into products (company_id, slug, name, model)
+        select company_id, 'pk-200', 'x', 'x' from products limit 1`),
+    ).rejects.toThrow();
+  });
+
+  it("parça etiketi bağı: her manual_chunks.part_tag aynı ürünün parts.tag'ı ile eşleşir", async () => {
+    const orphans = await count(`
+      select count(*) n from manual_chunks c
+      join manuals m on m.id = c.manual_id
+      where c.part_tag is not null
+        and not exists (select 1 from parts p where p.product_id = m.product_id and p.tag = c.part_tag)`);
+    expect(orphans).toBe(0);
+    expect(await count("select count(*) n from manual_chunks where part_tag = 'basinc_sensoru' and is_risk")).toBe(1);
+  });
+
+  it("TrackEventName tipi analytics_events kısıtıyla birebir aynı", () => {
+    const sql = migrationFiles.map((f) => readFileSync(join(dir, "migrations", f), "utf8")).join("\n");
+    const m = sql.match(/event in \(([^)]*)\)/);
+    expect(m).not.toBeNull();
+    const dbNames = m![1].split(",").map((s) => s.trim().replace(/'/g, "")).sort();
+    expect(dbNames).toEqual([...TRACK_EVENT_NAMES].sort());
+  });
+});
+
+describe("RLS (anon = tarayıcıdaki ziyaretçi)", () => {
+  it("yayınlanmış ürünü ve kılavuzu okur", async () => {
+    await asAnon(async () => {
+      expect(await count("select count(*) n from products where slug = 'pk-200'")).toBe(1);
+      expect(await count("select count(*) n from manuals")).toBe(3);
+    });
+  });
+
+  it("taslak ürünü göremez", async () => {
+    await db.exec(`insert into products (company_id, slug, name, model, status)
+      select id, 'taslak-urun', 'Taslak', 'T-1', 'draft' from companies limit 1`);
+    await asAnon(async () => {
+      expect(await count("select count(*) n from products where slug = 'taslak-urun'")).toBe(0);
+    });
+  });
+
+  it("manual_chunks, error_codes, approvals, chat_logs doğrudan okunamaz", async () => {
+    await asAnon(async () => {
+      for (const t of ["manual_chunks", "error_codes", "approvals", "chat_logs"]) {
+        expect(await count(`select count(*) n from ${t}`)).toBe(0);
+      }
+    });
+  });
+
+  it("v_chat_ozet anon için boş döner (security_invoker), yönetici görür", async () => {
+    await db.exec(`insert into chat_logs (session_id, grounded, topic) values ('s-12345678', true, 'basinc')`);
+    expect(await count("select count(*) n from v_chat_ozet")).toBe(1);
+    await asAnon(async () => {
+      expect(await count("select count(*) n from v_chat_ozet")).toBe(0);
+    });
+  });
+
+  it("v_chat_ozet metin ve kişisel veri alanı içermez", async () => {
+    const cols = (
+      await db.query<{ column_name: string }>(
+        "select column_name from information_schema.columns where table_name = 'v_chat_ozet'",
+      )
+    ).rows
+      .map((r) => r.column_name)
+      .sort();
+    expect(cols).toEqual(["created_at", "grounded", "handoff", "locale", "product_id", "risk", "topic"]);
+  });
+
+  it("anonim olay yazabilir ama okuyamaz; bilinmeyen olay adı reddedilir", async () => {
+    await asAnon(async () => {
+      await db.exec(`insert into analytics_events (session_id, event, locale) values ('s-12345678', 'open', 'de')`);
+      expect(await count("select count(*) n from analytics_events")).toBe(0);
+      await expect(
+        db.exec(`insert into analytics_events (session_id, event) values ('s-12345678', 'login')`),
+      ).rejects.toThrow();
+    });
+    expect(await count("select count(*) n from analytics_events where event = 'open'")).toBe(1);
+  });
+
+  it("anonim kullanıcı kılavuz/ürün verisini yazamaz", async () => {
+    await asAnon(async () => {
+      await db.exec(`update products set name = 'hacked'`); // RLS: güncelleme politikası yok → 0 satır etkilenir
+      await expect(
+        db.exec(`insert into manuals (product_id, locale, revision, pdf_url)
+          select id, 'tr', 'Rev. 9', '#' from products limit 1`),
+      ).rejects.toThrow();
+    });
+    expect(await count("select count(*) n from products where name = 'hacked'")).toBe(0);
+  });
+});

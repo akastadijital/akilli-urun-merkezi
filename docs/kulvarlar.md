@@ -26,7 +26,11 @@ Satış/saha için ayrı ortak yok. İki ortak da yazılımcı. Satış, ürün-
 | `src/app/demo/`, `src/app/admin/`, `src/app/(site)/` | B |
 | `scripts/demo/`, `scripts/3d/`, `demolar/`, `satis/` | B |
 | `supabase/migrations/*_ext_*` | B |
-| **Ortak:** `package.json`, lockfile, `tailwind.config.*`, kök `layout.tsx`, `CLAUDE.md`, `.claude/`, `.mcp.json`, `docs/kararlar.md`, `docs/sozlesmeler.md` | İkisi; değişiklik karşı tarafın onayıyla |
+| `src/app/api/track/` | B |
+| `src/lib/data.ts`, `src/lib/demo-data.ts`, `src/app/error.tsx` | A |
+| **Ortak:** `package.json`, lockfile, kök `layout.tsx`, `CLAUDE.md`, `.claude/`, `.mcp.json`, `.github/`, `docs/`, `src/lib/{contracts,validate,supabase,types,i18n}.ts`, `supabase/seed.sql`, `0001_init.sql`, `tests/`, `e2e/`, `playwright.config.ts`, `vitest.config.mts` | İkisi; değişiklik karşı tarafın onayıyla |
+
+Tam, makinece okunur liste: `.github/CODEOWNERS.taslak`.
 
 Kurallar:
 - Migration dosyaları zaman damgasıyla adlandırılır (`20261207_core_products.sql`, `20261208_ext_analytics.sql`); numara çakışması olmaz. Karşı tarafın tablosunu değiştirme, istek aç.

@@ -14,3 +14,18 @@ node_modules/
 next-env.d.ts
 npm-debug.log*
 .vercel
+
+# Playwright
+/test-results/
+/playwright-report/
+
+# Gizlilik: müşteri kaynak dosyaları depoya GİRMEZ (özel R2 kovasında durur; git geçmişinden silinemez)
+musteriler/*/*/kaynak/
+*.step
+*.stp
+*.dwg
+*.dxf
+*.iges
+*.igs
+*.sldprt
+*.sldasm

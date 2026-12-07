@@ -29,7 +29,8 @@ Next.js (App Router) + TypeScript + Tailwind · `<model-viewer>` · Supabase AB 
 - Branch: `a/<konu>` veya `b/<konu>`. Migration: `<zaman>_core_*` (A), `<zaman>_ext_*` (B).
 
 ## Çalışma
-- Her iş ayrı branch, PR ile main'e.
+- Her iş ayrı branch, PR ile main'e. PR öncesi `npm run check` temiz; arayüz değiştiyse `npm run test:e2e` (375px). Yeni tablo = RLS + `tests/db/migrations.test.ts` testi.
+- Müşteri kaynak PDF/CAD dosyaları (`musteriler/*/*/kaynak/`, `*.step` vb.) asla commit edilmez (.gitignore); özel R2 kovasında durur.
 - Gizli anahtarlar yalnızca `.env.local`; asla commit yok.
 - Kararlar `docs/kararlar.md` (tarih + gerekçe). Terimler `docs/terim-sozlugu.md`.
 - Tekrar eden işler: `/kilavuz-isle`, `/demo-hazirla`, `/ceviri-denetle`, `/aylik-rapor`.

@@ -1,7 +1,3 @@
-// Sahip: B. STUB: boş çalışır; B gerçek yazımı ekleyince imza aynı kalır.
-import type { TrackEvent } from "../../lib/contracts";
-
-export function track(event: TrackEvent): void {
-  void event;
-  // TODO(B): analytics_events tablosuna yaz. Kişisel veri ve serbest metin yok.
-}
+// Sahip: B. Ürün sayfasının kullandığı ölçüm yüzeyi (sözleşme: docs/sozlesmeler.md bölüm 1).
+// Sunucu tarafı yazım ayrı dosyada (server.ts) ve yalnızca /api/track tarafından kullanılır.
+export { track, TrackOnMount, TrackedLink } from "./client";

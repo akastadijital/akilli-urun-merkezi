@@ -8,9 +8,12 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Faz 0 (birlikte, 1. gün)
 - [ ] Kulvar ataması: A kim, B kim (`docs/kararlar.md`)
 - [x] Next.js iskeleti: PR #1 (`/p/[slug]`, `/c/[firma]`, Supabase şeması, örnek veri)
-- [x] `src/lib/contracts.ts` ve `src/modules/viewer3d`, `src/modules/olcum` stub'ları (ortak bağlam PR'ı)
-- [ ] Supabase geliştirme projesi (AB bölgesi) + `.env.local` (`.env.example`'dan)
-- [ ] `.github/CODEOWNERS.taslak` → `CODEOWNERS`, kullanıcı adları + main branch protection
+- [x] Sözleşmeler: `src/lib/contracts.ts`, `validate.ts`; `/api/track` (B) ve `/api/chat` iskeleti (A) çalışıyor; ürün sayfası `open` ve `pdf_download` olaylarını gönderiyor
+- [x] `chat_logs` + `v_chat_ozet` migration'ı, `supabase/seed.sql`
+- [x] Testler: birim + migration/RLS (PGlite) + 375px uçtan uca (Playwright); CI (`.github/workflows/ci.yml`)
+- [x] PR/issue şablonları, `.gitattributes`, `.nvmrc`, müşteri dosyaları için .gitignore koruması
+- [ ] Supabase geliştirme projesi (AB bölgesi) kurulumu: `KURULUM.md` "Supabase geliştirme projesi" (pgvector ilk kez orada doğrulanır)
+- [ ] `.github/CODEOWNERS.taslak` → `CODEOWNERS`, kullanıcı adları + main branch protection (PR + code owner + CI zorunlu) + `sozlesme` etiketi
 - [ ] Marka adı / alan adı kararı ya da geçici çalışma adı
 
 ## Ortak A: şu an
@@ -31,7 +34,11 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Engeller / bekleyen
 - Gerçek kılavuz (tanıdık üretici) henüz yok
 - AI sağlayıcı testi (20 soru) yapılmadı
+- pgvector (`vector(1024)`, hnsw) otomatik testte doğrulanamıyor; gerçek Supabase projesinde ilk migration'da doğrulanacak
+- `/api/chat` iskelet: gerçek RAG, hız sınırı ve `chat_logs` yazımı (servis rolü istemcisi) A'nın ilk işi
+- `view_3d`, `view_ar`, `quote_click`, `chat_question`, `chat_escalation` olayları ilgili özellikler yazılınca bağlanacak
 
 ## Bitti
 - 2026-12-07 Proje kiti kuruldu, kulvarlar ve sözleşmeler yazıldı
 - 2026-12-07 Uygulama iskeleti birleşti (PR #1)
+- 2026-12-07 Temel tamamlandı: sözleşmeler, ölçüm hattı, chat iskeleti, DB testleri, e2e, CI

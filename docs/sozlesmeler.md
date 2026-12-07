@@ -1,39 +1,51 @@
 # Kulvarlar arası sözleşmeler
 
-İki ortağın kodu yalnızca burada tanımlı yüzeylerden birbirine dokunur. Bunları değiştirmek iki tarafın onayını ister (PR'da karşı ortak reviewer). Tipler `src/lib/contracts.ts` dosyasındadır (ortak dosya); mevcut `src/lib/types.ts` (Locale, Product…) olduğu gibi kullanılır.
+İki ortağın kodu yalnızca burada tanımlı yüzeylerden birbirine dokunur. Bunları değiştirmek iki tarafın onayını ister (PR'da karşı ortak reviewer). Tipler `src/lib/contracts.ts`, çalışma zamanı doğrulaması `src/lib/validate.ts` (ikisi de ortak dosya). Mevcut `src/lib/types.ts` (Locale, Product…) olduğu gibi kullanılır. Bu dosyadaki her kural bir testle korunur (`npm test`).
 
-## 1. Ürün sayfası slotları (A kullanır, B sağlar)
+## Kimlik: `productSlug`
+
+Kulvarlar arası her yerde ürün `products.slug` ile anılır (kalıcı, QR'daki adres). `uuid` (`products.id`) yalnızca veritabanı içindedir; slug'ı uuid'ye sunucu çevirir.
+
+## 1. Ürün sayfası yuvaları (A kullanır, B sağlar)
 
 ```ts
-// src/modules/viewer3d/index.ts  (sahip: B)
-export function Viewer3D(props: Viewer3DProps): JSX.Element | null; // 3D yoksa null, A sekmeyi gizler
+// src/modules/viewer3d/index.ts  (sahip: B). 3D yoksa null; sayfa yalnızca model3dUrl varken çizer.
+export function Viewer3D(props: Viewer3DProps): JSX.Element | null;
 
-// src/modules/olcum/index.ts  (sahip: B)
-export function track(e: TrackEvent): void;
+// src/modules/olcum/index.ts  (sahip: B). İstemci tarafı.
+export function track(e: Omit<TrackEvent, "sessionId">): void;       // oturum kimliğini kendi üretir
+export function TrackOnMount(props: Omit<TrackEvent, "sessionId">);  // sayfa açılışı
+export function TrackedLink(props: Omit<TrackEvent, "sessionId"> & ComponentProps<"a">); // tıklama
 ```
 
-- B hazır değilken ikisi de stub'dır (`null` / boş). A'nın sayfası bu yüzden bloklanmaz.
-- `track()` kişisel veri taşıyamaz (CLAUDE.md değişmez kuralı). Olay adları `analytics_events.event` kısıtıyla birebir aynıdır: `open`, `pdf_download`, `chat_question`, `chat_escalation`, `view_3d`, `view_ar`, `quote_click`. Yeni olay = B migration ile kısıtı genişletir, sonra `TrackEventName`'e eklenir.
+- Sayfa şu an `open` (TrackOnMount) ve `pdf_download` (TrackedLink) olaylarını gönderir. Diğer olaylar ilgili özellik yazılınca eklenir (`chat_question`, `chat_escalation` → A; `view_3d`, `view_ar`, `quote_click` → B).
+- `track()` kişisel veri taşıyamaz. Olay adları `analytics_events.event` kısıtıyla birebir aynıdır: `open`, `pdf_download`, `chat_question`, `chat_escalation`, `view_3d`, `view_ar`, `quote_click`. Yeni olay = B migration ile kısıtı genişletir + `TRACK_EVENT_NAMES`'e ekler; test ikisinin eşit olduğunu kontrol eder.
+- `Viewer3D`'in `onPartSelect` callback'i bir istemci bileşeninden verilir: A, sayfaya `Viewer3D` ile sohbet panelini saran bir istemci bileşeni koyar (parça seçimi ↔ sohbet durumu orada tutulur). Sunucu bileşeninden fonksiyon prop'u geçmez.
 
 ## 2. Parça seçimi → sohbet (B'den A'ya)
 
-B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRequest.partContext` olarak gönderir ve yalnızca `manual_chunks.part_tag = tag` olan bölümleri öncelikli arar. Etiketler kılavuz hattında (A) `manual_chunks.part_tag` olarak üretilir, 3D parçayla (B) `parts.tag` üzerinden eşlenir. Yazım standardı: küçük harf, alt çizgi, ASCII (`basinc_sensoru`).
+B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRequest.partContext` olarak gönderir ve yalnızca `manual_chunks.part_tag = tag` olan bölümleri öncelikli arar. Etiketler kılavuz hattında (A) `manual_chunks.part_tag` olarak üretilir, 3D parçayla (B) `parts.tag` üzerinden eşlenir. Yazım standardı: küçük harf, alt çizgi, ASCII (`basinc_sensoru`). Test: her `part_tag`'ın aynı ürünün `parts.tag`'ında karşılığı olmalı.
 
-## 3. Veri (gerçek şema: `supabase/migrations/0001_init.sql`)
+## 3. HTTP uç noktaları
+
+| Uç nokta | Sahip | Sözleşme |
+| --- | --- | --- |
+| `POST /api/track` | B | Gövde `TrackEvent` (+ `sessionId`). Geçersiz → 400, geçerli → 204 (veritabanı hatası kullanıcıya yansımaz, sunucu günlüğüne yazılır). Ülke yalnızca `cf-ipcountry`/`x-vercel-ip-country` başlığından; IP okunmaz. |
+| `POST /api/chat` | A | Gövde `ChatRequest` → cevap `ChatAnswer`. Geçersiz → 400. Şu an iskelet: her soruyu `handoff: true` ile servise aktarır, hiçbir şey uydurmaz. |
+
+`ChatAnswer`: `answer`, `sources[]`, `risk`, `handoff`. Alan eklemek serbest (geriye uyumlu); silmek veya yeniden adlandırmak sözleşme değişikliğidir.
+
+## 4. Veri (gerçek şema: `supabase/migrations/`)
 
 | Tablo / görünüm | Sahip | Diğer taraf |
 | --- | --- | --- |
-| `companies`, `products`, `manuals`, `manual_chunks`, `error_codes`, `approvals` | A | B salt okur |
-| `chat_logs` (yeni, A ekler) | A | B yalnızca `v_chat_ozet` ile okur |
+| `companies`, `products`, `manuals`, `manual_chunks`, `error_codes`, `approvals`, `chat_logs` | A | B salt okur |
 | `analytics_events`, `assets_3d`, `parts` | B | A yalnızca `track()` ile yazar |
-| `v_chat_ozet` (yeni görünüm: tarih, ürün, locale, kaynaklı mı, handoff, risk, konu; metin yok) | A tanımlar | B rapor için okur |
+| `v_chat_ozet` (tarih, ürün, locale, kaynaklı mı, risk, handoff, konu; metin yok) | A tanımlar | B rapor için okur (yalnızca servis rolüyle; anon göremez) |
 
-- `products.id` her yerde yabancı anahtar. Şema değişikliği isteği: `docs/durum.md` "İstekler" tablosu veya GitHub issue (etiket `sozlesme`).
 - `0001_init.sql` ortak başlangıçtır. Sonrası: `<zaman>_core_*.sql` (A), `<zaman>_ext_*.sql` (B).
-
-## 4. Sohbet API cevabı (A sahibi; B `/admin` ve demo arayüzü okur)
-
-`ChatAnswer` (`src/lib/contracts.ts`): `answer`, `sources[]`, `risk`, `handoff`. Alan eklemek serbest (geriye uyumlu); silmek veya yeniden adlandırmak sözleşme değişikliğidir.
+- Şema değişikliği isteği: GitHub issue (şablon "Sözleşme / şema isteği") veya `docs/durum.md` "İstekler".
+- Veri erişim kuralları testle korunur (`tests/db/migrations.test.ts`): anon yalnızca yayınlanmış ürün/kılavuzu okur, `manual_chunks`/`chat_logs`/`approvals` okunamaz, anon olay yazabilir ama okuyamaz.
 
 ## 5. Demo sayfası (B) ↔ çekirdek (A)
 

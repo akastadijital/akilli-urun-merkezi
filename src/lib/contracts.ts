@@ -1,32 +1,37 @@
 // Kulvarlar arası sözleşme tipleri. Ortak dosya: değişiklik iki ortağın onayıyla.
-// Açıklama: docs/sozlesmeler.md
+// Açıklama: docs/sozlesmeler.md. Doğrulayıcılar: src/lib/validate.ts
 import type { Locale } from "./types";
+
+/** Ürünün kalıcı kimliği: products.slug (/p/<slug>). Sunucu uuid'ye çevirir. */
+export type ProductSlug = string;
 
 /** Parça etiketi (parts.tag ve manual_chunks.part_tag ile aynı değer): küçük harf, alt çizgi, ASCII. Örn. "basinc_sensoru". */
 export type PartTag = string;
 
 /** analytics_events.event kontrol kısıtıyla birebir aynı olmalı (supabase/migrations). */
-export type TrackEventName =
-  | "open"
-  | "pdf_download"
-  | "chat_question"
-  | "chat_escalation"
-  | "view_3d"
-  | "view_ar"
-  | "quote_click";
+export const TRACK_EVENT_NAMES = [
+  "open",
+  "pdf_download",
+  "chat_question",
+  "chat_escalation",
+  "view_3d",
+  "view_ar",
+  "quote_click",
+] as const;
+export type TrackEventName = (typeof TRACK_EVENT_NAMES)[number];
 
 /** Ölçüm olayı. Kişisel veri YOK: ad, telefon, e-posta, serbest metin taşınmaz. */
 export interface TrackEvent {
   event: TrackEventName;
-  productId: string;
+  productSlug: ProductSlug;
   locale: Locale;
   sessionId: string; // rastgele, kişiyle ilişkilendirilmez
 }
 
 export interface Viewer3DProps {
-  productId: string;
+  productSlug: ProductSlug;
   locale: Locale;
-  /** Kullanıcı 3D'de bir parçaya dokununca; değer parts.tag */
+  /** Kullanıcı 3D'de bir parçaya dokununca; değer parts.tag. İstemci bileşeni içinden verilir. */
   onPartSelect?: (tag: PartTag) => void;
 }
 
@@ -46,7 +51,7 @@ export interface ChatAnswer {
 }
 
 export interface ChatRequest {
-  productId: string;
+  productSlug: ProductSlug;
   locale: Locale;
   sessionId: string;
   question: string;

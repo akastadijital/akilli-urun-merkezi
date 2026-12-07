@@ -11,6 +11,27 @@ Bu klasörün içeriğini ortak GitHub deponuzun köküne kopyalayıp commit edi
 3. Next.js iskeleti hazır (PR #1); `src/lib/contracts.ts` ve `src/modules/*` stub'ları `docs/sozlesmeler.md`'ye göre eklendi.
 4. Her Claude Code oturumunu "Ben A'yım" veya "Ben B'yim" diyerek açın.
 
+## Yerel geliştirme (her ortak, bir kez)
+
+1. Node 22 (`.nvmrc`): `node -v`
+2. `npm ci`
+3. `cp .env.example .env.local` (Supabase boşsa uygulama örnek veriyle çalışır)
+4. `npx playwright install chromium` (uçtan uca testler için)
+5. Doğrula: `npm run check` ve `npm run test:e2e` temiz geçmeli.
+6. `npm run dev`, tarayıcıda `http://localhost:3000/p/pk-200`
+
+Her PR öncesi `npm run check`; arayüz değiştiyse `npm run test:e2e`. CI aynısını çalıştırır.
+
+## Supabase geliştirme projesi (gerçek veritabanı, bir ortak kurar, ikisi kullanır)
+
+Bunu yalnızca bir ortak yapar; hesap ve anahtarlar kişiye aittir, depoya girmez.
+
+1. supabase.com'da yeni proje, **bölge: AB (örn. Frankfurt)**. Bu geliştirme projesidir; müşteri verisi buraya konmaz.
+2. SQL Editor'da sırayla çalıştır: `supabase/migrations/0001_init.sql`, sonra `supabase/migrations/20261207120000_core_chat_logs.sql`, sonra `supabase/seed.sql`. (Sonraki migration'lar dosya adı sırasıyla.)
+3. Project Settings → API: `URL` ve `anon` anahtarını `.env.local`'a yaz (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`). `service_role` anahtarını yalnızca sunucu tarafı gerektiğinde ve yalnızca `.env.local`'a yaz; asla commit etme.
+4. Doğrula: `npm run dev` → `/p/pk-200` açılıyor, Supabase → Table Editor → `analytics_events`'te `open` satırı görünüyor.
+5. **pgvector doğrulaması:** SQL Editor'da `select extension_name from (select 'vector' as extension_name) x where exists (select 1 from pg_extension where extname = 'vector');` bir satır dönmeli; `0001_init.sql` içindeki `vector(1024)` ve hnsw indeksi otomatik testlerde çalıştırılamaz (PGlite'ta yok), burada ilk kez gerçekten çalışır.
+
 ## Depoda ne var
 
 | Dosya | Ne yapar | Paylaşılır mı |

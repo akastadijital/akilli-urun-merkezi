@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+
+// Telefon (375px) üzerinde kalıcı QR sayfaları. Örnek veri: src/lib/demo-data.ts
+
+test.describe("/p/pk-200 (ürün QR sayfası)", () => {
+  test("telefon dilinde (Almanca) açılır, PDF indirme görünür, yatay kaydırma yok", async ({ browser }) => {
+    const ctx = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      locale: "de-DE",
+      extraHTTPHeaders: { "accept-language": "de-DE,de;q=0.9" },
+    });
+    const page = await ctx.newPage();
+    await page.goto("/p/pk-200");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Paketleme Makinesi");
+    await expect(page.getByRole("link", { name: /Betriebsanleitung herunterladen/ })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
+  test("sayfa açılınca anonim 'open' olayı gönderilir; kişisel veri içermez", async ({ page }) => {
+    const reqPromise = page.waitForRequest((r) => r.url().endsWith("/api/track") && r.method() === "POST");
+    await page.goto("/p/pk-200");
+    const body = JSON.parse((await reqPromise).postData() ?? "{}");
+    expect(body).toMatchObject({ event: "open", productSlug: "pk-200" });
+    expect(Object.keys(body).sort()).toEqual(["event", "locale", "productSlug", "sessionId"]);
+  });
+
+  test("PDF indirmeye tıklanınca 'pdf_download' olayı gider", async ({ page }) => {
+    await page.goto("/p/pk-200");
+    const reqPromise = page.waitForRequest(
+      (r) => r.url().endsWith("/api/track") && r.method() === "POST" && (r.postData() ?? "").includes("pdf_download"),
+    );
+    await page.getByRole("link", { name: /(PDF)/ }).first().click({ noWaitAfter: true });
+    expect(await reqPromise).toBeTruthy();
+  });
+
+  test("olmayan ürün 404 sayfası gösterir", async ({ page }) => {
+    await page.goto("/p/yok-boyle-urun");
+    await expect(page.getByText(/404|could not be found|not found/i).first()).toBeVisible();
+  });
+});
+
+test("/c/ornek-makine firma QR'ı ürünü listeler ve ürün sayfasına götürür", async ({ page }) => {
+  await page.goto("/c/ornek-makine");
+  const link = page.getByRole("link", { name: /PK-200/ });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/p\/pk-200$/);
+});
+
+test.describe("API sözleşmeleri", () => {
+  test("/api/chat iskeleti uydurmaz, servise aktarır", async ({ request }) => {
+    const res = await request.post("/api/chat", {
+      data: { productSlug: "pk-200", locale: "en", sessionId: "abcd1234-ef", question: "Why E-12?" },
+    });
+    expect(res.status()).toBe(200);
+    expect(await res.json()).toEqual({ answer: "", sources: [], risk: false, handoff: true });
+  });
+
+  test("/api/track geçersiz olayı reddeder", async ({ request }) => {
+    const res = await request.post("/api/track", {
+      data: { event: "kisisel", productSlug: "pk-200", locale: "en", sessionId: "abcd1234-ef" },
+    });
+    expect(res.status()).toBe(400);
+  });
+});
