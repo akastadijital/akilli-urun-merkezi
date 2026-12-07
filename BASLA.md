@@ -35,9 +35,9 @@ cp .env.example .env.local       # Windows PowerShell: Copy-Item .env.example .e
 `.env.local` içine yalnızca iki değer yaz:
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://bmfrfdhmqjhiitczlnqw.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable anahtar>
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_vE2j8f4GJKzEn8R3WsJeIQ_PAVYxNrR
 ```
-Publishable anahtar (`sb_publishable_...`) tarayıcı için tasarlanmış, RLS ile korunan genel anahtardır; kullanıcı Supabase'e giriş yaptıysa Dashboard → proje `akilli-urun-merkezi-dev` → Project Settings → API Keys sayfasından alınır. Kullanıcıdan o sayfayı açmasını isteyebilir ya da tarayıcı aracın varsa sen okuyabilirsin. **`secret` / `service_role` anahtarını kendi başına alıp yazma.** `/api/chat` gerçek veriyle çalışırken `SUPABASE_SERVICE_ROLE_KEY` ister: bunu yalnızca depo sahibi (A) senin `.env.local`'ına koyar; B kulvarı bunsuz çalışır (örnek veri modu).
+Yukarıdaki publishable anahtar tarayıcı için tasarlanmış, RLS ile korunan genel anahtardır (Supabase panelinde "safely shared publicly" yazar; gizli değildir). Değişirse: Dashboard → proje `akilli-urun-merkezi-dev` → Project Settings → API Keys sayfasından alınır. Kullanıcıdan o sayfayı açmasını isteyebilir ya da tarayıcı aracın varsa sen okuyabilirsin. **`secret` / `service_role` anahtarını kendi başına alıp yazma.** `/api/chat` gerçek veriyle çalışırken `SUPABASE_SERVICE_ROLE_KEY` ister: bunu yalnızca depo sahibi (A) senin `.env.local`'ına koyar; B kulvarı bunsuz çalışır (örnek veri modu).
 
 Anahtar henüz alınamıyorsa bu iki değeri boş bırak: uygulama `src/lib/demo-data.ts` örnek verisiyle çalışır, sonraki adımlar yine geçer.
 

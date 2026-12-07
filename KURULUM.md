@@ -26,7 +26,7 @@ Her PR öncesi `npm run check`; arayüz değiştiyse `npm run test:e2e`. CI ayn�
 
 **Durum (2026-12-07): kuruldu ve doğrulandı.** Organizasyon `akilli-ürün-merkezi`, proje `akilli-urun-merkezi-dev`, bölge `eu-west-1` (İrlanda, AB içinde). Migration'lar ve seed uygulandı: 10 tablo, hepsinde RLS, 6 politika, `v_chat_ozet`, pgvector + hnsw indeksi çalışıyor. Uygulama gerçek veritabanına karşı denendi (sayfa açılışı, `/api/track` yazımı).
 
-Diğer ortak için:
+Diğer ortak için (2026-12-07: davet kabul edildi, iki ortak da Owner; yeni biri eklenecekse):
 1. Supabase'de organizasyona davet edilin (Organization → Team).
 2. `.env.local`'a iki değer yazın. Proje URL'si ve publishable anahtar Project Settings → API Keys sayfasında (publishable anahtar tarayıcıda kullanılmak üzere tasarlanmıştır, RLS korur):
    ```
