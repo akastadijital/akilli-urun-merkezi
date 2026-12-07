@@ -291,3 +291,73 @@ describe("ölçüm hunisi (B): huni_ozet, olay_gunluk", () => {
     expect(cols).not.toContain("country");
   });
 });
+
+describe("aylık rapor (B): rapor_ozet", () => {
+  // Diğer testlerden ayrı, ileri bir ay.
+  const DONEM = "'2032-03-01T00:00:00Z', '2032-04-01T00:00:00Z'";
+
+  beforeAll(async () => {
+    const olay = (oturum: string, event: string, zaman: string, ulke: string | null, dil: string) =>
+      `insert into analytics_events (product_id, session_id, event, locale, country, created_at)
+        select id, '${oturum}', '${event}', '${dil}', ${ulke ? `'${ulke}'` : "null"}, '${zaman}' from products where slug = 'pk-200';`;
+    const sohbet = (topic: string | null, grounded: boolean, handoff: boolean, risk: boolean, dil: string, zaman: string) =>
+      `insert into chat_logs (product_id, session_id, locale, topic, grounded, risk, handoff, created_at)
+        select id, 's-sohbet01', '${dil}', ${topic ? `'${topic}'` : "null"}, ${grounded}, ${risk}, ${handoff}, '${zaman}'
+        from products where slug = 'pk-200';`;
+    await db.exec(
+      [
+        olay("s-rapor001", "open", "2032-03-02T09:00:00Z", "DE", "de"),
+        olay("s-rapor001", "chat_question", "2032-03-02T09:01:00Z", "DE", "de"),
+        olay("s-rapor001", "view_3d", "2032-03-02T09:02:00Z", "DE", "de"),
+        olay("s-rapor001", "quote_click", "2032-03-02T09:03:00Z", "DE", "de"),
+        olay("s-rapor002", "open", "2032-03-05T09:00:00Z", "DE", "de"),
+        olay("s-rapor002", "open", "2032-03-05T09:05:00Z", "DE", "de"),
+        olay("s-rapor003", "open", "2032-03-06T09:00:00Z", "TR", "tr"),
+        olay("s-rapor003", "pdf_download", "2032-03-06T09:01:00Z", "TR", "tr"),
+        olay("s-rapor004", "open", "2032-03-07T09:00:00Z", null, "en"),
+        // dönem dışı
+        olay("s-rapor005", "open", "2032-04-01T00:00:00Z", "FR", "en"),
+        sohbet("Basınç sensörü bakımı", true, false, true, "de", "2032-03-02T09:01:00Z"),
+        sohbet("Basınç sensörü bakımı", true, false, true, "de", "2032-03-03T09:01:00Z"),
+        sohbet("Bant sıkışması (E-12)", true, false, false, "tr", "2032-03-04T09:01:00Z"),
+        sohbet(null, false, true, false, "en", "2032-03-05T09:01:00Z"),
+        sohbet("dönem dışı", true, false, false, "tr", "2032-02-28T23:59:59Z"),
+      ].join("\n"),
+    );
+  });
+
+  it("firmanın dönem sayıları: oturum bazlı huni, ülke/dil, sohbet, konular, kılavuzlar", async () => {
+    const r = (await db.query<{ r: Record<string, unknown> }>(`select rapor_ozet('ornek-makine', ${DONEM}) r`)).rows[0].r;
+    expect(r.firma).toEqual({ slug: "ornek-makine", ad: "Örnek Makine A.Ş." });
+    expect(r.urunler).toEqual([
+      expect.objectContaining({ slug: "pk-200", acilis: 4, pdf: 1, soru_oturum: 1, goruntu_3d: 1, teklif: 1, ar: 0 }),
+    ]);
+    expect(r.ulkeler).toEqual([
+      { ulke: "DE", oturum: 2 },
+      { ulke: "??", oturum: 1 },
+      { ulke: "TR", oturum: 1 },
+    ]);
+    expect(r.diller).toEqual([
+      { dil: "de", oturum: 2 },
+      { dil: "en", oturum: 1 },
+      { dil: "tr", oturum: 1 },
+    ]);
+    expect(r.sohbet).toEqual({ soru: 4, kaynakli: 3, aktarim: 1, riskli: 2, yabanci_dil: 3 });
+    expect(r.konular).toEqual([
+      { konu: "Basınç sensörü bakımı", soru: 2 },
+      { konu: "Bant sıkışması (E-12)", soru: 1 },
+    ]);
+    expect(r.aktarim_konulari).toEqual([]);
+    // Uyum: her dilde en az bir yayındaki kılavuz; eski revizyonlar da listelenir (erişilebilir kalır).
+    const kilavuzlar = r.kilavuzlar as { dil: string; durum: string }[];
+    expect([...new Set(kilavuzlar.map((k) => k.dil))].sort()).toEqual(["de", "en", "tr"]);
+    expect(kilavuzlar.every((k) => ["published", "superseded"].includes(k.durum))).toBe(true);
+  });
+
+  it("bilinmeyen firma null; anon çağıramaz", async () => {
+    expect((await db.query<{ r: unknown }>(`select rapor_ozet('yok-firma', ${DONEM}) r`)).rows[0].r).toBeNull();
+    await asAnon(async () => {
+      await expect(db.query(`select rapor_ozet('ornek-makine', ${DONEM})`)).rejects.toThrow(/permission denied/);
+    });
+  });
+});

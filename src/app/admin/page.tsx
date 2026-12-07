@@ -17,6 +17,9 @@ export default function AdminPage(props: PageProps<"/admin">) {
       <header className="flex flex-col gap-1">
         <p className="text-sm text-neutral-500">İç panel</p>
         <h1 className="text-2xl font-semibold">Ölçüm hunisi</h1>
+        <Link href="/admin/rapor" className="text-sm underline">
+          Firma raporu (aylık / pilot)
+        </Link>
       </header>
       <Suspense fallback={<div className="mt-6 h-64 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-900" />}>
         <AdminIcerik searchParams={props.searchParams} />

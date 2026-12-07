@@ -1,0 +1,252 @@
+// Sahip: B. Firma bazlı dönem raporu (aylık rapor + pilot dönem sonu raporu). YALNIZCA sunucuda:
+// servis rolüyle rapor_ozet (migration 20261208110000_ext_aylik_rapor.sql). Yalnızca sayı ve konu özeti; kişisel veri yok.
+import { getServiceSupabase } from "../../lib/supabase";
+
+// Türkiye 2016'dan beri sabit UTC+3 (yaz saati yok): dönem sınırları İstanbul gece yarısı.
+const TR = "+03:00";
+const AY = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const GUN = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface Donem {
+  tur: "ay" | "pilot";
+  /** YYYY-AA-GG, dahil */
+  bas: string;
+  /** YYYY-AA-GG, hariç */
+  bit: string;
+  etiket: string;
+}
+
+const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+
+function gecerliGun(t: string): boolean {
+  if (!GUN.test(t)) return false;
+  const d = new Date(`${t}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === t;
+}
+
+function gunEkle(t: string, n: number): string {
+  const d = new Date(`${t}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+function tarihYaz(t: string): string {
+  const [y, m, g] = t.split("-").map(Number);
+  return `${g} ${AYLAR[m - 1]} ${y}`;
+}
+
+/** "2026-12" → Aralık 2026 (aylık rapor). */
+export function ayDonemi(ay: string): Donem | null {
+  const m = AY.exec(ay);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const a = Number(m[2]);
+  const bas = `${m[1]}-${m[2]}-01`;
+  const bit = a === 12 ? `${y + 1}-01-01` : `${m[1]}-${String(a + 1).padStart(2, "0")}-01`;
+  return { tur: "ay", bas, bit, etiket: `${AYLAR[a - 1]} ${y}` };
+}
+
+/** Pilot dönemi: bas ve son dahil (en fazla 366 gün). */
+export function pilotDonemi(bas: string, son: string): Donem | null {
+  if (!gecerliGun(bas) || !gecerliGun(son) || son < bas) return null;
+  const bit = gunEkle(son, 1);
+  if ((Date.parse(bit) - Date.parse(bas)) / 86_400_000 > 366) return null;
+  return { tur: "pilot", bas, bit, etiket: `${tarihYaz(bas)} – ${tarihYaz(son)}` };
+}
+
+/** Aynı uzunlukta bir önceki dönem (aylıkta bir önceki takvim ayı). */
+export function oncekiDonem(d: Donem): Donem {
+  if (d.tur === "ay") {
+    const [y, m] = d.bas.split("-").map(Number);
+    const onceki = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+    return ayDonemi(onceki)!;
+  }
+  const gun = Math.round((Date.parse(d.bit) - Date.parse(d.bas)) / 86_400_000);
+  const bas = gunEkle(d.bas, -gun);
+  return { tur: "pilot", bas, bit: d.bas, etiket: `${tarihYaz(bas)} – ${tarihYaz(gunEkle(d.bas, -1))}` };
+}
+
+export interface RaporUrun {
+  slug: string;
+  ad: string;
+  model: string;
+  acilis: number;
+  pdf: number;
+  soru_oturum: number;
+  aktarim_oturum: number;
+  goruntu_3d: number;
+  ar: number;
+  teklif: number;
+}
+
+export interface RaporHam {
+  firma: { slug: string; ad: string };
+  urunler: RaporUrun[];
+  ulkeler: { ulke: string; oturum: number }[];
+  diller: { dil: string; oturum: number }[];
+  sohbet: { soru: number; kaynakli: number; aktarim: number; riskli: number; yabanci_dil: number };
+  konular: { konu: string; soru: number }[];
+  aktarim_konulari: { konu: string; soru: number }[];
+  kilavuzlar: { urun: string; dil: string; revizyon: string; yayin: string | null; durum: "published" | "superseded" }[];
+}
+
+export interface Gosterge {
+  ad: string;
+  deger: number;
+  onceki: number;
+  /** Önceki döneme göre yüzde değişim; önceki 0 ise null. */
+  degisim: number | null;
+}
+
+export interface Rapor extends RaporHam {
+  donem: Donem;
+  oncekiDonem: Donem;
+  toplam: Omit<RaporUrun, "slug" | "ad" | "model">;
+  gostergeler: Gosterge[];
+  ozet: string[];
+}
+
+const sayilar = ["acilis", "pdf", "soru_oturum", "aktarim_oturum", "goruntu_3d", "ar", "teklif"] as const;
+
+function toplamAl(u: RaporUrun[]): Rapor["toplam"] {
+  const t = Object.fromEntries(sayilar.map((k) => [k, 0])) as Rapor["toplam"];
+  for (const x of u) for (const k of sayilar) t[k] += Number(x[k]) || 0;
+  return t;
+}
+
+/** Postgres jsonb sayıları number gelir, ama savunmacı olalım. */
+function normalize(r: RaporHam): RaporHam {
+  const n = (v: unknown) => Number(v) || 0;
+  return {
+    ...r,
+    urunler: r.urunler.map((u) => ({ ...u, ...Object.fromEntries(sayilar.map((k) => [k, n(u[k])])) }) as RaporUrun),
+    ulkeler: r.ulkeler.map((x) => ({ ...x, oturum: n(x.oturum) })),
+    diller: r.diller.map((x) => ({ ...x, oturum: n(x.oturum) })),
+    sohbet: {
+      soru: n(r.sohbet.soru),
+      kaynakli: n(r.sohbet.kaynakli),
+      aktarim: n(r.sohbet.aktarim),
+      riskli: n(r.sohbet.riskli),
+      yabanci_dil: n(r.sohbet.yabanci_dil),
+    },
+    konular: r.konular.map((x) => ({ ...x, soru: n(x.soru) })),
+    aktarim_konulari: r.aktarim_konulari.map((x) => ({ ...x, soru: n(x.soru) })),
+  };
+}
+
+const yuzdeDegisim = (simdi: number, once: number) => (once > 0 ? Math.round(((simdi - once) / once) * 100) : null);
+const fmt = new Intl.NumberFormat("tr-TR");
+
+/** Ham veriden raporu kurar: toplam, önceki dönemle 3 gösterge, üstteki 3 satırlık özet. */
+export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem): Rapor {
+  const r = normalize(ham);
+  const o = onceki ? normalize(onceki) : null;
+  const toplam = toplamAl(r.urunler);
+  const oT = o ? toplamAl(o.urunler) : null;
+
+  const gostergeler: Gosterge[] = [
+    { ad: "QR açılışı", deger: toplam.acilis, onceki: oT?.acilis ?? 0 },
+    { ad: "Kılavuzdan cevaplanan soru", deger: r.sohbet.kaynakli, onceki: o?.sohbet.kaynakli ?? 0 },
+    { ad: "Teklif isteği", deger: toplam.teklif, onceki: oT?.teklif ?? 0 },
+  ].map((g) => ({ ...g, degisim: yuzdeDegisim(g.deger, g.onceki) }));
+
+  const s = r.sohbet;
+  const donemAdi = donem.tur === "ay" ? "Bu ay" : "Pilot döneminde";
+  const ozet: string[] = [];
+  if (s.soru === 0) {
+    ozet.push(`${donemAdi} asistana soru sorulmadı; QR ${fmt.format(toplam.acilis)} kez açıldı.`);
+  } else {
+    ozet.push(
+      `${donemAdi} asistan ${fmt.format(s.kaynakli)} soruyu kılavuzdan, sayfa numarasıyla cevapladı` +
+        (s.yabanci_dil > 0 ? ` (sorulan ${fmt.format(s.soru)} sorunun ${fmt.format(s.yabanci_dil)} tanesi yabancı dilde).` : "."),
+    );
+  }
+  ozet.push(
+    s.aktarim > 0
+      ? `${fmt.format(s.aktarim)} soru kılavuzda olmadığı için uydurulmadan servisinize aktarıldı.`
+      : "Servise aktarılan soru olmadı.",
+  );
+  ozet.push(
+    r.konular[0]
+      ? `En sık konu: ${r.konular[0].konu} (${fmt.format(r.konular[0].soru)} soru).`
+      : `QR ${fmt.format(toplam.acilis)} kez açıldı, ${fmt.format(toplam.pdf)} kez PDF indirildi.`,
+  );
+
+  return { ...r, donem, oncekiDonem: oncekiDonem(donem), toplam, gostergeler, ozet };
+}
+
+/** Supabase bağlı değilken (örnek veri modu) raporu dolduran sabit, gerçek olmayan sayılar. */
+export function ornekRaporHam(firmaSlug: string, olcek = 1): RaporHam | null {
+  if (firmaSlug !== "ornek-makine") return null;
+  const r = (n: number) => Math.round(n * olcek);
+  return {
+    firma: { slug: "ornek-makine", ad: "Örnek Makine A.Ş." },
+    urunler: [
+      { slug: "pk-200", ad: "Paketleme Makinesi", model: "PK-200", acilis: r(240), pdf: r(96), soru_oturum: r(41), aktarim_oturum: r(7), goruntu_3d: r(104), ar: r(12), teklif: r(21) },
+    ],
+    ulkeler: [
+      { ulke: "DE", oturum: r(98) },
+      { ulke: "TR", oturum: r(61) },
+      { ulke: "PL", oturum: r(37) },
+      { ulke: "FR", oturum: r(24) },
+      { ulke: "??", oturum: r(20) },
+    ],
+    diller: [
+      { dil: "de", oturum: r(102) },
+      { dil: "tr", oturum: r(61) },
+      { dil: "en", oturum: r(77) },
+    ],
+    sohbet: { soru: r(58), kaynakli: r(49), aktarim: r(9), riskli: r(11), yabanci_dil: r(40) },
+    konular: [
+      { konu: "Bant sıkışması (E-12)", soru: r(17) },
+      { konu: "Basınç sensörü bakımı", soru: r(11) },
+      { konu: "Günlük temizlik", soru: r(8) },
+      { konu: "Sıcaklık alarmı (E-07)", soru: r(7) },
+      { konu: "Acil stop butonu", soru: r(6) },
+    ],
+    aktarim_konulari: [],
+    kilavuzlar: [
+      { urun: "pk-200", dil: "de", revizyon: "Rev. 1.0", yayin: "2026-12-07", durum: "published" },
+      { urun: "pk-200", dil: "en", revizyon: "Rev. 1.0", yayin: "2026-12-07", durum: "published" },
+      { urun: "pk-200", dil: "tr", revizyon: "Rev. 1.0", yayin: "2026-12-07", durum: "published" },
+    ],
+  };
+}
+
+export type RaporVerisi =
+  | { durum: "anahtar-yok" }
+  | { durum: "firma-yok" }
+  | { durum: "hata"; mesaj: string }
+  | { durum: "tamam"; ornek: boolean; rapor: Rapor };
+
+export async function raporVerisi(firmaSlug: string, donem: Donem): Promise<RaporVerisi> {
+  const onceki = oncekiDonem(donem);
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    const ham = ornekRaporHam(firmaSlug);
+    if (!ham) return { durum: "firma-yok" };
+    return { durum: "tamam", ornek: true, rapor: raporKur(ham, ornekRaporHam(firmaSlug, 0.8), donem) };
+  }
+  const db = getServiceSupabase();
+  if (!db) return { durum: "anahtar-yok" };
+
+  const cagir = (d: Donem) =>
+    db.rpc("rapor_ozet", { firma: firmaSlug, baslangic: `${d.bas}T00:00:00${TR}`, bitis: `${d.bit}T00:00:00${TR}` });
+  const [simdi, once] = await Promise.all([cagir(donem), cagir(onceki)]);
+  if (simdi.error) return { durum: "hata", mesaj: simdi.error.message };
+  if (!simdi.data) return { durum: "firma-yok" };
+  return {
+    durum: "tamam",
+    ornek: false,
+    rapor: raporKur(simdi.data as RaporHam, once.error ? null : (once.data as RaporHam | null), donem),
+  };
+}
+
+/** Rapor dizini için firmalar (servis rolü). Örnek veri modunda örnek firma. */
+export async function raporFirmalari(): Promise<{ slug: string; ad: string }[] | null> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return [{ slug: "ornek-makine", ad: "Örnek Makine A.Ş." }];
+  const db = getServiceSupabase();
+  if (!db) return null;
+  const { data, error } = await db.from("companies").select("slug, name").order("name");
+  if (error || !data) return null;
+  return data.map((f) => ({ slug: f.slug as string, ad: f.name as string }));
+}

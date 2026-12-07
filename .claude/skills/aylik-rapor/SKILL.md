@@ -8,9 +8,12 @@ description: Bir müşteri için aylık tek sayfalık rapor hazırlar - QR açı
 Sahip: Ortak B (`src/app/admin/`, `src/modules/olcum/`). Sohbet verisini yalnızca `v_chat_ozet` görünümünden oku (`docs/sozlesmeler.md`).
 
 Girdi: Firma, dönem (ay), Supabase `analytics_events` ve sohbet kayıtları (anonim).
-Çıktı: `musteriler/<firma>/raporlar/<yyyy-mm>.md` ve aynı içerikten tek sayfalık PDF.
+Çıktı: `/admin/rapor?firma=<slug>&ay=<yyyy-mm>` (pilot dönem sonu: `&bas=<yyyy-aa-gg>&son=<yyyy-aa-gg>`) sayfası → "Yazdır / PDF kaydet" ile A4 tek sayfa PDF. Rapor dosyası repoya yazılmaz (müşteri verisi depoda tutulmaz); PDF müşteriye gönderilir. Veri: `rapor_ozet()` (migration `20261208110000_ext_aylik_rapor.sql`).
 
 ## Adımlar
+
+Sayfa 1, 4, 5 ve 6. adımları otomatik yapar (sayılar, özet kutusu, uyum, önceki dönem). Elle yapılacak: sayıları gözden geçir, gerekirse 2–3. adımdaki yorumu müşteriye giden mesaja ekle.
+
 
 1. **Veriyi çek:** Dönem için QR açılma sayısı (ülke ve dil kırılımı), sohbet sayısı, AI'ın kaynakla cevapladığı soru sayısı, servise aktarılan soru sayısı, 3D/AR açılmaları, teklif butonu tıklamaları. Sorguları Supabase MCP ile çalıştır; sorguları rapor sonuna ekle.
 2. **Soru kümeleme:** Soruları konu ve parça bazında grupla. En sık 5 konuyu yüzde ve ülkeyle ver.
