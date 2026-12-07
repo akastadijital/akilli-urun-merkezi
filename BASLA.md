@@ -41,6 +41,8 @@ Yukarıdaki publishable anahtar tarayıcı için tasarlanmış, RLS ile korunan 
 
 Tanıtım sitesi (`/`) için yerelde ayar gerekmez. Yayında `SITE_URL` (kalıcı alan adı) tanımlanır: QR ve site haritası bunu kullanır.
 
+İç panel `/admin` (B, ölçüm hunisi) isteğe bağlıdır: açmak için `.env.local`'a kendi seçtiğin `ADMIN_KULLANICI` ve `ADMIN_PAROLA` değerlerini yaz (tarayıcı Basic Auth sorar; ikisi boşsa panel 404 verir). Supabase bağlıyken gerçek sayılar için `SUPABASE_SERVICE_ROLE_KEY` de gerekir (yukarıdaki kural geçerli); Supabase boşken panel örnek sayılarla açılır.
+
 Anahtar henüz alınamıyorsa bu iki değeri boş bırak: uygulama `src/lib/demo-data.ts` örnek verisiyle çalışır, sonraki adımlar yine geçer.
 
 ## Adım 4: Doğrula (hepsi yeşil olmalı)

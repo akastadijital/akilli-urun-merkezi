@@ -28,29 +28,31 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 | Konu | Durum | Not |
 | --- | --- | --- |
 | 0. Ortak kurulum (BASLA.md) | tamam, 2026-12-07 | Windows, Node 24; `npm run check` ve `test:e2e` yeşil; Supabase publishable anahtar, pluginler ve Supabase MCP girişi tamam |
-| 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | PR'da (b/viewer3d-parca-secici) | Dokunarak ve listeden seçim, vurgu, `view_3d`/`view_ar` ölçümü; örnek GLB 7 KB (`scripts/3d/ornek-model.mjs`); demo: `/demo/ornek-makine/pk-200` |
-| 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | sırada | `src/modules/olcum/`, `src/app/admin/` |
+| 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | **bitti** (PR #12) | Dokunarak ve listeden seçim, vurgu, `view_3d`/`view_ar` ölçümü; örnek GLB 7 KB (`scripts/3d/ornek-model.mjs`); demo: `/demo/ornek-makine/pk-200` |
+| 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | PR'da (b/olcum-huni) | `view_3d`/`view_ar` #12'de; `quote_click`: seçili parça için "teklif iste" (WhatsApp/e-posta, mesaj hazır). `/admin`: Basic Auth (`ADMIN_KULLANICI`/`ADMIN_PAROLA`, yoksa 404), KPI + huni + günlük açılış + tablo; veri `huni_ozet`/`olay_gunluk` (migration `20261208090000_ext_huni.sql`, birleşince uygulanacak). Gerçek veri için `SUPABASE_SERVICE_ROLE_KEY` gerekir |
 | 3. Tanıtım sitesi + alan adı / marka adı kararı | PR'da (b/tanitim-sitesi); **marka/alan adı ve satış iletişimi kararı bekliyor** | `/`: tip etiketi hero (gerçek QR → `/p/pk-200`), sorun, E-14 senaryosu, süreç, 2023/1230 şartları, paketler (fiyatsız), SSS; robots/sitemap. Marka ve iletişim tek dosyada: `src/app/(site)/site.ts`. Üretimde `SITE_URL` gerekir |
 | 5. 3D araç zinciri (aşama 1) | **PR'da** (b/3d-arac-zinciri, bağımlılık #24) | `npm run 3d -- denetle/hazirla`: malzeme adı = parça etiketi denetimi, parts.tag karşılaştırma, quantize + isteğe bağlı sadeleştirme, 5 MB sınırı. Rehber `scripts/3d/README.md`. Gerçek müşteri modeliyle henüz denenmedi |
-| 4. `/demo-hazirla` hattı: ilk hedef firma listesi | sırada | `satis/takip.csv` |
+| 4. `/demo-hazirla` hattı: ilk hedef firma listesi | **hat PR'da** (b/demo-hazirla), hedef liste sırada | `npm run demo -- denetle/hazirla/suresi-dolan`: demo.json doğrulama (30 gün, https kaynak, kişisel veri yok), A'nın paket doğrulayıcısı, QR PNG, ≤4 cümle mesaj, `takip.csv` satırı. Demo sayfasında "tanıtım demosu" notu, noindex, 3D isteğe bağlı. Açık: onaysız demo paketi sohbette nasıl kullanılır (İstekler) |
 
 ## İstekler (karşı kulvardan)
 | Tarih | Kimden → Kime | İstek | Durum |
 | --- | --- | --- | --- |
-| 2026-12-07 | B → A | `/p/[slug]`'da `Viewer3D`'i, sohbet paneliyle birlikte saran istemci bileşenine al ve `onPartSelect` ver (sözleşme bölüm 1). Sayfa şu an yalnızca `product.model3dUrl` doluysa çiziyor; Viewer3D modeli kendisi `assets_3d`'den getiriyor, bu koşul `assets_3d` kaydına bağlanabilir | **yapıldı** (PR #13: `ProductAssistant`, 3D + sohbet, onPartSelect → partContext). Gerçek veride `model3dUrl` koşulu: **karar verildi** (kararlar.md): kaynak `assets_3d`, `model_3d_url` aynı GLB'yi gösteren işaret; seed ikisini de yazar (PR b/ornek-3d-veri) |
-| 2026-12-07 | A → B | Demo sayfasına (`/demo/<firma>/<model>`) sohbet paneli ekle: `import { ChatPanel } from "@/app/p/_components/ChatPanel"` (props: productSlug, locale, partContext, partLabel, onClearPart, serviceHref; örnek: `ProductAssistant.tsx`). ProductAssistant parça etiketi için `viewer3d/katalog.ts` 'modelGetir'i okuyor; `onPartSelect(tag, label)` verirsen sadeleştiririm | açık |
+| 2026-12-07 | B → A | `/p/[slug]`'da `Viewer3D`'i, sohbet paneliyle birlikte saran istemci bileşenine al ve `onPartSelect` ver (sözleşme bölüm 1). Sayfa şu an yalnızca `product.model3dUrl` doluysa çiziyor; Viewer3D modeli kendisi `assets_3d`'den getiriyor, bu koşul `assets_3d` kaydına bağlanabilir | **yapıldı** (PR #13: `ProductAssistant`, 3D + sohbet, onPartSelect → partContext). Gerçek veride `model3dUrl` koşulu açık kaldı: `products.model_3d_url` ya da `assets_3d` kararı B'de |
+| 2026-12-07 | A → B | Demo sayfasına (`/demo/<firma>/<model>`) sohbet paneli ekle: `import { ChatPanel } from "@/app/p/_components/ChatPanel"` (props: productSlug, locale, partContext, partLabel, onClearPart, serviceHref; örnek: `ProductAssistant.tsx`). ProductAssistant parça etiketi için `viewer3d/katalog.ts` 'modelGetir'i okuyor; `onPartSelect(tag, label)` verirsen sadeleştiririm | **yapıldı** (PR b/demo-sohbet: `DemoAsistan`, 3D + ChatPanel, e2e). `onPartSelect(tag, label)` sözleşme değişikliği olduğu için yapılmadı; demo etiketleri modelden okuyor. İstersen sözleşme PR'ı (`sozlesme` etiketi) birlikte açarız |
+| 2026-12-07 | B → A | Hedef firma demosunun sohbeti: `/api/chat` yalnızca `published` kılavuzu okuyor (doğru). Demo paketi (herkese açık kaynaktan, üretici onayı yok, 30 gün) nasıl kullanılsın? Öneri: ürün `status` 'a `demo` değeri (ya da `demo_until` sütunu); `/p/<slug>` ve firma listesi demo ürünü göstermez, asistan demo ürününe yalnızca `/demo/...` sayfasından cevap verir, süre dolunca kapanır. Şema/AI çekirdeği A'nın; karar `kararlar.md`'ye | açık |
 
 ## Engeller / bekleyen
 - Gerçek kılavuz (tanıdık üretici) henüz yok
 - AI sağlayıcı testi (20 soru) yapılmadı
-- Embedding araması (model kararı açık) sonra; şimdilik sözcük araması. Gerçek veride /api/chat için SUPABASE_SERVICE_ROLE_KEY gerekir
-- `view_3d`, `view_ar`, `quote_click`, `chat_question`, `chat_escalation` olayları ilgili özellikler yazılınca bağlanacak
+- Embedding araması (model kararı açık) sonra; şimdilik sözcük araması. Gerçek veride /api/chat ve /admin için SUPABASE_SERVICE_ROLE_KEY gerekir
+- Ölçüm olaylarının hepsi bağlandı: `chat_question`/`chat_escalation` (A, #13), `view_3d`/`view_ar`/`quote_click` (B)
 
 ## Bitti
 - 2026-12-07 Onay kilidi (DB tetikleyicisi + seed onayı + 5 test) ve `/api/export` (HTML + PDF yönlendirme; yalnızca yayınlı+onaylı kılavuz); ürün sayfasında HTML indirme; 375px e2e
 - 2026-12-07 Gerçek kılavuz metniyle test: Prusa MINI+ paketi (117 parça, 22 soru); arama düzeltmeleri (başlıkta nadir tek sözcük, genişletilmiş durak sözcükler); risk sözlüğü EN/TR/DE genişledi
 - 2026-12-07 Kılavuz hattı: paket JSON biçimi, doğrulayıcı (risk/sayfa/etiket denetimi), taslak→onay→yayın SQL (approvals zorunlu), tekrar kullanılabilir kalite testi, örnek paket; 17 yeni test
 - 2026-12-07 Ürün sayfasında servis asistanı arayüzü (ChatPanel + ProductAssistant): risk kırmızı uyarı, kaynak sayfa, servise aktarma, chat_question/chat_escalation olayları, 3D parça seçimi → partContext; 375px e2e (4 test)
+- 2026-12-07 Viewer3D parça seçici (B, PR #12): model-viewer, dokunarak/listeden seçim, örnek GLB, /demo sayfası
 - 2026-12-07 /api/chat gerçek RAG: onaylı parçalardan kaynak sayfalı cevap, uydurmaz (handoff), risk uyarısı, hız sınırı, konu bazlı kayıt; 19 yeni test
 - 2026-12-07 BASLA.md: yeni ortağın Claude'u için uçtan uca kurulum rehberi
 - 2026-12-07 Supabase güvenlik sertleştirmesi (canlıya uygulandı; migration 130000/130100). Not: analytics_events spam riski için sunucu tarafı hız sınırı sonra (A/B ortak)

@@ -216,3 +216,78 @@ describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
     });
   });
 });
+
+describe("ölçüm hunisi (B): huni_ozet, olay_gunluk", () => {
+  // Diğer testlerin olaylarından ayrı kalsın diye ileri bir tarih aralığı kullanılır.
+  const ARALIK = "'2030-01-01T00:00:00Z', '2030-01-08T00:00:00Z'";
+
+  beforeAll(async () => {
+    const olay = (oturum: string, event: string, zaman: string) =>
+      `insert into analytics_events (product_id, session_id, event, locale, created_at)
+        select id, '${oturum}', '${event}', 'tr', '${zaman}' from products where slug = 'pk-200';`;
+    await db.exec(
+      [
+        // s-a: açılış → 3D → teklif (aynı olay iki kez: oturum bir kez sayılır)
+        olay("s-aaaaaaaa", "open", "2030-01-02T09:00:00Z"),
+        olay("s-aaaaaaaa", "view_3d", "2030-01-02T09:01:00Z"),
+        olay("s-aaaaaaaa", "view_3d", "2030-01-02T09:02:00Z"),
+        olay("s-aaaaaaaa", "quote_click", "2030-01-02T09:03:00Z"),
+        // s-b: açılış → PDF
+        olay("s-bbbbbbbb", "open", "2030-01-03T10:00:00Z"),
+        olay("s-bbbbbbbb", "pdf_download", "2030-01-03T10:01:00Z"),
+        // s-c: açılış → 3D (teklif yok)
+        olay("s-cccccccc", "open", "2030-01-03T11:00:00Z"),
+        olay("s-cccccccc", "view_3d", "2030-01-03T11:01:00Z"),
+        // s-d: demo sayfası: açılış YOK, 3D + teklif var → huniye girmez, olay sayısına girer
+        olay("s-dddddddd", "view_3d", "2030-01-04T12:00:00Z"),
+        olay("s-dddddddd", "quote_click", "2030-01-04T12:01:00Z"),
+        // aralık dışı
+        olay("s-eeeeeeee", "open", "2030-02-01T12:00:00Z"),
+      ].join("\n"),
+    );
+  });
+
+  it("oturum bazında sayar; huni açılıştan başlar ve aralık dışını almaz", async () => {
+    const r = (await db.query<Record<string, string>>(`select * from huni_ozet(${ARALIK})`)).rows;
+    expect(r).toHaveLength(1);
+    const n = Object.fromEntries(Object.entries(r[0]).filter(([k]) => k !== "product_id").map(([k, v]) => [k, Number(v)]));
+    expect(n).toEqual({
+      acilis: 3,
+      pdf_indirme: 1,
+      soru: 0,
+      aktarim: 0,
+      goruntu_3d: 3,
+      ar: 0,
+      teklif: 2,
+      acilis_3d: 2,
+      acilis_3d_teklif: 1,
+    });
+  });
+
+  it("olay_gunluk İstanbul gününe göre olay başına oturum sayar", async () => {
+    const r = (
+      await db.query<{ gun: string; event: string; oturum: string }>(
+        `select gun::text, event, oturum from olay_gunluk(${ARALIK}) where event = 'view_3d' order by gun`,
+      )
+    ).rows.map((x) => [x.gun, Number(x.oturum)]);
+    expect(r).toEqual([
+      ["2030-01-02", 1],
+      ["2030-01-03", 1],
+      ["2030-01-04", 1],
+    ]);
+  });
+
+  it("anon (tarayıcı) özet fonksiyonlarını çağıramaz; çıktıda oturum kimliği yok", async () => {
+    await asAnon(async () => {
+      await expect(db.query(`select * from huni_ozet(${ARALIK})`)).rejects.toThrow(/permission denied/);
+      await expect(db.query(`select * from olay_gunluk(${ARALIK})`)).rejects.toThrow(/permission denied/);
+    });
+    const cols = (
+      await db.query<{ name: string }>(
+        `select unnest(proargnames) as name from pg_proc where proname in ('huni_ozet', 'olay_gunluk')`,
+      )
+    ).rows.map((x) => x.name);
+    expect(cols).not.toContain("session_id");
+    expect(cols).not.toContain("country");
+  });
+});

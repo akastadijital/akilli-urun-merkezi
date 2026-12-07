@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "kilavuz": "tsx scripts/kilavuz/paket-sql.ts",
     "3d": "tsx scripts/3d/hazirla.ts",
+    "demo": "tsx scripts/demo/demo.ts",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
