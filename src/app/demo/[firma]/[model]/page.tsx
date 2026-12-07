@@ -1,12 +1,12 @@
 // Sahip: B. Satış demosu: /demo/<firma>/<model>. Kalıcı QR adresi DEĞİLDİR; ürünün gerçek sayfası /p/<slug>.
-// Şimdilik 3D parça seçiciyi örnek katalogla gösterir; sohbet paneli A export edince buraya eklenir (sözleşme bölüm 5).
+// 3D parça seçici örnek katalogdan; seçilen parça servis asistanına (A'nın ChatPanel'i) bağlam olur.
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getCompany, getProduct } from "@/lib/data";
-import { pickLocale } from "@/lib/i18n";
-import { ModelViewer3D } from "@/modules/viewer3d/ModelViewer3D";
+import { dict, pickLocale } from "@/lib/i18n";
 import { ornekModel } from "@/modules/viewer3d/katalog";
+import { DemoAsistan } from "./DemoAsistan";
 
 export default function DemoPage(props: PageProps<"/demo/[firma]/[model]">) {
   return (
@@ -33,6 +33,11 @@ async function DemoContent({ params }: { params: Promise<{ firma: string; model:
     urun: { name: product.name, model: product.model },
     iletisim: company ? { whatsapp: company.serviceWhatsapp, email: company.serviceEmail } : null,
   };
+  const t = dict[locale];
+  // Ürün sayfasıyla aynı servis kanalı: AI bilmediğinde (aktarma) bu bağlantı gösterilir.
+  const serviceHref = company?.serviceWhatsapp
+    ? `https://wa.me/${company.serviceWhatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(t.serviceMessage(product.name, product.model))}`
+    : null;
 
   return (
     <div lang={locale} className="flex flex-col gap-6">
@@ -41,7 +46,13 @@ async function DemoContent({ params }: { params: Promise<{ firma: string; model:
         <h1 className="text-2xl font-semibold">{product.name}</h1>
         <p className="text-sm text-neutral-500">{product.model} · demo</p>
       </header>
-      <ModelViewer3D model={model3d} productSlug={product.slug} locale={locale} />
+      <DemoAsistan
+        model={model3d}
+        productSlug={product.slug}
+        locale={locale}
+        title={t.assistantTitle}
+        serviceHref={serviceHref}
+      />
     </div>
   );
 }

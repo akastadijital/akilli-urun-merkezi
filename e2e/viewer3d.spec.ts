@@ -41,6 +41,33 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     await ctx.close();
   });
 
+  test("demo sohbeti: 3D'de seçilen parça sohbete bağlam olur, kaynak sayfa gelir", async ({ browser }) => {
+    const ctx = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      locale: "tr-TR",
+      extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" },
+    });
+    const page = await ctx.newPage();
+    await page.goto("/demo/ornek-makine/pk-200");
+    await page.getByRole("button", { name: "Basınç sensörü" }).click();
+    await expect(page.getByTestId("sohbet-parca")).toContainText("Basınç sensörü");
+
+    const istek = page.waitForRequest((r) => r.url().endsWith("/api/chat"));
+    await page.getByLabel("Sorunuz").fill("bakım nasıl yapılır");
+    await page.getByRole("button", { name: "Gönder" }).click();
+    expect(JSON.parse((await istek).postData() ?? "{}")).toMatchObject({
+      productSlug: "pk-200",
+      partContext: "basinc_sensoru",
+    });
+    await expect(page.getByText("Kaynak: sayfa 12")).toBeVisible();
+
+    await page.getByRole("button", { name: "Parça seçimini kaldır" }).click();
+    await expect(page.getByTestId("sohbet-parca")).toHaveCount(0);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
   test("başka firmanın yolu 404 verir", async ({ page }) => {
     await page.goto("/demo/baska-firma/pk-200");
     await expect(page.getByText(/404|could not be found|not found/i).first()).toBeVisible();
