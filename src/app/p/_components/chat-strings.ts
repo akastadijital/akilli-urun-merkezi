@@ -1,0 +1,66 @@
+// Sahip: A. Sohbet panelinin arayüz metinleri (tr/en/de). Cevap metinleri sunucudan gelir (src/lib/ai/messages.ts).
+import type { Locale } from "@/lib/types";
+
+export interface ChatStrings {
+  label: string;
+  placeholder: string;
+  send: string;
+  sending: string;
+  source: (page: number) => string;
+  selectedPart: string;
+  clearPart: string;
+  privacy: string;
+  error: string;
+  rateLimited: string;
+  contactService: string;
+  you: string;
+  assistant: string;
+}
+
+export const chatStrings: Record<Locale, ChatStrings> = {
+  tr: {
+    label: "Sorunuz",
+    placeholder: "Örn. E-12 hatası ne demek?",
+    send: "Gönder",
+    sending: "Kılavuz taranıyor…",
+    source: (p) => `Kaynak: sayfa ${p}`,
+    selectedPart: "Seçili parça",
+    clearPart: "Parça seçimini kaldır",
+    privacy: "Ad, telefon veya e-posta yazmayın. Cevaplar yalnızca üreticinin onaylı kılavuzundan gelir.",
+    error: "Şu an cevap veremiyorum. Lütfen servise ulaşın.",
+    rateLimited: "Çok fazla soru sordunuz. Biraz sonra tekrar deneyin ya da servise ulaşın.",
+    contactService: "Servise ulaş",
+    you: "Siz",
+    assistant: "Asistan",
+  },
+  en: {
+    label: "Your question",
+    placeholder: "e.g. What does error E-12 mean?",
+    send: "Send",
+    sending: "Searching the manual…",
+    source: (p) => `Source: page ${p}`,
+    selectedPart: "Selected part",
+    clearPart: "Clear part selection",
+    privacy: "Do not enter your name, phone or email. Answers come only from the manufacturer's approved manual.",
+    error: "I cannot answer right now. Please contact service.",
+    rateLimited: "Too many questions. Try again shortly or contact service.",
+    contactService: "Contact service",
+    you: "You",
+    assistant: "Assistant",
+  },
+  de: {
+    label: "Ihre Frage",
+    placeholder: "z. B. Was bedeutet Fehler E-12?",
+    send: "Senden",
+    sending: "Handbuch wird durchsucht…",
+    source: (p) => `Quelle: Seite ${p}`,
+    selectedPart: "Gewähltes Teil",
+    clearPart: "Teileauswahl entfernen",
+    privacy: "Geben Sie keinen Namen, keine Telefonnummer und keine E-Mail ein. Antworten stammen nur aus dem freigegebenen Handbuch des Herstellers.",
+    error: "Ich kann gerade nicht antworten. Bitte kontaktieren Sie den Service.",
+    rateLimited: "Zu viele Fragen. Versuchen Sie es gleich erneut oder kontaktieren Sie den Service.",
+    contactService: "Service kontaktieren",
+    you: "Sie",
+    assistant: "Assistent",
+  },
+};

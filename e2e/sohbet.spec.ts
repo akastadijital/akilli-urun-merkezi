@@ -1,0 +1,76 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Sahip: A. Ürün sayfasındaki servis asistanı, telefon (375px). Örnek kılavuz: pk-200 (src/lib/demo-data.ts).
+
+async function trPage(browser: import("@playwright/test").Browser) {
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    locale: "tr-TR",
+    extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" },
+  });
+  return { ctx, page: await ctx.newPage() };
+}
+
+const sor = async (page: Page, metin: string) => {
+  await page.getByLabel("Sorunuz").fill(metin);
+  await page.getByRole("button", { name: "Gönder" }).click();
+};
+
+const taşma = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+test.describe("/p/pk-200 servis asistanı", () => {
+  test("riskli konu: kırmızı uyarı, yetkili teknisyen, kaynak sayfa; chat_question olayı; taşma yok", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const olay = page.waitForRequest(
+      (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"chat_question"'),
+    );
+    await page.goto("/p/pk-200");
+    await sor(page, "basınç sensörünü nasıl değiştiririm");
+
+    const uyari = page.getByTestId("sohbet-risk");
+    await expect(uyari).toContainText("yetkili teknisyen", { ignoreCase: true });
+    await expect(page.getByText("Kaynak: sayfa 12")).toBeVisible();
+
+    const body = JSON.parse((await olay).postData() ?? "{}");
+    // Kişisel veri/soru metni ölçüme gitmez
+    expect(Object.keys(body).sort()).toEqual(["event", "locale", "productSlug", "sessionId"]);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
+  test("kılavuzda olmayan soru: uydurmaz, servise aktarır; chat_escalation olayı", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const olay = page.waitForRequest(
+      (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"chat_escalation"'),
+    );
+    await page.goto("/p/pk-200");
+    await sor(page, "garanti süresi kaç yıl");
+    await expect(page.getByText(/kılavuzda bulamadım/i)).toBeVisible();
+    await expect(page.getByText(/Kaynak: sayfa/)).toHaveCount(0);
+    await olay;
+    await ctx.close();
+  });
+
+  test("3D'de parça seçilince sohbete bağlam olur ve istekle gider", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.goto("/p/pk-200");
+    await page.getByRole("button", { name: "Basınç sensörü" }).click();
+    await expect(page.getByTestId("sohbet-parca")).toContainText("Basınç sensörü");
+
+    const istek = page.waitForRequest((r) => r.url().endsWith("/api/chat"));
+    await sor(page, "bakım nasıl yapılır");
+    expect(JSON.parse((await istek).postData() ?? "{}")).toMatchObject({ partContext: "basinc_sensoru" });
+    await expect(page.getByText("Kaynak: sayfa 12")).toBeVisible();
+
+    await page.getByRole("button", { name: "Parça seçimini kaldır" }).click();
+    await expect(page.getByTestId("sohbet-parca")).toHaveCount(0);
+    await ctx.close();
+  });
+
+  test("boş soru gönderilmez", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.goto("/p/pk-200");
+    await expect(page.getByRole("button", { name: "Gönder" })).toBeDisabled();
+    await ctx.close();
+  });
+});

@@ -1,0 +1,177 @@
+"use client";
+// Sahip: A. Servis asistanı paneli. Demo sayfası (B) da bunu import eder (docs/sozlesmeler.md bölüm 5); prop imzası değişirse B'ye haber.
+// Kişisel veri: soru metni yalnızca /api/chat'e gider; ölçüme (track) metin GİTMEZ.
+import { useEffect, useId, useRef, useState } from "react";
+import type { ChatAnswer, PartTag } from "@/lib/contracts";
+import type { Locale } from "@/lib/types";
+import { track } from "@/modules/olcum";
+import { chatStrings } from "./chat-strings";
+
+export interface ChatPanelProps {
+  productSlug: string;
+  locale: Locale;
+  /** 3D'de seçilen parça (parts.tag); sohbete bağlam olur */
+  partContext?: PartTag | null;
+  /** Seçili parça etiketini göstermek için (yoksa tag okunur hale getirilir) */
+  partLabel?: string | null;
+  onClearPart?: () => void;
+  /** Servise ulaş bağlantısı (WhatsApp vb.); bilmiyor/hata durumunda gösterilir */
+  serviceHref?: string | null;
+}
+
+type Msg =
+  | { role: "user"; text: string }
+  | { role: "assistant"; text: string; answer?: ChatAnswer; failed?: boolean };
+
+// Ölçümle aynı oturum kimliği (src/modules/olcum/client.tsx ile aynı anahtar).
+function sessionId(): string {
+  try {
+    let id = sessionStorage.getItem("aum_sid");
+    if (!id) {
+      id = crypto.randomUUID();
+      sessionStorage.setItem("aum_sid", id);
+    }
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+export function ChatPanel({ productSlug, locale, partContext, partLabel, onClearPart, serviceHref }: ChatPanelProps) {
+  const t = chatStrings[locale];
+  const inputId = useId();
+  const [question, setQuestion] = useState("");
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [messages, busy]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = question.trim();
+    if (!q || busy) return;
+    setQuestion("");
+    setMessages((m) => [...m, { role: "user", text: q }]);
+    setBusy(true);
+    track({ event: "chat_question", productSlug, locale });
+
+    let reply: Msg;
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          productSlug,
+          locale,
+          sessionId: sessionId(),
+          question: q,
+          ...(partContext ? { partContext } : {}),
+        }),
+      });
+      if (res.status === 429) {
+        reply = { role: "assistant", text: t.rateLimited, failed: true };
+      } else {
+        const data = (await res.json().catch(() => null)) as ChatAnswer | null;
+        if (data && typeof data.answer === "string" && Array.isArray(data.sources)) {
+          reply = { role: "assistant", text: data.answer, answer: data };
+          if (data.handoff) track({ event: "chat_escalation", productSlug, locale });
+        } else {
+          reply = { role: "assistant", text: t.error, failed: true };
+        }
+      }
+    } catch {
+      reply = { role: "assistant", text: t.error, failed: true };
+    }
+    setMessages((m) => [...m, reply]);
+    setBusy(false);
+  }
+
+  const service = serviceHref ? (
+    <a href={serviceHref} className="mt-2 inline-block rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium dark:border-neutral-700">
+      {t.contactService}
+    </a>
+  ) : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {partContext && (
+        <p data-testid="sohbet-parca" className="flex items-center justify-between gap-2 rounded-lg bg-neutral-100 px-3 py-2 text-sm dark:bg-neutral-900">
+          <span>
+            {t.selectedPart}: <strong>{partLabel ?? partContext.replace(/_/g, " ")}</strong>
+          </span>
+          {onClearPart && (
+            <button type="button" onClick={onClearPart} aria-label={t.clearPart} className="min-h-11 min-w-11 text-lg leading-none">
+              ×
+            </button>
+          )}
+        </p>
+      )}
+
+      <div aria-live="polite" className="flex flex-col gap-3">
+        {messages.map((m, i) =>
+          m.role === "user" ? (
+            <div key={i} className="ml-8 self-end rounded-lg bg-neutral-900 px-3 py-2 text-sm text-white dark:bg-white dark:text-neutral-900">
+              <span className="sr-only">{t.you}: </span>
+              {m.text}
+            </div>
+          ) : (
+            <div
+              key={i}
+              role={m.answer?.risk ? "alert" : undefined}
+              data-testid={m.answer?.risk ? "sohbet-risk" : undefined}
+              className={
+                m.answer?.risk
+                  ? "mr-4 rounded-lg border-2 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-950 dark:bg-red-950 dark:text-red-50"
+                  : "mr-4 rounded-lg border border-neutral-200 px-3 py-2 text-sm dark:border-neutral-800"
+              }
+            >
+              <span className="sr-only">{t.assistant}: </span>
+              <p className="whitespace-pre-line break-words">{m.text}</p>
+              {m.answer && m.answer.sources.length > 0 && (
+                <ul className="mt-2 flex flex-col gap-1 text-xs opacity-80">
+                  {m.answer.sources.map((s) => (
+                    <li key={s.chunkId}>
+                      {t.source(s.pageStart)}
+                      {s.sectionTitle ? ` · ${s.sectionTitle}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {(m.failed || m.answer?.handoff) && service}
+            </div>
+          ),
+        )}
+        {busy && <p className="text-sm text-neutral-500">{t.sending}</p>}
+        <div ref={endRef} />
+      </div>
+
+      <form onSubmit={submit} className="flex flex-col gap-2">
+        <label htmlFor={inputId} className="text-sm font-medium">
+          {t.label}
+        </label>
+        <div className="flex gap-2">
+          <input
+            id={inputId}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            maxLength={500}
+            placeholder={t.placeholder}
+            autoComplete="off"
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-transparent px-3 text-base dark:border-neutral-700"
+          />
+          <button
+            type="submit"
+            disabled={busy || question.trim() === ""}
+            className="min-h-11 rounded-lg bg-neutral-900 px-4 font-medium text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+          >
+            {t.send}
+          </button>
+        </div>
+        <p className="text-xs text-neutral-500">{t.privacy}</p>
+      </form>
+    </div>
+  );
+}

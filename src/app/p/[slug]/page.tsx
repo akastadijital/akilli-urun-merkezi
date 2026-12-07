@@ -3,8 +3,8 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getCompany, getProduct } from "@/lib/data";
 import { dict, pickLocale } from "@/lib/i18n";
-import { Viewer3D } from "@/modules/viewer3d";
 import { TrackOnMount, TrackedLink } from "@/modules/olcum";
+import { ProductAssistant } from "../_components/ProductAssistant";
 
 // Kalıcı QR adresi: /p/<slug>. Bu yol asla değiştirilmez.
 export default function ProductPage(props: PageProps<"/p/[slug]">) {
@@ -90,18 +90,13 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
         )}
       </section>
 
-      {/* 3D yuvası (sahip: B). 3D modeli olmayan üründe hiçbir şey çizilmez. */}
-      {product.model3dUrl && <Viewer3D productSlug={product.slug} locale={locale} />}
-
-      <section
-        aria-labelledby="assistant"
-        className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
-      >
-        <h2 id="assistant" className="text-lg font-semibold">
-          {t.assistantTitle}
-        </h2>
-        <p className="mt-1 text-sm text-neutral-500">{t.assistantSoon}</p>
-      </section>
+      <ProductAssistant
+        productSlug={product.slug}
+        locale={locale}
+        title={t.assistantTitle}
+        show3d={Boolean(product.model3dUrl)}
+        serviceHref={whatsappHref}
+      />
 
       {whatsappHref && (
         <a

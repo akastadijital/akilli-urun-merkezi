@@ -49,4 +49,4 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 ## 5. Demo sayfası (B) ↔ çekirdek (A)
 
-`/demo/<firma>/<model>` B'nindir ama çekirdeğin bileşenlerini (sohbet paneli, kılavuz indirme) A'nın export ettiği haliyle kullanır; kopyalamaz. A bu bileşenlerin prop imzasını değiştirirse B'ye haber verir.
+`/demo/<firma>/<model>` B'nindir ama çekirdeğin bileşenlerini (sohbet paneli, kılavuz indirme) A'nın export ettiği haliyle kullanır; kopyalamaz. A bu bileşenlerin prop imzasını değiştirirse B'ye haber verir. Sohbet paneli: `src/app/p/_components/ChatPanel.tsx` (`ChatPanelProps`: productSlug, locale, partContext?, partLabel?, onClearPart?, serviceHref?).
