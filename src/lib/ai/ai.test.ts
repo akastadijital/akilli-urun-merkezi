@@ -183,6 +183,35 @@ describe("answerQuestion", () => {
     expect(entry).toMatchObject({ grounded: true, risk: false, handoff: false, topic: "Hata kodları" });
     expect(JSON.stringify(entry)).not.toContain("Ali");
   });
+
+  describe("aktarılan sorunun konusu (soru metni yazılmaz)", () => {
+    const topicOf = async (r: ChatRequest, provider?: LlmProvider) => {
+      const logs: Array<Record<string, unknown>> = [];
+      await answerQuestion(r, { store: store(chunks), provider, log: async (e) => void logs.push(e as never) });
+      return logs[0];
+    };
+
+    it("seçili parça etiketi konu olur", async () => {
+      const e = await topicOf(req("bu garip ses ne", { partContext: "basinc_sensoru" }));
+      expect(e).toMatchObject({ handoff: true, topic: "parça: basinc_sensoru" });
+    });
+
+    it("kılavuzda geçen kod benzeri sözcük konu olur, serbest sayı olmaz", async () => {
+      const e = await topicOf(req("E-12 mi yoksa 05321234567 mi"));
+      // E-12 kılavuzda geçer: bu soru aslında cevaplanır; kodu olmayan bir soruyla serbest sayıyı sına
+      expect(e.handoff).toBe(false);
+      const f = await topicOf(req("kuş uçuşu 05321234567 arayın lütfen"));
+      expect(f).toMatchObject({ handoff: true, topic: null });
+      expect(JSON.stringify(f)).not.toContain("0532");
+    });
+
+    it("sağlayıcı reddedince en yakın bölüm başlığı konu olur", async () => {
+      const provider: LlmProvider = { name: "test", complete: async () => '{"answer":"","sourceIds":[]}' };
+      const e = await topicOf(req("Günlük temizlik nasıl yapılır, adım Ali"), provider);
+      expect(e).toMatchObject({ handoff: true, topic: "yakın bölüm: Günlük temizlik" });
+      expect(JSON.stringify(e)).not.toContain("Ali");
+    });
+  });
 });
 
 describe("hız sınırı", () => {
