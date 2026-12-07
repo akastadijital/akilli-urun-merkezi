@@ -73,4 +73,73 @@ describe("anahtarDogrula", () => {
     const s = await anahtarDogrula(a, URL_, f as unknown as typeof fetch);
     expect(s).toEqual({ tamam: false, alan: "supabaseServis", mesaj: "Bağlantı kurulamadı: ENOTFOUND" });
   });
+
+  it("her istek 10 sn zaman aşımı sinyaliyle gider", async () => {
+    const f = sahte(200, 200);
+    await anahtarDogrula(a, URL_, f as unknown as typeof fetch);
+    for (const [, init] of f.mock.calls) expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("supabase 403 geçersiz anahtar sayılır", async () => {
+    const s = await anahtarDogrula(a, URL_, sahte(403) as unknown as typeof fetch);
+    expect(s).toEqual({ tamam: false, alan: "supabaseServis", mesaj: "Supabase servis anahtarı geçersiz." });
+  });
+
+  it("supabase 404 geçersiz anahtar sayılmaz, sunucu hatası", async () => {
+    const s = await anahtarDogrula(a, URL_, sahte(404) as unknown as typeof fetch);
+    expect(s).toEqual({ tamam: false, alan: "supabaseServis", mesaj: "Sunucu yanıt vermedi (HTTP 404)." });
+  });
+
+  it.each([500, 503])("supabase %i sunucu hatası mesajı", async (kod) => {
+    const s = await anahtarDogrula(a, URL_, sahte(kod) as unknown as typeof fetch);
+    expect(s).toEqual({ tamam: false, alan: "supabaseServis", mesaj: `Sunucu yanıt vermedi (HTTP ${kod}).` });
+  });
+
+  it("github 403 geçersiz; 502 sunucu hatası", async () => {
+    expect(await anahtarDogrula(a, URL_, sahte(200, 403) as unknown as typeof fetch)).toMatchObject({
+      alan: "githubBelirteci",
+      mesaj: "GitHub belirteci bu depoyu okuyamıyor (Contents: Read gerekir).",
+    });
+    expect(await anahtarDogrula(a, URL_, sahte(200, 502) as unknown as typeof fetch)).toEqual({
+      tamam: false,
+      alan: "githubBelirteci",
+      mesaj: "Sunucu yanıt vermedi (HTTP 502).",
+    });
+  });
+
+  it("anthropic 404 ve 429 sunucu hatası", async () => {
+    for (const kod of [404, 429]) {
+      const s = await anahtarDogrula({ ...a, anthropic: "K" }, URL_, sahte(200, 200, kod) as unknown as typeof fetch);
+      expect(s).toEqual({ tamam: false, alan: "anthropic", mesaj: `Sunucu yanıt vermedi (HTTP ${kod}).` });
+    }
+  });
+
+  const ANON_MESAJ = "Bu yayınlanabilir (anon) anahtar; servis (secret) anahtarı gerekir.";
+  const jwt = (yuk: object) =>
+    `${Buffer.from('{"alg":"HS256","typ":"JWT"}').toString("base64url")}.${Buffer.from(JSON.stringify(yuk)).toString("base64url")}.imza`;
+
+  it("sb_publishable_ anahtarı ağ çağrısı yapmadan reddedilir", async () => {
+    const f = sahte();
+    const s = await anahtarDogrula({ ...a, supabaseServis: "sb_publishable_abc" }, URL_, f as unknown as typeof fetch);
+    expect(s).toEqual({ tamam: false, alan: "supabaseServis", mesaj: ANON_MESAJ });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("role anon olan JWT ağ çağrısı yapmadan reddedilir", async () => {
+    const f = sahte();
+    const s = await anahtarDogrula({ ...a, supabaseServis: jwt({ role: "anon" }) }, URL_, f as unknown as typeof fetch);
+    expect(s).toEqual({ tamam: false, alan: "supabaseServis", mesaj: ANON_MESAJ });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("role service_role olan JWT ve sb_secret_ anahtarı denenir", async () => {
+    const f = sahte(200, 200);
+    expect(
+      await anahtarDogrula({ ...a, supabaseServis: jwt({ role: "service_role" }) }, URL_, f as unknown as typeof fetch),
+    ).toEqual({ tamam: true });
+    const g = sahte(200, 200);
+    expect(await anahtarDogrula({ ...a, supabaseServis: "sb_secret_abc" }, URL_, g as unknown as typeof fetch)).toEqual({
+      tamam: true,
+    });
+  });
 });

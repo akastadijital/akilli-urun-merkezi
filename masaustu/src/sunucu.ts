@@ -53,7 +53,7 @@ export function bosPortBul(): Promise<number> {
 
 const ARALIK_MS = 250;
 
-/** /admin'e yetkiyle istek atar; 200 gelene kadar (ağ hatası ve 200 dışı dahil) dener. */
+/** /admin'e yetkiyle istek atar; tam 200 gelene kadar (ağ hatası ve 200 dışı dahil) dener. Her istek en çok 2 sn. */
 export async function sunucuyuBekle(
   url: string,
   yetki: string,
@@ -63,8 +63,11 @@ export async function sunucuyuBekle(
   const bitis = Date.now() + zamanAsimiMs;
   for (;;) {
     try {
-      const r = await getir(`${url}/admin`, { headers: { Authorization: yetki } });
-      if (r.ok) return;
+      const r = await getir(`${url}/admin`, {
+        headers: { Authorization: yetki },
+        signal: AbortSignal.timeout(2000),
+      });
+      if (r.status === 200) return;
     } catch {
       // sunucu henüz dinlemiyor
     }

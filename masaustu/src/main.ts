@@ -1,0 +1,592 @@
+// Electron ana süreci: kurulum → güncelleme denetimi → yerel Next sunucusu → panel penceresi.
+// Birim testi yok; parçalar (anahtarlar, sunucu, dogrula, guncelleme) ayrı test edilir.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  Notification,
+  safeStorage,
+  session,
+  shell,
+  type MenuItemConstructorOptions,
+  type UtilityProcess,
+} from "electron";
+import type { AppUpdater } from "electron-updater";
+import { ANAHTAR_DOSYASI, anahtarKasasi, type Anahtarlar, type Sifreleyici } from "./anahtarlar";
+import { anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
+import { guncellemeKarari, guncelleyiciKur } from "./guncelleme";
+import { KANAL_KAYDET, KANAL_MEVCUT } from "./kurulum/kanallar";
+import { bosPortBul, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
+import { rastgeleYetki, yetkiBasligi } from "./yetki";
+
+const BASLIK = "Akıllı Ürün Merkezi";
+/** Aşama 1: Gelişim ekranı henüz yok; sonraki görev "/admin/gelisim" yapar. */
+const ACILIS_YOLU = "/admin";
+const ORTAM: SunucuAyari["ortam"] = "test";
+const GUNCELLEME_ZAMAN_ASIMI_MS = 10_000;
+const SAATLIK_MS = 60 * 60 * 1000;
+const BEKLEME_MS = 30_000;
+
+const DUMAN = process.argv.includes("--duman-testi");
+
+// Hata penceresi IPC kanalları (src/hata/preload.ts ile aynı olmalı).
+const KANAL_HATA_BILGI = "hata:bilgi";
+const KANAL_HATA_YENIDEN = "hata:yeniden-dene";
+const KANAL_HATA_ANAHTAR = "hata:anahtarlari-degistir";
+
+// ---------- yollar ----------
+
+/** Paketlide resources/sunucu, geliştirmede masaustu/sunucu. */
+function sunucuKlasoru(): string {
+  return app.isPackaged ? join(process.resourcesPath, "sunucu") : join(__dirname, "..", "sunucu");
+}
+
+/** dist/ ile aynı seviyedeki src/ (kurulum ve hata sayfaları derlenmez). */
+const kaynak = (...p: string[]) => join(__dirname, "..", "src", ...p);
+
+function supabaseAdresi(): string {
+  try {
+    const d = join(sunucuKlasoru(), "yapilandirma.json");
+    if (!existsSync(d)) return "";
+    const j = JSON.parse(readFileSync(d, "utf8"));
+    return typeof j?.supabaseUrl === "string" ? j.supabaseUrl : "";
+  } catch {
+    return "";
+  }
+}
+
+// ---------- anahtar kasası ----------
+
+const sifreleyici: Sifreleyici = {
+  kullanilabilir: () => safeStorage.isEncryptionAvailable(),
+  sifrele: (d) => safeStorage.encryptString(d),
+  coz: (b) => safeStorage.decryptString(b),
+};
+
+let kasa: ReturnType<typeof anahtarKasasi> | null = null;
+function kasaAl() {
+  kasa ??= anahtarKasasi(join(app.getPath("userData"), ANAHTAR_DOSYASI), sifreleyici);
+  return kasa;
+}
+
+// ---------- durum ----------
+
+let sunucu: { surec: UtilityProcess; gunluk: () => string[] } | null = null;
+let kasitliDurdurma = false;
+let port = 0;
+let pencere: BrowserWindow | null = null;
+let hataPenceresi: BrowserWindow | null = null;
+let kurulumPenceresi: BrowserWindow | null = null;
+let hataBilgisi: { mesaj: string; gunluk: string[] } = { mesaj: "", gunluk: [] };
+let guncelleyici: AppUpdater | null = null;
+let guncellemeHazir = false;
+let guncellemeDurumu: SunucuAyari["guncelleme"] = "guncel";
+let saatlik: NodeJS.Timeout | null = null;
+let cikiyor = false;
+/** Pencereler arası geçişte (kurulum → panel, hata → panel) "tüm pencereler kapandı" çıkışı engellenir. */
+let gecis = 0;
+
+// ---------- sunucu ----------
+
+const TEMEL_ORTAM = [
+  "SystemRoot", "windir", "TEMP", "TMP", "PATH", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH",
+];
+
+function temelOrtam(): Record<string, string> {
+  const o: Record<string, string> = {};
+  for (const k of TEMEL_ORTAM) {
+    const v = process.env[k];
+    if (v !== undefined) o[k] = v;
+  }
+  return o;
+}
+
+function sunucuyuDurdur(): void {
+  if (!sunucu) return;
+  kasitliDurdurma = true;
+  try {
+    sunucu.surec.kill();
+  } catch {
+    // zaten kapanmış
+  }
+  sunucu = null;
+}
+
+/** Sunucuyu başlatır ve /admin 200 verene kadar bekler. Başarısızsa günlükle birlikte fırlatır. */
+async function sunucuyuAc(a: Anahtarlar): Promise<string> {
+  sunucuyuDurdur();
+  kasitliDurdurma = false;
+  const yetki = rastgeleYetki();
+  port = await bosPortBul();
+  const ayar: SunucuAyari = {
+    port,
+    surum: app.getVersion(),
+    ortam: ORTAM,
+    guncelleme: guncellemeDurumu,
+    yetki,
+  };
+  const ortam = { ...temelOrtam(), ...sunucuOrtami(a, ayar) };
+  const s = sunucuyuBaslat(sunucuKlasoru(), ortam);
+  sunucu = s;
+  const baslik = yetkiBasligi(yetki);
+  const adres = `http://127.0.0.1:${port}`;
+
+  let erkenCikis: string | null = null;
+  s.surec.once("exit", (kod) => {
+    if (sunucu?.surec !== s.surec) return;
+    erkenCikis = `Sunucu süreci kapandı (çıkış kodu ${kod}).`;
+    sunucu = null;
+    if (!kasitliDurdurma && !cikiyor && !DUMAN && pencere) {
+      hataGoster(erkenCikis, s.gunluk());
+    }
+  });
+
+  try {
+    await sunucuyuBekle(adres, baslik, BEKLEME_MS);
+  } catch (e) {
+    const m = erkenCikis ?? (e instanceof Error ? e.message : String(e));
+    const gunluk = s.gunluk();
+    sunucuyuDurdur();
+    throw Object.assign(new Error(m), { gunluk });
+  }
+
+  // Yalnızca yerel sunucuya giden isteklere yetki başlığı eklenir.
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${adres}/*`] }, (d, geri) => {
+    geri({ requestHeaders: { ...d.requestHeaders, Authorization: baslik } });
+  });
+  return adres;
+}
+
+// ---------- pencereler ----------
+
+function guvenliHarici(url: string): void {
+  try {
+    const u = new URL(url);
+    if (u.protocol === "http:" || u.protocol === "https:") void shell.openExternal(u.toString());
+  } catch {
+    // geçersiz adres: yok say
+  }
+}
+
+/** Yerel dosya sayfaları (kurulum, hata): hiçbir gezinme ve yeni pencere yok. */
+function sayfayiKilitle(w: BrowserWindow): void {
+  w.webContents.on("will-navigate", (e, url) => {
+    e.preventDefault();
+    guvenliHarici(url);
+  });
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    guvenliHarici(url);
+    return { action: "deny" };
+  });
+}
+
+function anaPencereyiAc(adres: string): void {
+  const kok = `${adres}/`;
+  const icerde = (url: string) => url === adres || url.startsWith(kok);
+  if (!pencere || pencere.isDestroyed()) {
+    pencere = new BrowserWindow({
+      title: BASLIK,
+      width: 1280,
+      height: 800,
+      minWidth: 1024,
+      minHeight: 640,
+      show: false,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    pencere.on("page-title-updated", (e) => e.preventDefault());
+    pencere.once("ready-to-show", () => pencere?.show());
+    pencere.on("closed", () => {
+      pencere = null;
+    });
+  }
+  const w = pencere;
+  w.webContents.removeAllListeners("will-navigate");
+  w.webContents.on("will-navigate", (e, url) => {
+    if (icerde(url)) return;
+    e.preventDefault();
+    guvenliHarici(url);
+  });
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (icerde(url)) void w.loadURL(url);
+    else guvenliHarici(url);
+    return { action: "deny" };
+  });
+  void w.loadURL(`${adres}${ACILIS_YOLU}`);
+}
+
+function hataGoster(mesaj: string, gunluk: string[]): void {
+  hataBilgisi = { mesaj, gunluk: gunluk.slice(-50) };
+  hataPenceresiniAc();
+  // Önce hata penceresi açılır, sonra panel kapanır: "tüm pencereler kapandı" çıkışı tetiklenmez.
+  if (pencere && !pencere.isDestroyed()) pencere.destroy();
+  pencere = null;
+}
+
+function hataPenceresiniAc(): void {
+  if (hataPenceresi && !hataPenceresi.isDestroyed()) {
+    hataPenceresi.webContents.reload();
+    hataPenceresi.focus();
+    return;
+  }
+  hataPenceresi = new BrowserWindow({
+    title: BASLIK,
+    width: 760,
+    height: 620,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: join(__dirname, "hata", "preload.js"),
+    },
+  });
+  hataPenceresi.on("page-title-updated", (e) => e.preventDefault());
+  sayfayiKilitle(hataPenceresi);
+  hataPenceresi.on("closed", () => {
+    hataPenceresi = null;
+  });
+  void hataPenceresi.loadFile(kaynak("hata", "hata.html"));
+}
+
+function hataPenceresiniKapat(): void {
+  if (hataPenceresi && !hataPenceresi.isDestroyed()) hataPenceresi.destroy();
+  hataPenceresi = null;
+}
+
+// ---------- kurulum ----------
+
+let kurulumBekleyen: ((a: Anahtarlar | null) => void) | null = null;
+
+function metin(v: unknown): string {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+/** Boş alan = kayıtlıyı koru. İlk kurulumda Supabase, GitHub ve "kim" zorunlu. */
+function birlestir(gelen: unknown, kayitli: Anahtarlar | null): Anahtarlar | DogrulamaSonucu {
+  const g = (gelen && typeof gelen === "object" ? gelen : {}) as Record<string, unknown>;
+  const kim = g.kim === "A" || g.kim === "B" ? g.kim : kayitli?.kim;
+  const supabaseServis = metin(g.supabaseServis) || kayitli?.supabaseServis || "";
+  const githubBelirteci = metin(g.githubBelirteci) || kayitli?.githubBelirteci || "";
+  const anthropic = metin(g.anthropic) || kayitli?.anthropic || "";
+  if (!supabaseServis) return { tamam: false, alan: "supabaseServis", mesaj: "Bu alan gerekli." };
+  if (!githubBelirteci) return { tamam: false, alan: "githubBelirteci", mesaj: "Bu alan gerekli." };
+  if (!kim) return { tamam: false, alan: "supabaseServis", mesaj: "A veya B seçin." };
+  const a: Anahtarlar = { supabaseServis, githubBelirteci, kim };
+  if (anthropic) a.anthropic = anthropic;
+  return a;
+}
+
+function kurulumKanallari(): void {
+  ipcMain.handle(KANAL_MEVCUT, (e) => {
+    if (e.sender !== kurulumPenceresi?.webContents) throw new Error("izin yok");
+    const k = kasaAl().oku();
+    return { kim: k?.kim, githubVar: !!k?.githubBelirteci, anthropicVar: !!k?.anthropic };
+  });
+  ipcMain.handle(KANAL_KAYDET, async (e, gelen: unknown): Promise<DogrulamaSonucu> => {
+    if (e.sender !== kurulumPenceresi?.webContents) throw new Error("izin yok");
+    const b = birlestir(gelen, kasaAl().oku());
+    if ("tamam" in b) return b;
+    const sonuc = await anahtarDogrula(b, supabaseAdresi());
+    if (!sonuc.tamam) return sonuc;
+    kasaAl().yaz(b);
+    const bekleyen = kurulumBekleyen;
+    kurulumBekleyen = null;
+    kurulumPenceresi?.destroy();
+    kurulumPenceresi = null;
+    bekleyen?.(b);
+    return sonuc;
+  });
+}
+
+/** Kurulum penceresini açar; kaydedilince anahtarları, kaydetmeden kapatılınca null döner. */
+function kurulumAc(): Promise<Anahtarlar | null> {
+  if (kurulumPenceresi && !kurulumPenceresi.isDestroyed()) {
+    kurulumPenceresi.focus();
+    return new Promise((coz) => {
+      const onceki = kurulumBekleyen;
+      kurulumBekleyen = (a) => {
+        onceki?.(a);
+        coz(a);
+      };
+    });
+  }
+  return new Promise((coz) => {
+    kurulumBekleyen = coz;
+    const w = new BrowserWindow({
+      title: BASLIK,
+      width: 640,
+      height: 760,
+      resizable: true,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        preload: join(__dirname, "kurulum", "preload.js"),
+      },
+    });
+    kurulumPenceresi = w;
+    w.on("page-title-updated", (e) => e.preventDefault());
+    sayfayiKilitle(w);
+    w.on("closed", () => {
+      if (kurulumPenceresi === w) kurulumPenceresi = null;
+      const bekleyen = kurulumBekleyen;
+      kurulumBekleyen = null;
+      bekleyen?.(null);
+    });
+    void w.loadFile(kaynak("kurulum", "kurulum.html"));
+  });
+}
+
+// ---------- güncelleme ----------
+
+function bildir(govde: string): void {
+  if (Notification.isSupported()) new Notification({ title: BASLIK, body: govde }).show();
+}
+
+function zamanAsimi<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((coz, red) => {
+    const t = setTimeout(() => red(new Error(`Güncelleme denetimi ${ms / 1000} sn içinde bitmedi`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        coz(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        red(e);
+      },
+    );
+  });
+}
+
+/** En yeni sürümü sorar. Paketlenmemiş geliştirme çalışmasında electron-updater denetlemez (null). */
+async function enYeniSurum(): Promise<{ enYeni: string | null; hata: boolean }> {
+  if (!guncelleyici) return { enYeni: null, hata: false };
+  try {
+    const r = await zamanAsimi(guncelleyici.checkForUpdates(), GUNCELLEME_ZAMAN_ASIMI_MS);
+    return { enYeni: r?.updateInfo?.version ?? null, hata: false };
+  } catch {
+    return { enYeni: null, hata: true };
+  }
+}
+
+/** Açılışta denetler. true dönerse uygulama güncelleme için kapanıyordur. */
+async function acilisGuncellemesi(): Promise<boolean> {
+  const d = await enYeniSurum();
+  const karar = guncellemeKarari({ mevcut: app.getVersion(), ...d });
+  if (karar === "uyariylaBaslat") {
+    guncellemeDurumu = "denetlenemedi";
+    bildir("Güncelleme denetlenemedi");
+    return false;
+  }
+  guncellemeDurumu = "guncel";
+  if (karar === "baslat" || !guncelleyici) return false;
+
+  const bekleme = new BrowserWindow({
+    title: BASLIK,
+    width: 420,
+    height: 180,
+    resizable: false,
+    minimizable: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  bekleme.setMenu(null);
+  sayfayiKilitle(bekleme);
+  const html =
+    '<!doctype html><meta charset="utf-8"><title>Güncelleniyor…</title>' +
+    '<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0">' +
+    "<p>Güncelleniyor… Uygulama birazdan yeniden açılacak.</p></body>";
+  void bekleme.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+  try {
+    await guncelleyici.downloadUpdate();
+    cikiyor = true;
+    sunucuyuDurdur();
+    guncelleyici.quitAndInstall();
+    return true;
+  } catch {
+    // İndirme başarısız: eski sürümle uyarıyla devam.
+    bekleme.destroy();
+    guncellemeDurumu = "denetlenemedi";
+    bildir("Güncelleme denetlenemedi");
+    return false;
+  }
+}
+
+async function saatlikDenetim(): Promise<void> {
+  if (!guncelleyici || guncellemeHazir) return;
+  const d = await enYeniSurum();
+  if (guncellemeKarari({ mevcut: app.getVersion(), ...d }) !== "guncelle") return;
+  try {
+    await guncelleyici.downloadUpdate();
+    guncellemeHazir = true;
+    menuyuKur();
+    bildir("Yeni sürüm hazır — yeniden başlatın");
+  } catch {
+    // bir sonraki saatte yeniden denenir
+  }
+}
+
+function elleDenetle(): void {
+  void (async () => {
+    if (!guncelleyici) {
+      bildir("Geliştirme çalışmasında güncelleme denetlenmez.");
+      return;
+    }
+    const d = await enYeniSurum();
+    if (d.hata) return bildir("Güncelleme denetlenemedi");
+    if (guncellemeKarari({ mevcut: app.getVersion(), ...d }) !== "guncelle") return bildir("Uygulama güncel.");
+    await saatlikDenetim();
+  })();
+}
+
+// ---------- menü ----------
+
+function menuyuKur(): void {
+  const uygulama: MenuItemConstructorOptions[] = [
+    { label: "Anahtarları değiştir", click: () => void anahtarlariDegistir() },
+    { label: "Güncellemeyi denetle", click: elleDenetle },
+  ];
+  if (guncellemeHazir) {
+    uygulama.push({
+      label: "Yeniden başlat ve güncelle",
+      click: () => {
+        cikiyor = true;
+        sunucuyuDurdur();
+        guncelleyici?.quitAndInstall();
+      },
+    });
+  }
+  uygulama.push({ type: "separator" }, { role: "quit", label: "Çıkış" });
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { label: "Uygulama", submenu: uygulama },
+      { role: "editMenu", label: "Düzen" },
+      { role: "viewMenu", label: "Görünüm" },
+    ]),
+  );
+}
+
+// ---------- akış ----------
+
+async function sunucuVePencere(a: Anahtarlar): Promise<void> {
+  gecis++;
+  try {
+    const adres = await sunucuyuAc(a);
+    anaPencereyiAc(adres);
+    hataPenceresiniKapat();
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    const gunluk = (e as { gunluk?: string[] }).gunluk ?? [];
+    hataGoster(m, gunluk);
+  } finally {
+    gecis--;
+  }
+}
+
+async function anahtarlariDegistir(): Promise<void> {
+  gecis++;
+  try {
+    const a = await kurulumAc();
+    if (a) await sunucuVePencere(a); // null: vazgeçildi; çalışan sunucu aynen sürer
+  } finally {
+    gecis--;
+  }
+  if (BrowserWindow.getAllWindows().length === 0) app.quit();
+}
+
+function hataKanallari(): void {
+  ipcMain.handle(KANAL_HATA_BILGI, (e) => {
+    if (e.sender !== hataPenceresi?.webContents) throw new Error("izin yok");
+    return hataBilgisi;
+  });
+  ipcMain.handle(KANAL_HATA_YENIDEN, (e) => {
+    if (e.sender !== hataPenceresi?.webContents) throw new Error("izin yok");
+    const a = kasaAl().oku();
+    if (!a) return void anahtarlariDegistir();
+    void sunucuVePencere(a);
+  });
+  ipcMain.handle(KANAL_HATA_ANAHTAR, (e) => {
+    if (e.sender !== hataPenceresi?.webContents) throw new Error("izin yok");
+    void anahtarlariDegistir();
+  });
+}
+
+async function calistir(): Promise<void> {
+  kurulumKanallari();
+  hataKanallari();
+  menuyuKur();
+  gecis++;
+  try {
+    await acilisAkisi();
+  } finally {
+    gecis--;
+  }
+  if (!cikiyor && BrowserWindow.getAllWindows().length === 0) app.quit();
+}
+
+async function acilisAkisi(): Promise<void> {
+  let a = kasaAl().oku();
+  if (!a) {
+    a = await kurulumAc();
+    if (!a) return; // kurulum kaydedilmeden kapatıldı
+  }
+
+  if (app.isPackaged) guncelleyici = guncelleyiciKur(a.githubBelirteci);
+  if (await acilisGuncellemesi()) return;
+
+  await sunucuVePencere(a);
+
+  if (guncelleyici) {
+    saatlik = setInterval(() => void saatlikDenetim(), SAATLIK_MS);
+  }
+}
+
+/** --duman-testi: pencere, kurulum ve güncelleme yok; sahte anahtarlarla sunucu açılıyor mu? */
+async function dumanTesti(): Promise<void> {
+  try {
+    const adres = await sunucuyuAc({ supabaseServis: "duman", githubBelirteci: "duman", kim: "B" });
+    process.stdout.write(`DUMAN TAMAM ${new URL(adres).port}\n`);
+    sunucuyuDurdur();
+    app.exit(0);
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    const gunluk = (e as { gunluk?: string[] }).gunluk ?? [];
+    process.stdout.write(`DUMAN HATA ${m}\n${gunluk.slice(-50).join("\n")}\n`);
+    sunucuyuDurdur();
+    app.exit(1);
+  }
+}
+
+// ---------- giriş ----------
+
+if (!DUMAN && !app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    const w = pencere ?? hataPenceresi ?? kurulumPenceresi;
+    if (w && !w.isDestroyed()) {
+      if (w.isMinimized()) w.restore();
+      w.focus();
+    }
+  });
+
+  app.on("window-all-closed", () => {
+    if (DUMAN) return;
+    // Kurulum penceresi kayıttan sonra kapanırken ana pencere henüz açılmamış olabilir.
+    if (gecis > 0) return;
+    app.quit();
+  });
+
+  app.on("before-quit", () => {
+    cikiyor = true;
+  });
+
+  app.on("will-quit", () => {
+    if (saatlik) clearInterval(saatlik);
+    sunucuyuDurdur();
+  });
+
+  void app.whenReady().then(() => (DUMAN ? dumanTesti() : calistir()));
+}

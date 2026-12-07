@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Akıllı Ürün Merkezi</title>
+  <link rel="stylesheet" href="hata.css">
+</head>
+<body>
+  <main>
+    <h1>Uygulama başlatılamadı</h1>
+    <p class="mesaj" id="mesaj" role="alert"></p>
+    <div class="dugmeler">
+      <button type="button" id="yeniden">Yeniden dene</button>
+      <button type="button" id="anahtar" class="ikincil">Anahtarları değiştir</button>
+    </div>
+    <h2>Sunucu günlüğü (son 50 satır)</h2>
+    <pre id="gunluk"></pre>
+    <footer>Sorun sürerse bu günlüğü ortağınıza iletin. Ayrıntı: depodaki BASLA.md → Masaüstü uygulaması</footer>
+  </main>
+  <script src="hata.js"></script>
+</body>
+</html>

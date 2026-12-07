@@ -6,6 +6,20 @@ export type DogrulamaSonucu =
 
 type Alan = "supabaseServis" | "githubBelirteci" | "anthropic";
 
+/** Yayınlanabilir (anon) anahtar mı? sb_publishable_… ya da role'ü service_role olmayan JWT. */
+function yayinlanabilirMi(anahtar: string): boolean {
+  if (anahtar.startsWith("sb_publishable_")) return true;
+  const parcalar = anahtar.split(".");
+  if (parcalar.length !== 3) return false;
+  try {
+    const yuk = JSON.parse(Buffer.from(parcalar[1], "base64url").toString("utf8"));
+    if (!yuk || typeof yuk !== "object" || !("role" in yuk)) return false;
+    return yuk.role !== "service_role";
+  } catch {
+    return false;
+  }
+}
+
 const GITHUB_ADRES = "https://api.github.com/repos/akastadijital/akilli-urun-merkezi/releases?per_page=1";
 
 /** Sırayla Supabase, GitHub, (varsa) Anthropic; ilk hatada durur. Anahtar değerleri mesaja yazılmaz. */
@@ -22,18 +36,29 @@ export async function anahtarDogrula(
     };
   }
 
-  const adimlar: { alan: Alan; url: string; headers: Record<string, string>; mesaj: string }[] = [
+  if (yayinlanabilirMi(a.supabaseServis)) {
+    return {
+      tamam: false,
+      alan: "supabaseServis",
+      mesaj: "Bu yayınlanabilir (anon) anahtar; servis (secret) anahtarı gerekir.",
+    };
+  }
+
+  // "geçersiz": anahtarın reddedildiği kodlar. Diğer 2xx dışı yanıtlar sunucu sorunudur.
+  const adimlar: { alan: Alan; url: string; headers: Record<string, string>; mesaj: string; gecersiz: number[] }[] = [
     {
       alan: "supabaseServis",
       url: `${supabaseUrl.replace(/\/+$/, "")}/rest/v1/products?select=id&limit=1`,
       headers: { apikey: a.supabaseServis, Authorization: `Bearer ${a.supabaseServis}` },
       mesaj: "Supabase servis anahtarı geçersiz.",
+      gecersiz: [401, 403],
     },
     {
       alan: "githubBelirteci",
       url: GITHUB_ADRES,
       headers: { Authorization: `Bearer ${a.githubBelirteci}`, Accept: "application/vnd.github+json" },
       mesaj: "GitHub belirteci bu depoyu okuyamıyor (Contents: Read gerekir).",
+      gecersiz: [401, 403, 404],
     },
   ];
   if (a.anthropic) {
@@ -42,13 +67,21 @@ export async function anahtarDogrula(
       url: "https://api.anthropic.com/v1/models",
       headers: { "x-api-key": a.anthropic, "anthropic-version": "2023-06-01" },
       mesaj: "Anthropic anahtarı geçersiz.",
+      gecersiz: [401, 403],
     });
   }
 
   for (const adim of adimlar) {
     try {
-      const r = await getir(adim.url, { method: "GET", headers: adim.headers });
-      if (!r.ok) return { tamam: false, alan: adim.alan, mesaj: adim.mesaj };
+      const r = await getir(adim.url, {
+        method: "GET",
+        headers: adim.headers,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) {
+        if (adim.gecersiz.includes(r.status)) return { tamam: false, alan: adim.alan, mesaj: adim.mesaj };
+        return { tamam: false, alan: adim.alan, mesaj: `Sunucu yanıt vermedi (HTTP ${r.status}).` };
+      }
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       return { tamam: false, alan: adim.alan, mesaj: `Bağlantı kurulamadı: ${m}` };

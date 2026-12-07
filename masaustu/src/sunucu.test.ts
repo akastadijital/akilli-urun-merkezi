@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { bosPortBul, sunucuOrtami, sunucuyuBekle, type SunucuAyari } from "./sunucu";
 import type { Anahtarlar } from "./anahtarlar";
 
@@ -49,6 +49,9 @@ describe("bosPortBul", () => {
 });
 
 describe("sunucuyuBekle", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it("3. çağrıda 200 gelince çözülür", async () => {
     const getir = vi
       .fn()
@@ -60,6 +63,19 @@ describe("sunucuyuBekle", () => {
     expect(getir.mock.calls[0][0]).toBe("http://127.0.0.1:1/admin");
     expect(getir.mock.calls[0][1].headers.Authorization).toBe("Basic x");
   });
+  it("her istek 2 sn zaman aşımı sinyaliyle gider", async () => {
+    const getir = vi.fn().mockResolvedValueOnce({ ok: true, status: 200 });
+    await sunucuyuBekle("http://127.0.0.1:1", "Basic x", 5000, getir as unknown as typeof fetch);
+    expect(getir.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+  it("yalnızca 200 kabul edilir; 204 gibi diğer 2xx beklemeye devam eder", async () => {
+    const getir = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 204 })
+      .mockResolvedValueOnce({ ok: true, status: 200 });
+    await sunucuyuBekle("http://127.0.0.1:1", "Basic x", 5000, getir as unknown as typeof fetch);
+    expect(getir).toHaveBeenCalledTimes(2);
+  });
   it("hep hata olursa zaman aşımı mesajı verir", async () => {
     vi.useFakeTimers();
     const getir = vi.fn().mockRejectedValue(new Error("ECONNREFUSED"));
@@ -67,6 +83,5 @@ describe("sunucuyuBekle", () => {
     const kontrol = expect(s).rejects.toThrow("Sunucu 30 sn içinde açılmadı");
     await vi.advanceTimersByTimeAsync(31000);
     await kontrol;
-    vi.useRealTimers();
   });
 });

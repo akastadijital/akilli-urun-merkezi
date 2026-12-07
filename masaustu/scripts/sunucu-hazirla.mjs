@@ -1,5 +1,6 @@
 // Next.js'i standalone derler ve masaustu/sunucu/ altina hazirlar.
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,6 +33,9 @@ cpSync(join(kok, ".next", "static"), join(sunucu, ".next", "static"), { recursiv
 if (existsSync(join(kok, "public"))) {
   cpSync(join(kok, "public"), join(sunucu, "public"), { recursive: true });
 }
+// Next'in derlemede kullandigi .env dosyalarini ayni kurallarla yukle; yalnizca herkese acik adres yazilir.
+const { loadEnvConfig } = createRequire(import.meta.url)("@next/env");
+loadEnvConfig(kok, false, { info: () => {}, error: console.error });
 writeFileSync(
   join(sunucu, "yapilandirma.json"),
   JSON.stringify({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "" }) + "\n",
