@@ -4,6 +4,10 @@
 //   hazirla      demolar/<firma> [--site https://…] [--sorumlu pucrix] [--takip]
 //                → qr.png, mesaj.md; --takip ile satis/takip.csv'ye satır ekler (aynı demo_url varsa eklemez)
 //   suresi-dolan [--bugun YYYY-AA-GG]                  silinme tarihi gelmiş demoları listeler (çıkış kodu 1)
+//   kuyruk       [--adet 5] [--bugun YYYY-AA-GG]       bu hafta elle gönderilecek demolar: mesaj + numarasız WhatsApp bağlantısı
+//   asama        <firma-slug> <gonderildi|gorusme|pilot|kapandi> [--kanal linkedin] [--not "…"]   takip.csv'yi günceller
+//   ozet                                               aşama sayıları ve dönüşüm (gönderilen → görüşme → pilot)
+// Mesaj OTOMATİK GÖNDERİLMEZ; telefon/e-posta saklanmaz.
 // Site adresi: --site ya da SITE_URL. Gizli anahtar gerekmez, veritabanına yazmaz.
 import { existsSync, readdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -18,6 +22,17 @@ import {
   takipSatiri,
   type DemoTanimi,
 } from "../../src/modules/demo/tanim";
+import {
+  ASAMALAR,
+  asamaGuncelle,
+  donusum,
+  HAFTALIK_ADET,
+  kuyruk,
+  takipOku,
+  takipYaz,
+  whatsappPaylasim,
+  type Asama,
+} from "../../src/modules/demo/takip";
 
 const KOK = "demolar";
 const TAKIP = join("satis", "takip.csv");
@@ -129,6 +144,67 @@ if (komut === "denetle") {
     for (const d of dolan) console.log(`${d.dizin}  silinme ${d.silinme}`);
     cik(`\n${dolan.length} demo silinmeli: dizini ve veritabanındaki demo kaydını kaldırın.`);
   }
+} else if (komut === "kuyruk" || komut === "asama" || komut === "ozet") {
+  const bugun = arg(rest, "bugun") ?? new Date().toISOString().slice(0, 10);
+  if (!existsSync(TAKIP)) cik(`${TAKIP} yok.`);
+  let satirlar;
+  try {
+    satirlar = takipOku(readFileSync(TAKIP, "utf8"));
+  } catch (e) {
+    cik((e as Error).message);
+  }
+
+  if (komut === "kuyruk") {
+    const demolar = new Map<string, string>();
+    if (existsSync(KOK)) {
+      for (const e of readdirSync(KOK, { withFileTypes: true })) {
+        const yol = join(KOK, e.name, "demo.json");
+        if (!e.isDirectory() || !existsSync(yol)) continue;
+        const d = denetleDemo(jsonOku(yol));
+        if (d.tanim) demolar.set(d.tanim.firma.slug, d.tanim.silinme);
+      }
+    }
+    const adet = Number(arg(rest, "adet") ?? HAFTALIK_ADET);
+    const liste = kuyruk(satirlar, demolar, bugun, Number.isInteger(adet) && adet > 0 ? adet : HAFTALIK_ADET);
+    const hazir = satirlar.filter((x) => x.asama === "demo_hazir").length;
+    if (liste.length === 0) {
+      console.log(`Gönderilecek demo yok (demo_hazir: ${hazir}; dosyası olmayan ya da süresi 3 günden az kalanlar atlanır).`);
+    }
+    liste.forEach((o, i) => {
+      const yol = join(KOK, o.firmaSlug, "demo.json");
+      const d = denetleDemo(jsonOku(yol)).tanim!;
+      const mesaj = gonderimMesaji(d, o.satir.demo_url);
+      console.log(`
+${i + 1}. ${o.satir.firma}${o.satir.yetkili ? ` (${o.satir.yetkili})` : ""}  silinme ${o.silinme}`);
+      console.log(`   Demo: ${o.satir.demo_url}`);
+      console.log(`   QR:   ${join(KOK, o.firmaSlug, "qr.png")}`);
+      console.log(`   Mesaj: ${mesaj}`);
+      console.log(`   WhatsApp (alıcıyı WhatsApp'ta seçin): ${whatsappPaylasim(mesaj)}`);
+      console.log(`   Gönderince: npm run demo -- asama ${o.firmaSlug} gonderildi`);
+    });
+    if (liste.length > 0) console.log(`
+${liste.length} demo (haftalık hedef ${HAFTALIK_ADET}; kuyrukta toplam ${hazir}).`);
+  } else if (komut === "asama") {
+    const [firma, yeni] = rest;
+    if (!firma || !yeni) cik("Kullanım: asama <firma-slug> <gonderildi|gorusme|pilot|kapandi>", 2);
+    if (!(ASAMALAR as readonly string[]).includes(yeni) || yeni === "demo_hazir") {
+      cik(`Aşama: ${ASAMALAR.filter((a) => a !== "demo_hazir").join(" | ")}`, 2);
+    }
+    try {
+      const yeniSatirlar = asamaGuncelle(satirlar, firma, yeni as Asama, bugun, { kanal: arg(rest, "kanal"), not: arg(rest, "not") });
+      writeFileSync(TAKIP, takipYaz(yeniSatirlar), "utf8");
+      const s = yeniSatirlar.find((x) => x.demo_url.includes(`/demo/${firma}/`))!;
+      console.log(`${TAKIP}: ${s.firma} → ${s.asama}. Sonraki adım: ${s.sonraki_adim}`);
+    } catch (e) {
+      cik((e as Error).message);
+    }
+  } else {
+    const d = donusum(satirlar);
+    for (const a of ASAMALAR) console.log(`${a.padEnd(11)} ${d.sayilar[a]}`);
+    const y = (v: number | null) => (v === null ? "–" : `%${v}`);
+    console.log(`
+Gönderilen ${d.gonderilen} → görüşme ${y(d.gorusmeOrani)} → pilot ${y(d.pilotOrani)}`);
+  }
 } else {
-  cik("Komut: denetle | hazirla | suresi-dolan (başlık yorumuna bakın).", 2);
+  cik("Komut: denetle | hazirla | suresi-dolan | kuyruk | asama | ozet (başlık yorumuna bakın).", 2);
 }
