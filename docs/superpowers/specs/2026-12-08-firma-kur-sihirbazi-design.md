@@ -28,7 +28,7 @@ kurulur, onaylanır, yayınlanır ve QR etiketi kaydedilir; iki bilgisayarda ayn
 | 2 | Panel tek tek insert eder | Yarıda kalan kılavuz riski |
 | 3 | Veritabanı parolasıyla A'nın SQL'ini çalıştırmak | Yeni gizli anahtar, her şeyi yazabilen bağlantı |
 
-Fonksiyonları B yazar, A onaylar (ortakların kararı, 2026-12-08). Kulvarlar arası arayüz olduğu için
+Fonksiyonları B yazar; 2026-12-08 kulvar kararıyla A onayı gerekmez. Kulvarlar arası arayüz olduğu için
 `docs/sozlesmeler.md`'ye eklenir, PR `sozlesme` etiketli.
 
 ## Kararlar

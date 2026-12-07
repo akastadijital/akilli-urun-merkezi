@@ -4,7 +4,7 @@
 
 **Goal:** Panelde "Yeni firma" → 8 adımlı sihirbazla firma, ürün ve kılavuzu kod bilmeden kurup onaylatıp yayınlamak ve QR etiketini almak.
 
-**Architecture:** Kılavuz yazma ve yayın iki çekirdek veritabanı fonksiyonuyla tek işlemde (`kilavuz_aktar`, `kilavuz_yayinla`; B yazar, A onaylar, ayrı PR). Sihirbazın ilerleyişi B'nin `kurulum_taslagi` tablosunda; dosyalar Supabase Storage'da (`kaynak` özel, `yayin` açık). Ekranlar `/admin` altında Next.js server action'larla, servis rolüyle yazar.
+**Architecture:** Kılavuz yazma ve yayın iki çekirdek veritabanı fonksiyonuyla tek işlemde (`kilavuz_aktar`, `kilavuz_yayinla`; panel ve CLI aynı kural). Sihirbazın ilerleyişi B'nin `kurulum_taslagi` tablosunda; dosyalar Supabase Storage'da (`kaynak` özel, `yayin` açık). Ekranlar `/admin` altında Next.js server action'larla, servis rolüyle yazar.
 
 **Tech Stack:** Next.js 16 (App Router, `cacheComponents`), TypeScript, Tailwind v4, Supabase (Postgres + Storage, supabase-js), PGlite (DB testleri), Vitest, Playwright.
 
@@ -12,9 +12,8 @@
 
 ## Global Constraints
 
-- Kulvar B. Çekirdek fonksiyon migration'ı `<zaman>_core_kilavuz_fonksiyonlari.sql` A'nın kulvarındadır: ayrı branch `b/kilavuz-fonksiyonlari`, PR `sozlesme` etiketli, A onaylar; `docs/sozlesmeler.md` bölüm 4'e eklenir.
-- Diğer işler `b/firma-sihirbazi` dalında (`b/firma-urunleri` üzerine dizili; o dal tasarım belgesini ve firma ürün listesini taşır).
-- Migration'lar test DB'ye yalnızca PR birleşince uygulanır (kullanıcı onayıyla). 4–8. adımların uçtan uca denemesi çekirdek PR birleşince.
+- Kulvar sınırı kalktı (2026-12-08, `docs/kararlar.md`): tüm görevler tek dal `b/firma-sihirbazi`, tek PR; A'nın onayı beklenmez. Eşgüdüm: `docs/durum.md` "Şu an kim neyin üzerinde" satırı + taslak PR + her görev sonunda push. Fonksiyonlar `docs/sozlesmeler.md` bölüm 4'e yazılır, PR `sozlesme` etiketli (bilgi için).
+- Migration'lar test DB'ye PR birleşince uygulanır.
 - `kilavuz_aktar(paket jsonb, ek jsonb)` `ek` boşken `aktarimSql` ile birebir aynı satırları yazar; `ek` yalnızca `logo_url`, `image_url`, `pdf_url` alanlarını (verilenleri) günceller. `kilavuz_yayinla` `yayinSql` ile aynı davranır.
 - Çekirdek fonksiyonlar ve `kurulum_taslagi` yalnızca `service_role`; yeni tablo = RLS + `tests/db/migrations.test.ts` testi.
 - Test ortamında onay metni "TEST — üretici onayı değildir" ile başlar ve değiştirilemez; QR etiketinde "TEST — basmayın".
@@ -37,9 +36,7 @@
 
 ---
 
-### Task 1: Çekirdek fonksiyonlar `kilavuz_aktar`, `kilavuz_yayinla` (ayrı PR, A onayı)
-
-**Branch:** `b/kilavuz-fonksiyonlari` (main'den).
+### Task 1: Çekirdek fonksiyonlar `kilavuz_aktar`, `kilavuz_yayinla`
 
 **Files:**
 - Create: `supabase/migrations/20261210090000_core_kilavuz_fonksiyonlari.sql`
@@ -65,7 +62,7 @@
   - `onaylayan` boş → hata; taslak yok → hata (`/Taslak kılavuz bulunamadı/`).
   - `anon` ve `authenticated` iki fonksiyonu da çalıştıramaz; `service_role` çalıştırır.
 - [ ] **Step 2:** `npx vitest run tests/db` → FAIL (fonksiyon yok).
-- [ ] **Step 3:** Migration'ı yaz: `plpgsql`, `security invoker`, `set search_path = public`; davranışı `aktarimSql`/`yayinSql` ile aynı (o fonksiyonları satır satır izle: firma/ürün `on conflict do nothing`, kılavuz upsert, parçaları ve hata kodlarını sil-yeniden yaz, yayınlanmışsa `raise exception` metinleri aynı). Zorunlu alan eksikse `raise exception 'Paket eksik: <alan>'`. `revoke ... from public, anon, authenticated` (`pg_roles` korumalı DO bloğu, `ext_aylik_rapor` kalıbı) + `grant ... to service_role`. Dosya başında Türkçe açıklama: sahip A, yazan B, sözleşme bölüm 4.
+- [ ] **Step 3:** Migration'ı yaz: `plpgsql`, `security invoker`, `set search_path = public`; davranışı `aktarimSql`/`yayinSql` ile aynı (o fonksiyonları satır satır izle: firma/ürün `on conflict do nothing`, kılavuz upsert, parçaları ve hata kodlarını sil-yeniden yaz, yayınlanmışsa `raise exception` metinleri aynı). Zorunlu alan eksikse `raise exception 'Paket eksik: <alan>'`. `revoke ... from public, anon, authenticated` (`pg_roles` korumalı DO bloğu, `ext_aylik_rapor` kalıbı) + `grant ... to service_role`. Dosya başında Türkçe açıklama: panel ve CLI aynı kuralı kullanır, sözleşme bölüm 4.
 - [ ] **Step 4:** `npm run check` → PASS.
 - [ ] **Step 5:** `docs/sozlesmeler.md` bölüm 4'e iki fonksiyonun imzası ve "panel (B) çağırır, kuralların sahibi A; `paket.ts` değişirse fonksiyon da değişir" notu; `docs/veri-modeli.md`'ye migration satırı.
 - [ ] **Step 6: Commit** `core: kilavuz_aktar ve kilavuz_yayinla fonksiyonları (sözleşme)`.
@@ -74,7 +71,6 @@
 
 ### Task 2: Kurulum taslağı tablosu, Storage kovaları ve taslak modülü
 
-**Branch:** `b/firma-sihirbazi` (`b/firma-urunleri` üzerine).
 
 **Files:**
 - Create: `supabase/migrations/20261210091000_ext_kurulum.sql`, `src/modules/kurulum/taslak.ts`, `src/modules/kurulum/taslak.test.ts`, `src/modules/kurulum/adres.ts`, `src/modules/kurulum/adres.test.ts`
@@ -182,7 +178,7 @@
   ```
 - [ ] **Step 1: Failing tests:**
   - `paketUyumu`: paket `firma.slug` farklı → `"Firma adresi farklı: pakette X, sihirbazda Y"`; dil, revizyon, ürün slug'ı için ayrı satırlar; hepsi aynıysa `[]`.
-  - `kilavuzAktar` sahte `rpc` ile: `rpc("kilavuz_aktar", { paket, ek })` çağrılır, `ek.pdf_url` sihirbazdaki PDF adresi; PostgREST `PGRST202` → `"Kılavuz fonksiyonları veritabanında yok: çekirdek migration'ı (A) uygulanmamış."`; `raise exception` mesajı (`/yayınlanmış/`) Türkçe olduğu gibi döner; anahtar yok → "Sunucu anahtarı yok".
+  - `kilavuzAktar` sahte `rpc` ile: `rpc("kilavuz_aktar", { paket, ek })` çağrılır, `ek.pdf_url` sihirbazdaki PDF adresi; PostgREST `PGRST202` → `"Kılavuz fonksiyonları veritabanında yok: kilavuz_fonksiyonlari migration'ı uygulanmamış."`; `raise exception` mesajı (`/yayınlanmış/`) Türkçe olduğu gibi döner; anahtar yok → "Sunucu anahtarı yok".
   - `kilavuzYayinla` sahte `rpc` ile aynı kalıp.
   - Eylem (saf yardımcıya çıkarılmış): aktarım başarılı olunca taslakta `firmaKilitli=true`, ilgili ürün `kilitli=true`, `adim=5`.
 - [ ] **Step 2:** FAIL. **Step 3:** Uygula. Adım 4 ekranı: yönerge kutusu ("Claude Code'da `/kilavuz-isle` çalıştırın; çıkan `paket.<dil>.json` dosyasını buraya bırakın"), dosya seç (Task 3 `paket` sınırı), `denetle()` sonucunda hatalar (ilerleme yok) ve uyarılar listesi, `paketUyumu` satırları; "Taslak olarak aktar" düğmesinden önce kalıcı adres uyarısı ("Bu adımdan sonra /c/… ve /p/… değiştirilemez."). Adım 5: `taslakIcerik` ile risk işaretli parçalar, paket uyarıları ("üreticiye sor"), hata kodları; her maddede "Gözden geçirildi" onay kutusu (`kontrol` alanına yazılır); hepsi işaretlenmeden "Devam" pasif.
@@ -216,12 +212,12 @@
 
 **Files:** Modify `docs/durum.md`, `docs/kararlar.md`, `BASLA.md` (yalnızca "Masaüstü uygulaması" bölümüne bir satır)
 
-- [ ] **Step 1:** `docs/durum.md` B tablosuna satır 10 "Firma kur sihirbazı (aşama 4)" (durum, PR'lar, 4–8 için çekirdek PR'ın birleşmesi gerektiği). İstekler'e B → A: (1) `b/kilavuz-fonksiyonlari` PR'ını incele/onayla; (2) canlı öncesi yayında ürünü olmayan firmada `/c/<firma>` 404.
-- [ ] **Step 2:** `docs/kararlar.md` en üste: "Panel kılavuzu veritabanı fonksiyonlarıyla yazar (`kilavuz_aktar`, `kilavuz_yayinla`); B yazar, A onaylar — tek işlem, kural veride".
+- [ ] **Step 1:** `docs/durum.md` B tablosuna satır 10 "Firma kur sihirbazı (aşama 4)" (durum, PR, kullanım). `/c/<firma>`: yayında ürünü olmayan firmada `notFound()` (`src/app/c/[firma]/page.tsx` + e2e/birim testi; tasarımdaki A isteği artık burada yapılır).
+- [ ] **Step 2:** `docs/kararlar.md` en üste: "Panel kılavuzu veritabanı fonksiyonlarıyla yazar (`kilavuz_aktar`, `kilavuz_yayinla`) — tek işlem, kural veride".
 - [ ] **Step 3:** `BASLA.md` Masaüstü bölümüne: "Yeni firma: Firmalar → Yeni firma; kılavuz işleme adımında Claude Code'da `/kilavuz-isle` çalıştırılır."
 - [ ] **Step 4:** `npm run check`. **Step 5: Commit** `durum: firma kur sihirbazı`.
 
 ---
 
 ## Sonra (bu planın dışında, kullanıcı onayıyla)
-- PR'lar: `b/kilavuz-fonksiyonlari` → main (A onayı); `b/firma-sihirbazi` → main. Birleşince test DB'ye migration'lar (`apply_migration`), yeni sürüm, kurulu uygulamada Prusa'yla uçtan uca deneme.
+- PR: `b/firma-sihirbazi` → main. Birleşince test DB'ye migration'lar (`apply_migration`), yeni sürüm, kurulu uygulamada Prusa'yla uçtan uca deneme.
