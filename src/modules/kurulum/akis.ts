@@ -2,7 +2,7 @@
 // aktarım sonrası taslak, 5. adım kontrol maddeleri. eylemler.ts çağırır; burada veritabanı yok.
 import type { Bolum } from "@/modules/gelisim/veri";
 import type { AktarimEki, KilavuzDurumu, TaslakIcerik } from "./cekirdek";
-import type { KurulumTaslagi, UrunTaslagi } from "./taslak";
+import type { KurulumTaslagi, KurulumVeri, UrunTaslagi } from "./taslak";
 
 export const CAKISMA = "Bu kurulum başka bilgisayarda değişti; sayfayı yenileyin.";
 
@@ -21,6 +21,50 @@ export function formDamgasi(
 /** Çekirdekte bu adresle ürün varsa aynı firmanın olmalı (sahip: ürünün firma adresi, yoksa null). */
 export function urunSahipligi(sahip: string | null, firmaSlug: string): string | null {
   return sahip !== null && sahip !== firmaSlug ? "Bu ürün adresi başka bir firmaya ait." : null;
+}
+
+/**
+ * Firma adresi kilitli mi: taslakta kilitli ya da (yeni firma kipinde) önceki aktarım çekirdeğe yazıp taslağı
+ * kaydedememiş: firma çekirdekte VE taslağın bir ürünü çekirdekte bu firmanın (oncekiAktarim). Ürünü olmayan
+ * çekirdek firması başka bir kayıttır (CLI vb.); kilit sayılmaz (bkz. yeniFirmaAktarimi).
+ */
+export function firmaKilitliMi(v: KurulumVeri, cekirdekte: boolean, oncekiAktarim: boolean): boolean {
+  return v.firmaKilitli || (!v.urunEkleme && cekirdekte && oncekiAktarim);
+}
+
+/** Ürün adresi kilitli mi: taslakta kilitli ya da çekirdekte bu firmanın ürünü (önceki aktarım başarılı). */
+export function urunKilitliMi(u: UrunTaslagi, cekirdekSahibi: string | null, firmaSlug: string): boolean {
+  return u.kilitli || cekirdekSahibi === firmaSlug;
+}
+
+/** Kilitli kalıcı adres değiştirilemez; sorun yoksa null. */
+export function adresDegisimi(eski: string, yeni: string, kilitli: boolean): string | null {
+  return kilitli && eski !== yeni ? "Bu adres ilk aktarımla kilitlendi; artık değişmez. Sayfayı yenileyin." : null;
+}
+
+type FirmaBilgisi = KurulumVeri["firma"];
+export type FirmaGuncellemesi = { logo_url?: string; service_whatsapp?: string | null; service_email?: string | null };
+
+/**
+ * Kilitli (çekirdekte var olan) firmada 1. adımda değişen logo/servis kanalları çekirdeğe de yazılır (taslak ve
+ * çekirdek ayrışmasın). Yalnızca değişen alanlar; boşaltılan kanal null. Kilitsizse ya da değişiklik yoksa null.
+ */
+export function firmaCekirdekGuncellemesi(eski: FirmaBilgisi, yeni: FirmaBilgisi, kilitli: boolean): FirmaGuncellemesi | null {
+  if (!kilitli) return null;
+  const g: FirmaGuncellemesi = {};
+  if (yeni.logo && yeni.logo !== eski.logo) g.logo_url = yeni.logo;
+  if ((yeni.whatsapp ?? null) !== (eski.whatsapp ?? null)) g.service_whatsapp = yeni.whatsapp ?? null;
+  if ((yeni.eposta ?? null) !== (eski.eposta ?? null)) g.service_email = yeni.eposta ?? null;
+  return Object.keys(g).length > 0 ? g : null;
+}
+
+/**
+ * Yeni firma kipinde aktarımdan önce: firma adresi çekirdekte varsa başka bir kayıttır (red). Ama taslağın bir
+ * ürünü çekirdekte zaten bu firmanınsa bu taslağın önceki aktarımı başarılı olmuştur (izin). Sorun yoksa null.
+ */
+export function yeniFirmaAktarimi(v: KurulumVeri, cekirdekte: boolean, oncekiAktarim: boolean): string | null {
+  if (v.firmaKilitli || v.urunEkleme || !cekirdekte || oncekiAktarim) return null;
+  return "Bu firma adresi başka bir kayıtta kullanılıyor; sayfayı yenileyin.";
 }
 
 /** Aktarılmış (kilitli) ürünün kılavuz bilgisi değişmez; değişebilirse null. */
@@ -71,7 +115,8 @@ export interface KontrolMaddesi {
 
 /** 5. adım maddeleri: risk işaretli parçalar, paket uyarıları ("üreticiye sor"), hata kodları. */
 export function kontrolMaddeleri(icerik: TaslakIcerik, uyarilar: string[]): KontrolMaddesi[] {
-  // Aynı başlık+sayfa iki kez geçebilir (denetle yalnızca uyarır): anahtar tekil kalsın diye sıra eki.
+  // Aynı başlık+sayfa (ya da hata kodu) iki kez geçebilir (denetle yalnızca uyarır): anahtar tekil kalsın diye
+  // sıra eki.
   const gorulen = new Map<string, number>();
   const tekil = (a: string) => {
     const n = gorulen.get(a) ?? 0;
@@ -92,7 +137,7 @@ export function kontrolMaddeleri(icerik: TaslakIcerik, uyarilar: string[]): Kont
       ),
     ...uyarilar.map((u, i): KontrolMaddesi => ({ anahtar: `uyari:${i}`, tur: "uyari", baslik: "Üreticiye sor", ayrinti: u })),
     ...icerik.hataKodlari.map(
-      (k): KontrolMaddesi => ({ anahtar: `kod:${k.kod}`, tur: "kod", baslik: k.kod, ayrinti: k.anlam, sayfa: String(k.sayfa) }),
+      (k): KontrolMaddesi => ({ anahtar: tekil(`kod:${k.kod}`), tur: "kod", baslik: k.kod, ayrinti: k.anlam, sayfa: String(k.sayfa) }),
     ),
   ];
 }

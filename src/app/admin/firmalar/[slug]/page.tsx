@@ -73,6 +73,13 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
         <p className={`mt-2 text-[15px] ${SOLUK}`}>
           {f.urunler.length} ürün, {yayinda} yayında
         </p>
+        {/* Firma kur sihirbazının ürün ekleme kipi: taslak yoksa "Ürün eklemeye başla", varsa kaldığı yer. */}
+        <Link
+          href={`/admin/kurulum/${encodeURIComponent(slug)}`}
+          className={`mt-3 inline-block rounded-[2px] text-sm underline-offset-4 hover:underline ${VURGU} ${ODAK}`}
+        >
+          Ürün ekle
+        </Link>
       </header>
       {f.urunler.length === 0 ? (
         <Bos>Bu firmaya henüz ürün eklenmemiş.</Bos>

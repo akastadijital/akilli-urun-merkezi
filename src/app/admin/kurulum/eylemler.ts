@@ -2,26 +2,34 @@
 // Sahip: B. Firma kur sihirbazı adım 1–7 sunucu eylemleri: doğrula → dosya yükle / paketi aktar → taslağı kaydet
 // → sonraki adım.
 // Servis anahtarı yalnızca burada (sunucu) kullanılır. /admin/kurulum/... sayfasına POST edilir; src/proxy.ts
-// matcher'ı (/admin/:path*) bu istekleri de Basic Auth'tan geçirir.
+// matcher'ı (/admin/:path*) bu istekleri de Basic Auth'tan geçirir. Derinlemesine savunma: her eylem yetkiyi
+// ayrıca kendisi de denetler (proxy atlanırsa ya da eylem başka yoldan çağrılırsa).
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { denetle } from "@/lib/manual/paket";
 import {
+  adresDegisimi,
   aktarimEki,
   aktarimSonrasi,
+  firmaCekirdekGuncellemesi,
+  firmaKilitliMi,
   formDamgasi,
   kilavuzDegisir,
   kontrolMaddeleri,
   kontrolSonrasi,
   onizlemeSonrasi,
+  urunKilitliMi,
   urunSahipligi,
   yayinKarari,
   yayinKaydet,
   yayinOncesi,
+  yeniFirmaAktarimi,
 } from "@/modules/kurulum/akis";
 import {
   cekirdekFirma,
   cekirdekUrunFirmasi,
+  firmaGuncelle,
   kilavuzAktar,
   kilavuzDurumu,
   kilavuzYayinla,
@@ -39,6 +47,7 @@ import {
   type KurulumTaslagi,
   type UrunTaslagi,
 } from "@/modules/kurulum/taslak";
+import { adminYetkisi } from "../yetki";
 import type { FormDurumu } from "./_bilesen/durum";
 
 const ANAHTAR_YOK = "Sunucu anahtarı yok; kayıt yapılamaz.";
@@ -54,6 +63,13 @@ const dosya = (fd: FormData, ad: string): File | null => {
   const v = fd.get(ad);
   return v instanceof File && v.size > 0 ? v : null;
 };
+/** Basic Auth (proxy ile aynı denetim ve ortam değişkenleri). Yalnızca "izin"de true. */
+async function yetkili(): Promise<boolean> {
+  const auth = (await headers()).get("authorization");
+  return adminYetkisi(auth, process.env.ADMIN_KULLANICI, process.env.ADMIN_PAROLA) === "izin";
+}
+const yetkisiz = (): FormDurumu => ({ hatalar: {}, genel: "Yetkisiz." });
+
 const hataVar = (h: AlanHatalari) => Object.keys(h).length > 0;
 const kurulumYolu = (firma: string, sorgu = "") => `/admin/kurulum/${firma}${sorgu}`;
 
@@ -66,8 +82,25 @@ async function taslakGetir(firma: string): Promise<{ t: KurulumTaslagi } | { hat
   return { t: r.veri };
 }
 
+/**
+ * Yeni firma kipindeki taslağın çekirdek durumu: firma adresi çekirdekte mi; taslağın bir ürünü çekirdekte bu
+ * firmanın mı (önceki aktarım çekirdeğe yazıp taslağı kaydedememiş). Okunamazsa null.
+ */
+async function cekirdekDurumu(t: KurulumTaslagi): Promise<{ cekirdekte: boolean; oncekiAktarim: boolean } | null> {
+  const c = await cekirdekFirma(t.firmaSlug);
+  if (c.durum === "yok") return null;
+  if (!c.veri) return { cekirdekte: false, oncekiAktarim: false };
+  for (const u of t.veri.urunler) {
+    const s = await cekirdekUrunFirmasi(u.slug);
+    if (s.durum === "yok") return null;
+    if (s.veri === t.firmaSlug) return { cekirdekte: true, oncekiAktarim: true };
+  }
+  return { cekirdekte: true, oncekiAktarim: false };
+}
+
 /** Adım 1: firma. Yeni taslak açar ya da var olanı (adres kilitli değilse adresiyle birlikte) günceller. */
 export async function firmaKaydet(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const oncekiSlug = metin(fd, "onceki");
   let mevcut: KurulumTaslagi | null = null;
@@ -77,13 +110,35 @@ export async function firmaKaydet(_onceki: FormDurumu, fd: FormData): Promise<Fo
     mevcut = g.t;
     if (mevcut.veri.urunEkleme) return { hatalar: {}, genel: "Ürün ekleme kipinde firma bilgileri değiştirilemez." };
   }
-  const damga = mevcut ? formDamgasi(metin(fd, "guncelleme")) : null;
+  // Kilitli firmada çekirdek de güncellenebilir: eski sayfadan gelen istek yazmadan önce reddedilir.
+  const damga = mevcut ? formDamgasi(metin(fd, "guncelleme"), mevcut.guncelleme) : null;
   if (damga && !damga.tamam) return { hatalar: {}, genel: damga.neden };
-  const slug = mevcut?.veri.firmaKilitli ? mevcut.firmaSlug : metin(fd, "slug");
+
+  // Kilit: taslakta ya da önceki aktarım çekirdeğe yazıp taslağı kaydedememiş (o zaman taslak da kilitlenir).
+  // Çekirdekteki aynı adres başka bir kayıtsa (bu taslağın ürünü yok) adres değiştirilmeli.
+  let kilitli = !!mevcut?.veri.firmaKilitli;
+  let baskaKayit = false;
+  if (mevcut && !kilitli) {
+    const d = await cekirdekDurumu(mevcut);
+    if (!d) return { hatalar: {}, genel: VT_YOK };
+    kilitli = firmaKilitliMi(mevcut.veri, d.cekirdekte, d.oncekiAktarim);
+    baskaKayit = yeniFirmaAktarimi(mevcut.veri, d.cekirdekte, d.oncekiAktarim) !== null;
+  }
+  const slug = metin(fd, "slug");
   const ad = metin(fd, "ad");
   const whatsapp = metin(fd, "whatsapp");
   const eposta = metin(fd, "eposta");
   const logo = dosya(fd, "logo");
+  if (mevcut && kilitli) {
+    // Adres ve unvan çekirdekte kalıcı: değişiklik reddedilir (arayüzde salt okunur).
+    const h: AlanHatalari = {};
+    const adresHata = adresDegisimi(mevcut.firmaSlug, slug, true);
+    if (adresHata) h.slug = adresHata;
+    if (ad !== mevcut.veri.firma.ad) h.ad = "Firma unvanı ilk aktarımdan sonra değişmez.";
+    if (hataVar(h)) return { hatalar: h };
+  }
+  if (mevcut && baskaKayit && slug === mevcut.firmaSlug)
+    return { hatalar: { slug: "Bu firma adresi başka bir kayıtta kullanılıyor; başka bir adres seçin." } };
 
   // Çekirdekte var olan firma: ürün ekleme kipine yönlendir (kendi adresi değilse).
   if (slug && slug !== mevcut?.firmaSlug) {
@@ -113,8 +168,20 @@ export async function firmaKaydet(_onceki: FormDurumu, fd: FormData): Promise<Fo
   }
 
   const firma = { slug, ad, logo: logoAdres, whatsapp: whatsapp || undefined, eposta: eposta || undefined };
+  // Kilitli firmada değişen logo/servis kanalları çekirdeğe de yazılır (taslak ve çekirdek ayrışmasın). Önce
+  // çekirdek: taslak kaydı düşerse yeniden kaydetmek farkı yine bulur.
+  const cekirdegeYaz = mevcut ? firmaCekirdekGuncellemesi(mevcut.veri.firma, firma, kilitli) : null;
+  if (cekirdegeYaz) {
+    const g = await firmaGuncelle(slug, cekirdegeYaz);
+    if (!g.tamam) return { hatalar: {}, genel: g.neden };
+  }
   const t: KurulumTaslagi = mevcut
-    ? { ...mevcut, firmaSlug: slug, adim: Math.max(mevcut.adim, 2), veri: { ...mevcut.veri, firma } }
+    ? {
+        ...mevcut,
+        firmaSlug: slug,
+        adim: Math.max(mevcut.adim, 2),
+        veri: { ...mevcut.veri, firma, firmaKilitli: kilitli },
+      }
     : { firmaSlug: slug, adim: 2, guncelleme: "", veri: { firma, firmaKilitli: false, urunEkleme: false, urunler: [] } };
   const k = await taslakKaydet(
     t,
@@ -127,6 +194,7 @@ export async function firmaKaydet(_onceki: FormDurumu, fd: FormData): Promise<Fo
 
 /** Çekirdekteki firmaya ürün eklemek için taslak açar (1. adım salt okunur, 2. adımdan devam). */
 export async function urunEklemeBaslat(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const slug = metin(fd, "firma");
   const var_ = await taslakOku(slug);
@@ -158,6 +226,7 @@ export async function urunEklemeBaslat(_onceki: FormDurumu, fd: FormData): Promi
 
 /** Adım 2: ürün listesi. Satırlar "urunler.<i>.<alan>"; "onceki" satırın taslaktaki eski adresi. */
 export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const g = await taslakGetir(metin(fd, "firma"));
   if ("hata" in g) return g.hata;
@@ -170,6 +239,18 @@ export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise
     .filter((x): x is string => x !== undefined)
     .map(Number)
     .sort((a, b) => a - b);
+  // Kilitli ürün: taslakta kilitli ya da önceki aktarımı çekirdeğe yazılmış ama taslağa kaydedilememiş.
+  const kilitliler = new Set<string>();
+  for (const u of t.veri.urunler) {
+    if (u.kilitli) {
+      kilitliler.add(u.slug);
+      continue;
+    }
+    const sahip = await cekirdekUrunFirmasi(u.slug);
+    if (sahip.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+    if (urunKilitliMi(u, sahip.veri, t.firmaSlug)) kilitliler.add(u.slug);
+  }
+
   const satirlar = siralar.map((n) => {
     const al = (alan: string) => metin(fd, `urunler.${n}.${alan}`);
     const eski = t.veri.urunler.find((u) => u.slug === al("onceki"));
@@ -178,14 +259,20 @@ export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise
       ad: al("ad"),
       model: al("model"),
       seri: al("seri"),
-      slug: eski?.kilitli ? eski.slug : al("slug"),
+      slug: al("slug"),
       foto: dosya(fd, `urunler.${n}.foto`),
     };
   });
 
   const kalan = new Set(satirlar.map((s) => s.eski?.slug));
-  if (t.veri.urunler.some((u) => u.kilitli && !kalan.has(u.slug)))
+  if (t.veri.urunler.some((u) => kilitliler.has(u.slug) && !kalan.has(u.slug)))
     return { hatalar: {}, genel: "Adresi kilitli ürün listeden çıkarılamaz." };
+  const adresHatalari: AlanHatalari = {};
+  satirlar.forEach((s, i) => {
+    const h = s.eski && adresDegisimi(s.eski.slug, s.slug, kilitliler.has(s.eski.slug));
+    if (h) adresHatalari[`urunler.${i}.slug`] = h;
+  });
+  if (hataVar(adresHatalari)) return { hatalar: adresHatalari };
 
   const adresler = await doluAdresler();
   if (adresler.durum === "yok") return { hatalar: {}, genel: VT_YOK };
@@ -227,6 +314,7 @@ export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise
 
 /** Adım 3 (ürün başına): kılavuz dili, revizyonu, yayın tarihi ve PDF'i. */
 export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const g = await taslakGetir(metin(fd, "firma"));
   if ("hata" in g) return g.hata;
@@ -277,6 +365,7 @@ export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<
  * adıma geçer. Aynı revizyon taslaksa yeniden aktarılabilir (içerik yenilenir); yayınlanmışsa fonksiyonun hatası.
  */
 export async function paketAktar(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const g = await taslakGetir(metin(fd, "firma"));
   if ("hata" in g) return g.hata;
@@ -310,6 +399,13 @@ export async function paketAktar(_onceki: FormDurumu, fd: FormData): Promise<For
   if (sahip.durum === "yok") return { hatalar: {}, genel: VT_YOK };
   const sahiplik = urunSahipligi(sahip.veri, t.firmaSlug);
   if (sahiplik) return { hatalar: {}, genel: sahiplik };
+  // Yeni firma kipinde firma adresi çekirdekte başka bir kayıtsa aktarılmaz (bu taslağın önceki aktarımı hariç).
+  if (!t.veri.firmaKilitli && !t.veri.urunEkleme) {
+    const d = await cekirdekDurumu(t);
+    if (!d) return { hatalar: {}, genel: VT_YOK };
+    const red = yeniFirmaAktarimi(t.veri, d.cekirdekte, d.oncekiAktarim);
+    if (red) return { hatalar: {}, genel: red };
+  }
 
   const a = await kilavuzAktar(den.paket, aktarimEki(t, u));
   if (!a.tamam) return { hatalar: {}, genel: a.neden, uyarilar: den.uyarilar };
@@ -323,6 +419,7 @@ export async function paketAktar(_onceki: FormDurumu, fd: FormData): Promise<For
  * Maddeler sunucuda, veritabanındaki taslak kılavuzdan yeniden hesaplanır (istemciye güvenilmez).
  */
 export async function kontrolKaydet(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const g = await taslakGetir(metin(fd, "firma"));
   if ("hata" in g) return g.hata;
@@ -346,6 +443,7 @@ export async function kontrolKaydet(_onceki: FormDurumu, fd: FormData): Promise<
 
 /** Adım 6 (ürün başına): önizleme okundu → onay adımına geç (kontrolü bitmiş ürün). */
 export async function onizlemeGec(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const g = await taslakGetir(metin(fd, "firma"));
   if ("hata" in g) return g.hata;
@@ -370,6 +468,7 @@ export async function onizlemeGec(_onceki: FormDurumu, fd: FormData): Promise<Fo
  * yeniden okunup denenir.
  */
 export async function yayinla(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const g = await taslakGetir(metin(fd, "firma"));
   if ("hata" in g) return g.hata;

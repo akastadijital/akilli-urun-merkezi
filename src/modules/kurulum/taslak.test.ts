@@ -15,6 +15,7 @@ function sahte(tablolar: Record<string, Record<string, unknown>[]>, hata: string
     const filtre: [string, unknown][] = [];
     let islem: "select" | "insert" | "update" = "select";
     let yeni: Record<string, unknown> = {};
+    let aralik: [number, number] | null = null;
     const eslesen = () => satirlar.filter((s) => filtre.every(([k, v]) => s[k] === v));
     const calistir = (tek: "yok" | "maybe" | "single") => {
       if (hata) return { data: null, error: { message: hata } };
@@ -29,7 +30,11 @@ function sahte(tablolar: Record<string, Record<string, unknown>[]>, hata: string
         for (const s of data) Object.assign(s, yeni);
       } else data = eslesen();
       cagrilar.push(`${islem}:${tablo}`);
-      if (tek === "yok") return { data, error: null };
+      // PostgREST gibi: bir yanıtta en çok 1000 satır.
+      if (tek === "yok") {
+        const [bas, son] = aralik ?? [0, data.length - 1];
+        return { data: data.slice(bas, Math.min(son + 1, bas + 1000)), error: null };
+      }
       return { data: data[0] ?? null, error: null };
     };
     const q = {
@@ -37,6 +42,8 @@ function sahte(tablolar: Record<string, Record<string, unknown>[]>, hata: string
       insert: (v: Record<string, unknown>) => ((islem = "insert"), (yeni = v), q),
       update: (v: Record<string, unknown>) => ((islem = "update"), (yeni = v), q),
       eq: (k: string, v: unknown) => (filtre.push([k, v]), q),
+      order: () => q,
+      range: (a: number, b: number) => ((aralik = [a, b]), q),
       maybeSingle: () => Promise.resolve(calistir("maybe")),
       single: () => Promise.resolve(calistir("single")),
       then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
@@ -158,6 +165,19 @@ describe("doluAdresler", () => {
     if (r.durum !== "tamam") return;
     expect([...r.veri.firmalar].sort()).toEqual(["firma-a", "firma-b"]);
     expect([...r.veri.urunler].sort()).toEqual(["urun-a", "urun-b1", "urun-b2"]);
+  });
+  it("1000'den fazla satırı sayfa sayfa okur", async () => {
+    servis.istemci = sahte({
+      companies: Array.from({ length: 1500 }, (_, i) => ({ slug: `f${i}` })),
+      products: Array.from({ length: 2001 }, (_, i) => ({ slug: `u${i}` })),
+      kurulum_taslagi: Array.from({ length: 1100 }, (_, i) => satir(`t${i}`, [`tu${i}`])),
+    });
+    const r = await doluAdresler();
+    expect(r.durum).toBe("tamam");
+    if (r.durum !== "tamam") return;
+    expect(r.veri.firmalar.size).toBe(1500 + 1100);
+    expect(r.veri.urunler.size).toBe(2001 + 1100);
+    expect(r.veri.urunler.has("u2000")).toBe(true);
   });
   it("okunamazsa boş küme yerine 'yok' (adres boş sanılmasın)", async () => {
     expect(await doluAdresler()).toEqual({ durum: "yok", neden: "Sunucu anahtarı yok" });

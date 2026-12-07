@@ -1,6 +1,7 @@
 // Sahip: B. Firma kur sihirbazı taslağı (kurulum_taslagi): oku, iyimser kilitle kaydet, adres doluluğu.
 import { getServiceSupabase } from "@/lib/supabase";
 import type { Bolum } from "@/modules/gelisim/veri";
+import { tumunuOku } from "./oku";
 
 export interface UrunTaslagi {
   slug: string;
@@ -123,17 +124,21 @@ export async function doluAdresler(): Promise<Bolum<{ firmalar: Set<string>; uru
   const sb = getServiceSupabase();
   if (!sb) return { durum: "yok", neden: "Sunucu anahtarı yok" };
   try {
+    // 1000 satır sınırı: sayfa sayfa, benzersiz sütuna göre kararlı sıralı.
     const [f, u, t] = await Promise.all([
-      sb.from("companies").select("slug"),
-      sb.from("products").select("slug"),
-      sb.from("kurulum_taslagi").select(SUTUNLAR),
+      tumunuOku<{ slug: string }>((bas, son) => sb.from("companies").select("slug").order("slug").range(bas, son)),
+      tumunuOku<{ slug: string }>((bas, son) => sb.from("products").select("slug").order("slug").range(bas, son)),
+      tumunuOku<Satir>(
+        (bas, son) =>
+          sb.from("kurulum_taslagi").select(SUTUNLAR).order("firma_slug").range(bas, son) as unknown as PromiseLike<{
+            data: Satir[] | null;
+            error: unknown;
+          }>,
+      ),
     ]);
-    if (f.error) throw f.error;
-    if (u.error) throw u.error;
-    if (t.error) throw t.error;
-    for (const x of (f.data ?? []) as unknown as { slug: string }[]) firmalar.add(x.slug);
-    for (const x of (u.data ?? []) as unknown as { slug: string }[]) urunler.add(x.slug);
-    for (const s of (t.data ?? []) as unknown as Satir[]) {
+    for (const x of f) firmalar.add(x.slug);
+    for (const x of u) urunler.add(x.slug);
+    for (const s of t) {
       firmalar.add(s.firma_slug);
       for (const p of s.veri?.urunler ?? []) urunler.add(p.slug);
     }

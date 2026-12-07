@@ -4,11 +4,14 @@ const servis = vi.hoisted(() => ({ istemci: null as unknown }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
 
 import type { Paket } from "@/lib/manual/paket";
-import { cekirdekFirma, cekirdekUrunFirmasi, kilavuzAktar, kilavuzDurumu, kilavuzYayinla, taslakIcerik } from "./cekirdek";
+import { cekirdekFirma, cekirdekUrunFirmasi, firmaGuncelle, kilavuzAktar, kilavuzDurumu, kilavuzYayinla, taslakIcerik } from "./cekirdek";
 
 type Yanit = { data: unknown; error: { code?: string; message: string } | null };
 
-/** Sahte istemci: rpc çağrılarını kaydeder; tablolar eq filtresi + order ile okunur. */
+/**
+ * Sahte istemci: rpc çağrılarını kaydeder; tablolar eq filtresi + order (çok anahtarlı) + range ile okunur.
+ * PostgREST gibi bir yanıtta en çok 1000 satır döner. update eşleşen satırlara yazar.
+ */
 function sahte(o: { rpc?: (ad: string, arg: unknown) => Yanit | Promise<Yanit>; tablolar?: Record<string, Record<string, unknown>[]>; hata?: boolean }) {
   const cagrilar: { ad: string; arg: unknown }[] = [];
   return {
@@ -19,17 +22,35 @@ function sahte(o: { rpc?: (ad: string, arg: unknown) => Yanit | Promise<Yanit>; 
     },
     from: (tablo: string) => {
       const filtre: [string, unknown][] = [];
-      let sira: string | null = null;
+      const sira: string[] = [];
+      let aralik: [number, number] | null = null;
+      let yeni: Record<string, unknown> | null = null;
       const calistir = (): Yanit => {
         if (o.hata) return { data: null, error: { message: "boom" } };
-        const satirlar = (o.tablolar?.[tablo] ?? []).filter((s) => filtre.every(([k, v]) => s[k] === v));
-        if (sira) satirlar.sort((a, b) => Number(a[sira!]) - Number(b[sira!]));
-        return { data: satirlar, error: null };
+        const kaynak = (o.tablolar?.[tablo] ?? []).filter((s) => filtre.every(([k, v]) => s[k] === v));
+        if (yeni) {
+          for (const s of kaynak) Object.assign(s, yeni);
+          return { data: kaynak, error: null };
+        }
+        const satirlar = [...kaynak];
+        if (sira.length)
+          satirlar.sort((a, b) => {
+            for (const k of sira) {
+              const x = a[k] as number | string;
+              const y = b[k] as number | string;
+              if (x !== y) return x < y ? -1 : 1;
+            }
+            return 0;
+          });
+        const [bas, son] = aralik ?? [0, satirlar.length - 1];
+        return { data: satirlar.slice(bas, Math.min(son + 1, bas + 1000)), error: null };
       };
       const q = {
         select: () => q,
+        update: (v: Record<string, unknown>) => ((yeni = v), q),
         eq: (k: string, v: unknown) => (filtre.push([k, v]), q),
-        order: (k: string) => ((sira = k), q),
+        order: (k: string) => (sira.push(k), q),
+        range: (a: number, b: number) => ((aralik = [a, b]), q),
         maybeSingle: async () => {
           const r = calistir();
           return r.error ? r : { data: (r.data as unknown[])[0] ?? null, error: null };
@@ -195,5 +216,51 @@ describe("kilavuzDurumu", () => {
       durum: "yok",
       neden: "Veritabanına ulaşılamadı",
     });
+  });
+});
+
+describe("taslakIcerik: sayfalama", () => {
+  it("1000'den fazla parça ve hata kodunu eksiksiz okur", async () => {
+    const parca = Array.from({ length: 2300 }, (_, i) => ({
+      id: `p${String(i).padStart(5, "0")}`,
+      manual_id: "m1",
+      section_title: `B${i}`,
+      page_start: i + 1,
+      page_end: i + 1,
+      is_risk: false,
+      content: "x",
+    }));
+    const kod = Array.from({ length: 1200 }, (_, i) => ({ id: `k${String(i).padStart(5, "0")}`, manual_id: "m1", code: `E-${i}`, meaning: "m", page: i }));
+    servis.istemci = sahte({
+      tablolar: {
+        companies: [{ id: "c1", slug: "f" }],
+        products: [{ id: "u1", slug: "u", company_id: "c1" }],
+        manuals: [{ id: "m1", product_id: "u1", locale: "tr", revision: "1" }],
+        manual_chunks: parca,
+        error_codes: kod,
+      },
+    });
+    const r = await taslakIcerik("f", "u", "tr", "1");
+    expect(r.durum).toBe("tamam");
+    if (r.durum !== "tamam") return;
+    expect(r.veri.parcalar).toHaveLength(2300);
+    expect(r.veri.parcalar[2299].baslik).toBe("B2299");
+    expect(r.veri.hataKodlari).toHaveLength(1200);
+  });
+});
+
+describe("firmaGuncelle", () => {
+  it("firmanın logo/servis kanallarını günceller", async () => {
+    const companies = [{ slug: "f", logo_url: "a", service_whatsapp: "90", service_email: "e@f.com" }];
+    servis.istemci = sahte({ tablolar: { companies } });
+    expect(await firmaGuncelle("f", { logo_url: "b", service_whatsapp: null })).toEqual({ tamam: true });
+    expect(companies[0]).toEqual({ slug: "f", logo_url: "b", service_whatsapp: null, service_email: "e@f.com" });
+  });
+  it("firma yoksa ya da okunamazsa hata", async () => {
+    expect(await firmaGuncelle("f", { logo_url: "b" })).toEqual({ tamam: false, neden: "Sunucu anahtarı yok" });
+    servis.istemci = sahte({ tablolar: { companies: [] } });
+    expect((await firmaGuncelle("f", { logo_url: "b" })).tamam).toBe(false);
+    servis.istemci = sahte({ hata: true });
+    expect(await firmaGuncelle("f", { logo_url: "b" })).toEqual({ tamam: false, neden: "Veritabanına ulaşılamadı" });
   });
 });

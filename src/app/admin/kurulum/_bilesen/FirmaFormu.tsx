@@ -37,11 +37,18 @@ export function FirmaFormu({ canli, kapali, mevcut }: { canli: boolean; kapali?:
       )}
       <GenelHata durum={durum} />
 
-      <Alan ad="ad" etiket="Firma unvanı" hata={h.ad}>
+      <Alan
+        ad="ad"
+        etiket="Firma unvanı"
+        ipucu={kilitli ? "İlk ürün aktarıldı; unvan artık değişmez." : undefined}
+        hata={h.ad}
+        ek={kilitli ? <Kilitli /> : undefined}
+      >
         <input
-          {...alanAria("ad", h.ad)}
+          {...alanAria("ad", h.ad, kilitli)}
           type="text"
           autoComplete="organization"
+          readOnly={kilitli}
           value={ad}
           onChange={(e) => {
             setAd(e.target.value);

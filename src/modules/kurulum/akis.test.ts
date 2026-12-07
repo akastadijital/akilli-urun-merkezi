@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  adresDegisimi,
   aktarimEki,
+  firmaCekirdekGuncellemesi,
+  firmaKilitliMi,
+  urunKilitliMi,
+  yeniFirmaAktarimi,
   aktarimSonrasi,
   formDamgasi,
   kilavuzDegisir,
@@ -122,6 +127,83 @@ describe("kontrolMaddeleri", () => {
       ["uyari:0", "uyari"],
       ["kod:E-14", "kod"],
     ]);
+  });
+});
+
+describe("kontrolMaddeleri: tekil anahtar", () => {
+  it("aynı hata kodu iki kez geçse de anahtarlar tekil", () => {
+    const ic = { parcalar: [], hataKodlari: [
+      { kod: "E-14", anlam: "a", sayfa: 2 },
+      { kod: "E-14", anlam: "b", sayfa: 5 },
+    ] };
+    const anahtarlar = kontrolMaddeleri(ic, []).map((m) => m.anahtar);
+    expect(anahtarlar).toEqual(["kod:E-14", "kod:E-14#2"]);
+  });
+});
+
+describe("firmaKilitliMi", () => {
+  const v = (o: Partial<KurulumTaslagi["veri"]> = {}) => ({ ...taslak().veri, ...o });
+  it("taslakta kilitliyse kilitli", () => {
+    expect(firmaKilitliMi(v({ firmaKilitli: true }), false, false)).toBe(true);
+  });
+  it("yeni firma kipinde çekirdekte var ve ürünü bu firmanın (önceki aktarım başarılı): kilitli", () => {
+    expect(firmaKilitliMi(v(), true, true)).toBe(true);
+  });
+  it("çekirdekte yok ya da çekirdekteki firma başka kayıt (ürünü yok): kilitli değil", () => {
+    expect(firmaKilitliMi(v(), false, false)).toBe(false);
+    expect(firmaKilitliMi(v(), true, false)).toBe(false);
+  });
+});
+
+describe("urunKilitliMi", () => {
+  it("taslakta kilitli ya da çekirdekte bu firmanın ürünü", () => {
+    expect(urunKilitliMi(urun({ kilitli: true }), null, "ornek-makine")).toBe(true);
+    expect(urunKilitliMi(urun(), "ornek-makine", "ornek-makine")).toBe(true);
+    expect(urunKilitliMi(urun(), "baska", "ornek-makine")).toBe(false);
+    expect(urunKilitliMi(urun(), null, "ornek-makine")).toBe(false);
+  });
+});
+
+describe("adresDegisimi", () => {
+  it("kilitli adres değişemez; aynı kalırsa ya da kilitsizse sorun yok", () => {
+    expect(adresDegisimi("a", "b", true)).toMatch(/değişmez/);
+    expect(adresDegisimi("a", "a", true)).toBeNull();
+    expect(adresDegisimi("a", "b", false)).toBeNull();
+  });
+});
+
+describe("firmaCekirdekGuncellemesi", () => {
+  const f = { slug: "ornek-makine", ad: "Örnek", logo: "https://y/l.png", whatsapp: "905321234567", eposta: "s@f.com" };
+  it("kilitsiz firmada çekirdek güncellenmez", () => {
+    expect(firmaCekirdekGuncellemesi(f, { ...f, eposta: "x@f.com" }, false)).toBeNull();
+  });
+  it("kilitli firmada yalnızca değişen alanlar; değişiklik yoksa null", () => {
+    expect(firmaCekirdekGuncellemesi(f, { ...f }, true)).toBeNull();
+    expect(firmaCekirdekGuncellemesi(f, { ...f, logo: "https://y/l2.png", eposta: "x@f.com" }, true)).toEqual({
+      logo_url: "https://y/l2.png",
+      service_email: "x@f.com",
+    });
+  });
+  it("boşaltılan servis kanalı çekirdekte de boşaltılır", () => {
+    expect(firmaCekirdekGuncellemesi(f, { ...f, whatsapp: undefined }, true)).toEqual({ service_whatsapp: null });
+  });
+});
+
+describe("yeniFirmaAktarimi", () => {
+  const v = (o: Partial<KurulumTaslagi["veri"]> = {}) => ({ ...taslak().veri, ...o });
+  const DOLU = "Bu firma adresi başka bir kayıtta kullanılıyor; sayfayı yenileyin.";
+  it("çekirdekte firma yoksa izin", () => {
+    expect(yeniFirmaAktarimi(v(), false, false)).toBeNull();
+  });
+  it("yeni firma kipinde çekirdekte başka kayıt varsa red", () => {
+    expect(yeniFirmaAktarimi(v(), true, false)).toBe(DOLU);
+  });
+  it("taslağın ürünü çekirdekte bu firmanınsa önceki aktarım başarılı: izin", () => {
+    expect(yeniFirmaAktarimi(v(), true, true)).toBeNull();
+  });
+  it("kilitli ya da ürün ekleme kipinde denetim yok", () => {
+    expect(yeniFirmaAktarimi(v({ firmaKilitli: true }), true, false)).toBeNull();
+    expect(yeniFirmaAktarimi(v({ urunEkleme: true, firmaKilitli: true }), true, false)).toBeNull();
   });
 });
 

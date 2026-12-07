@@ -3,6 +3,8 @@
 import type { Paket } from "@/lib/manual/paket";
 import { getServiceSupabase } from "@/lib/supabase";
 import type { Bolum } from "@/modules/gelisim/veri";
+import type { FirmaGuncellemesi } from "./akis";
+import { tumunuOku } from "./oku";
 
 const ANAHTAR_YOK = "Sunucu anahtarı yok";
 const ULASILAMADI = "Veritabanına ulaşılamadı";
@@ -46,6 +48,26 @@ export async function cekirdekUrunFirmasi(urunSlug: string): Promise<Bolum<strin
     return { durum: "tamam", veri: (c.data as { slug: string }).slug };
   } catch {
     return { durum: "yok", neden: ULASILAMADI };
+  }
+}
+
+/**
+ * Çekirdekteki (kilitli) firmanın logo/servis kanallarını günceller (1. adımda değişince taslakla ayrışmasın).
+ * Yalnızca verilen alanlar yazılır.
+ */
+export async function firmaGuncelle(
+  slug: string,
+  alanlar: FirmaGuncellemesi,
+): Promise<{ tamam: true } | { tamam: false; neden: string }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { tamam: false, neden: ANAHTAR_YOK };
+  try {
+    const r = await sb.from("companies").update(alanlar).eq("slug", slug).select("slug");
+    if (r.error) throw r.error;
+    if ((r.data ?? []).length === 0) return { tamam: false, neden: "Firma veritabanında bulunamadı; sayfayı yenileyin." };
+    return { tamam: true };
+  } catch {
+    return { tamam: false, neden: ULASILAMADI };
   }
 }
 
@@ -185,32 +207,37 @@ export async function taslakIcerik(
   const sb = getServiceSupabase();
   if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
   const BULUNAMADI = "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın.";
+  type P = { section_title: string; page_start: number; page_end: number; is_risk: boolean; content: string };
+  type K = { code: string; meaning: string; page: number };
   try {
     const kilavuz = await kilavuzBul(sb, firmaSlug, urunSlug, dil, revizyon);
     if (!kilavuz) return { durum: "yok", neden: BULUNAMADI };
     const id = kilavuz.id;
+    // 1000 satır sınırı: sayfa sayfa; aynı sayfadaki satırlar id ile kararlı sıralanır.
     const [parcalar, kodlar] = await Promise.all([
-      sb
-        .from("manual_chunks")
-        .select("section_title, page_start, page_end, is_risk, content")
-        .eq("manual_id", id)
-        .order("page_start"),
-      sb.from("error_codes").select("code, meaning, page").eq("manual_id", id).order("page"),
+      tumunuOku<P>((bas, son) =>
+        sb
+          .from("manual_chunks")
+          .select("section_title, page_start, page_end, is_risk, content")
+          .eq("manual_id", id)
+          .order("page_start")
+          .order("id")
+          .range(bas, son),
+      ),
+      tumunuOku<K>((bas, son) =>
+        sb.from("error_codes").select("code, meaning, page").eq("manual_id", id).order("page").order("id").range(bas, son),
+      ),
     ]);
-    if (parcalar.error) throw parcalar.error;
-    if (kodlar.error) throw kodlar.error;
-    type P = { section_title: string; page_start: number; page_end: number; is_risk: boolean; content: string };
-    type K = { code: string; meaning: string; page: number };
     return {
       durum: "tamam",
       veri: {
-        parcalar: ((parcalar.data ?? []) as P[]).map((p) => ({
+        parcalar: parcalar.map((p) => ({
           baslik: p.section_title,
           sayfa: p.page_end > p.page_start ? `${p.page_start}–${p.page_end}` : String(p.page_start),
           risk: p.is_risk,
           metin: p.content,
         })),
-        hataKodlari: ((kodlar.data ?? []) as K[]).map((k) => ({ kod: k.code, anlam: k.meaning, sayfa: k.page })),
+        hataKodlari: kodlar.map((k) => ({ kod: k.code, anlam: k.meaning, sayfa: k.page })),
       },
     };
   } catch {
