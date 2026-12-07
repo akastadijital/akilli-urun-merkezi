@@ -22,15 +22,26 @@ Bu klasörün içeriğini ortak GitHub deponuzun köküne kopyalayıp commit edi
 
 Her PR öncesi `npm run check`; arayüz değiştiyse `npm run test:e2e`. CI aynısını çalıştırır.
 
-## Supabase geliştirme projesi (gerçek veritabanı, bir ortak kurar, ikisi kullanır)
+## Supabase geliştirme projesi (gerçek veritabanı)
 
-Bunu yalnızca bir ortak yapar; hesap ve anahtarlar kişiye aittir, depoya girmez.
+**Durum (2026-12-07): kuruldu ve doğrulandı.** Organizasyon `akilli-ürün-merkezi`, proje `akilli-urun-merkezi-dev`, bölge `eu-west-1` (İrlanda, AB içinde). Migration'lar ve seed uygulandı: 10 tablo, hepsinde RLS, 6 politika, `v_chat_ozet`, pgvector + hnsw indeksi çalışıyor. Uygulama gerçek veritabanına karşı denendi (sayfa açılışı, `/api/track` yazımı).
 
-1. supabase.com'da yeni proje, **bölge: AB (örn. Frankfurt)**. Bu geliştirme projesidir; müşteri verisi buraya konmaz.
-2. SQL Editor'da sırayla çalıştır: `supabase/migrations/0001_init.sql`, sonra `supabase/migrations/20261207120000_core_chat_logs.sql`, sonra `supabase/seed.sql`. (Sonraki migration'lar dosya adı sırasıyla.)
-3. Project Settings → API: `URL` ve `anon` anahtarını `.env.local`'a yaz (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`). `service_role` anahtarını yalnızca sunucu tarafı gerektiğinde ve yalnızca `.env.local`'a yaz; asla commit etme.
-4. Doğrula: `npm run dev` → `/p/pk-200` açılıyor, Supabase → Table Editor → `analytics_events`'te `open` satırı görünüyor.
-5. **pgvector doğrulaması:** SQL Editor'da `select extension_name from (select 'vector' as extension_name) x where exists (select 1 from pg_extension where extname = 'vector');` bir satır dönmeli; `0001_init.sql` içindeki `vector(1024)` ve hnsw indeksi otomatik testlerde çalıştırılamaz (PGlite'ta yok), burada ilk kez gerçekten çalışır.
+Diğer ortak için:
+1. Supabase'de organizasyona davet edilin (Organization → Team).
+2. `.env.local`'a iki değer yazın. Proje URL'si ve publishable anahtar Project Settings → API Keys sayfasında (publishable anahtar tarayıcıda kullanılmak üzere tasarlanmıştır, RLS korur):
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://<proje-kimligi>.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+   ```
+   Değişken adı `ANON_KEY` kalır; publishable anahtar da çalışır. `secret` anahtarı (`service_role`) yalnızca sunucu tarafı gerektiğinde ve yalnızca `.env.local`'a; asla commit edilmez, sohbete yazılmaz.
+3. Doğrula: `npm run dev` → `/p/pk-200` açılıyor; sayfa açılınca Supabase'de `analytics_events` tablosunda `open` satırı oluşuyor.
+
+Kurallar:
+- Kalıcı şema değişikliği yalnızca migration dosyasıyla yapılır; PR birleşince tek kişi SQL Editor'da (veya `supabase db push`) sırayla uygular. SQL Editor'da deneme serbest, kalıcı bırakılmaz. Kişisel deneme için yerel Supabase (`supabase start`, Docker) kullanın.
+- Bu proje geliştirme projesidir; müşteri verisi konmaz. İlk gerçek müşteri öncesi ayrı üretim projesi açılır.
+- Ücretsiz katman etkinsizlikte duraklatılabilir; demo göndermeden önce plan düşünülmeli.
+
+Sıfırdan kurulacaksa (örn. yeni proje): bölge AB; "Enable Data API" açık; "Grant API access to new tables automatically" açık (migration'lar tablo yetkisi vermiyor, korumayı RLS sağlıyor); "Enable RLS on new tables automatically" açık; SQL Editor'da sırayla `supabase/migrations/0001_init.sql`, `20261207120000_core_chat_logs.sql`, `supabase/seed.sql`.
 
 ## Depoda ne var
 

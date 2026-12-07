@@ -6,6 +6,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 | --- | --- | --- | --- |
 | 2026-12-07 | Uygulama iskeleti: Next.js 16 (App Router, Cache Components) + TypeScript + Tailwind; Supabase veri modeli taslağı | CLAUDE.md teknoloji kararı; Supabase yokken örnek veriyle çalışır | Claude (PR) |
 | 2026-12-07 | Her iki ortak da yazılımcı; saha satış rolü yok. A = çekirdek (QR + kılavuz + AI), B = deneyim ve büyüme (3D/AR + ölçüm + demo motoru). Sahiplik `docs/kulvarlar.md` | Kod çakışmasını klasör sahipliğiyle önlemek; satışı ürün-öncülüğünde yürütmek | A + B |
+| 2026-12-07 | Supabase geliştirme projesi: organizasyon `akilli-ürün-merkezi`, proje `akilli-urun-merkezi-dev`, bölge eu-west-1 (İrlanda). Müşteri verisi bu projeye konmaz; üretim ayrı proje | AB bölgesi kuralı; geliştirme ve üretim ayrımı | Claude (tarayıcıdan) |
 | 2026-12-07 | Satış "Satış-lite": haftada 4 saat ortak blok, haftada 5 demo, ayda 1 CE danışmanı görüşmesi; OSB saha ziyareti şimdilik yok | Satış için tam zamanlı kişi yok | A + B |
 | | Proje kiti depoya eklendi (pluginler, skill'ler, alt ajanlar, MCP'ler) | İki ortağın aynı araçlarla çalışması | |
 

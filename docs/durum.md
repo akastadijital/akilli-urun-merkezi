@@ -12,7 +12,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 - [x] `chat_logs` + `v_chat_ozet` migration'ı, `supabase/seed.sql`
 - [x] Testler: birim + migration/RLS (PGlite) + 375px uçtan uca (Playwright); CI (`.github/workflows/ci.yml`)
 - [x] PR/issue şablonları, `.gitattributes`, `.nvmrc`, müşteri dosyaları için .gitignore koruması
-- [ ] Supabase geliştirme projesi (AB bölgesi) kurulumu: `KURULUM.md` "Supabase geliştirme projesi" (pgvector ilk kez orada doğrulanır)
+- [x] Supabase geliştirme projesi kuruldu ve doğrulandı (eu-west-1; migration + seed; pgvector/hnsw çalışıyor; uygulama gerçek veritabanıyla denendi). Kalan: diğer ortağı organizasyona davet etmek
 - [ ] `.github/CODEOWNERS.taslak` → `CODEOWNERS`, kullanıcı adları + main branch protection (PR + code owner + CI zorunlu) + `sozlesme` etiketi
 - [ ] Marka adı / alan adı kararı ya da geçici çalışma adı
 
@@ -34,11 +34,11 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Engeller / bekleyen
 - Gerçek kılavuz (tanıdık üretici) henüz yok
 - AI sağlayıcı testi (20 soru) yapılmadı
-- pgvector (`vector(1024)`, hnsw) otomatik testte doğrulanamıyor; gerçek Supabase projesinde ilk migration'da doğrulanacak
 - `/api/chat` iskelet: gerçek RAG, hız sınırı ve `chat_logs` yazımı (servis rolü istemcisi) A'nın ilk işi
 - `view_3d`, `view_ar`, `quote_click`, `chat_question`, `chat_escalation` olayları ilgili özellikler yazılınca bağlanacak
 
 ## Bitti
 - 2026-12-07 Proje kiti kuruldu, kulvarlar ve sözleşmeler yazıldı
 - 2026-12-07 Uygulama iskeleti birleşti (PR #1)
+- 2026-12-07 Supabase geliştirme projesi kuruldu, migration'lar uygulandı, RLS gerçek veritabanında sınandı
 - 2026-12-07 Temel tamamlandı: sözleşmeler, ölçüm hattı, chat iskeleti, DB testleri, e2e, CI
