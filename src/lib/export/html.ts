@@ -1,0 +1,142 @@
+// Sahip: A. Yayınlanmış, onaylı kılavuzun tek dosyalık HTML dışa aktarması (indirilir, yazdırılır, PDF'e çevrilir).
+// Dış kaynak yok (CSS satır içi, betik yok): dosya kopyalanıp saklanabilir. Tüm metin kaçışlanır.
+import type { Locale } from "@/lib/types";
+
+export interface ExportChunk {
+  pageStart: number;
+  sectionTitle: string;
+  isRisk: boolean;
+  content: string;
+}
+
+export interface ExportManual {
+  productName: string;
+  model: string;
+  companyName: string;
+  locale: Locale;
+  revision: string;
+  publishedAt: string | null;
+  pdfUrl: string | null;
+  approvedBy: string;
+  approvedAt: string | null;
+  chunks: ExportChunk[];
+  errorCodes: { code: string; meaning: string | null; page: number | null }[];
+}
+
+const L: Record<
+  Locale,
+  { manual: string; revision: string; published: string; approved: string; page: string; risk: string; codes: string; code: string; meaning: string; empty: string }
+> = {
+  tr: {
+    manual: "Kullanım kılavuzu",
+    revision: "Revizyon",
+    published: "Yayın tarihi",
+    approved: "Üretici onayı",
+    page: "Sayfa",
+    risk: "RİSK: Yetkili teknisyen olmadan işlem yapmayın.",
+    codes: "Hata kodları",
+    code: "Kod",
+    meaning: "Anlamı",
+    empty: "Bu kılavuzda parça yok.",
+  },
+  en: {
+    manual: "Instruction manual",
+    revision: "Revision",
+    published: "Published",
+    approved: "Manufacturer approval",
+    page: "Page",
+    risk: "RISK: Do not proceed without an authorised technician.",
+    codes: "Error codes",
+    code: "Code",
+    meaning: "Meaning",
+    empty: "This manual has no sections.",
+  },
+  de: {
+    manual: "Betriebsanleitung",
+    revision: "Revision",
+    published: "Veröffentlicht",
+    approved: "Herstellerfreigabe",
+    page: "Seite",
+    risk: "RISIKO: Nicht ohne autorisierte Fachkraft fortfahren.",
+    codes: "Fehlercodes",
+    code: "Code",
+    meaning: "Bedeutung",
+    empty: "Diese Anleitung enthält keine Abschnitte.",
+  },
+};
+
+export function esc(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/** Yalnızca http(s) bağlantısı; "#" ve diğer şemalar (javascript: vb.) bağlantı sayılmaz. */
+export function safeHttpUrl(u: string | null): string | null {
+  if (!u) return null;
+  try {
+    const x = new URL(u);
+    return x.protocol === "https:" || x.protocol === "http:" ? x.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function exportFileName(slug: string, m: Pick<ExportManual, "locale" | "revision">): string {
+  const rev = m.revision.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "rev";
+  return `${slug}-${m.locale}-${rev}.html`;
+}
+
+export function renderManualHtml(m: ExportManual): string {
+  const t = L[m.locale];
+  const pdf = safeHttpUrl(m.pdfUrl);
+  const sections = m.chunks
+    .map((c) => {
+      const paras = c.content
+        .split(/\n{2,}/)
+        .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`)
+        .join("\n");
+      const warn = c.isRisk ? `<p class="uyari" role="alert">${esc(t.risk)}</p>\n` : "";
+      return `<section class="${c.isRisk ? "risk" : ""}">\n<h2>${esc(c.sectionTitle || "—")} <small>${esc(t.page)} ${c.pageStart}</small></h2>\n${warn}${paras}\n</section>`;
+    })
+    .join("\n");
+  const rows = m.errorCodes
+    .map((e) => `<tr><td>${esc(e.code)}</td><td>${esc(e.meaning ?? "")}</td><td>${e.page ?? ""}</td></tr>`)
+    .join("\n");
+  const codes = m.errorCodes.length
+    ? `<section><h2>${esc(t.codes)}</h2><table><thead><tr><th>${esc(t.code)}</th><th>${esc(t.meaning)}</th><th>${esc(t.page)}</th></tr></thead><tbody>\n${rows}\n</tbody></table></section>`
+    : "";
+  const meta =
+    `${esc(t.manual)} · ${esc(t.revision)}: ${esc(m.revision)}` +
+    (m.publishedAt ? ` · ${esc(t.published)}: ${esc(m.publishedAt)}` : "") +
+    ` · ${esc(t.approved)}: ${esc(m.approvedBy)}` +
+    (m.approvedAt ? ` (${esc(m.approvedAt.slice(0, 10))})` : "") +
+    (pdf ? ` · <a href="${esc(pdf)}">PDF</a>` : "");
+  return `<!doctype html>
+<html lang="${m.locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(m.productName)} ${esc(m.model)} — ${esc(t.manual)} (${esc(m.revision)})</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;max-width:48rem;margin:0 auto;padding:1rem;color:#111}
+h1{font-size:1.6rem;margin:.2rem 0}h2{font-size:1.15rem;margin:1.6rem 0 .4rem}h2 small{font-weight:400;color:#555;font-size:.8rem}
+.meta{color:#444;font-size:.9rem;border-bottom:1px solid #ccc;padding-bottom:.8rem}
+section.risk{border-left:4px solid #b00020;padding-left:.8rem;background:#fff5f5}
+.uyari{color:#b00020;font-weight:700}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.3rem .5rem;text-align:left}
+@media print{body{max-width:none}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+<p>${esc(m.companyName)}</p>
+<h1>${esc(m.productName)} ${esc(m.model)}</h1>
+<p class="meta">${meta}</p>
+</header>
+<main>
+${sections || `<p>${esc(t.empty)}</p>`}
+${codes}
+</main>
+</body>
+</html>
+`;
+}

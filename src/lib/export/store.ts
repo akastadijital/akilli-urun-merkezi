@@ -1,0 +1,109 @@
+// Sahip: A. Dışa aktarma verisi. YALNIZCA yayınlanmış VE onay kaydı olan kılavuz döner (onay kilidi, uygulama katmanı).
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { demoChunks, demoCompanies, demoProducts } from "@/lib/demo-data";
+import type { Locale } from "@/lib/types";
+import type { ExportManual } from "./html";
+
+export interface ExportStore {
+  /** Ürün/dil yayında değil ya da onaysızsa null. Dil yedeklemesi yapılmaz: istenen dilin kılavuzu ya da null. */
+  load(productSlug: string, locale: Locale): Promise<ExportManual | null>;
+}
+
+export function createDemoExportStore(): ExportStore {
+  return {
+    async load(slug, locale) {
+      const product = demoProducts.find((p) => p.slug === slug);
+      const manual = product?.manuals.find((m) => m.locale === locale);
+      if (!product || !manual) return null;
+      const company = demoCompanies.find((c) => c.slug === product.companySlug);
+      const chunks = (demoChunks[slug]?.[locale] ?? []).map((c) => ({
+        pageStart: c.pageStart,
+        sectionTitle: c.sectionTitle,
+        isRisk: c.isRisk,
+        content: c.content,
+      }));
+      return {
+        productName: product.name,
+        model: product.model,
+        companyName: company?.name ?? "",
+        locale,
+        revision: manual.revision,
+        publishedAt: manual.publishedAt,
+        pdfUrl: manual.pdfUrl,
+        approvedBy: "Örnek veri",
+        approvedAt: null,
+        chunks,
+        errorCodes: [],
+      };
+    },
+  };
+}
+
+/** Servis rolü istemcisi gerekir (manual_chunks, error_codes, approvals anon'a kapalı). */
+export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
+  return {
+    async load(slug, locale) {
+      const { data: product, error } = await db
+        .from("products")
+        .select("id, name, model, companies(name), manuals(id, locale, revision, published_at, pdf_url, status)")
+        .eq("slug", slug)
+        .eq("status", "published")
+        .maybeSingle();
+      if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
+      if (!product) return null;
+
+      const manual = (
+        (product.manuals ?? []) as {
+          id: string;
+          locale: Locale;
+          revision: string;
+          published_at: string | null;
+          pdf_url: string | null;
+          status: string;
+        }[]
+      ).find((m) => m.status === "published" && m.locale === locale);
+      if (!manual) return null;
+
+      const { data: approval, error: aErr } = await db
+        .from("approvals")
+        .select("approved_by, approved_at")
+        .eq("manual_id", manual.id)
+        .order("approved_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (aErr) throw new Error(`approvals sorgusu başarısız: ${aErr.message}`);
+      if (!approval) return null; // onaysız kılavuz dışa aktarılmaz
+
+      const [chunks, codes] = await Promise.all([
+        db.from("manual_chunks").select("page_start, section_title, is_risk, content").eq("manual_id", manual.id).order("page_start"),
+        db.from("error_codes").select("code, meaning, page").eq("manual_id", manual.id).order("code"),
+      ]);
+      if (chunks.error) throw new Error(`manual_chunks sorgusu başarısız: ${chunks.error.message}`);
+      if (codes.error) throw new Error(`error_codes sorgusu başarısız: ${codes.error.message}`);
+
+      const company = product.companies as unknown as { name: string } | null;
+      return {
+        productName: product.name as string,
+        model: product.model as string,
+        companyName: company?.name ?? "",
+        locale,
+        revision: manual.revision,
+        publishedAt: manual.published_at,
+        pdfUrl: manual.pdf_url,
+        approvedBy: approval.approved_by as string,
+        approvedAt: approval.approved_at as string | null,
+        chunks: (chunks.data ?? []).map((c) => ({
+          pageStart: (c.page_start as number | null) ?? 0,
+          sectionTitle: (c.section_title as string | null) ?? "",
+          isRisk: Boolean(c.is_risk),
+          content: c.content as string,
+        })),
+        errorCodes: (codes.data ?? []).map((e) => ({
+          code: e.code as string,
+          meaning: (e.meaning as string | null) ?? null,
+          page: (e.page as number | null) ?? null,
+        })),
+      };
+    },
+  };
+}

@@ -23,3 +23,8 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 - [ ] Ortaklık şartları
 - [ ] Şirket türü ve zamanı
 - [ ] Marka adı ve alan adı
+
+## 2026-12-07: Onay kilidi veritabanında; PDF dışa aktarma üreticinin PDF'i
+- Karar: `manuals.status='published'` olması için `approvals` kaydı şart (tetikleyici, servis rolü dahil atlanamaz). Yayındaki kılavuzun onay kaydı değiştirilemez/silinemez.
+- Karar: `/api/export` HTML'i onaylı parçalardan üretir; PDF, üreticinin verdiği dosyaya (`pdf_url`) yönlendirir. Sunucuda PDF üretmiyoruz (Türkçe/Almanca yazı tipi gömme ve bağımlılık maliyeti; HTML yazdırılınca PDF olur).
+- Gerekçe: "üretici onayı olmadan yayın yok" kuralı uygulama koduna değil veriye bağlı olmalı.
