@@ -86,7 +86,7 @@ Yönetim paneli (Gelişim, Gelen kutusu, Firmalar) kod bilmeden kullanılan, ken
 2. Windows SmartScreen uyarırsa: **Ek bilgi → Yine de çalıştır** (uygulama henüz imzalı değil).
 3. GitHub belirteci oluştur: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: **Only select repositories** → yalnızca `akastadijital/akilli-urun-merkezi`. Permissions: **Contents: Read-only**, **Pull requests: Read-only** ve **Checks: Read-only** (Metadata otomatik gelir; Checks yalnızca CI durumunu göstermek için). Expiration: 90 gün. Belirteci kimseyle paylaşma.
 4. Supabase **servis (secret) anahtarını** ortaktan güvenli kanaldan al (parola yöneticisi ya da yüz yüze). E-posta veya sohbete düz metin olarak yazılmaz.
-5. Uygulamayı aç, kurulum ekranını doldur: **Ben** (A veya B), Supabase servis anahtarı, GitHub belirteci, istersen Anthropic anahtarı. Supabase adresi ve genel anahtar uygulamanın içinde hazırdır. Anahtarlar Windows şifre kasasında saklanır, dosyaya yazılmaz.
+5. Uygulamayı aç, kurulum ekranını bir kez doldur: Supabase servis anahtarı, GitHub belirteci, istersen Anthropic anahtarı. Panel iki ortak için aynıdır; A/B seçimi yok. Sonraki açılışlarda hiçbir şey sorulmaz. Supabase adresi ve genel anahtar uygulamanın içinde hazırdır. Anahtarlar Windows şifre kasasında saklanır, dosyaya yazılmaz.
 6. Güncelleme: uygulama açılışta kendini günceller. Güncelleme hazırsa menüden **Yeniden başlat ve güncelle**'ye bas.
 7. Bir anahtarın süresi dolarsa ya da geçersiz olursa uygulama kurulum ekranını açar ve hangi anahtarın sorunlu olduğunu yazar; yalnızca onu yenile (GitHub belirteci için 3. adımı tekrarla). Mevcut belirtece Pull requests ve Checks: Read-only izinleri Edit ile eklenebilir.
 

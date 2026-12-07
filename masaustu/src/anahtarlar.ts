@@ -4,7 +4,6 @@ export interface Anahtarlar {
   supabaseServis: string;
   githubBelirteci: string;
   anthropic?: string;
-  kim: "A" | "B";
 }
 
 export interface Sifreleyici {
@@ -22,15 +21,11 @@ export function anahtarKasasi(dosya: string, s: Sifreleyici) {
       try {
         if (!existsSync(dosya)) return null;
         const a = JSON.parse(s.coz(readFileSync(dosya)));
-        if (
-          !a ||
-          typeof a.supabaseServis !== "string" ||
-          typeof a.githubBelirteci !== "string" ||
-          (a.kim !== "A" && a.kim !== "B")
-        ) {
-          return null;
-        }
-        return a as Anahtarlar;
+        if (!a || typeof a.supabaseServis !== "string" || typeof a.githubBelirteci !== "string") return null;
+        // Eski sürümlerin yazdığı "kim" (A/B) alanı yok sayılır: panel iki ortak için tektir.
+        const sonuc: Anahtarlar = { supabaseServis: a.supabaseServis, githubBelirteci: a.githubBelirteci };
+        if (typeof a.anthropic === "string" && a.anthropic) sonuc.anthropic = a.anthropic;
+        return sonuc;
       } catch {
         return null;
       }

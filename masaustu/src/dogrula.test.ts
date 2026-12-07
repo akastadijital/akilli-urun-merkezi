@@ -3,7 +3,7 @@ import { acilisKarari, anahtarDogrula } from "./dogrula";
 import type { Anahtarlar } from "./anahtarlar";
 
 const URL_ = "https://x.supabase.co";
-const a: Anahtarlar = { supabaseServis: "S", githubBelirteci: "G", kim: "A" };
+const a: Anahtarlar = { supabaseServis: "S", githubBelirteci: "G" };
 const yanit = (status: number) => new Response("{}", { status });
 
 function sahte(...durumlar: number[]) {

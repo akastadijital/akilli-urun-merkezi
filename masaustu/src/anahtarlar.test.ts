@@ -11,7 +11,7 @@ function sahte(kullanilabilir = true): Sifreleyici {
     coz: (b) => Buffer.from([...b].reverse()).toString("utf8"),
   };
 }
-const ornek: Anahtarlar = { supabaseServis: "servis-gizli-123", githubBelirteci: "ghp_abc", kim: "B" };
+const ornek: Anahtarlar = { supabaseServis: "servis-gizli-123", githubBelirteci: "ghp_abc" };
 const yeniDosya = () => join(mkdtempSync(join(tmpdir(), "kasa-")), "anahtarlar.bin");
 
 describe("anahtarKasasi", () => {
@@ -28,6 +28,12 @@ describe("anahtarKasasi", () => {
     expect(k.oku()).toBeNull();
     writeFileSync(f, Buffer.from("bozuk{{"));
     expect(k.oku()).toBeNull();
+  });
+  it("eski sürümün A/B (kim) alanlı dosyası okunur, kim atılır", () => {
+    const f = yeniDosya();
+    const s = sahte();
+    writeFileSync(f, s.sifrele(JSON.stringify({ ...ornek, anthropic: "sk-ant", kim: "A" })));
+    expect(anahtarKasasi(f, s).oku()).toEqual({ ...ornek, anthropic: "sk-ant" });
   });
   it("şifreleme kullanılamazsa yaz hata verir", () => {
     const k = anahtarKasasi(yeniDosya(), sahte(false));
