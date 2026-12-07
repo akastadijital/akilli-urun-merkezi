@@ -1,0 +1,117 @@
+import { Suspense } from "react";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { getCompany, getProduct } from "@/lib/data";
+import { dict, pickLocale } from "@/lib/i18n";
+
+// Kalıcı QR adresi: /p/<slug>. Bu yol asla değiştirilmez.
+export default function ProductPage(props: PageProps<"/p/[slug]">) {
+  return (
+    <main className="mx-auto w-full max-w-xl flex-1 px-4 py-6">
+      <Suspense fallback={<ProductSkeleton />}>
+        <ProductContent params={props.params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function ProductContent({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const locale = pickLocale((await headers()).get("accept-language"));
+  const t = dict[locale];
+
+  const product = await getProduct(slug);
+  if (!product) notFound();
+  const company = await getCompany(product.companySlug);
+
+  const manual =
+    product.manuals.find((m) => m.locale === locale) ?? product.manuals[0] ?? null;
+
+  const serviceText = encodeURIComponent(t.serviceMessage(product.name, product.model));
+  const whatsappHref = company?.serviceWhatsapp
+    ? `https://wa.me/${company.serviceWhatsapp.replace(/\D/g, "")}?text=${serviceText}`
+    : null;
+  const printedHref = company?.serviceEmail
+    ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(
+        `${t.printedCopy}: ${product.model}`,
+      )}`
+    : null;
+
+  return (
+    <div lang={locale} className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        {company && <p className="text-sm text-neutral-500">{company.name}</p>}
+        <h1 className="text-2xl font-semibold">{product.name}</h1>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt className="text-neutral-500">{t.model}</dt>
+          <dd>{product.model}</dd>
+          {product.serialRange && (
+            <>
+              <dt className="text-neutral-500">{t.serial}</dt>
+              <dd>{product.serialRange}</dd>
+            </>
+          )}
+          {manual && (
+            <>
+              <dt className="text-neutral-500">{t.revision}</dt>
+              <dd>
+                {manual.revision} · {manual.publishedAt}
+              </dd>
+            </>
+          )}
+        </dl>
+      </header>
+
+      <section aria-labelledby="manual" className="flex flex-col gap-3">
+        <h2 id="manual" className="text-lg font-semibold">
+          {t.manual}
+        </h2>
+        {manual ? (
+          <a
+            href={manual.pdfUrl}
+            download
+            className="rounded-lg bg-neutral-900 px-4 py-3 text-center font-medium text-white dark:bg-white dark:text-neutral-900"
+          >
+            {t.downloadPdf}
+          </a>
+        ) : (
+          <p className="text-sm text-neutral-500">{t.noManual}</p>
+        )}
+        {printedHref && (
+          <a href={printedHref} className="text-center text-sm underline">
+            {t.printedCopy}
+          </a>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="assistant"
+        className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
+      >
+        <h2 id="assistant" className="text-lg font-semibold">
+          {t.assistantTitle}
+        </h2>
+        <p className="mt-1 text-sm text-neutral-500">{t.assistantSoon}</p>
+      </section>
+
+      {whatsappHref && (
+        <a
+          href={whatsappHref}
+          className="rounded-lg border border-neutral-300 px-4 py-3 text-center font-medium dark:border-neutral-700"
+        >
+          {t.contactService}
+        </a>
+      )}
+    </div>
+  );
+}
+
+function ProductSkeleton() {
+  return (
+    <div className="flex animate-pulse flex-col gap-4" aria-hidden>
+      <div className="h-4 w-32 rounded bg-neutral-200 dark:bg-neutral-800" />
+      <div className="h-7 w-56 rounded bg-neutral-200 dark:bg-neutral-800" />
+      <div className="h-12 rounded bg-neutral-200 dark:bg-neutral-800" />
+    </div>
+  );
+}

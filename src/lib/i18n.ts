@@ -1,0 +1,92 @@
+import type { Locale } from "./types";
+
+export const locales: Locale[] = ["tr", "en", "de"];
+export const defaultLocale: Locale = "en";
+
+/** Accept-Language başlığından desteklenen ilk dili seçer. */
+export function pickLocale(acceptLanguage: string | null): Locale {
+  if (!acceptLanguage) return defaultLocale;
+  const tags = acceptLanguage
+    .split(",")
+    .map((part) => {
+      const [tag, q] = part.trim().split(";q=");
+      return { tag: tag.toLowerCase(), q: q ? Number(q) : 1 };
+    })
+    .sort((a, b) => b.q - a.q);
+  for (const { tag } of tags) {
+    const base = tag.split("-")[0] as Locale;
+    if (locales.includes(base)) return base;
+  }
+  return defaultLocale;
+}
+
+type Dict = {
+  model: string;
+  serial: string;
+  revision: string;
+  downloadPdf: string;
+  printedCopy: string;
+  manual: string;
+  assistantTitle: string;
+  assistantSoon: string;
+  view3d: string;
+  contactService: string;
+  serviceMessage: (product: string, model: string) => string;
+  chooseProduct: string;
+  notFound: string;
+  noManual: string;
+};
+
+export const dict: Record<Locale, Dict> = {
+  tr: {
+    model: "Model",
+    serial: "Seri",
+    revision: "Kılavuz revizyonu",
+    downloadPdf: "Kılavuzu indir (PDF)",
+    printedCopy: "Basılı kopya iste",
+    manual: "Kullanım kılavuzu",
+    assistantTitle: "Sorun mu var?",
+    assistantSoon:
+      "Kılavuzdan, sayfa numarasıyla cevap veren servis asistanı burada olacak.",
+    view3d: "3D incele",
+    contactService: "Servise ulaş",
+    serviceMessage: (p, m) => `Merhaba, ${p} (${m}) için servis desteği istiyorum.`,
+    chooseProduct: "Ürününüzü seçin",
+    notFound: "Ürün bulunamadı.",
+    noManual: "Bu dil için kılavuz henüz yayında değil.",
+  },
+  en: {
+    model: "Model",
+    serial: "Serial",
+    revision: "Manual revision",
+    downloadPdf: "Download manual (PDF)",
+    printedCopy: "Request a printed copy",
+    manual: "Operating instructions",
+    assistantTitle: "Having a problem?",
+    assistantSoon:
+      "A service assistant that answers from the manual, with page numbers, will appear here.",
+    view3d: "View in 3D",
+    contactService: "Contact service",
+    serviceMessage: (p, m) => `Hello, I need service support for ${p} (${m}).`,
+    chooseProduct: "Choose your product",
+    notFound: "Product not found.",
+    noManual: "The manual is not yet published in this language.",
+  },
+  de: {
+    model: "Modell",
+    serial: "Seriennummer",
+    revision: "Revision der Anleitung",
+    downloadPdf: "Betriebsanleitung herunterladen (PDF)",
+    printedCopy: "Gedrucktes Exemplar anfordern",
+    manual: "Betriebsanleitung",
+    assistantTitle: "Gibt es ein Problem?",
+    assistantSoon:
+      "Hier erscheint ein Service-Assistent, der mit Seitenangabe aus der Anleitung antwortet.",
+    view3d: "In 3D ansehen",
+    contactService: "Service kontaktieren",
+    serviceMessage: (p, m) => `Hallo, ich benötige Service-Unterstützung für ${p} (${m}).`,
+    chooseProduct: "Wählen Sie Ihr Produkt",
+    notFound: "Produkt nicht gefunden.",
+    noManual: "Die Anleitung ist in dieser Sprache noch nicht veröffentlicht.",
+  },
+};
