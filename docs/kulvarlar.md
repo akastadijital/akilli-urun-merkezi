@@ -30,7 +30,7 @@ Satış/saha için ayrı ortak yok. İki ortak da yazılımcı. Satış, ürün-
 | `src/lib/data.ts`, `src/lib/demo-data.ts`, `src/app/error.tsx` | A |
 | **Ortak:** `package.json`, lockfile, kök `layout.tsx`, `CLAUDE.md`, `.claude/`, `.mcp.json`, `.github/`, `docs/`, `src/lib/{contracts,validate,supabase,types,i18n}.ts`, `supabase/seed.sql`, `0001_init.sql`, `tests/`, `e2e/`, `playwright.config.ts`, `vitest.config.mts` | İkisi; değişiklik karşı tarafın onayıyla |
 
-Tam, makinece okunur liste: `.github/CODEOWNERS.taslak`.
+Tam, makinece okunur liste: `.github/CODEOWNERS`.
 
 Kurallar:
 - Migration dosyaları zaman damgasıyla adlandırılır (`20261207_core_products.sql`, `20261208_ext_analytics.sql`); numara çakışması olmaz. Karşı tarafın tablosunu değiştirme, istek aç.

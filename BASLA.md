@@ -5,7 +5,7 @@
 Depo: https://github.com/akastadijital/akilli-urun-merkezi
 
 ## Kullanıcıdan istenecekler (yalnızca bunlar)
-1. "Sen A mısın B mi?" (A: çekirdek = QR sayfası, kılavuz hattı, AI; B: deneyim ve büyüme = 3D/AR, ölçüm, demo motoru, site, /admin). Karar verilmediyse `docs/kararlar.md`'ye bak; orada da yoksa kullanıcıya iki kulvarı bir cümleyle anlat, seçtir.
+1. Kulvar belli: **ortak GitHub kullanıcısı `pucrix` = B**, `yigittopuz` = A (`docs/kararlar.md`). Kullanıcı `pucrix` ise B ve sorma; değilse A mı B mi diye sor. (A: çekirdek = QR sayfası, kılavuz hattı, AI; B: deneyim ve büyüme = 3D/AR, ölçüm, demo motoru, site, /admin) (A: çekirdek = QR sayfası, kılavuz hattı, AI; B: deneyim ve büyüme = 3D/AR, ölçüm, demo motoru, site, /admin). Karar verilmediyse `docs/kararlar.md`'ye bak; orada da yoksa kullanıcıya iki kulvarı bir cümleyle anlat, seçtir.
 2. Supabase daveti kabul edildi mi? (e-postadaki daveti kabul etmesi gerekir; Supabase hesabı yoksa aynı e-postayla açar.)
 
 ## Adım 1: Önkoşullar

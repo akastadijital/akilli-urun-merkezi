@@ -6,14 +6,14 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 **Son güncelleme:** 2026-12-07
 
 ## Faz 0 (birlikte, 1. gün)
-- [ ] Kulvar ataması: A kim, B kim (`docs/kararlar.md`)
+- [x] Kulvar ataması: A = yigittopuz, B = pucrix
 - [x] Next.js iskeleti: PR #1 (`/p/[slug]`, `/c/[firma]`, Supabase şeması, örnek veri)
 - [x] Sözleşmeler: `src/lib/contracts.ts`, `validate.ts`; `/api/track` (B) ve `/api/chat` iskeleti (A) çalışıyor; ürün sayfası `open` ve `pdf_download` olaylarını gönderiyor
 - [x] `chat_logs` + `v_chat_ozet` migration'ı, `supabase/seed.sql`
 - [x] Testler: birim + migration/RLS (PGlite) + 375px uçtan uca (Playwright); CI (`.github/workflows/ci.yml`)
 - [x] PR/issue şablonları, `.gitattributes`, `.nvmrc`, müşteri dosyaları için .gitignore koruması
 - [x] Supabase geliştirme projesi kuruldu ve doğrulandı (eu-west-1; migration + seed; pgvector/hnsw çalışıyor; uygulama gerçek veritabanıyla denendi). Güvenlik sertleştirmesi uygulandı (rls_auto_enable kapalı, vector ayrı şemada, analytics politikası daraltıldı). Diğer ortak (GitHub: pucrix) Supabase organizasyonuna Developer olarak davet edildi (2026-12-07); kabul bekleniyor. Kurulum rehberi: BASLA.md
-- [ ] `.github/CODEOWNERS.taslak` → `CODEOWNERS`, kullanıcı adları + main branch protection (PR + code owner + CI zorunlu) + `sozlesme` etiketi
+- [x] CODEOWNERS etkin, `sozlesme` etiketi var. Branch protection özel depoda bedava planda yok (GitHub Pro/Team ya da public gerekir): açık karar
 - [ ] Marka adı / alan adı kararı ya da geçici çalışma adı
 
 ## Ortak A: şu an

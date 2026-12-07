@@ -1,0 +1,50 @@
+# Ortak A = @yigittopuz (çekirdek), Ortak B = @pucrix (deneyim ve büyüme). Karar: docs/kararlar.md.
+# Not: özel depoda bedava planda GitHub bu dosyayı zorlamaz (branch protection için Pro/Team ya da public gerekir); yine de sahiplik kaydıdır.
+# GitHub kuralı: sonraki satır öncekini ezer; genel kurallar yukarıda, özel kurallar aşağıda.
+
+# --- Ortak A: çekirdek (QR + kılavuz + AI) ---
+/src/app/p/                       @yigittopuz
+/src/app/c/                       @yigittopuz
+/src/app/error.tsx                @yigittopuz
+/src/app/api/chat/                @yigittopuz
+/src/app/api/export/              @yigittopuz
+/src/lib/data.ts                  @yigittopuz
+/src/lib/demo-data.ts             @yigittopuz
+/src/lib/ai/                      @yigittopuz
+/src/lib/manual/                  @yigittopuz
+/scripts/kilavuz/                 @yigittopuz
+/musteriler/                      @yigittopuz
+/supabase/migrations/*_core_*     @yigittopuz
+
+# --- Ortak B: deneyim ve büyüme (3D/AR + ölçüm + demo motoru) ---
+/src/modules/                     @pucrix
+/src/app/api/track/               @pucrix
+/src/app/demo/                    @pucrix
+/src/app/admin/                   @pucrix
+/src/app/(site)/                  @pucrix
+/scripts/demo/                    @pucrix
+/scripts/3d/                      @pucrix
+/demolar/                         @pucrix
+/satis/                           @pucrix
+/supabase/migrations/*_ext_*      @pucrix
+
+# --- Ortak dosyalar: ikisi de onaylar ---
+/package.json                     @yigittopuz @pucrix
+/package-lock.json                @yigittopuz @pucrix
+/CLAUDE.md                        @yigittopuz @pucrix
+/AGENTS.md                        @yigittopuz @pucrix
+/.claude/                         @yigittopuz @pucrix
+/.mcp.json                        @yigittopuz @pucrix
+/.github/                         @yigittopuz @pucrix
+/docs/                            @yigittopuz @pucrix
+/src/lib/contracts.ts             @yigittopuz @pucrix
+/src/lib/validate.ts              @yigittopuz @pucrix
+/src/lib/supabase.ts              @yigittopuz @pucrix
+/src/lib/types.ts                 @yigittopuz @pucrix
+/src/lib/i18n.ts                  @yigittopuz @pucrix
+/supabase/migrations/0001_init.sql @yigittopuz @pucrix
+/supabase/seed.sql                @yigittopuz @pucrix
+/tests/                           @yigittopuz @pucrix
+/e2e/                             @yigittopuz @pucrix
+/playwright.config.ts             @yigittopuz @pucrix
+/vitest.config.mts                @yigittopuz @pucrix
