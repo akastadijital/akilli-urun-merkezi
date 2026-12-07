@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerQuestion } from "./answer";
-import type { LlmProvider } from "./provider";
+import { pickProvider, type LlmProvider } from "./provider";
 import { allowRequest, createRateLimiter } from "./ratelimit";
 import { retrieve } from "./retrieve";
 import { detectRisk } from "./risk";
@@ -222,5 +222,18 @@ describe("hız sınırı", () => {
     expect(allowRequest(rl, "s1", 20)).toBe(false);
     expect(allowRequest(rl, "s2", 20)).toBe(true);
     expect(allowRequest(rl, "s1", 1100)).toBe(true);
+  });
+});
+
+describe("pickProvider", () => {
+  it("anahtar yoksa null; claude öncelikli; LLM_PROVIDER açıkça seçer", () => {
+    expect(pickProvider({})).toBeNull();
+    expect(pickProvider({ GEMINI_API_KEY: "g" })?.name).toMatch(/^gemini:/);
+    expect(pickProvider({ ANTHROPIC_API_KEY: "a", GEMINI_API_KEY: "g" })?.name).toMatch(/^claude:/);
+    expect(pickProvider({ ANTHROPIC_API_KEY: "a", GEMINI_API_KEY: "g", LLM_PROVIDER: "gemini" })?.name).toMatch(/^gemini:/);
+    expect(pickProvider({ GEMINI_API_KEY: "g", LLM_PROVIDER: "claude" })).toBeNull();
+  });
+  it("GEMINI_MODEL modeli geçersiz kılar", () => {
+    expect(pickProvider({ GEMINI_API_KEY: "g", GEMINI_MODEL: "x-model" })?.name).toBe("gemini:x-model");
   });
 });
