@@ -78,6 +78,16 @@ jobs:
         run: npm ci --prefix masaustu
       - if: steps.denetim.outputs.atla != 'true'
         run: npm test --prefix masaustu
+      # electron-builder .exe ve .blockmap'i paralel yüklerken ikisi de aynı release'i yaratmaya çalışıp 422 verebiliyor
+      # (latest.yml yüklenmeden iş düşer, otomatik güncelleme bozulur). Release'i önceden yaratınca yarış olmaz.
+      - name: Sürüm kaydını önceden oluştur (yükleme yarışını önler)
+        if: steps.denetim.outputs.atla != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="v0.1.${{ github.run_number }}"
+          gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1 ||             gh release create "$tag" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$tag" --notes "Otomatik masaüstü sürümü"
       - name: Paketle ve GitHub Releases'e yayımla
         if: steps.denetim.outputs.atla != 'true'
         env:
