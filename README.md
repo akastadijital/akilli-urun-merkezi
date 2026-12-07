@@ -2,6 +2,7 @@
 
 B2B üreticiler için tek QR'dan açılan ürün sayfası: yönetmeliğe uygun çok dilli dijital kılavuz, kaynaklı AI servis asistanı, 3D/AR ve ölçüm.
 
+- **Yeni ortak mısın?** Claude Code'a bu depoyu ve [`BASLA.md`](BASLA.md) linkini ver; kurulumu kendisi yapar.
 - Proje tanıtımı: [`docs/proje-tanitim.md`](docs/proje-tanitim.md)
 - **Önce oku:** ortak bağlam [`docs/baglam.md`](docs/baglam.md), canlı durum [`docs/durum.md`](docs/durum.md)
 - İş bölümü (A/B kulvarları): [`docs/kulvarlar.md`](docs/kulvarlar.md), arayüz sözleşmeleri: [`docs/sozlesmeler.md`](docs/sozlesmeler.md)
