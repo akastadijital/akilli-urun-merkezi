@@ -14,7 +14,7 @@
 
 ## Engeller / bekleyen
 - Geliştirme DB: migration uygulanmadı
-- Gerçek kılavuz henüz yok
+- **Gerçek kılavuz** henüz yok
 
 ## Bitti
 - 2026-12-07 Bir şey

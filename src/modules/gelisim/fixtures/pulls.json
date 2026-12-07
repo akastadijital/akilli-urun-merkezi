@@ -1,0 +1,6 @@
+[
+  {"number": 31, "title": "Toplu demo gönderim kuyruğu", "user": {"login": "pucrix"}, "head": {"ref": "b/demo-kuyruk", "sha": "aaa111"}, "state": "closed", "merged_at": "2026-12-07T10:00:00Z", "created_at": "2026-12-06T09:00:00Z", "html_url": "https://github.com/o/r/pull/31"},
+  {"number": 32, "title": "Onay kilidi", "user": {"login": "yigittopuz"}, "head": {"ref": "a/onay-kilidi-export", "sha": "bbb222"}, "state": "open", "merged_at": null, "created_at": "2026-12-07T11:00:00Z", "html_url": "https://github.com/o/r/pull/32"},
+  {"number": 33, "title": "Belge düzeltmesi", "user": {"login": "pucrix"}, "head": {"ref": "docs/duzeltme", "sha": "ccc333"}, "state": "open", "merged_at": null, "created_at": "2026-12-07T12:00:00Z", "html_url": "https://github.com/o/r/pull/33"},
+  {"number": 30, "title": "Vazgeçilen deneme", "user": {"login": "pucrix"}, "head": {"ref": "b/deneme", "sha": "ddd444"}, "state": "closed", "merged_at": null, "created_at": "2026-12-05T09:00:00Z", "html_url": "https://github.com/o/r/pull/30"}
+]

@@ -57,7 +57,7 @@ export function durumAyristir(durumMd: string, kararlarMd: string, kararSayisi =
     ? engelBolumu
         .map((s) => s.trim())
         .filter((s) => s.startsWith("- "))
-        .map((s) => s.slice(2).trim())
+        .map((s) => temizle(s.slice(2)))
     : null;
 
   // kararlar.md: ilk tablo ("## Açık kararlar" madde listesidir, tablo değil; yine de orada kesilir)
