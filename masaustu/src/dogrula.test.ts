@@ -36,38 +36,51 @@ describe("anahtarDogrula", () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it.each([401, 404])("github %i hata", async (kod) => {
+  it.each([
+    [401, "GitHub belirteci geçersiz ya da süresi dolmuş."],
+    [404, "GitHub belirteci bu depoyu okuyamıyor (Contents: Read gerekir)."],
+  ])("github %i hata", async (kod, mesaj) => {
     const f = sahte(200, kod);
     const s = await anahtarDogrula(a, URL_, f as unknown as typeof fetch);
-    expect(s).toEqual({
-      tamam: false,
-      alan: "githubBelirteci",
-      mesaj: "GitHub belirteci bu depoyu okuyamıyor (Contents: Read gerekir).",
-      tur: "gecersiz",
-    });
+    expect(s).toEqual({ tamam: false, alan: "githubBelirteci", mesaj, tur: "gecersiz" });
     const [u, init] = f.mock.calls[1];
     expect(u).toBe("https://api.github.com/repos/akastadijital/akilli-urun-merkezi/releases?per_page=1");
     expect(init.headers.Authorization).toBe("Bearer G");
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it.each([403, 404])("github PR okuma %i hata", async (kod) => {
+    const f = sahte(200, 200, kod);
+    const s = await anahtarDogrula(a, URL_, f as unknown as typeof fetch);
+    expect(s).toEqual({
+      tamam: false,
+      alan: "githubBelirteci",
+      mesaj: "GitHub belirteci PR'ları okuyamıyor (Pull requests: Read gerekir).",
+      tur: "gecersiz",
+    });
+    const [u, init] = f.mock.calls[2];
+    expect(u).toBe("https://api.github.com/repos/akastadijital/akilli-urun-merkezi/pulls?per_page=1");
+    expect(init.headers.Authorization).toBe("Bearer G");
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
   it("anthropic verilmişse denenir; 401 hata", async () => {
-    const f = sahte(200, 200, 401);
+    const f = sahte(200, 200, 200, 401);
     const s = await anahtarDogrula({ ...a, anthropic: "K" }, URL_, f as unknown as typeof fetch);
     expect(s).toMatchObject({ tamam: false, alan: "anthropic", tur: "gecersiz" });
-    const [u, init] = f.mock.calls[2];
+    const [u, init] = f.mock.calls[3];
     expect(u).toBe("https://api.anthropic.com/v1/models");
     expect(init.headers["x-api-key"]).toBe("K");
     expect(init.headers["anthropic-version"]).toBe("2023-06-01");
   });
 
   it("anthropic verilmemişse çağrılmaz; hepsi 200 tamam", async () => {
-    const f = sahte(200, 200);
+    const f = sahte(200, 200, 200);
     expect(await anahtarDogrula(a, URL_, f as unknown as typeof fetch)).toEqual({ tamam: true });
-    expect(f).toHaveBeenCalledTimes(2);
-    const g = sahte(200, 200, 200);
+    expect(f).toHaveBeenCalledTimes(3);
+    const g = sahte(200, 200, 200, 200);
     expect(await anahtarDogrula({ ...a, anthropic: "K" }, URL_, g as unknown as typeof fetch)).toEqual({ tamam: true });
-    expect(await anahtarDogrula({ ...a, anthropic: "" }, URL_, sahte(200, 200) as unknown as typeof fetch)).toEqual({ tamam: true });
+    expect(await anahtarDogrula({ ...a, anthropic: "" }, URL_, sahte(200, 200, 200) as unknown as typeof fetch)).toEqual({ tamam: true });
   });
 
   it("ağ hatası bağlantı mesajı verir (ilk denenen alan)", async () => {
@@ -77,8 +90,9 @@ describe("anahtarDogrula", () => {
   });
 
   it("her istek 10 sn zaman aşımı sinyaliyle gider", async () => {
-    const f = sahte(200, 200);
+    const f = sahte(200, 200, 200);
     await anahtarDogrula(a, URL_, f as unknown as typeof fetch);
+    expect(f).toHaveBeenCalledTimes(3);
     for (const [, init] of f.mock.calls) expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
@@ -113,7 +127,7 @@ describe("anahtarDogrula", () => {
 
   it("anthropic 404 ve 429 sunucu hatası", async () => {
     for (const kod of [404, 429]) {
-      const s = await anahtarDogrula({ ...a, anthropic: "K" }, URL_, sahte(200, 200, kod) as unknown as typeof fetch);
+      const s = await anahtarDogrula({ ...a, anthropic: "K" }, URL_, sahte(200, 200, 200, kod) as unknown as typeof fetch);
       expect(s).toEqual({ tamam: false, alan: "anthropic", mesaj: `Sunucu yanıt vermedi (HTTP ${kod}).`, tur: "ag" });
     }
   });
@@ -137,11 +151,11 @@ describe("anahtarDogrula", () => {
   });
 
   it("role service_role olan JWT ve sb_secret_ anahtarı denenir", async () => {
-    const f = sahte(200, 200);
+    const f = sahte(200, 200, 200);
     expect(
       await anahtarDogrula({ ...a, supabaseServis: jwt({ role: "service_role" }) }, URL_, f as unknown as typeof fetch),
     ).toEqual({ tamam: true });
-    const g = sahte(200, 200);
+    const g = sahte(200, 200, 200);
     expect(await anahtarDogrula({ ...a, supabaseServis: "sb_secret_abc" }, URL_, g as unknown as typeof fetch)).toEqual({
       tamam: true,
     });

@@ -62,8 +62,31 @@ describe("githubOku", () => {
     expect(s.acik.map((p) => p.ci)).toEqual(["basarisiz", "yok"]);
   });
 
-  it("403 hız sınırı mesajı fırlatır", async () => {
-    const getir = (async () => json({}, 403)) as unknown as typeof fetch;
-    await expect(githubOku("o/r", "tok", getir)).rejects.toThrow("GitHub hız sınırı; birkaç dakika sonra yenileyin");
+  const sabit = (r: () => Response) => (async () => r()) as unknown as typeof fetch;
+  const HIZ = "GitHub hız sınırı; birkaç dakika sonra yenileyin";
+  const IZIN = "GitHub belirtecinin izni yetmiyor (Contents ve Pull requests: Read gerekir)";
+
+  it("403 + x-ratelimit-remaining: 0 ve 429 hız sınırı mesajı fırlatır", async () => {
+    const r403 = () => new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0" } });
+    await expect(githubOku("o/r", "tok", sabit(r403))).rejects.toThrow(HIZ);
+    await expect(githubOku("o/r", "tok", sabit(() => json({}, 429)))).rejects.toThrow(HIZ);
+  });
+
+  it("diğer 403 ve 404 izin mesajı fırlatır", async () => {
+    const r403 = () => new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "4999" } });
+    await expect(githubOku("o/r", "tok", sabit(r403))).rejects.toThrow(IZIN);
+    await expect(githubOku("o/r", "tok", sabit(() => json({}, 403)))).rejects.toThrow(IZIN);
+    await expect(githubOku("o/r", "tok", sabit(() => json({}, 404)))).rejects.toThrow(IZIN);
+  });
+
+  it("401 geçersiz belirteç; zaman aşımı ulaşılamadı", async () => {
+    await expect(githubOku("o/r", "tok", sabit(() => json({}, 401)))).rejects.toThrow(
+      "GitHub belirteci geçersiz ya da süresi dolmuş",
+    );
+    const zaman = (async (_u: string, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException("zaman aşımı", "TimeoutError");
+    }) as unknown as typeof fetch;
+    await expect(githubOku("o/r", "tok", zaman)).rejects.toThrow("GitHub'a ulaşılamadı");
   });
 });

@@ -17,6 +17,8 @@ export interface GelisimVerisi {
 const VARSAYILAN_DEPO = "akastadijital/akilli-urun-merkezi";
 const SERVIS_YOK = "Servis anahtarı yok";
 const TTL_MS = 60_000;
+const PANEL_FONKSIYONU_YOK =
+  "Panel fonksiyonu yok: 20261209090000_ext_panel migration'ı veritabanına uygulanmamış (Ortak B uygular)";
 
 // Önbellek: yalnızca her bölümü "tamam" olan sonuç 60 sn tutulur; hatalar hemen yeniden denenir.
 let onbellek: { zaman: number; veri: GelisimVerisi } | null = null;
@@ -50,8 +52,10 @@ async function uygulananlariOku(): Promise<{ ok: true; adlar: string[] } | { ok:
   if (!sb) return { ok: false, neden: SERVIS_YOK };
   try {
     const { data, error } = await sb.rpc("uygulanan_migrationlar");
+    if (error?.code === "PGRST202") return { ok: false, neden: PANEL_FONKSIYONU_YOK };
     if (error) throw error;
-    return { ok: true, adlar: (Array.isArray(data) ? data : []).map(String) };
+    const adlar = (Array.isArray(data) ? data : []).filter((ad) => ad != null).map(String);
+    return { ok: true, adlar };
   } catch {
     return { ok: false, neden: "Veritabanına ulaşılamadı" };
   }

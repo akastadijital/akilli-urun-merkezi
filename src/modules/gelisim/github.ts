@@ -51,12 +51,16 @@ export async function githubOku(depo: string, belirtec: string, getir: typeof fe
       yanit = await getir(`${temel}${yol}`, {
         headers: { Authorization: `Bearer ${belirtec}`, "X-GitHub-Api-Version": "2022-11-28", Accept: accept },
         cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
       });
     } catch {
       throw new GithubHatasi("GitHub'a ulaşılamadı");
     }
-    if (yanit.status === 403 || yanit.status === 429)
-      throw new GithubHatasi("GitHub hız sınırı; birkaç dakika sonra yenileyin");
+    const hizSiniri =
+      yanit.status === 429 || (yanit.status === 403 && yanit.headers.get("x-ratelimit-remaining") === "0");
+    if (hizSiniri) throw new GithubHatasi("GitHub hız sınırı; birkaç dakika sonra yenileyin");
+    if (yanit.status === 403 || yanit.status === 404)
+      throw new GithubHatasi("GitHub belirtecinin izni yetmiyor (Contents ve Pull requests: Read gerekir)");
     if (yanit.status === 401) throw new GithubHatasi("GitHub belirteci geçersiz ya da süresi dolmuş");
     if (!yanit.ok) throw new GithubHatasi("GitHub'a ulaşılamadı");
     return yanit;
