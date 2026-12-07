@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "kilavuz": "tsx scripts/kilavuz/paket-sql.ts",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {

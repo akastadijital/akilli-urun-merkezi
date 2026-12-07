@@ -1,0 +1,72 @@
+{
+  "surum": 1,
+  "firma": { "slug": "ornek-makine", "ad": "Örnek Makine A.Ş." },
+  "urun": { "slug": "pk-200", "ad": "Paketleme Makinesi", "model": "PK-200", "seriAraligi": "2026-0001 – 2026-9999" },
+  "kilavuz": { "dil": "tr", "revizyon": "Rev. 1.1 (ÖRNEK)", "yayinTarihi": "2026-12-08", "pdfUrl": "#" },
+  "parcalar": [
+    {
+      "baslik": "ÖRNEK: Günlük temizlik",
+      "sayfaBaslangic": 8,
+      "sayfaBitis": 8,
+      "metin": "ÖRNEK METİN. Vardiya sonunda bant yüzeyini nemli bezle silin. Çözücü veya aşındırıcı temizleyici kullanmayın. Temizlikten önce makinenin tamamen durduğundan emin olun.",
+      "parcaEtiketi": "konveyor",
+      "risk": false
+    },
+    {
+      "baslik": "ÖRNEK: Basınç sensörü bakımı",
+      "sayfaBaslangic": 12,
+      "sayfaBitis": 13,
+      "metin": "ÖRNEK METİN. Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO), hat basıncını boşaltın ve yetkili teknisyen çağırın. Sensörü kendiniz sökmeyin.",
+      "parcaEtiketi": "basinc_sensoru",
+      "risk": true
+    },
+    {
+      "baslik": "ÖRNEK: Acil stop butonu",
+      "sayfaBaslangic": 15,
+      "sayfaBitis": 15,
+      "metin": "ÖRNEK METİN. Acil stop butonuna basıldığında makine durur. Yeniden başlatmadan önce nedeni giderin, butonu çevirerek serbest bırakın ve kontrol panelinden onaylayın. Acil stop devresini devre dışı bırakmayın.",
+      "parcaEtiketi": "acil_stop",
+      "risk": true
+    },
+    {
+      "baslik": "ÖRNEK: Bant sıkışması (E-12)",
+      "sayfaBaslangic": 20,
+      "sayfaBitis": 20,
+      "metin": "ÖRNEK METİN. E-12: Bant sıkışması. Makineyi durdurun, ürün kalıntısını temizleyin, bandı elle çevirerek serbest kaldığını kontrol edin ve yeniden başlatın. Hata tekrar ederse servisi arayın.",
+      "parcaEtiketi": "konveyor",
+      "risk": false
+    },
+    {
+      "baslik": "ÖRNEK: Sıcaklık alarmı (E-07)",
+      "sayfaBaslangic": 21,
+      "sayfaBitis": 21,
+      "metin": "ÖRNEK METİN. E-07: Isıtıcı sıcaklığı sınırı aştı. Isıtıcı soğuyana kadar sıcak yüzeylere dokunmayın. Soğuduktan sonra kontrol panelinden alarmı sıfırlayın; alarm sürerse yetkili teknisyene başvurun.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "ÖRNEK: Kontrol paneli menüsü",
+      "sayfaBaslangic": 25,
+      "sayfaBitis": 26,
+      "metin": "ÖRNEK METİN. Kontrol panelinde Ayarlar menüsünden paket uzunluğu ve bant hızı girilir. Değişiklik kaydedilmeden menüden çıkılırsa eski değerler korunur.",
+      "parcaEtiketi": "kontrol_paneli",
+      "risk": false
+    }
+  ],
+  "hataKodlari": [
+    {
+      "kod": "E-12",
+      "anlam": "Bant sıkışması",
+      "olasiNeden": "Bant üzerinde ürün kalıntısı veya yanlış ürün boyu",
+      "cozumAdimlari": "Makineyi durdurun; kalıntıyı temizleyin; bandı elle çevirerek kontrol edin; yeniden başlatın.",
+      "sayfa": 20
+    },
+    {
+      "kod": "E-07",
+      "anlam": "Isıtıcı sıcaklığı sınırı aştı",
+      "olasiNeden": "Sıcaklık sensörü arızası veya yetersiz soğutma",
+      "cozumAdimlari": "Soğumasını bekleyin; alarmı sıfırlayın; sürerse yetkili teknisyene başvurun.",
+      "sayfa": 21
+    }
+  ]
+}

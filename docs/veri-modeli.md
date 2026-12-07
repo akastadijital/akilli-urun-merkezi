@@ -26,6 +26,9 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `chat_logs` yazımı için sunucuda servis rolü istemcisi (`SUPABASE_SERVICE_ROLE_KEY`, yalnızca sunucu).
 - `manual_chunks.embedding` boyutu (1024) embedding modeline göre değişebilir; AI sağlayıcı testinden sonra karar.
 
+## Yayın akışı
+Kılavuz önce `draft`; `approvals` kaydıyla `published` olur (`docs/kilavuz-paketi.md`). Anonim yalnızca published/superseded kılavuzu okur, parçaları hiç okuyamaz.
+
 ## Kurallar
 - Hiçbir tabloda son kullanıcının adı, telefonu, e-postası yok.
 - `manual_chunks.part_tag` ile `parts.tag` aynı değeri taşır: iki kulvarın en kritik bağı (testle korunur).
