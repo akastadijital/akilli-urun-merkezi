@@ -27,6 +27,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Ortak B: şu an
 | Konu | Durum | Not |
 | --- | --- | --- |
+| 0. Ortak kurulum (BASLA.md) | tamam, 2026-12-07 | Windows, Node 24; `npm run check` ve `test:e2e` yeşil. Supabase publishable anahtar ve pluginler bekliyor |
 | 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | sırada | `src/modules/viewer3d/`; 3D dosya <5 MB; örnek model |
 | 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | sırada | `src/modules/olcum/`, `src/app/admin/` |
 | 3. Tanıtım sitesi + alan adı / marka adı kararı | sırada | `src/app/(site)/` |
