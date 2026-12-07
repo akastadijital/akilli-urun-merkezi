@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Masaüstü derleme çıktıları
+    "masaustu/sunucu/**",
+    "masaustu/dist/**",
+    "masaustu/cikti/**",
+    "masaustu/node_modules/**",
   ]),
 ]);
 

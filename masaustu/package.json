@@ -1,0 +1,21 @@
+{
+  "name": "akilli-urun-merkezi-masaustu",
+  "version": "0.1.0",
+  "main": "dist/main.js",
+  "private": true,
+  "scripts": {
+    "sunucu": "node scripts/sunucu-hazirla.mjs",
+    "derle": "tsc -p .",
+    "test": "vitest run",
+    "paketle": "npm run sunucu && npm run derle && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}
