@@ -1,0 +1,34 @@
+# TASLAK: etkinleştirmek için bu dosyayı CODEOWNERS olarak yeniden adlandırın ve
+# @ORTAK-A / @ORTAK-B yerine GitHub kullanıcı adlarını yazın (geçersiz ad GitHub'ta hata gösterir).
+# Sonra main için branch protection: "Require review from Code Owners".
+
+# Ortak A: çekirdek (QR + kılavuz + AI)
+/src/app/p/                    @ORTAK-A
+/src/app/c/                    @ORTAK-A
+/src/app/api/chat/             @ORTAK-A
+/src/app/api/export/           @ORTAK-A
+/src/lib/ai/                   @ORTAK-A
+/src/lib/manual/               @ORTAK-A
+/scripts/kilavuz/          @ORTAK-A
+/musteriler/               @ORTAK-A
+/supabase/migrations/*_core_* @ORTAK-A
+
+# Ortak B: deneyim ve büyüme (3D/AR + ölçüm + demo motoru)
+/src/modules/                  @ORTAK-B
+/src/app/demo/                 @ORTAK-B
+/src/app/admin/                @ORTAK-B
+/src/app/(site)/               @ORTAK-B
+/scripts/demo/             @ORTAK-B
+/scripts/3d/               @ORTAK-B
+/demolar/                  @ORTAK-B
+/satis/                    @ORTAK-B
+/supabase/migrations/*_ext_* @ORTAK-B
+
+# Ortak dosyalar: ikisi de
+/package.json              @ORTAK-A @ORTAK-B
+/CLAUDE.md                 @ORTAK-A @ORTAK-B
+/.claude/                  @ORTAK-A @ORTAK-B
+/.mcp.json                 @ORTAK-A @ORTAK-B
+/docs/kararlar.md          @ORTAK-A @ORTAK-B
+/docs/sozlesmeler.md       @ORTAK-A @ORTAK-B
+/src/lib/contracts.ts          @ORTAK-A @ORTAK-B

@@ -5,6 +5,8 @@ description: Bir müşteri için aylık tek sayfalık rapor hazırlar - QR açı
 
 # Aylık müşteri raporu
 
+Sahip: Ortak B (`src/app/admin/`, `src/modules/olcum/`). Sohbet verisini yalnızca `v_chat_ozet` görünümünden oku (`docs/sozlesmeler.md`).
+
 Girdi: Firma, dönem (ay), Supabase `analytics_events` ve sohbet kayıtları (anonim).
 Çıktı: `musteriler/<firma>/raporlar/<yyyy-mm>.md` ve aynı içerikten tek sayfalık PDF.
 

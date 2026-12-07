@@ -374,7 +374,7 @@ Müşteri soyut bir teklife değil, kendi makinesinin çalışan demosuna ikna o
 
 1. **Kişiselleştirilmiş demo:** Randevu istemeden önce, hedef firmanın açık kataloğundan veya kılavuzundan, o firmanın logosuyla çalışan küçük bir QR demosu hazırlanır. Link LinkedIn veya WhatsApp'tan doğrudan yetkiliye gönderilir. Kendi makinesini çalışan bir asistanla gören yetkilinin dönüş oranı, soğuk e-postaya göre çok daha yüksektir.
 2. **CE danışmanlarıyla ortaklık:** KOBİ'lerin zaten güvendiği ve her yıl para ödediği CE ve makine emniyeti danışmanlarına ilk yıl gelirinden %20–25 pay önerilir. Tek bir danışmanla anlaşmak onlarca sıcak sanayiciye erişim demektir. Danışmanın "önerirsem sorumluluk bana mı kalır?" sorusuna karşı ortak markalı hazır sunum ve "sorumluluk üreticide ve platformda" güvencesi verilir.
-3. **Doğru kişi ve yüz yüze ziyaret:** E-posta okumayan patron yerine 25–38 yaş arası ikinci kuşak yönetici ve dış ticaret / satış sonrası müdürü hedeflenir. OSB'lerde elde tablet ve basılmış örnek lazer QR etiketlerle günde 5–6 firma ziyaret edilir.
+3. **Doğru kişi:** E-posta okumayan patron yerine 25–38 yaş arası ikinci kuşak yönetici ve dış ticaret / satış sonrası müdürü hedeflenir; demo doğrudan ona LinkedIn/WhatsApp'tan gider. Yüz yüze OSB ziyaretleri (tablet, basılı lazer QR etiket) saha satış ortağı olmadığı için şimdilik kapsam dışıdır; satış-lite yeterli dönüşüm vermezse yeniden değerlendirilir (`docs/kararlar.md`).
 
 ### Satış süreci
 
@@ -436,12 +436,13 @@ Bu bölüm hukuki tavsiye değildir; belgeler bir avukatla son haline getirilmel
 
 ## Ekip, roller ve çalışma düzeni
 
-Proje iki ortakla başlıyor. Biri ürünü yapar, diğeri satar; ikisi de müşteriyle konuşur.
+Proje iki yazılımcı ortakla başlıyor; saha satış rolü yok. İki ortak da kod yazar, kulvarları klasör bazında ayrılır ki işler çakışmasın. Satış, ürün-öncülüğünde yürür: demo üretimi otomatiktir, haftalık küçük bir ortak satış bloğuyla gönderilir ve takip edilir (ayrıntı `docs/kulvarlar.md`).
 
 | Rol | Sorumluluklar |
 | --- | --- |
-| Ortak A: Ürün, teknoloji ve üretim | QR ürün sayfası, kılavuz işleme ve çeviri hattı, AI asistan, 3D dosya hazırlama, ölçüm ve sıcak müşteri altyapısı, müşteri kılavuzlarının yayına alınması |
-| Ortak B: Satış, saha ve büyüme | Hedef firma ve CE danışmanı listeleri, kişisel demo dağıtımı, telefon takibi, OSB ziyaretleri, ortaklık görüşmeleri, teklif ve sözleşme kapanışı, müşteri ilişkisi |
+| Ortak A: Çekirdek (QR + kılavuz + AI) | QR ürün sayfası ve kalıcı adresler, kılavuz işleme ve çeviri hattı, AI asistan ve risk kuralları, çekirdek veri modeli, onay kilidi, PDF/HTML dışa aktarma, müşteri kılavuzlarının yayına alınması, teknik görüşmeler |
+| Ortak B: Deneyim ve büyüme (3D/AR + ölçüm + demo motoru) | 3D/AR görüntüleyici ve 3D dosya hattı, ölçüm ve sıcak müşteri altyapısı, `/admin` ve aylık rapor, tanıtım sitesi, kişisel demo üretim hattı ve gönderim kuyruğu, hedef firma ve CE danışmanı listeleri, CE danışmanı ilişkisi |
+| İkisi birlikte | Teklif ve sözleşme kapanışı, haftalık satış bloğu (haftada 4 saat), ortaklık ve hukuk konuları |
 
 ### Yazılı ortaklık prensipleri
 
@@ -453,7 +454,7 @@ Proje iki ortakla başlıyor. Biri ürünü yapar, diğeri satar; ikisi de müş
 ### Araçlar ve ortak hafıza
 
 - **Claude Projesi (ortak çalışma alanı):** Bu doküman, kararlar, satış notları ve müşteri bilgileri burada durur. Hangi sohbetten veya cihazdan çalışılırsa çalışılsın Claude bunları okuyarak başlar.
-- **GitHub deposu:** Tüm kod. İki ortak da aynı depoyla, kendi Claude Code oturumlarıyla çalışır. Claude Code oturumları kişiseldir; ortak durum depoda ve Projede tutulur.
+- **GitHub deposu:** Tüm kod. İki ortak da aynı depoyla, kendi Claude Code oturumlarıyla çalışır. Klasör sahipliği `.github/CODEOWNERS`'ta; kulvarlar arası arayüzler `docs/sozlesmeler.md`'de. Claude Code oturumları kişiseldir; ortak durum depoda ve Projede tutulur.
 - **`CLAUDE.md`:** Deponun kökündeki proje kuralları dosyası. Claude her oturumda okur (örn. "AI asla kılavuz dışı cevap vermez", "son kullanıcıdan kişisel veri alınmaz").
 - **`.mcp.json`:** İki ortakta da aynı Claude Code araçlarının (Supabase, Cloudflare, Playwright, Context7) kurulu olmasını sağlar. Şifreler bu dosyaya girmez.
 - **Kararlar kaydı:** Her önemli karar tarihi ve gerekçesiyle yazılır (depoda `docs/kararlar.md` veya Projede).
@@ -484,7 +485,7 @@ Yol haritası takvime değil, geçiş ölçütlerine bağlıdır. Bir aşamaya, 
    - Yapılacaklar: Gerçek kılavuzla çalışan QR sayfası; dil algılama; PDF indirme ve basılı kopya talebi; güvenlik föyü; kaynaklı AI asistan; güvenlik uyarısı; WhatsApp servis aktarımı; parçaya tıklanabilen bir örnek 3D model.
    - Geçiş ölçütü: Yabancı bir dilde sorulan 20 test sorusunun en az 18'i doğru ve kaynaklı; kılavuz dışı sorularda uydurma cevap yok; sayfa telefonda sorunsuz.
 3. **Demo üretme hattı ve ilk temaslar**
-   - Yapılacaklar: Bir firmanın açık PDF'inden kısa sürede kişisel demo çıkaran süreç (Claude Code skill'i olarak); en güçlü hedef firmalara demo gönderimi; CE danışmanı görüşmeleri; OSB ziyaretleri.
+   - Yapılacaklar: Bir firmanın açık PDF'inden kısa sürede kişisel demo çıkaran süreç (Claude Code skill'i olarak); en güçlü hedef firmalara demo gönderimi (haftada 5); CE danışmanı görüşmeleri (ayda 1); haftalık ortak satış bloğu.
    - Geçiş ölçütü: Bir kişisel demo bir iş gününde hazırlanabiliyor; en az 5 demo gönderilmiş ve en az 2 görüşme yapılmış; en az 1 CE danışmanı ortaklığa sıcak.
 4. **Kurucu pilotlar**
    - Yapılacaklar: Müşteri onay kilidi; HTML + PDF dışa aktarma; revizyon geçmişi; sözleşme ve teklif şablonları; fatura kesebilecek yasal yapı; ilk pilotların yayına alınması.
@@ -526,7 +527,7 @@ Her ay aynı göstergelere bakılır. Hedef değerler ilk müşterilerden gelen 
 Aşağıdaki kararlar verildikçe işaretlenir ve cevabı altına yazılır.
 
 - [ ] **Başlangıç nişi:** İlk referanslar hangi alt nişten toplanacak (paketleme, gıda, tarım, başka)?
-- [ ] **Teknik ve 3D yetkinlik:** Kodu kim, nasıl yazacak? 3D modellemeyi kim yapacak; dışarıdan destek alınacak mı?
+- [ ] **Kulvar ataması ve 3D:** Kim A (çekirdek), kim B (deneyim ve büyüme)? 3D modellemeyi B mi yapacak, dışarıdan destek alınacak mı? (İki ortağın da yazılımcı olduğu karar verildi; bkz. `docs/kulvarlar.md`.)
 - [ ] **İlk gerçek kılavuz:** Demo için kılavuzunu (ve varsa CAD dosyasını) verecek tanıdık bir üretici var mı?
 - [ ] **Başlangıç fiyatı:** İlk müşterilere indirimli Kurucu Pilot mu, tam liste fiyatı mı?
 - [ ] **Dijital Kılavuz paketinde AI:** Temel AI arama bu pakete dahil mi, yoksa yalnızca AI Servis paketinde mi?

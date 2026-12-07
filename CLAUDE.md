@@ -2,6 +2,11 @@
 
 B2B üreticiler için tek QR'dan açılan ürün sayfası: 2023/1230'a uygun çok dilli dijital kılavuz + yalnızca kılavuzdan, sayfa numarasıyla cevap veren AI servis asistanı. 3D/AR ve ölçüm opsiyonel modül. İlk hedef: ihracatçı makine KOBİ'si. Ayrıntı: `docs/proje-tanitim.md` (gerektiğinde oku; her oturumda tamamını okuma).
 
+## Ortak bağlam (her oturum başında oku)
+@docs/baglam.md
+@docs/durum.md
+Oturum sonunda `docs/durum.md`'de kullanıcının kulvarına ait satırı güncelle. Karşı kulvardan isteği oraya "İstekler"e yaz.
+
 ## Teknoloji
 Next.js (App Router) + TypeScript + Tailwind · `<model-viewer>` · Supabase AB bölgesi (Postgres + pgvector + FTS) · Cloudflare R2 · LLM: Claude veya Gemini (karar `docs/kararlar.md`).
 
@@ -14,6 +19,14 @@ Next.js (App Router) + TypeScript + Tailwind · `<model-viewer>` · Supabase AB 
 - Üretici onayı olmadan yayın yok (`approvals`). Tek tıkla HTML + PDF dışa aktarma çalışır.
 - Mobil öncelikli: 375px'te kusursuz; Playwright ile test.
 - 3D dosyalar 5 MB altı (gltf-transform). Arıza seçimi 3D görünümde; AR yalnızca yerleştirme.
+
+## Kulvarlar (iki yazılımcı ortak)
+- Oturum başında kullanıcı "Ben A'yım" veya "Ben B'yim" der; söylemediyse sor.
+- **A: çekirdek** = QR ürün sayfası, kılavuz hattı, AI asistan, çekirdek şema.
+- **B: deneyim ve büyüme** = 3D/AR, ölçüm, demo motoru, tanıtım sitesi, `/admin`.
+- Klasör sahipliği `docs/kulvarlar.md` ve `.github/CODEOWNERS.taslak` (etkinleştirme: KURULUM.md)'ta. Kullanıcının kulvarı dışındaki klasörü değiştirmeden önce dur, sor; gerekiyorsa issue/PR notu hazırla.
+- Kulvarlar arası arayüzler `docs/sozlesmeler.md`'de. Bunları sessizce değiştirme.
+- Branch: `a/<konu>` veya `b/<konu>`. Migration: `<zaman>_core_*` (A), `<zaman>_ext_*` (B).
 
 ## Çalışma
 - Her iş ayrı branch, PR ile main'e.

@@ -5,6 +5,8 @@ description: Hedef bir firmanın herkese açık katalog veya kılavuz PDF'inden,
 
 # Kişisel demo hazırlama
 
+Sahip: Ortak B (`scripts/demo/`, `demolar/`, `src/app/demo/`). Sohbet ve indirme bileşenlerini A'nın export ettiği halde kullan, kopyalama (`docs/sozlesmeler.md` bölüm 5). Satışçı olmadığı için hedef: bir demo bir iş gününde hazır; gönderimi haftalık satış bloğunda sırayla yapan ortak `satis/takip.csv`'ye işler.
+
 Girdi: Firma adı, web sitesi, açık PDF (katalog veya kılavuz), hedef dil(ler), (varsa) yetkili kişinin adı.
 Çıktı: `demolar/<firma>/` altında demo verisi, demo linki, QR görseli ve gönderim mesajı taslağı.
 
