@@ -1,4 +1,4 @@
-// Sahip: B. İç panel: ölçüm hunisi (taslak). Basic Auth ile korunur (src/proxy.ts); parola yoksa 404.
+// Sahip: B. İç panel "Ölçüm" ekranı: ölçüm hunisi (taslak). Üst çubuk/gezinme ve <main> admin/layout.tsx'te. Basic Auth ile korunur (src/proxy.ts); parola yoksa 404.
 // Veri yalnızca sayıdır (oturum sayısı); kişisel veri yok. Grafikler tek renk (büyüklük), tablo görünümü her zaman var.
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,16 +7,16 @@ import { Suspense } from "react";
 import { ARALIKLAR, huniVerisi, type Aralik, type HuniSatiri, type Toplam } from "@/modules/olcum/huni";
 
 export const metadata: Metadata = {
-  title: "Panel · Ölçüm hunisi",
+  title: "Panel · Ölçüm",
   robots: { index: false, follow: false },
 };
 
 export default function AdminPage(props: PageProps<"/admin">) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
       <header className="flex flex-col gap-1">
-        <p className="text-sm text-neutral-500">İç panel</p>
-        <h1 className="text-2xl font-semibold">Ölçüm hunisi</h1>
+        <h1 className="text-2xl font-semibold">Ölçüm</h1>
+        <p className="text-sm text-neutral-500">QR açılışından teklife huni, son 7/30/90 gün.</p>
         <Link href="/admin/rapor" className="text-sm underline">
           Firma raporu (aylık / pilot)
         </Link>
@@ -24,7 +24,7 @@ export default function AdminPage(props: PageProps<"/admin">) {
       <Suspense fallback={<div className="mt-6 h-64 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-900" />}>
         <AdminIcerik searchParams={props.searchParams} />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

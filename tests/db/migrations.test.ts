@@ -377,3 +377,52 @@ describe("aylık rapor (B): rapor_ozet", () => {
     });
   });
 });
+
+describe("masaüstü paneli (B): uygulanan_migrationlar", () => {
+  const panelSql = () => readFileSync(join(dir, "migrations", "20261209090000_ext_panel.sql"), "utf8");
+
+  beforeAll(async () => {
+    // Supabase rolleri: migration'daki yetki bloğu bu roller varken yeniden çalıştırılır.
+    await db.exec(`
+      create role authenticated nologin;
+      create role service_role nologin;
+      grant usage on schema public to authenticated, service_role;
+    `);
+    await db.exec(panelSql());
+  });
+
+  it("anon ve authenticated çalıştıramaz, service_role çalıştırır; tablo yoksa boş küme", async () => {
+    for (const rol of ["anon", "authenticated"]) {
+      await db.exec(`set role ${rol}`);
+      try {
+        await expect(db.query("select * from public.uygulanan_migrationlar()")).rejects.toThrow(/permission denied/);
+      } finally {
+        await db.exec("reset role");
+      }
+    }
+    await db.exec("set role service_role");
+    try {
+      expect((await db.query("select * from public.uygulanan_migrationlar()")).rows).toEqual([]);
+    } finally {
+      await db.exec("reset role");
+    }
+  });
+
+  it("supabase_migrations.schema_migrations varsa adları döner", async () => {
+    await db.exec(`
+      create schema supabase_migrations;
+      create table supabase_migrations.schema_migrations (version text primary key, name text);
+      insert into supabase_migrations.schema_migrations values ('1', 'init'), ('2', 'ext_huni');
+    `);
+    await db.exec("set role service_role");
+    try {
+      const r = await db.query<{ uygulanan_migrationlar: string }>(
+        "select * from public.uygulanan_migrationlar() order by 1",
+      );
+      expect(r.rows.map((x) => x.uygulanan_migrationlar)).toEqual(["ext_huni", "init"]);
+    } finally {
+      await db.exec("reset role");
+      await db.exec("drop schema supabase_migrations cascade");
+    }
+  });
+});

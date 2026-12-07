@@ -32,6 +32,10 @@ export default defineConfig({
       // /admin testleri için yalnızca test kimliği (gerçek parola değil; e2e/admin.spec.ts).
       ADMIN_KULLANICI: "test-admin",
       ADMIN_PAROLA: "test-parola",
+      // Geliştiricinin kabuğundaki belirteç e2e'ye sızmasın: Gelişim ekranı "GitHub belirteci yok" durumunu sınar.
+      GITHUB_TOKEN: "",
+      // Ortam boş kalmalı (kabuk/yerel değer sızmasın): üst çubuk GELİŞTİRME etiketini göstermeli.
+      UYGULAMA_ORTAMI: "",
     },
   },
 });

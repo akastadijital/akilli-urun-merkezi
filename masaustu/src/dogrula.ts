@@ -34,7 +34,9 @@ function yayinlanabilirMi(anahtar: string): boolean {
   }
 }
 
-const GITHUB_ADRES = "https://api.github.com/repos/akastadijital/akilli-urun-merkezi/releases?per_page=1";
+const GITHUB_DEPO = "https://api.github.com/repos/akastadijital/akilli-urun-merkezi";
+const GITHUB_ADRES = `${GITHUB_DEPO}/releases?per_page=1`;
+const GITHUB_PR_ADRES = `${GITHUB_DEPO}/pulls?per_page=1`;
 
 /** Sırayla Supabase, GitHub, (varsa) Anthropic; ilk hatada durur. Anahtar değerleri mesaja yazılmaz. */
 export async function anahtarDogrula(
@@ -60,21 +62,29 @@ export async function anahtarDogrula(
     };
   }
 
-  // "geçersiz": anahtarın reddedildiği kodlar. Diğer 2xx dışı yanıtlar sunucu sorunudur.
-  const adimlar: { alan: Alan; url: string; headers: Record<string, string>; mesaj: string; gecersiz: number[] }[] = [
+  // "geçersiz": anahtarın reddedildiği kodlar → mesaj. Diğer 2xx dışı yanıtlar sunucu sorunudur.
+  const supabaseGecersiz = "Supabase servis anahtarı geçersiz.";
+  const githubIcerik = "GitHub belirteci bu depoyu okuyamıyor (Contents: Read gerekir).";
+  const githubPr = "GitHub belirteci PR'ları okuyamıyor (Pull requests: Read gerekir).";
+  const githubBasliklari = { Authorization: `Bearer ${a.githubBelirteci}`, Accept: "application/vnd.github+json" };
+  const adimlar: { alan: Alan; url: string; headers: Record<string, string>; gecersiz: Record<number, string> }[] = [
     {
       alan: "supabaseServis",
       url: `${supabaseUrl.replace(/\/+$/, "")}/rest/v1/products?select=id&limit=1`,
       headers: { apikey: a.supabaseServis, Authorization: `Bearer ${a.supabaseServis}` },
-      mesaj: "Supabase servis anahtarı geçersiz.",
-      gecersiz: [401, 403],
+      gecersiz: { 401: supabaseGecersiz, 403: supabaseGecersiz },
     },
     {
       alan: "githubBelirteci",
       url: GITHUB_ADRES,
-      headers: { Authorization: `Bearer ${a.githubBelirteci}`, Accept: "application/vnd.github+json" },
-      mesaj: "GitHub belirteci bu depoyu okuyamıyor (Contents: Read gerekir).",
-      gecersiz: [401, 403, 404],
+      headers: githubBasliklari,
+      gecersiz: { 401: "GitHub belirteci geçersiz ya da süresi dolmuş.", 403: githubIcerik, 404: githubIcerik },
+    },
+    {
+      alan: "githubBelirteci",
+      url: GITHUB_PR_ADRES,
+      headers: githubBasliklari,
+      gecersiz: { 403: githubPr, 404: githubPr },
     },
   ];
   if (a.anthropic) {
@@ -82,8 +92,7 @@ export async function anahtarDogrula(
       alan: "anthropic",
       url: "https://api.anthropic.com/v1/models",
       headers: { "x-api-key": a.anthropic, "anthropic-version": "2023-06-01" },
-      mesaj: "Anthropic anahtarı geçersiz.",
-      gecersiz: [401, 403],
+      gecersiz: { 401: "Anthropic anahtarı geçersiz.", 403: "Anthropic anahtarı geçersiz." },
     });
   }
 
@@ -95,7 +104,8 @@ export async function anahtarDogrula(
         signal: AbortSignal.timeout(10000),
       });
       if (!r.ok) {
-        if (adim.gecersiz.includes(r.status)) return { tamam: false, alan: adim.alan, mesaj: adim.mesaj, tur: "gecersiz" };
+        const mesaj = adim.gecersiz[r.status];
+        if (mesaj) return { tamam: false, alan: adim.alan, mesaj, tur: "gecersiz" };
         return { tamam: false, alan: adim.alan, mesaj: `Sunucu yanıt vermedi (HTTP ${r.status}).`, tur: "ag" };
       }
     } catch (e) {
