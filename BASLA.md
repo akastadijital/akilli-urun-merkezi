@@ -84,7 +84,7 @@ Yönetim paneli (Gelişim, Gelen kutusu, Firmalar) kod bilmeden kullanılan, ken
 
 1. Depoda **Releases** sayfasını aç (https://github.com/akastadijital/akilli-urun-merkezi/releases), en yeni sürümden `…Setup….exe` dosyasını indir ve çalıştır.
 2. Windows SmartScreen uyarırsa: **Ek bilgi → Yine de çalıştır** (uygulama henüz imzalı değil).
-3. GitHub belirteci oluştur: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: **Only select repositories** → yalnızca `akastadijital/akilli-urun-merkezi`. Permissions: **Contents: Read-only** , **Pull requests: Read-only** ve **Checks: Read-only** (Metadata otomatik gelir; Checks yalnızca CI durumunu göstermek için). Expiration: 90 gün. Belirteci kimseyle paylaşma.
+3. GitHub belirteci oluştur: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: **Only select repositories** → yalnızca `akastadijital/akilli-urun-merkezi`. Permissions: **Contents: Read-only**, **Pull requests: Read-only** ve **Checks: Read-only** (Metadata otomatik gelir; Checks yalnızca CI durumunu göstermek için). Expiration: 90 gün. Belirteci kimseyle paylaşma.
 4. Supabase **servis (secret) anahtarını** ortaktan güvenli kanaldan al (parola yöneticisi ya da yüz yüze). E-posta veya sohbete düz metin olarak yazılmaz.
 5. Uygulamayı aç, kurulum ekranını doldur: **Ben** (A veya B), Supabase servis anahtarı, GitHub belirteci, istersen Anthropic anahtarı. Supabase adresi ve genel anahtar uygulamanın içinde hazırdır. Anahtarlar Windows şifre kasasında saklanır, dosyaya yazılmaz.
 6. Güncelleme: uygulama açılışta kendini günceller. Güncelleme hazırsa menüden **Yeniden başlat ve güncelle**'ye bas.
