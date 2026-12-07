@@ -10,9 +10,14 @@ vi.mock("./taslak", () => ({ taslakOku: async () => d.taslak }));
 
 import { qrYaniti } from "./qr-etiket";
 
-const taslak = (urunler: string[]) => ({
+const taslak = (urunler: string[], yayinda = true) => ({
   durum: "tamam",
-  veri: { firmaSlug: "ornek-makine", adim: 8, guncelleme: "x", veri: { firma: {}, urunler: urunler.map((slug) => ({ slug })) } },
+  veri: {
+    firmaSlug: "ornek-makine",
+    adim: 8,
+    guncelleme: "x",
+    veri: { firma: {}, urunler: urunler.map((slug) => ({ slug, yayinda })) },
+  },
 });
 
 beforeEach(() => {
@@ -38,6 +43,10 @@ describe("qrYaniti", () => {
   it("taslaktaki ürün: PNG", async () => {
     d.taslak = taslak(["pk-200"]);
     expect((await qrYaniti("ornek-makine", "pk-200", "https://ornek.com")).status).toBe(200);
+  });
+  it("taslakta var ama yayında değil: 404", async () => {
+    d.taslak = taslak(["pk-200"], false);
+    expect((await qrYaniti("ornek-makine", "pk-200", null)).status).toBe(404);
   });
   it("taslakta olmayan ama çekirdekte bu firmanın ürünü: PNG", async () => {
     d.taslak = taslak(["pk-300"]);

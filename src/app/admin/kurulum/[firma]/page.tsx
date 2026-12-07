@@ -8,7 +8,7 @@ import { Suspense } from "react";
 import { SITE_URL } from "@/app/(site)/site";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { kontrolMaddeleri } from "@/modules/kurulum/akis";
-import { cekirdekFirma, taslakIcerik } from "@/modules/kurulum/cekirdek";
+import { cekirdekFirma, kilavuzDurumu, taslakIcerik } from "@/modules/kurulum/cekirdek";
 import { DIL_ADI } from "@/modules/kurulum/form";
 import { taslakOku, type KurulumTaslagi, type UrunTaslagi } from "@/modules/kurulum/taslak";
 import { Yok } from "../../_panel/Parcalar";
@@ -30,7 +30,7 @@ import { FirmaFormu } from "../_bilesen/FirmaFormu";
 import { IslemeAdimi } from "../_bilesen/IslemeAdimi";
 import { KilavuzFormu } from "../_bilesen/KilavuzFormu";
 import { KontrolAdimi } from "../_bilesen/KontrolAdimi";
-import { OnayAdimi } from "../_bilesen/OnayAdimi";
+import { OnayAdimi, YayinTamamla } from "../_bilesen/OnayAdimi";
 import { OnizlemeAdimi } from "../_bilesen/OnizlemeAdimi";
 import { QrAdimi } from "../_bilesen/QrAdimi";
 import { UrunEklemeBaslat } from "../_bilesen/UrunEklemeBaslat";
@@ -193,17 +193,8 @@ function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: nu
               QR etiketine geç
             </Link>
           </section>
-        ) : u.kilavuz ? (
-          <OnayAdimi
-            firma={t.firmaSlug}
-            urun={u.slug}
-            guncelleme={t.guncelleme}
-            ortam={ortamBilgisi().ortam}
-            kunye={kunye(u.kilavuz)}
-            geri={baglanti(6)}
-          />
         ) : (
-          <Yok neden="Önce paketi aktarın (4. adım)." />
+          <OnayBolumu t={t} u={u} geri={baglanti(6)} />
         )
       ) : (
         <QrAdimi
@@ -252,6 +243,27 @@ function KilavuzSaltOkunur({ u, ileri }: { u: UrunTaslagi; ileri: string }) {
 }
 
 const kunye = (k: NonNullable<UrunTaslagi["kilavuz"]>) => `${DIL_ADI[k.dil]} · ${k.revizyon} · ${k.tarih}`;
+
+/**
+ * 7. adım (ürün henüz taslakta yayında değil): çekirdekte kılavuz zaten yayındaysa (önceki deneme yarıda kaldı)
+ * ad/unvan formu yerine "Kurulumu tamamla"; değilse onay formu.
+ */
+async function OnayBolumu({ t, u, geri }: { t: KurulumTaslagi; u: UrunTaslagi; geri: string }) {
+  if (!u.kilavuz || !u.kilitli) return <Yok neden="Önce paketi aktarın (4. adım)." />;
+  const r = await kilavuzDurumu(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
+  if (r.durum === "yok") return <Yok neden={r.neden} />;
+  if (r.veri === "published") return <YayinTamamla firma={t.firmaSlug} urun={u.slug} guncelleme={t.guncelleme} />;
+  return (
+    <OnayAdimi
+      firma={t.firmaSlug}
+      urun={u.slug}
+      guncelleme={t.guncelleme}
+      ortam={ortamBilgisi().ortam}
+      kunye={kunye(u.kilavuz)}
+      geri={geri}
+    />
+  );
+}
 
 /** 6. adım: aktarılan kılavuzun özeti (veritabanından). */
 async function OnizlemeBolumu({ t, u, geri, ileri }: { t: KurulumTaslagi; u: UrunTaslagi; geri: string; ileri?: string }) {

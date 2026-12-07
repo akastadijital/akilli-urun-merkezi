@@ -1,5 +1,5 @@
 // Sahip: B. Sihirbaz adım 8: ürün QR etiketinin PNG'si (GET /admin/kurulum/<firma>/qr/<urun>, Basic Auth).
-// Adresler kalıpla denetlenir. Anahtar varsa ürün bu firmanın olmalı (taslakta ya da çekirdekte);
+// Adresler kalıpla denetlenir. Anahtar varsa ürün bu firmanın olmalı (taslakta yayında ya da çekirdekte);
 // anahtarsız (yerel/e2e) yalnızca kalıp denetlenir: QR herkese açık kalıcı adresi taşır, gizli veri yok.
 import { qrPng } from "@/modules/demo/qr-png";
 import { SLUG_KALIBI } from "./adres";
@@ -15,7 +15,10 @@ export async function qrYaniti(firma: string, urun: string, site: string | null)
   if (servisVar()) {
     const t = await taslakOku(firma);
     if (t.durum === "yok") return metinYanit(503, t.neden);
-    if (!t.veri?.veri.urunler.some((u) => u.slug === urun)) {
+    const taslaktaki = t.veri?.veri.urunler.find((u) => u.slug === urun);
+    // Taslaktaki ürün: QR yalnızca yayından sonra (8. adım).
+    if (taslaktaki && !taslaktaki.yayinda) return metinYanit(404, "Ürün henüz yayında değil.");
+    if (!taslaktaki) {
       const sahip = await cekirdekUrunFirmasi(urun);
       if (sahip.durum === "yok") return metinYanit(503, sahip.neden);
       if (sahip.veri !== firma) return metinYanit(404, "Bu firmada böyle bir ürün yok.");

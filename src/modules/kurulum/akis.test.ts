@@ -8,6 +8,8 @@ import {
   kontrolMaddeleri,
   kontrolSonrasi,
   onizlemeSonrasi,
+  yayinKarari,
+  yayinKaydet,
   yayinOncesi,
   yayinSonrasi,
 } from "./akis";
@@ -190,5 +192,58 @@ describe("yayinSonrasi", () => {
     expect(r.veri.urunler[0]).toMatchObject({ yayinda: true, adim: 8 });
     expect(r.veri.urunler[1]).toEqual(t.veri.urunler[1]);
     expect(r.adim).toBe(8);
+  });
+});
+
+describe("yayinKarari", () => {
+  it("taslak kılavuz: yayınla", () => expect(yayinKarari("draft")).toBe("yayinla"));
+  it("zaten yayında (önceki deneme yayınladı): yalnızca taslağı kaydet", () =>
+    expect(yayinKarari("published")).toBe("sadece-taslak"));
+  it("eskimiş revizyon: hata", () =>
+    expect(yayinKarari("superseded")).toEqual({ neden: "Bu revizyon eskimiş; yeni revizyon aktarın." }));
+  it("kılavuz yok: hata", () =>
+    expect(yayinKarari(null)).toEqual({ neden: "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın." }));
+});
+
+describe("yayinKaydet", () => {
+  const t = taslak([urun({ kilitli: true, adim: 7 })]);
+  it("ilk kayıt başarılıysa yeniden okumaz", async () => {
+    const kayitlar: [KurulumTaslagi, string][] = [];
+    const r = await yayinKaydet(
+      t,
+      "pk-200",
+      async (x, d) => (kayitlar.push([x, d]), { tamam: true }),
+      async () => {
+        throw new Error("okunmamalı");
+      },
+    );
+    expect(r).toEqual({ tamam: true });
+    expect(kayitlar).toHaveLength(1);
+    expect(kayitlar[0][1]).toBe(t.guncelleme);
+    expect(kayitlar[0][0].veri.urunler[0]).toMatchObject({ yayinda: true, adim: 8 });
+  });
+  it("ilk kayıt çakışırsa taslağı bir kez yeniden okur ve taze damgayla yeniden dener", async () => {
+    const taze = { ...t, guncelleme: "2026-12-08T12:00:00.000Z", veri: { ...t.veri, firma: { ...t.veri.firma, ad: "Yeni ad" } } };
+    const kayitlar: [KurulumTaslagi, string][] = [];
+    let n = 0;
+    const r = await yayinKaydet(
+      t,
+      "pk-200",
+      async (x, d) => (kayitlar.push([x, d]), ++n === 1 ? { tamam: false, neden: "çakışma" } : { tamam: true }),
+      async () => ({ durum: "tamam", veri: taze }),
+    );
+    expect(r).toEqual({ tamam: true });
+    expect(kayitlar.map((k) => k[1])).toEqual([t.guncelleme, taze.guncelleme]);
+    expect(kayitlar[1][0].veri.firma.ad).toBe("Yeni ad");
+    expect(kayitlar[1][0].veri.urunler[0]).toMatchObject({ yayinda: true, adim: 8 });
+  });
+  it("yeniden deneme de başarısızsa nedeni döner", async () => {
+    const r = await yayinKaydet(
+      t,
+      "pk-200",
+      async () => ({ tamam: false, neden: "çakışma" }),
+      async () => ({ durum: "yok", neden: "Veritabanına ulaşılamadı" }),
+    );
+    expect(r).toEqual({ tamam: false, neden: "Veritabanına ulaşılamadı" });
   });
 });

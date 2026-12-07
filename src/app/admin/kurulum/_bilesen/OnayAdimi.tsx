@@ -6,7 +6,7 @@ import { useState } from "react";
 import { onaylayanMetni } from "@/modules/kurulum/onay";
 import { MUREKKEP, SOLUK, YUZEY } from "../../_panel/stil";
 import { yayinla } from "../eylemler";
-import { Alan, Dugmeler, GIRDI, GenelHata, alanAria, useFormGonder } from "./alanlar";
+import { ANA_DUGME, Alan, Dugmeler, GIRDI, GenelHata, alanAria, useFormGonder } from "./alanlar";
 
 export function OnayAdimi({
   firma,
@@ -60,6 +60,25 @@ export function OnayAdimi({
       </div>
       <p className={`text-sm ${SOLUK}`}>Yayından sonra bu revizyon değiştirilemez; yeni revizyon ayrı kılavuz olarak eklenir.</p>
       <Dugmeler geri={geri} bekliyor={bekliyor} etiket="Yayınla" bekleyenEtiket="Yayınlanıyor…" />
+    </form>
+  );
+}
+
+/** Kılavuz çekirdekte yayında ama taslak tamamlanmamış (önceki yayın denemesi yarıda): yalnızca taslağı tamamlar. */
+export function YayinTamamla({ firma, urun, guncelleme }: { firma: string; urun: string; guncelleme: string }) {
+  const { durum, bekliyor, onSubmit } = useFormGonder(yayinla);
+  return (
+    <form onSubmit={onSubmit} className={`mt-8 flex max-w-xl flex-col gap-4 rounded-xl px-6 py-5 ${YUZEY}`}>
+      <input type="hidden" name="firma" value={firma} />
+      <input type="hidden" name="urun" value={urun} />
+      <input type="hidden" name="guncelleme" value={guncelleme} />
+      <p className={`text-[15px] ${MUREKKEP}`}>Kılavuz yayında; kurulumu tamamlayın.</p>
+      <GenelHata durum={durum} />
+      <div>
+        <button type="submit" disabled={bekliyor} className={ANA_DUGME}>
+          {bekliyor ? "Kaydediliyor…" : "Kurulumu tamamla"}
+        </button>
+      </div>
     </form>
   );
 }

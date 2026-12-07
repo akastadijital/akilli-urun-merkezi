@@ -4,7 +4,7 @@ const servis = vi.hoisted(() => ({ istemci: null as unknown }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
 
 import type { Paket } from "@/lib/manual/paket";
-import { cekirdekFirma, cekirdekUrunFirmasi, kilavuzAktar, kilavuzYayinla, taslakIcerik } from "./cekirdek";
+import { cekirdekFirma, cekirdekUrunFirmasi, kilavuzAktar, kilavuzDurumu, kilavuzYayinla, taslakIcerik } from "./cekirdek";
 
 type Yanit = { data: unknown; error: { code?: string; message: string } | null };
 
@@ -161,5 +161,39 @@ describe("cekirdekFirma", () => {
     expect(await cekirdekFirma("g")).toEqual({ durum: "tamam", veri: null });
     servis.istemci = sahte({ hata: true });
     expect(await cekirdekFirma("f")).toEqual({ durum: "yok", neden: "Veritabanına ulaşılamadı" });
+  });
+});
+
+describe("kilavuzDurumu", () => {
+  const tablolar = {
+    companies: [
+      { id: "c1", slug: "ornek-makine" },
+      { id: "c2", slug: "baska" },
+    ],
+    products: [{ id: "p1", slug: "pk-200", company_id: "c1" }],
+    manuals: [
+      { id: "m1", product_id: "p1", locale: "tr", revision: "Rev. 3", status: "published" },
+      { id: "m2", product_id: "p1", locale: "en", revision: "Rev. 3", status: "draft" },
+    ],
+  };
+  it("anahtar yoksa yok", async () =>
+    expect(await kilavuzDurumu("ornek-makine", "pk-200", "tr", "Rev. 3")).toEqual({ durum: "yok", neden: "Sunucu anahtarı yok" }));
+  it("firmanın ürününün bu dil+revizyondaki kılavuzunun durumu", async () => {
+    servis.istemci = sahte({ tablolar });
+    expect(await kilavuzDurumu("ornek-makine", "pk-200", "tr", "Rev. 3")).toEqual({ durum: "tamam", veri: "published" });
+    expect(await kilavuzDurumu("ornek-makine", "pk-200", "en", "Rev. 3")).toEqual({ durum: "tamam", veri: "draft" });
+  });
+  it("kılavuz yok, ürün başka firmanın ya da firma yok: null", async () => {
+    servis.istemci = sahte({ tablolar });
+    expect(await kilavuzDurumu("ornek-makine", "pk-200", "de", "Rev. 3")).toEqual({ durum: "tamam", veri: null });
+    expect(await kilavuzDurumu("baska", "pk-200", "tr", "Rev. 3")).toEqual({ durum: "tamam", veri: null });
+    expect(await kilavuzDurumu("olmayan", "pk-200", "tr", "Rev. 3")).toEqual({ durum: "tamam", veri: null });
+  });
+  it("okuma hatası: yok", async () => {
+    servis.istemci = sahte({ hata: true });
+    expect(await kilavuzDurumu("ornek-makine", "pk-200", "tr", "Rev. 3")).toEqual({
+      durum: "yok",
+      neden: "Veritabanına ulaşılamadı",
+    });
   });
 });

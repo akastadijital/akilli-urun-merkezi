@@ -11,6 +11,8 @@ describe("onaylayanMetni", () => {
   it("CANLI ortamında önek yok", () =>
     expect(onaylayanMetni("CANLI", "Ayşe Kaya", "Teknik Müdür")).toBe("Ayşe Kaya, Teknik Müdür"));
   it("boşlukları kırpar", () => expect(onaylayanMetni("CANLI", "  Ayşe Kaya ", " Teknik Müdür ")).toBe("Ayşe Kaya, Teknik Müdür"));
+  it("boşluk ve denetim karakterlerini teke indirir", () =>
+    expect(onaylayanMetni("CANLI", "Ayşe\n\t  Kaya\u0000", "Teknik\r\nMüdür")).toBe("Ayşe Kaya, Teknik Müdür"));
   it("önek sabiti", () => expect(TEST_ONAY_ONEKI).toBe("TEST — üretici onayı değildir"));
 });
 

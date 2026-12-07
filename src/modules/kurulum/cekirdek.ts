@@ -113,6 +113,58 @@ export async function kilavuzYayinla(g: {
   }
 }
 
+export type KilavuzDurumu = "draft" | "published" | "superseded";
+type Sb = NonNullable<ReturnType<typeof getServiceSupabase>>;
+
+/** Firmanın (company_id ile daraltılmış) ürününün dil+revizyondaki kılavuzu; yoksa null. Hata fırlatır. */
+async function kilavuzBul(
+  sb: Sb,
+  firmaSlug: string,
+  urunSlug: string,
+  dil: string,
+  revizyon: string,
+): Promise<{ id: string; durum: KilavuzDurumu } | null> {
+  const firma = await sb.from("companies").select("id").eq("slug", firmaSlug).maybeSingle();
+  if (firma.error) throw firma.error;
+  if (!firma.data) return null;
+  const urun = await sb
+    .from("products")
+    .select("id")
+    .eq("slug", urunSlug)
+    .eq("company_id", (firma.data as { id: string }).id)
+    .maybeSingle();
+  if (urun.error) throw urun.error;
+  if (!urun.data) return null;
+  const k = await sb
+    .from("manuals")
+    .select("id, status")
+    .eq("product_id", (urun.data as { id: string }).id)
+    .eq("locale", dil)
+    .eq("revision", revizyon)
+    .maybeSingle();
+  if (k.error) throw k.error;
+  if (!k.data) return null;
+  const d = k.data as { id: string; status: KilavuzDurumu };
+  return { id: d.id, durum: d.status };
+}
+
+/** Kılavuzun çekirdekteki durumu (yayın adımının yeniden denenebilmesi için); kılavuz yoksa null. */
+export async function kilavuzDurumu(
+  firmaSlug: string,
+  urunSlug: string,
+  dil: string,
+  revizyon: string,
+): Promise<Bolum<KilavuzDurumu | null>> {
+  const sb = getServiceSupabase();
+  if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
+  try {
+    const k = await kilavuzBul(sb, firmaSlug, urunSlug, dil, revizyon);
+    return { durum: "tamam", veri: k?.durum ?? null };
+  } catch {
+    return { durum: "yok", neden: ULASILAMADI };
+  }
+}
+
 export interface TaslakIcerik {
   /** sayfa: "3" ya da "3–4" */
   parcalar: { baslik: string; sayfa: string; risk: boolean; metin: string }[];
@@ -134,28 +186,9 @@ export async function taslakIcerik(
   if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
   const BULUNAMADI = "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın.";
   try {
-    const firma = await sb.from("companies").select("id").eq("slug", firmaSlug).maybeSingle();
-    if (firma.error) throw firma.error;
-    if (!firma.data) return { durum: "yok", neden: BULUNAMADI };
-    const urun = await sb
-      .from("products")
-      .select("id")
-      .eq("slug", urunSlug)
-      .eq("company_id", (firma.data as { id: string }).id)
-      .maybeSingle();
-    if (urun.error) throw urun.error;
-    const kilavuz = urun.data
-      ? await sb
-          .from("manuals")
-          .select("id")
-          .eq("product_id", (urun.data as { id: string }).id)
-          .eq("locale", dil)
-          .eq("revision", revizyon)
-          .maybeSingle()
-      : null;
-    if (kilavuz?.error) throw kilavuz.error;
-    if (!kilavuz?.data) return { durum: "yok", neden: BULUNAMADI };
-    const id = (kilavuz.data as { id: string }).id;
+    const kilavuz = await kilavuzBul(sb, firmaSlug, urunSlug, dil, revizyon);
+    if (!kilavuz) return { durum: "yok", neden: BULUNAMADI };
+    const id = kilavuz.id;
     const [parcalar, kodlar] = await Promise.all([
       sb
         .from("manual_chunks")

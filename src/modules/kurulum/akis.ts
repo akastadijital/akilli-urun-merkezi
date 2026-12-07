@@ -1,6 +1,7 @@
 // Sahip: B. Sihirbaz eylemlerinin saf kuralları (adım 1–5): iyimser kilit damgası, kilitli ürün, aktarım eki,
 // aktarım sonrası taslak, 5. adım kontrol maddeleri. eylemler.ts çağırır; burada veritabanı yok.
-import type { AktarimEki, TaslakIcerik } from "./cekirdek";
+import type { Bolum } from "@/modules/gelisim/veri";
+import type { AktarimEki, KilavuzDurumu, TaslakIcerik } from "./cekirdek";
 import type { KurulumTaslagi, UrunTaslagi } from "./taslak";
 
 export const CAKISMA = "Bu kurulum başka bilgisayarda değişti; sayfayı yenileyin.";
@@ -170,4 +171,37 @@ export function yayinSonrasi(t: KurulumTaslagi, urunSlug: string): KurulumTaslag
       urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, yayinda: true, adim: 8 } : x)),
     },
   };
+}
+
+/**
+ * Çekirdekteki kılavuz durumuna göre "Yayınla": taslaksa yayınla; zaten yayındaysa (önceki deneme yayınlayıp
+ * taslağı kaydedemedi) yalnızca taslağı kaydet. Onay kaydı varlığını DB tetikleyicisi (onay kilidi) güvenceler.
+ */
+export function yayinKarari(durum: KilavuzDurumu | null): "yayinla" | "sadece-taslak" | { neden: string } {
+  if (durum === "draft") return "yayinla";
+  if (durum === "published") return "sadece-taslak";
+  if (durum === "superseded") return { neden: "Bu revizyon eskimiş; yeni revizyon aktarın." };
+  return { neden: "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın." };
+}
+
+type Kaydet = (t: KurulumTaslagi, damga: string) => Promise<{ tamam: true } | { tamam: false; neden: string }>;
+type Oku = (firmaSlug: string) => Promise<Bolum<KurulumTaslagi | null>>;
+
+/**
+ * Yayından sonra taslağı kaydeder (ürün yayında, 8. adım). Yayın geri alınmadığı için çakışmada taslak bir kez
+ * yeniden okunur ve taze damgayla yeniden denenir (başka bilgisayarın değişikliği korunur).
+ */
+export async function yayinKaydet(
+  t: KurulumTaslagi,
+  urunSlug: string,
+  kaydet: Kaydet,
+  oku: Oku,
+): Promise<{ tamam: true } | { tamam: false; neden: string }> {
+  const ilk = await kaydet(yayinSonrasi(t, urunSlug), t.guncelleme);
+  if (ilk.tamam) return { tamam: true };
+  const taze = await oku(t.firmaSlug);
+  if (taze.durum === "yok") return { tamam: false, neden: taze.neden };
+  if (!taze.veri) return { tamam: false, neden: ilk.neden };
+  const ikinci = await kaydet(yayinSonrasi(taze.veri, urunSlug), taze.veri.guncelleme);
+  return ikinci.tamam ? { tamam: true } : { tamam: false, neden: ikinci.neden };
 }

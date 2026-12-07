@@ -15,13 +15,15 @@ import {
   kontrolSonrasi,
   onizlemeSonrasi,
   urunSahipligi,
+  yayinKarari,
+  yayinKaydet,
   yayinOncesi,
-  yayinSonrasi,
 } from "@/modules/kurulum/akis";
 import {
   cekirdekFirma,
   cekirdekUrunFirmasi,
   kilavuzAktar,
+  kilavuzDurumu,
   kilavuzYayinla,
   servisVar,
   taslakIcerik,
@@ -363,6 +365,9 @@ export async function onizlemeGec(_onceki: FormDurumu, fd: FormData): Promise<Fo
  * Yayından ÖNCE: damga kayıtlıyla aynı, ürün aktarılmış ve kontrolü bitmiş. Onay metni yalnızca burada, ortama
  * göre kurulur (CANLI dışında "TEST — üretici onayı değildir" öneki; istemciden gelen metne güvenilmez).
  * Ad ve unvan taslağa yazılmaz; yalnızca approvals'a gider. Sonra ürün yayında, 8. adımda (QR).
+ * Yeniden denenebilir: kılavuz çekirdekte zaten yayındaysa (önceki deneme yayınlayıp taslağı kaydedemedi)
+ * kilavuz_yayinla atlanır, yalnızca taslak tamamlanır (ad/unvan istenmez). Taslak kaydı çakışırsa bir kez
+ * yeniden okunup denenir.
  */
 export async function yayinla(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
@@ -374,19 +379,26 @@ export async function yayinla(_onceki: FormDurumu, fd: FormData): Promise<FormDu
   const once = yayinOncesi(t, metin(fd, "urun"));
   if ("neden" in once) return { hatalar: {}, genel: once.neden };
 
-  const ad = metin(fd, "ad");
-  const unvan = metin(fd, "unvan");
-  const hatalar = onayDenetle(ad, unvan);
-  if (hataVar(hatalar)) return { hatalar };
+  const cekirdek = await kilavuzDurumu(t.firmaSlug, once.u.slug, once.kilavuz.dil, once.kilavuz.revizyon);
+  if (cekirdek.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+  const karar = yayinKarari(cekirdek.veri);
+  if (typeof karar === "object") return { hatalar: {}, genel: karar.neden };
 
-  const y = await kilavuzYayinla({
-    urun: once.u.slug,
-    dil: once.kilavuz.dil,
-    revizyon: once.kilavuz.revizyon,
-    onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan),
-  });
-  if (!y.tamam) return { hatalar: {}, genel: y.neden };
-  const k = await taslakKaydet(yayinSonrasi(t, once.u.slug), damga.damga);
-  if (!k.tamam) return { hatalar: {}, genel: `Kılavuz yayınlandı ama kurulum kaydedilemedi: ${k.neden}` };
+  if (karar === "yayinla") {
+    const ad = metin(fd, "ad");
+    const unvan = metin(fd, "unvan");
+    const hatalar = onayDenetle(ad, unvan);
+    if (hataVar(hatalar)) return { hatalar };
+    const y = await kilavuzYayinla({
+      urun: once.u.slug,
+      dil: once.kilavuz.dil,
+      revizyon: once.kilavuz.revizyon,
+      onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan),
+    });
+    if (!y.tamam) return { hatalar: {}, genel: y.neden };
+  }
+  const k = await yayinKaydet(t, once.u.slug, taslakKaydet, taslakOku);
+  if (!k.tamam)
+    return { hatalar: {}, genel: `Kılavuz yayında ama kurulum kaydedilemedi: ${k.neden}. Sayfayı yenileyip tamamlayın.` };
   redirect(kurulumYolu(t.firmaSlug, `?urun=${once.u.slug}&adim=8`));
 }

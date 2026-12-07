@@ -8,18 +8,21 @@ export const TEST_ONAY_ONEKI = "TEST — üretici onayı değildir";
 const EN_COK = 200;
 const UZUN = "En çok 200 karakter.";
 
+/** Boşluk ve denetim karakterlerini (satır sonu, sekme, NUL…) teke indirir, kırpar. */
+const sade = (s: string) => s.replace(/[\s\p{Cc}]+/gu, " ").trim();
+
 /** CANLI: "Ad Soyad, Unvan"; diğer ortamlar (TEST, GELİŞTİRME): "TEST — üretici onayı değildir: Ad Soyad, Unvan". */
 export function onaylayanMetni(ortam: "TEST" | "CANLI" | "GELİŞTİRME", ad: string, unvan: string): string {
-  const kisi = `${ad.trim()}, ${unvan.trim()}`;
+  const kisi = `${sade(ad)}, ${sade(unvan)}`;
   return ortam === "CANLI" ? kisi : `${TEST_ONAY_ONEKI}: ${kisi}`;
 }
 
 export function onayDenetle(ad: string, unvan: string): AlanHatalari {
   const h: AlanHatalari = {};
-  if (!ad.trim()) h.ad = "Onaylayanın adı gerekli.";
-  else if (ad.trim().length > EN_COK) h.ad = UZUN;
-  if (!unvan.trim()) h.unvan = "Unvan gerekli.";
-  else if (unvan.trim().length > EN_COK) h.unvan = UZUN;
+  if (!sade(ad)) h.ad = "Onaylayanın adı gerekli.";
+  else if (sade(ad).length > EN_COK) h.ad = UZUN;
+  if (!sade(unvan)) h.unvan = "Unvan gerekli.";
+  else if (sade(unvan).length > EN_COK) h.unvan = UZUN;
   return h;
 }
 
