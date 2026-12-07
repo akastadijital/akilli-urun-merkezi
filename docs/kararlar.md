@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-07 | /api/chat sağlayıcıdan bağımsız yazıldı (`src/lib/ai/`): LLM yoksa kılavuz alıntısı döner; LLM varsa cevap yalnızca getirilen parçalara atıf yaparsa kabul edilir. Arama şimdilik sözcük tabanlı (embedding modeli kararı açık) | Sağlayıcı/embedding kararı beklemeden uydurmaz çekirdeği çalışsın | A (Claude) |
 | 2026-12-07 | **Ortak A = yigittopuz** (çekirdek: QR + kılavuz + AI). **Ortak B = pucrix** (3D/AR, ölçüm, demo motoru, site). CODEOWNERS etkinleştirildi. Supabase organizasyonunda ikisi de Owner | Ortaklar kendileri seçti | A + B |
 | 2026-12-07 | Uygulama iskeleti: Next.js 16 (App Router, Cache Components) + TypeScript + Tailwind; Supabase veri modeli taslağı | CLAUDE.md teknoloji kararı; Supabase yokken örnek veriyle çalışır | Claude (PR) |
 | 2026-12-07 | Her iki ortak da yazılımcı; saha satış rolü yok. A = çekirdek (QR + kılavuz + AI), B = deneyim ve büyüme (3D/AR + ölçüm + demo motoru). Sahiplik `docs/kulvarlar.md` | Kod çakışmasını klasör sahipliğiyle önlemek; satışı ürün-öncülüğünde yürütmek | A + B |

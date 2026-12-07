@@ -50,12 +50,24 @@ test("/c/ornek-makine firma QR'ı ürünü listeler ve ürün sayfasına götür
 });
 
 test.describe("API sözleşmeleri", () => {
-  test("/api/chat iskeleti uydurmaz, servise aktarır", async ({ request }) => {
+  test("/api/chat kılavuzda olmayanı uydurmaz, servise aktarır", async ({ request }) => {
     const res = await request.post("/api/chat", {
       data: { productSlug: "pk-200", locale: "en", sessionId: "abcd1234-ef", question: "Why E-12?" },
     });
     expect(res.status()).toBe(200);
-    expect(await res.json()).toEqual({ answer: "", sources: [], risk: false, handoff: true });
+    expect(await res.json()).toMatchObject({ sources: [], risk: false, handoff: true });
+  });
+
+  test("/api/chat riskli konuda uyarır ve kaynak sayfayı gösterir", async ({ request }) => {
+    const res = await request.post("/api/chat", {
+      data: { productSlug: "pk-200", locale: "tr", sessionId: "e2e-risk-0001", question: "basınç sensörünü nasıl değiştiririm" },
+    });
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.risk).toBe(true);
+    expect(body.handoff).toBe(false);
+    expect(body.sources[0].pageStart).toBe(12);
+    expect(body.answer).toMatch(/yetkili teknisyen/i);
   });
 
   test("/api/track geçersiz olayı reddeder", async ({ request }) => {

@@ -1,0 +1,107 @@
+// Sahip: A. Kılavuz parçası deposu ve sohbet kaydı. Veritabanı ayrıntısı burada kalır;
+// arama/cevap mantığı (retrieve.ts, answer.ts) yalnızca bu arayüzlere bağlıdır.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { demoChunks, demoProducts } from "@/lib/demo-data";
+import type { Locale } from "@/lib/types";
+
+export interface ChunkRecord {
+  id: string;
+  pageStart: number;
+  sectionTitle: string;
+  partTag: string | null;
+  isRisk: boolean;
+  content: string;
+}
+
+export interface LoadedManual {
+  productId: string | null;
+  chunks: ChunkRecord[];
+  /** Parçaların geldiği kılavuz dili (istenen dil yoksa başka bir yayınlanmış dil) */
+  manualLocale: Locale;
+}
+
+export interface ChunkStore {
+  /** Ürün yok/yayında değilse null. Yalnızca YAYINLANMIŞ (onaylı) kılavuzun parçaları gelir. */
+  load(productSlug: string, locale: Locale): Promise<LoadedManual | null>;
+}
+
+export interface ChatLogEntry {
+  productId: string | null;
+  sessionId: string;
+  locale: Locale;
+  /** Konu özeti (kılavuz bölüm başlığı); soru metni ASLA yazılmaz */
+  topic: string | null;
+  grounded: boolean;
+  risk: boolean;
+  handoff: boolean;
+}
+
+export type ChatLogger = (entry: ChatLogEntry) => Promise<void>;
+
+/** Örnek veri modu (Supabase hiç ayarlı değilken): src/lib/demo-data.ts. */
+export function createDemoStore(): ChunkStore {
+  return {
+    async load(productSlug, locale) {
+      const product = demoProducts.find((p) => p.slug === productSlug);
+      if (!product) return null;
+      const available = product.manuals.map((m) => m.locale);
+      const manualLocale = available.includes(locale) ? locale : (available[0] ?? locale);
+      const chunks = (demoChunks[productSlug]?.[manualLocale] ?? []).map((c) => ({ ...c }));
+      return { productId: null, chunks, manualLocale };
+    },
+  };
+}
+
+/** Gerçek veritabanı; SERVİS ROLÜ istemcisi gerekir (manual_chunks anon'a kapalıdır). */
+export function createSupabaseStore(db: SupabaseClient): ChunkStore {
+  return {
+    async load(productSlug, locale) {
+      const { data: product, error } = await db
+        .from("products")
+        .select("id, manuals(id, locale, status)")
+        .eq("slug", productSlug)
+        .eq("status", "published")
+        .maybeSingle();
+      if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
+      if (!product) return null;
+
+      const published = ((product.manuals ?? []) as { id: string; locale: Locale; status: string }[]).filter(
+        (m) => m.status === "published",
+      );
+      const manual = published.find((m) => m.locale === locale) ?? published[0];
+      if (!manual) return { productId: product.id, chunks: [], manualLocale: locale };
+
+      const { data, error: chunkError } = await db
+        .from("manual_chunks")
+        .select("id, page_start, section_title, part_tag, is_risk, content")
+        .eq("manual_id", manual.id);
+      if (chunkError) throw new Error(`manual_chunks sorgusu başarısız: ${chunkError.message}`);
+
+      const chunks = (data ?? []).map((c) => ({
+        id: c.id as string,
+        pageStart: (c.page_start as number | null) ?? 0,
+        sectionTitle: (c.section_title as string | null) ?? "",
+        partTag: (c.part_tag as string | null) ?? null,
+        isRisk: Boolean(c.is_risk),
+        content: c.content as string,
+      }));
+      return { productId: product.id, chunks, manualLocale: manual.locale };
+    },
+  };
+}
+
+/** chat_logs yazıcısı (servis rolü). Hata cevabı bozmaz; yalnızca günlüğe düşer. */
+export function createSupabaseLogger(db: SupabaseClient): ChatLogger {
+  return async (e) => {
+    const { error } = await db.from("chat_logs").insert({
+      product_id: e.productId,
+      session_id: e.sessionId,
+      locale: e.locale,
+      topic: e.topic,
+      grounded: e.grounded,
+      risk: e.risk,
+      handoff: e.handoff,
+    });
+    if (error) console.error("chat_logs yazılamadı:", error.message);
+  };
+}

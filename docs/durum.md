@@ -19,7 +19,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Ortak A: şu an
 | Konu | Durum | Not |
 | --- | --- | --- |
-| 1. Gerçek RAG: `/api/chat` iskeletini onaylı kılavuz parçalarından cevaba çevir (kaynak sayfa, uydurma yok, risk → kırmızı uyarı) | sırada | `src/lib/ai/`; `chat_logs` yazımı servis rolüyle; hız sınırı |
+| 1. Gerçek RAG: `/api/chat` | **bitti (PR a/rag-chat)**, kalan: sohbet arayüzü, gerçek veriyle/LLM ile canlı deneme | Sağlayıcıdan bağımsız çekirdek `src/lib/ai/`: arama (sözcük + hata kodu + parça bağlamı), risk, kaynak doğrulama, hız sınırı, `chat_logs` (yalnızca konu). Gerçek veride `SUPABASE_SERVICE_ROLE_KEY` gerekir; LLM için `ANTHROPIC_API_KEY` (yoksa kılavuz alıntısı) |
 | 2. AI sağlayıcı testi (20 soru, Claude vs Gemini) | sırada | karar `docs/kararlar.md`; gerçek kılavuz gerekir |
 | 3. Gerçek kılavuz temini (tanıdık üretici) | sırada | `/kilavuz-isle` ile işlenir; kaynak PDF commit edilmez |
 | 4. Onay kilidi (`approvals`) ve PDF/HTML dışa aktarma | sırada | `/api/export` |
@@ -40,10 +40,11 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Engeller / bekleyen
 - Gerçek kılavuz (tanıdık üretici) henüz yok
 - AI sağlayıcı testi (20 soru) yapılmadı
-- `/api/chat` iskelet: gerçek RAG, hız sınırı ve `chat_logs` yazımı (servis rolü istemcisi) A'nın ilk işi
+- Sohbet arayüzü (ürün sayfasında soru kutusu, `chat_question`/`chat_escalation` olayları) yok; /api/chat hazır. Embedding araması (model kararı açık) sonra; şimdilik sözcük araması
 - `view_3d`, `view_ar`, `quote_click`, `chat_question`, `chat_escalation` olayları ilgili özellikler yazılınca bağlanacak
 
 ## Bitti
+- 2026-12-07 /api/chat gerçek RAG: onaylı parçalardan kaynak sayfalı cevap, uydurmaz (handoff), risk uyarısı, hız sınırı, konu bazlı kayıt; 19 yeni test
 - 2026-12-07 BASLA.md: yeni ortağın Claude'u için uçtan uca kurulum rehberi
 - 2026-12-07 Supabase güvenlik sertleştirmesi (canlıya uygulandı; migration 130000/130100). Not: analytics_events spam riski için sunucu tarafı hız sınırı sonra (A/B ortak)
 - 2026-12-07 Proje kiti kuruldu, kulvarlar ve sözleşmeler yazıldı
