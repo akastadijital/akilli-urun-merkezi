@@ -50,7 +50,22 @@ npm run dev          # http://localhost:3000/p/pk-200 açılmalı
 Gerçek Supabase bağlıysa `/p/pk-200` açılınca Supabase'de `analytics_events` tablosuna `open` satırı düşer (Table Editor'dan bakılabilir). Test hataları çıkarsa önce `node -v` (22 mi), sonra `npm ci` tekrar.
 
 ## Adım 5: Claude Code ortamı
-Depodaki `CLAUDE.md`, `.claude/`, `.mcp.json` otomatik gelir. Ek olarak `KURULUM.md` bölüm 1 ve 2'deki plugin komutlarını (marketplace + install) çalıştır; bunlar kişisel kurulumdur, depoya commit edilmez. Kullanıcı yeni bir oturum açtığında `/mcp` → `supabase` → Authenticate yapar (yalnızca geliştirme projesine bağlanır).
+Depodaki `CLAUDE.md`, `.claude/`, `.mcp.json` otomatik gelir. Pluginleri kendin kur (kişisel kurulum, commit edilmez). `claude` komutu PATH'te yoksa (masaüstü uygulaması) uygulamanın paketli exe'sini kullan: `Get-ChildItem "$env:LOCALAPPDATA\Claude-Data" -Filter claude.exe -Recurse -Depth 5`. Sonra, `claude` yerine o exe ile, depo klasöründe:
+```
+claude plugin marketplace add anthropics/claude-plugins-official
+claude plugin marketplace add anthropics/skills
+claude plugin marketplace add JuliusBrussee/caveman
+claude plugin marketplace add mksglu/context-mode
+claude plugin install frontend-design@claude-plugins-official --scope project
+claude plugin install feature-dev@claude-plugins-official --scope project
+claude plugin install code-review@claude-plugins-official --scope project
+claude plugin install superpowers@claude-plugins-official --scope project
+claude plugin install document-skills@anthropic-agent-skills --scope project
+claude plugin install caveman@caveman --scope project
+claude plugin install context-mode@context-mode --scope project
+git checkout -- .claude/settings.json   # CLI dosyayı yeniden sıralar; içerik aynı, farkı geri al
+```
+`.claude/settings.json` farkını commit etme. Kullanıcı yeni bir oturum açtığında `/mcp` → `supabase` → Authenticate yapar (yalnızca geliştirme projesine bağlanır).
 
 ## Adım 6: Bağlamı oku ve kulvara yerleş
 Sırayla oku: `CLAUDE.md`, `docs/baglam.md`, `docs/durum.md`, `docs/kulvarlar.md`, `docs/sozlesmeler.md`. Kullanıcının kulvarını (A/B) bu oturumun kulvarı kabul et. Karşı kulvarın klasörlerine dokunma (`docs/kulvarlar.md`). İlk işi `docs/durum.md`'deki kulvar tablosu ve "Engeller / bekleyen" listesinden öner; yoksa kullanıcıya sor.
