@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { ARALIKLAR, huniVerisi, type Aralik, type HuniSatiri, type Toplam } from "@/modules/olcum/huni";
 
 export const metadata: Metadata = {
-  title: "Panel · Ölçüm hunisi",
+  title: "Panel · Ölçüm",
   robots: { index: false, follow: false },
 };
 

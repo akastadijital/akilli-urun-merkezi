@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { istekAcikMi, temizle } from "@/modules/gelisim/durum";
 import { gelisimVerisi, ortamBilgisi, type Bolum, type GelisimVerisi } from "@/modules/gelisim/veri";
+import { SOLUK, Yok } from "../_panel/Parcalar";
 import { BASLIK_YAZISI } from "../_panel/stil";
 import { BirlesenListe } from "./BirlesenListe";
 import { CiEtiketi, KulvarEtiketi } from "./Etiketler";
@@ -15,7 +16,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const SOLUK = "text-[#5c6b79] dark:text-[#93a1ae]";
 const sayi = new Intl.NumberFormat("tr-TR");
 const tarihMetni = (iso: string) => {
   const t = Date.parse(iso);
@@ -96,14 +96,6 @@ function Kesit({
       </div>
       {children}
     </section>
-  );
-}
-
-function Yok({ neden }: { neden: string }) {
-  return (
-    <p className={`mt-2 border-l-2 border-dashed border-[#b5c0ca] pl-3 text-sm dark:border-[#4a5866] ${SOLUK}`}>
-      {neden}
-    </p>
   );
 }
 

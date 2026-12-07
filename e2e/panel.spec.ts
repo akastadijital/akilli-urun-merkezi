@@ -42,3 +42,19 @@ test.describe("/admin/gelisim (panel düzeni ve Gelişim)", () => {
     );
   });
 });
+
+// Salt okunur ekranlar: anahtarsız ortamda "Sunucu anahtarı yok", 375px'te taşma yok.
+for (const [yol, baslik, gezinmeAdi] of [
+  ["/admin/gelen-kutusu", "Gelen kutusu", "Gelen kutusu"],
+  ["/admin/firmalar", "Firmalar", "Firmalar"],
+] as const) {
+  test(`${yol}: anahtar yok mesajı, gezinme işareti, taşma yok`, async ({ page }) => {
+    const yanit = await page.goto(yol);
+    expect(yanit?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1, name: baslik })).toBeVisible();
+    await expect(page.getByText("Sunucu anahtarı yok")).toBeVisible();
+    const gezinme = page.getByRole("navigation", { name: "Panel" });
+    await expect(gezinme.getByRole("link", { name: gezinmeAdi })).toHaveAttribute("aria-current", "page");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
+}

@@ -38,11 +38,15 @@ function tabloSatirlari(satirlar: string[]): string[][] {
     );
 }
 
-/** Markdown vurgu işaretlerini atar: * ve ` her yerde; _ yalnızca sözcük sınırında (chat_logs gibi adlar korunur). */
+/** Markdown vurgu işaretlerini atar. Kod aralıkları (`...`) önce: yalnızca ters tırnak atılır, içerik (core_*, _id) aynen kalır.
+ *  Aralık dışında * atılır; _ yalnızca sözcük sınırında atılır (chat_logs gibi adlar korunur). */
+const vurguyuAt = (s: string) =>
+  s.replace(/\*/g, "").replace(/(^|[\s(])_+(?=\S)|(?<=\S)_+(?=$|[\s.,;:!?)])/g, "$1");
 export const temizle = (s: string) =>
   s
-    .replace(/[*`]/g, "")
-    .replace(/(^|[\s(])_+(?=\S)|(?<=\S)_+(?=$|[\s.,;:!?)])/g, "$1")
+    .split(/(`[^`]*`)/)
+    .map((parca, i) => (i % 2 === 1 ? parca.slice(1, -1) : vurguyuAt(parca.replace(/`/g, ""))))
+    .join("")
     .trim();
 
 /** İstek hâlâ açık mı: durum hücresi (işaretler atılınca) "açık" ile başlar. */

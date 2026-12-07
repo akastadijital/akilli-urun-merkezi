@@ -54,6 +54,13 @@ describe("durumAyristir", () => {
     );
   });
 
+  it("temizle: kod aralığı içeriğini aynen korur", () => {
+    expect(temizle("`core_*` dosyaları")).toBe("core_* dosyaları");
+    expect(temizle("`chat_logs`")).toBe("chat_logs");
+    expect(temizle("`_id` ve `__init__`")).toBe("_id ve __init__");
+    expect(temizle("**kalın** `a*b`")).toBe("kalın a*b");
+  });
+
   it("istekAcikMi: durum (işaretler atılınca) 'açık' ile başlar", () => {
     const i = (durum: string) => ({ tarih: "", yon: "", istek: "", durum });
     expect(istekAcikMi(i("**açık**"))).toBe(true);
