@@ -61,6 +61,8 @@ Branch adı `a/<konu>` veya `b/<konu>`. Her iş PR ile main'e; PR öncesi `npm r
 `docs/durum.md`'de kendi kulvar satırına "ortak kurulum tamam, tarih" yaz (küçük PR veya kullanıcı onayıyla), kullanıcıya şunu özetle: hangi adımlar geçti, hangisi takıldı, sıradaki öneri iş.
 
 ## Bilinen tuzaklar
+- Windows'ta `winget install GitHub.cli` sonrası `gh` aynı terminalde bulunmaz; terminali yeniden aç ya da `"C:\Program Files\GitHub CLI\gh.exe"` kullan. `gh` yoksa da klonlama Git Credential Manager ile `git clone https://github.com/...` olarak çalışır.
+- Node 24 de çalışır (`engines: >=22.12`); 22'ye düşmek şart değil.
 - Windows'ta satır sonu: `.gitattributes` yönetir, `core.autocrlf` ile uğraşma.
 - `.env.local` asla commit edilmez; `.env.example` yalnızca isimleri tutar.
 - Müşteri kaynak PDF/CAD dosyaları (`musteriler/*/*/kaynak/`) asla commit edilmez.
