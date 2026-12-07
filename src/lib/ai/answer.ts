@@ -8,6 +8,7 @@ import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import { retrieve, type Scored } from "./retrieve";
 import { detectRisk } from "./risk";
+import { tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
 
 export interface AnswerDeps {
@@ -65,6 +66,23 @@ function parseProviderAnswer(raw: string, hits: Scored[]): { answer: string; use
   const used = sourceIds.filter((id): id is string => typeof id === "string" && byId.has(id)).map((id) => byId.get(id)!);
   if (used.length === 0) return null;
   return { answer: answer.trim(), used };
+}
+
+const CODE_TOKEN = /^(?=.*\d)[a-z0-9._-]{2,10}$/;
+const PART_TAG = /^[a-z0-9_]{1,60}$/;
+
+/**
+ * Cevapsız (aktarılan) soru için konu özeti. SORU METNİ ASLA yazılmaz: yalnızca kılavuzun kendi sözcük dağarcığından
+ * ya da sabit etiketlerden gelen değerler. Sırayla: seçili parça etiketi, kılavuzda geçen kod benzeri sözcük
+ * (hata kodu; serbest sayı/telefon kılavuzda geçmedikçe girmez), kılavuzdaki en yakın bölüm başlığı. Yoksa null.
+ */
+function handoffTopic(question: string, chunks: ChunkRecord[], hits: Scored[], partContext?: string): string | null {
+  if (partContext && PART_TAG.test(partContext)) return `parça: ${partContext}`;
+  const vocab = new Set(chunks.flatMap((c) => tokenize(`${c.sectionTitle} ${c.content}`)));
+  const code = tokenize(question).find((t) => CODE_TOKEN.test(t) && vocab.has(t));
+  if (code) return `kod: ${code}`;
+  if (hits.length > 0 && hits[0].chunk.sectionTitle) return `yakın bölüm: ${hits[0].chunk.sectionTitle}`;
+  return null;
 }
 
 /** Ürün yoksa null (çağıran 404 verir). */
@@ -125,7 +143,9 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
         productId: loaded.productId,
         sessionId: req.sessionId,
         locale: req.locale,
-        topic: grounded ? (used[0].sectionTitle || used[0].partTag) : null,
+        topic: grounded
+          ? (used[0].sectionTitle || used[0].partTag)
+          : handoffTopic(req.question, loaded.chunks, hits, req.partContext),
         grounded,
         risk,
         handoff: !grounded,
