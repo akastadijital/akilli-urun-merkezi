@@ -141,27 +141,43 @@ describe("RLS (anon = tarayıcıdaki ziyaretçi)", () => {
     expect(cols).toEqual(["created_at", "grounded", "handoff", "locale", "product_id", "risk", "topic"]);
   });
 
-  it("anonim olay yalnızca yayınlanmış ürüne yazılır; okunamaz", async () => {
-    const draftId = (await db.query<{ id: string }>("select id from products where slug = 'taslak-urun'")).rows[0].id;
+  it("anonim rol analytics_events'e yazamaz ve okuyamaz (yazma yalnızca sunucudan, servis rolüyle)", async () => {
     await asAnon(async () => {
-      await db.exec(`insert into analytics_events (product_id, session_id, event, locale)
-        select id, 's-12345678', 'open', 'de' from products where slug = 'pk-200'`);
+      await expect(
+        db.exec(`insert into analytics_events (product_id, session_id, event, locale)
+          select id, 's-12345678', 'open', 'de' from products where slug = 'pk-200'`),
+      ).rejects.toThrow();
       expect(await count("select count(*) n from analytics_events")).toBe(0); // okuma politikası yok
-      // ürünsüz, taslak ürüne bağlı, bilinmeyen olay adı, kısa oturum kimliği: hepsi reddedilir
-      await expect(db.exec("insert into analytics_events (session_id, event) values ('s-12345678', 'open')")).rejects.toThrow();
-      await expect(
-        db.exec(`insert into analytics_events (product_id, session_id, event) values ('${draftId}', 's-12345678', 'open')`),
-      ).rejects.toThrow();
-      await expect(
-        db.exec(`insert into analytics_events (product_id, session_id, event)
-          select id, 's-12345678', 'login' from products where slug = 'pk-200'`),
-      ).rejects.toThrow();
-      await expect(
-        db.exec(`insert into analytics_events (product_id, session_id, event)
-          select id, 'kisa', 'open' from products where slug = 'pk-200'`),
-      ).rejects.toThrow();
     });
-    expect(await count("select count(*) n from analytics_events where event = 'open'")).toBe(1);
+  });
+
+  it("sunucu yazımında kısıtlar geçerli: ürünsüz, bilinmeyen olay, kısa oturum reddedilir", async () => {
+    await expect(db.exec("insert into analytics_events (session_id, event) values ('s-12345678', 'open')")).rejects.toThrow();
+    await expect(
+      db.exec(`insert into analytics_events (product_id, session_id, event)
+        select id, 's-12345678', 'login' from products where slug = 'pk-200'`),
+    ).rejects.toThrow();
+    await expect(
+      db.exec(`insert into analytics_events (product_id, session_id, event)
+        select id, 'kisa', 'open' from products where slug = 'pk-200'`),
+    ).rejects.toThrow();
+  });
+
+  it("oturum başına saatte en fazla 100 olay; fazlası hata vermeden düşer, başka oturum etkilenmez", async () => {
+    const yaz = (oturum: string, n: number, zaman: string) =>
+      db.exec(`insert into analytics_events (product_id, session_id, event, created_at)
+        select p.id, '${oturum}', 'view_3d', '${zaman}'::timestamptz + (g * interval '1 second')
+        from products p, generate_series(1, ${n}) g where p.slug = 'pk-200'`);
+    const say = (oturum: string) => count(`select count(*) n from analytics_events where session_id = '${oturum}'`);
+    // Tek tek ekleme: tetikleyici her satırda önceki satırları görür.
+    for (let i = 0; i < 105; i++) await yaz("s-spam0001", 1, `2031-01-01T00:00:${String(i % 60).padStart(2, "0")}Z`);
+    expect(await say("s-spam0001")).toBe(100);
+    await yaz("s-normal01", 1, "2031-01-01T00:30:00Z");
+    expect(await say("s-normal01")).toBe(1);
+    // Bir saat sonra pencere boşalır.
+    await yaz("s-spam0001", 1, "2031-01-01T02:00:00Z");
+    expect(await say("s-spam0001")).toBe(101);
+    await db.exec("delete from analytics_events where created_at >= '2031-01-01' and created_at < '2031-01-02'");
   });
 
   it("rls_auto_enable() varsa anon çağıramaz (Supabase'in eklediği SECURITY DEFINER fonksiyon)", async () => {
