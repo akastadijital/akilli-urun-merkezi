@@ -21,7 +21,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 | --- | --- | --- |
 | 1. Gerçek RAG: `/api/chat` | **bitti (PR a/rag-chat)**, kalan: sohbet arayüzü, gerçek veriyle/LLM ile canlı deneme | Sağlayıcıdan bağımsız çekirdek `src/lib/ai/`: arama (sözcük + hata kodu + parça bağlamı), risk, kaynak doğrulama, hız sınırı, `chat_logs` (yalnızca konu). Gerçek veride `SUPABASE_SERVICE_ROLE_KEY` gerekir; LLM için `ANTHROPIC_API_KEY` (yoksa kılavuz alıntısı) |
 | 2. AI sağlayıcı testi (20 soru, Claude vs Gemini) | sırada | karar `docs/kararlar.md`; gerçek kılavuz gerekir |
-| 3. Gerçek kılavuz temini | **hat hazır, kılavuz bekleniyor** | Paket biçimi + doğrulayıcı + taslak/onay/yayın SQL + kalite testi (`docs/kilavuz-paketi.md`). Eksik tek şey: tanıdık üreticiden gerçek kılavuz PDF'i (`musteriler/<firma>/<model>/kaynak/`, commit edilmez) |
+| 3. Gerçek kılavuz temini | **test kılavuzu işlendi** (Prusa MINI+, PR a/prusa-test-kilavuzu), gerçek müşteri kılavuzu hâlâ bekleniyor | Prusa MINI+ el kitabı (55 s, İngilizce) paketlendi: 117 parça, 22 soru, hepsi geçiyor; rapor `musteriler/prusa/mini/islenmis/rapor.md`. PDF özel depoda `testverisi/prusa-mini/` (© Prusa, depo public olursa sil). Hat: `docs/kilavuz-paketi.md`. Eksik: tanıdık üreticiden gerçek kılavuz PDF'i |
 | 4. Onay kilidi (`approvals`) ve PDF/HTML dışa aktarma | sırada | `/api/export` |
 
 ## Ortak B: şu an
@@ -46,6 +46,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 - `view_3d`, `view_ar`, `quote_click`, `chat_question`, `chat_escalation` olayları ilgili özellikler yazılınca bağlanacak
 
 ## Bitti
+- 2026-12-07 Gerçek kılavuz metniyle test: Prusa MINI+ paketi (117 parça, 22 soru); arama düzeltmeleri (başlıkta nadir tek sözcük, genişletilmiş durak sözcükler); risk sözlüğü EN/TR/DE genişledi
 - 2026-12-07 Kılavuz hattı: paket JSON biçimi, doğrulayıcı (risk/sayfa/etiket denetimi), taslak→onay→yayın SQL (approvals zorunlu), tekrar kullanılabilir kalite testi, örnek paket; 17 yeni test
 - 2026-12-07 Ürün sayfasında servis asistanı arayüzü (ChatPanel + ProductAssistant): risk kırmızı uyarı, kaynak sayfa, servise aktarma, chat_question/chat_escalation olayları, 3D parça seçimi → partContext; 375px e2e (4 test)
 - 2026-12-07 /api/chat gerçek RAG: onaylı parçalardan kaynak sayfalı cevap, uydurmaz (handoff), risk uyarısı, hız sınırı, konu bazlı kayıt; 19 yeni test

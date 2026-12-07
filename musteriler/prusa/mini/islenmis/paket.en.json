@@ -1,0 +1,957 @@
+{
+  "surum": 1,
+  "firma": {
+    "slug": "prusa",
+    "ad": "Prusa Research a.s. (TEST: herkese açık kılavuz)"
+  },
+  "urun": {
+    "slug": "prusa-mini",
+    "ad": "3D Printer",
+    "model": "Original Prusa MINI+"
+  },
+  "kilavuz": {
+    "dil": "en",
+    "revizyon": "Handbook (prusa3d_manual_mini_en.pdf)",
+    "yayinTarihi": "2026-12-07",
+    "pdfUrl": "#"
+  },
+  "parcalar": [
+    {
+      "baslik": "Safety information and symbols",
+      "sayfaBaslangic": 6,
+      "sayfaBitis": 6,
+      "metin": "Information about functionality, correct usage and maintenance of this device can be found in this handbook and online at help.prusa3d.com.\nThe device must be disconnected from the power supply (power adapter) before performing any kind of service, otherwise, you may be risking an electrical injury. Consult the handbook and the Knowledge base at help.prusa3d.com before performing maintenance on the device.\nExtra care must be taken when handling or touching parts marked with this symbol. Avoid risks specified by other symbols, e.g. dangerous hot surfaces. Touching heated parts (heatbed, parts of the print head) may lead to severe burns.\nThe temperature of parts marked with this symbol can exceed the ambient temperature significantly. Touching such parts by an unprotected body part may lead to burns.\nUnprotected moving mechanical parts may cause a minor injury, exercise caution.\nDo not touch the print head during printing. There is a risk of injury caused by mechanical and/or heated parts.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "Safety information and symbols (part 2)",
+      "sayfaBaslangic": 6,
+      "sayfaBitis": 6,
+      "metin": "Large electrical currents are switched on and off in the immediate vicinity of parts marked with this symbol. Persons with a pacemaker or other aids for controlling and monitoring heart function must exercise caution - consult your doctor about the use of this device.\nThis device is composed of components, which must be disposed of in accordance with electrical and electronic equipment waste directive.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "Product details",
+      "sayfaBaslangic": 7,
+      "sayfaBitis": 7,
+      "metin": "Title: Original Prusa MINI+ Manufacturer: Prusa Research a.s., Partyzánská 188/7A, Prague, 170 00, Czech Republic Contact e-mail: info@prusa3d.com EEE group: 3 (IT and/or telecommunication equipment), Device use: indoor only Power supply: AC/DC switching adaptor, input 100-240 VAC, 50 / 60 Hz, 2.0 A / Max output 24 V, 6.67 A, 160 W MAX Fuse: min. B16A (for EU) Protection: IP20 Working temperature range: 18 °C - 38 °C, indoor use only Working humidity: 85 % or less Compatible filaments: 1.75 mm only Package weight (gross / net): 7.6 kg / 4.85 kg The serial number is located on the printer frame and also on the packaging. This device can be safely used only indoors, where the device (especially its PSU and LAN socket) is protected against external environmental risks.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "Warranty",
+      "sayfaBaslangic": 7,
+      "sayfaBitis": 7,
+      "metin": "The pre-assembled Original Prusa MINI+ 3D printer is covered by a 24-month warranty for end customers and 12 months for businesses. Wear and tear category components and consumables are excluded from this warranty. The warranty period begins with the day when the customer receives the goods. Neither the Seller's liability for defective products nor the quality warranty applies to printers or parts damaged by handling in conflict with the instructions and recommendations in the official manuals and guides, and/or improper handling caused by unofficial modifications, such as modifications to hardware or software.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "Licensing",
+      "sayfaBaslangic": 7,
+      "sayfaBitis": 7,
+      "metin": "The Original Prusa MINI+ printer is a part of the RepRap project, the first open-source 3D printer project free to use under a GNU GPL v3 license (www.gnu.org/licenses/gpl-3.0.en.html). If you improve or alter any part of, a printer, and you are willing to sell it, then you have to publish the source code under the same license. All 3D-printed elements of the printer that can be improved upon can be found at www.prusa3d.com/prusa-i3-printable-parts.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "Disclaimer",
+      "sayfaBaslangic": 7,
+      "sayfaBitis": 7,
+      "metin": "Failure to read the handbook may lead to injuries, inferior printing results, or damage to the 3D printer. Always ensure that anyone who operates the 3D printer knows and understands the contents of this Manual/Handbook. We cannot control the conditions in which you assemble the Original Prusa MINI+. For this, and other reasons, we do not assume responsibility and expressly disclaim liability for loss, injuries, damage, or expense arising out of, or in any way connected with, the assembly, handling, storage, use or disposal of the product. The information in this handbook is provided without any warranty, expressed or implied, regarding its correctness. Please be very cautious during any interaction with the printer. This printer is an electrical device with moving and high-temperature parts.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "Placement and basic usage",
+      "sayfaBaslangic": 8,
+      "sayfaBitis": 8,
+      "metin": "Make sure the printer is placed in a suitable location to prevent mechanical damage and potential safety risks.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "Placement and basic usage (part 2)",
+      "sayfaBaslangic": 8,
+      "sayfaBitis": 8,
+      "metin": "The device is for indoor use only. Do not expose the printer to rain and snow. Contact with water and water-based substance may lead to electrical failures, short circuits and other types of damage. Always keep the printer in a dry environment. Place the printer in a safe, dry and horizontally stable location - e.g. a workbench. There should be at least 30 cm (1 ft.) of space around the printer. Objects in near vicinity of the printer could lead to an increased wear of the printer's cables, which could result in a safety hazard - worn cables may present an electrical and fire hazard. Make sure none of the vents and fans are blocked. The printer has built-in fan RPM monitoring, however, in certain cases (e.g. by installing an unofficial firmware) the monitoring may not work as intended. Insufficient cooling may lead to dangerous overheating, electrical and fire hazards, and damage to the printer. Make sure the printer is placed in a location, where it cannot fall or be tipped over. Using a printer that has been damaged as a result of a fall may lead to safety risks. The power adapter and its cord should be placed in a location where one cannot trip over the cable, step on it or stumble over it. Make sure that the cable is not mechanically or otherwise damaged. If so, stop using the damaged power cord immediately and replace it. Damaged power cord may present a safety hazard - there's a danger of an electric shock. Do not leave the printer unattended while it's still on! While the device has a number of safety features and temperature monitoring, issues such as (but not limited to) incorrect wiring, damaged cables, failure of components, and/or failure to follow the instructions in the official handbook and assembly manual may lead to a fire hazard.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "Electrical safety",
+      "sayfaBaslangic": 8,
+      "sayfaBitis": 8,
+      "metin": "Please follow these instructions to avoid the risk of an electrical injury.\nThe printer supply is a household power outlet - 230 VAC / 50 Hz or 110 VAC / 60 Hz. Never connect the printer to a different power supply; it may cause malfunction or damage to the printer. Never use the printer when the power cords are damaged in any way. This includes the power cord, the power supply unit cable, and the wiring on the printer. There may be a risk of an electrical injury involved. To disconnect the power cord from the socket, pull the plug rather than the cord to reduce the risk of damage to the plug or to the AC outlet. Damaged plug may present a risk of an electrical injury. The plug that connects to the printer has a safety locking mechanism: first pull the cover of the plug to unlock it, then disconnect the plug from the printer. Never disassemble the printer's power supply: it does not contain any parts that could be repaired by an unskilled worker. All repairs must be performed by a qualified technician. Tampering with the power supply may lead to damage to the printer and/or electrical hazards. The plug serves as a disconnecting element. The power outlet must be easily accessible.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "Mechanical safety",
+      "sayfaBaslangic": 9,
+      "sayfaBitis": 9,
+      "metin": "Moving mechanical parts of the printer may cause an injury.\nThe printer has moving parts. Do not reach inside the printer while it is still in operation - you may be risking an injury caused by the moving parts or electrical current. Prevent children from unsupervised access to the printer even when it is not printing.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "Risk of burns",
+      "sayfaBaslangic": 9,
+      "sayfaBitis": 9,
+      "metin": "Do not touch heated elements - the heatbed/print sheet and parts of the print head to avoid severe burns!\nCaution! During operation, the heatbed and parts of the print head may get very hot! Do not touch them until the print is finished and the device cools down - temperatures are displayed on the LCD screen. Touching heated parts may lead to severe burns!",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "Proper usage of double-sided spring steel print sheets",
+      "sayfaBaslangic": 9,
+      "sayfaBitis": 9,
+      "metin": "Every type of spring steel print sheet requires a different approach. Incorrect maintenance and usage may lead to damage to the print sheets and loss of warranty. Please read the following section carefully before using the sheets.\nNever clean the surface of the textured and satin sheets with acetone!\nRead maintenance instructions in Chapter 9 - Regular Maintenance Calibrate Live Z when you switch sheets - sheets have different thickness. New MINI firmware versions have the option to save print sheet profiles for quicker switching (read Chapter 9 - Regular Maintenance to learn more) Use high-quality isopropyl alcohol only to clean (degrease) the sheet. Do not use products with isopropyl alcohol as one of the components (e.g. hand sanitizers) - these products have various additives, e.g. moisturizers, which can negatively affect the adhesion properties. Do not wash with running water to prevent the formation of rust. Do not peel off the PEI sticker from the surface Wipe the sheet with IPA-infused tower before the first print",
+      "parcaEtiketi": "steel_sheet",
+      "risk": false
+    },
+    {
+      "baslik": "Working with filaments",
+      "sayfaBaslangic": 9,
+      "sayfaBitis": 9,
+      "metin": "Working with filaments is easy, clean and safe when handled properly. Here are some suggestions to keep in mind.\nAlways use the correct temperatures for the selected material Be careful around melted plastic - it may cause burns. Do not remove excess filament from around the nozzle with your bare hand - use pliers or similar tool. Some materials may produce prominent odors - keep the room ventilated. Place the filament spool and prepare the filament for printing according to the instructions in this handbook.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "1. Introduction",
+      "sayfaBaslangic": 10,
+      "sayfaBitis": 10,
+      "metin": "Thank you for purchasing the Original Prusa MINI+ 3D printer from Josef Prusa! Your purchase supports us in the further development of the MINI+ and other devices. Original Prusa MINI+ is our compact, smart and affordable 3D printer, which was designed as a 3D printing workhorse and a great starter printer. We hope you will enjoy using it! Please, read the handbook carefully, since all chapters contain valuable info regarding the operation of the equipment, getting-started instructions, 3D printing tips, and everything about regular maintenance. Please check the prusa3d.com/drivers page for the updated version of this 3D printing handbook (PDF download). In case of any printer-related problem, do not hesitate to contact us at info@prusa3d.com. We are glad to receive your valuable comments and tips. You can also visit our knowledge base at help.prusa3d.com and forums at forum.prusa3d.com.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "2. Glossary",
+      "sayfaBaslangic": 11,
+      "sayfaBitis": 11,
+      "metin": "1. Spring steel sheet - comes in three variants: smooth, satin and textured. This is where the printed object appears. Please read the maintenance instructions carefully to ensure optimal conditions for 3D printing.\n2. Heatbed - located directly under the spring steel sheet. Heatbed ensures good adhesion of the printed object. Warning: do not touch the heatbed when it’s hot!\n3. Y-Axis - the general name for the entire heatbed assembly (smooth rods, belt, heatbed…). 4. Knob and reset button - The knob is the main control device of the Original Prusa MINI+ 3D",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "2. Glossary (part 2)",
+      "sayfaBaslangic": 11,
+      "sayfaBitis": 11,
+      "metin": "printer: rotate left/right to scroll through options, press the knob to confirm your selection. There’s a reset switch directly next to the knob. Press it to perform a hard reset - e.g. if you need to quickly stop and cancel a running print job. 5. LCD screen - the display is used for the configuration of the 3D printer. Use the knob to scroll through the menus and confirm your selection with the press of the knob. 6. Power switch - when the printer is not in use, turn it off using the power switch. 7. USB port and microUSB port - USB port is compatible with USB 2.0/3.0 flash drives (FAT32 filesystem). Use this port to insert a USB drive with print files (G-Codes) or firmware files for updating the firmware. The microUSB port can be used to run third-party solutions, such as Octoprint (see https://octoprint.org for more details). 8. Main PTFE tube - leads the filament strand from the extruder into the print head / nozzle. Inspect it from time to time to make sure there is no debris inside that would prevent the filament strand from reaching the nozzle.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "2. Glossary (part 3)",
+      "sayfaBaslangic": 12,
+      "sayfaBitis": 12,
+      "metin": "9. Tube fitting - on both ends of the main PTFE tube. In case filament gets stuck in the PTFE tube, use a spanner (included with the printer) to remove the fittings and the PTFE tube to get access to the filament strand. Please note that PTFE tubes are consumables - their quality may degrade over time. See the chapter about PTFE tubes for more information.\n10. Print fan - cools the printed object, improves print quality. Comes with RPM monitoring. 11. Print head - Lightweight print head consisting of the hotend (printing nozzle), SuperPINDA",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "2. Glossary (part 4)",
+      "sayfaBaslangic": 12,
+      "sayfaBitis": 12,
+      "metin": "probe and two fans. The heaviest parts of the extruder were moved onto the Z-axis tower to improve print quality. 12. Nozzle - 0.4mm nozzle, can be replaced with e.g. 0.25mm or 0.6mm E3D-compatible nozzles to achieve various effects. 13. Z-Axis - the entire vertical axis assembly (smooth rods, Z-axis motor…). 14. Extruder / Extruder motor - as opposed to 3D printers like MK2 or MK3S, the extruder motor is not moving along the X-axis. Instead, it’s fixed on the side and pushes filament through the PTFE tube towards the print head. 15. X-Axis - allows the movement of the belt-driven print head from left to right. 16. Spool holder - should be placed near the printer, so the filament strand can enter the PTFE tube from below. Filament must not bend at an acute angle.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "3. Package contents - Accessories (bundled / optional)",
+      "sayfaBaslangic": 12,
+      "sayfaBitis": 12,
+      "metin": "Your Original Prusa MINI+ comes bundled with: • USB drive with firmware files • Allen key • Spanner • Surface cleaning wipes (infused with isopropyl alcohol) • Acupuncture needle These are the basic tools required for correct assembly and basic maintenance. However, we recommend getting some extra items to improve your 3D printing experience.\nSide cutting pliers - for filament cutting Isopropyl alcohol, paper wipes - for print sheet maintenance Metal spatula - for easier removal of prints stuck to the smooth steel sheet",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "4. Handling / Transporting the printer",
+      "sayfaBaslangic": 13,
+      "sayfaBitis": 13,
+      "metin": "When transporting the Original Prusa MINI+, use the recommended way of holding the device. You can either grab it by the Z-axis motor at the top, or by the Z-Axis assembly. See photos below for reference. Never hold it by the cables or PTFE tubes, damage to the printer could occur!",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "4.1. Disconnecting the power supply",
+      "sayfaBaslangic": 13,
+      "sayfaBitis": 13,
+      "metin": "The power supply plug that goes in your printer has a locking mechanism - do not pull it with force! Do not pull the cable! Incorrect manipulation may result in damage to the plug and/or cable. First, unlock the mechanism by pulling the cover of the plug away from the printer. Once the mechanism is unlocked, you can pull the plug out of the printer.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "4.2. How to contact tech support",
+      "sayfaBaslangic": 14,
+      "sayfaBitis": 14,
+      "metin": "If you encounter an issue with your MINI+ 3D printer, please check the last pages of this handbook for general troubleshooting guides or visit our knowledge base at help.prusa3d.com. However, in case the suggested solutions don’t work, please contact our tech support via e-mail at support@prusa3d.com or via the Live chat at prusa3d.com - the chat is in the lower right corner.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "4.3. Error screens",
+      "sayfaBaslangic": 14,
+      "sayfaBitis": 14,
+      "metin": "If the printer encounters a major issue, an error screen is shown. The information on the screen can help identifying, diagnosing and fixing the issue. Please pay attention to the following information on screen.\n1. Name of the issue 2. Short description of the issue and suggested next steps 3. QR code - if you scan it with your phone, you'll be redirected to a relevant Knowledge base article with full instructions on how to fix the issue. The QR-code link also contains a device hash (see below). 4. Knowledge base URL - if you don't have a phone at hand, you can type this URL into your web browser to visit a relevant troubleshooting guide 5. Firmware version - may help in diagnosing the issue 6. Device hash - The URL link embedded in the QR code may contain an optional “device hash” (this can be enabled/disabled in the Settings). Including this information enables us to check, whether you are running the latest version of firmware and if not, we will inform you at the top of the linked article. The information provided in the URL is stored in our database to help us better understand, which errors are the most common and how many errors each printer experienced.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "4.4. Unpacking, assembly and first start",
+      "sayfaBaslangic": 14,
+      "sayfaBitis": 14,
+      "metin": "The Original Prusa MINI+ 3D printer is available as a semi-assembled model, or as an assembly kit. The semi-assembled model consists of three large parts that need to be attached together. On the other hand, the assembly kit presents a unique opportunity to build your 3D printer literally screw by screw by following an online guide at help.prusa3d.com. Please flip this handbook to get to the Assembly instructions and pre-flight check of the semi-assembled version. Then return here to continue with the setup process.\nIf you’re viewing this handbook online, please head to help.prusa3d.com and open the online version of the assembly manual.\nBefore you start using the device for the first time, consider checking www.prusa3d.com/drivers for the latest firmware version.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5. Your first print",
+      "sayfaBaslangic": 15,
+      "sayfaBitis": 15,
+      "metin": "Preparing the printer for the first print takes about 15-30 minutes (not including assembly). Please pay attention to the following steps to ensure the machine will operate as intended. In this chapter, you will learn how to:\n1. Control the printer 2. Update the firmware 3. Prepare the print surface for the first print 4. Perform the initial calibration 5. Load filament 6. Start the first print",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.1. Basic controls",
+      "sayfaBaslangic": 15,
+      "sayfaBitis": 15,
+      "metin": "You can configure and control the entire device with a single control element: a rotational knob (1), which can be pressed to confirm the selection.\nThe reset button (2) is placed to the left from the control knob. Pressing the reset button equates to quick toggle of the power switch. It is useful when the printer exhibits unexpected behavior, or you see a failed print that requires to be stopped immediately.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.2. Updating the firmware",
+      "sayfaBaslangic": 16,
+      "sayfaBitis": 16,
+      "metin": "The printer is shipped with latest firmware available at the time of manufacturing. However, we recommend to check www.prusa3d.com/drivers for the latest firmware version to ensure optimal printing experience. To flash firmware downloaded from our website, please follow these steps: 1. Download the correct firmware file from www.prusa3d.com/drivers (ZIP archive) and unpack it 2. Place the .BBF file on a FAT32-formatted USB drive - you can use the one bundled with your MINI+ 3. Insert the USB drive into the printer’s USB port 4. Restart the device using the restart button next to the Knob 5. The update process should start automatically 6. Wait until the process is complete To force the firmware flashing procedure (e.g. when you need to downgrade the firmware), insert a USB drive containing the desired .BBF file, restart the printer and press and hold the knob during the start-up.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.3. Preparing flexible steel sheets",
+      "sayfaBaslangic": 17,
+      "sayfaBitis": 17,
+      "metin": "Please follow the instructions for the sheet of your choice (see below) and prepare it for the first print. The heatbed has embedded high curie temperature magnets inside, which hold removable spring steel sheets in place. There are two pins at the end of the heatbed that will align perfectly with cut out edges of the spring steel sheets. These pins aren’t meant to fit into the two holes on the other side of sheet! Make sure the bed is clean and there isn’t any debris on it before you put on the steel sheet. Never print directly on the heatbed. Unpack the IPA-infused cleaning wipe and clean the steel sheet before you start.\nHeatbed and powder-coated steel sheet surface\nTo achieve the best adhesion of the printed object, it is important to keep the surface clean. Please see the information in the chapter 9 Regular Maintenance for more information about print surface preparation, recommended cleaning products and warranty info.",
+      "parcaEtiketi": "steel_sheet",
+      "risk": true
+    },
+    {
+      "baslik": "5.4. Calibration Wizard",
+      "sayfaBaslangic": 17,
+      "sayfaBitis": 17,
+      "metin": "Once the printer starts for the first time, the Wizard will show up. It will guide you through all the tests and calibrations you need to perform in order to start printing. The Wizard can be also started manually from LCD menu - Calibration - Wizard. Do not forget to read chapter 9.1 Flexible steel sheets before running the Wizard. The Calibration Wizard consists of Selftest, Mesh Bed Leveling and First Layer Calibration.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.5. Selftest",
+      "sayfaBaslangic": 18,
+      "sayfaBitis": 18,
+      "metin": "The Selftest is a diagnostic tool and consists of a series of tests. They are designed to reveal the most common issues, such as incorrect wiring. The progress and results of each step are displayed on the LCD. In case any issues are found, the selftest is interrupted and the cause of the error is shown to guide users in troubleshooting. IMPORTANT: It is required to have the steel sheet on the bed before performing the selftest, otherwise, the selftest will fail. The selftest consists of:\nExtruder and print fan test X,Y, and Z-axis test Heatbed and hotend proper wiring\nIf the selftest failed, please ensure that the steel sheet is placed correctly on the heatbed.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "5.6. Loading and unloading the filament",
+      "sayfaBaslangic": 18,
+      "sayfaBitis": 18,
+      "metin": "Once the Selftest is finished, you can load a strand of filament. We strongly suggest using PLA for the initial calibration and first print, because it's easier to use and does not require any extra steps (such as applying glue onto the steel sheet). If you don't have a spool of PLA, read chapters 9 Material guide and 10 Regular maintenance carefully to learn how to prepare the steel sheet for specific materials. Every time you load a new filament, make sure the tip of the strand is sharp and there are no bumps or other unwanted shapes that would prevent the filament from entering the PTFE tube. Filament spools should be kept around the same level as the printer, so the filament strand can enter the PTFE tube without excessive bending.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.6. Loading and unloading the filament (part 2)",
+      "sayfaBaslangic": 19,
+      "sayfaBitis": 19,
+      "metin": "Loading filament 1. Cut the end of the filament strand to create a sharp tip. Insert the filament into the extruder PTFE tube (right side of the device), or into the short PTFE tube of the filament sensor (optional accessory). 2. Choose LCD Menu - Filament - Load filament and press the button to confirm. 3. The preheat menu will be automatically displayed. Select the type of filament you wish to load and confirm the selection by pressing the control knob. 4. Wait for the nozzle to reach the target preheat temperature. 5. Press the control knob to start loading and push the filament into the extruder until the extruder drive gears grab the filament. 6. The filament is then loaded into the print head by the extruder gears automatically. The printer will ask you if the color of the extruded plastic is correct. You have three options: Yes/No/Retry. In case the plastic is contaminated with previous filament's color, choose “No” and the printer will push some more material out of the nozzle. Choosing Retry will repeat the loading process. This is useful e.g. in case when the filament strand stopped mid-way in the main PTFE tube.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.6. Loading and unloading the filament (part 3)",
+      "sayfaBaslangic": 19,
+      "sayfaBitis": 19,
+      "metin": "The printer keeps track of the currently loaded filament, even when powered off. You can check the type of the currently loaded filament in the bottom right corner of the LCD Menu.\nFor the next step, keep the filament loaded. If, for some reason, you need to change the filament before First Layer Calibration (or at any other time), follow these instructions: Unloading filament\n1. Choose LCD Menu - Filament - Unload filament. 2. The printer will automatically preheat to the correct temperature, the beeper will\nnotify you when the preheating finishes. 3. Press the control knob to start unloading. 4. Once the extruder gears stop unloading the filament, pull the filament out from the\nPTFE tube manually.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.7. First Layer Calibration",
+      "sayfaBaslangic": 19,
+      "sayfaBitis": 20,
+      "metin": "This process will calibrate the distance between the tip of the nozzle and the probe. You can launch the calibration at any time from LCD Menu - Calibration - First layer cal.\nMake sure the steel sheet is clean and there’s no grease on it, even fingerprints can cause an issue. Use the IPA-infused cleaning wipe that came with your printer to clean it before you start.\nOnce you start the First Layer Calibration, the printer will ask you whether filament is loaded. Once it is, the printer will probe the bed using the Mesh Bed Leveling routine (see chapter 6.2 Mesh Bed Leveling for more information) and start printing a zig-zag pattern on the print surface. The nozzle will be at the height defined by the SuperPINDA probe setting. It must not by any means touch the printing surface. Starting with firmware 4.3.0, the nozzle height adjustment screen has a new design with a simplified depiction of the nozzle. As you adjust the height of the nozzle by rotating the knob clockwise or anti-clockwise, the nozzle on the screen will follow the same movement direction. Please note that the number on the screen is for illustration purposes only. Your Z height will be different.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.7. First Layer Calibration (part 2)",
+      "sayfaBaslangic": 20,
+      "sayfaBitis": 21,
+      "metin": "Observe the line which is being extruded on the print surface. A new menu will automatically show up - use it to tune the nozzle height in real time by turning the knob. The aim is to adjust the nozzle height until the extruded plastic sticks nicely to the bed and you can see that it is being slightly squished. Make sure the testing pattern looks like the one on the left or middle picture below. The picture on the right displays both serious issues: nozzle too high (bent lines, shifted corners) and nozzle too low (plastic not extruded)\nWhat to check: The top of the extruded plastic is slightly squashed The corners of the zig-zag line are sharp and do not lift from the sheet The lines are straight and stay on the sheet firmly The ending box has an even surface, there are no waves or gaps\nBelow, you can see a close up of a print displaying quality issues caused by an incorrect nozzle height. The picture in the middle is the optimal quality.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.7. First Layer Calibration (part 3)",
+      "sayfaBaslangic": 21,
+      "sayfaBitis": 21,
+      "metin": "First layer height comparison - nozzle too high (left), optimal height (middle), nozzle too low (right) If you have the assembly kit version of the MINI+ and you have trouble reaching a consistent first layer, it might be caused by an incorrectly positioned SuperPINDA sensor. Please refer to the online assembly guide to see how the SuperPINDA probe should be positioned.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.8. Checklist",
+      "sayfaBaslangic": 22,
+      "sayfaBitis": 22,
+      "metin": "If you followed the steps described in the previous chapter, you are now ready to start your first print. Before you start, let’s go through the final checklist:\n1. MINI+ is fully assembled and placed in a suitable location 2. The firmware is updated to the latest version 3. All of the calibration procedures were successful 4. A clean print sheet cleaned with IPA-infused cleaning wipe is on the heatbed 5. Filament is loaded",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "5.9. Starting the first print",
+      "sayfaBaslangic": 22,
+      "sayfaBitis": 22,
+      "metin": "Once everything is ready, you can navigate to the PRINT menu (available only when a USB drive is inserted). Use the knob to select a sample object from the list and observe the printer. We recommend choosing the PRUSA logo, because it gives you a great overview of how well you tweaked the first layer during First Layer Calibration.\nYou should aim for this level of quality with your first layer\nThe nozzle will preheat to 170 °C independently on the selected filament - this is to prevent oozing of the filament during the initial phase, which is Mesh Bed Leveling. Once MBL is done, the printer will preheat the nozzle to the correct printing temperature and start with the initial purging line at the edge of the print bed. Then, it will start printing the skirt around the object and the object itself.\nPay close attention to the quality of the first layer. Extruded plastic should stick to the sheet nicely. If, for some reason, the nozzle is too high, either try to lower it with the Live Adjust Z function (available through the Tune menu during an active print job), or stop the print completely, clean the sheet and re-run First Layer Calibration from the Calibration menu.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "5.10. Removing the print",
+      "sayfaBaslangic": 22,
+      "sayfaBitis": 23,
+      "metin": "Once the print finishes, wait for the heatbed to cool down. Both the heatbed and the steel sheet may reach up to 100°C and cause burns if touched with naked skin. Depending on the material and steel sheet used, your print might automatically detach as the sheet cools down. If that’s not the case, lift the steel sheet and bend it both inwards and outwards carefully, rotate it 90 degrees and repeat the bending. Don’t forget to remove all leftover pieces of filament, such as the intro purge line, the skirt and the support base. If there is any leftover plastic on the sheet, do not use your fingernails to remove it - this could potentially lead to an injury. Instead, use a metal spatula on the smooth sheet or a plastic spatula on the textured sheet.\nTry to avoid touching the steel sheet surface with your fingers - fingerprints can decrease the adhesion of the next print.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "5.11. After-print checks and actions",
+      "sayfaBaslangic": 23,
+      "sayfaBitis": 23,
+      "metin": "Once the sample print is removed from the steel sheet, inspect it closely and check for possible issues with quality. Please note that objects printed using FDM/FFF methods are never perfectly smooth - layers are usually visible. There are ways to make 3D printed objects smoother, though. Check our blog at blog.prusa3d.com to learn more about post-processing.\nIn case your print has actual quality issues (missing parts, shifted layers, under-extruded sections), please check our Print Quality Troubleshooting at the end of this handbook. Make sure the steel sheet is clean and put it back onto the heatbed. You can leave the filament loaded in the nozzle. If you don’t plan to print another object, wait until the nozzle cools down to 50 °C and turn the printer off using the switch on the side.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "6.1. Menu structure",
+      "sayfaBaslangic": 24,
+      "sayfaBitis": 25,
+      "metin": "Print Preheat\nPLA PETG ASA ABS PVB PC HIPS PP Flex Cooldown Filament Load filament\nPLA PETG ASA ABS PVB PC HIPS PP Flex Cooldown Unload filament Change filament Purge filament Calibration Wizard Live Adjust Z Auto Home Mesh Bed Leveling Selftest First Layer Calibration Test Fans Test XYZ-Axis Test Heaters Show Selftest results\nSettings Temperature Nozzle Heatbed Print fan Cooldown [Sheet profile] - when two or more sheets profiles are configured Move Axis Move X Move Y Move Z Move E Disable Steppers Factory Reset HW Setup Sheet profiles Profile name Select First Layer Calibration Reset FW Update Filament sensor On / Off LAN Settings TZ (UTC + / -) Save Crash Dump Sound Mode: Once / Loud / Silent / Assist Sound Volume Device hash in QR On / Off Language\nInfo System Info Sensor Info Version Info",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "6.2. Mesh Bed Leveling explained",
+      "sayfaBaslangic": 25,
+      "sayfaBitis": 25,
+      "metin": "Mesh bed leveling can be found in LCD Menu - Calibration. This procedure is performed before every print. It is also the same procedure performed at the start of First Layer Calibration (see next chapter)\nThe SuperPINDA probe goes through a 4x4 grid pattern spread across the sheet (whether it is a powder-coated or smooth PEI does not matter) and measures the distance to the sheet. These points are interpolated and used to create a virtual mesh of the bed. If the bed is slightly warped (we're talking about tiny imperfections introduced either by manufacturing tolerances stacking up or caused by the assembly process), the probe will still precisely follow the surface during printing according to its measured mesh, improving the quality of the first layer.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "6.3. Factory reset",
+      "sayfaBaslangic": 25,
+      "sayfaBitis": 25,
+      "metin": "A factory reset can be performed through LCD Menu - Settings - Factory Reset. This will reset all data to default values.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "6.4. Network connections",
+      "sayfaBaslangic": 25,
+      "sayfaBitis": 26,
+      "metin": "Original Prusa MINI+ has an ethernet (RJ45) port onboard. You can use this port to connect your printer to your network.\nPlease note that certain network features may not be fully available in the factory firmware. Keep\nchecking our web www.prusa3d.com or social media profiles where we publish information about updated firmware versions. You can connect your Original Prusa MINI+ to the local area network (LAN) and access basic information about the printer through web-based interface called PrusaConnect. The printer has DHCP turned on by default. Go to LCD Menu - Settings - LAN Settings and check whether the IP address has been assigned correctly. Then, on your PC or cell phone, open a web browser of your choice and enter the IP address into the address field. This will allow you to see basic information about the current print job. PrusaConnect in the current version works only on local area network and its features will be expanded in further releases.\nWi-Fi module (an optional accessory) is not supported in the default firmware. Information about Wi-Fi module availability will be published at www.prusa3d.com or blog.prusa3d.com.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "6.4. Network connections (part 2)",
+      "sayfaBaslangic": 26,
+      "sayfaBitis": 26,
+      "metin": "Original Prusa MINI+ is also compatible with a third-party tool for network printing called OctoPrint. Please refer to the official OctoPrint website (www.octoprint.org) for more information on setup and configuration.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7. Printing your own models",
+      "sayfaBaslangic": 27,
+      "sayfaBitis": 27,
+      "metin": "Once the printer is fully calibrated and the sample models are looking good, you will probably want to print your own model. You have a number of options - read the following chapters to learn more.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.1. Obtaining a printable model",
+      "sayfaBaslangic": 27,
+      "sayfaBitis": 27,
+      "metin": "The easiest way to get started with 3D printing is to find models on the internet - they are usually in .3mf, .stl or .obj formats. Fortunately, 3D printing has many fans, so there are sites from which you can download a large variety of ready-made 3D models for free. These range from a simple playing dice to a detailed figure from a favorite movie, game or TV series. You can also download mechanical parts, RC model accessories, household items and much more.\nGet the best models at Printables.com!",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.1. Obtaining a printable model (part 2)",
+      "sayfaBaslangic": 27,
+      "sayfaBitis": 27,
+      "metin": "Printables.com (formerly PrusaPrinters.org) is a large online library of high-quality 3D models managed by Prusa Research. The main goal is to bring together a large active community of designers, makers and 3D printing enthusiasts - no matter which 3D printer brand they prefer. There are regular community contests with 3D printers and filaments as the top prizes and there's also a reward system with both virtual and physical goods - simply by being an active member, you can collect points and exchange them for a spool of Prusament or cool merchandise. With the focus on high-quality, unique and useful models, you are always just a few clicks away from discovering something new and amazing to print. And before you actually download and print something, you can use an advanced built-in 3D model viewer that works with not only STL and 3MF files, but G-Codes as well. Visit Printables.com and discover all sorts of activities, contests, events, groups, collections and more!",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.1. Obtaining a printable model (part 3)",
+      "sayfaBaslangic": 28,
+      "sayfaBitis": 28,
+      "metin": "3D models are very often free to download under the Creative Commons - Attribution - Non- Commercial (Models not to be used commercially, you must always include the name of the author) or for a small fee. We have selected the most interesting sites:\nwww.printables.com www.thingiverse.com www.myminifactory.com www.pinshape.com www.youmagine.com www.shapeways.com www.gambody.com\nHowever, models in .stl, .obj or similar formats cannot be 3D printed directly. First, they need to be “sliced” (converted) into a G-code file, which is then placed onto a USB drive. Connect the USB drive with a sliced project into the printer and select the model to print from the Print menu. Please see the chapters 7.3 What is a G-code file? and 7.4 PrusaSlicer for more information.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.2. Creating your own models",
+      "sayfaBaslangic": 28,
+      "sayfaBitis": 28,
+      "metin": "To create a 3D model, you need a dedicated program - a 3D editor. There are a number of various 3D programs and your choice will usually depend on what type of model you wish to create. The easiest place to start is Tinkercad (www.tinkercad.com) - it’s an online editor that runs in your browser’s window, so no installation is required. It’s free, easy to navigate, and you will find plenty of tutorials online. TinkerCad is mostly focused on creating less-detailed and larger (e.g. mechanical) parts, ideal for FFF/FDM printing - your MINI+ can take care of them easily. Another popular tool is Autodesk Fusion 360 (www.autodesk.com/products/fusion-360) for PC, Mac, and iPad. The website provides a quick guide along with detailed video tutorials so it is an ideal choice both for beginning enthusiasts and professionals.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.3. What is a G-code file?",
+      "sayfaBaslangic": 28,
+      "sayfaBitis": 28,
+      "metin": "When you download 3D models from the internet or create your own models, you will need to convert the 3D model (.stl, .obj, .3mf and similar formats) into a set of instructions for the printer called G-code. G-code is a file format readable by 3D printers. The file contains information such as nozzle movement, the amount of filament to extrude, temperature settings or fan speeds. There are dozens of slicers available, each with their own advantages and disadvantages. The three most commonly used slicers among the Prusa printer owners are:\nPrusaSlicer Cura Simplify3D",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.4. PrusaSlicer",
+      "sayfaBaslangic": 28,
+      "sayfaBitis": 29,
+      "metin": "As the name suggests, PrusaSlicer is our own in-house developed slicer based on the open-source project Slic3r. It has many useful features such as:\nReady to print, auto-updating profiles for over 3 dozen filaments Variable layer height Custom supports and modifier meshes Differential print settings\nYou can always download the latest stable version from www.prusa3d.com/prusaslicer/. Development alpha/beta versions are available at github.com/prusa3d/PrusaSlicer.\nPrusaSlicer interface\n1. The Add button loads models into PrusaSlicer 2. Delete and Delete All buttons remove the model(s) from PrusaSlicer 3. Opens the detailed settings of print, filament, and printer 4. Move, scale, rotate, Place on Face and cut tools 5. Slice and generate .gcode button 6. Quality / Speed setting of a print 7. Material selection 8. Printer selection 9. Right-click on model opens a context menu 10. Switch between 3D editor and layers preview 11. Model preview 12. Switch between Simple / Advanced / Expert mode",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.5. Importing objects into PrusaSlicer",
+      "sayfaBaslangic": 29,
+      "sayfaBitis": 29,
+      "metin": "Once you start PrusaSlicer, select the Original Prusa MINI+ in the Printer menu on the right side of the window. If it’s not listed, you can add it either by selecting Add a new printer option in the same menu or by going to Configuration -> Configuration Wizard. Then, select the layer height, infill and the material you want to use. Please note that built-in filament profiles have pre-defined and tested settings. If you select a wrong profile, it may affect your print due to incompatible settings. PrusaSlicer allows you to import STL, OBJ, AMF, and 3MF object files - these are the most common types of 3D files you can find on the internet. You can either drag-and-drop them in the Plater window, or you can use the Add… button in the top toolbar. Next, use the tools in the left toolbar to Move, Scale and Rotate the model. If the object is blue, it means it’s too big for the printing platform. See the next chapter for more details. Every object is different, so there’s no default orientation that would work for every object. The rule of thumb here",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.5. Importing objects into PrusaSlicer (part 2)",
+      "sayfaBaslangic": 30,
+      "sayfaBitis": 30,
+      "metin": "is to select the largest flat surface of the object as the base - the bigger the base, the better the adhesion. Select a perfectly flat side of the model for the best result.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.6. Using supports",
+      "sayfaBaslangic": 30,
+      "sayfaBitis": 30,
+      "metin": "Support material is a 3D-printed supporting structure (similar to a scaffolding) used to print complex objects correctly - you can remove the support material after the print job is finished. You can find many models that can be printed without supports - just place them on the print bed the right way and you can start printing. However, not all objects can be printed without supports. If you print an object with a gradient lower than 45° (a steep side), the overhangs may not be printed correctly, which can lead to a failed print. You can even find objects that would require the printer to start printing mid-air - which is impossible. This is where supports need to be used. PrusaSlicer has this function built-in.\nAutomatically generated supports in PrusaSlicer\nYou can select from three options: Support on build plate only - generate supports only around the object For support enforcers only - generate supports only where enforcers are placed Everywhere - generate supports everywhere",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.6. Using supports (part 2)",
+      "sayfaBaslangic": 30,
+      "sayfaBitis": 31,
+      "metin": "The default values work in a majority of scenarios. However, if you need to tweak where the supports should be generated, follow these steps: Go to the Print Settings tab and click the Support Material option in the left column.\nCheck the Generate support material box. Overhang threshold lets you set the minimal angle for printing the support material. Setting this item to zero lets the printer detect problematic parts automatically and print support where it is needed. Enforce support option is used mostly with small models or models with a small base to prevent the object from breaking or tearing out from the bed.\nAreas above supports usually have a less-than-ideal surface quality. Before you decide to use supports, try to move/rotate the object to find an orientation that will require less or even no supports.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.7. Print speed vs Print quality",
+      "sayfaBaslangic": 31,
+      "sayfaBitis": 32,
+      "metin": "Printing a small object takes a few minutes, but printing larger models are more time consuming - there are prints that will take dozens of hours to finish. There are various elements affecting the print time. The first way to affect the printing speed is to change layer height in PrusaSlicer - the upper right window shows the Print settings option. The default setting is 0.15 mm QUALITY, but you can speed up the printer by choosing the 0.20 mm (SPEED) option - or even 0.25 mm DRAFT quality. Raising the layer height will result in less detailed models with more prominent layers. If you prefer quality over speed, choose a 0.10 mm (DETAIL) option. Printing time will increase noticeably, however, the models will look better. Increasing the printing speed may result in a less-detailed model. Our most used profiles 0.15 mm and 0.20 mm come in two different versions.\nQuality - slower perimeters and infill, gives you better surface quality Speed - faster perimeters and infill without much sacrifice of surface quality\nPrint quality vs print time",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.7. Print speed vs Print quality (part 2)",
+      "sayfaBaslangic": 32,
+      "sayfaBitis": 32,
+      "metin": "The speed can also be changed while printing. Go to LCD Menu - Tune - Speed. By turning the control knob clockwise you can increase the print speed up to 150 %. Turning the knob counterclockwise decreases the print speed - the minimum speed is 50%. Watch the results of increased or decreased speed on the printed model and adjust the speed accordingly. Keep in mind that acceleration is unaffected by this value, so the change in speed is not directly proportional to the change in print time.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.8. Infill",
+      "sayfaBaslangic": 32,
+      "sayfaBitis": 32,
+      "metin": "Infill is another parameter that affects the printed object - mainly the speed of printing, structural strength and even the look of the printed object. Objects printed with the FFF/FDM method are not solid. Instead, you can find a certain 3D pattern inside these objects. The patterns can range from a simple grid or honeycomb to more complex shapes. The purpose of the infill remains the same: give the object a certain level of structural strength. Many models can be printed with 10-15% infill, but if you require the model to be stronger (e.g. a structural part), select a denser infill.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.9. Brim",
+      "sayfaBaslangic": 32,
+      "sayfaBitis": 32,
+      "metin": "A brim is used to increase adhesion to the print bed and decrease the possibility of warping. This is done by printing extra outlines of the first layer and it’s especially useful when the footprint of the first layer is very small. You can turn it on in PrusaSlicer by ticking a checkbox in the right panel. When the print is finished, it’s usually very easy to remove brim with hand. Alternatively, you can use a deburring tool or a scalpel to remove the brim.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.10. Large object printing",
+      "sayfaBaslangic": 33,
+      "sayfaBitis": 33,
+      "metin": "Original Prusa MINI+ has a smaller bed compared to the Original Prusa i3 MK3S, however, with some clever tricks, you can print massive objects with the MINI+ as well. Do not let the smaller print bed stop you - check our blog at blog.prusa3d.com to learn how to assemble large models from several smaller parts. A special case is when you want to print objects larger than the heatbed. The first option is to resize the object to a printable size. Select the Scale tool from the left menu (or press the S key). Then use the 3D gizmo to change the scale of the object. If you want to scale the model uniformly, drag the scale gizmo by one of its corners. You can also change the size of a model along one of the axes by dragging the corresponding gizmo handles. Alternatively, you can use the object manipulation window in the bottom right corner to type in an exact scale value.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "7.10. Large object printing (part 2)",
+      "sayfaBaslangic": 33,
+      "sayfaBitis": 34,
+      "metin": "Changing the scale of a printed object If you need to print an object that does not fit the printer at its original scale, you have to cut the object into smaller pieces. Select the Cut tool from the left menu (or press the C key). Position the cut plane to the desired position or enter a precise height into the Cut dialog window. You can decide whether you want to keep the upper, lower or both object parts.\nCutting the object with the Cut option",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.11. Print multi-colored objects",
+      "sayfaBaslangic": 34,
+      "sayfaBitis": 35,
+      "metin": "There is a simple way to create layer-based multi-colored 3D prints directly in PrusaSlicer - see the instructions below.\nMulticolored object printed using color change feature in PrusaSlicer\nColor change in PrusaSlicer 1. Switch to the layer preview using the button in the lower-left corner 2. Using the slider on the right side, select a layer where the color change should occur 3. Click on the orange plus icon 4. A preview is instantly displayed. You can remove the color change by clicking on the grey cross button that is now displayed instead of the orange plus button 5. Export the G-code and you’re ready to print!\nSetting up color change in PrusaSlicer",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "7.12. Slicing, exporting",
+      "sayfaBaslangic": 35,
+      "sayfaBitis": 35,
+      "metin": "One of the most important parts of the slicing process is the inspection of the sliced object in the Preview window. Use the slider on the right side of the window to go through all the layers of the sliced object. This will help you to uncover possible problematic spots - e.g. when the bottom of the object doesn’t sit directly on the bed or when there are supports missing and some parts of the object start mid-air. Before you export the model as a G-code and place it onto a USB drive, always make sure to inspect the object in the preview mode. It’s the best way to prevent possible printing issues.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "8. Material guide",
+      "sayfaBaslangic": 36,
+      "sayfaBitis": 36,
+      "metin": "See the full material guide online! Please note that due to the limited space in this handbook, we can offer only a short overview of the most popular filaments. Visit help.prusa3d.com/materials for a complete detailed overview of a vast majority of available filaments.\nThe Original Prusa MINI+ can print with many popular materials. Materials vary in both mechanical and optical properties as well as in the ease of use. If you’re new to 3D printing, your first filament should definitely be PLA. Only when you are limited by some of PLA’s disadvantages, it’s time to try other filaments like PETG or ASA.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "8.1. PLA",
+      "sayfaBaslangic": 36,
+      "sayfaBitis": 36,
+      "metin": "PLA is the most commonly used material for 3D printing. It is easy to print with, and PLA prints are very hard. It’s the perfect choice for printing large objects due to low thermal expansion (prints do not warp on the heatbed) and for printing small detailed models. It is the only material that is well suited for printing 50-micron layers (Ultradetail resolution) and it can be also used to produce great-looking miniatures.\nAdvantages Disadvantages\n• Easy to print, suitable for beginners • Brittle and inflexible • Detailed prints of small models • Low-temperature resistance (54 °C) • Trouble-free printing of large objects • Difficult to post-process • Almost odorless • Not suitable for outdoor use (low UV and • Affordable temperature resistance) • Wide color selection\nTypical use\n• prototypes • toys • figures • jewelry (tiny and detailed models) • architecture models\nTips and tricks",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.1. PLA (part 2)",
+      "sayfaBaslangic": 36,
+      "sayfaBitis": 36,
+      "metin": "Best printed on a smooth PEI sheet. When post-processing PLA, use wet sanding to achieve a perfectly smooth surface. Without water, you'll quickly start heating the plastic by friction - the object can melt locally. PLA is only soluble in chemicals like chloroform or hot benzene. The preferred option for connecting multiple parts is superglue or acetone.\nNozzle temperature: 215 °C\nBed temperature: 50 - 60 °C\nHeatbed: Make sure the surface is clean, as described in 9.1 Flexible steel sheet surface preparation chapter",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.2. PET/PETG",
+      "sayfaBaslangic": 37,
+      "sayfaBitis": 37,
+      "metin": "PETG is another commonly used material for 3D printing. It is a great choice for printing mechanical components. Compared to PLA, it has higher temperature resistance, is more ductile and therefore less brittle. Due to its low thermal expansion it holds well on the heatbed and does not warp. Printing with it is almost as easy as with PLA. But unlike PLA, it can offer better mechanical properties. Parts for our printers are printed from PETG!\nAdvantages Disadvantages\n• High-temperature resistance • Not suitable for printing small/detailed models • Easy to print • Possible stringing • Low warping • Poor bridging and overhangs • Tough and durable • Strong adhesion to the printbed • Easy post-processing (sanding) • Cannot be smoothed with acetone, soluble only • Almost odorless in dangerous chemicals • Glossy surface • Supports can be difficult to remove • Good layer adhesion • Water and humidity resistant\nTypical use • mechanical components • holders and cases • watertight prints (pots)\nTips and tricks",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.2. PET/PETG (part 2)",
+      "sayfaBaslangic": 37,
+      "sayfaBitis": 37,
+      "metin": "Unlike PLA, PETG requires a heated bed (85°C). Its bridging- and overhang-behavior is usually worse, plus it is prone to stringing. Stringing can be moderated with higher retractions and lower nozzle temperature, but we suggest using the PrusaSlicer profiles. It’s important to cool the PETG print - this helps to keep the model detailed and prevents stringing and oozing. But if you want the model to be as tough as possible, try to turn off the print fan. Higher filament temperature improves merging between layers, which leads to better mechanical resistance. Otherwise, we recommend printing the first few layers with the print fan off to prevent deformation, then with the fan running at half its power.\nNozzle temperature: 240 °C\nBed temperature: 80 - 100 °C\nHeatbed: Textured powder-coated sheets and satin sheets require no special preparation, simply keep the surface clean and grease-free. With smooth PEI sheets, you should apply a thin layer of paper glue (glue stick) onto the surface, because PETG may stick too well to the surface of the sheet, making it extremely difficult to remove.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.3. ASA/ABS",
+      "sayfaBaslangic": 37,
+      "sayfaBitis": 38,
+      "metin": "ASA and ABS are very similar materials. ASA is many ways even better than ABS and can be considered a successor to ABS. ASA is UV stable compared to ABS (less yellowing) and shrinks somewhat less when printed. The only advantage of ABS is the easier surface treatment with acetone. Going forward, we will only talk about ASA, but the same goes for ABS.\nASA is a strong and versatile material. A higher melting point than PLA gives ASA excellent heat resistance, your prints will not show signs of deformation up to around 100 °C. Unfortunately, ASA has a very high thermal expansion compared to PLA, which complicates printing, especially for larger models. Even with a heated bed set to 100 °C, the print can begin to warp and peel off the bed. The material also produces an unpleasant odor during printing.\nAdvantages Disadvantages\n• High impact and wear resistance • Difficult to print\n• Very good temperature resistance • Tendency to warp (large models should be\n• Suitable for outdoor use - UV stable printed in an enclosure)\n• Soluble in acetone - easy to glue together • Unpleasant odor during printing (contains\n• Can be smoothed with acetone vapors styrene)",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.3. ASA/ABS (part 2)",
+      "sayfaBaslangic": 38,
+      "sayfaBitis": 38,
+      "metin": "• Detailed prints with no stringing\n• Easy postprocessing (e.g. sanding, cutting etc.)\nTypical use\n• covers and protective cases • prototypes • replacement parts • toys and figures\nTips and tricks\nPrinting with ASA/ABS is much easier when done inside an enclosure. The heated bed will quickly heat the enclosure and reduce the thermal shock on the extruded filament. As a result, both warping and layer separation is decreased significantly. Acetone makes it easy to glue multiple prints together. All you have to do is rub the contact surfaces lightly with acetone and press the parts together. In addition, prints can be smoothed with acetone vapor to give a perfectly glossy finish. Be careful when handling acetone!\nNozzle temperature: 245 - 265 °C\nBed temperature: 90 - 100 °C. (a larger object requires a higher temperature)",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.3. ASA/ABS (part 3)",
+      "sayfaBaslangic": 38,
+      "sayfaBitis": 38,
+      "metin": "Heatbed: ASA and ABS materials work the best with the satin sheet, which requires no special preparation - simply keep it clean and grease-free. However, if you print ABS/ASA on a textured or smooth sheet, you need to apply a thin layer of paper glue (glue stick) onto the surface of the sheet because ASA and ABS may stick too well to these types of surfaces, making them extremely difficult to remove.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.4. PC (Polycarbonate) and PC Blend",
+      "sayfaBaslangic": 38,
+      "sayfaBitis": 39,
+      "metin": "Polycarbonate (PC) is a technical material with great tenacity, tensile strength, and heat resistance. However, it’s very hard to print, therefore suitable mainly for advanced users. However, this doesn't apply to our Prusament PC Blend, which is significantly easier to print compared to other polycarbonates.\nAdvantages Disadvantages\n• High-temperature resistance • Pure polycarbonate is highly hygroscopic • High impact tenacity and tensile strength • High nozzle and bed temperature • Pure polycarbonate is transparent • High warping, especially with large models • Good electric insulation properties • Moderate odor during printing • Application of a separation layer is recommended • High price\nTypical use: The best use of PC is for printing technical parts requiring great heat and mechanical resistance. Tips and tricks:\nConsider using an enclosure to prevent warping of objects being printed Use a Skirt in PrusaSlicer to reduce warping Add Brim around small objects Do not print in cold areas",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "8.4. PC (Polycarbonate) and PC Blend (part 2)",
+      "sayfaBaslangic": 39,
+      "sayfaBitis": 39,
+      "metin": "Nozzle temperature: 275 °C Bed Temperature: 110 °C for the first layer, 115 °C for ther est Heatbed: Powder-coated TXT or satin sheet with a glue stick will provide the best adhesion. Note that while the powder-coated satin sheet has good adhesion even without a glue stick, it is recommended to use a separation layer to prevent surface wear/damage.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.5. PVB",
+      "sayfaBaslangic": 39,
+      "sayfaBitis": 39,
+      "metin": "Polyvinyl butyral (PVB) is a material designed for easy smoothing with isopropyl alcohol (IPA). Thanks to its transparency, it’s suitable for printing vases, lamp shades and other design objects. Print settings are similar to PLA, while its mechanical properties are slightly better.\nAdvantages Disadvantages\n• Print settings similar to PLA • Low layer to layer adhesion • Filament transparency • Hygroscopic filament (absorbs moisture) • Ideal for design parts, vases, lamp shades etc. • Higher price • IPA chemical smoothing • Great surface adhesion • Good tenacity (similar to CPE) • Good tensile strength (similar to PETG) • Low warping (lower than PLA) • Good for using 0.8mm nozzle\nTypical use: The best use of PVB is for printing transparent models, such as jewellery, vases, lamp shades etc.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.5. PVB (part 2)",
+      "sayfaBaslangic": 39,
+      "sayfaBitis": 39,
+      "metin": "Tips and tricks: PVB adheres well to a clean smooth PEI sheet or satin TXT sheet. Powder-coated TXT sheet might not provide a good adhesion. When printing transparent parts that require IPA smoothing, it’s good to print with a larger nozzle diameter (0.8mm) and with the spiral vase mode on. Printing with more perimeters will make layers visible even after IPA smoothing. Keep the filament dry: PVB is very prone to absorbing moisture. Always put the spool back inside the bag with silica gel or let it dry for 4 hours at 60 °C before printing!\nThe main advantage of PVB is the possibility of IPA smoothing. PVB models can be smoothed out with IPA fumes (smoothing box or professional smoothing station), washing in an IPA bath or direct application (brush or spray). Detailed smoothing description can be found in our dedicated article, general smoothing instructions can be found in our older article.\nNozzle temperature: 215±10°C\nBed temperature: 75°C\nHeatbed: Do not use standard powder-coated TXT sheet. PVB adheres well to a clean smooth PEI sheet or satin TXT sheet. Powder-coated TXT sheet might not provide a good adhesion.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "8.6. Flexible Materials",
+      "sayfaBaslangic": 39,
+      "sayfaBitis": 40,
+      "metin": "Flexible filaments are very strong and elastic materials. In many cases, classic hard plastics may not be suitable for printing a specific model. Whether you are printing a phone cover, an action\ncamera case, or an RC car wheel, it is better to use a flexible material. However, these materials are relatively uncommon, expensive, and suitable mostly for advanced users due to high print difficulty.\nBefore you print from Flex, clean the nozzle from any previous material. Start by preheating to the highest temperature you’ve recently printed at. Then load PLA into the extruder to push out any previous material. When inserting Flex, loosen the pressure on the idler as much as possible. Consider using the \"Cold Pull\" method to clean the nozzle - see help.prusa3d.com for more details. Print slowly. The slower, the better. A typical speed for flexible filaments is usually 20 mm/s, the maximal recommended speed is somewhere between 30 and 40 mm/s. With higher speeds, you risk clogging the nozzle or tangling filament into the gears. For Original Prusa printers, we recommend using the “Semiflex or Flexfill 98A” or “Filatech FilaFlex40” profiles that have proper speed settings.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "8.6. Flexible Materials (part 2)",
+      "sayfaBaslangic": 40,
+      "sayfaBitis": 40,
+      "metin": "Advantages Disadvantages\n• Flexibility and elasticity • It requires extra steps to load the filament • Minimal warping • More demanding to prepare and print, bad • Good layer adhesion bridging and overhangs • Abrasion resistance • Must be printed slowly • Higher price • Hygroscopic - must be stored in a dry environment\nNozzle temperature: 230 - 260 °C\nBed temperature: 45 - 65 °C (a larger object requires a higher temperature)\nHeatbed: If you print on a smooth sheet, apply a separation layer on it (glue stick or Kapton tape should work). The powder-coated sheets do not need any separation layer - the print will stick just fine and can be easily removed without damaging the surface.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "9. Regular Maintenance",
+      "sayfaBaslangic": 40,
+      "sayfaBitis": 40,
+      "metin": "We have designed the MINI+ as a reliable 3D printing workhorse, however, it’s still a machine with moving parts, which means it requires maintenance from time to time. Following the instructions below will ensure that your 3D printer will remain in good shape for a long time.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "9.1. Steel sheets",
+      "sayfaBaslangic": 40,
+      "sayfaBitis": 41,
+      "metin": "If the printed objects have trouble adhering to the steel sheet surface, you need to wipe the sheet clean. Choose the right cleaning product for your sheet (see below), pour a small amount of it onto an unscented paper towel and wipe the print surface. The bed should be cleaned while cold to achieve the best results - cleaning the bed when hot can lead to potential injury, either from the heatbed or from the nozzle. When cleaning at higher temperatures, the alcohol will evaporate before it can clean anything. More details can be found in the Your First Print chapter at the beginning of this handbook. The surface does not have to be cleaned before every print! It is just important not to touch the steel sheet with your hands or dirty tools. Recommended cleaning products for different types of sheets are listed below. For instructions on how to use specific materials (e.g. the need to apply a separation layer to prevent surface damage), see the previous chapter.\nProper usage: Risks and hazards:\n• Isopropyl alcohol 90%+ (IPA) • IPA + PETG will cause the\nis the best degreaser. DO NOT print to adhere very strongly to\nuse hand sanitizers and similar the sheet. Removing it could be",
+      "parcaEtiketi": "steel_sheet",
+      "risk": true
+    },
+    {
+      "baslik": "9.1. Steel sheets (part 2)",
+      "sayfaBaslangic": 41,
+      "sayfaBitis": 41,
+      "metin": "products even though they may extremely difficult. Materials\ncontain IPA, since they usually such as PETG, ASA, ABS, PC,\ncontain lubricants and CPE, PP and FLEX should be\nmoisturizers! printed only with a separation\nSmooth PEI sheet • Warm water + a few drops layer (gluestick).\nTextured powder-coated with dish soap (in case IPA sheet Satin powder-coated sheet doesn’t remove sugar residue\non the sheet)\n• Acetone - once in a while to\nrejuvenate the sheet\n• Use a glue stick when printing\nFLEX\n• Isopropyl alcohol 90%+ (IPA) - • Never use acetone best degreaser\n• Suitable for both PLA and • Never use acetone!\nPETG • Prints from ASA and PC\n• Isopropyl alcohol 90%+ (IPA) - Blend require a brim / skirt /\nbest degreaser shield around the print\n• No need for glue stick when • Do not use sharp objects to\nprinting FlexFill 98A remove the print from the\n• Wide range of supported sheet's surface!\nmaterials; including advanced\nmaterials such as PC Blend",
+      "parcaEtiketi": "steel_sheet",
+      "risk": false
+    },
+    {
+      "baslik": "9.1. Steel sheets (part 3)",
+      "sayfaBaslangic": 41,
+      "sayfaBitis": 42,
+      "metin": "Calibration values might be slightly different for different steel print sheets because the coating thickness varies. If you just switched the steel sheets, visually inspect the quality of the first layer and adjust the nozzle height accordingly with Live Adjust Z when switching between different types of steel sheets. New firmware versions have built-in steel sheet profiles to save your calibration values.\nConsumable parts, such as PEI sheets (smooth, textured, etc.) are not covered by our warranty because the coatings are designed to diminish over time unless failure has occurred due to a defect in materials or workmanship. Cosmetic damage, including but not limited to scratches, dents, cracks or other cosmetic damage is also not covered by the warranty. Only sheets that are defective on arrival are covered by warranty.\nThe surface does not have to be cleaned before every print! It is just important to not touch the steel sheet with your hands or dirty tools.\nAll original print surfaces by Prusa Research are coated from both sides\nSmooth PEI sheet, Textured powder-coated PEI and the effect on the first layer",
+      "parcaEtiketi": "steel_sheet",
+      "risk": false
+    },
+    {
+      "baslik": "9.2. Spring steel sheet with TEXTURED double-sided PEI",
+      "sayfaBaslangic": 42,
+      "sayfaBitis": 42,
+      "metin": "• Scratch-proof surface, damage-resistant • PLA prints with a small contact area may need • Transfers texture onto the first layers of your a brim prints • PLA prints with a huge footprint (across the • More forgiving Live Adjust Z setting entire sheet) may warp • No need for glue stick with FLEX • Need to change Live Adjust Z if you also own • Prints usually detach automatically once the Smooth PEI sheet sheet cools down • Never clean with acetone • The first layer can be more squished (see Live Z calibration chapter) compared to smooth sheets\nThe powder coating applied directly onto metal helped us create a build plate that is highly damage-resistant. If a heated nozzle crashes into it, metal can dissipate the heat. Powder coating also gives the surface a distinct textured look that will be visible on your prints.\nThe textured surface hides most of the mechanical damage caused by various tools. Only the top of the small bumps can be scratched, however, these scratches will not affect the bottom of the model.\nNever clean the textured powder-coated sheet with acetone! Doing so will create microfractures in the PEI texture, which will cause the surface to deteriorate over time.",
+      "parcaEtiketi": "steel_sheet",
+      "risk": true
+    },
+    {
+      "baslik": "9.2. Spring steel sheet with TEXTURED double-sided PEI (part 2)",
+      "sayfaBaslangic": 42,
+      "sayfaBitis": 42,
+      "metin": "This surface is used on our print farm, look at the printed parts you have on your printer for reference.",
+      "parcaEtiketi": "steel_sheet",
+      "risk": false
+    },
+    {
+      "baslik": "9.3. Spring steel sheet with SMOOTH double-sided PEI",
+      "sayfaBaslangic": 43,
+      "sayfaBitis": 43,
+      "metin": "• Perfect for PLA • Do not clean with IPA when printing with • Great adhesion with almost all materials PETG. Release agent might be necessary. • Smooth bottom of prints • You must apply glue stick when printing • Tiny details will stick great materials such as PETG, ASA, ABS, PC, CPE, • Rejuvenate with acetone from time to time PP, Flex and others. See the Material Guide chapter to learn more. • Need to change Live Adjust Z if you also own the textured PEI sheet\nThe industrial glue which holds the PEI sheet on the heatbed itself softens when temperatures greater than 110 °C are used. If higher temperatures are used, the glue can migrate under the PEI and create slight bumps on the surface.\nIf you notice small bubbles forming under the PEI sheet simply flip the sheet over and print on the other side. These bubbles do not affect the print quality and will disappear after a few days or weeks.",
+      "parcaEtiketi": "steel_sheet",
+      "risk": true
+    },
+    {
+      "baslik": "9.4. Spring steel sheet with SATIN double-sided PEI",
+      "sayfaBaslangic": 43,
+      "sayfaBitis": 43,
+      "metin": "• Suitable both for PLA and PETG • Do not use acetone. Acetone causes the • Lightly textured surface finish surface to quickly deteriorate • Clean only with high-quality isopropyl alcohol • Prints from ASA and PC Blend require a brim / (90%+) skirt / shield around the print • No need for glue stick with FlexFill 98A • Live Z value needs to be readjusted if you • Wide range of supported materials, including switch sheets (see chapter about Steel Sheet advanced materials such as PC Blend Profiles) • Easy maintenance and good adhesion qualities • DO NOT use sharp metal objects (e.g. a metal spatula) to remove the print from the surface.",
+      "parcaEtiketi": "steel_sheet",
+      "risk": false
+    },
+    {
+      "baslik": "9.5. Increasing the adhesion",
+      "sayfaBaslangic": 43,
+      "sayfaBitis": 43,
+      "metin": "In some special cases, such as printing a tall object with a very small contact area (with the print surface), you might need to increase the adhesion. Fortunately, PEI is a very chemically resistant polymer and you can temporarily apply various adhesion solutions without damaging it. This also applies to certain materials that would not stick to PEI under normal circumstances. Check the material guide for material-specific instructions. Always stick to safe removal techniques described in this handbook and/or at help.prusa3d.com. Before applying anything onto the bed, consider using the Brim option in PrusaSlicer which increases the surface area of the first layer.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "9.6. Steel sheet profiles",
+      "sayfaBaslangic": 43,
+      "sayfaBitis": 43,
+      "metin": "Both the smooth PEI and textured powder-coated PEI sheets have their advantages as explained in the previous chapters. It is possible that you might have both of them and switch between them based on your current needs. However, swapping sheets requires an extra step: you need to calibrate the Live Z value every time you switch sheets - this is because various sheets have various thickness.",
+      "parcaEtiketi": "steel_sheet",
+      "risk": false
+    },
+    {
+      "baslik": "9.6. Steel sheet profiles (part 2)",
+      "sayfaBaslangic": 44,
+      "sayfaBitis": 44,
+      "metin": "To avoid re-calibrating the Live Z value every time you switch sheets, we are introducing Steel Sheet Profiles (starting with firmware 4.3.0). Navigate to LCD Menu - Settings - HW Setup - Sheet profiles to find a list of sheet profiles. Select a profile and perform the first layer calibration. This will save the Live Z value into the selected sheet profile. Do this for every sheet you own and you can then switch between them easily, either from the Sheet profiles menu, or directly from the Settings menu - look for the name of the sheet in brackets. Click the item to switch to another profile - only profiles with valid first layer calibration are displayed. By default, you will see the following profiles in the Sheet profiles menu: smooth1, smooth2, textured1, textured2, custom1, custom2. Select any of them to display the following options:\nSelect - confirms the selection of the sheet, which will then become the default First layer calibration - starts the first layer calibration process for the selected sheet profile Reset - sets the first layer calibration values back to the factory defaults.",
+      "parcaEtiketi": "steel_sheet",
+      "risk": false
+    },
+    {
+      "baslik": "9.7. Bearings",
+      "sayfaBaslangic": 44,
+      "sayfaBitis": 44,
+      "metin": "After a couple hundred hours of printing, the smooth rods should be cleaned with a paper towel. The MINI+ comes with a tube of Prusa lubricant and you can also buy it in our e-shop in the Accessories section. Apply it onto the smooth rods (XYZ axes). Then, move the X-axis by hand left and right a couple of times and use the printer’s menu to move the Z-axis up and down. Move the heatbed back and forth on the Y-axis. For our detailed maintenance guide, please head to help.prusa3d.com. If you feel that one of the axes doesn’t move smoothly anymore, the bearings can be taken out and greased on the inside (they need to be removed from axis because the plastic lip will prevent most of the grease from getting inside).",
+      "parcaEtiketi": "bearings",
+      "risk": true
+    },
+    {
+      "baslik": "9.8. Fans",
+      "sayfaBaslangic": 44,
+      "sayfaBitis": 44,
+      "metin": "Both fans measure current RPM (Revolutions Per Minute), meaning they can detect when the fan suddenly slows down, e.g. due to a piece of filament getting stuck in it. If you get a fan error, check that it can rotate freely; clear any debris that may be stuck in it. Do not try to bypass the fan checks - heated parts could overheat, causing damage to the printer. Both fans should be checked and cleaned every couple hundred hours. Computer cleaner spray (compressed air) will get the dust away and tweezers can be used for little plastic strands. Do not blow compressed air on running fans.",
+      "parcaEtiketi": "fans",
+      "risk": true
+    },
+    {
+      "baslik": "9.9. Extruder drive gear",
+      "sayfaBaslangic": 44,
+      "sayfaBitis": 44,
+      "metin": "The extruder gears do not need any lubrication. Over time, the extruder gears can suffer from a build-up of filament shavings in the grooves, which can cause under-extrusion. Use compressed air to blow the debris out or use a small brass brush to clean the grooves, a regular toothpick will do the job as well. Check and clean from the access window on the top of the extruder assembly. Clean what you can, then rotate the gear and repeat.",
+      "parcaEtiketi": "extruder",
+      "risk": false
+    },
+    {
+      "baslik": "9.10. PTFE tubes",
+      "sayfaBaslangic": 45,
+      "sayfaBitis": 45,
+      "metin": "The MINI+ has four PTFE tubes that may need a basic level of attention from time to time. PTFE tubes are used to lead filament strand from the spool, through the extruder, all the way to the nozzle. Over time, filament debris can accumulate in the PTFE tubes over time. Cleaning the PTFE tubes is very easy - use a can with compressed air to clean them. If the PTFE tubes in your printer wear out and filament cannot pass through them correctly, you may encounter a number of different issues: trouble with filament loading, under-extrusion and others. We have prepared the following online guides to help you troubleshoot issues with the PTFE tubes and the nozzle/hotend. Please note that PTFE tubes are consumables and their quality will degrade over time. See our Knowledgebase article on how to solve issues with a clogged nozzle/hotend at https://help.prusa3d.com/clogged-mini and how to replace the hotend PTFE tube at http://help.prusa3d.com/mini-ptfe 1. The first tube leads to the extruder and it can be pulled out with your hand. If you have trouble",
+      "parcaEtiketi": "ptfe_tube",
+      "risk": false
+    },
+    {
+      "baslik": "9.10. PTFE tubes (part 2)",
+      "sayfaBaslangic": 45,
+      "sayfaBitis": 45,
+      "metin": "disconnecting it, you might need to loosen an M3×12 screw in the extruder. Please see the article \"How to access and clean the extruder-pulley (MINI)\" at help.prusa3d.com 2. The second tube leads from the extruder to the print head. Use a spanner (size 10) to loosen the nuts - this is also useful if the filament failed to load/unload and got stuck in this tube 3. Remove the main PTFE tube (as described in Step 2) and also undo the fittings in the extruder or in the print head to access PTFE tube three and four. These only need to be inspected if the filament fails to pass through them.",
+      "parcaEtiketi": "ptfe_tube",
+      "risk": false
+    },
+    {
+      "baslik": "9.11. Clogged / jammed extruder",
+      "sayfaBaslangic": 46,
+      "sayfaBitis": 47,
+      "metin": "Material clogged in the extruder can cause problems with the printing or with the loading of a new filament. On the right side of the extruder (when viewed from the front), there’s a screw right under the PTFE tube. You can use this screw to increase or decrease the idler’s pressure. If you remove the screw completely, you can open the idler door on the left side of the extruder - make sure the print head is on the opposite side of the X-axis.\nOpening the idler will enable you to clean both gears easily and/or remove any filament leftovers\ncaught in the extruder gears. It’s advised to inspect the gears from time to time and remove any debris caught in the extruder\nOpen idler - you can see the strand of loaded filament inside",
+      "parcaEtiketi": "extruder",
+      "risk": false
+    },
+    {
+      "baslik": "9.12. Nozzle cleaning",
+      "sayfaBaslangic": 47,
+      "sayfaBitis": 47,
+      "metin": "Do not touch the nozzle during these procedures - it’s very hot and it may cause burns!\nTo make cleaning easier, move the print head all the way up in the LCD menu - Settings - Move axis - Move Z axis. You will gain better access to the hotend.",
+      "parcaEtiketi": "nozzle",
+      "risk": true
+    },
+    {
+      "baslik": "9.12.1. The filament is being extruded just a little",
+      "sayfaBaslangic": 47,
+      "sayfaBitis": 47,
+      "metin": "If the filament doesn’t go through the extruder smoothly and only a small volume is coming out, first check if the extruder fan is working properly and that the temperature is set correctly (PLA 215 °C; ASA 260 °C, PETG 230 °C). Also, check that the filament was correctly loaded into the extruder. If that is not the case. Follow the instructions below: 1. Heat the nozzle according to the filament you want to print from. Load the filament and push\nan acupuncture needle (bundled with the printer) or a thin wire (0.3-0.35 mm) into the nozzle from below - between 1 and 2 cm deep. Wearing gloves is recommended - melted material may pour out unexpectedly. 2. Choose Load filament option from the LCD menu and check if the filament is extruded properly. 3. Push the acupuncture needle or wire into the nozzle again and repeat these steps several times. When the filament is extruded properly, the nozzle is clear.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "9.12.2. The filament is not pushed out of the nozzle",
+      "sayfaBaslangic": 48,
+      "sayfaBitis": 48,
+      "metin": "If you can see the filament passing through the main PTFE tube, yet none of the filament is going through the nozzle, then most likely, your hotend got clogged. In order to fully clear it, please follow these instructions: 1. Heat the nozzle according to the filament you want to print from. Load the filament and push\nan acupuncture needle (bundled with the printer) or a thin wire (0.3-0.35 mm) into the nozzle from below - between 1 and 2 cm deep. Wearing gloves is recommended - melted material may pour out unexpectedly. 2. Choose Load filament option from the LCD menu and check if the filament is extruded properly. 3. Push the acupuncture needle or wire into the nozzle again and repeat these steps several times. When the filament is extruded properly, the nozzle is clear.",
+      "parcaEtiketi": "nozzle",
+      "risk": false
+    },
+    {
+      "baslik": "9.13. Replacing / changing the nozzle",
+      "sayfaBaslangic": 48,
+      "sayfaBitis": 49,
+      "metin": "If you are replacing the Olsson Ruby nozzle, please visit this website for instructions, otherwise, you might damage it - support.3dverkstan.se/article/66-the-olsson-ruby- instructions-for-use\nCAUTION: Heated parts can cause severe burns! Be extra careful around the hotend thermistor leads. You can break them off easily\n1. Heat the nozzle according to the filament you want to print from. Load the filament and push an acupuncture needle (bundled with the printer) or a thin wire (0.3-0.35 mm) into the nozzle from below - between 1 and 2 cm deep. Wearing gloves is recommended - melted material may pour out unexpectedly.\n2. Choose Load filament option from the LCD menu and check if the filament is extruded properly.\n3. Push the acupuncture needle or wire into the nozzle again and repeat these steps several times. When the filament is extruded properly, the nozzle is clear.\n4. Proper usage: 5. Risks and hazards: 6. Insert a filament and you are ready to print.\nThe nozzle is hot during this whole process and can cause burns!\nBe careful around the hotend thermistor leads, you can break them easily!",
+      "parcaEtiketi": "nozzle",
+      "risk": true
+    },
+    {
+      "baslik": "9.13. Replacing / changing the nozzle (part 2)",
+      "sayfaBaslangic": 50,
+      "sayfaBitis": 50,
+      "metin": "You can bend the heatbreak easily - do not use excessive force! Run First layer calibration after changing the nozzle!",
+      "parcaEtiketi": "nozzle",
+      "risk": false
+    },
+    {
+      "baslik": "9.14. Flashing unsigned firmware",
+      "sayfaBaslangic": 50,
+      "sayfaBitis": 50,
+      "metin": "We take safety very seriously. Before every release, our firmware goes through intense testing to verify that all safety features work properly. If any of the sensor readings fall out of line, heating is stopped to prevent any possible damage to the printer and its surroundings. We cannot verify that these safety features are present in community-made firmwares.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "9.14. Flashing unsigned firmware (part 2)",
+      "sayfaBaslangic": 50,
+      "sayfaBitis": 51,
+      "metin": "Official firmware is signed with a private key and the printer verifies this signature before an update. To flash your own (or a community-made) unsigned firmware, you’ll have to break the appendix on the Buddy board and move the jumper into the correct position. This also voids your warranty on electronics. First, pull out the power switch to access the appendix (1). Then take a thin screwdriver and carefully break off the middle part (2) - see the pictures in this chapter! Also, check the three pins above it - there must be a jumper on the two pins closer to the center of the board. It’s possible that the jumper is installed on a different set of pins - in that case, move it according to the picture below. If the jumper is missing, add it before booting. Breaking the appendix on the Buddy board is IRREVERSIBLE and VOIDS WARRANTY OF YOUR PRINTER’S ELECTRONICS. If you break the appendix, we disclaim responsibility for any possible damage done to the printer and/or its surroundings (e.g. in case of a fire).\nUnbroken (left) and broken appendix (right), the correct location of the jumper (lower photo)",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "10. Filament sensor (optional accessory)",
+      "sayfaBaslangic": 51,
+      "sayfaBitis": 52,
+      "metin": "You can buy a mechanical IR sensor as an optional accessory for the Original Prusa MINI+. The sensor is installed onto the end of the PTFE tube where you insert the filament into the printer, and it needs to be connected to the mainboard. It uses a simple mechanism to detect whether a strand of filament is inserted or not. Thanks to the filament sensor, the printer can pause the print in case you run out of filament. Once you insert a new filament strand, you can resume the print.\nInstallation instructions can be found at help.prusa3d.com.",
+      "parcaEtiketi": "filament_sensor",
+      "risk": false
+    },
+    {
+      "baslik": "10.0.1. Running out of filament",
+      "sayfaBaslangic": 52,
+      "sayfaBitis": 52,
+      "metin": "In case you have the optional filament sensor, running out of filament will no longer cause a print failure. If you run out of filament, the printer will automatically pause the print, unload the remaining few centimeters in the heatbreak, and move the X-carriage away from the print. You will be prompted to replace the spool and insert a new filament strand. Use pliers to remove the filament extruded during the loading process. Once this is done, you can continue in the current print. If you don’t have the filament sensor, it’s possible that once you run out of filament, the remaining strand will be left in the main PTFE tube and the extruder won’t be able to pull it out. Use a spanner to unscrew the nut on the main PTFE tube and disconnect it from the extruder. Then, manually, pull the filament strand out - don’t forget to preheat the nozzle! See chapter PTFE tubes for exact instructions on how to remove the PTFE tube.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "10.0.2. False sensor readings and debugging",
+      "sayfaBaslangic": 52,
+      "sayfaBitis": 52,
+      "metin": "If you encounter issues with the filament sensor, such as incorrect (or random) readings, please make sure that the sensor is connected properly. Follow the steps in the assembly guide at help.prusa3d.com (Original Prusa MINI+ assembly - Building your MINI+ - 27. Connecting the filament sensor) and open the electronics box cover. Inspect whether the filament sensor is connected correctly and that the wiring is not damaged. Contact our tech support if the issue persists.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "11. FAQ - common issues and how to solve them",
+      "sayfaBaslangic": 52,
+      "sayfaBitis": 52,
+      "metin": "Starting with firmware 4.3, the MINI+ will display an error screen with a short explanation of the issue it encountered. This screen also contains a link to a relevant article at help.prusa3d.com, and a QR code, which you can scan with your mobile phone to display the help page.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "11.1. Skewed X-axis",
+      "sayfaBaslangic": 52,
+      "sayfaBitis": 52,
+      "metin": "If Mesh Bed Leveling fails, there are two possible causes of this: a faulty SuperPINDA sensor, or a skewed X-axis. The latter is usually the result of incorrect assembly. Loosen the three screws that connect the whole Z-axis assembly to the Y-axis (heatbed). Re-attach the Z-axis according to the assembly manual. Pay special attention to the correct alignment of both parts. Once the 3D printer is reassembled, move the Z-axis (nozzle) close to the steel sheet without touching it. Then, carefully move the print head from left to right by hand and observe, whether the nozzle keeps the same distance from the sheet all the time. Slight deviations are allowed, since the printer can compensate for them thanks to the Mesh Bed Leveling routine. A faulty SuperPINDA sensor can be recognized easily. When you start Mesh Bed Leveling from the Calibration menu, you can see a red light at the top of the sensor. If it turns off during a certain movement or it doesn’t light up at all, then the sensor or its cable can be defective. More details can be found at help.prusa3d.com - see Original Prusa MINI+ - Troubleshooting - XZ-axis skew correction.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "11.2. Printer can’t read the USB drive",
+      "sayfaBaslangic": 53,
+      "sayfaBitis": 53,
+      "metin": "If the printer can’t read the USB drive, first try restarting the printer. In case you see an error say “Error mounting USB drive”, your USB drive probably has an incompatible filesystem (e.g. exFAT) or may be too large. Try using a smaller FAT32-formatted USB drive (e.g. 4-16 GB). Please visit help.prusa3d.com - section Original Prusa MINI+ - About your printer - SD cards and USB drives to learn more about supported sizes and formatting options. There are two common situations after inserting the USB drive: The Print menu is inaccessible after inserting a USB drive\nFirst, restart the device Use a USB drive with a single partition and FAT32 file system Try a different USB drive If you tried various USB drives and they are still not recognized, your motherboard might be defective. Contact our tech support.\nThe USB drive is recognized, but no files are shown in the list\nMake sure you’re using a compatible G-code Make sure the file was written onto the drive fully and correctly (use the safe remove function in Windows before you remove the USB drive) Try a different flash drive and G-code file Try renaming the file to something simple, e.g. print.gcode",
+      "parcaEtiketi": "usb_port",
+      "risk": false
+    },
+    {
+      "baslik": "11.3. Loose X- and/or Y-axis belts",
+      "sayfaBaslangic": 53,
+      "sayfaBitis": 53,
+      "metin": "Check if both belts are properly tightened, loose belts would cause a printer malfunction and prevent proper printing. The easiest way to check is printing a round object - if any of the belts are not tightened properly the result is an irregular shape instead of a perfect circle. Y-axis belt is located under the heatbed, X-axis belt moves the print head. You can find a detailed guide at help.prusa3d.com, section Original Prusa MINI+ - Using the printer - Printer maintenance - Adjusting belt tension (MINI+).",
+      "parcaEtiketi": "belts",
+      "risk": true
+    },
+    {
+      "baslik": "11.4. Filament stuck in the PTFE tube",
+      "sayfaBaslangic": 53,
+      "sayfaBitis": 53,
+      "metin": "If a filament strand gets stuck anywhere in the printer, it’s generally very easy to remove it. Follow the steps described in the Clogged / jammed extruder chapter - disconnect the main PTFE tube and inspect where the filament got stuck and proceed accordingly.",
+      "parcaEtiketi": "ptfe_tube",
+      "risk": false
+    },
+    {
+      "baslik": "11.5. X-Axis homing fails",
+      "sayfaBaslangic": 53,
+      "sayfaBitis": 53,
+      "metin": "This is most likely caused by the cables leading from the print head to the extruder getting in the way. When the print head is about to hit the right side of the printer (the Z-axis tower), pay close attention whether there are no cables blocking the way.\nIf you have the assembly kit version, make sure that the cables leading from the extruder to the print head have sufficient leeway. If they are too short, they may prevent the print head from reaching the end of the X-axis.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "11.6. Heating errors",
+      "sayfaBaslangic": 53,
+      "sayfaBitis": 53,
+      "metin": "If your printer stops with a red screen and error related to heating, please check the wiring of the heaters and thermistors. See help.prusa3d.com for more details.",
+      "parcaEtiketi": "heatbed",
+      "risk": false
+    },
+    {
+      "baslik": "11.7. Fan errors",
+      "sayfaBaslangic": 54,
+      "sayfaBitis": 54,
+      "metin": "If your printer stops operating and displays an error related to fans, please check the wiring of both print head fans (hotend fan and print fan). See help.prusa3d.com for more details.",
+      "parcaEtiketi": "fans",
+      "risk": false
+    },
+    {
+      "baslik": "11.8. Downgrading the firmware",
+      "sayfaBaslangic": 54,
+      "sayfaBitis": 54,
+      "metin": "In some cases, you might need to downgrade the firmware to an older version. To do this, place an older firmware file onto a FAT32-formatted USB drive. Insert the drive into the printer, press the restart button and once the screen shows the Original Prusa MINI+ logo, press the knob once. This will activate the firmware flashing screen. Select Flash to overwrite the current firmware with the one placed on the USB drive.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "11.9. Nozzle hitting the sheet and similar issues",
+      "sayfaBaslangic": 54,
+      "sayfaBitis": 54,
+      "metin": "If you have trouble with the first layer calibration or mesh bed levelling, double-check the printer's wiring. Make sure you connected all the cables leading to the electronics box correctly.\nIf you have the assembly kit version of the MINI+, make sure that the SuperPINDA probe is in the correct position. If the probe is too high / too low, it can cause issues with calibration and selftest.",
+      "parcaEtiketi": "nozzle",
+      "risk": false
+    },
+    {
+      "baslik": "12. Advanced hardware troubleshooting",
+      "sayfaBaslangic": 54,
+      "sayfaBitis": 54,
+      "metin": "Starting with firmware 4.3, the MINI+ will display an error screen with a short explanation of the issue it encountered. This screen also contains a link to a relevant article at help.prusa3d.com, and a QR code, which you can scan with your mobile phone to display the help page. Advanced hardware troubleshooting and part replacement guides are available online through help.prusa3d.com.",
+      "parcaEtiketi": null,
+      "risk": false
+    },
+    {
+      "baslik": "13. Print quality troubleshooting",
+      "sayfaBaslangic": 54,
+      "sayfaBitis": 55,
+      "metin": "If you feel your prints are not fully up-to-specs, or they display some serious quality issues (shifted layers, ghosting, under-extruded parts), you may need to run some troubleshooting. Head over to help.prusa3d.com and visit the Original Prusa MINI+ Troubleshooting section, where you can find detailed troubleshooting guides along with illustrations and printer-specific instructions.\nPrint and share!\nDo not forget to tag your prints with #prusamini while sharing so we can find, pin and showcase them with our\nhttp://www.prusa3d.com/original-prusa-i3-prints/\nHappy Printing :)",
+      "parcaEtiketi": null,
+      "risk": false
+    }
+  ],
+  "hataKodlari": []
+}
