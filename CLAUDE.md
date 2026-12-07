@@ -1,0 +1,24 @@
+# Akıllı Ürün Merkezi
+
+B2B üreticiler için tek QR'dan açılan ürün sayfası: 2023/1230'a uygun çok dilli dijital kılavuz + yalnızca kılavuzdan, sayfa numarasıyla cevap veren AI servis asistanı. 3D/AR ve ölçüm opsiyonel modül. İlk hedef: ihracatçı makine KOBİ'si. Ayrıntı: `docs/proje-tanitim.md` (gerektiğinde oku; her oturumda tamamını okuma).
+
+## Teknoloji
+Next.js (App Router) + TypeScript + Tailwind · `<model-viewer>` · Supabase AB bölgesi (Postgres + pgvector + FTS) · Cloudflare R2 · LLM: Claude veya Gemini (karar `docs/kararlar.md`).
+
+## Değişmez kurallar
+- Her şey `products` kaydına bağlanır. QR adresleri kalıcı: `/p/<slug>`, `/c/<firma>`. Asla değiştirilmez.
+- AI yalnızca o ürünün onaylı kılavuz parçalarından cevap verir; kaynak sayfa gösterir; bilmiyorsa uydurmaz, servise aktarır.
+- Riskli konular (yüksek voltaj, basınç, emniyet sensörü iptali, LOTO) → kırmızı uyarı + yetkili teknisyen.
+- Son kullanıcıdan ad, telefon, e-posta alınmaz. Sadece oturum id, ürün kodu, dil.
+- Kılavuz: indirilebilir/yazdırılabilir PDF, revizyon görünür, eski revizyonlar erişilebilir, basılı kopya linki.
+- Üretici onayı olmadan yayın yok (`approvals`). Tek tıkla HTML + PDF dışa aktarma çalışır.
+- Mobil öncelikli: 375px'te kusursuz; Playwright ile test.
+- 3D dosyalar 5 MB altı (gltf-transform). Arıza seçimi 3D görünümde; AR yalnızca yerleştirme.
+
+## Çalışma
+- Her iş ayrı branch, PR ile main'e.
+- Gizli anahtarlar yalnızca `.env.local`; asla commit yok.
+- Kararlar `docs/kararlar.md` (tarih + gerekçe). Terimler `docs/terim-sozlugu.md`.
+- Tekrar eden işler: `/kilavuz-isle`, `/demo-hazirla`, `/ceviri-denetle`, `/aylik-rapor`.
+- Yayın öncesi `ceviri-denetleyici` ve `guvenlik-denetleyici` alt ajanlarını çalıştır.
+- Kısa yaz. Kod, komut, hata metni tam.

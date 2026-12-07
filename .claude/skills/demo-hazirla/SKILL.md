@@ -1,0 +1,24 @@
+---
+name: demo-hazirla
+description: Hedef bir firmanın herkese açık katalog veya kılavuz PDF'inden, o firmanın logosu ve makinesiyle çalışan kişiselleştirilmiş QR demo sayfası hazırlar. Satış için yeni bir firmaya demo gönderilecekken kullan.
+---
+
+# Kişisel demo hazırlama
+
+Girdi: Firma adı, web sitesi, açık PDF (katalog veya kılavuz), hedef dil(ler), (varsa) yetkili kişinin adı.
+Çıktı: `demolar/<firma>/` altında demo verisi, demo linki, QR görseli ve gönderim mesajı taslağı.
+
+## Adımlar
+
+1. **Kaynak kontrolü:** Sadece firmanın herkese açık yayımladığı belgeleri kullan. Kaynak URL'lerini `demolar/<firma>/kaynaklar.md`'ye yaz.
+2. **Tek ürün seç:** Firmanın en çok ihraç edilen veya en karmaşık görünen tek bir modelini seç. Seçim gerekçesini bir satırla yaz.
+3. **Hızlı işleme:** `kilavuz-isle` adımlarının hafif sürümünü uygula: bölümleme, hata kodları, 1 yabancı dil (hedef pazarın dili; bilinmiyorsa İngilizce + Almanca). Tam denetim gerekmez ama risk işaretleme zorunlu.
+4. **Demo sayfası:** `/demo/<firma>/<model>` altında ürün sayfası: firma logosu, model bilgisi, PDF indirme, kaynaklı AI sohbet, servis aktarma butonu. 3D model yoksa 3D sekmesini gizle.
+5. **Kontrol:** Playwright ile 375px genişlikte aç, ekran görüntüsü al. 5 örnek soru sor; cevapların kaynaklı ve doğru olduğunu doğrula.
+6. **QR:** Demo linki için QR PNG üret.
+7. **Gönderim mesajı:** WhatsApp/LinkedIn için en fazla 4 cümlelik Türkçe mesaj taslağı: kişinin adı, makinenin adı, "kendi makinenizle deneyin" çağrısı, link. Randevu isteme; denemeye davet et.
+
+## Kurallar
+- Demo sayfasına "Bu bir tanıtım demosudur, firmanın resmi kılavuzu değildir" notunu ekle.
+- Demo verisini 30 gün sonra silinecek şekilde etiketle.
+- Firma hakkında kaynaklarda olmayan iddia yazma.
