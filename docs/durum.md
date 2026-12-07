@@ -19,12 +19,18 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Ortak A: şu an
 | Konu | Durum | Not |
 | --- | --- | --- |
-| | | |
+| 1. Gerçek RAG: `/api/chat` iskeletini onaylı kılavuz parçalarından cevaba çevir (kaynak sayfa, uydurma yok, risk → kırmızı uyarı) | sırada | `src/lib/ai/`; `chat_logs` yazımı servis rolüyle; hız sınırı |
+| 2. AI sağlayıcı testi (20 soru, Claude vs Gemini) | sırada | karar `docs/kararlar.md`; gerçek kılavuz gerekir |
+| 3. Gerçek kılavuz temini (tanıdık üretici) | sırada | `/kilavuz-isle` ile işlenir; kaynak PDF commit edilmez |
+| 4. Onay kilidi (`approvals`) ve PDF/HTML dışa aktarma | sırada | `/api/export` |
 
 ## Ortak B: şu an
 | Konu | Durum | Not |
 | --- | --- | --- |
-| | | |
+| 1. `Viewer3D` stub → `<model-viewer>` parça seçici (`onPartSelect`) | sırada | `src/modules/viewer3d/`; 3D dosya <5 MB; örnek model |
+| 2. Ölçüm: `view_3d`, `view_ar`, `quote_click` olaylarını bağla; `/admin` huni taslağı | sırada | `src/modules/olcum/`, `src/app/admin/` |
+| 3. Tanıtım sitesi + alan adı / marka adı kararı | sırada | `src/app/(site)/` |
+| 4. `/demo-hazirla` hattı: ilk hedef firma listesi | sırada | `satis/takip.csv` |
 
 ## İstekler (karşı kulvardan)
 | Tarih | Kimden → Kime | İstek | Durum |
