@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { aktarimSql, denetle, yayinSql } from "./paket";
+
+const ornek = () =>
+  JSON.parse(readFileSync(join(process.cwd(), "musteriler/ornek-makine/pk-200/islenmis/paket.tr.json"), "utf8"));
+
+describe("kılavuz paketi denetimi", () => {
+  it("örnek paket geçerli", () => {
+    const d = denetle(ornek());
+    expect(d.hatalar).toEqual([]);
+    expect(d.paket?.parcalar).toHaveLength(6);
+  });
+
+  it("sayfa numarasız / ters sayfa aralıklı parçayı reddeder (kaynak sayfa şart)", () => {
+    const p = ornek();
+    p.parcalar[0].sayfaBaslangic = 0;
+    p.parcalar[1].sayfaBitis = 3;
+    expect(denetle(p).hatalar.join("\n")).toMatch(/parcalar\[0\][\s\S]*parcalar\[1\]/);
+  });
+
+  it("riskli içerik risk:false ise aktarımı durdurur; bilinçli onayla geçer", () => {
+    const p = ornek();
+    p.parcalar[1].risk = false; // basınç sensörü + LOTO
+    const d = denetle(p);
+    expect(d.paket).toBeNull();
+    expect(d.hatalar.join("\n")).toMatch(/risk içerikli sözcük var ama risk:false/);
+    p.parcalar[1].riskGozdenGecirildi = true;
+    expect(denetle(p).hatalar).toEqual([]);
+  });
+
+  it("geçersiz parça etiketi, tekrar eden hata kodu, bozuk tarih", () => {
+    const p = ornek();
+    p.parcalar[0].parcaEtiketi = "Basınç Sensörü";
+    p.hataKodlari.push({ ...p.hataKodlari[0] });
+    p.kilavuz.yayinTarihi = "8.12.2026";
+    const h = denetle(p).hatalar.join("\n");
+    expect(h).toMatch(/parcaEtiketi/);
+    expect(h).toMatch(/tekrar ediyor/);
+    expect(h).toMatch(/YYYY-AA-GG/);
+  });
+
+  it("metinde geçmeyen hata kodu ve EKSİK işareti uyarı verir (durdurmaz)", () => {
+    const p = ornek();
+    p.hataKodlari.push({ kod: "E-99", anlam: "x", sayfa: 30 });
+    p.parcalar[0].metin += " ÜRETİCİYE SOR: tork değeri.";
+    const d = denetle(p);
+    expect(d.hatalar).toEqual([]);
+    expect(d.uyarilar.join("\n")).toMatch(/E-99/);
+    expect(d.uyarilar.join("\n")).toMatch(/ÜRETİCİYE SOR/);
+  });
+
+  it("bozuk girdi", () => {
+    expect(denetle(null).paket).toBeNull();
+    expect(denetle({ surum: 1 }).paket).toBeNull();
+  });
+});
+
+describe("SQL üretimi", () => {
+  it("tırnak ve özel karakterleri kaçırır (SQL enjeksiyonu yok)", () => {
+    const p = denetle(ornek()).paket!;
+    p.parcalar[0].metin = "O'Brien'in notu; drop table products; -- ";
+    const sql = aktarimSql(p);
+    expect(sql).toContain("'O''Brien''in notu; drop table products; -- '");
+  });
+
+  it("onaysız yayın SQL'i üretilmez", () => {
+    expect(() => yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: "r", onaylayan: "  " })).toThrow(/onay/i);
+    expect(() => yayinSql({ urunSlug: "PK 200;", dil: "tr", revizyon: "r", onaylayan: "x" })).toThrow();
+  });
+});

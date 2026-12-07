@@ -1,0 +1,56 @@
+# Kılavuz paketi: PDF'ten yayına
+
+Müşteri kılavuzu → `/kilavuz-isle` → **paket** (JSON) → doğrula → taslak olarak aktar → üretici onayı → yayın. Sahip: A.
+
+```
+musteriler/<firma>/<model>/
+  kaynak/                 ham PDF; .gitignore'da, ASLA commit edilmez (özel R2 kovasında durur)
+  islenmis/
+    paket.<dil>.json      işlenmiş kılavuz (commit edilir; müşteri onaylı içerik)
+    test-sorulari.<dil>.json   asistan kalite soruları (commit edilir)
+    rapor.md              işleme raporu (eksikler, "ÜRETİCİYE SOR"lar)
+```
+
+Örnek (uydurma "ÖRNEK" içerik): `musteriler/ornek-makine/pk-200/islenmis/`.
+
+## Paket biçimi (`surum: 1`)
+
+```json
+{
+  "surum": 1,
+  "firma": { "slug": "ornek-makine", "ad": "Örnek Makine A.Ş." },
+  "urun": { "slug": "pk-200", "ad": "Paketleme Makinesi", "model": "PK-200", "seriAraligi": "2026-0001 – 2026-9999" },
+  "kilavuz": { "dil": "tr", "revizyon": "Rev. 1.1", "yayinTarihi": "2026-12-08", "pdfUrl": "https://…" },
+  "parcalar": [
+    { "baslik": "…", "sayfaBaslangic": 12, "sayfaBitis": 13, "metin": "…", "parcaEtiketi": "basinc_sensoru", "risk": true }
+  ],
+  "hataKodlari": [ { "kod": "E-12", "anlam": "…", "olasiNeden": "…", "cozumAdimlari": "…", "sayfa": 20 } ]
+}
+```
+
+Kurallar (doğrulayıcı `src/lib/manual/paket.ts` zorlar; hata varsa aktarım **durur**):
+- Her parçada gerçek **sayfa numarası** (asistan her cevapta kaynak sayfa gösterir).
+- `parcaEtiketi`: `parts.tag` ile aynı yazım (küçük harf, rakam, alt çizgi) ya da `null`.
+- **Risk:** metinde risk sözcüğü (voltaj, basınç/LOTO, emniyet/devre dışı, sıcak yüzey, kimyasal…) geçip `risk:false` ise durur. İnsan gözden geçirdiyse `riskGozdenGecirildi: true` eklenir.
+- Hata kodları benzersiz; kod hiçbir parçada geçmiyorsa uyarı (arama bulamaz). "EKSİK / ÜRETİCİYE SOR" işareti uyarı verir.
+- Kılavuzda olmayan bilgi eklenmez.
+
+## Komutlar (Supabase anahtarı gerekmez)
+
+```
+npm run kilavuz -- denetle musteriler/<firma>/<model>/islenmis/paket.tr.json
+npm run kilavuz -- aktar   musteriler/<firma>/<model>/islenmis/paket.tr.json --cikti aktar.sql
+npm run kilavuz -- yayinla --urun <slug> --dil tr --revizyon "Rev. 1.1" --onaylayan "<üretici teknik sorumlusu>" --cikti yayin.sql
+```
+
+Üretilen SQL, Supabase → SQL Editor'a yapıştırılıp çalıştırılır (gerekirse "destructive" uyarısı onaylanır: taslak parçaların yenilenmesi).
+- **aktar:** firmayı/ürünü yoksa `draft` açar, kılavuzu `draft` yazar, parçaları ve hata kodlarını yeniler. Tekrar çalıştırmak çoğaltmaz. Yayınlanmış revizyon yeniden aktarılamaz (yeni revizyon numarası gerekir). Taslak, tarayıcıdan görünmez ve asistan tarafından kullanılmaz.
+- **yayinla:** `approvals` kaydı (onaylayan zorunlu) + kılavuzu ve ürünü `published` yapar; aynı dilin önceki yayını `superseded` olur (erişilebilir kalır). Üretici onayı olmadan SQL üretilmez.
+- Sıra: PDF işle → `denetle` → soru dosyası → CI (`npm run check`, kalite testi) → `aktar` → üreticiye önizleme/onay → `yayinla`.
+
+## Kalite testi
+`src/lib/manual/kalite.test.ts`, `musteriler/*/*/islenmis/paket.*.json` dosyalarının hepsini bulur; yanındaki `test-sorulari.<dil>.json` ile asistana (arama + risk + kaynak sayfa) karşı sınar. Her kılavuzda en az 20 soru: ≥8 hata kodu, ≥4 risk konusu, ≥3 kılavuz dışı (beklenen: servise aktarma). Biçim: `{ "soru", "beklenenSayfa": 20 | null, "risk": false, "handoff": false }`. Test geçmeden aktarım yapılmaz.
+
+## Bilinen sınırlar
+- Veritabanı, yayının onay kaydı olmadan yapılmasını kendisi engellemez (kural bu hat ve süreçte); sıkılaştırma için trigger sonra düşünülebilir.
+- Sözcük araması; embedding sonra (model kararı açık). Çeviri paketleri her dil için ayrı dosya (`paket.en.json`, …).
