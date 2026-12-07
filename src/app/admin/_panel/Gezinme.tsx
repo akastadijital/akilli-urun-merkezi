@@ -1,9 +1,9 @@
 "use client";
-// Sahip: B. Panel gezinmesi. Geçerli ekran aria-current="page" ile işaretlenir.
+// Sahip: B. Panel gezinmesi. Geçerli ekran aria-current="page" ile işaretlenir (koyu metin + vurgu çizgisi).
 // Dar ekranda sekmeler kendi kabında yatay kayar (sayfa taşmaz).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BASLIK_YAZISI, ODAK } from "./stil";
+import { ODAK } from "./stil";
 
 const OGELER = [
   { ad: "Gelişim", href: "/admin/gelisim" },
@@ -18,14 +18,14 @@ const etkinMi = (yol: string, href: string) => (href === "/admin" ? yol === "/ad
 export function Gezinme() {
   const yol = usePathname();
   return (
-    <nav aria-label="Panel" className="-mb-px overflow-x-auto">
-      <ul className="flex min-w-max gap-1">
+    <nav aria-label="Panel" className="-mx-3 -mb-px overflow-x-auto px-1 pt-1">
+      <ul className="flex min-w-max gap-3">
         {OGELER.map((o) => (
           <li key={o.href}>
             <Link
               href={o.href}
               aria-current={etkinMi(yol, o.href) ? "page" : undefined}
-              className={`${BASLIK_YAZISI} ${ODAK} flex min-h-11 items-center border-b-[3px] border-transparent px-3 text-[15px] tracking-wide text-[#a9b6c2] hover:text-white aria-[current=page]:border-[#f0b429] aria-[current=page]:text-white`}
+              className={`${ODAK} flex min-h-11 items-center border-b-2 border-transparent px-2 text-[15px] text-[#5a6672] hover:text-[#1a2430] aria-[current=page]:border-[#2b5a86] aria-[current=page]:font-medium aria-[current=page]:text-[#1a2430] dark:text-[#9aa6b2] dark:hover:text-[#e6eaee] dark:aria-[current=page]:border-[#8db4dc] dark:aria-[current=page]:text-[#e6eaee]`}
             >
               {o.ad}
             </Link>

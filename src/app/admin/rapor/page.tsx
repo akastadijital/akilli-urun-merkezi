@@ -14,6 +14,7 @@ import {
   type Rapor,
 } from "@/modules/olcum/rapor";
 import { istanbulBugun } from "@/modules/olcum/huni";
+import { ACIKLAMA, AYRAC, BAGLANTI, H1, ODAK, SOLUK, VURGU, YUZEY } from "../_panel/stil";
 import { Yazdir } from "./Yazdir";
 
 export const metadata: Metadata = {
@@ -36,7 +37,7 @@ const ulkeAdi = (kod: string) => {
 
 export default function RaporSayfasi(props: PageProps<"/admin/rapor">) {
   return (
-    <div className="rapor mx-auto w-full max-w-3xl flex-1 px-4 py-6 print:max-w-none print:p-0">
+    <div className="rapor mx-auto w-full max-w-3xl flex-1 px-5 pt-10 pb-16 print:max-w-none print:p-0">
       <style>{`
         @page { size: A4; margin: 12mm; }
         @media print {
@@ -109,13 +110,10 @@ async function RaporIcerik({ searchParams }: { searchParams: Promise<Arama> }) {
 async function FirmaListesi() {
   const firmalar = await raporFirmalari();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       <header>
-        <p className="text-sm text-neutral-500">
-          <Link href="/admin" className="underline">İç panel</Link>
-        </p>
-        <h1 className="text-2xl font-semibold">Firma raporu</h1>
-        <p className="mt-1 text-sm text-neutral-500">Aylık rapor ya da pilot dönem sonu raporu için firma seçin.</p>
+        <h1 className={H1}>Firma raporu</h1>
+        <p className={ACIKLAMA}>Aylık rapor ya da pilot dönem sonu raporu için firma seçin.</p>
       </header>
       {firmalar === null ? (
         <Uyari baslik="Firmalar okunamadı">
@@ -124,10 +122,13 @@ async function FirmaListesi() {
       ) : firmalar.length === 0 ? (
         <p className="text-sm">Henüz firma yok.</p>
       ) : (
-        <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+        <ul className={`divide-y rounded-xl px-2 ${YUZEY} ${AYRAC}`}>
           {firmalar.map((f) => (
             <li key={f.slug}>
-              <Link href={`/admin/rapor?firma=${encodeURIComponent(f.slug)}`} className="flex min-h-11 items-center px-4 py-2">
+              <Link
+                href={`/admin/rapor?firma=${encodeURIComponent(f.slug)}`}
+                className={`${ODAK} flex min-h-12 items-center rounded-md px-4 py-2 text-[15px] hover:underline underline-offset-4`}
+              >
                 {f.ad}
               </Link>
             </li>
@@ -139,18 +140,19 @@ async function FirmaListesi() {
 }
 
 function Kontroller({ firma, donem, bugun }: { firma: string; donem: Donem; bugun: string }) {
-  const giris = "min-h-11 rounded-md border border-neutral-300 bg-transparent px-3 text-sm dark:border-neutral-700";
-  const dugme = "min-h-11 rounded-full border border-neutral-300 px-4 text-sm dark:border-neutral-700";
+  const giris = `${ODAK} min-h-11 rounded-md border border-[#d5dbe1] bg-white px-3 text-sm dark:border-[#33404c] dark:bg-[#12171c]`;
+  const dugme = `${ODAK} min-h-11 rounded-md bg-white px-4 text-sm font-medium shadow-[inset_0_0_0_1px_#d5dbe1] hover:bg-[#f3f5f7] dark:bg-transparent dark:shadow-[inset_0_0_0_1px_#33404c] dark:hover:bg-[#1a2128]`;
   return (
-    <div className="flex flex-col gap-3 print:hidden">
-      <p className="text-sm text-neutral-500">
-        <Link href="/admin" className="underline">İç panel</Link> ·{" "}
-        <Link href="/admin/rapor" className="underline">Firmalar</Link>
+    <div className="flex flex-col gap-4 print:hidden">
+      <p className="text-sm">
+        <Link href="/admin/rapor" className={`${BAGLANTI} ${VURGU}`}>
+          Tüm firmalar
+        </Link>
       </p>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className={`flex flex-wrap items-end gap-x-6 gap-y-4 rounded-xl px-5 py-4 ${YUZEY}`}>
         <form className="flex items-end gap-2" action="/admin/rapor">
           <input type="hidden" name="firma" value={firma} />
-          <label className="flex flex-col gap-1 text-sm">
+          <label className={`flex flex-col gap-1 text-xs ${SOLUK}`}>
             Ay
             <input
               type="month"
@@ -164,11 +166,11 @@ function Kontroller({ firma, donem, bugun }: { firma: string; donem: Donem; bugu
         </form>
         <form className="flex flex-wrap items-end gap-2" action="/admin/rapor">
           <input type="hidden" name="firma" value={firma} />
-          <label className="flex flex-col gap-1 text-sm">
+          <label className={`flex flex-col gap-1 text-xs ${SOLUK}`}>
             Pilot başlangıç
             <input type="date" name="bas" required defaultValue={donem.tur === "pilot" ? donem.bas : undefined} className={giris} />
           </label>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className={`flex flex-col gap-1 text-xs ${SOLUK}`}>
             Pilot bitiş
             <input type="date" name="son" required className={giris} />
           </label>
