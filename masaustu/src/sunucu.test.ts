@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bosPortBul, sunucuOrtami, sunucuyuBekle, type SunucuAyari } from "./sunucu";
+import { bosPortBul, gizle, sunucuOrtami, sunucuyuBekle, type SunucuAyari } from "./sunucu";
 import type { Anahtarlar } from "./anahtarlar";
 
 const ayar: SunucuAyari = {
@@ -83,5 +83,20 @@ describe("sunucuyuBekle", () => {
     const kontrol = expect(s).rejects.toThrow("Sunucu 30 sn içinde açılmadı");
     await vi.advanceTimersByTimeAsync(31000);
     await kontrol;
+  });
+});
+
+describe("gizle", () => {
+  it("her gizli değeri her geçişte *** yapar", () => {
+    const sonuc = gizle(
+      ["anahtar=sb_secret_abc ve yine sb_secret_abc", "token ghp_123456 parola p4rola!", "temiz satır"],
+      ["sb_secret_abc", "ghp_123456", "p4rola!"],
+    );
+    expect(sonuc).toEqual(["anahtar=*** ve yine ***", "token *** parola ***", "temiz satır"]);
+  });
+
+  it("boş ya da çok kısa değerleri yok sayar, uzun olanı önce gizler", () => {
+    expect(gizle(["abcdef abc"], ["", "abc", "abcdef"])).toEqual(["*** abc"]);
+    expect(gizle(["x-ab12-y"], ["ab12", "ab12-y"])).toEqual(["x-***"]);
   });
 });

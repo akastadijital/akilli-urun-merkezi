@@ -51,6 +51,12 @@ export function bosPortBul(): Promise<number> {
   });
 }
 
+/** Hata ekranındaki günlükten gizli değerleri (anahtarlar, parola) çıkarır; her geçiş "***" olur. */
+export function gizle(satirlar: string[], sirlar: string[]): string[] {
+  const d = [...new Set(sirlar.filter((x) => x.length >= 4))].sort((x, y) => y.length - x.length);
+  return satirlar.map((satir) => d.reduce((acc, sir) => acc.split(sir).join("***"), satir));
+}
+
 const ARALIK_MS = 250;
 
 /** /admin'e yetkiyle istek atar; tam 200 gelene kadar (ağ hatası ve 200 dışı dahil) dener. Her istek en çok 2 sn. */

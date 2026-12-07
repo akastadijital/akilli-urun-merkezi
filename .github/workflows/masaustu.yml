@@ -18,7 +18,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE }}
     steps:
@@ -39,6 +38,8 @@ jobs:
       - name: Yeni değişiklik var mı (yalnızca zamanlanmış çalıştırma atlar)
         id: denetim
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           atla=false
           if [ "${{ github.event_name }}" = "schedule" ]; then
@@ -79,4 +80,6 @@ jobs:
         run: npm test --prefix masaustu
       - name: Paketle ve GitHub Releases'e yayımla
         if: steps.denetim.outputs.atla != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run paketle --prefix masaustu -- --publish always

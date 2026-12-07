@@ -19,7 +19,7 @@ import { ANAHTAR_DOSYASI, anahtarKasasi, type Anahtarlar, type Sifreleyici } fro
 import { acilisKarari, anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
 import { guncellemeKarari, guncelleyiciKur } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
-import { bosPortBul, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
+import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
 import { rastgeleYetki, yetkiBasligi } from "./yetki";
 
 const BASLIK = "Akıllı Ürün Merkezi";
@@ -80,6 +80,10 @@ let port = 0;
 let pencere: BrowserWindow | null = null;
 let hataPenceresi: BrowserWindow | null = null;
 let kurulumPenceresi: BrowserWindow | null = null;
+/** Açılışta (anahtar denetimi, güncelleme denetimi, sunucu beklemesi) görünen küçük pencere. */
+let acilisPenceresi: BrowserWindow | null = null;
+/** Hata ekranında günlükten çıkarılacak gizli değerler (son açılan sunucunun anahtarları). */
+let gizliler: string[] = [];
 let hataBilgisi: { mesaj: string; gunluk: string[] } = { mesaj: "", gunluk: [] };
 let guncelleyici: AppUpdater | null = null;
 let guncellemeHazir = false;
@@ -133,9 +137,17 @@ async function sunucuyuAc(a: Anahtarlar): Promise<string> {
   sunucu = s;
   const baslik = yetkiBasligi(yetki);
   const adres = `http://127.0.0.1:${port}`;
+  gizliler = [a.supabaseServis, a.githubBelirteci, a.anthropic ?? "", yetki.parola, baslik];
 
   let erkenCikis: string | null = null;
+  // Süreç beklerken kapanırsa bekleme 30 sn sürmez, hemen biter.
+  let cikinca: (m: string) => void = () => {};
+  const cikis = new Promise<never>((_, red) => {
+    cikinca = (m) => red(new Error(m));
+  });
+  cikis.catch(() => {});
   s.surec.once("exit", (kod) => {
+    cikinca(`Sunucu süreci kapandı (çıkış kodu ${kod}).`);
     if (sunucu?.surec !== s.surec) return;
     erkenCikis = `Sunucu süreci kapandı (çıkış kodu ${kod}).`;
     sunucu = null;
@@ -145,7 +157,7 @@ async function sunucuyuAc(a: Anahtarlar): Promise<string> {
   });
 
   try {
-    await sunucuyuBekle(adres, baslik, BEKLEME_MS);
+    await Promise.race([sunucuyuBekle(adres, baslik, BEKLEME_MS), cikis]);
   } catch (e) {
     const m = erkenCikis ?? (e instanceof Error ? e.message : String(e));
     const gunluk = s.gunluk();
@@ -197,7 +209,10 @@ function anaPencereyiAc(adres: string): void {
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     pencere.on("page-title-updated", (e) => e.preventDefault());
-    pencere.once("ready-to-show", () => pencere?.show());
+    pencere.once("ready-to-show", () => {
+      pencere?.show();
+      acilisPenceresiniKapat();
+    });
     pencere.on("closed", () => {
       pencere = null;
     });
@@ -218,8 +233,9 @@ function anaPencereyiAc(adres: string): void {
 }
 
 function hataGoster(mesaj: string, gunluk: string[]): void {
-  hataBilgisi = { mesaj, gunluk: gunluk.slice(-50) };
+  hataBilgisi = { mesaj: gizle([mesaj], gizliler)[0], gunluk: gizle(gunluk.slice(-50), gizliler) };
   hataPenceresiniAc();
+  acilisPenceresiniKapat();
   // Önce hata penceresi açılır, sonra panel kapanır: "tüm pencereler kapandı" çıkışı tetiklenmez.
   if (pencere && !pencere.isDestroyed()) pencere.destroy();
   pencere = null;
@@ -253,6 +269,40 @@ function hataPenceresiniAc(): void {
 function hataPenceresiniKapat(): void {
   if (hataPenceresi && !hataPenceresi.isDestroyed()) hataPenceresi.destroy();
   hataPenceresi = null;
+}
+
+/** Tek satırlık bekleme penceresi (data: adresi, menüsüz, kilitli). */
+function beklemePenceresi(baslik: string, metin: string): BrowserWindow {
+  const w = new BrowserWindow({
+    title: BASLIK,
+    width: 420,
+    height: 180,
+    resizable: false,
+    minimizable: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  w.setMenu(null);
+  sayfayiKilitle(w);
+  const html =
+    `<!doctype html><meta charset="utf-8"><title>${baslik}</title>` +
+    '<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0">' +
+    `<p>${metin}</p></body>`;
+  void w.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+  return w;
+}
+
+function acilisPenceresiniAc(): void {
+  if (acilisPenceresi && !acilisPenceresi.isDestroyed()) return;
+  const w = beklemePenceresi("Açılıyor…", `${BASLIK} açılıyor…`);
+  acilisPenceresi = w;
+  w.on("closed", () => {
+    if (acilisPenceresi === w) acilisPenceresi = null;
+  });
+}
+
+function acilisPenceresiniKapat(): void {
+  if (acilisPenceresi && !acilisPenceresi.isDestroyed()) acilisPenceresi.destroy();
+  acilisPenceresi = null;
 }
 
 // ---------- kurulum ----------
@@ -390,21 +440,9 @@ async function acilisGuncellemesi(): Promise<boolean> {
   guncellemeDurumu = "guncel";
   if (karar === "baslat" || !guncelleyici) return false;
 
-  const bekleme = new BrowserWindow({
-    title: BASLIK,
-    width: 420,
-    height: 180,
-    resizable: false,
-    minimizable: false,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
-  });
-  bekleme.setMenu(null);
-  sayfayiKilitle(bekleme);
-  const html =
-    '<!doctype html><meta charset="utf-8"><title>Güncelleniyor…</title>' +
-    '<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0">' +
-    "<p>Güncelleniyor… Uygulama birazdan yeniden açılacak.</p></body>";
-  void bekleme.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+  // Açılış penceresi yerine güncelleme penceresi (geçişte çıkışı calistir'daki `gecis` engeller).
+  acilisPenceresiniKapat();
+  const bekleme = beklemePenceresi("Güncelleniyor…", "Güncelleniyor… Uygulama birazdan yeniden açılacak.");
   try {
     await guncelleyici.downloadUpdate();
     cikiyor = true;
@@ -413,6 +451,7 @@ async function acilisGuncellemesi(): Promise<boolean> {
     return true;
   } catch {
     // İndirme başarısız: eski sürümle uyarıyla devam.
+    acilisPenceresiniAc();
     bekleme.destroy();
     guncellemeDurumu = "denetlenemedi";
     bildir("Güncelleme denetlenemedi");
@@ -538,11 +577,14 @@ async function acilisAkisi(): Promise<void> {
     a = await kurulumAc();
     if (!a) return; // kurulum kaydedilmeden kapatıldı
   } else {
+    // Doğrulama, güncelleme ve sunucu beklemesi sürerken bir şey görünsün (geçişte çıkışı `gecis` engeller).
+    acilisPenceresiniAc();
     // Kayıtlı anahtarlar dönmüş/süresi dolmuş olabilir: sunucu ve güncelleyiciden önce denetle.
     const sonuc = await anahtarDogrula(a, supabaseAdresi());
     const karar = acilisKarari(sonuc);
     if (karar === "kurulum" && !sonuc.tamam) {
       // Kaydet, yeni anahtarları zaten doğrular; vazgeçilirse başlatılmaz.
+      acilisPenceresiniKapat();
       a = await kurulumAc({ alan: sonuc.alan, mesaj: sonuc.mesaj });
       if (!a) return;
     } else if (karar === "uyariylaBaslat" && !sonuc.tamam) {
@@ -550,6 +592,7 @@ async function acilisAkisi(): Promise<void> {
     }
   }
 
+  acilisPenceresiniAc();
   if (app.isPackaged) guncelleyici = guncelleyiciKur(a.githubBelirteci);
   if (await acilisGuncellemesi()) return;
 
@@ -582,8 +625,12 @@ if (!DUMAN && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    const w = pencere ?? hataPenceresi ?? kurulumPenceresi;
-    if (w && !w.isDestroyed()) {
+    // Açılışta panel gizliyken açılış penceresi öne gelir.
+    const adaylar = [pencere, hataPenceresi, kurulumPenceresi, acilisPenceresi].filter(
+      (p): p is BrowserWindow => !!p && !p.isDestroyed(),
+    );
+    const w = adaylar.find((p) => p.isVisible() || p.isMinimized()) ?? adaylar[0];
+    if (w) {
       if (w.isMinimized()) w.restore();
       w.focus();
     }

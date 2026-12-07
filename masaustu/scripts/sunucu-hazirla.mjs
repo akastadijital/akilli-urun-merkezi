@@ -1,7 +1,7 @@
 // Next.js'i standalone derler ve masaustu/sunucu/ altina hazirlar.
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -32,6 +32,11 @@ mkdirSync(join(sunucu, ".next"), { recursive: true });
 cpSync(join(kok, ".next", "static"), join(sunucu, ".next", "static"), { recursive: true });
 if (existsSync(join(kok, "public"))) {
   cpSync(join(kok, "public"), join(sunucu, "public"), { recursive: true });
+}
+// Gizli anahtar paketlenmesin: yalnizca dosya adlarina bakilir, icerik okunmaz.
+if (readdirSync(sunucu).some((ad) => ad.startsWith(".env"))) {
+  console.error("sunucu/ içinde .env dosyası var; derleme durduruldu.");
+  process.exit(1);
 }
 // Next'in derlemede kullandigi .env dosyalarini ayni kurallarla yukle; yalnizca herkese acik adres yazilir.
 const { loadEnvConfig } = createRequire(import.meta.url)("@next/env");
