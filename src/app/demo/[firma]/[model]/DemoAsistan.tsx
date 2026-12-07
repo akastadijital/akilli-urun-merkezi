@@ -15,18 +15,19 @@ export function DemoAsistan({
   title,
   serviceHref,
 }: {
-  model: Model3D;
+  /** null: ürünün 3D modeli yok, yalnızca sohbet gösterilir */
+  model: Model3D | null;
   productSlug: string;
   locale: Locale;
   title: string;
   serviceHref: string | null;
 }) {
   const [part, setPart] = useState<PartTag | null>(null);
-  const labels = useMemo(() => new Map(model.parts.map((p) => [p.tag, p.label])), [model.parts]);
+  const labels = useMemo(() => new Map((model?.parts ?? []).map((p) => [p.tag, p.label])), [model]);
 
   return (
     <>
-      <ModelViewer3D model={model} productSlug={productSlug} locale={locale} onPartSelect={setPart} />
+      {model && <ModelViewer3D model={model} productSlug={productSlug} locale={locale} onPartSelect={setPart} />}
       <section aria-labelledby="demo-asistan" className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 id="demo-asistan" className="mb-3 text-lg font-semibold">
           {title}

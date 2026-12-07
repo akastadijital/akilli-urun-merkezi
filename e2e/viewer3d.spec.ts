@@ -49,6 +49,8 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     });
     const page = await ctx.newPage();
     await page.goto("/demo/ornek-makine/pk-200");
+    await expect(page.getByTestId("demo-notu")).toHaveText("Bu bir tanıtım demosudur, firmanın resmi kılavuzu değildir.");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await page.getByRole("button", { name: "Basınç sensörü" }).click();
     await expect(page.getByTestId("sohbet-parca")).toContainText("Basınç sensörü");
 
