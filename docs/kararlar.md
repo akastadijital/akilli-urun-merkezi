@@ -5,6 +5,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
 | 2026-12-07 | 3D web sıkıştırması `KHR_mesh_quantization` (+ dedup/weld/reorder, isteğe bağlı sadeleştirme); `EXT_meshopt_compression` ve Draco kullanılmaz. Malzeme adı = parça etiketi olduğundan malzemeler asla birleştirilmez | model-viewer meshopt/Draco için harici çözücü betiği (CDN) yükletiyor: ek istek, KVKK ve çevrimdışı riski. Quantize three.js'te yerleşik; tarayıcıda parça seçimi orijinalle birebir doğrulandı | B (Claude) |
+| 2026-12-07 | Geçici çalışma adı **Akıllı Ürün Merkezi**; site ve belgelerde bu kullanılır. Kalıcı marka/alan adı sonra | Marka netleşmeden site ve demo ilerlesin; ad tek yerde (`site.ts` `MARKA`) değişir | B (kullanıcı) |
 | 2026-12-07 | /api/chat sağlayıcıdan bağımsız yazıldı (`src/lib/ai/`): LLM yoksa kılavuz alıntısı döner; LLM varsa cevap yalnızca getirilen parçalara atıf yaparsa kabul edilir. Arama şimdilik sözcük tabanlı (embedding modeli kararı açık) | Sağlayıcı/embedding kararı beklemeden uydurmaz çekirdeği çalışsın | A (Claude) |
 | 2026-12-07 | **Ortak A = yigittopuz** (çekirdek: QR + kılavuz + AI). **Ortak B = pucrix** (3D/AR, ölçüm, demo motoru, site). CODEOWNERS etkinleştirildi. Supabase organizasyonunda ikisi de Owner | Ortaklar kendileri seçti | A + B |
 | 2026-12-07 | Uygulama iskeleti: Next.js 16 (App Router, Cache Components) + TypeScript + Tailwind; Supabase veri modeli taslağı | CLAUDE.md teknoloji kararı; Supabase yokken örnek veriyle çalışır | Claude (PR) |

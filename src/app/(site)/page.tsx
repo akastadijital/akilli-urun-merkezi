@@ -1,0 +1,300 @@
+// Sahip: B. Tanıtım sitesi ana sayfası. Hedef: ihracatçı makine KOBİ'sinin satış sonrası ve dış ticaret yöneticisi.
+// İçerik kaynağı: docs/proje-tanitim.md. Fiyatlar başlangıç hipotezi olduğu için sitede yok (görüşmede verilir).
+import Link from "next/link";
+import { Suspense } from "react";
+import { TipEtiketi, TipEtiketiYer } from "./TipEtiketi";
+import { iletisimBaglantisi } from "./site";
+
+const SORUNLAR: [string, string][] = [
+  [
+    "Kılavuz sahada kayboluyor",
+    "Makineyle giden kâğıt kılavuz birkaç ay içinde kayboluyor ya da çevirisi operatörün işine yaramıyor.",
+  ],
+  [
+    "Servisle aynı dili konuşulmuyor",
+    "Almanya'daki operatör bir hata kodu aldığında Türkiye'deki servis ustasıyla WhatsApp'ta anlaşamıyor; basit bir ayar için bile telefon trafiği başlıyor.",
+  ],
+  [
+    "Aynı soru her ülkeden yeniden geliyor",
+    "Hangi arızanın nerede tekrarladığı hiçbir yerde kayıt altına alınmıyor; Ar-Ge bunu duymuyor.",
+  ],
+];
+
+const ADIMLAR: [string, string][] = [
+  ["Kılavuzunuzu gönderirsiniz", "Elinizdeki PDF yeterli. Yazılım öğrenmenize, sisteme veri girmenize gerek yok."],
+  [
+    "Biz hazırlarız",
+    "Bölümlere ayırır, hata kodlarını çıkarır, teknik terim sözlüğüyle çevirir ve her dil için ayrı denetleriz.",
+  ],
+  ["Siz onaylarsınız", "Onayınız olmadan hiçbir sayfa ve hiçbir cevap yayına çıkmaz."],
+  [
+    "QR makineye gider",
+    "Lazer plaka ya da endüstriyel etiket. Adres en az 10 yıl değişmez; kılavuz güncellenince aynı QR yeni revizyonu açar.",
+  ],
+];
+
+const SARTLAR: [string, string][] = [
+  ["Makine ve model net tanımlanmalı", "Her sayfanın üstünde model, seri aralığı ve kılavuz revizyonu yazar."],
+  ["İndirilebilir ve yazdırılabilir olmalı", "Her dilde tek dokunuşla düzgün PDF; arıza anında internet olmasa da elde kalır."],
+  ["Satıldığı ülkenin dilinde olmalı", "Sayfa telefonun dilinde açılır; çeviriler sizin onayınızla yayına çıkar."],
+  ["En az 10 yıl çevrimiçi kalmalı", "Sitenizden bağımsız kalıcı adres ve sözleşmede veri taşınabilirlik garantisi."],
+  ["İstenirse ücretsiz basılı kopya", "Her sayfada basılı kopya talep bağlantısı; talep doğrudan size gelir."],
+];
+
+const PAKETLER: { ad: string; kime: string; icerik: string }[] = [
+  {
+    ad: "Kurucu Pilot",
+    kime: "İlk referans müşterilerimiz",
+    icerik: "1 makine modeli, 3 dil, QR kılavuz, kaynaklı asistan ve servis aktarımı; 3 ay kullanım ve dönem sonu raporu.",
+  },
+  {
+    ad: "Dijital Kılavuz",
+    kime: "1–5 modelli küçük ihracatçı",
+    icerik: "Yönetmeliğe uygun QR kılavuz, 3 dil, PDF indirme, güvenlik föyü, revizyon yönetimi, 10 yıl erişim.",
+  },
+  {
+    ad: "AI Servis",
+    kime: "Düzenli ihracat yapan üretici",
+    icerik: "Dijital Kılavuz'a ek olarak sınırsız dil, 7/24 kaynaklı asistan, Türkçe servis aktarımı, aylık arıza raporu.",
+  },
+  {
+    ad: "Tam Ürün Merkezi",
+    kime: "Çok modelli ya da karmaşık makine",
+    icerik: "AI Servis'e ek olarak 3D ve AR, parçaya dokunarak arıza seçimi, yedek parça teklifi, firmanıza özel alan adı.",
+  },
+];
+
+const SORULAR: [string, string][] = [
+  [
+    "Asistan yanlış bilgi verirse ne olur?",
+    "Asistan yalnızca sizin onayladığınız kılavuzdan cevap verir ve her cevabın altında kaynak sayfayı gösterir. Kılavuzda olmayanı uydurmaz, kullanıcıyı servisinize yönlendirir. Yüksek voltaj, basınç ya da emniyet sensörü gibi riskli konularda kırmızı uyarı verir ve yetkili teknisyen ister.",
+  ],
+  [
+    "Siz kapanırsanız QR'lar ne olur?",
+    "Kendi alan adınızı kullanabilirsiniz. Sözleşmede veri taşınabilirlik garantisi vardır: ayrılırsanız ya da hizmet durursa tüm kılavuzlar HTML ve PDF paketi olarak size teslim edilir.",
+  ],
+  [
+    "Zaten bir kılavuzumuz var.",
+    "Onu kullanıyoruz. Farkı şu: müşterinizin dilinde, 10 yıl erişilebilir, aranabilir ve sorulara cevap veren hale geliyor.",
+  ],
+  [
+    "CAD dosyamızı vermek istemiyoruz.",
+    "Gerekmez. 3D için yalnızca dış kabuk modellenebilir; gizlilik ve fikri mülkiyet maddesi sözleşmededir.",
+  ],
+  [
+    "Kullanıcılardan kişisel veri topluyor musunuz?",
+    "Hayır. Sayfa ad, telefon ya da e-posta istemez. Servis yazışması kullanıcının kendi WhatsApp'ından yapılır; kişisel veri sistemimize girmez.",
+  ],
+];
+
+const BIRINCIL =
+  "inline-flex min-h-12 items-center justify-center rounded-md bg-[var(--makine)] px-5 text-base font-medium text-white hover:bg-[var(--makine-koyu)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--makine)]";
+const IKINCIL =
+  "inline-flex min-h-12 items-center justify-center rounded-md border border-[var(--grafit)]/30 px-5 text-base font-medium hover:border-[var(--grafit)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--makine)]";
+
+export default function SiteAnaSayfa() {
+  const iletisim = iletisimBaglantisi();
+  return (
+    <main>
+      {/* Hero: başlık + tip etiketi */}
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-12 pb-16 md:grid-cols-[1.05fr_1fr] md:pt-20 md:pb-24">
+        <div className="max-w-[34rem]">
+          <h1 className="font-[family-name:var(--font-plaka)] text-[2.6rem] leading-[1.02] font-bold tracking-[-0.01em] sm:text-6xl">
+            Kılavuz makinenin üstünde, kullanıcının dilinde.
+          </h1>
+          <p className="mt-6 text-lg leading-relaxed text-[var(--grafit-2)]">
+            Makinenize tek bir kalıcı QR koyuyoruz. Okutan kişi uygulama indirmeden kendi dilinde kılavuzu açar, arızayı
+            sorar; çözemezse servisinize hazır bir mesajla ulaşır.
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link href="/p/pk-200" className={BIRINCIL}>
+              Örnek makinenin sayfasını aç
+            </Link>
+            {iletisim ? (
+              <a href={iletisim} className={IKINCIL}>
+                Pilot için yazın
+              </a>
+            ) : (
+              <Link href="/demo/ornek-makine/pk-200" className={IKINCIL}>
+                3D parça seçiciyi dene
+              </Link>
+            )}
+          </div>
+          <p className="mt-4 text-sm text-[var(--grafit-2)]">
+            Yeni Makine Emniyeti Yönetmeliği (2023/1230) 20 Ocak 2027&apos;den itibaren uygulanıyor.
+          </p>
+        </div>
+        <Suspense fallback={<TipEtiketiYer />}>
+          <TipEtiketi />
+        </Suspense>
+      </section>
+
+      {/* Sorun */}
+      <section aria-labelledby="sorun" className="border-y border-[var(--cizgi)] bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-16">
+          <h2 id="sorun" className="max-w-2xl font-[family-name:var(--font-plaka)] text-3xl leading-tight font-semibold sm:text-4xl">
+            Makine ihraç ediliyor, bilgisi Türkiye&apos;de kalıyor.
+          </h2>
+          <div className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
+            {SORUNLAR.map(([baslik, metin]) => (
+              <div key={baslik} className="border-t-2 border-[var(--grafit)] pt-4">
+                <h3 className="text-lg font-semibold">{baslik}</h3>
+                <p className="mt-2 leading-relaxed text-[var(--grafit-2)]">{metin}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Telefonda ne açılır: gerçek senaryo */}
+      <section aria-labelledby="senaryo" className="mx-auto grid max-w-6xl gap-12 px-5 py-16 md:grid-cols-2 md:items-center md:py-24">
+        <div className="max-w-[34rem]">
+          <h2 id="senaryo" className="font-[family-name:var(--font-plaka)] text-3xl leading-tight font-semibold sm:text-4xl">
+            Hamburg&apos;daki operatör E-14 hatası aldığında
+          </h2>
+          <p className="mt-5 text-lg leading-relaxed text-[var(--grafit-2)]">
+            QR&apos;ı okutur, sayfa Almanca açılır. Hata kodunu yazar; cevap sizin kılavuzunuzdan, sayfa numarasıyla gelir.
+            Adım elektrik panosunu açmayı gerektiriyorsa sayfa durur ve yetkili teknisyen ister.
+          </p>
+          <p className="mt-4 leading-relaxed text-[var(--grafit-2)]">
+            Sorun çözülmezse operatör tek dokunuşla servisinize yazar. Mesajda makine modeli, hata kodu ve denenen adımlar
+            Türkçe özetle hazırdır.
+          </p>
+        </div>
+        <figure aria-label="Örnek sohbet: Almanca hata kodu sorusu ve kaynaklı cevap" className="mx-auto w-full max-w-sm">
+          <div className="rounded-[2rem] border-[10px] border-[var(--grafit)] bg-white p-4 shadow-[0_24px_50px_-24px_rgba(30,35,40,.5)]">
+            <p className="text-xs text-[var(--grafit-2)]">Paketleme Makinesi PK-200, Rev. 1.0</p>
+            <div className="mt-3 flex flex-col gap-3 text-[15px] leading-snug" lang="de">
+              <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-[var(--makine)] px-3.5 py-2.5 text-white">
+                Fehler E-14, was tun?
+              </p>
+              <div className="max-w-[92%] rounded-2xl rounded-bl-sm bg-[var(--zemin)] px-3.5 py-2.5">
+                <p>E-14 ist eine Warnung des Drucksensors. Prüfen Sie zuerst den Luftdruck der Versorgungsleitung.</p>
+                <p className="mt-2 text-xs text-[var(--grafit-2)]">Quelle: Betriebsanleitung, S. 42</p>
+              </div>
+              <div role="note" className="max-w-[92%] rounded-lg border-l-4 border-[var(--risk)] bg-[#fbeaea] px-3.5 py-2.5">
+                <p className="font-semibold text-[var(--risk)]">Nur durch autorisierte Fachkraft</p>
+                <p className="mt-1">Der nächste Schritt erfordert das Öffnen des Schaltschranks.</p>
+              </div>
+              <p className="rounded-lg border border-[var(--grafit)]/25 py-2.5 text-center font-medium">An den Service senden</p>
+            </div>
+          </div>
+          <figcaption className="mt-3 text-center text-sm text-[var(--grafit-2)]">
+            Kırmızı uyarı yalnızca riskli adımlarda çıkar.
+          </figcaption>
+        </figure>
+      </section>
+
+      {/* Süreç: gerçek bir sıra olduğu için numaralı */}
+      <section id="nasil" aria-labelledby="nasil-baslik" className="scroll-mt-6 bg-[var(--grafit)] text-[#eef1f3]">
+        <div className="mx-auto max-w-6xl px-5 py-16 md:py-20">
+          <h2 id="nasil-baslik" className="font-[family-name:var(--font-plaka)] text-3xl leading-tight font-semibold sm:text-4xl">
+            Siz kılavuzu verirsiniz, gerisini biz yaparız.
+          </h2>
+          <ol className="mt-10 grid gap-8 md:grid-cols-4">
+            {ADIMLAR.map(([baslik, metin], i) => (
+              <li key={baslik} className="flex flex-col gap-2">
+                <span className="font-[family-name:var(--font-plaka)] text-4xl font-bold text-[#8fb3dc]" aria-hidden>
+                  {i + 1}
+                </span>
+                <h3 className="text-lg font-semibold text-white">{baslik}</h3>
+                <p className="leading-relaxed text-[#c3cad1]">{metin}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Yönetmelik */}
+      <section id="yonetmelik" aria-labelledby="yonetmelik-baslik" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-16 md:py-24">
+        <div className="max-w-2xl">
+          <h2 id="yonetmelik-baslik" className="font-[family-name:var(--font-plaka)] text-3xl leading-tight font-semibold sm:text-4xl">
+            2023/1230 dijital kılavuza izin veriyor, şartlarıyla.
+          </h2>
+          <p className="mt-5 text-lg leading-relaxed text-[var(--grafit-2)]">
+            Kâğıt kılavuz yasal olmaya devam ediyor. Dijitale geçerseniz baskı maliyetinden kurtulursunuz; yönetmeliğin
+            Madde 10(7) şartlarını biz karşılarız.
+          </p>
+        </div>
+        <dl className="mt-10 border-t-2 border-[var(--grafit)]">
+          <div className="hidden border-b border-[var(--cizgi)] py-3 font-[family-name:var(--font-plaka)] text-lg font-semibold md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8" aria-hidden>
+            <span>Yönetmeliğin şartı</span>
+            <span>Sayfanızda nasıl karşılanır</span>
+          </div>
+          {SARTLAR.map(([sart, cozum]) => (
+            <div
+              key={sart}
+              className="grid gap-1 border-b border-[var(--cizgi)] py-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8"
+            >
+              <dt className="font-medium">{sart}</dt>
+              <dd className="leading-relaxed text-[var(--grafit-2)]">{cozum}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* Paketler: fiyat yok (görüşmede) */}
+      <section id="paketler" aria-labelledby="paketler-baslik" className="scroll-mt-6 border-t border-[var(--cizgi)] bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
+          <h2 id="paketler-baslik" className="font-[family-name:var(--font-plaka)] text-3xl leading-tight font-semibold sm:text-4xl">
+            Küçük başlayın, aynı QR büyüsün.
+          </h2>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[var(--grafit-2)]">
+            Yeni modül eklendiğinde makinedeki QR değişmez; aynı sayfada belirir. Kurulum ücreti ve yıllık abonelik
+            görüşmede, makine sayınıza göre verilir.
+          </p>
+          <dl className="mt-10 divide-y divide-[var(--cizgi)] border-y border-[var(--cizgi)]">
+            {PAKETLER.map((p) => (
+              <div key={p.ad} className="grid gap-2 py-6 md:grid-cols-[14rem_1fr] md:gap-8">
+                <dt>
+                  <span className="block font-[family-name:var(--font-plaka)] text-2xl font-semibold">{p.ad}</span>
+                  <span className="text-sm text-[var(--grafit-2)]">{p.kime}</span>
+                </dt>
+                <dd className="leading-relaxed md:pt-1">{p.icerik}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* SSS */}
+      <section aria-labelledby="sss" className="mx-auto max-w-3xl px-5 py-16 md:py-24">
+        <h2 id="sss" className="font-[family-name:var(--font-plaka)] text-3xl leading-tight font-semibold sm:text-4xl">
+          Sık sorulanlar
+        </h2>
+        <div className="mt-8 divide-y divide-[var(--cizgi)] border-y border-[var(--cizgi)]">
+          {SORULAR.map(([soru, cevap]) => (
+            <details key={soru} className="group py-1">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-medium focus-visible:outline-2 focus-visible:outline-[var(--makine)] [&::-webkit-details-marker]:hidden">
+                {soru}
+                <span aria-hidden className="text-2xl leading-none text-[var(--grafit-2)] transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="pb-5 leading-relaxed text-[var(--grafit-2)]">{cevap}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* Kapanış */}
+      <section aria-labelledby="kapanis" className="border-t border-[var(--cizgi)]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-16 md:flex-row md:items-center md:justify-between">
+          <h2 id="kapanis" className="max-w-xl font-[family-name:var(--font-plaka)] text-3xl leading-tight font-semibold">
+            Kendi makinenizin sayfasını görmek ister misiniz?
+          </h2>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            {iletisim && (
+              <a href={iletisim} className={BIRINCIL}>
+                Pilot için yazın
+              </a>
+            )}
+            <Link href="/p/pk-200" className={iletisim ? IKINCIL : BIRINCIL}>
+              Örnek sayfayı aç
+            </Link>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
