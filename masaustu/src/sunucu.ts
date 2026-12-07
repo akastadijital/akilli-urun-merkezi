@@ -1,0 +1,102 @@
+import { createServer } from "node:net";
+import { join } from "node:path";
+import type { UtilityProcess } from "electron";
+import type { Anahtarlar } from "./anahtarlar";
+import type { Yetki } from "./yetki";
+
+export interface SunucuAyari {
+  port: number;
+  surum: string;
+  ortam: "test" | "canli";
+  guncelleme: "guncel" | "denetlenemedi";
+  yetki: Yetki;
+}
+
+/**
+ * Sunucu sürecinin ortamı. utilityProcess `env` verilince ortamı DEĞİŞTİRİR (miras almaz);
+ * bu yüzden burada yalnızca gereken anahtarlar var, process.env yayılmaz. PATH/SystemRoot/TEMP
+ * gibi temel değişkenleri gerekirse main.ts birleştirir.
+ */
+export function sunucuOrtami(a: Anahtarlar, s: SunucuAyari): Record<string, string> {
+  const o: Record<string, string> = {
+    PORT: String(s.port),
+    HOSTNAME: "127.0.0.1",
+    NODE_ENV: "production",
+    SUPABASE_SERVICE_ROLE_KEY: a.supabaseServis,
+    GITHUB_TOKEN: a.githubBelirteci,
+    GITHUB_DEPO: "akastadijital/akilli-urun-merkezi",
+    ADMIN_KULLANICI: s.yetki.kullanici,
+    ADMIN_PAROLA: s.yetki.parola,
+    UYGULAMA_ORTAMI: s.ortam,
+    UYGULAMA_SURUMU: s.surum,
+    GUNCELLEME_DURUMU: s.guncelleme,
+    UYGULAMA_KULLANICI: a.kim,
+  };
+  if (a.anthropic) o.ANTHROPIC_API_KEY = a.anthropic;
+  return o;
+}
+
+export function bosPortBul(): Promise<number> {
+  return new Promise((coz, hata) => {
+    const sunucu = createServer();
+    sunucu.once("error", hata);
+    sunucu.listen(0, "127.0.0.1", () => {
+      const adres = sunucu.address();
+      if (!adres || typeof adres === "string") {
+        sunucu.close();
+        return hata(new Error("Port okunamadı"));
+      }
+      sunucu.close(() => coz(adres.port));
+    });
+  });
+}
+
+const ARALIK_MS = 250;
+
+/** /admin'e yetkiyle istek atar; 200 gelene kadar (ağ hatası ve 200 dışı dahil) dener. */
+export async function sunucuyuBekle(
+  url: string,
+  yetki: string,
+  zamanAsimiMs: number,
+  getir: typeof fetch = fetch,
+): Promise<void> {
+  const bitis = Date.now() + zamanAsimiMs;
+  for (;;) {
+    try {
+      const r = await getir(`${url}/admin`, { headers: { Authorization: yetki } });
+      if (r.ok) return;
+    } catch {
+      // sunucu henüz dinlemiyor
+    }
+    if (Date.now() >= bitis) throw new Error(`Sunucu ${zamanAsimiMs / 1000} sn içinde açılmadı`);
+    await new Promise((r) => setTimeout(r, ARALIK_MS));
+  }
+}
+
+/**
+ * Electron'a bağımlı tek parça; birim testi yok. `electron` tembel yüklenir ki bu modülü
+ * içe aktaran testler (saf fonksiyonlar) Electron çalışma zamanı olmadan çalışsın.
+ */
+export function sunucuyuBaslat(
+  sunucuKlasoru: string,
+  ortam: Record<string, string>,
+): { surec: UtilityProcess; gunluk: () => string[] } {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { utilityProcess } = require("electron") as typeof import("electron");
+  const surec = utilityProcess.fork(join(sunucuKlasoru, "server.js"), [], {
+    env: ortam,
+    cwd: sunucuKlasoru,
+    stdio: "pipe",
+  });
+  const satirlar: string[] = [];
+  const ekle = (parca: Buffer) => {
+    for (const s of parca.toString("utf8").split(/\r?\n/)) {
+      if (!s) continue;
+      satirlar.push(s);
+      if (satirlar.length > 200) satirlar.shift();
+    }
+  };
+  surec.stdout?.on("data", ekle);
+  surec.stderr?.on("data", ekle);
+  return { surec, gunluk: () => [...satirlar] };
+}
