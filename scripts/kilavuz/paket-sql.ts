@@ -1,7 +1,7 @@
 // Sahip: A. Kılavuz paketini doğrular ve Supabase SQL Editor'a yapıştırılacak SQL üretir.
 // Kullanım (npm run kilavuz -- <komut>):
 //   denetle <paket.json>
-//   aktar   <paket.json> [--cikti dosya.sql]        paketi TASLAK olarak aktaran SQL
+//   aktar   <paket.json> [--demo-bitis YYYY-AA-GG] [--cikti dosya.sql]   paketi TASLAK olarak aktaran SQL; --demo-bitis: satış demosu (onaysız, süreli; /demo sayfasında konuşur, /p ve /c'de görünmez)
 //   yayinla --urun <slug> --dil <tr|en|de> --revizyon "<rev>" --onaylayan "<üretici sorumlusu>" [--not "..."] [--cikti dosya.sql]
 // Gizli anahtar gerekmez; SQL'i siz inceleyip çalıştırırsınız.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -42,7 +42,20 @@ if (komut === "denetle") {
   const p = paketOku(rest[0]);
   console.log(`Paket geçerli: ${p.urun.slug}/${p.kilavuz.dil}/${p.kilavuz.revizyon}, ${p.parcalar.length} parça (${p.parcalar.filter((x) => x.risk).length} riskli), ${p.hataKodlari.length} hata kodu.`);
 } else if (komut === "aktar") {
-  cikti(aktarimSql(paketOku(rest[0])), arg(rest, "cikti"));
+  const paket = paketOku(rest[0]);
+  let sql = aktarimSql(paket);
+  const demoBitis = arg(rest, "demo-bitis");
+  if (demoBitis !== undefined) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(demoBitis)) {
+      console.error("--demo-bitis YYYY-AA-GG olmalı.");
+      process.exit(2);
+    }
+    sql += `
+-- Satış demosu: yayın değil. Süre dolunca silinir (npm run demo -- suresi-dolan).
+update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.replace(/'/g, "''")}' and status <> 'published';
+`;
+  }
+  cikti(sql, arg(rest, "cikti"));
 } else if (komut === "yayinla") {
   const urunSlug = arg(rest, "urun");
   const dil = arg(rest, "dil");

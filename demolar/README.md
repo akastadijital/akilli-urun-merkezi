@@ -31,6 +31,14 @@ Kaynak PDF'ler buraya da **commit edilmez**; yalnızca URL'leri `demo.json` ve `
 
 Kurallar (doğrulayıcı zorlar): kaynaklar ve web `https`; `silinme` en geç `olusturma + 30 gün`; `yetkili` yalnızca ad (e-posta/telefon yazılmaz), boş bırakılabilir; dizin adı = `firma.slug`; paketin firma/ürün slug'ı demo ile aynı.
 
+## Demoyu veritabanına almak (sohbet çalışsın)
+Demo, onaysız kaynaktan hazırlandığı için **yayınlanmaz** (onay kilidi). Taslak olarak aktarılır ve süreli işaretlenir; sohbet yalnızca `/demo/<firma>/<model>` sayfasında bu taslaktan cevap verir (karar: `docs/kararlar.md` 2026-12-08):
+
+```
+npm run kilavuz -- aktar demolar/<firma>/<model>/paket.tr.json --demo-bitis <demo.json'daki silinme> --cikti demo.sql
+```
+`demo.sql`'i Supabase SQL Editor'da çalıştır. `/p/<slug>` ve `/c/<firma>` bu ürünü göstermez. Süre dolunca ürünü sil.
+
 ## Komutlar
 
 ```

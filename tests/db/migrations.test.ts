@@ -644,6 +644,24 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
       await yayinla(d, p, "TEST onaylayan");
     });
   });
+
+  it("satış demosu: products.demo_until var; demo ürün taslak kalır, onaysız yayınlanamaz (onay kilidi değişmedi)", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "demo-urun";
+    p.firma.slug = "demo-firma";
+    await asRole(d, "service_role", async () => {
+      await aktar(d, p);
+      await d.exec("update products set demo_until = current_date + 30 where slug = 'demo-urun'");
+    });
+    const r = await d.query<{ status: string; demo_until: string | null }>(
+      "select status, demo_until::text from products where slug = 'demo-urun'",
+    );
+    expect(r.rows[0].status).toBe("draft");
+    expect(r.rows[0].demo_until).not.toBeNull();
+    await expect(
+      d.exec("update manuals set status = 'published' where product_id = (select id from products where slug = 'demo-urun')"),
+    ).rejects.toThrow();
+  });
 });
 
 describe("firma kur sihirbazı (B): kurulum_taslagi ve Storage kovaları", () => {

@@ -1,5 +1,5 @@
 import { demoCompanies, demoProducts } from "./demo-data";
-import { getSupabase as supabase } from "./supabase";
+import { getServiceSupabase, getSupabase as supabase } from "./supabase";
 import type { Company, Locale, ManualVersion, Product } from "./types";
 
 // Supabase ortam değişkenleri yoksa (src/lib/supabase.ts) örnek veriyle çalışır.
@@ -68,6 +68,36 @@ export async function getProduct(slug: string): Promise<Product | null> {
         publishedAt: m.published_at,
         pdfUrl: m.pdf_url,
       })),
+  };
+}
+
+/**
+ * /demo sayfası için ürün: yayındaysa getProduct ile aynı; değilse süresi dolmamış satış demosu (products.demo_until).
+ * Taslak ürün anon'a kapalı olduğundan servis rolü gerekir; yoksa null (demo açılmaz). /p ve /c bunu KULLANMAZ.
+ */
+export async function getDemoProduct(slug: string): Promise<Product | null> {
+  const yayinda = await getProduct(slug);
+  if (yayinda) return yayinda;
+  const db = getServiceSupabase();
+  if (!db) return null;
+  const { data, error } = await db
+    .from("products")
+    .select("slug, name, model, serial_range, image_url, model_3d_url, demo_until, status, companies(slug)")
+    .eq("slug", slug)
+    .maybeSingle();
+  check(error, "products");
+  if (!data || data.status === "published") return null;
+  if (typeof data.demo_until !== "string" || data.demo_until < new Date().toISOString().slice(0, 10)) return null;
+  const company = data.companies as unknown as { slug: string } | null;
+  return {
+    slug: data.slug,
+    companySlug: company?.slug ?? "",
+    name: data.name,
+    model: data.model,
+    serialRange: data.serial_range,
+    imageUrl: data.image_url,
+    model3dUrl: data.model_3d_url,
+    manuals: [],
   };
 }
 

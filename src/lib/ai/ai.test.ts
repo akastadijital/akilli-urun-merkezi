@@ -3,6 +3,7 @@ import { answerQuestion } from "./answer";
 import type { LlmProvider } from "./provider";
 import { allowRequest, createRateLimiter } from "./ratelimit";
 import { retrieve } from "./retrieve";
+import { createSupabaseStore } from "./store";
 import { detectRisk } from "./risk";
 import type { ChunkRecord, ChunkStore } from "./store";
 import { normalize, tokenize } from "./text";
@@ -222,5 +223,46 @@ describe("hız sınırı", () => {
     expect(allowRequest(rl, "s1", 20)).toBe(false);
     expect(allowRequest(rl, "s2", 20)).toBe(true);
     expect(allowRequest(rl, "s1", 1100)).toBe(true);
+  });
+});
+
+describe("demo istisnası (taslak kılavuz yalnızca demo:true + süreli demo)", () => {
+  const yarin = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const dun = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+  function fakeDb(product: { status: string; demo_until: string | null }) {
+    const row = {
+      id: "p1",
+      ...product,
+      manuals: [
+        { id: "m-draft", locale: "tr", status: "draft" },
+        { id: "m-pub", locale: "tr", status: "published" },
+      ],
+    };
+    const chunkRow = (id: string) => [{ id, page_start: 1, section_title: "T", part_tag: null, is_risk: false, content: "x" }];
+    return {
+      from(table: string) {
+        if (table === "products") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }) };
+        return { select: () => ({ eq: async (_c: string, manualId: string) => ({ data: chunkRow(manualId), error: null }) }) };
+      },
+    } as never;
+  }
+  const load = (p: { status: string; demo_until: string | null }, demo?: boolean) =>
+    createSupabaseStore(fakeDb(p)).load("x", "tr", { demo });
+
+  it("yayında olmayan ürün: demo bayrağı yoksa her zaman null", async () => {
+    expect(await load({ status: "draft", demo_until: yarin })).toBeNull();
+    expect(await load({ status: "draft", demo_until: null }, true)).toBeNull();
+  });
+  it("demo:true + süresi dolmamış demo: taslak kılavuz parçaları gelir", async () => {
+    const r = await load({ status: "draft", demo_until: yarin }, true);
+    expect(r?.chunks.map((c) => c.id)).toEqual(["m-draft"]);
+  });
+  it("süresi dolmuş demo kapanır", async () => {
+    expect(await load({ status: "draft", demo_until: dun }, true)).toBeNull();
+  });
+  it("yayındaki ürün demo bayrağıyla da yalnızca yayınlı kılavuzu okur", async () => {
+    const r = await load({ status: "published", demo_until: yarin }, true);
+    expect(r?.chunks.map((c) => c.id)).toEqual(["m-pub"]);
   });
 });

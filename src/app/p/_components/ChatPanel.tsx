@@ -9,6 +9,8 @@ import { chatStrings } from "./chat-strings";
 
 export interface ChatPanelProps {
   productSlug: string;
+  /** Yalnızca demo sayfası true verir (docs/kararlar.md: demo kılavuz istisnası) */
+  demo?: boolean;
   locale: Locale;
   /** 3D'de seçilen parça (parts.tag); sohbete bağlam olur */
   partContext?: PartTag | null;
@@ -37,7 +39,7 @@ function sessionId(): string {
   }
 }
 
-export function ChatPanel({ productSlug, locale, partContext, partLabel, onClearPart, serviceHref }: ChatPanelProps) {
+export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, onClearPart, serviceHref }: ChatPanelProps) {
   const t = chatStrings[locale];
   const inputId = useId();
   const [question, setQuestion] = useState("");
@@ -69,6 +71,7 @@ export function ChatPanel({ productSlug, locale, partContext, partLabel, onClear
           sessionId: sessionId(),
           question: q,
           ...(partContext ? { partContext } : {}),
+          ...(demo ? { demo: true } : {}),
         }),
       });
       if (res.status === 429) {

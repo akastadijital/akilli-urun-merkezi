@@ -47,7 +47,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const answer = await answerQuestion(req, { ...backend, provider: pickProvider() });
+    // Demo sohbeti gerçek ürün istatistiğine (chat_logs, aylık rapor) karışmaz: kayıt yazılmaz.
+    const answer = await answerQuestion(req, { ...backend, log: req.demo ? undefined : backend.log, provider: pickProvider() });
     if (!answer) return Response.json({ error: "not_found" }, { status: 404 });
     return Response.json(answer);
   } catch (err) {
