@@ -90,7 +90,7 @@ async function AdminIcerik({ searchParams }: { searchParams: Promise<Record<stri
           <Tablo satirlar={veri.satirlar} />
           <p className="text-xs text-neutral-500">
             Demo sayfası (<code>/demo/…</code>) açılış göndermez: oradaki 3D ve teklif oturumları KPI&apos;larda sayılır,
-            huniye girmez. Saatler İstanbul saatidir.
+            huniye girmez. &quot;Tüm ürünler&quot; ürün başına oturumların toplamıdır. Saatler İstanbul saatidir; bugün henüz bitmediği için son gün eksik görünebilir.
           </p>
         </>
       )}
