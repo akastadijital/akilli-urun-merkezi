@@ -6,7 +6,7 @@ Bu klasörün içeriğini ortak GitHub deponuzun köküne kopyalayıp commit edi
 
 İki ortak da yazılımcı; çakışmayı önlemek için işler iki kulvara bölündü. A: QR ürün sayfası + kılavuz hattı + AI asistan. B: 3D/AR + ölçüm + demo motoru + tanıtım sitesi. Kim hangisi: `docs/kararlar.md` açık kararı. Ayrıntı: `docs/kulvarlar.md`. Bu kurulumdan sonra:
 
-1. `.github/CODEOWNERS.taslak` dosyasını `CODEOWNERS` olarak yeniden adlandırın ve `@ORTAK-A` / `@ORTAK-B` yerine GitHub kullanıcı adlarını yazın.
+1. `.github/CODEOWNERS` etkin (A=yigittopuz, B=pucrix). Özel depoda bedava planda zorlanmaz; zorlamak için GitHub Pro/Team gerekir.
 2. GitHub'da main için branch protection: PR zorunlu, "Require review from Code Owners" açık.
 3. Next.js iskeleti hazır (PR #1); `src/lib/contracts.ts` ve `src/modules/*` stub'ları `docs/sozlesmeler.md`'ye göre eklendi.
 4. Her Claude Code oturumunu "Ben A'yım" veya "Ben B'yim" diyerek açın.
@@ -54,7 +54,7 @@ Sıfırdan kurulacaksa (örn. yeni proje): bölge AB; "Enable Data API" açık; 
 | `.claude/agents/` | `ceviri-denetleyici`, `guvenlik-denetleyici` alt ajanları | Evet |
 | `docs/kararlar.md`, `docs/terim-sozlugu.md` | Kararlar kaydı ve çeviri sözlüğü | Evet |
 | `docs/kulvarlar.md`, `docs/sozlesmeler.md` | A/B iş bölümü, klasör sahipliği, arayüz sözleşmeleri | Evet |
-| `.github/CODEOWNERS.taslak` | Klasör sahipliği; karşı kulvara PR'da otomatik reviewer | Evet |
+| `.github/CODEOWNERS` | Klasör sahipliği; karşı kulvara PR'da otomatik reviewer | Evet |
 | `.claude/settings.local.json` | Kişisel ayarlar (örn. caveman'i kapatmak) | Hayır (gitignore) |
 
 ## 1. İlk açılış (her ortak)

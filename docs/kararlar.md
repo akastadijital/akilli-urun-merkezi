@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-07 | **Ortak A = yigittopuz** (çekirdek: QR + kılavuz + AI). **Ortak B = pucrix** (3D/AR, ölçüm, demo motoru, site). CODEOWNERS etkinleştirildi. Supabase organizasyonunda ikisi de Owner | Ortaklar kendileri seçti | A + B |
 | 2026-12-07 | Uygulama iskeleti: Next.js 16 (App Router, Cache Components) + TypeScript + Tailwind; Supabase veri modeli taslağı | CLAUDE.md teknoloji kararı; Supabase yokken örnek veriyle çalışır | Claude (PR) |
 | 2026-12-07 | Her iki ortak da yazılımcı; saha satış rolü yok. A = çekirdek (QR + kılavuz + AI), B = deneyim ve büyüme (3D/AR + ölçüm + demo motoru). Sahiplik `docs/kulvarlar.md` | Kod çakışmasını klasör sahipliğiyle önlemek; satışı ürün-öncülüğünde yürütmek | A + B |
 | 2026-12-07 | Supabase geliştirme projesi: organizasyon `akilli-ürün-merkezi`, proje `akilli-urun-merkezi-dev`, bölge eu-west-1 (İrlanda). Müşteri verisi bu projeye konmaz; üretim ayrı proje | AB bölgesi kuralı; geliştirme ve üretim ayrımı | Claude (tarayıcıdan) |
@@ -12,7 +13,6 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 ## Açık kararlar
 - [ ] Başlangıç nişi
-- [ ] Hangi ortak A, hangi ortak B (ilgi ve güçlü yan: kılavuz/AI/backend mi, 3D/frontend/otomasyon mu)
 - [ ] 3D modelleme: B kendisi mi yapacak, proje bazlı serbest modelleyici mi
 - [ ] Satış-lite hedefleri 8 hafta sonra yetmezse: komisyonlu satış ortağı, CE danışmanı payı veya yarı zamanlı satışçı
 - [ ] İlk gerçek kılavuz hangi üreticiden

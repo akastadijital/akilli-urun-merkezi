@@ -25,7 +25,7 @@ Next.js (App Router) + TypeScript + Tailwind · `<model-viewer>` · Supabase AB 
 - Oturum başında kullanıcı "Ben A'yım" veya "Ben B'yim" der; söylemediyse sor.
 - **A: çekirdek** = QR ürün sayfası, kılavuz hattı, AI asistan, çekirdek şema.
 - **B: deneyim ve büyüme** = 3D/AR, ölçüm, demo motoru, tanıtım sitesi, `/admin`.
-- Klasör sahipliği `docs/kulvarlar.md` ve `.github/CODEOWNERS.taslak` (etkinleştirme: KURULUM.md)'ta. Kullanıcının kulvarı dışındaki klasörü değiştirmeden önce dur, sor; gerekiyorsa issue/PR notu hazırla.
+- Klasör sahipliği `docs/kulvarlar.md` ve `.github/CODEOWNERS`'ta. Kullanıcının kulvarı dışındaki klasörü değiştirmeden önce dur, sor; gerekiyorsa issue/PR notu hazırla.
 - Kulvarlar arası arayüzler `docs/sozlesmeler.md`'de. Bunları sessizce değiştirme.
 - Branch: `a/<konu>` veya `b/<konu>`. Migration: `<zaman>_core_*` (A), `<zaman>_ext_*` (B).
 

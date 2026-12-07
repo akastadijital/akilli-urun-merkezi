@@ -15,7 +15,7 @@
 ## Kimiz, kim ne yapar
 - **A: çekirdek** (QR sayfası, kılavuz hattı, AI, çekirdek şema)
 - **B: deneyim ve büyüme** (3D/AR, ölçüm, demo motoru, site, `/admin`)
-- Kim hangisi: `docs/kararlar.md`'de. Sahiplik: `docs/kulvarlar.md`, `.github/CODEOWNERS.taslak` (etkinleştirme: KURULUM.md).
+- **A = yigittopuz, B = pucrix** (2026-12-07, `docs/kararlar.md`). Sahiplik: `docs/kulvarlar.md`, `.github/CODEOWNERS`.
 - Satış ayrı kişi değil: haftada 4 saat ortak blok, demo otomasyonu.
 
 ## Ortak sözcükler
