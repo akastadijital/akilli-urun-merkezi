@@ -1,12 +1,13 @@
 "use client";
-// Sahip: B. Son birleşen işler; son açılıştan beri birleşenlere "yeni" etiketi.
+// Sahip: B. Son birleşen işler; son açılıştan beri birleşenlere "yeni" etiketi. İlk 5 görünür, kalanı "Tümünü göster".
 // Son görüntüleme zamanı yalnızca bu bilgisayarın localStorage'ında (görünüm durumu; sunucuya gitmez).
 import { useEffect, useSyncExternalStore } from "react";
 import type { PrSatiri } from "@/modules/gelisim/github";
-import { BASLIK_YAZISI } from "../_panel/stil";
+import { BAGLANTI, BASLIK_YAZISI, ODAK, SOLUK, VURGU } from "../_panel/stil";
 import { KulvarEtiketi } from "./Etiketler";
 
 const ANAHTAR = "gelisim-son-goruntuleme";
+const ILK = 5;
 
 // İlk okuma sayfa ömrü boyunca sabit kalır: hemen ardından şimdiki zaman yazılsa da etiketler kaybolmaz.
 let ilkOkuma: string | null | undefined;
@@ -37,46 +38,47 @@ export function BirlesenListe({ prler }: { prler: BirlesenSatir[] }) {
   const sinir = onceki ? Date.parse(onceki) : NaN;
   const yeniMi = (p: PrSatiri) => !Number.isNaN(sinir) && Date.parse(p.tarih) > sinir;
   const yeniSayisi = prler.filter(yeniMi).length;
+  const ilk = prler.slice(0, ILK);
+  const kalan = prler.slice(ILK);
+
+  const satir = (p: BirlesenSatir) => (
+    <li key={p.numara} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 py-3">
+      <time dateTime={p.tarih} className={`${BASLIK_YAZISI} pt-px text-sm tabular-nums ${SOLUK}`}>
+        {p.tarihMetni}
+      </time>
+      <div className="min-w-0">
+        <a href={p.url} target="_blank" rel="noreferrer" className={`${BAGLANTI} text-[15px] leading-snug`}>
+          {p.baslik}
+        </a>
+        <p className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${SOLUK}`}>
+          {yeniMi(p) && (
+            <span className="rounded-[4px] bg-[#e7eef6] px-1.5 py-px font-medium text-[#1f4a73] dark:bg-[#1f3347] dark:text-[#cfe0f1]">
+              yeni
+            </span>
+          )}
+          <KulvarEtiketi kulvar={p.kulvar} />
+          <span className="tabular-nums">#{p.numara}</span>
+          <span>{p.yazar}</span>
+        </p>
+      </div>
+    </li>
+  );
 
   return (
     <>
-      {yeniSayisi > 0 && (
-        <p className="mt-1 text-sm text-[#5c6b79] dark:text-[#93a1ae]">Son açılıştan beri {yeniSayisi} iş birleşti.</p>
+      {yeniSayisi > 0 && <p className={`mt-1 text-sm ${SOLUK}`}>Son açılıştan beri {yeniSayisi} iş birleşti.</p>}
+      <ol className="mt-3">{ilk.map(satir)}</ol>
+      {kalan.length > 0 && (
+        <details className="group">
+          <summary
+            className={`${ODAK} ${VURGU} inline-flex min-h-11 cursor-pointer list-none items-center rounded-[2px] text-sm font-medium [&::-webkit-details-marker]:hidden`}
+          >
+            <span className="group-open:hidden">Tümünü göster ({kalan.length} daha)</span>
+            <span className="hidden group-open:inline">Daha az göster</span>
+          </summary>
+          <ol>{kalan.map(satir)}</ol>
+        </details>
       )}
-      <ol className="mt-4 border-l-2 border-[#d3dae1] dark:border-[#2a3540]">
-        {prler.map((p) => {
-          const yeni = yeniMi(p);
-          return (
-            <li key={p.numara} className="relative pb-4 pl-5 last:pb-0">
-              <span
-                aria-hidden
-                className={`absolute top-[0.4rem] -left-[7px] size-3 rounded-full border-2 border-white dark:border-[#10161c] ${yeni ? "bg-[#f0b429]" : "bg-[#8a99a7]"}`}
-              />
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <time dateTime={p.tarih} className={`${BASLIK_YAZISI} text-sm text-[#5c6b79] tabular-nums dark:text-[#93a1ae]`}>
-                  {p.tarihMetni}
-                </time>
-                {yeni && (
-                  <span className="rounded-[3px] bg-[#f0b429] px-1.5 text-xs font-semibold text-[#1b1300]">yeni</span>
-                )}
-              </div>
-              <a
-                href={p.url}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-0.5 block font-medium text-[#18222c] underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f5d8a] dark:text-[#e6ebf0]"
-              >
-                {p.baslik}
-              </a>
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5c6b79] dark:text-[#93a1ae]">
-                <KulvarEtiketi kulvar={p.kulvar} />
-                <span>#{p.numara}</span>
-                <span>{p.yazar}</span>
-              </p>
-            </li>
-          );
-        })}
-      </ol>
     </>
   );
 }

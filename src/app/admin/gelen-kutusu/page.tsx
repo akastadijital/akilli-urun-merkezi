@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { gelenKutusu } from "@/modules/panel/gelen-kutusu";
-import { SOLUK, Yok } from "../_panel/Parcalar";
-import { BASLIK_YAZISI } from "../_panel/stil";
+import { Bos, Yok } from "../_panel/Parcalar";
+import { ACIKLAMA, AYRAC, CIZGI, H1, MUREKKEP, SAYFA, SOLUK, YER_TUTUCU } from "../_panel/stil";
 
 export const metadata: Metadata = {
   title: "Panel · Gelen kutusu",
@@ -26,18 +26,15 @@ const zamanMetni = (iso: string) => {
 
 export default function GelenKutusuSayfasi() {
   return (
-    <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:py-8">
+    <div className={SAYFA}>
       <header>
-        <h1 className={`${BASLIK_YAZISI} text-3xl font-semibold tracking-wide text-[#18222c] dark:text-[#e6ebf0]`}>
-          Gelen kutusu
-        </h1>
-        <p className={`mt-1 max-w-prose text-sm ${SOLUK}`}>
-          Asistanın kılavuzdan cevaplayamayıp servise aktardığı sorular. Soru metni saklanmaz; yalnızca konu görünür.
+        <h1 className={H1}>Gelen kutusu</h1>
+        <p className={ACIKLAMA}>
+          Asistanın kılavuzdan cevaplayamayıp servise aktardığı sorular, son 30 gün. Soru metni saklanmaz; yalnızca konu
+          görünür.
         </p>
       </header>
-      <Suspense
-        fallback={<div className="mt-6 h-64 animate-pulse rounded-md bg-[#eef1f4] dark:bg-[#151d25]" aria-hidden />}
-      >
+      <Suspense fallback={<div className={`mt-10 h-64 ${YER_TUTUCU}`} aria-hidden />}>
         <Icerik />
       </Suspense>
     </div>
@@ -47,31 +44,36 @@ export default function GelenKutusuSayfasi() {
 async function Icerik() {
   await connection();
   const sonuc = await gelenKutusu(30);
-  if (sonuc.durum === "yok") return <Yok neden={sonuc.neden} />;
-  if (sonuc.veri.length === 0) return <p className={`mt-6 text-sm ${SOLUK}`}>Son 30 günde servise aktarılan soru yok.</p>;
+  if (sonuc.durum === "yok") return <div className="mt-6"><Yok neden={sonuc.neden} /></div>;
+  if (sonuc.veri.length === 0) return <div className="mt-6"><Bos>Son 30 günde servise aktarılan soru yok.</Bos></div>;
+  const hucre = "py-3 pr-6 last:pr-0";
   return (
-    <div className="mt-6 overflow-x-auto rounded-md border border-[#d3dae1] dark:border-[#2a3540]">
-      <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
-        <thead className="bg-[#eef1f4] text-xs tracking-wide text-[#5c6b79] uppercase dark:bg-[#151d25] dark:text-[#93a1ae]">
+    <div className="mt-10 overflow-x-auto">
+      <table className="w-full min-w-[36rem] border-collapse text-left text-[15px]">
+        <caption className="sr-only">Servise aktarılan sorular, en yeni önce</caption>
+        <thead className={`border-b text-xs ${CIZGI} ${SOLUK}`}>
           <tr>
             {["Zaman", "Firma", "Ürün", "Dil", "Konu", "Risk"].map((b) => (
-              <th key={b} scope="col" className="px-3 py-2 font-semibold">
+              <th key={b} scope="col" className="pr-6 pb-2.5 font-medium last:pr-0">
                 {b}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#e3e8ec] text-[#18222c] dark:divide-[#222c36] dark:text-[#d5dde4]">
+        <tbody className={`divide-y ${AYRAC} ${MUREKKEP}`}>
           {sonuc.veri.map((a, n) => (
             <tr key={`${a.zaman}-${n}`}>
-              <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zamanMetni(a.zaman)}</td>
-              <td className="px-3 py-2">{a.firma}</td>
-              <td className="px-3 py-2">{a.urun}</td>
-              <td className="px-3 py-2 uppercase">{a.dil ?? "—"}</td>
-              <td className="px-3 py-2">{a.konu ?? "—"}</td>
-              <td className="px-3 py-2">
+              <td className={`${hucre} whitespace-nowrap tabular-nums ${SOLUK}`}>{zamanMetni(a.zaman)}</td>
+              <td className={hucre}>{a.firma}</td>
+              <td className={hucre}>{a.urun}</td>
+              <td className={`${hucre} text-sm uppercase ${SOLUK}`}>{a.dil ?? "—"}</td>
+              <td className={hucre}>{a.konu ?? <span className={SOLUK}>—</span>}</td>
+              <td className={hucre}>
                 {a.risk ? (
-                  <span className="rounded-[3px] bg-[#b3261e] px-2 py-0.5 text-xs font-semibold text-white">Risk</span>
+                  <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#fbeae8] px-2 py-0.5 text-xs font-medium text-[#8c1d16] dark:bg-[#3a1a18] dark:text-[#f4b4ad]">
+                    <span aria-hidden className="size-1.5 rounded-full bg-current" />
+                    Risk
+                  </span>
                 ) : (
                   <span className={SOLUK}>—</span>
                 )}

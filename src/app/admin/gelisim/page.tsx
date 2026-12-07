@@ -5,9 +5,9 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { istekAcikMi, temizle } from "@/modules/gelisim/durum";
-import { gelisimVerisi, ortamBilgisi, type Bolum, type GelisimVerisi } from "@/modules/gelisim/veri";
-import { SOLUK, Yok } from "../_panel/Parcalar";
-import { BASLIK_YAZISI } from "../_panel/stil";
+import { gelisimVerisi, type Bolum, type GelisimVerisi } from "@/modules/gelisim/veri";
+import { Bos, Kisalt, Uyari, Yok } from "../_panel/Parcalar";
+import { ACIKLAMA, AYRAC, BAGLANTI, BASLIK_YAZISI, H1, H2, MUREKKEP, SAYFA, SOLUK, YER_TUTUCU, YUZEY } from "../_panel/stil";
 import { BirlesenListe } from "./BirlesenListe";
 import { CiEtiketi, KulvarEtiketi } from "./Etiketler";
 
@@ -26,18 +26,12 @@ const tarihMetni = (iso: string) => {
 
 export default function GelisimSayfasi() {
   return (
-    <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:py-8">
+    <div className={SAYFA}>
       <header>
-        <h1 className={`${BASLIK_YAZISI} text-3xl font-semibold tracking-wide text-[#18222c] dark:text-[#e6ebf0]`}>
-          Gelişim
-        </h1>
-        <p className={`mt-1 max-w-prose text-sm ${SOLUK}`}>
-          Ne bitti, ne açık, kim neyi bekliyor. GitHub ve veritabanından, sayfa her açıldığında okunur.
-        </p>
+        <h1 className={H1}>Gelişim</h1>
+        <p className={ACIKLAMA}>Ne bitti, ne açık, kim neyi bekliyor. Sayfa her açıldığında GitHub ve veritabanından okunur.</p>
       </header>
-      <Suspense
-        fallback={<div className="mt-6 h-96 animate-pulse rounded-md bg-[#eef1f4] dark:bg-[#151d25]" aria-hidden />}
-      >
+      <Suspense fallback={<div className={`mt-10 h-96 ${YER_TUTUCU}`} aria-hidden />}>
         <GelisimIcerik />
       </Suspense>
     </div>
@@ -46,23 +40,20 @@ export default function GelisimSayfasi() {
 
 async function GelisimIcerik() {
   await connection(); // her açılışta taze veri ve ortam değişkenleri; ön-render edilmez
-  const [veri, ortam] = await Promise.all([gelisimVerisi(), Promise.resolve(ortamBilgisi())]);
+  const veri = await gelisimVerisi();
   const eksik = veri.migration.durum === "tamam" ? veri.migration.veri.eksik : [];
 
   return (
-    <div className="mt-6 flex flex-col gap-8">
+    <div className="mt-10 flex flex-col gap-12">
       {/* Eksik migration en üstte: gözden kaçmamalı. */}
       {eksik.length > 0 && <Veritabani migration={veri.migration} />}
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-10">
-          <BuSurumde github={veri.github} surum={ortam.surum} />
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-16">
+        <div className="flex min-w-0 flex-col gap-12">
+          <BuSurumde github={veri.github} />
           <AcikIsler github={veri.github} />
           <BekleyenIstekler github={veri.github} />
         </div>
-        <aside
-          aria-label="Özet bilgiler"
-          className="flex min-w-0 flex-col divide-y divide-[#d3dae1] self-start rounded-md bg-[#eef1f4] px-4 dark:divide-[#2a3540] dark:bg-[#151d25]"
-        >
+        <aside aria-label="Özet bilgiler" className={`flex min-w-0 flex-col gap-9 self-start rounded-xl px-6 py-7 ${YUZEY}`}>
           <Sayilar sayilar={veri.sayilar} />
           <Engeller github={veri.github} />
           <SonKararlar github={veri.github} />
@@ -78,18 +69,16 @@ function Kesit({
   baslik,
   ek,
   children,
-  sinif = "",
 }: {
   id: string;
   baslik: string;
   ek?: React.ReactNode;
   children: React.ReactNode;
-  sinif?: string;
 }) {
   return (
-    <section aria-labelledby={id} className={sinif}>
+    <section aria-labelledby={id}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 id={id} className={`${BASLIK_YAZISI} text-xl font-semibold tracking-wide text-[#18222c] dark:text-[#e6ebf0]`}>
+        <h2 id={id} className={H2}>
           {baslik}
         </h2>
         {ek && <span className={`text-sm ${SOLUK}`}>{ek}</span>}
@@ -99,11 +88,9 @@ function Kesit({
   );
 }
 
-const Bos = ({ children }: { children: React.ReactNode }) => <p className={`mt-2 text-sm ${SOLUK}`}>{children}</p>;
-
-function BuSurumde({ github, surum }: { github: GelisimVerisi["github"]; surum: string | null }) {
+function BuSurumde({ github }: { github: GelisimVerisi["github"] }) {
   return (
-    <Kesit id="bu-surumde" baslik="Bu sürümde" ek={surum ? `Uygulama sürümü ${surum}` : undefined}>
+    <Kesit id="bu-surumde" baslik="Bu sürümde">
       {github.durum === "yok" ? (
         <Yok neden={github.neden} />
       ) : github.veri.birlesen.length === 0 ? (
@@ -126,21 +113,16 @@ function AcikIsler({ github }: { github: GelisimVerisi["github"] }) {
       ) : acik.length === 0 ? (
         <Bos>Açık iş yok; her şey birleşmiş.</Bos>
       ) : (
-        <ul className="mt-3 divide-y divide-[#e3e8ec] border-y border-[#e3e8ec] dark:divide-[#222c36] dark:border-[#222c36]">
+        <ul className={`mt-3 divide-y ${AYRAC}`}>
           {acik.map((p) => (
-            <li key={p.numara} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-              <a
-                href={p.url}
-                target="_blank"
-                rel="noreferrer"
-                className="min-w-0 font-medium text-[#18222c] underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f5d8a] dark:text-[#e6ebf0]"
-              >
+            <li key={p.numara} className="flex flex-col gap-1.5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+              <a href={p.url} target="_blank" rel="noreferrer" className={`${BAGLANTI} min-w-0 text-[15px] leading-snug`}>
                 {p.baslik}
               </a>
-              <span className={`flex shrink-0 flex-wrap items-center gap-2 text-xs ${SOLUK}`}>
+              <span className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs ${SOLUK}`}>
                 <CiEtiketi ci={p.ci} />
                 <KulvarEtiketi kulvar={p.kulvar} />
-                <span>#{p.numara}</span>
+                <span className="tabular-nums">#{p.numara}</span>
               </span>
             </li>
           ))}
@@ -154,11 +136,7 @@ function BekleyenIstekler({ github }: { github: GelisimVerisi["github"] }) {
   const istekler = github.durum === "tamam" ? github.veri.ozet.istekler : null;
   const acik = istekler?.filter(istekAcikMi) ?? [];
   return (
-    <Kesit
-      id="bekleyen-istekler"
-      baslik="Bekleyen istekler"
-      ek={istekler ? `${acik.length} açık istek` : undefined}
-    >
+    <Kesit id="bekleyen-istekler" baslik="Bekleyen istekler" ek={istekler ? `${acik.length} açık istek` : undefined}>
       {github.durum === "yok" ? (
         <Yok neden={github.neden} />
       ) : istekler === null ? (
@@ -166,14 +144,18 @@ function BekleyenIstekler({ github }: { github: GelisimVerisi["github"] }) {
       ) : acik.length === 0 ? (
         <Bos>Bekleyen istek yok.</Bos>
       ) : (
-        <ul className="mt-3 flex flex-col gap-4">
+        <ul className={`mt-3 divide-y ${AYRAC}`}>
           {acik.map((i, n) => (
-            <li key={`${i.tarih}-${n}`} className="border-l-[3px] border-[#2f5d8a] pl-3 dark:border-[#7fa7cf]">
-              <p className={`${BASLIK_YAZISI} text-sm ${SOLUK}`}>
-                <span className="font-semibold text-[#18222c] dark:text-[#e6ebf0]">{temizle(i.yon)}</span>{" "}
-                <span className="tabular-nums">{i.tarih}</span>
+            <li key={`${i.tarih}-${n}`} className="py-3.5">
+              <p className={`flex flex-wrap items-baseline gap-x-3 text-sm ${SOLUK}`}>
+                <span className={`font-medium ${MUREKKEP}`}>{temizle(i.yon)}</span>
+                <span className={`${BASLIK_YAZISI} tabular-nums`}>{i.tarih}</span>
               </p>
-              <p className="mt-1 max-w-prose text-sm leading-relaxed text-[#18222c] dark:text-[#d5dde4]">{temizle(i.istek)}</p>
+              <Kisalt
+                metin={temizle(i.istek)}
+                sinir={210}
+                sinif={`mt-1 max-w-prose text-[15px] leading-relaxed ${MUREKKEP}`}
+              />
             </li>
           ))}
         </ul>
@@ -192,15 +174,15 @@ function Sayilar({ sayilar }: { sayilar: GelisimVerisi["sayilar"] }) {
         ]
       : [];
   return (
-    <Kesit id="sayilar" baslik="Sayılar" sinif="py-4">
+    <Kesit id="sayilar" baslik="Sayılar">
       {sayilar.durum === "yok" ? (
         <Yok neden={sayilar.neden} />
       ) : (
-        <dl className="mt-3 grid grid-cols-3 gap-2">
+        <dl className="mt-4 grid grid-cols-3 gap-3">
           {kutular.map(([ad, deger]) => (
-            <div key={ad} className="flex flex-col-reverse">
+            <div key={ad} className="flex flex-col-reverse justify-end gap-1.5">
               <dt className={`text-xs leading-tight ${SOLUK}`}>{ad}</dt>
-              <dd className={`${BASLIK_YAZISI} text-3xl font-semibold text-[#18222c] tabular-nums dark:text-[#e6ebf0]`}>
+              <dd className={`${BASLIK_YAZISI} text-[2rem] leading-none font-semibold tabular-nums ${MUREKKEP}`}>
                 {sayi.format(deger)}
               </dd>
             </div>
@@ -214,7 +196,7 @@ function Sayilar({ sayilar }: { sayilar: GelisimVerisi["sayilar"] }) {
 function Engeller({ github }: { github: GelisimVerisi["github"] }) {
   const engeller = github.durum === "tamam" ? github.veri.ozet.engeller : null;
   return (
-    <Kesit id="engeller" baslik="Engeller" sinif="py-4">
+    <Kesit id="engeller" baslik="Engeller">
       {github.durum === "yok" ? (
         <Yok neden={github.neden} />
       ) : engeller === null ? (
@@ -222,9 +204,11 @@ function Engeller({ github }: { github: GelisimVerisi["github"] }) {
       ) : engeller.length === 0 ? (
         <Bos>Engel yok.</Bos>
       ) : (
-        <ul className="mt-2 flex list-disc flex-col gap-2 pl-4 text-sm leading-snug text-[#18222c] marker:text-[#b3261e] dark:text-[#d5dde4]">
+        <ul className={`mt-3 flex flex-col gap-3 text-sm leading-relaxed ${MUREKKEP}`}>
           {engeller.map((e, n) => (
-            <li key={n}>{e}</li>
+            <li key={n}>
+              <Kisalt metin={e} sinir={120} />
+            </li>
           ))}
         </ul>
       )}
@@ -235,7 +219,7 @@ function Engeller({ github }: { github: GelisimVerisi["github"] }) {
 function SonKararlar({ github }: { github: GelisimVerisi["github"] }) {
   const kararlar = github.durum === "tamam" ? github.veri.ozet.kararlar : null;
   return (
-    <Kesit id="son-kararlar" baslik="Son kararlar" sinif="py-4">
+    <Kesit id="son-kararlar" baslik="Son kararlar">
       {github.durum === "yok" ? (
         <Yok neden={github.neden} />
       ) : kararlar === null ? (
@@ -243,11 +227,11 @@ function SonKararlar({ github }: { github: GelisimVerisi["github"] }) {
       ) : kararlar.length === 0 ? (
         <Bos>Kayıtlı karar yok.</Bos>
       ) : (
-        <ul className="mt-2 flex flex-col gap-3 text-sm">
+        <ul className="mt-3 flex flex-col gap-3.5 text-sm">
           {kararlar.map((k, n) => (
-            <li key={n} className="flex flex-col">
+            <li key={n} className="flex flex-col gap-0.5">
               <span className={`${BASLIK_YAZISI} text-xs tabular-nums ${SOLUK}`}>{temizle(k.tarih)}</span>
-              <span className="leading-snug text-[#18222c] dark:text-[#d5dde4]">{temizle(k.baslik)}</span>
+              <span className={`leading-snug ${MUREKKEP}`}>{temizle(k.baslik)}</span>
             </li>
           ))}
         </ul>
@@ -261,43 +245,40 @@ const sahibi = (ad: string) => (ad.startsWith("core_") ? "A" : ad.startsWith("ex
 function Veritabani({ migration }: { migration: Bolum<{ eksik: string[] }> }) {
   if (migration.durum === "yok")
     return (
-      <Kesit id="veritabani" baslik="Veritabanı" sinif="py-4">
+      <Kesit id="veritabani" baslik="Veritabanı">
         <Yok neden={migration.neden} />
       </Kesit>
     );
   const { eksik } = migration.veri;
   if (eksik.length === 0)
     return (
-      <Kesit id="veritabani" baslik="Veritabanı" sinif="py-4">
-        <p className="mt-2 flex items-center gap-2 text-sm text-[#18222c] dark:text-[#d5dde4]">
-          <span aria-hidden className="size-2.5 rounded-[2px] bg-[#2e7d32]" />
+      <Kesit id="veritabani" baslik="Veritabanı">
+        <p className={`mt-3 flex items-baseline gap-2 text-sm ${MUREKKEP}`}>
+          <span aria-hidden className="size-1.5 shrink-0 -translate-y-px rounded-full bg-[#2e7d32] dark:bg-[#6fbf73]" />
           Depodaki tüm migration&apos;lar veritabanına uygulanmış.
         </p>
       </Kesit>
     );
   return (
-    <Kesit
-      id="veritabani"
-      baslik="Veritabanı"
-      sinif="rounded-md border-l-4 border-[#f0b429] bg-[#fff6d9] p-4 text-[#3d2f00] dark:bg-[#2a2208] dark:text-[#f3dc9a]"
-    >
-      <div role="alert" className="mt-1">
-        <p className="font-semibold">{eksik.length} migration veritabanına uygulanmamış</p>
-        <p className="mt-1 max-w-prose text-sm">
-          Bu uygulama migration uygulamaz. Sahibi Supabase&apos;e uygular: <code>core_*</code> dosyalarını Ortak A,{" "}
-          <code>ext_*</code> dosyalarını Ortak B.
-        </p>
-        <ul className="mt-3 flex flex-col gap-1 text-sm">
-          {eksik.map((ad) => {
-            const kim = sahibi(ad);
-            return (
-              <li key={ad} className="flex flex-wrap items-baseline gap-x-2">
-                <code className="break-all">{ad}</code>
-                <span className="text-xs opacity-80">{kim ? `Ortak ${kim} uygular` : "sahibi belirsiz"}</span>
-              </li>
-            );
-          })}
-        </ul>
+    <Kesit id="veritabani" baslik="Veritabanı">
+      <div className="mt-3">
+        <Uyari rol="alert" baslik={`${eksik.length} migration veritabanına uygulanmamış`}>
+          <p>
+            Bu uygulama migration uygulamaz. Sahibi Supabase&apos;e uygular: <code>core_*</code> dosyalarını Ortak A,{" "}
+            <code>ext_*</code> dosyalarını Ortak B.
+          </p>
+          <ul className="mt-3 flex flex-col gap-1.5">
+            {eksik.map((ad) => {
+              const kim = sahibi(ad);
+              return (
+                <li key={ad} className="flex flex-wrap items-baseline gap-x-3">
+                  <code className="text-[13px] break-all">{ad}</code>
+                  <span className="text-xs">{kim ? `Ortak ${kim} uygular` : "sahibi belirsiz"}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Uyari>
       </div>
     </Kesit>
   );

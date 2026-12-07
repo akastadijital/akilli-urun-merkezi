@@ -5,6 +5,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ARALIKLAR, huniVerisi, type Aralik, type HuniSatiri, type Toplam } from "@/modules/olcum/huni";
+import { Bos, Uyari } from "./_panel/Parcalar";
+import { ACIKLAMA, AYRAC, BAGLANTI, BASLIK_YAZISI, CIZGI, H1, H2, MUREKKEP, ODAK, SAYFA, SOLUK, VURGU, YER_TUTUCU, YUZEY } from "./_panel/stil";
 
 export const metadata: Metadata = {
   title: "Panel · Ölçüm",
@@ -13,15 +15,17 @@ export const metadata: Metadata = {
 
 export default function AdminPage(props: PageProps<"/admin">) {
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Ölçüm</h1>
-        <p className="text-sm text-neutral-500">QR açılışından teklife huni, son 7/30/90 gün.</p>
-        <Link href="/admin/rapor" className="text-sm underline">
+    <div className={SAYFA}>
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <h1 className={H1}>Ölçüm</h1>
+          <p className={ACIKLAMA}>QR açılışından teklife kadar ziyaretçi oturumları.</p>
+        </div>
+        <Link href="/admin/rapor" className={`${BAGLANTI} ${VURGU} text-sm font-medium`}>
           Firma raporu (aylık / pilot)
         </Link>
       </header>
-      <Suspense fallback={<div className="mt-6 h-64 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-900" />}>
+      <Suspense fallback={<div className={`mt-10 h-64 ${YER_TUTUCU}`} aria-hidden />}>
         <AdminIcerik searchParams={props.searchParams} />
       </Suspense>
     </div>
@@ -42,14 +46,14 @@ async function AdminIcerik({ searchParams }: { searchParams: Promise<Record<stri
   const veri = await huniVerisi(aralik);
 
   return (
-    <div className="mt-4 flex flex-col gap-8">
-      <nav aria-label="Tarih aralığı" className="flex gap-2">
+    <div className="mt-8 flex flex-col gap-12">
+      <nav aria-label="Tarih aralığı" className={`flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg p-1 ${YUZEY}`}>
         {ARALIKLAR.map((g) => (
           <Link
             key={g}
             href={`/admin?gun=${g}`}
             aria-current={g === aralik ? "page" : undefined}
-            className="flex min-h-11 items-center rounded-full border border-neutral-300 px-4 text-sm aria-[current=page]:border-neutral-900 aria-[current=page]:bg-neutral-900 aria-[current=page]:text-white dark:border-neutral-700 dark:aria-[current=page]:border-neutral-100 dark:aria-[current=page]:bg-neutral-100 dark:aria-[current=page]:text-neutral-900"
+            className={`${ODAK} flex min-h-11 items-center rounded-md px-4 text-sm whitespace-nowrap ${SOLUK} hover:text-[#1a2430] aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:text-[#1a2430] aria-[current=page]:shadow-[0_1px_2px_rgba(26,36,48,0.08)] dark:hover:text-[#e6eaee] dark:aria-[current=page]:bg-[#2a333d] dark:aria-[current=page]:text-[#e6eaee]`}
           >
             Son {g} gün
           </Link>
@@ -77,35 +81,28 @@ async function AdminIcerik({ searchParams }: { searchParams: Promise<Record<stri
             </Uyari>
           )}
           <Kpiler toplam={veri.toplam} />
-          <section aria-labelledby="huni" className="flex flex-col gap-4">
+          <section aria-labelledby="huni" className="flex flex-col gap-6">
             <div>
-              <h2 id="huni" className="text-lg font-semibold">
+              <h2 id="huni" className={H2}>
                 Huni: QR açılışından teklife
               </h2>
-              <p className="mt-1 text-sm text-neutral-500">
-                Oturum sayısı. Her adım bir öncekinin içindedir: açılış → aynı oturumda 3D → aynı oturumda teklif.
+              <p className={`mt-1 max-w-prose text-sm ${SOLUK}`}>
+                Her adım bir öncekinin içindedir: açılış, aynı oturumda 3D, aynı oturumda teklif.
               </p>
             </div>
-            <Huni ad="Tüm ürünler" s={veri.toplam} />
-            {veri.satirlar.length > 1 && veri.satirlar.map((s) => <Huni key={s.slug} ad={s.ad} s={s} />)}
+            <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-2">
+              <Huni ad="Tüm ürünler" s={veri.toplam} />
+              {veri.satirlar.length > 1 && veri.satirlar.map((s) => <Huni key={s.slug} ad={s.ad} s={s} />)}
+            </div>
           </section>
           <GunlukAcilis gunluk={veri.gunluk} />
           <Tablo satirlar={veri.satirlar} />
-          <p className="text-xs text-neutral-500">
+          <p className={`max-w-prose text-xs leading-relaxed ${SOLUK}`}>
             Demo sayfası (<code>/demo/…</code>) açılış göndermez: oradaki 3D ve teklif oturumları KPI&apos;larda sayılır,
             huniye girmez. &quot;Tüm ürünler&quot; ürün başına oturumların toplamıdır. Saatler İstanbul saatidir; bugün henüz bitmediği için son gün eksik görünebilir.
           </p>
         </>
       )}
-    </div>
-  );
-}
-
-function Uyari({ baslik, children }: { baslik: string; children: React.ReactNode }) {
-  return (
-    <div role="status" className="rounded-lg border border-neutral-300 p-4 text-sm dark:border-neutral-700">
-      <p className="font-medium">{baslik}</p>
-      <p className="mt-1 text-neutral-600 dark:text-neutral-400">{children}</p>
     </div>
   );
 }
@@ -120,20 +117,24 @@ function Kpiler({ toplam }: { toplam: Toplam }) {
     ["Servise aktarım", toplam.aktarim],
   ];
   return (
-    <section aria-label="Özet" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {kutular.map(([ad, deger]) => (
-        <div key={ad} className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
-          <p className="text-xs text-neutral-500">{ad}</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{sayi.format(deger)}</p>
-          <p className="text-xs text-neutral-500">oturum</p>
-        </div>
-      ))}
+    <section aria-label="Özet" className={`rounded-xl px-6 py-6 ${YUZEY}`}>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-3 lg:grid-cols-6">
+        {kutular.map(([ad, deger]) => (
+          <div key={ad} className="flex flex-col-reverse justify-end gap-1.5">
+            <dt className={`text-xs leading-tight ${SOLUK}`}>{ad}</dt>
+            <dd className={`${BASLIK_YAZISI} text-[2rem] leading-none font-semibold tabular-nums ${MUREKKEP}`}>
+              {sayi.format(deger)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className={`mt-5 text-xs ${SOLUK}`}>Sayılar oturum sayısıdır.</p>
     </section>
   );
 }
 
-// Tek seri, büyüklük: tek renk (mavi). Çubuk ≤ 24px, uç 4px yuvarlak, taban düz; değer uçta, renk değil metin rengi.
-const CUBUK = "bg-[#257de0] dark:bg-[#338ced]";
+// Tek seri, büyüklük: tek renk (panelin vurgu mavisi). Çubuk ≤ 24px, uç yuvarlak, taban düz; değer uçta, metin renginde.
+const CUBUK = "bg-[#2b5a86] dark:bg-[#8db4dc]";
 
 function Huni({ ad, s }: { ad: string; s: Toplam }) {
   const adimlar: { ad: string; deger: number; oran: string | null }[] = [
@@ -143,23 +144,23 @@ function Huni({ ad, s }: { ad: string; s: Toplam }) {
   ];
   const tepe = Math.max(s.acilis, 1);
   return (
-    <figure className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-      <figcaption className="text-sm font-medium">{ad}</figcaption>
-      <ol className="mt-3 flex flex-col gap-2">
+    <figure>
+      <figcaption className={`text-sm font-medium ${MUREKKEP}`}>{ad}</figcaption>
+      <ol className="mt-3 flex flex-col gap-2.5">
         {adimlar.map((a) => {
           const etiket = `${a.ad}: ${sayi.format(a.deger)} oturum${a.oran ? ` (${a.oran})` : ""}`;
           return (
             <li key={a.ad} className="grid grid-cols-[6.5rem_1fr] items-center gap-3" title={etiket}>
-              <span className="text-xs text-neutral-600 dark:text-neutral-400">{a.ad}</span>
+              <span className={`text-xs ${SOLUK}`}>{a.ad}</span>
               <span className="flex items-center gap-2" aria-label={etiket}>
                 <span
-                  className={`h-5 rounded-r ${CUBUK}`}
+                  className={`h-4 rounded-r-[3px] ${CUBUK}`}
                   style={{ width: a.deger > 0 ? `max(2px, ${(a.deger / tepe) * 75}%)` : 0 }}
                   aria-hidden
                 />
                 <span className="text-xs whitespace-nowrap tabular-nums" aria-hidden>
-                  <span className="font-medium">{sayi.format(a.deger)}</span>
-                  {a.oran && <span className="text-neutral-500"> · {a.oran}</span>}
+                  <span className={`font-medium ${MUREKKEP}`}>{sayi.format(a.deger)}</span>
+                  {a.oran && <span className={`ml-2 ${SOLUK}`}>{a.oran}</span>}
                 </span>
               </span>
             </li>
@@ -174,23 +175,23 @@ function GunlukAcilis({ gunluk }: { gunluk: { gun: string; acilis: number }[] })
   const tepe = Math.max(...gunluk.map((g) => g.acilis), 0);
   const kisa = (gun: string) => new Date(`${gun}T12:00:00Z`).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
   return (
-    <section aria-labelledby="gunluk" className="flex flex-col gap-3">
-      <h2 id="gunluk" className="text-lg font-semibold">
+    <section aria-labelledby="gunluk" className="flex flex-col gap-4">
+      <h2 id="gunluk" className={H2}>
         Günlük QR açılışı
       </h2>
       {tepe === 0 ? (
-        <p className="text-sm text-neutral-500">Bu aralıkta açılış yok.</p>
+        <Bos>Bu aralıkta açılış yok.</Bos>
       ) : (
         <figure>
-          <div className="relative border-b border-neutral-200 dark:border-neutral-800">
-            <span className="absolute top-0 left-0 text-xs text-neutral-500 tabular-nums">{sayi.format(tepe)}</span>
+          <div className={`relative border-b ${CIZGI}`}>
+            <span className={`absolute top-0 left-0 text-xs tabular-nums ${SOLUK}`}>{sayi.format(tepe)}</span>
             <div className="flex h-32 items-end gap-[2px] pt-5">
               {gunluk.map((g) => {
                 const etiket = `${kisa(g.gun)}: ${sayi.format(g.acilis)} açılış`;
                 return (
                   <div key={g.gun} className="flex h-full flex-1 items-end" title={etiket} aria-label={etiket} role="img">
                     <div
-                      className={`w-full max-w-6 rounded-t ${CUBUK}`}
+                      className={`w-full max-w-6 rounded-t-[3px] ${CUBUK}`}
                       style={{ height: g.acilis > 0 ? `max(2px, ${(g.acilis / tepe) * 100}%)` : 0 }}
                     />
                   </div>
@@ -198,7 +199,7 @@ function GunlukAcilis({ gunluk }: { gunluk: { gun: string; acilis: number }[] })
               })}
             </div>
           </div>
-          <figcaption className="mt-1 flex justify-between text-xs text-neutral-500">
+          <figcaption className={`mt-1.5 flex justify-between text-xs ${SOLUK}`}>
             <span>{kisa(gunluk[0].gun)}</span>
             <span>{kisa(gunluk[gunluk.length - 1].gun)}</span>
           </figcaption>
@@ -221,36 +222,36 @@ function Tablo({ satirlar }: { satirlar: HuniSatiri[] }) {
     ["3D→Teklif", (s) => yuzde(s.oranTeklif)],
   ];
   return (
-    <section aria-labelledby="tablo" className="flex flex-col gap-3">
-      <h2 id="tablo" className="text-lg font-semibold">
+    <section aria-labelledby="tablo" className="flex flex-col gap-4">
+      <h2 id="tablo" className={H2}>
         Ürün tablosu
       </h2>
       {satirlar.length === 0 ? (
-        <p className="text-sm text-neutral-500">Bu aralıkta olay yok.</p>
+        <Bos>Bu aralıkta olay yok.</Bos>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm tabular-nums">
+          <table className="w-full text-[15px] tabular-nums">
             <caption className="sr-only">Ürün başına oturum sayıları ve dönüşüm oranları</caption>
             <thead>
-              <tr className="border-b border-neutral-200 text-left text-xs text-neutral-500 dark:border-neutral-800">
-                <th scope="col" className="py-2 pr-3 font-normal">
+              <tr className={`border-b text-left text-xs ${CIZGI} ${SOLUK}`}>
+                <th scope="col" className="pr-4 pb-2.5 font-medium">
                   Ürün
                 </th>
                 {kolonlar.map(([ad]) => (
-                  <th key={ad} scope="col" className="px-2 py-2 text-right font-normal whitespace-nowrap">
+                  <th key={ad} scope="col" className="px-3 pb-2.5 text-right font-medium whitespace-nowrap last:pr-0">
                     {ad}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className={`divide-y ${AYRAC} ${MUREKKEP}`}>
               {satirlar.map((s) => (
-                <tr key={s.slug} className="border-b border-neutral-100 dark:border-neutral-900">
-                  <th scope="row" className="py-2 pr-3 text-left font-medium whitespace-nowrap">
+                <tr key={s.slug}>
+                  <th scope="row" className="py-3 pr-4 text-left font-medium whitespace-nowrap">
                     {s.ad}
                   </th>
                   {kolonlar.map(([ad, f]) => (
-                    <td key={ad} className="px-2 py-2 text-right">
+                    <td key={ad} className="px-3 py-3 text-right last:pr-0">
                       {f(s)}
                     </td>
                   ))}
