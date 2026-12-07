@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kurulum</title>
+  <link rel="stylesheet" href="kurulum.css">
+</head>
+<body>
+  <main>
+    <h1>Akıllı Ürün Merkezi</h1>
+    <p class="alt">İlk kurulum: anahtarlar bu bilgisayarda şifreli saklanır, ekranda geri gösterilmez.</p>
+
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>Ben</legend>
+        <label class="secenek"><input type="radio" name="kim" value="A"> A (çekirdek)</label>
+        <label class="secenek"><input type="radio" name="kim" value="B"> B (deneyim ve büyüme)</label>
+        <p class="hata" id="hata-kim" role="alert"></p>
+      </fieldset>
+
+      <div class="alan">
+        <label for="supabaseServis">Supabase servis anahtarı <span class="rozet" id="rozet-supabaseServis" hidden>kayıtlı</span></label>
+        <input id="supabaseServis" type="password" autocomplete="off" spellcheck="false">
+        <p class="yardim">Supabase → Project Settings → API Keys → secret (ortağınızdan alın)</p>
+        <p class="hata" id="hata-supabaseServis" role="alert"></p>
+      </div>
+
+      <div class="alan">
+        <label for="githubBelirteci">GitHub belirteci <span class="rozet" id="rozet-githubBelirteci" hidden>kayıtlı</span></label>
+        <input id="githubBelirteci" type="password" autocomplete="off" spellcheck="false">
+        <p class="yardim">GitHub → Settings → Developer settings → Fine-grained token: yalnızca bu depo, Contents: Read-only</p>
+        <p class="hata" id="hata-githubBelirteci" role="alert"></p>
+      </div>
+
+      <div class="alan">
+        <label for="anthropic">Anthropic anahtarı (isteğe bağlı) <span class="rozet" id="rozet-anthropic" hidden>kayıtlı</span></label>
+        <input id="anthropic" type="password" autocomplete="off" spellcheck="false">
+        <p class="yardim">İsteğe bağlı. console.anthropic.com → API Keys</p>
+        <p class="hata" id="hata-anthropic" role="alert"></p>
+      </div>
+
+      <p class="hata" id="hata-genel" role="alert"></p>
+      <button type="submit" id="kaydet">Kaydet ve başlat</button>
+    </form>
+
+    <footer>Ayrıntı: depodaki BASLA.md → Masaüstü uygulaması</footer>
+  </main>
+  <script src="kurulum.js"></script>
+</body>
+</html>

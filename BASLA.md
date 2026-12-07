@@ -79,6 +79,17 @@ Branch adı `a/<konu>` veya `b/<konu>`. Her iş PR ile main'e; PR öncesi `npm r
 ## Adım 7: Bittiğini bildir
 `docs/durum.md`'de kendi kulvar satırına "ortak kurulum tamam, tarih" yaz (küçük PR veya kullanıcı onayıyla), kullanıcıya şunu özetle: hangi adımlar geçti, hangisi takıldı, sıradaki öneri iş.
 
+## Masaüstü uygulaması
+Yönetim paneli (Gelişim, Gelen kutusu, Firmalar) kod bilmeden kullanılan, kendini güncelleyen bir Windows uygulamasıdır. Kurulum:
+
+1. Depoda **Releases** sayfasını aç (https://github.com/akastadijital/akilli-urun-merkezi/releases), en yeni sürümden `…Setup….exe` dosyasını indir ve çalıştır.
+2. Windows SmartScreen uyarırsa: **Ek bilgi → Yine de çalıştır** (uygulama henüz imzalı değil).
+3. GitHub belirteci oluştur: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: **Only select repositories** → yalnızca `akastadijital/akilli-urun-merkezi`. Permissions: **Contents: Read-only**. Expiration: 90 gün. Belirteci kimseyle paylaşma.
+4. Supabase **servis (secret) anahtarını** ortaktan güvenli kanaldan al (parola yöneticisi ya da yüz yüze). E-posta veya sohbete düz metin olarak yazılmaz.
+5. Uygulamayı aç, kurulum ekranını doldur: **Ben** (A veya B), Supabase servis anahtarı, GitHub belirteci, istersen Anthropic anahtarı. Supabase adresi ve genel anahtar uygulamanın içinde hazırdır. Anahtarlar Windows şifre kasasında saklanır, dosyaya yazılmaz.
+6. Güncelleme: uygulama açılışta kendini günceller. Güncelleme hazırsa menüden **Yeniden başlat ve güncelle**'ye bas.
+7. Bir anahtarın süresi dolarsa ya da geçersiz olursa uygulama kurulum ekranını açar ve hangi anahtarın sorunlu olduğunu yazar; yalnızca onu yenile (GitHub belirteci için 3. adımı tekrarla).
+
 ## Bilinen tuzaklar
 - Windows'ta `winget install GitHub.cli` sonrası `gh` aynı terminalde bulunmaz; terminali yeniden aç ya da `"C:\Program Files\GitHub CLI\gh.exe"` kullan. `gh` yoksa da klonlama Git Credential Manager ile `git clone https://github.com/...` olarak çalışır.
 - Node 24 de çalışır (`engines: >=22.12`); 22'ye düşmek şart değil.

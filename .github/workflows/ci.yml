@@ -48,3 +48,20 @@ jobs:
           name: playwright-izleri
           path: test-results/
           retention-days: 7
+
+  masaustu:
+    name: masaüstü uygulaması testleri ve derleme
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            masaustu/package-lock.json
+      - run: npm ci --prefix masaustu
+      - run: npm test --prefix masaustu
+      - run: npm run derle --prefix masaustu

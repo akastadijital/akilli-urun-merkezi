@@ -24,7 +24,7 @@ Satış/saha için ayrı ortak yok. İki ortak da yazılımcı. Satış, ürün-
 | `supabase/migrations/*_core_*` | A |
 | `src/modules/viewer3d/`, `src/modules/olcum/` | B |
 | `src/app/demo/`, `src/app/admin/`, `src/app/(site)/` | B |
-| `scripts/demo/`, `scripts/3d/`, `demolar/`, `satis/` | B |
+| `scripts/demo/`, `scripts/3d/`, `demolar/`, `satis/`, `masaustu/` | B |
 | `supabase/migrations/*_ext_*` | B |
 | `src/app/api/track/` | B |
 | `src/lib/data.ts`, `src/lib/demo-data.ts`, `src/app/error.tsx` | A |

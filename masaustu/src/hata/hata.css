@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; font-family: system-ui, "Segoe UI", sans-serif; }
+body { margin: 0; }
+main { max-width: 680px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 1.4rem; margin: 0 0 8px; }
+h2 { font-size: 1rem; margin: 24px 0 8px; }
+.mesaj { color: #b00020; font-weight: 600; }
+.dugmeler { display: flex; gap: 8px; }
+button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #222; background: #222; color: #fff; font: inherit; cursor: pointer; }
+button.ikincil { background: transparent; color: inherit; }
+button:disabled { opacity: .6; cursor: default; }
+pre { max-height: 300px; overflow: auto; padding: 12px; border-radius: 8px; background: rgba(127,127,127,.12); font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+footer { margin-top: 16px; font-size: .85rem; opacity: .7; }

@@ -1,0 +1,35 @@
+# Belirteç (GH_TOKEN) bu dosyada ve derlemede YOK. Uygulama güncellemeyi kullanıcının kasasındaki belirteçle sorar.
+appId: tr.akilliurunmerkezi.panel
+productName: "Akıllı Ürün Merkezi"
+directories:
+  output: cikti
+files:
+  - dist/**
+  - src/kurulum/**
+  - src/hata/**
+  - "!src/**/*.ts"
+  - package.json
+# electron-builder kaynak klasörün kökündeki node_modules'ü her zaman atlar (app-builder-lib filter.js);
+# Next standalone'un node_modules'ü bu yüzden ayrı bir girdiyle kopyalanır.
+extraResources:
+  - from: sunucu
+    to: sunucu
+    filter:
+      - "**/*"
+  - from: sunucu/node_modules
+    to: sunucu/node_modules
+    filter:
+      - "**/*"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+publish:
+  - provider: github
+    owner: akastadijital
+    repo: akilli-urun-merkezi
+    private: true
+    releaseType: release
