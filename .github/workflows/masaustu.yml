@@ -1,0 +1,72 @@
+name: Masaüstü sürümü
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: masaustu-surum
+  cancel-in-progress: false
+
+jobs:
+  surum:
+    name: Masaüstü uygulamasını derle ve yayımla
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Yeni değişiklik var mı (yalnızca zamanlanmış çalıştırma atlar)
+        id: denetim
+        shell: bash
+        run: |
+          atla=false
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            tag=$(gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName 2>/dev/null || true)
+            if [ -n "$tag" ]; then
+              git fetch --tags --force origin
+              son=$(git rev-list -n 1 "refs/tags/$tag" 2>/dev/null || true)
+              uc=$(git rev-parse origin/main)
+              echo "son sürüm: $tag ($son), main: $uc"
+              if [ -n "$son" ] && [ "$son" = "$uc" ]; then atla=true; fi
+            else
+              echo "Henüz sürüm yok, derlenecek."
+            fi
+          fi
+          echo "atla=$atla" >> "$GITHUB_OUTPUT"
+          if [ "$atla" = "true" ]; then echo "Main değişmemiş, sürüm atlandı."; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.denetim.outputs.atla != 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            masaustu/package-lock.json
+
+      - name: Sürüm numarası
+        if: steps.denetim.outputs.atla != 'true'
+        shell: bash
+        run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version
+        working-directory: masaustu
+
+      - if: steps.denetim.outputs.atla != 'true'
+        run: npm ci
+      - if: steps.denetim.outputs.atla != 'true'
+        run: npm ci --prefix masaustu
+      - if: steps.denetim.outputs.atla != 'true'
+        run: npm test --prefix masaustu
+      - name: Paketle ve GitHub Releases'e yayımla
+        if: steps.denetim.outputs.atla != 'true'
+        run: npm run paketle --prefix masaustu -- --publish always

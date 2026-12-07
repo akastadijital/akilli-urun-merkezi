@@ -26,6 +26,7 @@
 /scripts/3d/                      @pucrix
 /demolar/                         @pucrix
 /satis/                           @pucrix
+/masaustu/                        @pucrix
 /supabase/migrations/*_ext_*      @pucrix
 
 # --- Ortak dosyalar: ikisi de onaylar ---
