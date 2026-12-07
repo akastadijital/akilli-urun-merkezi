@@ -100,6 +100,33 @@ describe("taslakKaydet", () => {
     if (s.tamam) expect(s.guncelleme).not.toBe("2026-12-08T10:00:00.000Z");
     expect(t.kurulum_taslagi[0].adim).toBe(2);
   });
+  it("önceki adres verilince taslağın adresi değişir", async () => {
+    const t = { kurulum_taslagi: [satir("ornek")] as Record<string, unknown>[] };
+    servis.istemci = sahte(t);
+    const s = await taslakKaydet(taslak("ornek-yeni"), "2026-12-08T10:00:00.000Z", "ornek");
+    expect(s.tamam).toBe(true);
+    expect(t.kurulum_taslagi[0].firma_slug).toBe("ornek-yeni");
+  });
+  it("adres değişikliği başka taslakla çakışırsa anlaşılır neden", async () => {
+    const istemci = sahte({ kurulum_taslagi: [satir("ornek")] });
+    servis.istemci = {
+      from: (tablo: string) => {
+        const q = istemci.from(tablo);
+        return {
+          ...q,
+          update: () => ({
+            eq: () => ({
+              eq: () => ({ select: () => Promise.resolve({ data: null, error: { code: "23505", message: "dup" } }) }),
+            }),
+          }),
+        };
+      },
+    };
+    expect(await taslakKaydet(taslak("diger"), "2026-12-08T10:00:00.000Z", "ornek")).toEqual({
+      tamam: false,
+      neden: "Bu adres kullanılıyor.",
+    });
+  });
   it("anahtar yoksa ve veritabanı hatasında anlaşılır neden", async () => {
     expect(await taslakKaydet(taslak(), null)).toEqual({ tamam: false, neden: "Sunucu anahtarı yok" });
     servis.istemci = sahte({}, "boom");

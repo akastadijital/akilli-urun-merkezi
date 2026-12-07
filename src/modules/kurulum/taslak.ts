@@ -68,10 +68,14 @@ export async function taslaklar(): Promise<Bolum<KurulumTaslagi[]>> {
   }
 }
 
-/** beklenenGuncelleme null = yeni taslak (insert); değilse damga uyuşursa günceller (iyimser kilit). */
+/**
+ * beklenenGuncelleme null = yeni taslak (insert); değilse damga uyuşursa günceller (iyimser kilit).
+ * oncekiSlug: firma adresi değiştiyse taslağın eski adresi (satır ona göre bulunur, adres t.firmaSlug olur).
+ */
 export async function taslakKaydet(
   t: KurulumTaslagi,
   beklenenGuncelleme: string | null,
+  oncekiSlug?: string,
 ): Promise<{ tamam: true; guncelleme: string } | { tamam: false; neden: string }> {
   const sb = getServiceSupabase();
   if (!sb) return { tamam: false, neden: "Sunucu anahtarı yok" };
@@ -91,11 +95,14 @@ export async function taslakKaydet(
     }
     const r = await sb
       .from("kurulum_taslagi")
-      .update({ adim: t.adim, veri: t.veri, guncelleme: yeniDamga })
-      .eq("firma_slug", t.firmaSlug)
+      .update({ firma_slug: t.firmaSlug, adim: t.adim, veri: t.veri, guncelleme: yeniDamga })
+      .eq("firma_slug", oncekiSlug ?? t.firmaSlug)
       .eq("guncelleme", beklenenGuncelleme)
       .select("guncelleme");
-    if (r.error) throw r.error;
+    if (r.error) {
+      if ((r.error as { code?: string }).code === "23505") return { tamam: false, neden: "Bu adres kullanılıyor." };
+      throw r.error;
+    }
     const satirlar = (r.data ?? []) as unknown as { guncelleme: string }[];
     if (satirlar.length === 0) return { tamam: false, neden: CAKISMA };
     return { tamam: true, guncelleme: satirlar[0].guncelleme };

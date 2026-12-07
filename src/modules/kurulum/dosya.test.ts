@@ -9,10 +9,16 @@ const MB = 1024 * 1024;
 
 function sahteStorage(hata: { kova: string } | null = null) {
   const yuklenen: { kova: string; yol: string; secenek: unknown; boyut: number }[] = [];
+  const silinen: { kova: string; yollar: string[] }[] = [];
   return {
     yuklenen,
+    silinen,
     storage: {
       from: (kova: string) => ({
+        remove: async (yollar: string[]) => {
+          silinen.push({ kova, yollar });
+          return { data: [], error: null };
+        },
         upload: async (yol: string, govde: Blob | ArrayBuffer | Uint8Array, secenek: unknown) => {
           if (hata?.kova === kova) return { data: null, error: { message: "x" } };
           const boyut = govde instanceof Blob ? govde.size : (govde as Uint8Array).byteLength;
@@ -92,5 +98,20 @@ describe("dosyaYukle", () => {
     servis.istemci = sahteStorage({ kova: "yayin" });
     const f = new File([new Uint8Array(10)], "a.png", { type: "image/png" });
     expect(await dosyaYukle(f, "gorsel", "ornek-makine")).toEqual({ tamam: false, neden: "Dosya yüklenemedi" });
+  });
+  it("yayin yüklemesi düşerse kaynaktaki kopya silinir (yetim dosya kalmaz)", async () => {
+    const s = sahteStorage({ kova: "yayin" });
+    servis.istemci = s;
+    const f = new File([new Uint8Array(10)], "a.png", { type: "image/png" });
+    await dosyaYukle(f, "gorsel", "ornek-makine");
+    expect(s.yuklenen.map((y) => y.kova)).toEqual(["kaynak"]);
+    expect(s.silinen).toEqual([{ kova: "kaynak", yollar: [s.yuklenen[0].yol] }]);
+  });
+  it("kaynak yüklemesi düşerse silme denenmez", async () => {
+    const s = sahteStorage({ kova: "kaynak" });
+    servis.istemci = s;
+    const f = new File([new Uint8Array(10)], "a.png", { type: "image/png" });
+    await dosyaYukle(f, "gorsel", "ornek-makine");
+    expect(s.silinen).toEqual([]);
   });
 });

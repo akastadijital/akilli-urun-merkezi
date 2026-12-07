@@ -68,3 +68,50 @@ test("/admin/firmalar/ornek-makine: anahtar yok mesajı, Firmalar işaretli, ta�
   await expect(gezinme.getByRole("link", { name: "Ölçüm" })).not.toHaveAttribute("aria-current", "page");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+// Firma kur sihirbazı (anahtarsız): giriş bağlantısı, adım çubuğu, kayıt yapılamaz mesajı, taşma yok.
+test("/admin/firmalar: Yeni firma bağlantısı sihirbazı açar", async ({ page }) => {
+  await page.goto("/admin/firmalar");
+  const yeni = page.getByRole("link", { name: "Yeni firma" });
+  await expect(yeni).toHaveAttribute("href", "/admin/kurulum/yeni");
+  await yeni.click();
+  await expect(page).toHaveURL(/\/admin\/kurulum\/yeni$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Yeni firma" })).toBeVisible();
+});
+
+test("/admin/kurulum/yeni: 8 adım, anahtar yok mesajı, Firmalar işaretli, taşma yok", async ({ page }) => {
+  const yanit = await page.goto("/admin/kurulum/yeni");
+  expect(yanit?.status()).toBe(200);
+  const adimlar = page.getByRole("navigation", { name: "Kurulum adımları" }).getByRole("listitem");
+  await expect(adimlar).toHaveText(["1Firma", "2Ürünler", "3Kılavuz", "4İşleme", "5Kontrol", "6Önizleme", "7Onay", "8QR"]);
+  await expect(adimlar.first()).toHaveAttribute("aria-current", "step");
+  await expect(page.getByText("Sunucu anahtarı yok")).toBeVisible();
+  await expect(page.getByLabel("Firma unvanı")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kaydet ve devam" })).toBeDisabled();
+  const gezinme = page.getByRole("navigation", { name: "Panel" });
+  await expect(gezinme.getByRole("link", { name: "Firmalar" })).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("/admin/kurulum/yeni: unvan yazılınca kalıcı adres önerilir", async ({ page }) => {
+  await page.goto("/admin/kurulum/yeni");
+  await page.getByLabel("Firma unvanı").fill("Örnek Çelik Makine San. ve Tic. A.Ş.");
+  await expect(page.getByLabel("Kalıcı adres")).toHaveValue("ornek-celik-makine");
+});
+
+test("/admin/kurulum/<firma> anahtarsız: neden gösterilir", async ({ page }) => {
+  const yanit = await page.goto("/admin/kurulum/ornek-makine");
+  expect(yanit?.status()).toBe(200);
+  await expect(page.getByText("Sunucu anahtarı yok")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("sihirbaz sunucu eylemi POST'u da Basic Auth'tan geçer (kimliksiz 401)", async ({ baseURL }) => {
+  const res = await fetch(`${baseURL}/admin/kurulum/yeni`, {
+    method: "POST",
+    headers: { "Next-Action": "x", "Content-Type": "multipart/form-data; boundary=b" },
+    body: "--b--\r\n",
+    redirect: "manual",
+  });
+  expect(res.status).toBe(401);
+});

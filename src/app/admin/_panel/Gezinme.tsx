@@ -13,7 +13,11 @@ const OGELER = [
   { ad: "Gelen kutusu", href: "/admin/gelen-kutusu" },
 ] as const;
 
-const etkinMi = (yol: string, href: string) => (href === "/admin" ? yol === "/admin" : yol === href || yol.startsWith(`${href}/`));
+// Kurulum sihirbazı Firmalar'ın parçası sayılır.
+const EK_YOLLAR: Record<string, string[]> = { "/admin/firmalar": ["/admin/kurulum"] };
+const altinda = (yol: string, kok: string) => yol === kok || yol.startsWith(`${kok}/`);
+const etkinMi = (yol: string, href: string) =>
+  href === "/admin" ? yol === "/admin" : [href, ...(EK_YOLLAR[href] ?? [])].some((k) => altinda(yol, k));
 
 export function Gezinme() {
   const yol = usePathname();

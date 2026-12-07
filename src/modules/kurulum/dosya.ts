@@ -52,9 +52,13 @@ export async function dosyaYukle(
   try {
     const baytlar = new Uint8Array(await d.arrayBuffer());
     const secenek = { contentType: d.type, upsert: false };
-    for (const kova of ["kaynak", "yayin"] as const) {
-      const r = await sb.storage.from(kova).upload(yol, baytlar, secenek);
-      if (r.error) return { tamam: false, neden: "Dosya yüklenemedi" };
+    const kaynak = await sb.storage.from("kaynak").upload(yol, baytlar, secenek);
+    if (kaynak.error) return { tamam: false, neden: "Dosya yüklenemedi" };
+    const yayin = await sb.storage.from("yayin").upload(yol, baytlar, secenek);
+    if (yayin.error) {
+      // En iyi çaba: kaynakta yetim kopya kalmasın (silme de düşerse sessiz geçilir).
+      await sb.storage.from("kaynak").remove([yol]).catch(() => undefined);
+      return { tamam: false, neden: "Dosya yüklenemedi" };
     }
     return { tamam: true, adres: sb.storage.from("yayin").getPublicUrl(yol).data.publicUrl };
   } catch {
