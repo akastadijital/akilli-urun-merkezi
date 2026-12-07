@@ -1,0 +1,71 @@
+# BAŞLA: yeni ortak için Claude Code giriş rehberi
+
+**Bu dosyayı okuyan Claude Code'a:** Kullanıcı sana bu depoyu veya bu dosyanın linkini verdiyse, ortağın bilgisayarını bu projeye hazırlamak için aşağıdaki adımları **sırayla, kendin uygula**. Her adımda çalıştır, çıktıyı doğrula, takılırsan düzeltip devam et. Kullanıcıya yalnızca bu dosyanın "Kullanıcıdan istenecekler" bölümündeki şeyleri sor. Gizli anahtarı (secret/service_role, DB parolası, API anahtarı) sohbete yazdırma, commit etme.
+
+Depo: https://github.com/akastadijital/akilli-urun-merkezi
+
+## Kullanıcıdan istenecekler (yalnızca bunlar)
+1. "Sen A mısın B mi?" (A: çekirdek = QR sayfası, kılavuz hattı, AI; B: deneyim ve büyüme = 3D/AR, ölçüm, demo motoru, site, /admin). Karar verilmediyse `docs/kararlar.md`'ye bak; orada da yoksa kullanıcıya iki kulvarı bir cümleyle anlat, seçtir.
+2. Supabase daveti kabul edildi mi? (e-postadaki daveti kabul etmesi gerekir; Supabase hesabı yoksa aynı e-postayla açar.)
+
+## Adım 1: Önkoşullar
+Çalıştır ve eksik olanı kur (Windows'ta `winget`, macOS'ta `brew`):
+```
+git --version
+node -v          # 22.x olmalı (.nvmrc)
+npm -v
+gh --version     # GitHub CLI; yoksa kur
+gh auth status   # giriş yoksa: gh auth login (kullanıcı tarayıcıda onaylar)
+```
+
+## Adım 2: Depoyu al
+```
+gh repo clone akastadijital/akilli-urun-merkezi
+cd akilli-urun-merkezi
+git checkout main && git pull
+```
+Kullanıcı zaten klasördeyse klonlama; `git pull` yeter. Erişim hatası alırsan (404/403) kullanıcıya depo sahibinden `akastadijital` organizasyonu/depoya davet istemesini söyle.
+
+## Adım 3: Bağımlılıklar ve ortam
+```
+npm ci
+npx playwright install chromium
+cp .env.example .env.local       # Windows PowerShell: Copy-Item .env.example .env.local
+```
+`.env.local` içine yalnızca iki değer yaz:
+```
+NEXT_PUBLIC_SUPABASE_URL=https://bmfrfdhmqjhiitczlnqw.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable anahtar>
+```
+Publishable anahtar (`sb_publishable_...`) tarayıcı için tasarlanmış, RLS ile korunan genel anahtardır; kullanıcı Supabase'e giriş yaptıysa Dashboard → proje `akilli-urun-merkezi-dev` → Project Settings → API Keys sayfasından alınır. Kullanıcıdan o sayfayı açmasını isteyebilir ya da tarayıcı aracın varsa sen okuyabilirsin. **`secret` / `service_role` anahtarını `.env.local`'a bile şimdilik yazma;** sunucu tarafı gerektiğinde ayrıca konuşulur.
+
+Anahtar henüz alınamıyorsa bu iki değeri boş bırak: uygulama `src/lib/demo-data.ts` örnek verisiyle çalışır, sonraki adımlar yine geçer.
+
+## Adım 4: Doğrula (hepsi yeşil olmalı)
+```
+npm run check        # lint + tür + birim + veritabanı (PGlite) testleri
+npm run test:e2e     # 375px Playwright
+npm run dev          # http://localhost:3000/p/pk-200 açılmalı
+```
+Gerçek Supabase bağlıysa `/p/pk-200` açılınca Supabase'de `analytics_events` tablosuna `open` satırı düşer (Table Editor'dan bakılabilir). Test hataları çıkarsa önce `node -v` (22 mi), sonra `npm ci` tekrar.
+
+## Adım 5: Claude Code ortamı
+Depodaki `CLAUDE.md`, `.claude/`, `.mcp.json` otomatik gelir. Ek olarak `KURULUM.md` bölüm 1 ve 2'deki plugin komutlarını (marketplace + install) çalıştır; bunlar kişisel kurulumdur, depoya commit edilmez. Kullanıcı yeni bir oturum açtığında `/mcp` → `supabase` → Authenticate yapar (yalnızca geliştirme projesine bağlanır).
+
+## Adım 6: Bağlamı oku ve kulvara yerleş
+Sırayla oku: `CLAUDE.md`, `docs/baglam.md`, `docs/durum.md`, `docs/kulvarlar.md`, `docs/sozlesmeler.md`. Kullanıcının kulvarını (A/B) bu oturumun kulvarı kabul et. Karşı kulvarın klasörlerine dokunma (`docs/kulvarlar.md`). İlk işi `docs/durum.md`'deki kulvar tablosu ve "Engeller / bekleyen" listesinden öner; yoksa kullanıcıya sor.
+
+Branch adı `a/<konu>` veya `b/<konu>`. Her iş PR ile main'e; PR öncesi `npm run check`, arayüz değiştiyse `npm run test:e2e`. Yeni tablo = RLS + `tests/db/migrations.test.ts` testi.
+
+## Adım 7: Bittiğini bildir
+`docs/durum.md`'de kendi kulvar satırına "ortak kurulum tamam, tarih" yaz (küçük PR veya kullanıcı onayıyla), kullanıcıya şunu özetle: hangi adımlar geçti, hangisi takıldı, sıradaki öneri iş.
+
+## Bilinen tuzaklar
+- Windows'ta satır sonu: `.gitattributes` yönetir, `core.autocrlf` ile uğraşma.
+- `.env.local` asla commit edilmez; `.env.example` yalnızca isimleri tutar.
+- Müşteri kaynak PDF/CAD dosyaları (`musteriler/*/*/kaynak/`) asla commit edilmez.
+- Ücretsiz Supabase projesi etkinsizlikte duraklar; sayfa açılmıyorsa Dashboard'dan "Restore" gerekebilir.
+- Veritabanı şeması yalnızca `supabase/migrations/` ile değişir; SQL Editor'da kalıcı değişiklik yapma.
+
+## Bu dosyayı güncel tut (her Claude oturumuna kural)
+Ortağın yapması gereken yeni bir adım, komut, anahtar veya araç ortaya çıkarsa (yeni ortam değişkeni, yeni servis, yeni kurulum), işi bitirmeden **bu dosyayı güncelle** ve aynı PR'a koy. Amaç: bir Claude'a bu linki vermek yetsin.

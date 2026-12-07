@@ -5,6 +5,7 @@ B2B üreticiler için tek QR'dan açılan ürün sayfası: 2023/1230'a uygun ço
 ## Ortak bağlam (her oturum başında oku)
 @docs/baglam.md
 @docs/durum.md
+Yeni ortak/bilgisayar kurulumu: `BASLA.md` (Claude adımları kendisi uygular). Ortağın yapması gereken yeni adım, komut, anahtar veya araç çıkarsa işi bitirmeden `BASLA.md`'yi aynı PR'da güncelle.
 Oturum sonunda `docs/durum.md`'de kullanıcının kulvarına ait satırı güncelle. Karşı kulvardan isteği oraya "İstekler"e yaz.
 
 ## Teknoloji
