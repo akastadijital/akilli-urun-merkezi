@@ -176,6 +176,13 @@ async function urunEkle(
     if (Object.keys(bos).length) await sb.from("products").update(bos).eq("id", urunId);
   }
 
+  // Hedef pazar dilleri: yalnızca hedefte boşsa doldurulur (birleştirme kuralı: dolu alana dokunulmaz). Ayrı güncelleme:
+  // migration (core_hedef_pazar) uygulanmamış ortamda ürün yine aktarılır, yalnızca bu alan atlanır ve rapora yazılır.
+  if (u.hedefDiller && u.hedefDiller.length > 0) {
+    const h = await sb.from("products").update({ target_locales: u.hedefDiller }).eq("id", urunId).eq("target_locales", "{}");
+    if (h.error) sorun(r, `${u.slug}: hedef pazar dilleri yazılamadı (${h.error.message}).`);
+  }
+
   if (u.parcalar.length) {
     const p = await sb.from("parts").upsert(
       u.parcalar.map((x) => ({ product_id: urunId, tag: x.tag, label: x.label, sku: x.sku })),

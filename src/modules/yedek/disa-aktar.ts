@@ -41,6 +41,24 @@ const grupla = <T extends Satir>(satirlar: T[], anahtar: string): Map<string, T[
   return m;
 };
 
+/**
+ * products.target_locales ayrı okunur: migration (20261213090000_core_hedef_pazar) uygulanmamış bir ortamda
+ * yedek yine alınabilsin (masaüstü uygulaması migration'dan önce güncellenebilir). Okunamazsa alan yedeğe girmez.
+ */
+async function hedefDilleri(sb: SupabaseClient): Promise<Map<string, string[]>> {
+  try {
+    const r = await oku(sb, "products", "id, target_locales", ["slug"]);
+    return new Map(
+      r.map((x) => [
+        s(x.id),
+        Array.isArray(x.target_locales) ? (x.target_locales as unknown[]).filter((d): d is string => typeof d === "string") : [],
+      ]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 /** Açık `yayin` kovasının adres öneki (sonu `/`). */
 export function yayinOnegi(sb: SupabaseClient): string {
   const adres = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl;
@@ -51,7 +69,9 @@ export function yayinOnegi(sb: SupabaseClient): string {
 export async function veritabaniYedegi(
   sb: SupabaseClient,
 ): Promise<Omit<Yedek, "dosyalar" | "olusturma" | "yayinOnek" | "bicim" | "surum">> {
-  const [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar] = await Promise.all([
+  const [hedef, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+    hedefDilleri(sb),
+    Promise.all([
     oku(sb, "companies", "id, slug, name, logo_url, service_whatsapp, service_email, custom_domain", ["slug"]),
     oku(
       sb,
@@ -75,6 +95,7 @@ export async function veritabaniYedegi(
     oku(sb, "error_codes", "manual_id, code, meaning, cause, solution_steps, page", ["manual_id", "code"]),
     oku(sb, "approvals", "manual_id, approved_by, approved_at, note", ["manual_id", "approved_at"]),
     oku(sb, "kurulum_taslagi", "firma_slug, adim, veri", ["firma_slug"]),
+    ]),
   ]);
 
   const urunFirma = grupla(urunler, "company_id");
@@ -141,6 +162,7 @@ export async function veritabaniYedegi(
           seriAraligi: sn(u.serial_range),
           gorsel: sn(u.image_url),
           model3d: sn(u.model_3d_url),
+          ...((hedef.get(s(u.id)) ?? []).length > 0 ? { hedefDiller: hedef.get(s(u.id)) } : {}),
           durum: s(u.status) as YedekUrun["durum"],
           parcalar: (urunParca.get(s(u.id)) ?? []).map((p) => ({ tag: s(p.tag), label: s(p.label), sku: sn(p.sku) })),
           varliklar3d: (urunVarlik.get(s(u.id)) ?? []).map((v) => ({

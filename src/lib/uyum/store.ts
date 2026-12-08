@@ -18,6 +18,7 @@ interface UrunSatiri {
   model: string;
   serial_range: string | null;
   status: string;
+  target_locales: string[] | null;
   companies: { name: string; service_email: string | null; service_whatsapp: string | null } | null;
   manuals: KilavuzSatiri[] | null;
 }
@@ -31,13 +32,17 @@ async function parcaSay(db: SupabaseClient, manualId: string, yalnizRiskli: bool
 }
 
 export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGirdisi[]> {
-  const { data, error } = await db
-    .from("products")
-    .select(
-      "slug, name, model, serial_range, status, companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by))",
-    )
-    .is("demo_until", null)
-    .order("slug");
+  const sorgu = (hedefli: boolean) =>
+    db
+      .from("products")
+      .select(
+        `slug, name, model, serial_range, status, ${hedefli ? "target_locales, " : ""}companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by))`,
+      )
+      .is("demo_until", null)
+      .order("slug");
+  let { data, error } = await sorgu(true);
+  // Migration (core_hedef_pazar) uygulanmamış ortam: masaüstü uygulaması önce güncellenebilir; alan olmadan denetle (dil = bilinmiyor).
+  if (error && /target_locales/.test(error.message)) ({ data, error } = await sorgu(false));
   if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
   const urunler = (data ?? []) as unknown as UrunSatiri[];
 
@@ -66,6 +71,8 @@ export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGir
           servisWhatsapp: u.companies?.service_whatsapp ?? null,
         },
         kilavuzlar,
+        // boş liste = hedef pazar bilinmiyor (denetimde uyarı)
+        ...(u.target_locales && u.target_locales.length > 0 ? { hedefDiller: u.target_locales } : {}),
       };
     }),
   );

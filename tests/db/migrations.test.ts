@@ -892,3 +892,16 @@ describe("firma kur sihirbazı (B): kurulum_taslagi ve Storage kovaları", () =>
     }
   });
 });
+
+describe("hedef pazar dilleri (A): products.target_locales", () => {
+  it("varsayılan boş; geçerli kodlar yazılır; biçim dışı reddedilir; adres kilidi etkilenmez", async () => {
+    expect((await db.query<{ t: string[] }>("select target_locales t from products where slug = 'pk-200'")).rows[0].t).toEqual([]);
+    await db.exec("update products set target_locales = array['tr','de','fr'] where slug = 'pk-200'");
+    expect((await db.query<{ t: string[] }>("select target_locales t from products where slug = 'pk-200'")).rows[0].t).toEqual(["tr", "de", "fr"]);
+    for (const bozuk of ["array['TR']", "array['tur']", "array['t']", "array['tr,de']", "array['']", "array['tr', null]", "array[null]::text[]"]) {
+      await expect(db.exec(`update products set target_locales = ${bozuk} where slug = 'pk-200'`), bozuk).rejects.toThrow();
+    }
+    await expect(db.exec("update products set target_locales = null where slug = 'pk-200'")).rejects.toThrow();
+    await db.exec("update products set target_locales = '{}' where slug = 'pk-200'");
+  });
+});

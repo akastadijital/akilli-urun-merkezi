@@ -34,6 +34,8 @@ export interface YedekUrun {
   seriAraligi: string | null;
   gorsel: string | null;
   model3d: string | null;
+  /** Satıldığı pazarların dilleri (products.target_locales). İsteğe bağlı: eski yedeklerde yok. */
+  hedefDiller?: string[];
   durum: "draft" | "published" | "archived";
   parcalar: { tag: string; label: string; sku: string | null }[];
   varliklar3d: { glb_url: string; usdz_url: string | null; size_bytes: number | null }[];
@@ -100,6 +102,12 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
         continue;
       }
       if (!["draft", "published", "archived"].includes(String(u.durum))) ekle(`${u.slug}: ürün durumu geçersiz.`);
+      if (
+        u.hedefDiller !== undefined &&
+        (!Array.isArray(u.hedefDiller) || u.hedefDiller.length > 30 || !u.hedefDiller.every((d) => typeof d === "string" && /^[a-z]{2}$/.test(d)))
+      ) {
+        ekle(`${u.slug}: hedef pazar dilleri geçersiz.`);
+      }
       if (!Array.isArray(u.parcalar) || !Array.isArray(u.varliklar3d) || !Array.isArray(u.kilavuzlar)) {
         ekle(`${u.slug}: ürün alanları eksik.`);
         continue;
