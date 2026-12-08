@@ -27,6 +27,8 @@ type Dict = {
   downloadPdf: string;
   downloadHtml: string;
   previousRevisions: string;
+  /** Kılavuz istenen dilde yoksa gösterilen dil için uyarı */
+  manualOtherLanguage: (language: string) => string;
   printedCopy: string;
   manual: string;
   assistantTitle: string;
@@ -42,18 +44,19 @@ type Dict = {
 export const dict: Record<Locale, Dict> = {
   tr: {
     model: "Model",
-    serial: "Seri",
+    serial: "Seri no",
     revision: "Kılavuz revizyonu",
     downloadPdf: "Kılavuzu indir (PDF)",
     downloadHtml: "Kılavuzu HTML olarak indir",
     previousRevisions: "Önceki revizyonlar",
+    manualOtherLanguage: (l) => `Bu dilde kılavuz henüz yok; ${l} dilindeki kılavuz gösteriliyor.`,
     printedCopy: "Basılı kopya iste",
     manual: "Kullanım kılavuzu",
     assistantTitle: "Sorun mu var?",
     assistantSoon:
       "Kılavuzdan, sayfa numarasıyla cevap veren servis asistanı burada olacak.",
     view3d: "3D incele",
-    contactService: "Servise ulaş",
+    contactService: "Servise ulaşın",
     serviceMessage: (p, m) => `Merhaba, ${p} (${m}) için servis desteği istiyorum.`,
     chooseProduct: "Ürününüzü seçin",
     notFound: "Ürün bulunamadı.",
@@ -66,6 +69,7 @@ export const dict: Record<Locale, Dict> = {
     downloadPdf: "Download manual (PDF)",
     downloadHtml: "Download manual as HTML",
     previousRevisions: "Previous revisions",
+    manualOtherLanguage: (l) => `No manual in this language yet; showing the manual in ${l}.`,
     printedCopy: "Request a printed copy",
     manual: "Operating instructions",
     assistantTitle: "Having a problem?",
@@ -85,6 +89,7 @@ export const dict: Record<Locale, Dict> = {
     downloadPdf: "Betriebsanleitung herunterladen (PDF)",
     downloadHtml: "Betriebsanleitung als HTML herunterladen",
     previousRevisions: "Frühere Revisionen",
+    manualOtherLanguage: (l) => `Noch keine Betriebsanleitung in dieser Sprache; es wird die Anleitung auf ${l} angezeigt.`,
     printedCopy: "Gedrucktes Exemplar anfordern",
     manual: "Betriebsanleitung",
     assistantTitle: "Gibt es ein Problem?",

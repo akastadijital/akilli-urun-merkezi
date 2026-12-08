@@ -22,9 +22,6 @@ select m.id, 'Örnek Üretici (seed)', 'Örnek veri onayı; gerçek müşteri on
 from manuals m join products p on p.id = m.product_id
 where p.slug = 'pk-200' and not exists (select 1 from approvals a where a.manual_id = m.id);
 
-update manuals m set status = 'published'
-from products p
-where p.id = m.product_id and p.slug = 'pk-200' and m.status = 'draft';
 
 -- Parçalar: örnek 3D modelin (public/3d/ornek-pk-200.glb, scripts/3d/ornek-model.mjs) malzeme adlarıyla birebir.
 -- src/modules/viewer3d/katalog.ts ile aynı; tests/db/migrations.test.ts eşitliği denetler.
@@ -52,7 +49,12 @@ where slug = 'pk-200' and model_3d_url is null;
 -- Örnek kılavuz parçaları (embedding yok; arama testi için tam metin alanı yeterli)
 insert into manual_chunks (manual_id, section_title, page_start, page_end, part_tag, is_risk, content)
 select m.id, 'ÖRNEK: Basınç sensörü bakımı', 12, 12, 'basinc_sensoru', true,
-       'ÖRNEK METİN. Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO) ve yetkili teknisyen çağırın.'
+       'ÖRNEK METİN. Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO), hat basıncını boşaltın ve yetkili teknisyen çağırın. Sensörü kendiniz sökmeyin.'
 from manuals m join products p on p.id = m.product_id
 where p.slug = 'pk-200' and m.locale = 'tr'
   and not exists (select 1 from manual_chunks c where c.manual_id = m.id);
+
+-- Yayın EN SONDA: içerik kilidi (migration 20261210110000) yayındaki kılavuzun parçalarına ekleme/değiştirmeyi engeller.
+update manuals m set status = 'published'
+from products p
+where p.id = m.product_id and p.slug = 'pk-200' and m.status = 'draft';

@@ -3,8 +3,15 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getCompany, getProduct } from "@/lib/data";
 import { dict, pickLocale } from "@/lib/i18n";
+import type { Locale } from "@/lib/types";
 import { TrackOnMount, TrackedLink } from "@/modules/olcum";
 import { ProductAssistant } from "../_components/ProductAssistant";
+
+const LANGUAGE_NAME: Record<Locale, Record<Locale, string>> = {
+  tr: { tr: "Türkçe", en: "İngilizce", de: "Almanca" },
+  en: { tr: "Turkish", en: "English", de: "German" },
+  de: { tr: "Türkisch", en: "Englisch", de: "Deutsch" },
+};
 
 // Kalıcı QR adresi: /p/<slug>. Bu yol asla değiştirilmez.
 export default function ProductPage(props: PageProps<"/p/[slug]">) {
@@ -71,6 +78,11 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
         <h2 id="manual" className="text-lg font-semibold">
           {t.manual}
         </h2>
+        {manual && manual.locale !== locale && (
+          <p role="note" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+            {t.manualOtherLanguage(LANGUAGE_NAME[locale][manual.locale])}
+          </p>
+        )}
         {manual ? (
           <TrackedLink
             event="pdf_download"

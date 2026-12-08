@@ -12,9 +12,20 @@ import { parseChatRequest } from "@/lib/validate";
 
 const perSession = createRateLimiter({ limit: 20, windowMs: 10 * 60_000 });
 const perIp = createRateLimiter({ limit: 60, windowMs: 10 * 60_000 });
+// Oturum kimliği ve (taklit edilebilen) IP başlıkları döndürülerek aşılabildiği için, LLM maliyetini sınırlayan genel tavan:
+// örnek başına 10 dakikada en çok 600 soru. Kalıcı/dağıtık sınır (Cloudflare/Upstash) üretimde ayrıca gerekir.
+const globalCeiling = createRateLimiter({ limit: 600, windowMs: 10 * 60_000 });
 
 function clientIp(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  // Önce platformun kendi yazdığı başlıklar (istemci taklit edemez), en son x-forwarded-for.
+  const h = request.headers;
+  return (
+    h.get("cf-connecting-ip")?.trim() ||
+    h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    h.get("x-real-ip")?.trim() ||
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
 }
 
 /** Supabase ayarlıysa servis rolüyle gerçek veri; hiç ayarlı değilse örnek veri; ayarlı ama anahtar yoksa güvenli yol (aktarma). */
@@ -36,7 +47,7 @@ export async function POST(request: Request) {
   const req = parseChatRequest(body);
   if (!req) return Response.json({ error: "invalid_request" }, { status: 400 });
 
-  if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request))) {
+  if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request)) || !allowRequest(globalCeiling, "tum")) {
     return Response.json({ error: "rate_limited" }, { status: 429 });
   }
 

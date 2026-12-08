@@ -221,10 +221,40 @@ describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
     await expect(db.exec("delete from approvals")).rejects.toThrow(/onay_kilidi/);
   });
 
-  it("onaysız eski sürümü 'superseded' yapmak serbest (kilit yalnızca yayını korur)", async () => {
+  it("onaysız taslak 'superseded' yapılamaz (anon okumaya açılmasın); onaylıysa yapılır", async () => {
     await yeniKilavuz("draft", "Rev. kilit-3");
-    await db.exec("update manuals set status = 'superseded' where revision = 'Rev. kilit-3'");
+    const eski = "update manuals set status = 'superseded' where revision = 'Rev. kilit-3'";
+    await expect(db.exec(eski)).rejects.toThrow(/onay_kilidi/);
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'Test Sorumlu' from manuals where revision = 'Rev. kilit-3'`);
+    await db.exec(eski);
     expect(await count("select count(*) n from manuals where revision = 'Rev. kilit-3' and status = 'superseded'")).toBe(1);
+  });
+
+  it("içerik kilidi: onaylanmış (published/superseded) kılavuzun parçaları, hata kodları ve alanları değişemez; taslak serbest", async () => {
+    await yeniKilavuz("draft", "Rev. icerik-1");
+    const id = "(select id from manuals where revision = 'Rev. icerik-1')";
+    await db.exec(`insert into manual_chunks (manual_id, section_title, page_start, page_end, is_risk, content) values (${id}, 'T', 1, 1, false, 'x')`);
+    await db.exec(`insert into error_codes (manual_id, code, meaning, page) values (${id}, 'E-1', 'm', 1)`);
+    await db.exec(`update manual_chunks set content = 'y' where manual_id = ${id}`); // taslakta serbest
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'Test Sorumlu' from manuals where revision = 'Rev. icerik-1'`);
+    await db.exec("update manuals set status = 'published' where revision = 'Rev. icerik-1'");
+    for (const sql of [
+      `update manual_chunks set content = 'hacked' where manual_id = ${id}`,
+      `delete from manual_chunks where manual_id = ${id}`,
+      `insert into manual_chunks (manual_id, section_title, page_start, page_end, is_risk, content) values (${id}, 'Z', 9, 9, false, 'z')`,
+      `update error_codes set meaning = 'hacked' where manual_id = ${id}`,
+      `delete from error_codes where manual_id = ${id}`,
+      "update manuals set pdf_url = 'https://kotu.test/x.pdf' where revision = 'Rev. icerik-1'",
+      "update manuals set revision = 'Rev. baska' where revision = 'Rev. icerik-1'",
+    ]) {
+      await expect(db.exec(sql), sql).rejects.toThrow(/icerik_kilidi/);
+    }
+    // yayından eskiye geçiş (durum değişimi) serbest; eskiyince de içerik kilitli kalır
+    await db.exec("update manuals set status = 'superseded' where revision = 'Rev. icerik-1'");
+    await expect(db.exec(`update manual_chunks set content = 'hacked' where manual_id = ${id}`)).rejects.toThrow(/icerik_kilidi/);
+    // silme zinciri engellenmez (kılavuz silinince parçalar da gider)
+    await db.exec("delete from manuals where revision = 'Rev. icerik-1'");
+    expect(await count("select count(*) n from manual_chunks where section_title = 'T'")).toBe(0);
   });
 
   it("anon kilit fonksiyonunu çağıramaz", async () => {

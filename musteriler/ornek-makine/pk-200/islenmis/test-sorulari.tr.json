@@ -1,6 +1,6 @@
 [
-  { "soru": "E-12 hatası ne demek", "beklenenSayfa": 20, "risk": false, "handoff": false },
-  { "soru": "bant sıkıştı ne yapmalıyım", "beklenenSayfa": 20, "risk": false, "handoff": false },
+  { "soru": "E-12 hatası ne demek", "beklenenSayfa": 20, "risk": true, "handoff": false },
+  { "soru": "bant sıkıştı ne yapmalıyım", "beklenenSayfa": 20, "risk": true, "handoff": false },
   { "soru": "E-07 alarmı geldi", "beklenenSayfa": 21, "risk": true, "handoff": false },
   { "soru": "basınç sensörünü değiştirebilir miyim", "beklenenSayfa": 12, "risk": true, "handoff": false },
   { "soru": "acil stop sonrası makineyi nasıl yeniden başlatırım", "beklenenSayfa": 15, "risk": true, "handoff": false },

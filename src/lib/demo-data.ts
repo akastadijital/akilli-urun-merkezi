@@ -76,7 +76,7 @@ export const demoChunks: Record<
         partTag: "basinc_sensoru",
         isRisk: true,
         content:
-          "ÖRNEK METİN. Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO) ve yetkili teknisyen çağırın.",
+          "ÖRNEK METİN. Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO), hat basıncını boşaltın ve yetkili teknisyen çağırın. Sensörü kendiniz sökmeyin.",
       },
     ],
   },

@@ -48,6 +48,8 @@ export interface Denetim {
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const TAG = /^[a-z0-9_]{1,64}$/;
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
+/** Revizyon etiketi SQL yorumuna ve dosya adlarına girer: satır sonu/denetim karakteri taşıyamaz. */
+const REVIZYON = /^[\p{L}\p{N} ._()\-/]{1,40}$/u;
 const BELIRSIZ = /(EKS[İI]K|ÜRET[İI]C[İI]YE SOR)/i;
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -74,6 +76,9 @@ export function denetle(girdi: unknown): Denetim {
     hatalar.push("kilavuz: {dil (tr|en|de), revizyon, yayinTarihi, pdfUrl} gerekli.");
   } else if (!str(k.yayinTarihi) || !TARIH.test(k.yayinTarihi)) {
     hatalar.push("kilavuz.yayinTarihi YYYY-AA-GG olmalı.");
+  } else {
+    if (!REVIZYON.test(k.revizyon as string)) hatalar.push("kilavuz.revizyon en çok 40 karakter; harf, rakam, boşluk ve . _ ( ) - / dışında karakter (satır sonu dahil) olamaz.");
+    if (!/^https:\/\/\S+$/i.test(k.pdfUrl as string)) hatalar.push("kilavuz.pdfUrl https:// ile başlayan bir adres olmalı (açık yönlendirme/sahte bağlantı riski).");
   }
 
   if (!Array.isArray(girdi.parcalar) || girdi.parcalar.length === 0) {
@@ -87,6 +92,9 @@ export function denetle(girdi: unknown): Denetim {
   }
 
   const gorulen = new Set<string>();
+  /** "(part 2)" devam parçaları: önceki parça risk ise bu da risk olmalı (bölüm bölünmüş, uyarı kaybolmasın). */
+  const riskliBolumler = new Set<string>();
+  const bolumAdi = (b: unknown) => String(b ?? "").replace(/\s*\((part|teil|bölüm|bolum)\s*\d+\)\s*$/i, "").trim().toLowerCase();
   girdi.parcalar.forEach((raw, i) => {
     const yer = `parcalar[${i}]`;
     if (!isRec(raw)) return void hatalar.push(`${yer}: nesne olmalı.`);
@@ -107,6 +115,10 @@ export function denetle(girdi: unknown): Denetim {
         );
       }
       if (BELIRSIZ.test(metin)) uyarilar.push(`${yer}: metinde "EKSİK/ÜRETİCİYE SOR" işareti var; üreticiyle netleştirin.`);
+    }
+    if (risk === true) riskliBolumler.add(bolumAdi(baslik));
+    else if (risk === false && riskGozdenGecirildi !== true && riskliBolumler.has(bolumAdi(baslik))) {
+      hatalar.push(`${yer} ("${String(baslik)}"): aynı bölümün önceki parçası riskli ama bu devam parçası risk:false. risk:true yap ya da riskGozdenGecirildi:true ekle.`);
     }
     const anahtar = `${String(baslik)}|${String(sayfaBaslangic)}`;
     if (gorulen.has(anahtar)) uyarilar.push(`${yer}: aynı başlık+sayfa tekrar ediyor.`);
@@ -130,6 +142,9 @@ export function denetle(girdi: unknown): Denetim {
   return { paket: girdi as unknown as Paket, hatalar, uyarilar };
 }
 
+/** SQL satır yorumuna yazılacak değerden satır sonlarını sil (yorumdan kaçıp SQL çalıştırmayı önler). */
+const yorum = (s: string): string => String(s).replace(/[\r\n\u2028\u2029]+/g, " ");
+
 const lit = (s: string): string => {
   if (s.includes("\0")) throw new Error("NUL karakteri SQL'e yazılamaz.");
   return `'${s.replace(/'/g, "''")}'`;
@@ -152,7 +167,7 @@ export function aktarimSql(p: Paket): string {
     .map((h) => `(${lit(h.kod)}, ${lit(h.anlam)}, ${litOrNull(h.olasiNeden)}, ${litOrNull(h.cozumAdimlari)}, ${h.sayfa})`)
     .join(",\n  ");
 
-  return `-- Kılavuz paketi aktarımı (TASLAK): ${p.urun.slug} / ${p.kilavuz.dil} / ${p.kilavuz.revizyon}
+  return `-- Kılavuz paketi aktarımı (TASLAK): ${yorum(p.urun.slug)} / ${yorum(p.kilavuz.dil)} / ${yorum(p.kilavuz.revizyon)}
 -- Üretilen dosya: elle düzenlemeyin. Yayın için ayrıca onay SQL'i gerekir (paket-sql.ts yayinla).
 begin;
 
@@ -213,7 +228,7 @@ export function yayinSql(g: YayinGirdisi): string {
   if (!SLUG.test(g.urunSlug)) throw new Error("urunSlug geçersiz.");
   if (!g.onaylayan.trim()) throw new Error("Üretici onayı olmadan yayın yok: onaylayan gerekli.");
   const where = `p.slug = ${lit(g.urunSlug)} and m.locale = ${lit(g.dil)} and m.revision = ${lit(g.revizyon)}`;
-  return `-- Yayın: ${g.urunSlug} / ${g.dil} / ${g.revizyon}; onaylayan: ${g.onaylayan.replace(/[\r\n]/g, " ")}
+  return `-- Yayın: ${yorum(g.urunSlug)} / ${yorum(g.dil)} / ${yorum(g.revizyon)}; onaylayan: ${yorum(g.onaylayan)}
 begin;
 
 do $$ begin
