@@ -6,5 +6,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
     testTimeout: 30_000, // pglite ilk açılışı yavaş olabilir
+    // PGlite + tüm migration'lar beforeAll içinde kurulur; tam koşuda (49 dosya paralel) 10 sn varsayılanı yük altında aşılıyordu.
+    hookTimeout: 60_000,
   },
 });
