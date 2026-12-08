@@ -9,6 +9,7 @@ import { SITE_URL } from "@/app/(site)/site";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { kontrolMaddeleri } from "@/modules/kurulum/akis";
 import { cekirdekFirma, kilavuzDurumu, taslakIcerik } from "@/modules/kurulum/cekirdek";
+import { istekDurumu } from "@/modules/onay/deposu";
 import { DIL_ADI } from "@/modules/kurulum/form";
 import { taslakOku, type KurulumTaslagi, type UrunTaslagi } from "@/modules/kurulum/taslak";
 import { Yok } from "../../_panel/Parcalar";
@@ -253,8 +254,11 @@ async function OnayBolumu({ t, u, geri }: { t: KurulumTaslagi; u: UrunTaslagi; g
   const r = await kilavuzDurumu(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
   if (r.durum === "yok") return <Yok neden={r.neden} />;
   if (r.veri === "published") return <YayinTamamla firma={t.firmaSlug} urun={u.slug} guncelleme={t.guncelleme} />;
+  const istek = await istekDurumu({ urun: u.slug, dil: u.kilavuz.dil, revizyon: u.kilavuz.revizyon });
   return (
     <OnayAdimi
+      istek={istek.tamam ? istek.veri : null}
+      siteVar={SITE_URL !== null}
       firma={t.firmaSlug}
       urun={u.slug}
       guncelleme={t.guncelleme}

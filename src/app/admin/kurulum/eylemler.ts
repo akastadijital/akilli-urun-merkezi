@@ -7,6 +7,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
+import { SITE_URL } from "@/app/(site)/site";
 import { paketUret } from "@/lib/manual/isle";
 import { denetle, type Paket } from "@/lib/manual/paket";
 import { pdfSayfalari } from "@/lib/manual/pdf-oku";
@@ -41,6 +42,8 @@ import {
 import { dosyaDenetle, dosyaYukle, kaynakPdfOku } from "@/modules/kurulum/dosya";
 import { firmaFormuDenetle, kilavuzFormuDenetle, urunFormuDenetle, type AlanHatalari, type Dil } from "@/modules/kurulum/form";
 import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
+import { istekOlustur } from "@/modules/onay/deposu";
+import { jetonUret, onayAdresi } from "@/modules/onay/jeton";
 import { paketUyumu } from "@/modules/kurulum/paket-uyum";
 import {
   doluAdresler,
@@ -468,6 +471,24 @@ export async function pdfdenIsle(_onceki: FormDurumu, fd: FormData): Promise<For
     };
   }
   return paketiAktar(t, u, sonuc.paket, sonuc.uyarilar, damga.damga);
+}
+
+/**
+ * Adım 7 (ürün başına), önerilen yol: üreticinin yetkilisine tek kullanımlık onay bağlantısı. Bağlantı (jeton) yalnızca bu
+ * yanıtta döner; veritabanında SHA-256 özeti durur. Yeni bağlantı eskisini iptal eder. Onay ya da değişiklik isteği
+ * bağlantı sayfasından gelir (/onay/<jeton>); onayda kılavuz yayınlanır.
+ */
+export async function onayBaglantisiOlustur(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const u = g.t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
+  if (!u?.kilavuz || !u.kilitli) return { hatalar: {}, genel: "Önce paketi aktarın (4. adım)." };
+  const { jeton, ozet } = jetonUret();
+  const r = await istekOlustur({ urun: u.slug, dil: u.kilavuz.dil, revizyon: u.kilavuz.revizyon, ozet });
+  if (!r.tamam) return { hatalar: {}, genel: r.neden };
+  return { hatalar: {}, baglanti: onayAdresi(SITE_URL, jeton), baglantiBitis: r.veri.bitis };
 }
 
 /**
