@@ -8,6 +8,7 @@ import { bugunTr } from "@/lib/tarih";
 import { uyumDenetle, type UyumDurumu, type UyumGirdisi } from "@/lib/uyum/denetim";
 import { ornekUyumGirdileri, supabaseUyumGirdileri } from "@/lib/uyum/store";
 import { Yok } from "../_panel/Parcalar";
+import { HedefDilFormu } from "./HedefDilFormu";
 import { ACIKLAMA, CIZGI, H1, H2, SAYFA, SOLUK, YER_TUTUCU } from "../_panel/stil";
 
 export const metadata: Metadata = { title: "Panel · Uyum", robots: { index: false, follow: false } };
@@ -63,6 +64,8 @@ async function Icerik() {
   if (!girdiler) return <Yok neden="Sunucu anahtarı yok; uyum denetimi yapılamaz." />;
   if (girdiler.length === 0) return <Yok neden="Henüz ürün yok." />;
 
+  // Yalnızca gerçek veritabanında yazılabilir (örnek veride form gösterilmez).
+  const yazilabilir = getServiceSupabase() !== null;
   const sonuclar = girdiler.map((g) => ({ g, s: uyumDenetle(g) }));
   const toplam = { tamam: 0, uyari: 0, eksik: 0 } as Record<UyumDurumu, number>;
   for (const { s } of sonuclar) toplam[s.genel]++;
@@ -93,6 +96,7 @@ async function Icerik() {
               </li>
             ))}
           </ul>
+          {yazilabilir && <HedefDilFormu urun={g.urun.slug} mevcut={g.hedefDiller ?? []} />}
         </section>
       ))}
     </div>

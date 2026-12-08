@@ -135,3 +135,27 @@ describe("yedegiYukle", () => {
     expect(yeni.guncellemeler.some((g) => g.includes("archived"))).toBe(true);
   });
 });
+
+describe("yedek: hedef pazar dilleri", () => {
+  const ileDil = (diller: unknown) => {
+    const y = yedek([kil("draft", "r1")]);
+    (y.firmalar[0].urunler[0] as unknown as Record<string, unknown>).hedefDiller = diller;
+    return y;
+  };
+  it("geçerli diller yazılır (yalnızca hedefte boşsa)", async () => {
+    const { sb, guncellemeler } = sahteIstemci();
+    const s = await yedegiYukle(sb, ziple(ileDil(["tr", "de"])));
+    expect(s.tamam).toBe(true);
+    expect(guncellemeler).toContain('products:{"target_locales":["tr","de"]}');
+  });
+  it("alan yoksa (eski yedek) hiç yazılmaz", async () => {
+    const { sb, guncellemeler } = sahteIstemci();
+    await yedegiYukle(sb, ziple(yedek([kil("draft", "r1")])));
+    expect(guncellemeler.some((g) => g.includes("target_locales"))).toBe(false);
+  });
+  it.each([[["TR"]], [["tur"]], ["tr"], [[1]]])("geçersiz diller yedeği reddeder: %j", async (d) => {
+    const { sb } = sahteIstemci();
+    const s = await yedegiYukle(sb, ziple(ileDil(d)));
+    expect(s.tamam).toBe(false);
+  });
+});

@@ -2,6 +2,7 @@
 // Saf fonksiyon: veri dışarıdan gelir, ağ/DB yok; her madde için durum + kanıt döner. Hukuki görüş değildir:
 // "tamam" = sistemin kendi tarafındaki şart karşılanmış; "eksik" = yayın/satış öncesi kapatılmalı; "uyari" = gözden geçirilmeli.
 import type { Locale } from "@/lib/types";
+import { dilAdi } from "./diller";
 
 export type UyumDurumu = "tamam" | "uyari" | "eksik";
 
@@ -43,8 +44,6 @@ export interface UyumSonucu {
 export const TEST_ONAYI = /\bTEST\b/;
 const HTTPS = /^https:\/\/[^\s]+$/i;
 
-const DIL_ADI: Record<string, string> = { tr: "Türkçe", en: "İngilizce", de: "Almanca" };
-const dilAdi = (d: string) => DIL_ADI[d] ?? d;
 
 export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
   const yayinda = g.kilavuzlar.filter((k) => k.durum === "published");
