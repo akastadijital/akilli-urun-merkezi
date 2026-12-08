@@ -1,0 +1,131 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { denetle } from "./paket";
+import { baslikMi, paketUret, type IsleGirdisi } from "./isle";
+import { pdfSayfalari } from "./pdf-oku";
+
+const META: Omit<IsleGirdisi, "sayfalar"> = {
+  firma: { slug: "ornek", ad: "Örnek A.Ş." },
+  urun: { slug: "pk-200", ad: "Paketleme", model: "PK-200" },
+  kilavuz: { dil: "en", revizyon: "Rev. 1", yayinTarihi: "2026-12-08", pdfUrl: "https://x.test/k.pdf" },
+};
+const uret = (sayfalar: string[], dil: "tr" | "en" | "de" = "en") =>
+  paketUret({ ...META, kilavuz: { ...META.kilavuz, dil }, sayfalar });
+
+const GOVDE = "The machine must be cleaned every week with a soft cloth and mild detergent to keep it running well.";
+
+describe("baslikMi", () => {
+  it("numaralı, bölüm adlı ve BÜYÜK HARF başlıkları tanır", () => {
+    expect(baslikMi("3.2. Mesh Bed Leveling")).toEqual({ seviye: 2, metin: "3.2. Mesh Bed Leveling" });
+    expect(baslikMi("4. Handling")).toEqual({ seviye: 1, metin: "4. Handling" });
+    expect(baslikMi("SAFETY INSTRUCTIONS")?.seviye).toBe(2);
+    expect(baslikMi("Chapter 3")?.seviye).toBe(1);
+  });
+  it("cümleleri, ölçüleri ve kısa hücreleri başlık saymaz", () => {
+    expect(baslikMi("Clean the machine weekly.")).toBeNull();
+    expect(baslikMi("4x4 grid across the sheet")).toBeNull();
+    expect(baslikMi("3 mm hex key")).toBeNull();
+    expect(baslikMi("PETG")).toBeNull();
+  });
+});
+
+describe("paketUret", () => {
+  const sayfalar = [
+    `Acme PK-200 Manual\n1\nContents\n1. Introduction ........ 3\n2. Cleaning ........ 4\n3. Errors ........ 5\n4. Safety ........ 6\n5. Index ........ 7\n6. Notes ........ 8`,
+    `Acme PK-200 Manual\n3\n1. Introduction\n${GOVDE}\nSecond paragraph about use.\n\n2. Cleaning\n${GOVDE} exam-\nple of hyphen.`,
+    `Acme PK-200 Manual\n4\n3. Errors\nError E-12 Pressure sensor fault\nError E-30 Door open\n\n4. Safety\nHigh voltage inside the cabinet. Lock out before service.`,
+  ];
+
+  it("üst bilgi, sayfa numarası ve içindekileri atar; başlık başına parça üretir", () => {
+    const s = uret(sayfalar);
+    expect(s.paket).not.toBeNull();
+    const p = s.paket!.parcalar;
+    expect(p.map((c) => c.baslik)).toEqual(["1. Introduction", "2. Cleaning", "3. Errors", "4. Safety"]);
+    expect(p.map((c) => c.sayfaBaslangic)).toEqual([2, 2, 3, 3]);
+    expect(p.every((c) => !c.metin.includes("Acme PK-200 Manual") && !c.metin.includes("Contents"))).toBe(true);
+    expect(p[1].metin).toContain("example of hyphen");
+  });
+
+  it("riskli bölümü işaretler ve paket denetimden geçer", () => {
+    const s = uret(sayfalar);
+    // "3. Errors" bölümünde "Pressure sensor" geçtiği için o da riskli (basınç sözlüğü).
+    expect(s.paket!.parcalar.map((c) => c.risk)).toEqual([false, false, true, true]);
+    expect(denetle(s.paket).hatalar).toEqual([]);
+    expect(s.ozet.riskli).toBe(2);
+  });
+
+  it("hata kodlarını sayfasıyla çıkarır ve uyarır", () => {
+    const s = uret(sayfalar);
+    expect(s.paket!.hataKodlari.map((h) => [h.kod, h.sayfa])).toEqual([
+      ["Error E-12", 3],
+      ["Error E-30", 3],
+    ]);
+    expect(s.paket!.hataKodlari[0].anlam).toBe("Pressure sensor fault");
+    expect(s.uyarilar.some((u) => u.includes("2 hata kodu"))).toBe(true);
+  });
+
+  it("uzun bölümü parçalara böler; riskli bölümün tüm parçaları riskli olur", () => {
+    const uzun = Array.from({ length: 30 }, (_, i) => `Step ${i}: ${GOVDE}`).join("\n\n");
+    const s = uret([`1. Service\nDisconnect power and use lockout tagout first.\n\n${uzun}`], "tr");
+    const p = s.paket!.parcalar;
+    expect(p.length).toBeGreaterThan(1);
+    expect(p[1].baslik).toBe("1. Service (bölüm 2)");
+    expect(p.every((c) => c.risk)).toBe(true);
+    expect(denetle(s.paket).hatalar).toEqual([]);
+  });
+
+  it("madde listesi numaralarını bölüm başlığı saymaz", () => {
+    const s = uret([
+      `1. Setup\n${GOVDE}\n\n2. Operation\n${GOVDE}\n7. Scan the code with your phone\n\n3. Maintenance\n${GOVDE}\n\n4. Troubleshooting\n${GOVDE}`,
+    ]);
+    expect(s.paket!.parcalar.map((c) => c.baslik)).toEqual(["1. Setup", "2. Operation", "3. Maintenance", "4. Troubleshooting"]);
+  });
+
+  it("taranmış PDF'i (metin yok) reddeder", () => {
+    const s = uret(["", "  ", "3", ""]);
+    expect(s.paket).toBeNull();
+    expect(s.hata).toMatch(/taranmış/);
+  });
+
+  it("metinsiz sayfayı uyarıda sayar", () => {
+    const s = uret([...sayfalar, "", ""]);
+    expect(s.ozet.metinsizSayfa).toBe(2);
+    expect(s.uyarilar.some((u) => u.includes("2 sayfada seçilebilir metin yok"))).toBe(true);
+  });
+
+  it("kılavuzda olmayan hiçbir şey eklemez: her parça metni kaynak sayfadan gelir", () => {
+    const s = uret(sayfalar);
+    const kaynak = sayfalar.join(" ").replace(/-\n/g, "").replace(/\s+/g, " ");
+    for (const c of s.paket!.parcalar) for (const kelime of c.metin.split(/\s+/)) expect(kaynak).toContain(kelime);
+  });
+});
+
+const PRUSA = "testverisi/prusa-mini/prusa3d_manual_mini_en.pdf";
+describe.skipIf(!existsSync(PRUSA))("gerçek kılavuz (Prusa MINI+, 55 sayfa)", () => {
+  it("makul bölümlerle işlenir, paket geçerli, riskler işaretli", async () => {
+    const r = await pdfSayfalari(new Uint8Array(readFileSync(PRUSA)));
+    expect(r.tamam).toBe(true);
+    if (!r.tamam) return;
+    const s = paketUret({ ...META, sayfalar: r.sayfalar });
+    expect(s.paket).not.toBeNull();
+    const p = s.paket!.parcalar;
+    expect(p.length).toBeGreaterThan(60);
+    expect(p.length).toBeLessThan(160);
+    expect(p.some((c) => /^9\.13\./.test(c.baslik))).toBe(true);
+    expect(p.find((c) => /^4\.4\./.test(c.baslik))?.sayfaBaslangic).toBe(14);
+    expect(p.every((c) => c.sayfaBaslangic >= 1 && c.sayfaBitis <= 55 && c.sayfaBitis >= c.sayfaBaslangic)).toBe(true);
+    expect(s.ozet.riskli).toBeGreaterThan(30);
+    expect(denetle(s.paket).hatalar).toEqual([]);
+  }, 120_000);
+});
+
+describe("pdfSayfalari", () => {
+  it("PDF olmayan dosyayı reddeder", async () => {
+    const r = await pdfSayfalari(new TextEncoder().encode("MZ not a pdf"));
+    expect(r).toEqual({ tamam: false, neden: "Dosya geçerli bir PDF değil." });
+  });
+  it("bozuk PDF'te anlaşılır hata verir", async () => {
+    const r = await pdfSayfalari(new TextEncoder().encode("%PDF-1.4\ngarbage"));
+    expect(r.tamam).toBe(false);
+  });
+});
