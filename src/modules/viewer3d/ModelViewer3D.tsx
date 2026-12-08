@@ -40,7 +40,7 @@ const METIN: Record<
   tr: {
     baslik: "3D görünüm",
     ipucu: "Döndürmek için sürükleyin, parçayı seçmek için dokunun.",
-    secili: "Seçilen parça",
+    secili: "Seçili parça",
     parcalar: "Parçalar",
     alt: "Ürünün 3D modeli",
     teklif: "Bu parça için teklif iste",

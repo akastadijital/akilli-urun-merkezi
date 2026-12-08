@@ -3,6 +3,7 @@
 /** Küçük harf + aksan/Türkçe harf sadeleştirme: "Basınç ŞİŞE Größe" -> "basinc sise grosse". */
 export function normalize(input: string): string {
   return input
+    .replace(/[​-‏⁠﻿­]/g, "") // sıfır genişlikli/gizli karakterler eşleşmeyi bozmasın
     .replace(/İ/g, "i")
     .toLowerCase()
     .replace(/ı/g, "i")
