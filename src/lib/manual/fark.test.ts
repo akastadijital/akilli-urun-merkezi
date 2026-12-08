@@ -5,11 +5,16 @@ import { farkHesapla, farkMarkdown } from "./fark";
 import { denetle, type Paket } from "./paket";
 
 const yukle = (): Paket => {
-  const d = denetle(JSON.parse(readFileSync(join(process.cwd(), "musteriler/ornek-makine/pk-200/islenmis/paket.tr.json"), "utf8")));
+  const d = denetle(
+    JSON.parse(readFileSync(join(process.cwd(), "musteriler/ornek-makine/pk-200/islenmis/paket.tr.json"), "utf8")),
+  );
   if (!d.paket) throw new Error("örnek paket geçersiz");
   return d.paket;
 };
-const yeniRev = (p: Paket, rev = "Rev. 2.0"): Paket => ({ ...structuredClone(p), kilavuz: { ...p.kilavuz, revizyon: rev } });
+const yeniRev = (p: Paket, rev = "Rev. 2.0"): Paket => ({
+  ...structuredClone(p),
+  kilavuz: { ...p.kilavuz, revizyon: rev },
+});
 
 describe("revizyon farkı", () => {
   it("aynı içerik: değişiklik yok, kritik yok", () => {

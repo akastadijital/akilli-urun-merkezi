@@ -56,6 +56,13 @@ const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const str = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const sayfa = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1;
 
+/** 2026-02-31 gibi takvimde olmayan günü reddeder (Postgres date ve JS Date farklı davranır). */
+function gercekTarih(t: string): boolean {
+  const [y, m, d] = t.split("-").map(Number);
+  const x = new Date(Date.UTC(y, m - 1, d));
+  return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d;
+}
+
 /** Paketi doğrular. `hatalar` boşsa `paket` güvenle aktarılabilir. */
 export function denetle(girdi: unknown): Denetim {
   const hatalar: string[] = [];
@@ -66,7 +73,8 @@ export function denetle(girdi: unknown): Denetim {
   if (girdi.surum !== PAKET_SURUMU) hatalar.push(`surum ${PAKET_SURUMU} olmalı.`);
 
   const f = girdi.firma;
-  if (!isRec(f) || !str(f.slug) || !SLUG.test(f.slug) || !str(f.ad)) hatalar.push("firma: {slug (küçük harf-tire), ad} gerekli.");
+  if (!isRec(f) || !str(f.slug) || !SLUG.test(f.slug) || !str(f.ad))
+    hatalar.push("firma: {slug (küçük harf-tire), ad} gerekli.");
   const u = girdi.urun;
   if (!isRec(u) || !str(u.slug) || !SLUG.test(u.slug) || !str(u.ad) || !str(u.model)) {
     hatalar.push("urun: {slug (küçük harf-tire), ad, model} gerekli.");
@@ -74,11 +82,15 @@ export function denetle(girdi: unknown): Denetim {
   const k = girdi.kilavuz;
   if (!isRec(k) || !(DILLER as readonly unknown[]).includes(k.dil) || !str(k.revizyon) || !str(k.pdfUrl)) {
     hatalar.push("kilavuz: {dil (tr|en|de), revizyon, yayinTarihi, pdfUrl} gerekli.");
-  } else if (!str(k.yayinTarihi) || !TARIH.test(k.yayinTarihi)) {
-    hatalar.push("kilavuz.yayinTarihi YYYY-AA-GG olmalı.");
+  } else if (!str(k.yayinTarihi) || !TARIH.test(k.yayinTarihi) || !gercekTarih(k.yayinTarihi)) {
+    hatalar.push("kilavuz.yayinTarihi geçerli bir YYYY-AA-GG tarihi olmalı.");
   } else {
-    if (!REVIZYON.test(k.revizyon as string)) hatalar.push("kilavuz.revizyon en çok 40 karakter; harf, rakam, boşluk ve . _ ( ) - / dışında karakter (satır sonu dahil) olamaz.");
-    if (!/^https:\/\/\S+$/i.test(k.pdfUrl as string)) hatalar.push("kilavuz.pdfUrl https:// ile başlayan bir adres olmalı (açık yönlendirme/sahte bağlantı riski).");
+    if (!REVIZYON.test(k.revizyon as string))
+      hatalar.push(
+        "kilavuz.revizyon en çok 40 karakter; harf, rakam, boşluk ve . _ ( ) - / dışında karakter (satır sonu dahil) olamaz.",
+      );
+    if (!/^https:\/\/\S+$/i.test(k.pdfUrl as string))
+      hatalar.push("kilavuz.pdfUrl https:// ile başlayan bir adres olmalı (açık yönlendirme/sahte bağlantı riski).");
   }
 
   if (!Array.isArray(girdi.parcalar) || girdi.parcalar.length === 0) {
@@ -94,7 +106,11 @@ export function denetle(girdi: unknown): Denetim {
   const gorulen = new Set<string>();
   /** "(part 2)" devam parçaları: önceki parça risk ise bu da risk olmalı (bölüm bölünmüş, uyarı kaybolmasın). */
   const riskliBolumler = new Set<string>();
-  const bolumAdi = (b: unknown) => String(b ?? "").replace(/\s*\((part|teil|bölüm|bolum)\s*\d+\)\s*$/i, "").trim().toLowerCase();
+  const bolumAdi = (b: unknown) =>
+    String(b ?? "")
+      .replace(/\s*\((part|teil|bölüm|bolum)\s*\d+\)\s*$/i, "")
+      .trim()
+      .toLowerCase();
   girdi.parcalar.forEach((raw, i) => {
     const yer = `parcalar[${i}]`;
     if (!isRec(raw)) return void hatalar.push(`${yer}: nesne olmalı.`);
@@ -102,9 +118,15 @@ export function denetle(girdi: unknown): Denetim {
     if (!str(baslik)) hatalar.push(`${yer}: baslik gerekli.`);
     if (!str(metin) || metin.trim().length < 10) hatalar.push(`${yer}: metin gerekli (en az 10 karakter).`);
     if (!sayfa(sayfaBaslangic) || !sayfa(sayfaBitis) || sayfaBitis < sayfaBaslangic) {
-      hatalar.push(`${yer}: sayfaBaslangic/sayfaBitis geçerli sayfa numarası olmalı (bitiş ≥ başlangıç). Kaynak sayfa her cevapta gösterilir.`);
+      hatalar.push(
+        `${yer}: sayfaBaslangic/sayfaBitis geçerli sayfa numarası olmalı (bitiş ≥ başlangıç). Kaynak sayfa her cevapta gösterilir.`,
+      );
     }
-    if (parcaEtiketi !== null && parcaEtiketi !== undefined && (typeof parcaEtiketi !== "string" || !TAG.test(parcaEtiketi))) {
+    if (
+      parcaEtiketi !== null &&
+      parcaEtiketi !== undefined &&
+      (typeof parcaEtiketi !== "string" || !TAG.test(parcaEtiketi))
+    ) {
       hatalar.push(`${yer}: parcaEtiketi null ya da küçük harf/rakam/alt çizgi olmalı (örn. basinc_sensoru).`);
     }
     if (typeof risk !== "boolean") hatalar.push(`${yer}: risk true/false olmalı.`);
@@ -114,11 +136,14 @@ export function denetle(girdi: unknown): Denetim {
           `${yer} ("${String(baslik)}", sayfa ${String(sayfaBaslangic)}): risk içerikli sözcük var ama risk:false. risk:true yap ya da insan gözden geçirdiyse riskGozdenGecirildi:true ekle.`,
         );
       }
-      if (BELIRSIZ.test(metin)) uyarilar.push(`${yer}: metinde "EKSİK/ÜRETİCİYE SOR" işareti var; üreticiyle netleştirin.`);
+      if (BELIRSIZ.test(metin))
+        uyarilar.push(`${yer}: metinde "EKSİK/ÜRETİCİYE SOR" işareti var; üreticiyle netleştirin.`);
     }
     if (risk === true) riskliBolumler.add(bolumAdi(baslik));
     else if (risk === false && riskGozdenGecirildi !== true && riskliBolumler.has(bolumAdi(baslik))) {
-      hatalar.push(`${yer} ("${String(baslik)}"): aynı bölümün önceki parçası riskli ama bu devam parçası risk:false. risk:true yap ya da riskGozdenGecirildi:true ekle.`);
+      hatalar.push(
+        `${yer} ("${String(baslik)}"): aynı bölümün önceki parçası riskli ama bu devam parçası risk:false. risk:true yap ya da riskGozdenGecirildi:true ekle.`,
+      );
     }
     const anahtar = `${String(baslik)}|${String(sayfaBaslangic)}`;
     if (gorulen.has(anahtar)) uyarilar.push(`${yer}: aynı başlık+sayfa tekrar ediyor.`);
@@ -135,7 +160,8 @@ export function denetle(girdi: unknown): Denetim {
     if (kodlar.has(raw.kod)) hatalar.push(`${yer}: "${raw.kod}" kodu tekrar ediyor.`);
     kodlar.add(raw.kod);
     const hepsi = (girdi.parcalar as { metin?: unknown }[]).map((p) => String(p.metin ?? "")).join("\n");
-    if (!hepsi.includes(raw.kod)) uyarilar.push(`${yer}: "${raw.kod}" kodu hiçbir parça metninde geçmiyor (arama bulamaz).`);
+    if (!hepsi.includes(raw.kod))
+      uyarilar.push(`${yer}: "${raw.kod}" kodu hiçbir parça metninde geçmiyor (arama bulamaz).`);
   });
 
   if (hatalar.length > 0) return fail();
@@ -149,7 +175,8 @@ const lit = (s: string): string => {
   if (s.includes("\0")) throw new Error("NUL karakteri SQL'e yazılamaz.");
   return `'${s.replace(/'/g, "''")}'`;
 };
-const litOrNull = (s: string | null | undefined): string => (s === null || s === undefined || s === "" ? "null" : lit(s));
+const litOrNull = (s: string | null | undefined): string =>
+  s === null || s === undefined || s === "" ? "null" : lit(s);
 
 const manualBul = (p: Paket) =>
   `(select m.id from manuals m join products p on p.id = m.product_id
@@ -164,7 +191,9 @@ export function aktarimSql(p: Paket): string {
     )
     .join(",\n  ");
   const kodlar = p.hataKodlari
-    .map((h) => `(${lit(h.kod)}, ${lit(h.anlam)}, ${litOrNull(h.olasiNeden)}, ${litOrNull(h.cozumAdimlari)}, ${h.sayfa})`)
+    .map(
+      (h) => `(${lit(h.kod)}, ${lit(h.anlam)}, ${litOrNull(h.olasiNeden)}, ${litOrNull(h.cozumAdimlari)}, ${h.sayfa})`,
+    )
     .join(",\n  ");
 
   return `-- Kılavuz paketi aktarımı (TASLAK): ${yorum(p.urun.slug)} / ${yorum(p.kilavuz.dil)} / ${yorum(p.kilavuz.revizyon)}

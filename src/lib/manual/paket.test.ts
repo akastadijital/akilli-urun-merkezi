@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { aktarimSql, denetle, yayinSql } from "./paket";
+import { aktarimSql, denetle, yayinSql, type Paket } from "./paket";
 
 const ornek = () =>
   JSON.parse(readFileSync(join(process.cwd(), "musteriler/ornek-makine/pk-200/islenmis/paket.tr.json"), "utf8"));
@@ -78,7 +78,12 @@ describe("paket güvenlik sertleştirmesi (denetim bulguları)", () => {
     const d = denetle(p);
     expect(d.paket).toBeNull();
     expect(d.hatalar.join(" ")).toMatch(/revizyon/);
-    const sql = yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: `1${String.fromCharCode(10)}drop table x;`, onaylayan: "A" });
+    const sql = yayinSql({
+      urunSlug: "pk-200",
+      dil: "tr",
+      revizyon: `1${String.fromCharCode(10)}drop table x;`,
+      onaylayan: "A",
+    });
     // enjekte metin yorum satırının İÇİNDE kalır (yeni satır başlatamaz); değer yalnızca tırnaklı literal olarak ayrıca geçer
     expect(sql.split(String.fromCharCode(10))[0]).toContain("drop table x;");
   });
@@ -101,5 +106,15 @@ describe("paket güvenlik sertleştirmesi (denetim bulguları)", () => {
     expect(denetle(p).hatalar.join(" ")).toMatch(/devam parçası/);
     p.parcalar[2].riskGozdenGecirildi = true;
     expect(denetle(p).hatalar.join(" ")).not.toMatch(/devam parçası/);
+  });
+});
+
+describe("denetle: takvim tarihi", () => {
+  it("var olmayan gün reddedilir", () => {
+    const p = JSON.parse(JSON.stringify(ornek())) as Paket;
+    p.kilavuz.yayinTarihi = "2026-02-31";
+    expect(denetle(p).hatalar.join(" ")).toMatch(/geçerli bir YYYY-AA-GG/);
+    p.kilavuz.yayinTarihi = "2024-02-29";
+    expect(denetle(p).hatalar).toEqual([]);
   });
 });

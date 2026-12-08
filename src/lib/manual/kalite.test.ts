@@ -82,7 +82,10 @@ describe("kılavuz paketleri", () => {
           if (s.beklenenSayfa === null) {
             expect(a!.sources, "uydurma kaynak").toEqual([]);
           } else {
-            expect(a!.sources.map((x) => x.pageStart), "kaynak sayfa").toContain(s.beklenenSayfa);
+            expect(
+              a!.sources.map((x) => x.pageStart),
+              "kaynak sayfa",
+            ).toContain(s.beklenenSayfa);
           }
         });
       }

@@ -15,7 +15,10 @@ export async function pdfSayfalari(bayt: Uint8Array): Promise<PdfOkuma> {
   try {
     pdf = await getDocumentProxy(new Uint8Array(bayt));
     if (pdf.numPages > PDF_SAYFA_SINIRI) {
-      return { tamam: false, neden: `PDF ${pdf.numPages} sayfa; bu yol en çok ${PDF_SAYFA_SINIRI} sayfayı işler. /kilavuz-isle kullanın.` };
+      return {
+        tamam: false,
+        neden: `PDF ${pdf.numPages} sayfa; bu yol en çok ${PDF_SAYFA_SINIRI} sayfayı işler. /kilavuz-isle kullanın.`,
+      };
     }
     const okuma = extractText(pdf);
     let zamanlayici: ReturnType<typeof setTimeout> | undefined;
@@ -30,7 +33,12 @@ export async function pdfSayfalari(bayt: Uint8Array): Promise<PdfOkuma> {
     }
   } catch (e) {
     const sifreli = e instanceof Error && /password/i.test(`${e.name} ${e.message}`);
-    return { tamam: false, neden: sifreli ? "PDF parolalı; parolasız bir kopya yükleyin." : "PDF okunamadı (bozuk ya da desteklenmeyen dosya)." };
+    return {
+      tamam: false,
+      neden: sifreli
+        ? "PDF parolalı; parolasız bir kopya yükleyin."
+        : "PDF okunamadı (bozuk ya da desteklenmeyen dosya).",
+    };
   } finally {
     await pdf?.loadingTask.destroy().catch(() => undefined);
   }

@@ -65,7 +65,8 @@ function ortakSatirlar(sayfalar: string[]): Set<string> {
     for (const t of gor) sayac.set(t, (sayac.get(t) ?? 0) + 1);
   }
   const alt = Math.max(3, Math.ceil(sayfalar.length * ORTAK_ESIK));
-  return new Set([...sayac].filter(([, n]) => n >= alt).map(([t]) => t));
+  // Risk içeren ya da hata kodu başlatan satır hiçbir koşulda üst/alt bilgi sayılmaz (tekrar etse bile içeriktir).
+  return new Set([...sayac].filter(([t, n]) => n >= alt && !detectRisk(t) && !KOD_BASI.test(t)).map(([t]) => t));
 }
 
 const NOKTALI = /\.{4,}\s*\d{1,4}\s*$/;
@@ -146,6 +147,8 @@ function numaraKarsilastir(a: number[], b: number[]): number {
  */
 function sirayaUyanlar(adaylar: number[][], agirlik: number[]): Set<number> {
   const n = adaylar.length;
+  // O(n²) zincir araması çok büyük belgede (binlerce numaralı satır) işlemciyi tüketir: üst sınırda hepsi kabul edilir.
+  if (n > 4000) return new Set(adaylar.map((_, i) => i));
   const uzun = agirlik.slice();
   const onceki = new Array<number>(n).fill(-1);
   let en = 0;
@@ -167,20 +170,35 @@ interface HamSatir extends Satir {
   baslik?: { metin: string; numara?: number[] };
 }
 
-function bolumle(sayfalar: string[], ortak: Set<string>): { bolumler: Bolum[]; metinsiz: number[] } {
+function bolumle(
+  sayfalar: string[],
+  ortak: Set<string>,
+): { bolumler: Bolum[]; metinsiz: number[]; icindekiler: number[] } {
   const metinsiz: number[] = [];
+  const icindekiler: number[] = [];
   const hamlar: HamSatir[] = [];
   const adaylar: { no: number[]; satir: HamSatir }[] = [];
 
   sayfalar.forEach((metin, i) => {
     const sayfa = i + 1;
-    const ham = metin.split("\n").map(bosluk);
+    // NUL ve eşleşmeyen vekil (surrogate) karakterler Postgres'e yazılamaz ya da metni bozar: temizle.
+    const temiz = metin
+      .replace(/\u0000/g, "")
+      .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+    const ham = temiz.split("\n").map(bosluk);
     const dolu = ham.filter(Boolean);
     if (dolu.join("").length < 20) {
       metinsiz.push(sayfa);
       return;
     }
-    if (icindekilerSayfasi(dolu)) return;
+    // İçindekiler sayfası atılır; ama içinde içindekiler biçiminde olmayan bir risk satırı varsa içerik sayılır ve korunur.
+    if (icindekilerSayfasi(dolu)) {
+      const icerikRisk = dolu.some((h) => !NOKTALI.test(h) && !ICINDEKI.test(h) && detectRisk(h));
+      if (!icerikRisk) {
+        icindekiler.push(sayfa);
+        return;
+      }
+    }
     // İlk/son dolu satırdaki yalın sayfa numarası ("10", "- 10 -", "Page 10") üst/alt bilgidir.
     const doluIdx = ham.flatMap((h, k) => (h ? [k] : []));
     const kenar = new Set([...doluIdx.slice(0, 2), ...doluIdx.slice(-2)]);
@@ -218,9 +236,8 @@ function bolumle(sayfalar: string[], ortak: Set<string>): { bolumler: Bolum[]; m
     } else simdiki.satirlar.push({ s: x.s, sayfa: x.sayfa });
   }
   bolumler.push(simdiki);
-  return { bolumler: bolumler.filter((b) => b.satirlar.some((x) => x.s !== "")), metinsiz };
+  return { bolumler: bolumler.filter((b) => b.satirlar.some((x) => x.s !== "")), metinsiz, icindekiler };
 }
-
 
 /** Çok uzun tek paragrafı cümle sınırından PARCA_UST altı parçalara böler. */
 function paragrafBol(p: Paragraf): Paragraf[] {
@@ -312,7 +329,8 @@ function parcalar(bolumler: Bolum[], dil: string): Parca[] {
 
 // Hata kodu kalıpları. Harf+rakam kodları (E-12, F034) yalnızca hata bağlamı olan metinde sayılır; sözcük önekli
 // kodlar (Error 12, Fehler 5) ve #12345 biçimi (Prusa) her yerde.
-const HATA_BAGLAMI = /\b(error|errors|fault|alarm|warning|err|hata|ar[ıi]za|uyar[ıi]|fehler|st[öo]rung|alarm|code|kod)\b/i;
+const HATA_BAGLAMI =
+  /\b(error|errors|fault|alarm|warning|err|hata|ar[ıi]za|uyar[ıi]|fehler|st[öo]rung|alarm|code|kod)\b/i;
 const SOZCUKLU =
   /\b(?:Error|ERROR|Err|ERR|Fault|FAULT|Alarm|ALARM|Hata|HATA|Fehler|FEHLER|Störung)[ -]?(?:No\.?\s*|Code\s*|Kodu\s*)?[A-Z]?-?\d{1,5}\b/g;
 const HARFLI = /\b[EFA]-?\d{2,4}\b/g;
@@ -346,7 +364,10 @@ function hataKodlari(p: Parca[]): PaketHataKodu[] {
         if (gorulen.has(kod)) continue;
         // Anlam: koddan sonraki söz, yoksa paragrafın kendisi (en çok 200 karakter).
         const i = satir.indexOf(kod);
-        const sonra = satir.slice(i + kod.length).replace(/^[\s:–\-—=.)]+/, "").trim();
+        const sonra = satir
+          .slice(i + kod.length)
+          .replace(/^[\s:–\-—=.)]+/, "")
+          .trim();
         const anlam = (sonra.length >= 4 ? sonra : satir).slice(0, 200);
         gorulen.set(kod, { kod, anlam, sayfa: par.bas });
       }
@@ -369,7 +390,7 @@ export function paketUret(g: IsleGirdisi): IsleSonucu {
   }
 
   const ortak = ortakSatirlar(g.sayfalar);
-  const { bolumler, metinsiz } = bolumle(g.sayfalar, ortak);
+  const { bolumler, metinsiz, icindekiler } = bolumle(g.sayfalar, ortak);
   ozet.metinsizSayfa = metinsiz.length;
   const dil = g.kilavuz.dil;
   const parcaListesi = parcalar(bolumler, dil);
@@ -401,7 +422,14 @@ export function paketUret(g: IsleGirdisi): IsleSonucu {
   ozet.parca = parcaDizisi.length;
   ozet.riskli = parcaDizisi.filter((c) => c.risk).length;
   ozet.hataKodu = kodlar.length;
-  if (!den.paket) return { paket: null, hata: "Otomatik paket denetimden geçmedi.", hatalar: den.hatalar, uyarilar: den.uyarilar, ozet };
+  if (!den.paket)
+    return {
+      paket: null,
+      hata: "Otomatik paket denetimden geçmedi.",
+      hatalar: den.hatalar,
+      uyarilar: den.uyarilar,
+      ozet,
+    };
 
   const uyarilar = [
     "Bu paket PDF'ten otomatik işlendi: bölümler başlık yapısından çıkarıldı; çeviri ve 3D parça etiketi yok. Bölüm sınırlarını ve risk işaretlerini kontrol edin.",
@@ -412,9 +440,16 @@ export function paketUret(g: IsleGirdisi): IsleSonucu {
       `${kodlar.length} hata kodu metinden otomatik çıkarıldı (anlam satırın kendisidir, neden/çözüm yok). Kodları ve anlamlarını üreticiyle doğrulayın.`,
     );
   }
+  if (icindekiler.length > 0) {
+    uyarilar.push(
+      `${icindekiler.length} sayfa içindekiler olarak atıldı (sayfa ${icindekiler.slice(0, 8).join(", ")}${icindekiler.length > 8 ? " …" : ""}). Yanlış sayfa atıldıysa PDF'i /kilavuz-isle ile işleyin.`,
+    );
+  }
   if (metinsiz.length > 0) {
     const liste = metinsiz.length > 8 ? `${metinsiz.slice(0, 8).join(", ")} …` : metinsiz.join(", ");
-    uyarilar.push(`${metinsiz.length} sayfada seçilebilir metin yok (görsel/şema/taranmış): sayfa ${liste}. Bu sayfaların içeriği asistana girmedi.`);
+    uyarilar.push(
+      `${metinsiz.length} sayfada seçilebilir metin yok (görsel/şema/taranmış): sayfa ${liste}. Bu sayfaların içeriği asistana girmedi.`,
+    );
   }
   return { paket: den.paket, hatalar: [], uyarilar, ozet };
 }
