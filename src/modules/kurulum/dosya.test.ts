@@ -159,7 +159,7 @@ describe("kaynakPdfOku", () => {
   });
   it("kova okuma hatasında anlaşılır neden verir; anahtar yoksa reddeder", async () => {
     servis.istemci = indirenIstemci(null);
-    expect(await kaynakPdfOku(TEMEL + YOL, "ornek", "ornek")).toEqual({ tamam: false, neden: "PDF kaynak kovasından okunamadı." });
+    expect(await kaynakPdfOku(TEMEL + YOL, "ornek")).toEqual({ tamam: false, neden: "PDF kaynak kovasından okunamadı." });
     servis.istemci = null;
     expect((await kaynakPdfOku(TEMEL + YOL, "ornek")).tamam).toBe(false);
   });
