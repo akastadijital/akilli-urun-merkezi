@@ -26,4 +26,6 @@ export interface Product {
   /** 3D model (GLB) adresi; yoksa 3D sekmesi gösterilmez */
   model3dUrl: string | null;
   manuals: ManualVersion[];
+  /** Yerini yenisine bırakmış (superseded) onaylı revizyonlar, yeniden eskiye; 2023/1230: eski revizyonlar erişilebilir kalır */
+  previousManuals?: ManualVersion[];
 }

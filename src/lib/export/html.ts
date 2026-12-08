@@ -19,15 +19,18 @@ export interface ExportManual {
   pdfUrl: string | null;
   approvedBy: string;
   approvedAt: string | null;
+  /** true: bu revizyon yerini yenisine bırakmış; dosyada açıkça yazar */
+  superseded?: boolean;
   chunks: ExportChunk[];
   errorCodes: { code: string; meaning: string | null; page: number | null }[];
 }
 
 const L: Record<
   Locale,
-  { manual: string; revision: string; published: string; approved: string; page: string; risk: string; codes: string; code: string; meaning: string; empty: string }
+  { superseded: string; manual: string; revision: string; published: string; approved: string; page: string; risk: string; codes: string; code: string; meaning: string; empty: string }
 > = {
   tr: {
+    superseded: "Bu revizyon geçersizdir; güncel kılavuz için ürün sayfasındaki en son revizyonu kullanın.",
     manual: "Kullanım kılavuzu",
     revision: "Revizyon",
     published: "Yayın tarihi",
@@ -40,6 +43,7 @@ const L: Record<
     empty: "Bu kılavuzda parça yok.",
   },
   en: {
+    superseded: "This revision has been superseded; use the latest revision on the product page.",
     manual: "Instruction manual",
     revision: "Revision",
     published: "Published",
@@ -52,6 +56,7 @@ const L: Record<
     empty: "This manual has no sections.",
   },
   de: {
+    superseded: "Diese Revision ist ersetzt worden; verwenden Sie die aktuelle Revision auf der Produktseite.",
     manual: "Betriebsanleitung",
     revision: "Revision",
     published: "Veröffentlicht",
@@ -131,7 +136,8 @@ table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.3
 <p>${esc(m.companyName)}</p>
 <h1>${esc(m.productName)} ${esc(m.model)}</h1>
 <p class="meta">${meta}</p>
-</header>
+${m.superseded ? `<p class="uyari" role="alert">${esc(t.superseded)}</p>
+` : ""}</header>
 <main>
 ${sections || `<p>${esc(t.empty)}</p>`}
 ${codes}
