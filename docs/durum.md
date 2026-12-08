@@ -78,6 +78,7 @@ B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
 - Ölçüm olaylarının hepsi bağlandı: `chat_question`/`chat_escalation` (A, #13), `view_3d`/`view_ar`/`quote_click` (B)
 
 ## Bitti
+- 2026-12-08 Revizyon farkı: `npm run kilavuz -- fark <eski> <yeni>`; risk işareti kaldırılırsa/riskli bölüm silinirse kritik uyarı (çıkış kodu 3); üretici onayı öncesi özet. 6 test
 - 2026-12-08 Eski revizyonlar erişilebilir (2023/1230): ürün sayfasında "Önceki revizyonlar" (yerini yenisine bırakmış onaylı sürümler), `/api/export?...&revision=<rev>`; eski revizyon dosyası "bu revizyon geçersizdir" uyarısı taşır; taslak asla. 375px e2e
 - 2026-12-07 B: PR #28–#31 birleşti (hız sınırı, aylık/pilot rapor, demo kuyruğu); ext migration'ları geliştirme DB'sinde. A'nın `20261207140000_core_onay_kilidi` migration'ı hâlâ uygulanmadı
 - 2026-12-07 Onay kilidi (DB tetikleyicisi + seed onayı + 5 test) ve `/api/export` (HTML + PDF yönlendirme; yalnızca yayınlı+onaylı kılavuz); ürün sayfasında HTML indirme; 375px e2e
