@@ -33,6 +33,11 @@ export interface Viewer3DProps {
   locale: Locale;
   /** Kullanıcı 3D'de bir parçaya dokununca; değer parts.tag. İstemci bileşeni içinden verilir. */
   onPartSelect?: (tag: PartTag) => void;
+  /**
+   * İsteğe bağlı, denetimli seçim: verilirse 3D'deki seçili parça buna uyar (null = seçim yok).
+   * Sohbetteki "parça seçimini kaldır" 3D vurgusunu ve teklif düğmesini de kaldırsın diye.
+   */
+  selectedPart?: PartTag | null;
 }
 
 export interface ChatSource {

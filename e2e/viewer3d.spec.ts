@@ -65,6 +65,10 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
 
     await page.getByRole("button", { name: "Parça seçimini kaldır" }).click();
     await expect(page.getByTestId("sohbet-parca")).toHaveCount(0);
+    // 3D tarafı da seçimi bırakır: vurgu, "seçili parça" ve teklif düğmesi kalkar.
+    await expect(page.getByTestId("secili-parca")).toHaveText("");
+    await expect(page.getByRole("button", { name: "Basınç sensörü" })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("Bu parça için teklif iste")).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await ctx.close();

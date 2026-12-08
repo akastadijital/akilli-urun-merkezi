@@ -71,16 +71,21 @@ export function ModelViewer3D({
   productSlug,
   locale,
   onPartSelect,
+  selectedPart,
 }: {
   model: Model3D;
   productSlug: ProductSlug;
   locale: Locale;
   onPartSelect?: (tag: PartTag) => void;
+  /** Verilirse seçim dışarıdan denetlenir (null = seçim yok); sohbetteki "kaldır" 3D'yi de temizler. */
+  selectedPart?: PartTag | null;
 }) {
   const t = METIN[locale];
   const ref = useRef<MvElement | null>(null);
   const [hazir, setHazir] = useState(false);
-  const [secili, setSecili] = useState<PartTag | null>(null);
+  const [iceSecili, setSecili] = useState<PartTag | null>(null);
+  // Denetimli kullanım: selectedPart verilirse seçim odur (ör. sohbette "kaldır" -> null, vurgu ve teklif kalkar).
+  const secili = selectedPart !== undefined ? selectedPart : iceSecili;
   const etiketler = new Map(model.parts.map((p) => [p.tag, p.label]));
 
   // Web bileşeni yalnızca tarayıcıda yüklenir (sunucuda window yok).

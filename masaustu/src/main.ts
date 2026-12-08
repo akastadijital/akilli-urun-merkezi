@@ -17,6 +17,7 @@ import {
 import type { AppUpdater } from "electron-updater";
 import { ANAHTAR_DOSYASI, anahtarKasasi, type Anahtarlar, type Sifreleyici } from "./anahtarlar";
 import { acilisKarari, anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
+import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa } from "./gezinme";
 import { guncellemeKarari, guncelleyiciKur } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
 import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
@@ -227,6 +228,15 @@ function anaPencereyiAc(adres: string): void {
     if (komut === "browser-backward") gezin("geri");
     else if (komut === "browser-forward") gezin("ileri");
   });
+  // Ürün/firma/demo sayfasında (panel menüsü yok) sol üste "Panele dön" düğmesi.
+  const panelDugmesi = () => {
+    const js = panelDisiSayfa(w.webContents.getURL(), adres) ? PANELE_DON_EKLE : PANELE_DON_KALDIR;
+    w.webContents.executeJavaScript(js).catch(() => {});
+  };
+  w.webContents.removeAllListeners("did-finish-load");
+  w.webContents.removeAllListeners("did-navigate-in-page");
+  w.webContents.on("did-finish-load", panelDugmesi);
+  w.webContents.on("did-navigate-in-page", panelDugmesi);
   w.webContents.removeAllListeners("will-navigate");
   w.webContents.on("will-navigate", (e, url) => {
     if (icerde(url)) return;

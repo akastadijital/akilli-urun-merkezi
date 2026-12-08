@@ -37,7 +37,7 @@ export function ProductAssistant({
   return (
     <>
       {/* 3D yuvası (sahip: B). 3D modeli olmayan üründe hiçbir şey çizilmez. */}
-      {show3d && <Viewer3D productSlug={productSlug} locale={locale} onPartSelect={setPart} />}
+      {show3d && <Viewer3D productSlug={productSlug} locale={locale} onPartSelect={setPart} selectedPart={part} />}
       <section aria-labelledby="assistant" className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 id="assistant" className="mb-3 text-lg font-semibold">
           {title}

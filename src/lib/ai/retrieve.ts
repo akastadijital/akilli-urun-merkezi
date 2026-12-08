@@ -1,6 +1,6 @@
 // Sahip: A. Kılavuz parçası arama: sözcük örtüşmesi + hata kodu tam eşleşmesi + parça bağlamı.
 // Embedding yok (model kararı docs/kararlar.md'de açık); aynı arayüzle sonra eklenir.
-import { stem, tokenize } from "./text";
+import { normalize, stem, tokenize } from "./text";
 import type { ChunkRecord } from "./store";
 
 export interface Scored {
@@ -14,6 +14,33 @@ export interface RetrieveOptions {
   limit?: number;
 }
 
+/** Kılavuzdaki hata kodu biçimi: 1-3 harf + isteğe bağlı tire + rakam ("E-12", "E12", "F03"). Anahtar: "e12". */
+const KILAVUZ_KODU = /\b([a-z]{1,3})-?(\d{1,4})\b/g;
+/** Sorudaki kod: ayrıca boşluklu yazım ("e 12"). */
+const SORU_KODU = /\b([a-z]{1,3})[\s-]?(\d{1,4})\b/g;
+/** Bu sözcüklerden biri varsa sorudaki tek başına sayı hata kodu numarası sayılır ("error 12" ~ "E-12"). */
+const KOD_SOZCUGU = /\b(error|err|code|fault|alarm|hata|hatasi|kod|kodu|ariza|fehler|fehlercode|stoerung|storung)\b/;
+
+function kilavuzKodlari(metin: string): { tam: Set<string>; sayi: Set<string> } {
+  const tam = new Set<string>();
+  const sayi = new Set<string>();
+  for (const m of normalize(metin).matchAll(KILAVUZ_KODU)) {
+    tam.add(m[1] + Number(m[2]));
+    sayi.add(String(Number(m[2])));
+  }
+  return { tam, sayi };
+}
+
+/** Sorudaki kod anahtarları ("e12") ve kod sözcüğüyle birlikte geçen tek başına numaralar ("12"). */
+export function soruKodlari(soru: string): { tam: Set<string>; sayi: Set<string> } {
+  const n = normalize(soru);
+  const tam = new Set<string>();
+  for (const m of n.matchAll(SORU_KODU)) tam.add(m[1] + Number(m[2]));
+  const sayi = new Set<string>();
+  if (KOD_SOZCUGU.test(n)) for (const m of n.matchAll(/(?<![a-z0-9-])(\d{1,4})\b/g)) sayi.add(String(Number(m[1])));
+  return { tam, sayi };
+}
+
 /**
  * Soruyla ilgili parçalar, en ilgili önce. İlgisiz soruda BOŞ döner (uydurmanın ilk bariyeri):
  * bir parça ancak ≥2 sözcük, bir hata kodu, tek sözcüklü soruda o sözcük, başlıkta geçen nadir tek sözcük ya da
@@ -22,12 +49,14 @@ export interface RetrieveOptions {
 export function retrieve(question: string, chunks: ChunkRecord[], opts: RetrieveOptions = {}): Scored[] {
   const qTokens = tokenize(question);
   if (qTokens.length === 0 || chunks.length === 0) return [];
+  const qKod = soruKodlari(question);
 
   const indexed = chunks.map((chunk) => ({
     chunk,
     title: new Set(tokenize(chunk.sectionTitle).map(stem)),
     body: new Set(tokenize(chunk.content).map(stem)),
     exact: new Set(tokenize(`${chunk.sectionTitle} ${chunk.content}`)),
+    kod: kilavuzKodlari(`${chunk.sectionTitle} ${chunk.content}`),
   }));
 
   const df = new Map<string, number>();
@@ -57,7 +86,12 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
         score += 3;
       }
     }
-    if (matched === 0) continue;
+    // Gevşek kod yazımı: "e 12" / "E12" ~ "E-12"; "error 12" / "hata 12" ~ kılavuzdaki 12 numaralı kod.
+    if (!codeHit && ([...qKod.tam].some((k) => c.kod.tam.has(k)) || [...qKod.sayi].some((k) => c.kod.sayi.has(k)))) {
+      codeHit = true;
+      score += 3;
+    }
+    if (matched === 0 && !codeHit) continue;
 
     const partHit = opts.partContext !== undefined && c.chunk.partTag === opts.partContext;
     if (partHit) score += 1.5;
