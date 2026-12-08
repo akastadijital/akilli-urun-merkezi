@@ -1,0 +1,264 @@
+// Tek tıkla yedek: veritabanı + Storage'ı okuyup zip'e koyar (yalnızca sunucu, servis rolü).
+import { zipSync } from "fflate";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Paket } from "@/lib/manual/paket";
+import { tumunuOku } from "@/modules/kurulum/oku";
+import {
+  KOVALAR,
+  DOSYA_YOLU,
+  IZINLI_TIPLER,
+  YEDEK_BICIMI,
+  YEDEK_SURUMU,
+  type Kova,
+  type Yedek,
+  type YedekDosya,
+  type YedekFirma,
+  type YedekKilavuz,
+  type YedekUrun,
+} from "./bicim";
+
+type Satir = Record<string, unknown>;
+const s = (v: unknown): string => (typeof v === "string" ? v : "");
+const sn = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+
+/** Tablonun tamamını (sayfa sayfa, kararlı sıra) okur. */
+function oku(sb: SupabaseClient, tablo: string, sutunlar: string, sira: string[]): Promise<Satir[]> {
+  return tumunuOku<Satir>((bas, son) => {
+    let q = sb.from(tablo).select(sutunlar);
+    for (const k of sira) q = q.order(k);
+    return q.range(bas, son) as unknown as PromiseLike<{ data: Satir[] | null; error: unknown }>;
+  });
+}
+
+const grupla = <T extends Satir>(satirlar: T[], anahtar: string): Map<string, T[]> => {
+  const m = new Map<string, T[]>();
+  for (const r of satirlar) {
+    const k = s(r[anahtar]);
+    const l = m.get(k);
+    if (l) l.push(r);
+    else m.set(k, [r]);
+  }
+  return m;
+};
+
+/** Açık `yayin` kovasının adres öneki (sonu `/`). */
+export function yayinOnegi(sb: SupabaseClient): string {
+  const adres = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl;
+  return adres.slice(0, adres.length - 1);
+}
+
+/** Veritabanı kısmı: firmalar → ürünler → kılavuzlar (+ onaylar), taslaklar. Dosya listesi ayrı. */
+export async function veritabaniYedegi(
+  sb: SupabaseClient,
+): Promise<Omit<Yedek, "dosyalar" | "olusturma" | "yayinOnek" | "bicim" | "surum">> {
+  const [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar] = await Promise.all([
+    oku(sb, "companies", "id, slug, name, logo_url, service_whatsapp, service_email, custom_domain", ["slug"]),
+    oku(
+      sb,
+      "products",
+      "id, company_id, slug, name, model, serial_range, image_url, model_3d_url, status, demo_until",
+      ["slug"],
+    ),
+    oku(sb, "parts", "product_id, tag, label, sku", ["product_id", "tag"]),
+    oku(sb, "assets_3d", "product_id, glb_url, usdz_url, size_bytes", ["product_id", "created_at", "id"]),
+    oku(sb, "manuals", "id, product_id, locale, revision, published_at, pdf_url, status, created_at", [
+      "product_id",
+      "locale",
+      "revision",
+    ]),
+    oku(sb, "manual_chunks", "id, manual_id, section_title, page_start, page_end, part_tag, is_risk, content", [
+      "manual_id",
+      "page_start",
+      "page_end",
+      "section_title",
+      "id",
+    ]),
+    oku(sb, "error_codes", "manual_id, code, meaning, cause, solution_steps, page", ["manual_id", "code"]),
+    oku(sb, "approvals", "manual_id, approved_by, approved_at, note", ["manual_id", "approved_at"]),
+    oku(sb, "kurulum_taslagi", "firma_slug, adim, veri", ["firma_slug"]),
+  ]);
+
+  const urunFirma = grupla(urunler, "company_id");
+  const urunParca = grupla(parcalar, "product_id");
+  const urunVarlik = grupla(varliklar, "product_id");
+  const urunKilavuz = grupla(kilavuzlar, "product_id");
+  const kilavuzBolum = grupla(bolumler, "manual_id");
+  const kilavuzKod = grupla(kodlar, "manual_id");
+  const kilavuzOnay = grupla(onaylar, "manual_id");
+
+  const cikti: YedekFirma[] = firmalar.map((f) => {
+    const firmaSlug = s(f.slug);
+    const firmaAd = s(f.name);
+    const urunListesi: YedekUrun[] = (urunFirma.get(s(f.id)) ?? [])
+      // Süreli satış demosu yedeğe girmez.
+      .filter((u) => u.demo_until == null)
+      .map((u) => {
+        const kil: YedekKilavuz[] = (urunKilavuz.get(s(u.id)) ?? []).map((k) => {
+          const durum = s(k.status) as YedekKilavuz["durum"];
+          const ilkOnay = (kilavuzOnay.get(s(k.id)) ?? [])[0];
+          const paket: Paket = {
+            surum: 1,
+            firma: { slug: firmaSlug, ad: firmaAd },
+            urun: {
+              slug: s(u.slug),
+              ad: s(u.name),
+              model: s(u.model),
+              ...(sn(u.serial_range) ? { seriAraligi: s(u.serial_range) } : {}),
+            },
+            kilavuz: {
+              dil: s(k.locale) as Paket["kilavuz"]["dil"],
+              revizyon: s(k.revision),
+              yayinTarihi: sn(k.published_at) ?? s(k.created_at).slice(0, 10),
+              pdfUrl: s(k.pdf_url),
+            },
+            parcalar: (kilavuzBolum.get(s(k.id)) ?? []).map((b) => ({
+              baslik: s(b.section_title),
+              sayfaBaslangic: Number(b.page_start),
+              sayfaBitis: Number(b.page_end),
+              metin: s(b.content),
+              parcaEtiketi: sn(b.part_tag),
+              risk: b.is_risk === true,
+            })),
+            hataKodlari: (kilavuzKod.get(s(k.id)) ?? []).map((h) => ({
+              kod: s(h.code),
+              anlam: s(h.meaning),
+              ...(sn(h.cause) ? { olasiNeden: s(h.cause) } : {}),
+              ...(sn(h.solution_steps) ? { cozumAdimlari: s(h.solution_steps) } : {}),
+              sayfa: Number(h.page),
+            })),
+          };
+          return {
+            durum,
+            onay: ilkOnay
+              ? { onaylayan: s(ilkOnay.approved_by), not: sn(ilkOnay.note), tarih: s(ilkOnay.approved_at) }
+              : null,
+            paket,
+          };
+        });
+        return {
+          slug: s(u.slug),
+          ad: s(u.name),
+          model: s(u.model),
+          seriAraligi: sn(u.serial_range),
+          gorsel: sn(u.image_url),
+          model3d: sn(u.model_3d_url),
+          durum: s(u.status) as YedekUrun["durum"],
+          parcalar: (urunParca.get(s(u.id)) ?? []).map((p) => ({ tag: s(p.tag), label: s(p.label), sku: sn(p.sku) })),
+          varliklar3d: (urunVarlik.get(s(u.id)) ?? []).map((v) => ({
+            glb_url: s(v.glb_url),
+            usdz_url: sn(v.usdz_url),
+            size_bytes: typeof v.size_bytes === "number" ? v.size_bytes : null,
+          })),
+          kilavuzlar: kil,
+        };
+      });
+    return {
+      slug: firmaSlug,
+      ad: firmaAd,
+      logo: sn(f.logo_url),
+      whatsapp: sn(f.service_whatsapp),
+      eposta: sn(f.service_email),
+      alanAdi: sn(f.custom_domain),
+      urunler: urunListesi,
+    };
+  });
+
+  return {
+    firmalar: cikti,
+    taslaklar: taslaklar.map((t) => ({ firma_slug: s(t.firma_slug), adim: Number(t.adim), veri: t.veri })),
+  };
+}
+
+const UZANTI_TIPI: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+};
+
+/** Bir kovadaki bütün dosyaların yolu (alt klasörler dahil). */
+async function kovaYollari(sb: SupabaseClient, kova: Kova): Promise<{ yol: string; tip: string }[]> {
+  const sonuc: { yol: string; tip: string }[] = [];
+  const kuyruk: string[] = [""];
+  while (kuyruk.length) {
+    const onek = kuyruk.pop() as string;
+    for (let bas = 0; ; bas += 100) {
+      const r = await sb.storage
+        .from(kova)
+        .list(onek, { limit: 100, offset: bas, sortBy: { column: "name", order: "asc" } });
+      if (r.error) throw r.error;
+      const liste = r.data ?? [];
+      for (const o of liste) {
+        const yol = onek ? `${onek}/${o.name}` : o.name;
+        if (o.id === null)
+          kuyruk.push(yol); // klasör
+        else {
+          const uzanti = o.name.split(".").pop()?.toLowerCase() ?? "";
+          const tip = (o.metadata as { mimetype?: string } | null)?.mimetype ?? UZANTI_TIPI[uzanti] ?? "";
+          sonuc.push({ yol, tip });
+        }
+      }
+      if (liste.length < 100) break;
+    }
+  }
+  return sonuc;
+}
+
+export interface YedekCikti {
+  zip: Uint8Array;
+  yedek: Yedek;
+  atlananDosya: string[];
+}
+
+/** Bütün veriyi zip'e koyar. `dosyalarla=false` ise yalnızca veritabanı (küçük dosya). */
+export async function yedekOlustur(sb: SupabaseClient, dosyalarla: boolean, an = new Date()): Promise<YedekCikti> {
+  const veri = await veritabaniYedegi(sb);
+  const dosyaBaytlari: Record<string, Uint8Array> = {};
+  const dosyalar: YedekDosya[] = [];
+  const atlanan: string[] = [];
+
+  if (dosyalarla) {
+    const harita = new Map<string, YedekDosya>();
+    for (const kova of KOVALAR) {
+      for (const { yol, tip } of await kovaYollari(sb, kova)) {
+        // İçeri alırken de geçerli sayılacak dosyalar: yükleme yolu biçimi ve izinli tür.
+        if (!DOSYA_YOLU.test(yol) || !(IZINLI_TIPLER as readonly string[]).includes(tip)) {
+          atlanan.push(`${kova}/${yol}`);
+          continue;
+        }
+        const var_ = harita.get(yol);
+        if (var_) var_.kovalar.push(kova);
+        else harita.set(yol, { yol, kovalar: [kova], tip, boyut: 0 });
+      }
+    }
+    for (const d of harita.values()) {
+      // Özel asıl (kaynak) önce; yoksa açık kopya.
+      const indir = await sb.storage.from(d.kovalar.includes("kaynak") ? "kaynak" : "yayin").download(d.yol);
+      if (indir.error || !indir.data) {
+        atlanan.push(d.yol);
+        continue;
+      }
+      const baytlar = new Uint8Array(await indir.data.arrayBuffer());
+      d.boyut = baytlar.byteLength;
+      dosyaBaytlari[`dosyalar/${d.yol}`] = baytlar;
+      dosyalar.push(d);
+    }
+  }
+
+  const yedek: Yedek = {
+    bicim: YEDEK_BICIMI,
+    surum: YEDEK_SURUMU,
+    olusturma: an.toISOString(),
+    yayinOnek: yayinOnegi(sb),
+    ...veri,
+    dosyalar,
+  };
+  const zip = zipSync(
+    { "yedek.json": new TextEncoder().encode(JSON.stringify(yedek)), ...dosyaBaytlari },
+    // PDF/PNG zaten sıkıştırılmış; yalnızca JSON için sıkıştırma anlamlı, ama tek düzey yeter.
+    { level: 6 },
+  );
+  return { zip, yedek, atlananDosya: atlanan };
+}
