@@ -43,3 +43,23 @@ describe("parseChatRequest", () => {
     expect(parseChatRequest(input)).toBeNull();
   });
 });
+
+describe("parseChatRequest: geçmiş", () => {
+  const h = [
+    { role: "user", text: "bant" },
+    { role: "assistant", text: "Hangisi?" },
+  ];
+  it("geçerli geçmişi taşır, boşsa alanı atar", () => {
+    expect(parseChatRequest({ ...chat, history: h })?.history).toEqual(h);
+    expect(parseChatRequest({ ...chat, history: [] })?.history).toBeUndefined();
+  });
+  it.each([
+    ["dizi değil", { ...chat, history: "x" }],
+    ["çok uzun", { ...chat, history: Array.from({ length: 11 }, () => h[0]) }],
+    ["geçersiz rol", { ...chat, history: [{ role: "system", text: "x" }] }],
+    ["metin sayı", { ...chat, history: [{ role: "user", text: 5 }] }],
+    ["metin çok uzun", { ...chat, history: [{ role: "user", text: "a".repeat(501) }] }],
+  ])("reddeder: %s", (_n, input) => {
+    expect(parseChatRequest(input)).toBeNull();
+  });
+});

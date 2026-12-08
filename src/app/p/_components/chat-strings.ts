@@ -15,6 +15,7 @@ export interface ChatStrings {
   contactService: string;
   you: string;
   assistant: string;
+  summary: string;
 }
 
 export const chatStrings: Record<Locale, ChatStrings> = {
@@ -32,6 +33,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     contactService: "Servise ulaşın",
     you: "Siz",
     assistant: "Asistan",
+    summary: "Servise iletilecek özet",
   },
   en: {
     label: "Your question",
@@ -47,6 +49,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     contactService: "Contact service",
     you: "You",
     assistant: "Assistant",
+    summary: "Summary for the service",
   },
   de: {
     label: "Ihre Frage",
@@ -62,5 +65,6 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     contactService: "Service kontaktieren",
     you: "Sie",
     assistant: "Assistent",
+    summary: "Zusammenfassung für den Service",
   },
 };

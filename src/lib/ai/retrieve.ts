@@ -1,5 +1,6 @@
 // Sahip: A. Kılavuz parçası arama: sözcük örtüşmesi + hata kodu tam eşleşmesi + parça bağlamı.
 // Embedding yok (model kararı docs/kararlar.md'de açık); aynı arayüzle sonra eklenir.
+import { tetiklenenKavramlar } from "./esanlam";
 import { normalize, stem, tokenize } from "./text";
 import type { ChunkRecord } from "./store";
 
@@ -50,6 +51,7 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
   const qTokens = tokenize(question);
   if (qTokens.length === 0 || chunks.length === 0) return [];
   const qKod = soruKodlari(question);
+  const kavramlar = tetiklenenKavramlar(qTokens);
 
   const indexed = chunks.map((chunk) => ({
     chunk,
@@ -71,6 +73,7 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
     let matched = 0;
     let codeHit = false;
     let rareTitleHit = false;
+    let kavramBaslikta = false;
     for (const q of qTokens) {
       const s = stem(q);
       const inTitle = c.title.has(s);
@@ -86,6 +89,16 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
         score += 3;
       }
     }
+    // Günlük dil: sorudaki "takıldı", "öttü" gibi sözcük, kılavuzun "sıkışma", "alarm" terimine eşlenir. Kavram parçaya tek eşleşme sayılır;
+    // sorunun kendi sözcüğü zaten eşleştiyse ikinci kez sayılmaz.
+    for (const k of kavramlar) {
+      const kendisi = [...k.tetikleyen].some((t) => c.title.has(t) || c.body.has(t));
+      if (!kendisi && [...k.kokler].some((t) => c.title.has(t) || c.body.has(t))) {
+        matched++;
+        score += 1.5;
+        if ([...k.kokler].some((t) => c.title.has(t))) kavramBaslikta = true;
+      }
+    }
     // Gevşek kod yazımı: "e 12" / "E12" ~ "E-12"; "error 12" / "hata 12" ~ kılavuzdaki 12 numaralı kod.
     if (!codeHit && ([...qKod.tam].some((k) => c.kod.tam.has(k)) || [...qKod.sayi].some((k) => c.kod.sayi.has(k)))) {
       codeHit = true;
@@ -93,10 +106,12 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
     }
     if (matched === 0 && !codeHit) continue;
 
+    // Soruda kod/numara var ama kılavuzda yok ("error 13"): genel kavram eşleşmesi onu "Hata kodları" başlığına bağlamasın.
+    const kodVarEslesmedi = !codeHit && (qKod.tam.size > 0 || qKod.sayi.size > 0);
     const partHit = opts.partContext !== undefined && c.chunk.partTag === opts.partContext;
     if (partHit) score += 1.5;
 
-    const relevant = matched >= 2 || codeHit || (qTokens.length === 1 && matched === 1) || (matched === 1 && rareTitleHit) || (partHit && matched >= 1);
+    const relevant = matched >= 2 || codeHit || (qTokens.length === 1 && matched === 1) || (matched === 1 && rareTitleHit) || (partHit && matched >= 1) || (kavramBaslikta && !kodVarEslesmedi);
     if (relevant) results.push({ chunk: c.chunk, score });
   }
 

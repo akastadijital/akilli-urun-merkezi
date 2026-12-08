@@ -78,3 +78,44 @@ test.describe("/p/pk-200 servis asistanı", () => {
     await ctx.close();
   });
 });
+
+test.describe("netleştirici soru (375px)", () => {
+  test("seçenek düğmeleri gösterilir; seçilince geçmişle birlikte yeni soru olarak gider; taşma yok", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const govdeler: { question: string; history?: { role: string; text: string }[] }[] = [];
+    await page.route("**/api/chat", async (route) => {
+      const govde = JSON.parse(route.request().postData() ?? "{}");
+      govdeler.push(govde);
+      if (!govde.history) {
+        await route.fulfill({
+          json: {
+            answer: "Kılavuzda buna benzeyen birkaç bölüm var. Hangisi durumunuza en yakın?",
+            followUp: "Kılavuzda buna benzeyen birkaç bölüm var. Hangisi durumunuza en yakın?",
+            choices: ["Bant sıkışması", "Bant hizalama"],
+            sources: [],
+            risk: false,
+            handoff: false,
+          },
+        });
+      } else {
+        await route.fulfill({
+          json: { answer: "Kılavuzdan (sayfa 9): hizalama vidasını çevirin.", sources: [{ chunkId: "b", pageStart: 9, sectionTitle: "Bant hizalama" }], risk: false, handoff: false },
+        });
+      }
+    });
+    await page.goto("/p/pk-200");
+    await sor(page, "bant");
+    const secenekler = page.getByTestId("sohbet-secenekler");
+    await expect(secenekler.getByRole("button")).toHaveCount(2);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+
+    await secenekler.getByRole("button", { name: "Bant hizalama" }).click();
+    await expect(page.getByText("Kaynak: sayfa 9")).toBeVisible();
+    await expect(page.getByTestId("sohbet-secenekler")).toHaveCount(0);
+    expect(govdeler[1].question).toBe("Bant hizalama");
+    expect(govdeler[1].history?.map((h) => h.role)).toEqual(["user", "assistant"]);
+    expect(govdeler[1].history?.[0].text).toBe("bant");
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+});

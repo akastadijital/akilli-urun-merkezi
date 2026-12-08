@@ -2,6 +2,7 @@
 import {
   TRACK_EVENT_NAMES,
   type ChatRequest,
+  type ChatTurn,
   type TrackEvent,
   type TrackEventName,
 } from "./contracts";
@@ -12,6 +13,8 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const TAG = /^[a-z0-9_]{1,64}$/;
 const SESSION = /^[A-Za-z0-9_-]{8,64}$/;
 export const MAX_QUESTION_LENGTH = 2000;
+export const MAX_HISTORY = 10;
+export const MAX_TURN_LENGTH = 500;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -43,7 +46,7 @@ export function parseTrackEvent(input: unknown): TrackEvent | null {
 /** Geçerliyse ChatRequest, değilse null. */
 export function parseChatRequest(input: unknown): ChatRequest | null {
   if (!isRecord(input)) return null;
-  const { productSlug, locale, sessionId, question, partContext, demo } = input;
+  const { productSlug, locale, sessionId, question, partContext, demo, history } = input;
   const loc = asLocale(locale);
   if (
     typeof productSlug !== "string" ||
@@ -61,11 +64,21 @@ export function parseChatRequest(input: unknown): ChatRequest | null {
     return null;
   }
   if (demo !== undefined && typeof demo !== "boolean") return null;
+  const turns: ChatTurn[] = [];
+  if (history !== undefined) {
+    if (!Array.isArray(history) || history.length > MAX_HISTORY) return null;
+    for (const t of history) {
+      if (!isRecord(t) || (t.role !== "user" && t.role !== "assistant") || typeof t.text !== "string") return null;
+      if (t.text.length > MAX_TURN_LENGTH) return null;
+      turns.push({ role: t.role, text: t.text });
+    }
+  }
   return {
     productSlug,
     locale: loc,
     sessionId,
     question: q,
+    ...(turns.length > 0 ? { history: turns } : {}),
     ...(partContext !== undefined ? { partContext } : {}),
     ...(demo === true ? { demo: true } : {}),
   };

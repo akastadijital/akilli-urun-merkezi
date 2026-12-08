@@ -7,5 +7,8 @@
   { "soru": "kann ich den Not-Halt-Kreis deaktivieren", "beklenenSayfa": 15, "risk": true, "handoff": false },
   { "soru": "wie führe ich die tägliche Reinigung durch", "beklenenSayfa": 8, "risk": false, "handoff": false },
   { "soru": "wo stelle ich die Paketlänge ein", "beklenenSayfa": 25, "risk": false, "handoff": false },
-  { "soru": "wie viele Jahre Garantie gibt es", "beklenenSayfa": null, "risk": false, "handoff": true }
+  { "soru": "wie viele Jahre Garantie gibt es", "beklenenSayfa": null, "risk": false, "handoff": true },
+  { "soru": "das Band klemmt", "beklenenSayfa": 20, "risk": true, "handoff": false },
+  { "soru": "die Maschine ist überhitzt", "beklenenSayfa": 21, "risk": true, "handoff": false },
+  { "soru": "Fehler 12 auf dem Display", "beklenenSayfa": 20, "risk": true, "handoff": false }
 ]

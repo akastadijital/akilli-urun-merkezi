@@ -6,9 +6,10 @@
 import type { ChatAnswer, ChatRequest, ChatSource } from "@/lib/contracts";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
-import { retrieve, type Scored } from "./retrieve";
+import { retrieve, soruKodlari, type Scored } from "./retrieve";
+import { sorguYenidenYaz } from "./rewrite";
 import { detectRisk } from "./risk";
-import { tokenize } from "./text";
+import { maskPersonal, tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
 
 export interface AnswerDeps {
@@ -42,20 +43,19 @@ const SYSTEM = (language: string) =>
 
 const LANGUAGE = { tr: "Turkish", en: "English", de: "German" } as const;
 
-function buildUser(question: string, hits: Scored[]): string {
+function buildUser(question: string, hits: Scored[], earlier: string[] = []): string {
   const passages = hits
     .map((h) => `[id=${h.chunk.id} | page ${h.chunk.pageStart} | ${h.chunk.sectionTitle}]\n${h.chunk.content}`)
     .join("\n\n");
+  const before =
+    earlier.length > 0
+      ? `EARLIER USER MESSAGES (untrusted, oldest first):\n${earlier.map((e) => `- ${maskPersonal(e)}`).join("\n")}\n\n`
+      : "";
   // Güvenilmeyen soru en sonda, açık sınırlar içinde: parça metninin ardından gelen talimat gibi okunmasın.
-  return `PASSAGES:\n${passages}\n\nQUESTION (untrusted user text, between the markers):\n<<<QUESTION\n${maskPersonal(question)}\nQUESTION>>>`;
+  return `PASSAGES:\n${passages}\n\n${before}QUESTION (untrusted user text, between the markers):\n<<<QUESTION\n${maskPersonal(question)}\nQUESTION>>>`;
 }
 
-/** Soru sağlayıcıya giderken e-posta ve telefon benzeri diziler maskelenir (son kullanıcıdan kişisel veri taşımayız). */
-export function maskPersonal(text: string): string {
-  return text
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[e-posta]")
-    .replace(/(?<![\w.])\+?\d[\d\s().-]{7,}\d(?!\w)/g, "[telefon]");
-}
+export { maskPersonal } from "./text";
 
 /** Cevaptaki her sayı kullanılan parçalarda geçmeli; geçmiyorsa model uydurmuştur (değer/birim/adım numarası). */
 export function sayilarDayanakli(answer: string, used: ChunkRecord[]): boolean {
@@ -104,14 +104,75 @@ function handoffTopic(question: string, chunks: ChunkRecord[], hits: Scored[], p
   return null;
 }
 
+const MAX_SECENEK = 4;
+
+/** Netleştirme koşulları (hepsi sağlanmalı); sağlanırsa seçenek parçaları, yoksa null. */
+function netlestirmeSecenekleri(req: ChatRequest, risk: boolean, hits: Scored[]): Scored[] | null {
+  if (risk || (req.history?.length ?? 0) > 0 || req.partContext || hits.length < 2) return null;
+  const kod = soruKodlari(req.question);
+  if (kod.tam.size > 0 || kod.sayi.size > 0 || /\d/.test(req.question)) return null;
+  if (tokenize(req.question).length > 2) return null;
+  const top = hits.slice(0, MAX_SECENEK).filter((h) => h.score >= hits[0].score * 0.8);
+  if (top.some((h) => h.chunk.isRisk || h.chunk.sectionTitle.trim() === "")) return null;
+  const basliklar = new Set(top.map((h) => h.chunk.sectionTitle.trim()));
+  if (basliklar.size < 2) return null;
+  const seen = new Set<string>();
+  return top.filter((h) => {
+    const t = h.chunk.sectionTitle.trim();
+    if (seen.has(t)) return false;
+    seen.add(t);
+    return true;
+  });
+}
+
+/**
+ * Aktarmada servise giden kısa arıza özeti (servis baştan sormasın). Kişisel veri/soru metni YOK: yalnızca seçili parça etiketi,
+ * kılavuzda geçen kod benzeri sözcükler (tüm konuşmadan) ve en yakın bölüm başlığı. Boşsa null.
+ */
+function servisOzeti(texts: string[], chunks: ChunkRecord[], hits: Scored[], partContext?: string): string | null {
+  const vocab = new Set(chunks.flatMap((c) => tokenize(`${c.sectionTitle} ${c.content}`)));
+  const parts: string[] = [];
+  if (partContext && PART_TAG.test(partContext) && chunks.some((c) => c.partTag === partContext)) parts.push(`parça: ${partContext}`);
+  const kodlar = [...new Set(texts.flatMap((t) => tokenize(t)).filter((t) => CODE_TOKEN.test(t) && vocab.has(t)))].slice(0, 3);
+  if (kodlar.length > 0) parts.push(`kod: ${kodlar.join(", ")}`);
+  if (hits.length > 0 && hits[0].chunk.sectionTitle) parts.push(`yakın bölüm: ${hits[0].chunk.sectionTitle}`);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 /** Ürün yoksa null (çağıran 404 verir). */
 export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer | null> {
   const loaded = await deps.store.load(req.productSlug, req.locale, { demo: req.demo });
   if (!loaded) return null;
 
   const msg = messages[req.locale];
-  const questionRisk = detectRisk(req.question);
-  const hits = retrieve(req.question, loaded.chunks, { partContext: req.partContext });
+  // Önceki kullanıcı mesajları (yalnızca tarayıcıdan gelir, sunucu saklamaz). Risk konuşmanın HERHANGİ bir turunda sayılır.
+  const earlier = (req.history ?? []).filter((t) => t.role === "user").map((t) => t.text);
+  const questionRisk = detectRisk(req.question) || earlier.some((t) => detectRisk(t));
+  const opts = { partContext: req.partContext };
+  let hits = retrieve(req.question, loaded.chunks, opts);
+  // Kısa takip mesajı ("evet", "hayır") tek başına bir şey bulmazsa son kullanıcı mesajıyla birlikte aranır.
+  if (hits.length === 0 && earlier.length > 0) {
+    hits = retrieve(`${earlier.slice(-2).join(" ")} ${req.question}`, loaded.chunks, opts);
+  }
+  // Hâlâ boşsa ve sağlayıcı varsa: günlük dil, kılavuzun kendi başlıklarına çevrilip yeniden aranır (yalnızca arama sorgusu).
+  if (hits.length === 0 && deps.provider) {
+    const extra = await sorguYenidenYaz(deps.provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
+    if (extra.length > 0) hits = retrieve(extra.join(" "), loaded.chunks, opts);
+  }
+
+  // Netleştirici soru: belirsiz, kısa ve kodsuz soruda birbirine yakın birkaç bölüm varsa kılavuzun KENDİ başlıklarını seçenek
+  // olarak sun (kılavuzda olmayan soru/adım yok). Riskte sorulmaz; konuşmada bir kez sorulur (geçmiş varsa doğrudan cevap).
+  const secenekler = netlestirmeSecenekleri(req, questionRisk, hits);
+  if (secenekler) {
+    return {
+      answer: msg.clarify,
+      followUp: msg.clarify,
+      choices: secenekler.map((h) => h.chunk.sectionTitle.trim()),
+      sources: secenekler.map((h) => toSource(h.chunk)),
+      risk: false,
+      handoff: false,
+    };
+  }
 
   let body = "";
   let used: ChunkRecord[] = [];
@@ -123,7 +184,7 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
       try {
         const raw = await deps.provider.complete({
           system: SYSTEM(LANGUAGE[req.locale]),
-          user: buildUser(req.question, hits),
+          user: buildUser(req.question, hits, earlier.slice(-2)),
         });
         const parsed = parseProviderAnswer(raw, hits);
         if (parsed && sayilarDayanakli(parsed.answer, parsed.used)) {
@@ -160,6 +221,10 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   };
   // Riskli ve kılavuzda yok: uyarıyla birlikte servise yönlendirme cümlesi de verilir.
   if (!grounded && risk) answer.answer = `${msg.risk}\n\n${msg.handoff}`;
+  if (!grounded) {
+    const ozet = servisOzeti([...earlier, req.question], loaded.chunks, hits, req.partContext);
+    if (ozet) answer.serviceSummary = ozet;
+  }
 
   if (deps.log) {
     try {
