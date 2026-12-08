@@ -172,6 +172,10 @@ export function aktarimSql(p: Paket): string {
 begin;
 
 do $$ begin
+  if exists (select 1 from products p join companies c on c.id = p.company_id
+             where p.slug = ${lit(p.urun.slug)} and c.slug <> ${lit(p.firma.slug)}) then
+    raise exception 'Bu ürün adresi (%) başka bir firmaya ait; firma.slug uyuşmuyor.', ${lit(p.urun.slug)};
+  end if;
   if exists (select 1 from manuals m join products p on p.id = m.product_id
              where p.slug = ${lit(p.urun.slug)} and m.locale = ${lit(p.kilavuz.dil)}
                and m.revision = ${lit(p.kilavuz.revizyon)} and m.status <> 'draft') then
@@ -233,6 +237,8 @@ export function yayinSql(g: YayinGirdisi): string {
   const where = `p.slug = ${lit(g.urunSlug)} and m.locale = ${lit(g.dil)} and m.revision = ${lit(g.revizyon)}`;
   return `-- Yayın: ${yorum(g.urunSlug)} / ${yorum(g.dil)} / ${yorum(g.revizyon)}; onaylayan: ${yorum(g.onaylayan)}
 begin;
+
+select 1 from products where slug = ${lit(g.urunSlug)} for update;
 
 do $$ begin
   if not exists (select 1 from manuals m join products p on p.id = m.product_id where ${where} and m.status = 'draft') then
