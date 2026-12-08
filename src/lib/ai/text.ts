@@ -46,3 +46,10 @@ export function stem(token: string): string {
   }
   return t.length > 5 ? t.slice(0, 5) : t;
 }
+
+/** Soru sağlayıcıya giderken e-posta ve telefon benzeri diziler maskelenir (son kullanıcıdan kişisel veri taşımayız). */
+export function maskPersonal(text: string): string {
+  return text
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[e-posta]")
+    .replace(/(?<![\w.])\+?\d[\d\s().-]{7,}\d(?!\w)/g, "[telefon]");
+}

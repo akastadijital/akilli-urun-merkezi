@@ -51,11 +51,20 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     endRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [messages, busy]);
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
-    const q = question.trim();
+    void ask(question);
+  }
+
+  async function ask(text: string) {
+    const q = text.trim();
     if (!q || busy) return;
     setQuestion("");
+    // Geçmiş yalnızca tarayıcıda tutulur, her istekte gönderilir (sunucu saklamaz). Başarısız mesajlar girmez.
+    const history = messages
+      .filter((m) => !(m.role === "assistant" && m.failed))
+      .slice(-10)
+      .map((m) => ({ role: m.role, text: m.text.slice(0, 500) }));
     setMessages((m) => [...m, { role: "user", text: q }]);
     setBusy(true);
     track({ event: "chat_question", productSlug, locale });
@@ -70,6 +79,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
           locale,
           sessionId: sessionId(),
           question: q,
+          ...(history.length > 0 ? { history } : {}),
           ...(partContext ? { partContext } : {}),
           ...(demo ? { demo: true } : {}),
         }),
@@ -142,6 +152,26 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                     </li>
                   ))}
                 </ul>
+              )}
+              {m.answer?.choices && m.answer.choices.length > 0 && i === messages.length - 1 && (
+                <div data-testid="sohbet-secenekler" className="mt-2 flex flex-col gap-2">
+                  {m.answer.choices.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void ask(c)}
+                      className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-left text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {m.answer?.handoff && m.answer.serviceSummary && (
+                <p data-testid="sohbet-ozet" className="mt-2 text-xs opacity-80">
+                  {t.summary}: {m.answer.serviceSummary}
+                </p>
               )}
               {(m.failed || m.answer?.handoff) && service}
             </div>

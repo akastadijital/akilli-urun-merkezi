@@ -53,6 +53,18 @@ export interface ChatAnswer {
   risk: boolean;
   /** true: kılavuzda yok, servise aktarılmalı */
   handoff: boolean;
+  /** Netleştirici soru (seçenekleri yalnızca kılavuzun kendi bölüm başlıklarından gelir); yoksa cevap kesindir. */
+  followUp?: string;
+  /** followUp için dokunmatik seçenekler (kılavuz bölüm başlıkları). Seçilen metin yeni soru olarak geri gönderilir. */
+  choices?: string[];
+  /** Yalnızca handoff'ta: kişisel veri içermeyen kısa arıza özeti (kod / parça / yakın bölüm); servis baştan sormasın. */
+  serviceSummary?: string;
+}
+
+/** Sohbet geçmişi turu. Yalnızca tarayıcıda tutulur; sunucu saklamaz. */
+export interface ChatTurn {
+  role: "user" | "assistant";
+  text: string;
 }
 
 export interface ChatRequest {
@@ -60,6 +72,8 @@ export interface ChatRequest {
   locale: Locale;
   sessionId: string;
   question: string;
+  /** Önceki turlar (en yeni sonda; en çok 10 mesaj, her biri ≤500 karakter). Sunucu saklamaz, her turda maskeler. */
+  history?: ChatTurn[];
   /** 3D'de seçilen parça (parts.tag) */
   partContext?: PartTag;
   /** Yalnızca /demo/... sayfası gönderir: süresi dolmamış demo ürünün TASLAK kılavuzundan cevap (docs/kararlar.md). Gerçek ürün etkilenmez. */

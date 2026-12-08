@@ -9,5 +9,9 @@
   { "soru": "paket uzunluğu nerede ayarlanır", "beklenenSayfa": 25, "risk": false, "handoff": false },
   { "soru": "garanti süresi kaç yıl", "beklenenSayfa": null, "risk": false, "handoff": true },
   { "soru": "yüksek voltaj kablosunu çıkarabilir miyim", "beklenenSayfa": null, "risk": true, "handoff": true },
-  { "soru": "bugün hava nasıl olacak", "beklenenSayfa": null, "risk": false, "handoff": true }
+  { "soru": "bugün hava nasıl olacak", "beklenenSayfa": null, "risk": false, "handoff": true },
+  { "soru": "bant takıldı dönmüyor", "beklenenSayfa": 20, "risk": true, "handoff": false },
+  { "soru": "makine çok ısındı", "beklenenSayfa": 21, "risk": true, "handoff": false },
+  { "soru": "bant öttü ekranda E12 yazıyor", "beklenenSayfa": 20, "risk": true, "handoff": false },
+  { "soru": "kahve makinesi nerede satılıyor", "beklenenSayfa": null, "risk": false, "handoff": true }
 ]
