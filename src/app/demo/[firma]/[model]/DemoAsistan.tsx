@@ -27,7 +27,7 @@ export function DemoAsistan({
 
   return (
     <>
-      {model && <ModelViewer3D model={model} productSlug={productSlug} locale={locale} onPartSelect={setPart} />}
+      {model && <ModelViewer3D model={model} productSlug={productSlug} locale={locale} onPartSelect={setPart} selectedPart={part} />}
       <section aria-labelledby="demo-asistan" className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 id="demo-asistan" className="mb-3 text-lg font-semibold">
           {title}

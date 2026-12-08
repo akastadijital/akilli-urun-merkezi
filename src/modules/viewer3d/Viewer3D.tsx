@@ -6,7 +6,7 @@ import type { Viewer3DProps } from "../../lib/contracts";
 import { modelGetir, type Model3D } from "./katalog";
 import { ModelViewer3D } from "./ModelViewer3D";
 
-export function Viewer3D({ productSlug, locale, onPartSelect }: Viewer3DProps) {
+export function Viewer3D({ productSlug, locale, onPartSelect, selectedPart }: Viewer3DProps) {
   const [model, setModel] = useState<Model3D | null>(null);
 
   useEffect(() => {
@@ -20,5 +20,5 @@ export function Viewer3D({ productSlug, locale, onPartSelect }: Viewer3DProps) {
   }, [productSlug, locale]);
 
   if (!model) return null;
-  return <ModelViewer3D model={model} productSlug={productSlug} locale={locale} onPartSelect={onPartSelect} />;
+  return <ModelViewer3D model={model} productSlug={productSlug} locale={locale} onPartSelect={onPartSelect} selectedPart={selectedPart} />;
 }

@@ -64,6 +64,10 @@ test.describe("/p/pk-200 servis asistanı", () => {
 
     await page.getByRole("button", { name: "Parça seçimini kaldır" }).click();
     await expect(page.getByTestId("sohbet-parca")).toHaveCount(0);
+    // 3D tarafı da seçimi bırakır: vurgu, "seçili parça" ve teklif düğmesi kalkar.
+    await expect(page.getByTestId("secili-parca")).toHaveText("");
+    await expect(page.getByRole("button", { name: "Basınç sensörü" })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("Bu parça için teklif iste")).toHaveCount(0);
     await ctx.close();
   });
 

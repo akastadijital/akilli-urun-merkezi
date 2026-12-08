@@ -21,6 +21,7 @@ export function TrackedLink(props: Omit<TrackEvent, "sessionId"> & ComponentProp
 - Sayfa şu an `open` (TrackOnMount) ve `pdf_download` (TrackedLink) olaylarını gönderir. Diğer olaylar ilgili özellik yazılınca eklenir (`chat_question`, `chat_escalation` → A; `view_3d`, `view_ar`, `quote_click` → B).
 - `track()` kişisel veri taşıyamaz. Olay adları `analytics_events.event` kısıtıyla birebir aynıdır: `open`, `pdf_download`, `chat_question`, `chat_escalation`, `view_3d`, `view_ar`, `quote_click`. Yeni olay = B migration ile kısıtı genişletir + `TRACK_EVENT_NAMES`'e ekler; test ikisinin eşit olduğunu kontrol eder.
 - `Viewer3D`'in `onPartSelect` callback'i bir istemci bileşeninden verilir: A, sayfaya `Viewer3D` ile sohbet panelini saran bir istemci bileşeni koyar (parça seçimi ↔ sohbet durumu orada tutulur). Sunucu bileşeninden fonksiyon prop'u geçmez.
+- İsteğe bağlı `selectedPart?: PartTag | null` (2026-12-08, B): verilirse 3D seçimi buna uyar; sarmalayıcı bileşen sohbetteki "parça seçimini kaldır"da `null` verir, 3D vurgusu ve "teklif iste" düğmesi de kalkar. Verilmezse eski davranış (3D kendi seçimini tutar).
 
 ## 2. Parça seçimi → sohbet (B'den A'ya)
 

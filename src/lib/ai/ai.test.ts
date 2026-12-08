@@ -69,6 +69,16 @@ describe("retrieve", () => {
     const r = retrieve("E-12 hatası ne demek", chunks);
     expect(r[0]?.chunk.id).toBe("c2");
   });
+  it("hata kodunu gevşek yazımla da bulur (e 12, E12, error 12, hata 12)", () => {
+    for (const q of ["What does error e 12 mean", "E12 nedir", "Error 12 ne anlama geliyor", "hata 12", "Fehler 12?", "kod 12"]) {
+      expect(retrieve(q, chunks)[0]?.chunk.id, q).toBe("c2");
+    }
+  });
+  it("kod sözcüğü olmadan serbest sayı ya da başka kod hata koduna eşleşmez", () => {
+    expect(retrieve("12", chunks)).toEqual([]);
+    expect(retrieve("error 13", chunks)).toEqual([]);
+    expect(retrieve("E-13 nedir", chunks)).toEqual([]);
+  });
   it("ek almış sözcükleri eşler (sensörü ~ sensörüne)", () => {
     expect(retrieve("basınç sensörü nasıl değişir", chunks)[0]?.chunk.id).toBe("c1");
   });
