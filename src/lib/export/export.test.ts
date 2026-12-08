@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/export/route";
 import { createSupabaseExportStore } from "./store";
-import { renderSafetySheetHtml, riskliBolumSayisi } from "./guvenlik";
+import { kaliciKok, renderSafetySheetHtml, riskliBolumSayisi } from "./guvenlik";
 import { esc, exportFileName, renderManualHtml, safeHttpUrl, type ExportManual } from "./html";
 
 const base: ExportManual = {
@@ -174,7 +174,29 @@ describe("güvenlik föyü (2023/1230: temel güvenlik bilgisi baskıya hazır)"
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
     const html = await res.text();
     expect(html).toContain("Temel güvenlik bilgileri");
-    expect(html).toContain("/p/pk-200");
+    // yerel istek (localhost): basılınca işe yaramayan adres yazılmaz
+    expect(html).not.toContain("localhost");
+    expect(html).not.toContain("/p/pk-200");
     expect((await get("slug=yok-urun&locale=tr&format=guvenlik")).status).toBe(404);
+  });
+});
+
+describe("föy adresi: yalnızca kalıcı adres", () => {
+  it("yerel/geri döngü adresleri null; gerçek alan adı kökü döner", () => {
+    for (const u of ["http://localhost:3000/x", "http://127.0.0.1:64565/x", "http://[::1]:3000/x", "http://app.localhost/x", "http://0.0.0.0/x"]) {
+      expect(kaliciKok(new URL(u)), u).toBeNull();
+    }
+    expect(kaliciKok(new URL("https://qr.ornek.com.tr/api/export?x=1"))).toBe("https://qr.ornek.com.tr");
+  });
+  it("SITE_URL varsa yerel istekte de kalıcı adres yazılır", async () => {
+    const eski = process.env.SITE_URL;
+    process.env.SITE_URL = "https://qr.ornek.com.tr/";
+    try {
+      const html = await (await get("slug=pk-200&locale=tr&format=guvenlik")).text();
+      expect(html).toContain("https://qr.ornek.com.tr/p/pk-200");
+    } finally {
+      if (eski === undefined) delete process.env.SITE_URL;
+      else process.env.SITE_URL = eski;
+    }
   });
 });
