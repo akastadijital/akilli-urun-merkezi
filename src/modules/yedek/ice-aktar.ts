@@ -216,6 +216,7 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, u: YedekUrun,
         r.kilavuzVar++; // yayınlanmış/eskimiş olana dokunulmaz
         continue;
       }
+      if (k.paket.parcalar.length === 0) throw new Error("kılavuzda bölüm yok (boş kılavuz içeri alınmaz)");
       const a = await sb.rpc("kilavuz_aktar", { paket: k.paket, ek: {} });
       if (a.error) throw a.error;
       const kilavuzId = (a.data as { kilavuz_id: string }).kilavuz_id;
