@@ -7,6 +7,8 @@ export interface RateLimiter {
   hits: Map<string, number[]>;
 }
 
+const MAX_KEYS = 20_000;
+
 export function createRateLimiter(opts: { limit: number; windowMs: number }): RateLimiter {
   return { ...opts, hits: new Map() };
 }
@@ -20,8 +22,15 @@ export function allowRequest(rl: RateLimiter, key: string, now = Date.now()): bo
   }
   recent.push(now);
   rl.hits.set(key, recent);
-  if (rl.hits.size > 5000) {
+  if (rl.hits.size > MAX_KEYS / 2) {
     for (const [k, v] of rl.hits) if (v.every((t) => now - t >= rl.windowMs)) rl.hits.delete(k);
+  }
+  // Anahtar döndürerek bellek şişirme: üst sınır aşılırsa en eski anahtarlar (Map ekleme sırası) atılır.
+  if (rl.hits.size > MAX_KEYS) {
+    for (const k of rl.hits.keys()) {
+      if (rl.hits.size <= MAX_KEYS) break;
+      rl.hits.delete(k);
+    }
   }
   return true;
 }

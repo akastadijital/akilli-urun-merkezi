@@ -68,6 +68,15 @@ export async function getProduct(slug: string): Promise<Product | null> {
         publishedAt: m.published_at,
         pdfUrl: m.pdf_url,
       })),
+    previousManuals: manuals
+      .filter((m) => m.status === "superseded")
+      .sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""))
+      .map<ManualVersion>((m) => ({
+        locale: m.locale,
+        revision: m.revision,
+        publishedAt: m.published_at,
+        pdfUrl: m.pdf_url,
+      })),
   };
 }
 

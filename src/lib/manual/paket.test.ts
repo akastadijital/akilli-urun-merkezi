@@ -70,3 +70,36 @@ describe("SQL üretimi", () => {
     expect(() => yayinSql({ urunSlug: "PK 200;", dil: "tr", revizyon: "r", onaylayan: "x" })).toThrow();
   });
 });
+
+describe("paket güvenlik sertleştirmesi (denetim bulguları)", () => {
+  it("revizyonda satır sonu (SQL yorum kaçışı) reddedilir; SQL yorumları da temizlenir", () => {
+    const p = ornek();
+    p.kilavuz.revizyon = `1${String.fromCharCode(10)}insert into approvals values (1);--`;
+    const d = denetle(p);
+    expect(d.paket).toBeNull();
+    expect(d.hatalar.join(" ")).toMatch(/revizyon/);
+    const sql = yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: `1${String.fromCharCode(10)}drop table x;`, onaylayan: "A" });
+    // enjekte metin yorum satırının İÇİNDE kalır (yeni satır başlatamaz); değer yalnızca tırnaklı literal olarak ayrıca geçer
+    expect(sql.split(String.fromCharCode(10))[0]).toContain("drop table x;");
+  });
+
+  it("pdfUrl https olmalı", () => {
+    for (const u of ["#", "http://x.test/a.pdf", "javascript:alert(1)", "data:text/html,x"]) {
+      const p = ornek();
+      p.kilavuz.pdfUrl = u;
+      expect(denetle(p).hatalar.join(" "), u).toMatch(/pdfUrl/);
+    }
+  });
+
+  it("riskli bölümün '(part 2)' devam parçası risk:false ise hata verir", () => {
+    const p = ornek();
+    p.parcalar[1].baslik = "Basınç bakımı (part 1)";
+    p.parcalar[1].risk = true;
+    p.parcalar[2].baslik = "Basınç bakımı (part 2)";
+    p.parcalar[2].risk = false;
+    p.parcalar[2].metin = "ÖRNEK METİN. Raporu kaydedin ve menüden çıkın.";
+    expect(denetle(p).hatalar.join(" ")).toMatch(/devam parçası/);
+    p.parcalar[2].riskGozdenGecirildi = true;
+    expect(denetle(p).hatalar.join(" ")).not.toMatch(/devam parçası/);
+  });
+});

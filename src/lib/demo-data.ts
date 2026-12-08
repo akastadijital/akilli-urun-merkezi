@@ -40,6 +40,12 @@ export const demoProducts: Product[] = [
         pdfUrl: "#",
       },
     ],
+    previousManuals: (["tr", "en", "de"] as const).map((locale) => ({
+      locale,
+      revision: "Rev. 0.9",
+      publishedAt: "2026-06-01",
+      pdfUrl: "#",
+    })),
   },
 ];
 
@@ -70,7 +76,7 @@ export const demoChunks: Record<
         partTag: "basinc_sensoru",
         isRisk: true,
         content:
-          "ÖRNEK METİN. Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO) ve yetkili teknisyen çağırın.",
+          "ÖRNEK METİN. Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO), hat basıncını boşaltın ve yetkili teknisyen çağırın. Sensörü kendiniz sökmeyin.",
       },
     ],
   },

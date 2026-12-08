@@ -2,9 +2,11 @@
 // Kullanım (npm run kilavuz -- <komut>):
 //   denetle <paket.json>
 //   aktar   <paket.json> [--demo-bitis YYYY-AA-GG] [--cikti dosya.sql]   paketi TASLAK olarak aktaran SQL; --demo-bitis: satış demosu (onaysız, süreli; /demo sayfasında konuşur, /p ve /c'de görünmez)
+//   fark    <eski.json> <yeni.json> [--cikti fark.md]   iki revizyon arasındaki değişiklik özeti (üretici onayı öncesi); risk kaldırılırsa öne çıkar
 //   yayinla --urun <slug> --dil <tr|en|de> --revizyon "<rev>" --onaylayan "<üretici sorumlusu>" [--not "..."] [--cikti dosya.sql]
 // Gizli anahtar gerekmez; SQL'i siz inceleyip çalıştırırsınız.
 import { readFileSync, writeFileSync } from "node:fs";
+import { farkHesapla, farkMarkdown } from "../../src/lib/manual/fark";
 import { aktarimSql, denetle, yayinSql } from "../../src/lib/manual/paket";
 
 function arg(args: string[], ad: string): string | undefined {
@@ -56,6 +58,10 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
 `;
   }
   cikti(sql, arg(rest, "cikti"));
+} else if (komut === "fark") {
+  const f = farkHesapla(paketOku(rest[0]), paketOku(rest[1]));
+  cikti(farkMarkdown(f), arg(rest, "cikti"));
+  if (f.kritik.length) process.exitCode = 3;
 } else if (komut === "yayinla") {
   const urunSlug = arg(rest, "urun");
   const dil = arg(rest, "dil");
@@ -67,6 +73,6 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   }
   cikti(yayinSql({ urunSlug, dil, revizyon, onaylayan, not: arg(rest, "not") }), arg(rest, "cikti"));
 } else {
-  console.error("Komut: denetle | aktar | yayinla (başlık yorumuna bakın).");
+  console.error("Komut: denetle | aktar | fark | yayinla (başlık yorumuna bakın).");
   process.exit(2);
 }

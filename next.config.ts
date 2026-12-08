@@ -12,6 +12,26 @@ const nextConfig: NextConfig = {
     // kesilir ve eylem bozuk dosya alır. Sunucu eylemi sınırıyla aynı tutulur.
     proxyClientMaxBodySize: "60mb",
   },
+  // Güvenlik başlıkları (denetim bulgusu): /admin yayın/onay formları başka sitede çerçevelenemez (clickjacking),
+  // tarayıcı içerik türü tahmini kapalı, Referer ve cihaz izinleri kısıtlı. Tam CSP model-viewer/3D kaynakları
+  // netleşince eklenir; frame-ancestors şimdiden.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          ...(process.env.NODE_ENV === "production"
+            ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]
+            : []),
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -13,6 +13,7 @@
     "kilavuz": "tsx scripts/kilavuz/paket-sql.ts",
     "3d": "tsx scripts/3d/hazirla.ts",
     "demo": "tsx scripts/demo/demo.ts",
+    "ai-test": "tsx scripts/ai/saglayici-testi.ts",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {

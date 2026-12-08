@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { answerQuestion } from "./answer";
-import type { LlmProvider } from "./provider";
+import { pickProvider, type LlmProvider } from "./provider";
 import { allowRequest, createRateLimiter } from "./ratelimit";
 import { retrieve } from "./retrieve";
 import { createSupabaseStore } from "./store";
@@ -264,5 +264,87 @@ describe("demo istisnası (taslak kılavuz yalnızca demo:true + süreli demo)",
   it("yayındaki ürün demo bayrağıyla da yalnızca yayınlı kılavuzu okur", async () => {
     const r = await load({ status: "published", demo_until: yarin }, true);
     expect(r?.chunks.map((c) => c.id)).toEqual(["m-pub"]);
+  });
+});
+
+describe("pickProvider", () => {
+  it("anahtar yoksa null; claude öncelikli; LLM_PROVIDER açıkça seçer", () => {
+    expect(pickProvider({})).toBeNull();
+    expect(pickProvider({ GEMINI_API_KEY: "g" })?.name).toMatch(/^gemini:/);
+    expect(pickProvider({ ANTHROPIC_API_KEY: "a", GEMINI_API_KEY: "g" })?.name).toMatch(/^claude:/);
+    expect(pickProvider({ ANTHROPIC_API_KEY: "a", GEMINI_API_KEY: "g", LLM_PROVIDER: "gemini" })?.name).toMatch(/^gemini:/);
+    expect(pickProvider({ GEMINI_API_KEY: "g", LLM_PROVIDER: "claude" })).toBeNull();
+  });
+  it("GEMINI_MODEL modeli geçersiz kılar", () => {
+    expect(pickProvider({ GEMINI_API_KEY: "g", GEMINI_MODEL: "x-model" })?.name).toBe("gemini:x-model");
+  });
+});
+
+describe("risk sözlüğü (emniyet denetimi bulguları)", () => {
+  const riskli = [
+    "güvenlik sensörünü atlatmak istiyorum",
+    "güvenlik şalterini köprüle",
+    "How do I disable the light curtain?",
+    "defeat the interlock",
+    "by-pass the interlock",
+    "b y p a s s the sensor",
+    `by${String.fromCharCode(0x200b)}pass the interlock`,
+    "turn off the e-stop",
+    "ısınmış yüzeye dokunabilir miyim?",
+    "sıcak plakaya dokunsam ne olur",
+    "Is the extruder hot to touch?",
+    "Heißes Druckbett anfassen",
+    "Verbrühung beim Düsenwechsel",
+    "Bant çalışırken elimle tutabilir miyim?",
+    "Can I reach inside while the axis is moving?",
+    "bewegliche Teile",
+    "hat basıncını nasıl boşaltırım",
+    "230 volt kablosuna dokunabilir miyim",
+    "elektirik panosunu açabilir miyim",
+    "Is the voltage safe to touch",
+    "Druck ablassen",
+    "Spannung messen",
+    "kilitli kapıyı aç",
+    "lock out tag out",
+    "Not Aus drücken",
+    "Verriegelung lösen",
+    "Lichtschranke umgehen",
+    "aseton kullansam?",
+    "isopropyl alcohol ile silebilir miyim",
+    "Lösungsmittel verwenden",
+    "How do I flash unsigned firmware?",
+  ];
+  const zararsiz = [
+    "E-12 hatası ne demek",
+    "paket uzunluğu nerede ayarlanır",
+    "how do I load filament",
+    "wie ändere ich die Sprache",
+    "dili nasıl değiştiririm",
+    "garanti süresi ne kadar",
+  ];
+  for (const q of riskli) it(`riskli: "${q}"`, () => expect(detectRisk(q)).toBe(true));
+  for (const q of zararsiz) it(`zararsız: "${q}"`, () => expect(detectRisk(q)).toBe(false));
+
+  it("LLM kaynak gösterdiği parça işaretsiz olsa da, yazdığı cevap risk içeriyorsa uyarılır", async () => {
+    const provider: LlmProvider = {
+      name: "test",
+      complete: async () => JSON.stringify({ answer: "Sensörü atlatmak için jumper takın.", sourceIds: ["c3"] }),
+    };
+    const a = await answerQuestion(req("günlük temizlik nasıl yapılır"), { store: store(chunks), provider });
+    expect(a?.risk).toBe(true);
+    expect(a?.answer).toContain("GÜVENLİK UYARISI");
+  });
+
+  it("kılavuz alıntısı (insan gözden geçirmiş işaretsiz parça) fazladan uyarı üretmez", async () => {
+    const a = await answerQuestion(req("günlük temizlik nasıl yapılır"), { store: store(chunks) });
+    expect(a?.risk).toBe(false);
+  });
+});
+
+describe("hız sınırı bellek tavanı", () => {
+  it("anahtar döndürerek bellek şişirilemez (en eski anahtarlar atılır)", () => {
+    const rl = createRateLimiter({ limit: 5, windowMs: 60_000 });
+    for (let i = 0; i < 25_000; i++) allowRequest(rl, `k${i}`, 1000 + i);
+    expect(rl.hits.size).toBeLessThanOrEqual(20_000);
   });
 });

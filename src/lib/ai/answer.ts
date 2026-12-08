@@ -96,6 +96,8 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
 
   let body = "";
   let used: ChunkRecord[] = [];
+  /** true: cevap metnini LLM üretti (kılavuz alıntısı değil) -> metin ayrıca risk için taranır */
+  let llmYazdi = false;
 
   if (hits.length > 0) {
     if (deps.provider) {
@@ -105,7 +107,10 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
           user: buildUser(req.question, hits),
         });
         const parsed = parseProviderAnswer(raw, hits);
-        if (parsed) ({ answer: body, used } = parsed);
+        if (parsed) {
+          ({ answer: body, used } = parsed);
+          llmYazdi = true;
+        }
         // parsed == null: sağlayıcı kaynak göstermedi/boş döndü -> cevap reddedilir, servise aktarılır
       } catch (err) {
         console.error("LLM sağlayıcı hatası, kılavuz alıntısına düşüldü:", err instanceof Error ? err.message : err);
@@ -121,7 +126,8 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   }
 
   const grounded = used.length > 0;
-  const risk = questionRisk || used.some((c) => c.isRisk);
+  // Emniyet: soru, kullanılan parça bayrağı VEYA LLM'in yazdığı cevabın kendisi risk içeriyorsa uyarılır (model işaretsiz parçayı gösterip riskli adım yazabilir).
+  const risk = questionRisk || used.some((c) => c.isRisk) || (llmYazdi && detectRisk(body));
   const answer: ChatAnswer = {
     answer: grounded
       ? risk

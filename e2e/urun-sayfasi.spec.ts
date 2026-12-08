@@ -90,3 +90,21 @@ test("HTML dışa aktarma bağlantısı 375px'te görünür ve onaylı kılavuzu
   expect(res.headers()["content-disposition"]).toContain("attachment");
   expect(await res.text()).toContain("<html");
 });
+
+test("önceki revizyonlar 375px'te açılır; eski revizyon dosyası 'geçersiz' uyarısı taşır", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/p/pk-200");
+  const ozet = page.getByText(/Önceki revizyonlar|Previous revisions|Frühere Revisionen/);
+  await ozet.click();
+  await expect(page.getByText(/Rev\. 0\.9/)).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  const href = await page.getByRole("link", { name: "HTML", exact: true }).getAttribute("href");
+  const res = await request.get(href!);
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toMatch(/geçersizdir|superseded|ersetzt/);
+  // güncel revizyon dosyasında uyarı yok
+  const guncel = await request.get("/api/export?slug=pk-200&locale=tr&format=html");
+  expect(await guncel.text()).not.toContain("geçersizdir");
+});
+

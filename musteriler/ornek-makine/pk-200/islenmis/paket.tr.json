@@ -1,8 +1,21 @@
 {
   "surum": 1,
-  "firma": { "slug": "ornek-makine", "ad": "Örnek Makine A.Ş." },
-  "urun": { "slug": "pk-200", "ad": "Paketleme Makinesi", "model": "PK-200", "seriAraligi": "2026-0001 – 2026-9999" },
-  "kilavuz": { "dil": "tr", "revizyon": "Rev. 1.1 (ÖRNEK)", "yayinTarihi": "2026-12-08", "pdfUrl": "#" },
+  "firma": {
+    "slug": "ornek-makine",
+    "ad": "Örnek Makine A.Ş."
+  },
+  "urun": {
+    "slug": "pk-200",
+    "ad": "Paketleme Makinesi",
+    "model": "PK-200",
+    "seriAraligi": "2026-0001 – 2026-9999"
+  },
+  "kilavuz": {
+    "dil": "tr",
+    "revizyon": "Rev. 1.1 (ÖRNEK)",
+    "yayinTarihi": "2026-12-08",
+    "pdfUrl": "https://ornek.test/pk-200-kilavuz-tr.pdf"
+  },
   "parcalar": [
     {
       "baslik": "ÖRNEK: Günlük temizlik",
@@ -10,7 +23,8 @@
       "sayfaBitis": 8,
       "metin": "ÖRNEK METİN. Vardiya sonunda bant yüzeyini nemli bezle silin. Çözücü veya aşındırıcı temizleyici kullanmayın. Temizlikten önce makinenin tamamen durduğundan emin olun.",
       "parcaEtiketi": "konveyor",
-      "risk": false
+      "risk": false,
+      "riskGozdenGecirildi": true
     },
     {
       "baslik": "ÖRNEK: Basınç sensörü bakımı",
@@ -32,9 +46,9 @@
       "baslik": "ÖRNEK: Bant sıkışması (E-12)",
       "sayfaBaslangic": 20,
       "sayfaBitis": 20,
-      "metin": "ÖRNEK METİN. E-12: Bant sıkışması. Makineyi durdurun, ürün kalıntısını temizleyin, bandı elle çevirerek serbest kaldığını kontrol edin ve yeniden başlatın. Hata tekrar ederse servisi arayın.",
+      "metin": "ÖRNEK METİN. E-12: Bant sıkışması. Makineyi durdurun ve enerjiyi kilitleyin (LOTO). Ürün kalıntısını temizleyin, bandı elle çevirerek serbest kaldığını kontrol edin; kilidi ancak herkes uzaklaştıktan sonra kaldırıp yeniden başlatın. Hata tekrar ederse yetkili servisi arayın.",
       "parcaEtiketi": "konveyor",
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "ÖRNEK: Sıcaklık alarmı (E-07)",
@@ -50,7 +64,8 @@
       "sayfaBitis": 26,
       "metin": "ÖRNEK METİN. Kontrol panelinde Ayarlar menüsünden paket uzunluğu ve bant hızı girilir. Değişiklik kaydedilmeden menüden çıkılırsa eski değerler korunur.",
       "parcaEtiketi": "kontrol_paneli",
-      "risk": false
+      "risk": false,
+      "riskGozdenGecirildi": true
     }
   ],
   "hataKodlari": [
@@ -58,7 +73,7 @@
       "kod": "E-12",
       "anlam": "Bant sıkışması",
       "olasiNeden": "Bant üzerinde ürün kalıntısı veya yanlış ürün boyu",
-      "cozumAdimlari": "Makineyi durdurun; kalıntıyı temizleyin; bandı elle çevirerek kontrol edin; yeniden başlatın.",
+      "cozumAdimlari": "Makineyi durdurun ve enerjiyi kilitleyin (LOTO); kalıntıyı temizleyin; bandı elle çevirerek kontrol edin; kilidi kaldırıp yeniden başlatın.",
       "sayfa": 20
     },
     {
