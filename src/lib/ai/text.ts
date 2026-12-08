@@ -34,7 +34,15 @@ export function tokenize(input: string): string[] {
   return [...out];
 }
 
-/** Ek almış sözcükleri eşlemek için kaba kök: ilk 5 harf ("sensoru" ~ "sensorune"). */
+/**
+ * Ek almış sözcükleri eşlemek için kaba kök: önce İngilizce -ed/-ing eki atılır ("jammed" ~ "jam", "locking" ~ "lock"),
+ * sonra ilk 5 harf ("sensoru" ~ "sensorune").
+ */
 export function stem(token: string): string {
-  return token.length > 5 ? token.slice(0, 5) : token;
+  let t = token;
+  if (t.length > 5 && /^[a-z]+(?:ed|ing)$/.test(t)) {
+    t = t.replace(/(?:ed|ing)$/, "");
+    if (t.length > 2 && t.at(-1) === t.at(-2) && !"aeiouls".includes(t.at(-1) as string)) t = t.slice(0, -1);
+  }
+  return t.length > 5 ? t.slice(0, 5) : t;
 }

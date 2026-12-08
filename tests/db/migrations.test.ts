@@ -68,7 +68,7 @@ describe("migration'lar", () => {
       where c.part_tag is not null
         and not exists (select 1 from parts p where p.product_id = m.product_id and p.tag = c.part_tag)`);
     expect(orphans).toBe(0);
-    expect(await count("select count(*) n from manual_chunks where part_tag = 'basinc_sensoru' and is_risk")).toBe(1);
+    expect(await count("select count(*) n from manual_chunks where part_tag = 'basinc_sensoru' and is_risk")).toBe(3); // tr, en, de
   });
 
   it("örnek 3D verisi: pk-200 parçaları örnek katalogla aynı, tek GLB, seed tekrarında çoğalmaz", async () => {
