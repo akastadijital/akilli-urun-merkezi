@@ -187,6 +187,9 @@ insert into products (company_id, slug, name, model, serial_range, status)
   from companies c where c.slug = ${lit(p.firma.slug)}
   on conflict (slug) do nothing;
 
+-- Gerçek aktarım satış demosunu kapatır (demo isteniyorsa --demo-bitis bunu commit'ten sonra yeniden yazar).
+update products set demo_until = null where slug = ${lit(p.urun.slug)} and demo_until is not null;
+
 insert into manuals (product_id, locale, revision, published_at, pdf_url, status)
   select p.id, ${lit(p.kilavuz.dil)}, ${lit(p.kilavuz.revizyon)}, date ${lit(p.kilavuz.yayinTarihi)}, ${lit(p.kilavuz.pdfUrl)}, 'draft'
   from products p where p.slug = ${lit(p.urun.slug)}

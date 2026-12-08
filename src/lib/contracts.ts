@@ -57,4 +57,6 @@ export interface ChatRequest {
   question: string;
   /** 3D'de seçilen parça (parts.tag) */
   partContext?: PartTag;
+  /** Yalnızca /demo/... sayfası gönderir: süresi dolmamış demo ürünün TASLAK kılavuzundan cevap (docs/kararlar.md). Gerçek ürün etkilenmez. */
+  demo?: boolean;
 }

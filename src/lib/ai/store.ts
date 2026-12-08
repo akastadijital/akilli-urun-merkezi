@@ -1,5 +1,6 @@
 // Sahip: A. Kılavuz parçası deposu ve sohbet kaydı. Veritabanı ayrıntısı burada kalır;
 // arama/cevap mantığı (retrieve.ts, answer.ts) yalnızca bu arayüzlere bağlıdır.
+import { bugunTr } from "@/lib/tarih";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoChunks, demoProducts } from "@/lib/demo-data";
 import type { Locale } from "@/lib/types";
@@ -22,7 +23,7 @@ export interface LoadedManual {
 
 export interface ChunkStore {
   /** Ürün yok/yayında değilse null. Yalnızca YAYINLANMIŞ (onaylı) kılavuzun parçaları gelir. */
-  load(productSlug: string, locale: Locale): Promise<LoadedManual | null>;
+  load(productSlug: string, locale: Locale, opts?: { demo?: boolean }): Promise<LoadedManual | null>;
 }
 
 export interface ChatLogEntry {
@@ -55,18 +56,27 @@ export function createDemoStore(): ChunkStore {
 /** Gerçek veritabanı; SERVİS ROLÜ istemcisi gerekir (manual_chunks anon'a kapalıdır). */
 export function createSupabaseStore(db: SupabaseClient): ChunkStore {
   return {
-    async load(productSlug, locale) {
+    async load(productSlug, locale, opts) {
       const { data: product, error } = await db
         .from("products")
-        .select("id, manuals(id, locale, status)")
+        .select("id, status, demo_until, manuals(id, locale, status)")
         .eq("slug", productSlug)
-        .eq("status", "published")
         .maybeSingle();
       if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
       if (!product) return null;
 
+      // Demo istisnası: yalnızca açıkça istenirse VE ürün yayında değilse VE demo süresi dolmamışsa taslak kılavuz okunur.
+      // Yayında olmayan ve demosu olmayan ürün (ya da demo bayrağı olmayan istek) her zaman 404/boş: onay kilidi korunur.
+      const demoAcik =
+        opts?.demo === true &&
+        product.status !== "published" &&
+        typeof product.demo_until === "string" &&
+        product.demo_until >= bugunTr();
+      if (product.status !== "published" && !demoAcik) return null;
+      const okunabilir = demoAcik ? "draft" : "published";
+
       const published = ((product.manuals ?? []) as { id: string; locale: Locale; status: string }[]).filter(
-        (m) => m.status === "published",
+        (m) => m.status === okunabilir,
       );
       const manual = published.find((m) => m.locale === locale) ?? published[0];
       if (!manual) return { productId: product.id, chunks: [], manualLocale: locale };

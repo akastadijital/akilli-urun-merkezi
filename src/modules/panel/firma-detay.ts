@@ -13,7 +13,9 @@ export interface UrunSatiri {
   slug: string;
   ad: string;
   model: string;
-  durum: "yayında" | "taslak" | "arşiv";
+  durum: "yayında" | "taslak" | "demo" | "arşiv";
+  /** Satış demosuysa bitiş tarihi (YYYY-AA-GG) */
+  demoBitis: string | null;
   kilavuzlar: KilavuzSatiri[];
   uc3d: boolean;
 }
@@ -33,6 +35,7 @@ export interface UrunKaydi {
   name: string;
   model: string | null;
   status: string;
+  demo_until?: string | null;
 }
 export interface KilavuzKaydi {
   id: string;
@@ -87,7 +90,8 @@ export function firmaDetayEsle(
       slug: u.slug,
       ad: u.name,
       model: u.model ?? "",
-      durum: URUN_DURUMU[u.status] ?? "taslak",
+      durum: u.status !== "published" && u.demo_until ? "demo" : (URUN_DURUMU[u.status] ?? "taslak"),
+      demoBitis: u.status !== "published" ? (u.demo_until ?? null) : null,
       kilavuzlar: kilavuzSatirlari,
       uc3d: uc3d.has(u.id),
     };
@@ -116,7 +120,7 @@ export async function firmaDetay(
     if (!f.data) return null;
     const u = await sb
       .from("products")
-      .select("id, slug, name, model, status")
+      .select("id, slug, name, model, status, demo_until")
       .eq("company_id", f.data.id as string);
     if (u.error) throw u.error;
     const urunler = (u.data ?? []) as unknown as UrunKaydi[];

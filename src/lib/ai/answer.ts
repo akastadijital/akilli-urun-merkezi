@@ -87,7 +87,7 @@ function handoffTopic(question: string, chunks: ChunkRecord[], hits: Scored[], p
 
 /** Ürün yoksa null (çağıran 404 verir). */
 export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer | null> {
-  const loaded = await deps.store.load(req.productSlug, req.locale);
+  const loaded = await deps.store.load(req.productSlug, req.locale, { demo: req.demo });
   if (!loaded) return null;
 
   const msg = messages[req.locale];

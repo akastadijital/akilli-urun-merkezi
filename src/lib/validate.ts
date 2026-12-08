@@ -43,7 +43,7 @@ export function parseTrackEvent(input: unknown): TrackEvent | null {
 /** Geçerliyse ChatRequest, değilse null. */
 export function parseChatRequest(input: unknown): ChatRequest | null {
   if (!isRecord(input)) return null;
-  const { productSlug, locale, sessionId, question, partContext } = input;
+  const { productSlug, locale, sessionId, question, partContext, demo } = input;
   const loc = asLocale(locale);
   if (
     typeof productSlug !== "string" ||
@@ -60,11 +60,13 @@ export function parseChatRequest(input: unknown): ChatRequest | null {
   if (partContext !== undefined && (typeof partContext !== "string" || !TAG.test(partContext))) {
     return null;
   }
+  if (demo !== undefined && typeof demo !== "boolean") return null;
   return {
     productSlug,
     locale: loc,
     sessionId,
     question: q,
     ...(partContext !== undefined ? { partContext } : {}),
+    ...(demo === true ? { demo: true } : {}),
   };
 }

@@ -34,6 +34,7 @@ export function DemoAsistan({
         </h2>
         <ChatPanel
           productSlug={productSlug}
+          demo
           locale={locale}
           partContext={part}
           partLabel={part ? (labels.get(part) ?? null) : null}

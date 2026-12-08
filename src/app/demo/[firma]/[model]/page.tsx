@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { getCompany, getProduct } from "@/lib/data";
+import { getCompany, getDemoProduct } from "@/lib/data";
 import { dict, pickLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import { ornekModel } from "@/modules/viewer3d/katalog";
@@ -32,7 +32,7 @@ async function DemoContent({ params }: { params: Promise<{ firma: string; model:
   const { firma, model: slug } = await params;
   const locale = pickLocale((await headers()).get("accept-language"));
 
-  const product = await getProduct(slug);
+  const product = await getDemoProduct(slug);
   if (!product || product.companySlug !== firma) notFound();
   const company = await getCompany(firma);
   // 3D isteğe bağlı (skill: 3D model yoksa gizle). Ürün adı ve servis kanalı gerçek kayıttan, model ve parçalar örnek katalogdan.
