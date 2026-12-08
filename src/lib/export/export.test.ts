@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/export/route";
+import { createSupabaseExportStore } from "./store";
 import { esc, exportFileName, renderManualHtml, safeHttpUrl, type ExportManual } from "./html";
 
 const base: ExportManual = {
@@ -68,5 +69,50 @@ describe("GET /api/export (örnek veri modu)", () => {
     expect((await get("slug=pk-200&locale=xx")).status).toBe(400);
     expect((await get("slug=../etc&locale=tr")).status).toBe(400);
     expect((await get("slug=pk-200&locale=tr&format=zip")).status).toBe(400);
+  });
+});
+
+describe("eski revizyonlar (2023/1230: erişilebilir kalır, açıkça işaretli)", () => {
+  it("superseded kılavuzun dosyasında geçersiz uyarısı var; güncelde yok", () => {
+    expect(renderManualHtml({ ...base, superseded: true })).toContain("geçersizdir");
+    expect(renderManualHtml(base)).not.toContain("geçersizdir");
+  });
+
+  function fakeDb(manuals: { id: string; locale: string; revision: string; status: string }[]) {
+    const product = {
+      id: "p1",
+      name: "M",
+      model: "X",
+      companies: { name: "F" },
+      manuals: manuals.map((m) => ({ ...m, published_at: "2026-01-01", pdf_url: "https://o.test/k.pdf" })),
+    };
+    const rows = (data: unknown) => ({ eq: () => ({ order: async () => ({ data, error: null }) }) });
+    return {
+      from(t: string) {
+        if (t === "products") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: product, error: null }) }) }) }) };
+        if (t === "approvals")
+          return { select: () => ({ eq: () => ({ order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: { approved_by: "T", approved_at: null }, error: null }) }) }) }) }) };
+        return { select: () => rows([]) };
+      },
+    } as never;
+  }
+  const manuals = [
+    { id: "a", locale: "tr", revision: "Rev. 2", status: "published" },
+    { id: "b", locale: "tr", revision: "Rev. 1", status: "superseded" },
+    { id: "c", locale: "tr", revision: "Rev. 3", status: "draft" },
+  ];
+
+  it("revizyon verilmezse güncel; verilirse eski (superseded işaretli); taslak asla", async () => {
+    const store = createSupabaseExportStore(fakeDb(manuals));
+    expect((await store.load("x", "tr"))?.revision).toBe("Rev. 2");
+    const eski = await store.load("x", "tr", "Rev. 1");
+    expect(eski).toMatchObject({ revision: "Rev. 1", superseded: true });
+    expect(await store.load("x", "tr", "Rev. 3")).toBeNull();
+    expect(await store.load("x", "tr", "Rev. 9")).toBeNull();
+  });
+
+  it("route: geçersiz revision 400", async () => {
+    const r = await GET(new Request("http://t/api/export?slug=pk-200&locale=tr&revision=%3Cscript%3E"));
+    expect(r.status).toBe(400);
   });
 });

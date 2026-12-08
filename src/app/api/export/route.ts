@@ -1,6 +1,7 @@
 // Sahip: A. Tek tıkla dışa aktarma: GET /api/export?slug=<ürün>&locale=<tr|en|de>&format=html|pdf
 //  - html: onaylı kılavuzun tek dosyalık, yazdırılabilir HTML'i (indirme)
 //  - pdf : onaylı kılavuzun PDF'ine (manuals.pdf_url, üreticinin kendi dosyası) yönlendirir
+//  - revision (isteğe bağlı): yerini yenisine bırakmış onaylı eski revizyon; dosyada "geçersiz" uyarısı olur
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
@@ -9,6 +10,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import type { Locale } from "@/lib/types";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const REVISION = /^[\p{L}\p{N} ._()\-/]{1,40}$/u;
 
 function resolveStore(): ExportStore | null {
   const service = getServiceSupabase();
@@ -23,7 +25,9 @@ export async function GET(request: Request) {
   const slug = q.get("slug") ?? "";
   const locale = q.get("locale") ?? "";
   const format = q.get("format") ?? "html";
-  if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf")) {
+  const revParam = q.get("revision");
+  const revision = revParam === null || revParam === "" ? undefined : revParam;
+  if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf") || (revision !== undefined && !REVISION.test(revision))) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
 
@@ -32,7 +36,7 @@ export async function GET(request: Request) {
 
   let manual;
   try {
-    manual = await store.load(slug, locale as Locale);
+    manual = await store.load(slug, locale as Locale, revision);
   } catch (e) {
     console.error("export hatası:", e instanceof Error ? e.message : e);
     return Response.json({ error: "unavailable" }, { status: 503 });

@@ -29,6 +29,8 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const manual =
     product.manuals.find((m) => m.locale === locale) ?? product.manuals[0] ?? null;
 
+  const previous = (product.previousManuals ?? []).filter((m) => m.locale === (manual?.locale ?? locale));
+
   const serviceText = encodeURIComponent(t.serviceMessage(product.name, product.model));
   const whatsappHref = company?.serviceWhatsapp
     ? `https://wa.me/${company.serviceWhatsapp.replace(/\D/g, "")}?text=${serviceText}`
@@ -91,6 +93,27 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           >
             {t.downloadHtml}
           </a>
+        )}
+        {previous.length > 0 && (
+          <details className="rounded-lg border border-neutral-200 px-3 py-2 text-sm dark:border-neutral-800">
+            <summary className="cursor-pointer font-medium">{t.previousRevisions}</summary>
+            <ul className="mt-2 flex flex-col gap-2">
+              {previous.map((p) => (
+                <li key={p.revision} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span>
+                    {p.revision} · {p.publishedAt}
+                  </span>
+                  <a
+                    href={`/api/export?slug=${encodeURIComponent(product.slug)}&locale=${p.locale}&revision=${encodeURIComponent(p.revision)}&format=html`}
+                    download
+                    className="underline"
+                  >
+                    HTML
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {printedHref && (
           <a href={printedHref} className="text-center text-sm underline">

@@ -26,6 +26,7 @@ type Dict = {
   revision: string;
   downloadPdf: string;
   downloadHtml: string;
+  previousRevisions: string;
   printedCopy: string;
   manual: string;
   assistantTitle: string;
@@ -45,6 +46,7 @@ export const dict: Record<Locale, Dict> = {
     revision: "Kılavuz revizyonu",
     downloadPdf: "Kılavuzu indir (PDF)",
     downloadHtml: "Kılavuzu HTML olarak indir",
+    previousRevisions: "Önceki revizyonlar",
     printedCopy: "Basılı kopya iste",
     manual: "Kullanım kılavuzu",
     assistantTitle: "Sorun mu var?",
@@ -63,6 +65,7 @@ export const dict: Record<Locale, Dict> = {
     revision: "Manual revision",
     downloadPdf: "Download manual (PDF)",
     downloadHtml: "Download manual as HTML",
+    previousRevisions: "Previous revisions",
     printedCopy: "Request a printed copy",
     manual: "Operating instructions",
     assistantTitle: "Having a problem?",
@@ -81,6 +84,7 @@ export const dict: Record<Locale, Dict> = {
     revision: "Revision der Anleitung",
     downloadPdf: "Betriebsanleitung herunterladen (PDF)",
     downloadHtml: "Betriebsanleitung als HTML herunterladen",
+    previousRevisions: "Frühere Revisionen",
     printedCopy: "Gedrucktes Exemplar anfordern",
     manual: "Betriebsanleitung",
     assistantTitle: "Gibt es ein Problem?",

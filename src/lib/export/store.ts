@@ -6,14 +6,16 @@ import type { ExportManual } from "./html";
 
 export interface ExportStore {
   /** Ürün/dil yayında değil ya da onaysızsa null. Dil yedeklemesi yapılmaz: istenen dilin kılavuzu ya da null. */
-  load(productSlug: string, locale: Locale): Promise<ExportManual | null>;
+  load(productSlug: string, locale: Locale, revision?: string): Promise<ExportManual | null>;
 }
 
 export function createDemoExportStore(): ExportStore {
   return {
-    async load(slug, locale) {
+    async load(slug, locale, revision) {
       const product = demoProducts.find((p) => p.slug === slug);
-      const manual = product?.manuals.find((m) => m.locale === locale);
+      const manual = [...(product?.manuals ?? []), ...(product?.previousManuals ?? [])].find(
+        (m) => m.locale === locale && (revision === undefined || m.revision === revision),
+      );
       if (!product || !manual) return null;
       const company = demoCompanies.find((c) => c.slug === product.companySlug);
       const chunks = (demoChunks[slug]?.[locale] ?? []).map((c) => ({
@@ -32,6 +34,7 @@ export function createDemoExportStore(): ExportStore {
         pdfUrl: manual.pdfUrl,
         approvedBy: "Örnek veri",
         approvedAt: null,
+        superseded: Boolean(product.previousManuals?.some((m) => m.locale === locale && m.revision === manual.revision)),
         chunks,
         errorCodes: [],
       };
@@ -42,7 +45,7 @@ export function createDemoExportStore(): ExportStore {
 /** Servis rolü istemcisi gerekir (manual_chunks, error_codes, approvals anon'a kapalı). */
 export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
   return {
-    async load(slug, locale) {
+    async load(slug, locale, revision) {
       const { data: product, error } = await db
         .from("products")
         .select("id, name, model, companies(name), manuals(id, locale, revision, published_at, pdf_url, status)")
@@ -61,7 +64,11 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
           pdf_url: string | null;
           status: string;
         }[]
-      ).find((m) => m.status === "published" && m.locale === locale);
+      ).find((m) =>
+        m.locale === locale &&
+        // revizyon verilmezse güncel (yayında); verilirse o revizyon: yayında ya da yerini yenisine bırakmış. Taslak asla.
+        (revision === undefined ? m.status === "published" : m.revision === revision && (m.status === "published" || m.status === "superseded")),
+      );
       if (!manual) return null;
 
       const { data: approval, error: aErr } = await db
@@ -92,6 +99,7 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
         pdfUrl: manual.pdf_url,
         approvedBy: approval.approved_by as string,
         approvedAt: approval.approved_at as string | null,
+        superseded: manual.status === "superseded",
         chunks: (chunks.data ?? []).map((c) => ({
           pageStart: (c.page_start as number | null) ?? 0,
           sectionTitle: (c.section_title as string | null) ?? "",

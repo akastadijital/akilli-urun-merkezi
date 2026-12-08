@@ -40,6 +40,12 @@ export const demoProducts: Product[] = [
         pdfUrl: "#",
       },
     ],
+    previousManuals: (["tr", "en", "de"] as const).map((locale) => ({
+      locale,
+      revision: "Rev. 0.9",
+      publishedAt: "2026-06-01",
+      pdfUrl: "#",
+    })),
   },
 ];
 
