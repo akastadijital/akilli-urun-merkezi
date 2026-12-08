@@ -2,6 +2,12 @@
 // Şu an yalnızca /admin (B) korumasını yapar; başka yol eklenecekse matcher'a ekleyip dallandırın.
 import { type NextRequest, NextResponse } from "next/server";
 import { adminYetkisi } from "./app/admin/yetki";
+import { allowRequest, createRateLimiter, recentCount } from "./lib/ai/ratelimit";
+
+// Kaba kuvvet sınırı: yanlış kimlik bilgisi gönderen istemci (IP) 10 dakikada en çok 10 kez denemeli; sonrası 429.
+// Bellek içi (örnek başına). Masaüstü uygulamasında kimlik bilgisi kabuktan otomatik gelir, etkilenmez.
+const YANLIS_DENEME = createRateLimiter({ limit: 10, windowMs: 10 * 60_000 });
+const istemciAnahtari = (r: NextRequest) => (r.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "yerel";
 
 export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === "/admin" || request.nextUrl.pathname.startsWith("/admin/")) {
@@ -12,7 +18,17 @@ export function proxy(request: NextRequest) {
     );
     // Parola tanımlı değilse panelin varlığı bile belli olmasın.
     if (sonuc === "kapali") return new NextResponse(null, { status: 404 });
+    const anahtar = istemciAnahtari(request);
+    // Kilitli istemci doğru parolayı da denese 429 alır: kaba kuvvet denemesi sonuç vermesin.
+    if (recentCount(YANLIS_DENEME, anahtar) >= YANLIS_DENEME.limit) {
+      return new NextResponse("Çok fazla deneme", {
+        status: 429,
+        headers: { "Retry-After": "600", "Cache-Control": "no-store" },
+      });
+    }
     if (sonuc === "red") {
+      // Başlıksız ilk istek (tarayıcı henüz parola sormadı) sayılmaz; yalnızca yanlış kimlik bilgisi sayılır.
+      if (request.headers.get("authorization")) allowRequest(YANLIS_DENEME, anahtar);
       return new NextResponse("Yetki gerekli", {
         status: 401,
         headers: { "WWW-Authenticate": 'Basic realm="admin", charset="UTF-8"', "Cache-Control": "no-store" },
