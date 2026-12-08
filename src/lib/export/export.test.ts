@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/export/route";
 import { createSupabaseExportStore } from "./store";
+import { renderSafetySheetHtml, riskliBolumSayisi } from "./guvenlik";
 import { esc, exportFileName, renderManualHtml, safeHttpUrl, type ExportManual } from "./html";
 
 const base: ExportManual = {
@@ -134,5 +135,46 @@ describe("eski revizyonlar (2023/1230: erişilebilir kalır, açıkça işaretli
   it("route: geçersiz revision 400", async () => {
     const r = await GET(new Request("http://t/api/export?slug=pk-200&locale=tr&revision=%3Cscript%3E"));
     expect(r.status).toBe(400);
+  });
+});
+
+describe("güvenlik föyü (2023/1230: temel güvenlik bilgisi baskıya hazır)", () => {
+  it("yalnızca riskli bölümler, metin kesilmeden ve kaçışlanarak; sayfa ve revizyon var; betik/dış kaynak yok", () => {
+    const html = renderSafetySheetHtml(base, "https://qr.ornek.test/p/x-1");
+    expect(html).toContain("Basınç");
+    expect(html).toContain("Kılavuz sayfası 12");
+    expect(html).not.toContain("Merhaba");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("Rev. 1.0");
+    expect(html).toContain("Teknik Sorumlu");
+    expect(html).toContain("https://qr.ornek.test/p/x-1");
+    expect(html).not.toMatch(/<script|<link|src=|@import/i);
+    expect(riskliBolumSayisi(base)).toBe(1);
+  });
+  it("riskli bölüm yoksa genel uyarı + açıklama; geçersiz adres yazılmaz; eski revizyon işaretli", () => {
+    const html = renderSafetySheetHtml(
+      { ...base, superseded: true, chunks: [{ pageStart: 1, sectionTitle: "Giriş", isRisk: false, content: "x" }] },
+      "javascript:alert(1)",
+    );
+    expect(html).toContain("risk olarak işaretlenmiş bölüm yok");
+    expect(html).toContain("LOTO");
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain("geçersiz bir revizyona");
+  });
+  it.each(["en", "de"] as const)("%s dilinde başlık", (locale) => {
+    const html = renderSafetySheetHtml({ ...base, locale }, null);
+    expect(html).toContain(locale === "en" ? "Essential safety information" : "Grundlegende Sicherheitsinformationen");
+    expect(html).toContain(`lang="${locale}"`);
+  });
+  it("route: format=guvenlik tarayıcıda açılır (inline), sıkı CSP, ürün adresi var", async () => {
+    const res = await get("slug=pk-200&locale=tr&format=guvenlik");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toMatch(/^inline; filename="pk-200-tr-.*-guvenlik\.html"$/);
+    expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
+    const html = await res.text();
+    expect(html).toContain("Temel güvenlik bilgileri");
+    expect(html).toContain("/p/pk-200");
+    expect((await get("slug=yok-urun&locale=tr&format=guvenlik")).status).toBe(404);
   });
 });

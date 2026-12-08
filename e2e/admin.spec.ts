@@ -39,3 +39,18 @@ test.describe("/admin (ölçüm hunisi)", () => {
     await ctx.close();
   });
 });
+
+test("/admin/uyum: ürün başına 2023/1230 maddeleri, 375px'te taşmaz", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  const page = await ctx.newPage();
+  const yanit = await page.goto("/admin/uyum");
+  expect(yanit?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: "Uyum (2023/1230)" })).toBeVisible();
+  const urun = page.getByTestId("uyum-urun").first();
+  await expect(urun).toContainText("PK-200");
+  await expect(urun.getByText("Basılı kopya talep yolu")).toBeVisible();
+  await expect(urun.getByText("Temel güvenlik bilgisi baskıya hazır (güvenlik föyü)")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Uyum" })).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await ctx.close();
+});

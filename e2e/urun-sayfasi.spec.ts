@@ -108,3 +108,19 @@ test("önceki revizyonlar 375px'te açılır; eski revizyon dosyası 'geçersiz'
   expect(await guncel.text()).not.toContain("geçersizdir");
 });
 
+
+test("güvenlik föyü bağlantısı 375px'te görünür; föy riskli bölümü ve ürün adresini taşır (2023/1230)", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/p/pk-200");
+  const link = page.getByTestId("guvenlik-foyu");
+  await expect(link).toBeVisible();
+  const href = await link.getAttribute("href");
+  expect(href).toMatch(/format=guvenlik/);
+  const res = await request.get(href!);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-disposition"]).toMatch(/^inline;/);
+  const html = await res.text();
+  expect(html).toMatch(/Temel güvenlik bilgileri|Essential safety information|Grundlegende Sicherheitsinformationen/);
+  expect(html).toContain("/p/pk-200");
+  expect(html).not.toContain("<script");
+});

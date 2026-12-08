@@ -29,6 +29,7 @@ type Dict = {
   revision: string;
   downloadPdf: string;
   downloadHtml: string;
+  safetySheet: string;
   previousRevisions: string;
   /** Kılavuz istenen dilde yoksa gösterilen dil için uyarı */
   manualOtherLanguage: (language: string) => string;
@@ -51,6 +52,7 @@ export const dict: Record<Locale, Dict> = {
     revision: "Kılavuz revizyonu",
     downloadPdf: "Kılavuzu indir (PDF)",
     downloadHtml: "Kılavuzu HTML olarak indir",
+    safetySheet: "Güvenlik föyü (yazdır)",
     previousRevisions: "Önceki revizyonlar",
     manualOtherLanguage: (l) => `Bu dilde kılavuz henüz yok; ${l} dilindeki kılavuz gösteriliyor.`,
     printedCopy: "Basılı kopya iste",
@@ -70,6 +72,7 @@ export const dict: Record<Locale, Dict> = {
     revision: "Manual revision",
     downloadPdf: "Download manual (PDF)",
     downloadHtml: "Download manual as HTML",
+    safetySheet: "Safety sheet (print)",
     previousRevisions: "Previous revisions",
     manualOtherLanguage: (l) => `No manual in this language yet; showing the manual in ${l}.`,
     printedCopy: "Request a printed copy",
@@ -89,6 +92,7 @@ export const dict: Record<Locale, Dict> = {
     revision: "Revision der Anleitung",
     downloadPdf: "Betriebsanleitung herunterladen (PDF)",
     downloadHtml: "Betriebsanleitung als HTML herunterladen",
+    safetySheet: "Sicherheitsblatt (drucken)",
     previousRevisions: "Frühere Revisionen",
     manualOtherLanguage: (l) =>
       `Noch keine Betriebsanleitung in dieser Sprache; es wird die Anleitung auf ${l} angezeigt.`,

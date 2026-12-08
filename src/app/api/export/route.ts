@@ -1,8 +1,10 @@
-// Sahip: A. Tek tıkla dışa aktarma: GET /api/export?slug=<ürün>&locale=<tr|en|de>&format=html|pdf
+// Sahip: A. Tek tıkla dışa aktarma: GET /api/export?slug=<ürün>&locale=<tr|en|de>&format=html|pdf|guvenlik
 //  - html: onaylı kılavuzun tek dosyalık, yazdırılabilir HTML'i (indirme)
+//  - guvenlik: riskli bölümlerden baskıya hazır güvenlik föyü (tarayıcıda açılır, yazdırılır; 2023/1230)
 //  - pdf : onaylı kılavuzun PDF'ine (manuals.pdf_url, üreticinin kendi dosyası) yönlendirir
 //  - revision (isteğe bağlı): yerini yenisine bırakmış onaylı eski revizyon; dosyada "geçersiz" uyarısı olur
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
+import { renderSafetySheetHtml } from "@/lib/export/guvenlik";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
 import { locales } from "@/lib/i18n";
@@ -27,7 +29,7 @@ export async function GET(request: Request) {
   const format = q.get("format") ?? "html";
   const revParam = q.get("revision");
   const revision = revParam === null || revParam === "" ? undefined : revParam;
-  if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf") || (revision !== undefined && !REVISION.test(revision))) {
+  if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf" && format !== "guvenlik") || (revision !== undefined && !REVISION.test(revision))) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
 
@@ -47,6 +49,20 @@ export async function GET(request: Request) {
     const pdf = safeHttpUrl(manual.pdfUrl);
     if (!pdf) return Response.json({ error: "pdf_not_available" }, { status: 404 });
     return Response.redirect(pdf, 302);
+  }
+
+  if (format === "guvenlik") {
+    // Föydeki adres: üretimde SITE_URL (kalıcı alan adı), yoksa isteğin kendi kökü.
+    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
+    return new Response(renderSafetySheetHtml(manual, `${kok}/p/${slug}`), {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Disposition": `inline; filename="${exportFileName(slug, manual).replace(/\.html$/, "-guvenlik.html")}"`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+      },
+    });
   }
 
   return new Response(renderManualHtml(manual), {

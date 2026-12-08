@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { safeHttpUrl } from "@/lib/export/html";
 import { getCompany, getProduct } from "@/lib/data";
@@ -113,6 +112,17 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
             className="text-center text-sm underline"
           >
             {t.downloadHtml}
+          </a>
+        )}
+        {manual && (
+          <a
+            href={`/api/export?slug=${encodeURIComponent(product.slug)}&locale=${manual.locale}&format=guvenlik`}
+            target="_blank"
+            rel="noopener"
+            data-testid="guvenlik-foyu"
+            className="text-center text-sm underline"
+          >
+            {t.safetySheet}
           </a>
         )}
         {previous.length > 0 && (

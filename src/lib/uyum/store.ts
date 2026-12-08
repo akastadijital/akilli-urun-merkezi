@@ -1,0 +1,104 @@
+// Sahip: A. Uyum denetimi verisi: her ürün için UyumGirdisi. Servis rolü gerekir (approvals, manual_chunks anon'a kapalı).
+// Satış demoları (products.demo_until dolu) denetime girmez: üretici onayı yoktur, yayınlanmaz.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { demoChunks, demoCompanies, demoProducts } from "@/lib/demo-data";
+import type { UyumGirdisi, UyumKilavuzu } from "./denetim";
+
+interface KilavuzSatiri {
+  id: string;
+  locale: string;
+  revision: string;
+  status: UyumKilavuzu["durum"];
+  pdf_url: string | null;
+  approvals: { approved_by: string }[] | null;
+}
+interface UrunSatiri {
+  slug: string;
+  name: string;
+  model: string;
+  serial_range: string | null;
+  status: string;
+  companies: { name: string; service_email: string | null; service_whatsapp: string | null } | null;
+  manuals: KilavuzSatiri[] | null;
+}
+
+async function parcaSay(db: SupabaseClient, manualId: string, yalnizRiskli: boolean): Promise<number> {
+  let q = db.from("manual_chunks").select("id", { count: "exact", head: true }).eq("manual_id", manualId);
+  if (yalnizRiskli) q = q.eq("is_risk", true);
+  const { count, error } = await q;
+  if (error) throw new Error(`manual_chunks sayımı başarısız: ${error.message}`);
+  return count ?? 0;
+}
+
+export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGirdisi[]> {
+  const { data, error } = await db
+    .from("products")
+    .select(
+      "slug, name, model, serial_range, status, companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by))",
+    )
+    .is("demo_until", null)
+    .order("slug");
+  if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
+  const urunler = (data ?? []) as unknown as UrunSatiri[];
+
+  return Promise.all(
+    urunler.map(async (u) => {
+      const kilavuzlar = await Promise.all(
+        (u.manuals ?? []).map(async (k): Promise<UyumKilavuzu> => {
+          // Parça sayımı yalnızca yayındaki kılavuz için gerekir (föy ve uyum yalnızca güncel revizyona bakar).
+          const yayinda = k.status === "published";
+          return {
+            dil: k.locale,
+            revizyon: k.revision,
+            durum: k.status,
+            pdfUrl: k.pdf_url,
+            onaylayan: k.approvals?.[0]?.approved_by ?? null,
+            parcaSayisi: yayinda ? await parcaSay(db, k.id, false) : 0,
+            riskliParca: yayinda ? await parcaSay(db, k.id, true) : 0,
+          };
+        }),
+      );
+      return {
+        urun: { slug: u.slug, ad: u.name, model: u.model, seriAraligi: u.serial_range, durum: u.status },
+        firma: {
+          ad: u.companies?.name ?? "",
+          servisEposta: u.companies?.service_email ?? null,
+          servisWhatsapp: u.companies?.service_whatsapp ?? null,
+        },
+        kilavuzlar,
+      };
+    }),
+  );
+}
+
+/** Supabase hiç ayarlı değilken örnek veri (testler ve yerel geliştirme). */
+export function ornekUyumGirdileri(): UyumGirdisi[] {
+  return demoProducts.map((p) => {
+    const f = demoCompanies.find((c) => c.slug === p.companySlug);
+    const parca = (dil: string) => (demoChunks[p.slug] as Record<string, { isRisk: boolean }[]> | undefined)?.[dil] ?? [];
+    return {
+      urun: { slug: p.slug, ad: p.name, model: p.model, seriAraligi: p.serialRange, durum: "published" },
+      firma: { ad: f?.name ?? "", servisEposta: f?.serviceEmail ?? null, servisWhatsapp: f?.serviceWhatsapp ?? null },
+      kilavuzlar: [
+        ...p.manuals.map((m) => ({
+          dil: m.locale,
+          revizyon: m.revision,
+          durum: "published" as const,
+          pdfUrl: m.pdfUrl,
+          onaylayan: "Örnek veri",
+          parcaSayisi: parca(m.locale).length,
+          riskliParca: parca(m.locale).filter((c) => c.isRisk).length,
+        })),
+        ...(p.previousManuals ?? []).map((m) => ({
+          dil: m.locale,
+          revizyon: m.revision,
+          durum: "superseded" as const,
+          pdfUrl: m.pdfUrl,
+          onaylayan: "Örnek veri",
+          parcaSayisi: 0,
+          riskliParca: 0,
+        })),
+      ],
+    };
+  });
+}
