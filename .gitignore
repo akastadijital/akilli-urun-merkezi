@@ -29,3 +29,6 @@ musteriler/*/*/kaynak/
 *.igs
 *.sldprt
 *.sldasm
+
+# Yedek zip dosyaları müşteri kılavuzu içerir
+urun-merkezi-yedek-*.zip

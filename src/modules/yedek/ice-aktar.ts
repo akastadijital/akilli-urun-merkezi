@@ -3,6 +3,9 @@
 // (kılavuzlar kilavuz_aktar / kilavuz_yayinla ile girer, yayın yalnızca yedekteki onay kaydıyla).
 import { unzipSync } from "fflate";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { icerikDenetle } from "@/modules/kurulum/dosya";
+import { ortamBilgisi } from "@/modules/gelisim/ortam";
+import { denetle } from "@/lib/manual/paket";
 import { yayinOnegi } from "./disa-aktar";
 import {
   adresleriCevir,
@@ -69,6 +72,11 @@ async function dosyalariYukle(sb: SupabaseClient, y: Yedek, baytlar: Map<string,
       sorun(r, `Dosya çok büyük, atlandı: ${d.yol}`);
       continue;
     }
+    const icerik = icerikDenetle(b, d.tip);
+    if (icerik) {
+      sorun(r, `Dosya atlandı (${d.yol}): ${icerik}`);
+      continue;
+    }
     let yeni = false;
     for (const kova of d.kovalar) {
       const x = await sb.storage.from(kova).upload(d.yol, b, { contentType: d.tip, upsert: false });
@@ -121,7 +129,12 @@ async function firmaEkle(sb: SupabaseClient, f: YedekFirma, r: Rapor): Promise<s
   return mevcut.id as string;
 }
 
-async function urunEkle(sb: SupabaseClient, firmaId: string, u: YedekUrun, r: Rapor): Promise<string | null> {
+async function urunEkle(
+  sb: SupabaseClient,
+  firmaId: string,
+  u: YedekUrun,
+  r: Rapor,
+): Promise<{ id: string; yeni: boolean } | null> {
   const var_ = await sb
     .from("products")
     .select("id, company_id, image_url, model_3d_url")
@@ -129,6 +142,7 @@ async function urunEkle(sb: SupabaseClient, firmaId: string, u: YedekUrun, r: Ra
     .maybeSingle();
   if (var_.error) throw var_.error;
   let urunId: string;
+  let yeni = false;
   if (!var_.data) {
     const e = await sb
       .from("products")
@@ -146,6 +160,7 @@ async function urunEkle(sb: SupabaseClient, firmaId: string, u: YedekUrun, r: Ra
       .single();
     if (e.error) throw e.error;
     urunId = (e.data as Satir).id as string;
+    yeni = true;
     r.urunYeni++;
   } else {
     const m = var_.data as Satir;
@@ -171,13 +186,13 @@ async function urunEkle(sb: SupabaseClient, firmaId: string, u: YedekUrun, r: Ra
   if (u.varliklar3d.length) {
     const mevcut = await sb.from("assets_3d").select("glb_url").eq("product_id", urunId);
     const var3d = new Set(((mevcut.data ?? []) as Satir[]).map((x) => x.glb_url));
-    const yeni = u.varliklar3d.filter((v) => !var3d.has(v.glb_url));
-    if (yeni.length) {
-      const a = await sb.from("assets_3d").insert(yeni.map((v) => ({ product_id: urunId, ...v })));
+    const eklenecek = u.varliklar3d.filter((v) => !var3d.has(v.glb_url));
+    if (eklenecek.length) {
+      const a = await sb.from("assets_3d").insert(eklenecek.map((v) => ({ product_id: urunId, ...v })));
       if (a.error) sorun(r, `${u.slug}: 3D varlıklar yazılamadı: ${a.error.message}`);
     }
   }
-  return urunId;
+  return { id: urunId, yeni };
 }
 
 async function hedefYayinlilar(sb: SupabaseClient, urunId: string): Promise<Map<string, HedefYayinli>> {
@@ -196,7 +211,11 @@ async function hedefYayinlilar(sb: SupabaseClient, urunId: string): Promise<Map<
   return harita;
 }
 
-async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, u: YedekUrun, r: Rapor) {
+/** TEST onayıyla (üretici onayı değildir) alınmış kılavuz CANLI ortama yayın/eski olarak girmez; taslak kalır. */
+const TEST_ONAYI = /^\s*test\b/i;
+
+async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: string, u: YedekUrun, r: Rapor) {
+  const canli = ortamBilgisi().ortam === "CANLI";
   const adimlar = kilavuzSirasi(u.kilavuzlar, await hedefYayinlilar(sb, urunId));
   for (const { kilavuz: k, yol } of adimlar) {
     const dil = k.paket.kilavuz.dil;
@@ -212,17 +231,32 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, u: YedekUrun,
         .maybeSingle();
       if (mevcut.error) throw mevcut.error;
       const durum = (mevcut.data as Satir | null)?.status;
-      if (durum && durum !== "draft") {
-        r.kilavuzVar++; // yayınlanmış/eskimiş olana dokunulmaz
+      if (durum) {
+        r.kilavuzVar++; // hedefte var olana (taslak dahil) dokunulmaz: birleştirme yalnızca ekler
         continue;
       }
       if (k.paket.parcalar.length === 0) throw new Error("kılavuzda bölüm yok (boş kılavuz içeri alınmaz)");
+      const dn = denetle(k.paket);
+      if (!dn.paket) throw new Error(`paket geçersiz: ${dn.hatalar.slice(0, 2).join(" ")}`);
+      if (k.paket.firma.slug !== firmaSlug || k.paket.urun.slug !== u.slug) {
+        throw new Error("paketin firma/ürün adresi yedekteki kayıtla uyuşmuyor");
+      }
+      let yol2 = yol;
+      if (
+        yol !== "taslak" &&
+        canli &&
+        k.onay &&
+        (TEST_ONAYI.test(k.onay.onaylayan) || TEST_ONAYI.test(k.onay.not ?? ""))
+      ) {
+        yol2 = "taslak";
+        sorun(r, `${etiket}: TEST onaylı kılavuz CANLI ortama yayınlanmaz; taslak olarak eklendi.`);
+      }
       const a = await sb.rpc("kilavuz_aktar", { paket: k.paket, ek: {} });
       if (a.error) throw a.error;
       const kilavuzId = (a.data as { kilavuz_id: string }).kilavuz_id;
-      if (yol !== "taslak") {
+      if (yol2 !== "taslak") {
         if (!k.onay) throw new Error("onay kaydı yok");
-        if (yol === "yayinla") {
+        if (yol2 === "yayinla") {
           const y = await sb.rpc("kilavuz_yayinla", {
             urun: u.slug,
             dil,
@@ -233,12 +267,14 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, u: YedekUrun,
           if (y.error) throw y.error;
         } else {
           // Eski sürüm: onay kaydı + "superseded"; hedefteki yayına dokunulmaz.
-          const o = await sb
-            .from("approvals")
-            .insert({ manual_id: kilavuzId, approved_by: k.onay.onaylayan, note: geriYuklemeNotu(k.onay) });
+          const o = await sb.rpc("kilavuz_eskit", {
+            urun: u.slug,
+            dil,
+            revizyon: rev,
+            onaylayan: k.onay.onaylayan,
+            not_: geriYuklemeNotu(k.onay),
+          });
           if (o.error) throw o.error;
-          const g = await sb.from("manuals").update({ status: "superseded" }).eq("id", kilavuzId);
-          if (g.error) throw g.error;
         }
       }
       r.kilavuzYeni++;
@@ -290,10 +326,11 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
         if (!firmaId) continue;
         for (const u of f.urunler) {
           try {
-            const urunId = await urunEkle(sb, firmaId, u, r);
-            if (!urunId) continue;
-            await kilavuzlariEkle(sb, urunId, u, r);
-            if (u.durum !== "draft") await urunDurumu(sb, urunId, u.durum, r, u.slug);
+            const urun = await urunEkle(sb, firmaId, u, r);
+            if (!urun) continue;
+            await kilavuzlariEkle(sb, urun.id, f.slug, u, r);
+            // Var olan ürünün durumuna dokunulmaz (arşivlenmiş ürün yeniden açılmaz, yayındaki arşivlenmez).
+            if (urun.yeni && u.durum !== "draft") await urunDurumu(sb, urun.id, u.durum, r, u.slug);
           } catch (e) {
             sorun(r, `${u.slug}: ${hataMetni(e)}`);
           }
