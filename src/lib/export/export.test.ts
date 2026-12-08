@@ -86,12 +86,32 @@ describe("eski revizyonlar (2023/1230: erişilebilir kalır, açıkça işaretli
       companies: { name: "F" },
       manuals: manuals.map((m) => ({ ...m, published_at: "2026-01-01", pdf_url: "https://o.test/k.pdf" })),
     };
-    const rows = (data: unknown) => ({ eq: () => ({ order: async () => ({ data, error: null }) }) });
+    const sonuc = (data: unknown) => {
+      const p = Promise.resolve({ data, error: null });
+      const z: Record<string, unknown> = { order: () => z, range: () => p, then: p.then.bind(p) };
+      return z;
+    };
+    const rows = (data: unknown) => ({ eq: () => sonuc(data) });
     return {
       from(t: string) {
-        if (t === "products") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: product, error: null }) }) }) }) };
+        if (t === "products")
+          return {
+            select: () => ({
+              eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: product, error: null }) }) }),
+            }),
+          };
         if (t === "approvals")
-          return { select: () => ({ eq: () => ({ order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: { approved_by: "T", approved_at: null }, error: null }) }) }) }) }) };
+          return {
+            select: () => ({
+              eq: () => ({
+                order: () => ({
+                  limit: () => ({
+                    maybeSingle: async () => ({ data: { approved_by: "T", approved_at: null }, error: null }),
+                  }),
+                }),
+              }),
+            }),
+          };
         return { select: () => rows([]) };
       },
     } as never;

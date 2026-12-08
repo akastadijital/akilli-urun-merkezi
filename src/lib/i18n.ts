@@ -9,10 +9,13 @@ export function pickLocale(acceptLanguage: string | null): Locale {
   const tags = acceptLanguage
     .split(",")
     .map((part) => {
-      const [tag, q] = part.trim().split(";q=");
-      return { tag: tag.toLowerCase(), q: q ? Number(q) : 1 };
+      const [tag, ...params] = part.split(";").map((x) => x.trim());
+      const qParam = params.find((p) => /^q\s*=/i.test(p));
+      const q = qParam ? Number(qParam.split("=")[1]) : 1;
+      return { tag: tag.toLowerCase(), q: Number.isFinite(q) ? q : 0 };
     })
-    .sort((a, b) => b.q - a.q);
+    .filter((t) => t.tag && t.q > 0) // q=0: "kabul etmiyorum"
+    .sort((a, b) => b.q - a.q); // kararlı sıralama: eşit q'da başlıktaki sıra korunur
   for (const { tag } of tags) {
     const base = tag.split("-")[0] as Locale;
     if (locales.includes(base)) return base;
@@ -53,8 +56,7 @@ export const dict: Record<Locale, Dict> = {
     printedCopy: "Basılı kopya iste",
     manual: "Kullanım kılavuzu",
     assistantTitle: "Sorun mu var?",
-    assistantSoon:
-      "Kılavuzdan, sayfa numarasıyla cevap veren servis asistanı burada olacak.",
+    assistantSoon: "Kılavuzdan, sayfa numarasıyla cevap veren servis asistanı burada olacak.",
     view3d: "3D incele",
     contactService: "Servise ulaşın",
     serviceMessage: (p, m) => `Merhaba, ${p} (${m}) için servis desteği istiyorum.`,
@@ -73,8 +75,7 @@ export const dict: Record<Locale, Dict> = {
     printedCopy: "Request a printed copy",
     manual: "Operating instructions",
     assistantTitle: "Having a problem?",
-    assistantSoon:
-      "A service assistant that answers from the manual, with page numbers, will appear here.",
+    assistantSoon: "A service assistant that answers from the manual, with page numbers, will appear here.",
     view3d: "View in 3D",
     contactService: "Contact service",
     serviceMessage: (p, m) => `Hello, I need service support for ${p} (${m}).`,
@@ -89,12 +90,12 @@ export const dict: Record<Locale, Dict> = {
     downloadPdf: "Betriebsanleitung herunterladen (PDF)",
     downloadHtml: "Betriebsanleitung als HTML herunterladen",
     previousRevisions: "Frühere Revisionen",
-    manualOtherLanguage: (l) => `Noch keine Betriebsanleitung in dieser Sprache; es wird die Anleitung auf ${l} angezeigt.`,
+    manualOtherLanguage: (l) =>
+      `Noch keine Betriebsanleitung in dieser Sprache; es wird die Anleitung auf ${l} angezeigt.`,
     printedCopy: "Gedrucktes Exemplar anfordern",
     manual: "Betriebsanleitung",
     assistantTitle: "Gibt es ein Problem?",
-    assistantSoon:
-      "Hier erscheint ein Service-Assistent, der mit Seitenangabe aus der Anleitung antwortet.",
+    assistantSoon: "Hier erscheint ein Service-Assistent, der mit Seitenangabe aus der Anleitung antwortet.",
     view3d: "In 3D ansehen",
     contactService: "Service kontaktieren",
     serviceMessage: (p, m) => `Hallo, ich benötige Service-Unterstützung für ${p} (${m}).`,

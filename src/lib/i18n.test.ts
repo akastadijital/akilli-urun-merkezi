@@ -14,3 +14,12 @@ describe("dict", () => {
     for (const l of locales) expect(Object.keys(dict[l]).sort()).toEqual(keys);
   });
 });
+
+describe("pickLocale: kalite değerleri", () => {
+  it("q=0 dili dışlar; boşluklu q okunur; eşit q'da sıra korunur", () => {
+    expect(pickLocale("tr;q=0, de")).toBe("de");
+    expect(pickLocale("en; q=0.4, tr; q=0.9")).toBe("tr");
+    expect(pickLocale("de, tr")).toBe("de");
+    expect(pickLocale("fr, tr;q=abc")).toBe(defaultLocale);
+  });
+});

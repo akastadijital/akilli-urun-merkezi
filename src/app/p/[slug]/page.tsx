@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { safeHttpUrl } from "@/lib/export/html";
 import { getCompany, getProduct } from "@/lib/data";
-import { dict, pickLocale } from "@/lib/i18n";
+import { defaultLocale, dict, pickLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import { TrackOnMount, TrackedLink } from "@/modules/olcum";
 import { ProductAssistant } from "../_components/ProductAssistant";
@@ -33,8 +35,14 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   if (!product) notFound();
   const company = await getCompany(product.companySlug);
 
+  // İstenen dil yoksa varsayılan dil (en), o da yoksa ilk yayınlı kılavuz.
   const manual =
-    product.manuals.find((m) => m.locale === locale) ?? product.manuals[0] ?? null;
+    product.manuals.find((m) => m.locale === locale) ??
+    product.manuals.find((m) => m.locale === defaultLocale) ??
+    product.manuals[0] ??
+    null;
+  // Yalnızca http(s) adresi; "#" örnek (demo) veri yer tutucusudur.
+  const pdfHref = manual ? (safeHttpUrl(manual.pdfUrl) ?? (manual.pdfUrl === "#" ? "#" : null)) : null;
 
   const previous = (product.previousManuals ?? []).filter((m) => m.locale === (manual?.locale ?? locale));
 
@@ -43,9 +51,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
     ? `https://wa.me/${company.serviceWhatsapp.replace(/\D/g, "")}?text=${serviceText}`
     : null;
   const printedHref = company?.serviceEmail
-    ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(
-        `${t.printedCopy}: ${product.model}`,
-      )}`
+    ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(`${t.printedCopy}: ${product.model}`)}`
     : null;
 
   return (
@@ -53,10 +59,10 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
       <TrackOnMount event="open" productSlug={product.slug} locale={locale} />
       <header className="flex flex-col gap-1">
         {company && <p className="text-sm text-neutral-500">{company.name}</p>}
-        <h1 className="text-2xl font-semibold">{product.name}</h1>
+        <h1 className="break-words text-2xl font-semibold">{product.name}</h1>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           <dt className="text-neutral-500">{t.model}</dt>
-          <dd>{product.model}</dd>
+          <dd className="min-w-0 break-words">{product.model}</dd>
           {product.serialRange && (
             <>
               <dt className="text-neutral-500">{t.serial}</dt>
@@ -79,16 +85,19 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           {t.manual}
         </h2>
         {manual && manual.locale !== locale && (
-          <p role="note" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          <p
+            role="note"
+            className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+          >
             {t.manualOtherLanguage(LANGUAGE_NAME[locale][manual.locale])}
           </p>
         )}
-        {manual ? (
+        {manual && pdfHref ? (
           <TrackedLink
             event="pdf_download"
             productSlug={product.slug}
             locale={locale}
-            href={manual.pdfUrl}
+            href={pdfHref}
             download
             className="rounded-lg bg-neutral-900 px-4 py-3 text-center font-medium text-white dark:bg-white dark:text-neutral-900"
           >
