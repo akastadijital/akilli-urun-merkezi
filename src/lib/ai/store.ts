@@ -1,5 +1,6 @@
 // Sahip: A. Kılavuz parçası deposu ve sohbet kaydı. Veritabanı ayrıntısı burada kalır;
 // arama/cevap mantığı (retrieve.ts, answer.ts) yalnızca bu arayüzlere bağlıdır.
+import { bugunTr } from "@/lib/tarih";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoChunks, demoProducts } from "@/lib/demo-data";
 import type { Locale } from "@/lib/types";
@@ -70,7 +71,7 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
         opts?.demo === true &&
         product.status !== "published" &&
         typeof product.demo_until === "string" &&
-        product.demo_until >= new Date().toISOString().slice(0, 10);
+        product.demo_until >= bugunTr();
       if (product.status !== "published" && !demoAcik) return null;
       const okunabilir = demoAcik ? "draft" : "published";
 

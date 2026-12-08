@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { farkHesapla, farkMarkdown } from "../../src/lib/manual/fark";
 import { aktarimSql, denetle, yayinSql } from "../../src/lib/manual/paket";
+import { demoBitisDenetle } from "../../src/lib/tarih";
 
 function arg(args: string[], ad: string): string | undefined {
   const i = args.indexOf(`--${ad}`);
@@ -48,8 +49,9 @@ if (komut === "denetle") {
   let sql = aktarimSql(paket);
   const demoBitis = arg(rest, "demo-bitis");
   if (demoBitis !== undefined) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(demoBitis)) {
-      console.error("--demo-bitis YYYY-AA-GG olmalı.");
+    const hata = demoBitisDenetle(demoBitis);
+    if (hata) {
+      console.error(hata);
       process.exit(2);
     }
     sql += `

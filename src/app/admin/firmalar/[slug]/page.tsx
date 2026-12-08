@@ -30,6 +30,7 @@ export const metadata: Metadata = {
 const NOKTA: Record<UrunSatiri["durum"], string> = {
   yayında: "bg-[#2e7d32] dark:bg-[#6fbf73]",
   taslak: "bg-[#d99a00] dark:bg-[#f0c04a]",
+  demo: "bg-[#5b7fa6] dark:bg-[#8fb0d4]",
   arşiv: "bg-[#c3cbd3] dark:bg-[#4a5866]",
 };
 
@@ -103,7 +104,7 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
                     aria-hidden
                     className={`size-1.5 rounded-full ${NOKTA[u.durum]}`}
                   />
-                  {u.durum}
+                  {u.durum === "demo" && u.demoBitis ? `satış demosu · ${u.demoBitis} bitiş` : u.durum}
                 </span>
               </div>
               <ul className="flex flex-wrap gap-2" aria-label="Kılavuzlar">

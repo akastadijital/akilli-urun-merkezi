@@ -1,3 +1,4 @@
+import { bugunTr } from "./tarih";
 import { demoCompanies, demoProducts } from "./demo-data";
 import { getServiceSupabase, getSupabase as supabase } from "./supabase";
 import type { Company, Locale, ManualVersion, Product } from "./types";
@@ -96,7 +97,7 @@ export async function getDemoProduct(slug: string): Promise<Product | null> {
     .maybeSingle();
   check(error, "products");
   if (!data || data.status === "published") return null;
-  if (typeof data.demo_until !== "string" || data.demo_until < new Date().toISOString().slice(0, 10)) return null;
+  if (typeof data.demo_until !== "string" || data.demo_until < bugunTr()) return null;
   const company = data.companies as unknown as { slug: string } | null;
   return {
     slug: data.slug,

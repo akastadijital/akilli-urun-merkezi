@@ -24,6 +24,20 @@ const kil = (o: Partial<KilavuzKaydi> & { id: string }): KilavuzKaydi => ({
 });
 
 describe("firmaDetayEsle", () => {
+  it("yayında olmayan ve demo_until dolu ürün satış demosu olarak görünür", () => {
+    const r = firmaDetayEsle(
+      firma,
+      [{ ...urun("p1", "A", "draft"), demo_until: "2027-01-01" }, { ...urun("p2", "B", "published"), demo_until: "2027-01-01" }],
+      [],
+      [],
+      [],
+    );
+    const a = r.urunler.find((u) => u.slug === "p1")!;
+    const b = r.urunler.find((u) => u.slug === "p2")!;
+    expect(a).toMatchObject({ durum: "demo", demoBitis: "2027-01-01" });
+    expect(b).toMatchObject({ durum: "yayında", demoBitis: null });
+  });
+
   it("eski revizyon yenisi varken gizlenir; başka kılavuz yoksa gösterilir", () => {
     const r = firmaDetayEsle(
       firma,
