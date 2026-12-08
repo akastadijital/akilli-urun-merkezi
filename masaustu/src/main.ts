@@ -78,6 +78,8 @@ let sunucu: { surec: UtilityProcess; gunluk: () => string[] } | null = null;
 let kasitliDurdurma = false;
 let port = 0;
 let pencere: BrowserWindow | null = null;
+/** Ana pencerenin yerel sunucu adresi (Git menüsü "Panel ana sayfası" için). */
+let panelAdresi: string | null = null;
 let hataPenceresi: BrowserWindow | null = null;
 let kurulumPenceresi: BrowserWindow | null = null;
 /** Açılışta (anahtar denetimi, güncelleme denetimi, sunucu beklemesi) görünen küçük pencere. */
@@ -218,6 +220,13 @@ function anaPencereyiAc(adres: string): void {
     });
   }
   const w = pencere;
+  panelAdresi = adres;
+  // Fare yan tuşları (Windows): geri/ileri.
+  w.removeAllListeners("app-command");
+  w.on("app-command", (_e, komut) => {
+    if (komut === "browser-backward") gezin("geri");
+    else if (komut === "browser-forward") gezin("ileri");
+  });
   w.webContents.removeAllListeners("will-navigate");
   w.webContents.on("will-navigate", (e, url) => {
     if (icerde(url)) return;
@@ -486,6 +495,20 @@ function elleDenetle(): void {
 
 // ---------- menü ----------
 
+/** Ana pencerede geri/ileri ya da panel ana sayfası (ürün sayfasından çıkış yolu). */
+function gezin(yon: "geri" | "ileri" | "panel"): void {
+  const w = pencere;
+  if (!w || w.isDestroyed()) return;
+  const g = w.webContents.navigationHistory;
+  if (yon === "geri") {
+    if (g.canGoBack()) g.goBack();
+  } else if (yon === "ileri") {
+    if (g.canGoForward()) g.goForward();
+  } else if (panelAdresi) {
+    void w.loadURL(`${panelAdresi}${ACILIS_YOLU}`);
+  }
+}
+
 function menuyuKur(): void {
   const uygulama: MenuItemConstructorOptions[] = [
     { label: "Anahtarları değiştir", click: () => void anahtarlariDegistir() },
@@ -505,6 +528,15 @@ function menuyuKur(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       { label: "Uygulama", submenu: uygulama },
+      {
+        label: "Git",
+        submenu: [
+          { label: "Geri", accelerator: "Alt+Left", click: () => gezin("geri") },
+          { label: "İleri", accelerator: "Alt+Right", click: () => gezin("ileri") },
+          { type: "separator" },
+          { label: "Panel ana sayfası", accelerator: "Alt+Home", click: () => gezin("panel") },
+        ],
+      },
       { role: "editMenu", label: "Düzen" },
       { role: "viewMenu", label: "Görünüm" },
     ]),
