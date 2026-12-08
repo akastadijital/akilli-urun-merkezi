@@ -508,7 +508,7 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     const q = async (sql: string) => (await x.query(sql)).rows;
     return {
       companies: await q("select slug, name, logo_url from companies order by slug"),
-      products: await q("select slug, name, model, serial_range, status, image_url from products order by slug"),
+      products: await q("select slug, name, model, serial_range, status, image_url, demo_until::text as demo_until from products order by slug"),
       manuals: await q(
         "select p.slug, m.locale, m.revision, m.published_at::text as published_at, m.pdf_url, m.status from manuals m join products p on p.id = m.product_id order by 1,2,3",
       ),
@@ -691,6 +691,31 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     await expect(
       d.exec("update manuals set status = 'published' where product_id = (select id from products where slug = 'demo-urun')"),
     ).rejects.toThrow();
+  });
+
+  it("gerçek aktarım demo işaretini siler (aktarimSql ve kilavuz_aktar aynı): onaysız gerçek taslak /demo'dan okunamaz", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "demodan-musteriye";
+    p.firma.slug = "demodan-firma";
+    const sql = await yeniDb();
+    const fn = await yeniDb();
+    try {
+      for (const x of [sql, fn]) {
+        await x.exec(aktarimSql(p));
+        await x.exec("update products set demo_until = current_date + 30 where slug = 'demodan-musteriye'");
+      }
+      p.kilavuz.revizyon = "gercek-r1";
+      await sql.exec(aktarimSql(p));
+      await aktar(fn, p);
+      for (const x of [sql, fn]) {
+        const r = await x.query<{ demo_until: string | null }>("select demo_until::text from products where slug = 'demodan-musteriye'");
+        expect(r.rows[0].demo_until).toBeNull();
+      }
+      expect(await durum(fn)).toEqual(await durum(sql));
+    } finally {
+      await sql.close();
+      await fn.close();
+    }
   });
 });
 
