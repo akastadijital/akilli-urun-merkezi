@@ -19,7 +19,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| pucrix | Panel denemesi düzeltmeleri: ürün sayfasında "Panele dön", parça seçimi kaldırılınca vurgu/teklif, gevşek hata kodu araması ("e 12", "error 12") | b/panel-deneme-duzeltmeleri | `masaustu/src/`, `src/modules/viewer3d/`, `src/app/p/_components/ProductAssistant.tsx`, `src/app/demo/.../DemoAsistan.tsx`, `src/lib/ai/retrieve.ts`, `src/lib/contracts.ts` (ek, isteğe bağlı prop) | 2026-12-08 |
+| — | — | — | — | — |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
@@ -78,6 +78,7 @@ B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
 - Ölçüm olaylarının hepsi bağlandı: `chat_question`/`chat_escalation` (A, #13), `view_3d`/`view_ar`/`quote_click` (B)
 
 ## Bitti
+- 2026-12-08 B: Panel elle denemesi düzeltmeleri (PR #63): masaüstünde ürün/firma/demo sayfasında "← Panele dön" düğmesi; sohbette parça seçimi kaldırılınca 3D vurgusu ve "teklif iste" de kalkar (`Viewer3DProps.selectedPart`, sözleşme eki); arama gevşek hata kodu yazımını bulur ("e 12", "E12", "error 12", "hata 12" → E-12). Deneme sürüyor: güncelleme v0.1.5 → v0.1.10 kendiliğinden geldi ✅
 - 2026-12-08 PDF işleme sertleştirmesi (PR a/isleme-sertlestirme): risk içeren ya da hata kodu başlatan satır üst/alt bilgi sayılıp silinmez; içindekiler sayfası içinde risk satırı varsa korunur, atılan içindekiler sayfaları uyarıya yazılır; NUL ve eşleşmeyen vekil karakterler temizlenir; numaralı başlık zinciri araması 4000 adayda sınırlanır; paket doğrulayıcı takvimde olmayan tarihi (2026-02-31) reddeder
 - 2026-12-08 Ürün sayfası/dışa aktarma sertleştirmesi (PR a/urun-sayfasi-sertlestirme): dışa aktarma ve yedek parçaları sayfa + özgün sırayla (`ord`), dışa aktarma >1000 parçada sayfalı; Accept-Language q değerleri (q=0 dışlanır, boşluklu q); kılavuz dili yedeği önce varsayılan dil; PDF düğmesi yalnızca http(s) adresiyle; üç dilli 404 sayfası; uzun ürün adı/model taşmaz
 - 2026-12-08 Yedek içe aktarma sertleştirmesi (PR a/yedek-koruma): CANLI ortama TEST onaylı kılavuz yayınlanmaz (taslak kalır); paket doğrulayıcıdan ve firma/ürün adresi eşleşmesinden geçmeden alınmaz; hedefte var olan revizyona (taslak dahil) dokunulmaz; var olan ürünün durumu değişmez; eski sürüm `kilavuz_eskit` ile tek işlemde; dosya içeriği (magic bytes) denetlenir; `*.zip` yedekleri .gitignore'da; yükleme `maxDuration` 300 sn. İçe aktarma için fake istemcili 6 test
