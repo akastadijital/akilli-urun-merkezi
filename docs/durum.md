@@ -19,7 +19,7 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | — |
+| pucrix | Panel denemesi düzeltmeleri: ürün sayfasında "Panele dön", parça seçimi kaldırılınca vurgu/teklif, gevşek hata kodu araması ("e 12", "error 12") | b/panel-deneme-duzeltmeleri | `masaustu/src/`, `src/modules/viewer3d/`, `src/app/p/_components/ProductAssistant.tsx`, `src/app/demo/.../DemoAsistan.tsx`, `src/lib/ai/retrieve.ts`, `src/lib/contracts.ts` (ek, isteğe bağlı prop) | 2026-12-08 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
