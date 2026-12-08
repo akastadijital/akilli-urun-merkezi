@@ -78,7 +78,12 @@ describe("paketUret", () => {
     const s = uret([
       `1. Setup\n${GOVDE}\n\n2. Operation\n${GOVDE}\n7. Scan the code with your phone\n\n3. Maintenance\n${GOVDE}\n\n4. Troubleshooting\n${GOVDE}`,
     ]);
-    expect(s.paket!.parcalar.map((c) => c.baslik)).toEqual(["1. Setup", "2. Operation", "3. Maintenance", "4. Troubleshooting"]);
+    expect(s.paket!.parcalar.map((c) => c.baslik)).toEqual([
+      "1. Setup",
+      "2. Operation",
+      "3. Maintenance",
+      "4. Troubleshooting",
+    ]);
   });
 
   it("taranmış PDF'i (metin yok) reddeder", () => {
@@ -127,5 +132,38 @@ describe("pdfSayfalari", () => {
   it("bozuk PDF'te anlaşılır hata verir", async () => {
     const r = await pdfSayfalari(new TextEncoder().encode("%PDF-1.4\ngarbage"));
     expect(r.tamam).toBe(false);
+  });
+});
+
+describe("paketUret: emniyet korumaları", () => {
+  const sayfa = (n: number, govde: string) => `ACME PK-200 Kullanım Kılavuzu\nUYARI: Yüksek voltaj\n${govde}\n${n}`;
+  const girdi = (sayfalar: string[]) => ({
+    sayfalar,
+    firma: { slug: "f", ad: "F" },
+    urun: { slug: "u", ad: "U", model: "M" },
+    kilavuz: { dil: "tr" as const, revizyon: "r1", yayinTarihi: "2026-01-01", pdfUrl: "https://x/y.pdf" },
+  });
+
+  it("her sayfada tekrar eden uyarı satırı üst bilgi sayılıp silinmez", () => {
+    const s = paketUret(
+      girdi(
+        [1, 2, 3, 4, 5, 6].map((n) =>
+          sayfa(n, `1.${n} Bölüm ${n}\nBu bölüm ${n} için ayrıntılı çalışma adımları ve notlar burada yazılıdır.`),
+        ),
+      ),
+    );
+    expect(s.paket).not.toBeNull();
+    expect(s.paket!.parcalar.some((p) => /Yüksek voltaj/.test(p.metin))).toBe(true);
+  });
+
+  it("NUL ve eşleşmeyen vekil karakterler temizlenir", () => {
+    const s = paketUret(
+      girdi([
+        sayfa(1, "1 Giriş\nBu metinde \u0000 gizli NUL ve \uD800 yalnız vekil karakter bulunuyor, uzunca bir cümle."),
+      ]),
+    );
+    expect(s.paket).not.toBeNull();
+    const m = s.paket!.parcalar.map((p) => p.metin).join(" ");
+    expect(m).not.toMatch(/[\u0000\uD800]/);
   });
 });

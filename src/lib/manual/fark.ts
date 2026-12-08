@@ -56,9 +56,14 @@ function kodAlanlari(a: PaketHataKodu, b: PaketHataKodu): string[] {
 
 export function farkHesapla(eski: Paket, yeni: Paket): Fark {
   const kritik: string[] = [];
-  if (eski.urun.slug !== yeni.urun.slug) kritik.push(`Ürün farklı: ${eski.urun.slug} → ${yeni.urun.slug}. Aynı ürünün revizyonlarını karşılaştırın.`);
-  if (eski.kilavuz.dil !== yeni.kilavuz.dil) kritik.push(`Dil farklı: ${eski.kilavuz.dil} → ${yeni.kilavuz.dil}. Aynı dilin revizyonlarını karşılaştırın.`);
-  if (eski.kilavuz.revizyon === yeni.kilavuz.revizyon) kritik.push(`Revizyon numarası aynı (${yeni.kilavuz.revizyon}): yayınlanmış revizyon değiştirilemez, yeni numara verin.`);
+  if (eski.urun.slug !== yeni.urun.slug)
+    kritik.push(`Ürün farklı: ${eski.urun.slug} → ${yeni.urun.slug}. Aynı ürünün revizyonlarını karşılaştırın.`);
+  if (eski.kilavuz.dil !== yeni.kilavuz.dil)
+    kritik.push(`Dil farklı: ${eski.kilavuz.dil} → ${yeni.kilavuz.dil}. Aynı dilin revizyonlarını karşılaştırın.`);
+  if (eski.kilavuz.revizyon === yeni.kilavuz.revizyon)
+    kritik.push(
+      `Revizyon numarası aynı (${yeni.kilavuz.revizyon}): yayınlanmış revizyon değiştirilemez, yeni numara verin.`,
+    );
 
   const a = anahtarla(eski.parcalar);
   const b = anahtarla(yeni.parcalar);
@@ -68,7 +73,13 @@ export function farkHesapla(eski: Paket, yeni: Paket): Fark {
   for (const [k, p] of b) {
     const o = a.get(k);
     if (!o) {
-      parcalar.push({ baslik: p.baslik, parcaEtiketi: p.parcaEtiketi, tur: "eklendi", sayfaSonra: p.sayfaBaslangic, riskSonra: p.risk });
+      parcalar.push({
+        baslik: p.baslik,
+        parcaEtiketi: p.parcaEtiketi,
+        tur: "eklendi",
+        sayfaSonra: p.sayfaBaslangic,
+        riskSonra: p.risk,
+      });
       continue;
     }
     const metin = norm(o.metin) !== norm(p.metin);
@@ -87,13 +98,25 @@ export function farkHesapla(eski: Paket, yeni: Paket): Fark {
       riskOnce: o.risk,
       riskSonra: p.risk,
     });
-    if (o.risk && !p.risk) kritik.push(`RİSK İŞARETİ KALDIRILDI: "${p.baslik}" (s. ${p.sayfaBaslangic}). Üretici teknik sorumlusu bunu özellikle onaylamalı.`);
+    if (o.risk && !p.risk)
+      kritik.push(
+        `RİSK İŞARETİ KALDIRILDI: "${p.baslik}" (s. ${p.sayfaBaslangic}). Üretici teknik sorumlusu bunu özellikle onaylamalı.`,
+      );
     if (!o.risk && p.risk) kritik.push(`Risk işareti eklendi: "${p.baslik}" (s. ${p.sayfaBaslangic}).`);
   }
   for (const [k, o] of a) {
     if (b.has(k)) continue;
-    parcalar.push({ baslik: o.baslik, parcaEtiketi: o.parcaEtiketi, tur: "silindi", sayfaOnce: o.sayfaBaslangic, riskOnce: o.risk });
-    if (o.risk) kritik.push(`RİSKLİ BÖLÜM SİLİNDİ: "${o.baslik}" (eski s. ${o.sayfaBaslangic}). Gerçekten kalktığından emin olun.`);
+    parcalar.push({
+      baslik: o.baslik,
+      parcaEtiketi: o.parcaEtiketi,
+      tur: "silindi",
+      sayfaOnce: o.sayfaBaslangic,
+      riskOnce: o.risk,
+    });
+    if (o.risk)
+      kritik.push(
+        `RİSKLİ BÖLÜM SİLİNDİ: "${o.baslik}" (eski s. ${o.sayfaBaslangic}). Gerçekten kalktığından emin olun.`,
+      );
   }
 
   const eskiKod = new Map(eski.hataKodlari.map((c) => [c.kod, c]));
@@ -119,7 +142,12 @@ export function farkHesapla(eski: Paket, yeni: Paket): Fark {
   };
 }
 
-const ETIKET: Record<DegisimTuru, string> = { eklendi: "Eklendi", silindi: "Silindi", degisti: "Değişti", tasindi: "Sayfası değişti" };
+const ETIKET: Record<DegisimTuru, string> = {
+  eklendi: "Eklendi",
+  silindi: "Silindi",
+  degisti: "Değişti",
+  tasindi: "Sayfası değişti",
+};
 
 export function farkMarkdown(f: Fark): string {
   const sayi = (t: DegisimTuru) => f.parcalar.filter((p) => p.tur === t).length;
@@ -137,14 +165,27 @@ export function farkMarkdown(f: Fark): string {
   if (f.parcalar.length) {
     satir.push("## Bölümler", "", "| Durum | Bölüm | Sayfa | Risk |", "| --- | --- | --- | --- |");
     for (const p of f.parcalar) {
-      const sayfa = p.sayfaOnce !== undefined && p.sayfaSonra !== undefined && p.sayfaOnce !== p.sayfaSonra ? `${p.sayfaOnce} → ${p.sayfaSonra}` : String(p.sayfaSonra ?? p.sayfaOnce ?? "");
-      const risk = p.riskOnce !== undefined && p.riskSonra !== undefined && p.riskOnce !== p.riskSonra ? `${p.riskOnce ? "var" : "yok"} → ${p.riskSonra ? "var" : "yok"}` : (p.riskSonra ?? p.riskOnce) ? "var" : "yok";
+      const sayfa =
+        p.sayfaOnce !== undefined && p.sayfaSonra !== undefined && p.sayfaOnce !== p.sayfaSonra
+          ? `${p.sayfaOnce} → ${p.sayfaSonra}`
+          : String(p.sayfaSonra ?? p.sayfaOnce ?? "");
+      const risk =
+        p.riskOnce !== undefined && p.riskSonra !== undefined && p.riskOnce !== p.riskSonra
+          ? `${p.riskOnce ? "var" : "yok"} → ${p.riskSonra ? "var" : "yok"}`
+          : (p.riskSonra ?? p.riskOnce)
+            ? "var"
+            : "yok";
       satir.push(`| ${ETIKET[p.tur]} | ${p.baslik.replace(/\|/g, "\\|")} | ${sayfa} | ${risk} |`);
     }
     satir.push("");
   }
   if (f.hataKodlari.length) {
-    satir.push("## Hata kodları", "", ...f.hataKodlari.map((k) => `- ${k.kod}: ${k.tur === "degisti" ? `değişti (${k.alanlar?.join(", ")})` : k.tur}`), "");
+    satir.push(
+      "## Hata kodları",
+      "",
+      ...f.hataKodlari.map((k) => `- ${k.kod}: ${k.tur === "degisti" ? `değişti (${k.alanlar?.join(", ")})` : k.tur}`),
+      "",
+    );
   }
   return satir.join("\n");
 }
