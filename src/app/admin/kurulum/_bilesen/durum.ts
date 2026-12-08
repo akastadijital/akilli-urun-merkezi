@@ -11,6 +11,9 @@ export interface FormDurumu {
   liste?: string[];
   /** Paketin durdurmayan uyarıları (4. adım). */
   uyarilar?: string[];
+  /** Üretici onay bağlantısı (yalnızca oluşturulduğu yanıtta; veritabanında yalnızca özeti durur). */
+  baglanti?: string;
+  baglantiBitis?: string;
 }
 
 export const BOS_DURUM: FormDurumu = { hatalar: {} };

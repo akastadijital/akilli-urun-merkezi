@@ -7,7 +7,10 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
-import { denetle } from "@/lib/manual/paket";
+import { SITE_URL } from "@/app/(site)/site";
+import { paketUret } from "@/lib/manual/isle";
+import { denetle, type Paket } from "@/lib/manual/paket";
+import { pdfSayfalari } from "@/lib/manual/pdf-oku";
 import {
   adresDegisimi,
   aktarimEki,
@@ -36,9 +39,11 @@ import {
   servisVar,
   taslakIcerik,
 } from "@/modules/kurulum/cekirdek";
-import { dosyaDenetle, dosyaYukle } from "@/modules/kurulum/dosya";
+import { dosyaDenetle, dosyaYukle, kaynakPdfOku } from "@/modules/kurulum/dosya";
 import { firmaFormuDenetle, kilavuzFormuDenetle, urunFormuDenetle, type AlanHatalari, type Dil } from "@/modules/kurulum/form";
 import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
+import { istekOlustur } from "@/modules/onay/deposu";
+import { jetonUret, onayAdresi } from "@/modules/onay/jeton";
 import { paketUyumu } from "@/modules/kurulum/paket-uyum";
 import {
   doluAdresler,
@@ -360,6 +365,40 @@ export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<
 }
 
 /**
+ * Adım 4'ün ortak sonu (elle yüklenen paket ve PDF'ten otomatik işleme): sihirbazla uyum → sahiplik → kilavuz_aktar
+ * (TASLAK) → taslağı kaydet → 5. adım. Hata durumunda formun durumunu döndürür; başarıda yönlendirir.
+ */
+async function paketiAktar(
+  t: KurulumTaslagi,
+  u: UrunTaslagi,
+  paket: Paket,
+  uyarilar: string[],
+  damga: string,
+): Promise<FormDurumu> {
+  const uyum = paketUyumu(paket, t.veri.firma, u);
+  if (uyum.length > 0)
+    return { hatalar: {}, genel: "Paket bu ürünle uyuşmuyor; aktarılmadı.", liste: uyum, uyarilar };
+
+  const sahip = await cekirdekUrunFirmasi(u.slug);
+  if (sahip.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+  const sahiplik = urunSahipligi(sahip.veri, t.firmaSlug);
+  if (sahiplik) return { hatalar: {}, genel: sahiplik };
+  // Yeni firma kipinde firma adresi çekirdekte başka bir kayıtsa aktarılmaz (bu taslağın önceki aktarımı hariç).
+  if (!t.veri.firmaKilitli && !t.veri.urunEkleme) {
+    const d = await cekirdekDurumu(t);
+    if (!d) return { hatalar: {}, genel: VT_YOK };
+    const red = yeniFirmaAktarimi(t.veri, d.cekirdekte, d.oncekiAktarim);
+    if (red) return { hatalar: {}, genel: red };
+  }
+
+  const a = await kilavuzAktar(paket, aktarimEki(t, u));
+  if (!a.tamam) return { hatalar: {}, genel: a.neden, uyarilar };
+  const k = await taslakKaydet(aktarimSonrasi(t, u.slug, uyarilar), damga);
+  if (!k.tamam) return { hatalar: {}, genel: `Kılavuz taslak olarak aktarıldı ama kurulum kaydedilemedi: ${k.neden}` };
+  redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=5`));
+}
+
+/**
  * Adım 4 (ürün başına): /kilavuz-isle paketini (JSON) yükle → denetle → sihirbazla uyum → kilavuz_aktar (TASLAK).
  * Paket kovaya yazılmaz; doğrudan veritabanına aktarılır. Başarılıysa firma ve ürün adresi kilitlenir, ürün 5.
  * adıma geçer. Aynı revizyon taslaksa yeniden aktarılabilir (içerik yenilenir); yayınlanmışsa fonksiyonun hatası.
@@ -391,27 +430,65 @@ export async function paketAktar(_onceki: FormDurumu, fd: FormData): Promise<For
   const den = denetle(girdi);
   if (!den.paket)
     return { hatalar: {}, genel: "Paket denetimden geçmedi; aktarılmadı.", liste: den.hatalar, uyarilar: den.uyarilar };
-  const uyum = paketUyumu(den.paket, t.veri.firma, u);
-  if (uyum.length > 0)
-    return { hatalar: {}, genel: "Paket bu ürünle uyuşmuyor; aktarılmadı.", liste: uyum, uyarilar: den.uyarilar };
+  return paketiAktar(t, u, den.paket, den.uyarilar, damga.damga);
+}
 
-  const sahip = await cekirdekUrunFirmasi(u.slug);
-  if (sahip.durum === "yok") return { hatalar: {}, genel: VT_YOK };
-  const sahiplik = urunSahipligi(sahip.veri, t.firmaSlug);
-  if (sahiplik) return { hatalar: {}, genel: sahiplik };
-  // Yeni firma kipinde firma adresi çekirdekte başka bir kayıtsa aktarılmaz (bu taslağın önceki aktarımı hariç).
-  if (!t.veri.firmaKilitli && !t.veri.urunEkleme) {
-    const d = await cekirdekDurumu(t);
-    if (!d) return { hatalar: {}, genel: VT_YOK };
-    const red = yeniFirmaAktarimi(t.veri, d.cekirdekte, d.oncekiAktarim);
-    if (red) return { hatalar: {}, genel: red };
+/**
+ * Adım 4 (ürün başına), otomatik yol: 3. adımda yüklenen PDF'ten paket üretir (bölümleme, risk işareti, hata kodları;
+ * çeviri ve parça etiketi yok) → paketAktar ile aynı denetim ve aktarım (TASLAK). Anahtar gerekmez; yalnızca servis
+ * anahtarıyla kaynak kovasından PDF okunur. Üretilen paket denetimden geçmezse aktarılmaz; uyarılar 5. adıma taşınır.
+ */
+export async function pdfdenIsle(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const t = g.t;
+  const u = t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
+  if (!u) return { hatalar: {}, genel: "Ürün bu kurulumda yok; Ürünler adımından seçin." };
+  if (!u.kilavuz) return { hatalar: {}, genel: "Önce 3. adımda kılavuz bilgilerini kaydedin." };
+  if (!u.kilavuz.pdf) return { hatalar: {}, genel: "Otomatik işleme için 3. adımda kılavuz PDF'i yüklenmiş olmalı." };
+  const damga = formDamgasi(metin(fd, "guncelleme"), t.guncelleme);
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
+
+  const oku = await kaynakPdfOku(u.kilavuz.pdf, t.firmaSlug);
+  if (!oku.tamam) return { hatalar: {}, genel: oku.neden };
+  const sayfalar = await pdfSayfalari(oku.bayt);
+  if (!sayfalar.tamam) return { hatalar: {}, genel: sayfalar.neden };
+
+  const sonuc = paketUret({
+    sayfalar: sayfalar.sayfalar,
+    firma: { slug: t.firmaSlug, ad: t.veri.firma.ad },
+    urun: { slug: u.slug, ad: u.ad, model: u.model, ...(u.seri ? { seriAraligi: u.seri } : {}) },
+    kilavuz: { dil: u.kilavuz.dil, revizyon: u.kilavuz.revizyon, yayinTarihi: u.kilavuz.tarih, pdfUrl: u.kilavuz.pdf },
+  });
+  if (!sonuc.paket) {
+    return {
+      hatalar: {},
+      genel: sonuc.hata ?? "PDF otomatik işlenemedi.",
+      ...(sonuc.hatalar.length > 0 ? { liste: sonuc.hatalar } : {}),
+      uyarilar: sonuc.uyarilar,
+    };
   }
+  return paketiAktar(t, u, sonuc.paket, sonuc.uyarilar, damga.damga);
+}
 
-  const a = await kilavuzAktar(den.paket, aktarimEki(t, u));
-  if (!a.tamam) return { hatalar: {}, genel: a.neden, uyarilar: den.uyarilar };
-  const k = await taslakKaydet(aktarimSonrasi(t, u.slug, den.uyarilar), damga.damga);
-  if (!k.tamam) return { hatalar: {}, genel: `Kılavuz taslak olarak aktarıldı ama kurulum kaydedilemedi: ${k.neden}` };
-  redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=5`));
+/**
+ * Adım 7 (ürün başına), önerilen yol: üreticinin yetkilisine tek kullanımlık onay bağlantısı. Bağlantı (jeton) yalnızca bu
+ * yanıtta döner; veritabanında SHA-256 özeti durur. Yeni bağlantı eskisini iptal eder. Onay ya da değişiklik isteği
+ * bağlantı sayfasından gelir (/onay/<jeton>); onayda kılavuz yayınlanır.
+ */
+export async function onayBaglantisiOlustur(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const u = g.t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
+  if (!u?.kilavuz || !u.kilitli) return { hatalar: {}, genel: "Önce paketi aktarın (4. adım)." };
+  const { jeton, ozet } = jetonUret();
+  const r = await istekOlustur({ urun: u.slug, dil: u.kilavuz.dil, revizyon: u.kilavuz.revizyon, ozet });
+  if (!r.tamam) return { hatalar: {}, genel: r.neden };
+  return { hatalar: {}, baglanti: onayAdresi(SITE_URL, jeton), baglantiBitis: r.veri.bitis };
 }
 
 /**

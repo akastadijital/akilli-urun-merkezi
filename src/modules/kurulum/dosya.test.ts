@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const servis = vi.hoisted(() => ({ istemci: null as unknown }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
 
-import { dosyaDenetle, dosyaYukle, SINIRLAR } from "./dosya";
+import { dosyaDenetle, dosyaYukle, kaynakPdfOku, SINIRLAR } from "./dosya";
 
 const MB = 1024 * 1024;
 
@@ -117,5 +117,50 @@ describe("dosyaYukle", () => {
     const f = new File([new Uint8Array(10)], "a.png", { type: "image/png" });
     await dosyaYukle(f, "gorsel", "ornek-makine");
     expect(s.silinen).toEqual([]);
+  });
+});
+
+describe("kaynakPdfOku", () => {
+  const TEMEL = "https://x.supabase.co/storage/v1/object/public/yayin/";
+  const YOL = "ornek/0123456789ab-kilavuz.pdf";
+  function indirenIstemci(baytlar: Uint8Array | null) {
+    const indirilen: { kova: string; yol: string }[] = [];
+    return {
+      indirilen,
+      storage: {
+        from: (kova: string) => ({
+          getPublicUrl: (yol: string) => ({ data: { publicUrl: `https://x.supabase.co/storage/v1/object/public/${kova}/${yol}` } }),
+          download: async (yol: string) => {
+            indirilen.push({ kova, yol });
+            return baytlar ? { data: new Blob([new Uint8Array(baytlar)]), error: null } : { data: null, error: { message: "yok" } };
+          },
+        }),
+      },
+    };
+  }
+
+  it("kendi yayin adresinden kaynak kovasındaki PDF'i okur", async () => {
+    const s = indirenIstemci(new Uint8Array([1, 2, 3]));
+    servis.istemci = s;
+    const r = await kaynakPdfOku(TEMEL + YOL, "ornek");
+    expect(r).toEqual({ tamam: true, bayt: new Uint8Array([1, 2, 3]) });
+    expect(s.indirilen).toEqual([{ kova: "kaynak", yol: YOL }]);
+  });
+  it("başka sunucunun adresini ve beklenmeyen yolları okumaz (SSRF/yol gezme yok)", async () => {
+    const s = indirenIstemci(new Uint8Array([1]));
+    servis.istemci = s;
+    expect((await kaynakPdfOku("https://evil.test/a.pdf", "ornek")).tamam).toBe(false);
+    // Başka firmanın klasöründeki geçerli biçimli yol da okunmaz.
+    expect((await kaynakPdfOku(TEMEL + YOL, "baska-firma")).tamam).toBe(false);
+    expect((await kaynakPdfOku(TEMEL + "../gizli/x.pdf", "ornek")).tamam).toBe(false);
+    expect((await kaynakPdfOku(TEMEL + "ornek/%2e%2e/0123456789ab-x.pdf", "ornek")).tamam).toBe(false);
+    expect((await kaynakPdfOku(TEMEL + "ornek/x.pdf", "ornek")).tamam).toBe(false);
+    expect(s.indirilen).toEqual([]);
+  });
+  it("kova okuma hatasında anlaşılır neden verir; anahtar yoksa reddeder", async () => {
+    servis.istemci = indirenIstemci(null);
+    expect(await kaynakPdfOku(TEMEL + YOL, "ornek")).toEqual({ tamam: false, neden: "PDF kaynak kovasından okunamadı." });
+    servis.istemci = null;
+    expect((await kaynakPdfOku(TEMEL + YOL, "ornek")).tamam).toBe(false);
   });
 });
