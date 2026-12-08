@@ -1,0 +1,87 @@
+{
+  "surum": 1,
+  "firma": {
+    "slug": "ornek-makine",
+    "ad": "Örnek Makine A.Ş."
+  },
+  "urun": {
+    "slug": "pk-200",
+    "ad": "Paketleme Makinesi",
+    "model": "PK-200",
+    "seriAraligi": "2026-0001 – 2026-9999"
+  },
+  "kilavuz": {
+    "dil": "de",
+    "revizyon": "Rev. 1.1 (BEISPIEL)",
+    "yayinTarihi": "2026-12-08",
+    "pdfUrl": "https://ornek.test/pk-200-kilavuz-de.pdf"
+  },
+  "parcalar": [
+    {
+      "baslik": "BEISPIEL: Tägliche Reinigung",
+      "sayfaBaslangic": 8,
+      "sayfaBitis": 8,
+      "metin": "BEISPIELTEXT. Wischen Sie die Bandoberfläche am Schichtende mit einem feuchten Tuch ab. Verwenden Sie keine Lösungsmittel oder scheuernden Reiniger. Stellen Sie vor der Reinigung sicher, dass die Maschine vollständig stillsteht.",
+      "parcaEtiketi": "konveyor",
+      "risk": false,
+      "riskGozdenGecirildi": true
+    },
+    {
+      "baslik": "BEISPIEL: Wartung des Drucksensors",
+      "sayfaBaslangic": 12,
+      "sayfaBitis": 13,
+      "metin": "BEISPIELTEXT. Bevor Sie den Drucksensor berühren, sperren Sie die Maschine (LOTO), lassen Sie den Leitungsdruck ab und rufen Sie eine Fachkraft. Bauen Sie den Sensor nicht selbst aus.",
+      "parcaEtiketi": "basinc_sensoru",
+      "risk": true
+    },
+    {
+      "baslik": "BEISPIEL: Not-Halt-Taster",
+      "sayfaBaslangic": 15,
+      "sayfaBitis": 15,
+      "metin": "BEISPIELTEXT. Beim Drücken des Not-Halt-Tasters stoppt die Maschine. Beseitigen Sie vor dem Neustart die Ursache, entriegeln Sie den Taster durch Drehen und bestätigen Sie am Bedienfeld. Deaktivieren Sie den Not-Halt-Kreis nicht.",
+      "parcaEtiketi": "acil_stop",
+      "risk": true
+    },
+    {
+      "baslik": "BEISPIEL: Bandstau (E-12)",
+      "sayfaBaslangic": 20,
+      "sayfaBitis": 20,
+      "metin": "BEISPIELTEXT. E-12: Bandstau (Band blockiert). Stoppen Sie die Maschine und sperren Sie die Energie (LOTO). Entfernen Sie die Produktreste und drehen Sie das Band von Hand, um zu prüfen, dass es frei läuft; heben Sie die Sperre erst auf und starten Sie neu, nachdem sich alle entfernt haben. Wenn der Fehler erneut auftritt, rufen Sie den autorisierten Service.",
+      "parcaEtiketi": "konveyor",
+      "risk": true
+    },
+    {
+      "baslik": "BEISPIEL: Temperaturalarm (E-07)",
+      "sayfaBaslangic": 21,
+      "sayfaBitis": 21,
+      "metin": "BEISPIELTEXT. E-07: Die Heizelementtemperatur hat den Grenzwert überschritten. Berühren Sie keine heißen Oberflächen, bis das Heizelement abgekühlt ist. Setzen Sie den Alarm nach dem Abkühlen am Bedienfeld zurück; bleibt der Alarm bestehen, wenden Sie sich an eine Fachkraft.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "BEISPIEL: Menü des Bedienfelds",
+      "sayfaBaslangic": 25,
+      "sayfaBitis": 26,
+      "metin": "BEISPIELTEXT. Am Bedienfeld stellen Sie Paketlänge und Bandgeschwindigkeit im Menü Einstellungen ein. Wird das Menü ohne Speichern verlassen, bleiben die alten Werte erhalten.",
+      "parcaEtiketi": "kontrol_paneli",
+      "risk": false,
+      "riskGozdenGecirildi": true
+    }
+  ],
+  "hataKodlari": [
+    {
+      "kod": "E-12",
+      "anlam": "Bandstau (Band blockiert)",
+      "olasiNeden": "Produktreste auf dem Band oder falsche Produktlänge",
+      "cozumAdimlari": "Maschine stoppen und Energie sperren (LOTO); Reste entfernen; Band von Hand drehen und prüfen; Sperre aufheben und neu starten.",
+      "sayfa": 20
+    },
+    {
+      "kod": "E-07",
+      "anlam": "Heizelementtemperatur hat den Grenzwert überschritten",
+      "olasiNeden": "Ausfall des Temperatursensors oder unzureichende Kühlung",
+      "cozumAdimlari": "Abkühlen lassen; Alarm zurücksetzen; bei Fortbestehen eine Fachkraft kontaktieren.",
+      "sayfa": 21
+    }
+  ]
+}

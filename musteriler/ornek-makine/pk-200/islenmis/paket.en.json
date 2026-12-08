@@ -1,0 +1,87 @@
+{
+  "surum": 1,
+  "firma": {
+    "slug": "ornek-makine",
+    "ad": "Örnek Makine A.Ş."
+  },
+  "urun": {
+    "slug": "pk-200",
+    "ad": "Paketleme Makinesi",
+    "model": "PK-200",
+    "seriAraligi": "2026-0001 – 2026-9999"
+  },
+  "kilavuz": {
+    "dil": "en",
+    "revizyon": "Rev. 1.1 (EXAMPLE)",
+    "yayinTarihi": "2026-12-08",
+    "pdfUrl": "https://ornek.test/pk-200-kilavuz-en.pdf"
+  },
+  "parcalar": [
+    {
+      "baslik": "EXAMPLE: Daily cleaning",
+      "sayfaBaslangic": 8,
+      "sayfaBitis": 8,
+      "metin": "EXAMPLE TEXT. At the end of each shift, wipe the belt surface with a damp cloth. Do not use solvents or abrasive cleaners. Before cleaning, make sure the machine has come to a complete stop.",
+      "parcaEtiketi": "konveyor",
+      "risk": false,
+      "riskGozdenGecirildi": true
+    },
+    {
+      "baslik": "EXAMPLE: Pressure sensor maintenance",
+      "sayfaBaslangic": 12,
+      "sayfaBitis": 13,
+      "metin": "EXAMPLE TEXT. Before touching the pressure sensor, lock out the machine (LOTO), release the line pressure and call a qualified technician. Do not remove the sensor yourself.",
+      "parcaEtiketi": "basinc_sensoru",
+      "risk": true
+    },
+    {
+      "baslik": "EXAMPLE: Emergency stop button",
+      "sayfaBaslangic": 15,
+      "sayfaBitis": 15,
+      "metin": "EXAMPLE TEXT. The machine stops when the emergency stop button is pressed. Before restarting, remove the cause, release the button by turning it and confirm on the control panel. Do not disable the emergency stop circuit.",
+      "parcaEtiketi": "acil_stop",
+      "risk": true
+    },
+    {
+      "baslik": "EXAMPLE: Belt jam (E-12)",
+      "sayfaBaslangic": 20,
+      "sayfaBitis": 20,
+      "metin": "EXAMPLE TEXT. E-12: Belt jam. Stop the machine and lock out the energy (LOTO). Clear the product residue and turn the belt by hand to check that it moves freely; remove the lock and restart only after everyone has moved away. If the error repeats, call the authorized service.",
+      "parcaEtiketi": "konveyor",
+      "risk": true
+    },
+    {
+      "baslik": "EXAMPLE: Temperature alarm (E-07)",
+      "sayfaBaslangic": 21,
+      "sayfaBitis": 21,
+      "metin": "EXAMPLE TEXT. E-07: Heater temperature exceeded the limit. Do not touch hot surfaces until the heater has cooled down. After it has cooled, reset the alarm on the control panel; if the alarm persists, contact a qualified technician.",
+      "parcaEtiketi": null,
+      "risk": true
+    },
+    {
+      "baslik": "EXAMPLE: Control panel menu",
+      "sayfaBaslangic": 25,
+      "sayfaBitis": 26,
+      "metin": "EXAMPLE TEXT. On the control panel, the package length and belt speed are set in the Settings menu. If you leave the menu without saving, the previous values are kept.",
+      "parcaEtiketi": "kontrol_paneli",
+      "risk": false,
+      "riskGozdenGecirildi": true
+    }
+  ],
+  "hataKodlari": [
+    {
+      "kod": "E-12",
+      "anlam": "Belt jam",
+      "olasiNeden": "Product residue on the belt or wrong product length",
+      "cozumAdimlari": "Stop the machine and lock out the energy (LOTO); clear the residue; check by turning the belt by hand; remove the lock and restart.",
+      "sayfa": 20
+    },
+    {
+      "kod": "E-07",
+      "anlam": "Heater temperature exceeded the limit",
+      "olasiNeden": "Temperature sensor failure or insufficient cooling",
+      "cozumAdimlari": "Wait for it to cool down; reset the alarm; if it persists, contact a qualified technician.",
+      "sayfa": 21
+    }
+  ]
+}

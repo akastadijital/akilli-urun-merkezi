@@ -54,6 +54,19 @@ from manuals m join products p on p.id = m.product_id
 where p.slug = 'pk-200' and m.locale = 'tr'
   and not exists (select 1 from manual_chunks c where c.manual_id = m.id);
 
+-- EN/DE örnek parçalar (paket.en.json / paket.de.json'un riskli basınç sensörü bölümü): yayındaki boş kılavuz olmasın.
+insert into manual_chunks (manual_id, section_title, page_start, page_end, part_tag, is_risk, content)
+select m.id,
+       case m.locale when 'en' then 'EXAMPLE: Pressure sensor maintenance' else 'BEISPIEL: Wartung des Drucksensors' end,
+       12, 13, 'basinc_sensoru', true,
+       case m.locale
+         when 'en' then 'EXAMPLE TEXT. Before touching the pressure sensor, lock out the machine (LOTO), release the line pressure and call a qualified technician. Do not remove the sensor yourself.'
+         else 'BEISPIELTEXT. Bevor Sie den Drucksensor berühren, sperren Sie die Maschine (LOTO), lassen Sie den Leitungsdruck ab und rufen Sie eine Fachkraft. Bauen Sie den Sensor nicht selbst aus.'
+       end
+from manuals m join products p on p.id = m.product_id
+where p.slug = 'pk-200' and m.locale in ('en', 'de')
+  and not exists (select 1 from manual_chunks c where c.manual_id = m.id);
+
 -- Yayın EN SONDA: içerik kilidi (migration 20261210110000) yayındaki kılavuzun parçalarına ekleme/değiştirmeyi engeller.
 update manuals m set status = 'published'
 from products p
