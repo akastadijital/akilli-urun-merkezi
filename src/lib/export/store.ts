@@ -34,7 +34,9 @@ export function createDemoExportStore(): ExportStore {
         pdfUrl: manual.pdfUrl,
         approvedBy: "Örnek veri",
         approvedAt: null,
-        superseded: Boolean(product.previousManuals?.some((m) => m.locale === locale && m.revision === manual.revision)),
+        superseded: Boolean(
+          product.previousManuals?.some((m) => m.locale === locale && m.revision === manual.revision),
+        ),
         chunks,
         errorCodes: [],
       };
@@ -64,10 +66,13 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
           pdf_url: string | null;
           status: string;
         }[]
-      ).find((m) =>
-        m.locale === locale &&
-        // revizyon verilmezse güncel (yayında); verilirse o revizyon: yayında ya da yerini yenisine bırakmış. Taslak asla.
-        (revision === undefined ? m.status === "published" : m.revision === revision && (m.status === "published" || m.status === "superseded")),
+      ).find(
+        (m) =>
+          m.locale === locale &&
+          // revizyon verilmezse güncel (yayında); verilirse o revizyon: yayında ya da yerini yenisine bırakmış. Taslak asla.
+          (revision === undefined
+            ? m.status === "published"
+            : m.revision === revision && (m.status === "published" || m.status === "superseded")),
       );
       if (!manual) return null;
 
@@ -81,11 +86,22 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
       if (aErr) throw new Error(`approvals sorgusu başarısız: ${aErr.message}`);
       if (!approval) return null; // onaysız kılavuz dışa aktarılmaz
 
-      const [chunks, codes] = await Promise.all([
-        db.from("manual_chunks").select("page_start, section_title, is_risk, content").eq("manual_id", manual.id).order("page_start"),
-        db.from("error_codes").select("code, meaning, page").eq("manual_id", manual.id).order("code"),
-      ]);
-      if (chunks.error) throw new Error(`manual_chunks sorgusu başarısız: ${chunks.error.message}`);
+      // Sayfalı okuma (PostgREST 1000 satır sınırı): kılavuz kesilirse dışa aktarılan belge eksik olurdu. Sıra: sayfa, sonra özgün sıra (ord).
+      const chunkRows: Record<string, unknown>[] = [];
+      for (let from = 0; ; from += 1000) {
+        const c = await db
+          .from("manual_chunks")
+          .select("page_start, section_title, is_risk, content")
+          .eq("manual_id", manual.id)
+          .order("page_start", { ascending: true })
+          .order("ord", { ascending: true })
+          .range(from, from + 999);
+        if (c.error) throw new Error(`manual_chunks sorgusu başarısız: ${c.error.message}`);
+        chunkRows.push(...((c.data ?? []) as Record<string, unknown>[]));
+        if ((c.data ?? []).length < 1000) break;
+      }
+      const chunks = { data: chunkRows, error: null as null };
+      const codes = await db.from("error_codes").select("code, meaning, page").eq("manual_id", manual.id).order("code");
       if (codes.error) throw new Error(`error_codes sorgusu başarısız: ${codes.error.message}`);
 
       const company = product.companies as unknown as { name: string } | null;

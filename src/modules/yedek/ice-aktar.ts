@@ -253,7 +253,6 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
       }
       const a = await sb.rpc("kilavuz_aktar", { paket: k.paket, ek: {} });
       if (a.error) throw a.error;
-      const kilavuzId = (a.data as { kilavuz_id: string }).kilavuz_id;
       if (yol2 !== "taslak") {
         if (!k.onay) throw new Error("onay kaydı yok");
         if (yol2 === "yayinla") {

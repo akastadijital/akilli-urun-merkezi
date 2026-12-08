@@ -31,7 +31,7 @@ async function CompanyContent({ params }: { params: Promise<{ firma: string }> }
     <div lang={locale} className="flex flex-col gap-4">
       <header>
         <p className="text-sm text-neutral-500">{company.name}</p>
-        <h1 className="text-2xl font-semibold">{t.chooseProduct}</h1>
+        <h1 className="break-words text-2xl font-semibold">{t.chooseProduct}</h1>
       </header>
       <ul className="flex flex-col gap-2">
         {products.map((p) => (
