@@ -5,6 +5,9 @@ Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"
 **Aşama:** 1. Temel (bkz. `docs/kulvarlar.md` aşama tablosu)
 **Son güncelleme:** 2026-12-07
 
+## 📌 Önce oku: sıradaki adım önerisi (B → A, 2026-12-08)
+**Müşterinin dilinden anlayan, soru sorarak arıza bulan asistan.** Ayrıntı ve açık sorular: `docs/oneriler/2026-12-08-soru-soran-asistan.md`. Özet: model eğitmek yok; (1) LLM'i bağla + sağlayıcı testi (günlük dil soruları eklenerek), (2) anlamdan arama (önce LLM ile sorgu yeniden yazma, sonra embedding), (3) çok turlu, yalnızca kılavuzdan netleştirici sorular; risk/kişisel veri/uydurmama kuralları aynen. `ChatRequest`/`ChatAnswer` sözleşme eki gerekir. Uygunsa birlikte karar verip `kararlar.md`'ye yazalım; bu kutuyu karar sonrası kaldırın.
+
 ## Faz 0 (birlikte, 1. gün)
 - [x] Kulvar ataması: A = yigittopuz, B = pucrix
 - [x] Next.js iskeleti: PR #1 (`/p/[slug]`, `/c/[firma]`, Supabase şeması, örnek veri)
@@ -69,6 +72,7 @@ B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
 | 2026-12-07 | B → A | Hedef firma demosunun sohbeti: `/api/chat` yalnızca `published` kılavuzu okuyor (doğru). Demo paketi (herkese açık kaynaktan, üretici onayı yok, 30 gün) nasıl kullanılsın? Öneri: ürün `status` 'a `demo` değeri (ya da `demo_until` sütunu); `/p/<slug>` ve firma listesi demo ürünü göstermez, asistan demo ürününe yalnızca `/demo/...` sayfasından cevap verir, süre dolunca kapanır. Şema/AI çekirdeği A'nın; karar `kararlar.md`'ye | **yapıldı** (PR a/demo-kilavuz, karar `kararlar.md` 2026-12-08): öneri aynen uygulandı. `products.demo_until`; demo ürün taslak kalır; `ChatRequest.demo` (ChatPanel `demo` prop'u, `DemoAsistan` verir). Demo ürünü DB'ye almak: `npm run kilavuz -- aktar <paket> --demo-bitis YYYY-AA-GG` çıktısını SQL Editor'da çalıştır (migration'lar `20261210100000_core_demo` ve `20261210120000_core_demo_kapat` **test DB'ye uygulandı 2026-12-08**, B; ikincisi gerçek aktarımda demo işaretini siler). `--demo-bitis` en geç bugün + 30 gün (Türkiye saati). Panelde firma sayfası demo ürünü "satış demosu · bitiş" diye gösterir. `/demo` sayfası `getDemoProduct` kullanır (servis anahtarı gerekir). Süre dolunca demo ürünü elle silinir (`suresi-dolan` listeler) |
 | 2026-12-07 | B → A | Aylık rapordaki "kılavuza eklenmesi önerilen konular" için: servise aktarılan sorularda `chat_logs.topic` boş kalıyor (yalnızca kaynaklı cevapta dolu). Soru metni saklamadan bir konu özeti (örn. eşleşen hata kodu/parça etiketi ya da 2–3 anahtar sözcük) yazılabilir mi? Rapor hazır, alan dolunca kendiliğinden gösterir | **yapıldı** (PR a/handoff-konu): aktarılan soruda `topic` = `parça: <etiket>` (3D seçimi) · `kod: <kod>` (yalnızca kılavuzda geçen kod benzeri sözcük) · `yakın bölüm: <başlık>` (kılavuzun kendi başlığı); yoksa boş. Soru metni ve serbest sözcük yazılmaz |
 | 2026-12-07 | B → A | Masaüstü paneli birleşince kalan adımlar (değişkenler, `ext_panel` + geçmiş kayıt, Prusa test firması, ilk sürüm, exe kurulumu ve elle deneme): "Birleşince yapılacaklar" bölümü. B'nin onayıyla A yapabilir | açık |
+| 2026-12-08 | B → A | **Sıradaki adım önerisi:** soru soran, günlük dili anlayan asistan (`docs/oneriler/2026-12-08-soru-soran-asistan.md`). Açık sorular orada; uygunsa birlikte karar | açık |
 
 ## Engeller / bekleyen
 - Geliştirme DB (2026-12-07, B kontrol etti): `ext_huni` ve örnek 3D verisi (pk-200: 5 parça, assets_3d, model_3d_url) uygulandı. **A'nın `20261207140000_core_onay_kilidi.sql` migration'ı henüz uygulanmamış** (`manuals_onay_kilidi`, `approvals_degismez` yok)
