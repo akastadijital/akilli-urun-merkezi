@@ -1,0 +1,323 @@
+// Tek tıkla yedek: zip'i okuyup hedef ortama BİRLEŞTİRİR (yalnızca sunucu, servis rolü).
+// İlke: var olana dokunmaz, eksik olanı ekler. Yayındaki kılavuz asla ezilmez; onay kilidi korunur
+// (kılavuzlar kilavuz_aktar / kilavuz_yayinla ile girer, yayın yalnızca yedekteki onay kaydıyla).
+import { unzipSync } from "fflate";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { yayinOnegi } from "./disa-aktar";
+import {
+  adresleriCevir,
+  bosRapor,
+  geriYuklemeNotu,
+  kilavuzSirasi,
+  yedekDenetle,
+  type HedefYayinli,
+  type Rapor,
+  type Yedek,
+  type YedekFirma,
+  type YedekUrun,
+} from "./bicim";
+
+export const ZIP_SINIRI = 60 * 1024 * 1024;
+const ACILMIS_SINIR = 400 * 1024 * 1024;
+const DOSYA_SINIRI = 50 * 1024 * 1024;
+const SORUN_SINIRI = 30;
+
+type Satir = Record<string, unknown>;
+const hataMetni = (e: unknown): string => {
+  const m = (e as { message?: unknown } | null)?.message;
+  return typeof m === "string" && m ? m : "bilinmeyen hata";
+};
+
+/** Zip'i açar; yedek.json'u ve dosyaları döndürür. Hatalı/bomba zip için Türkçe neden. */
+export function zipAc(
+  baytlar: Uint8Array,
+): { ok: true; json: string; dosyalar: Map<string, Uint8Array> } | { ok: false; neden: string } {
+  let toplam = 0;
+  let acilmis: Record<string, Uint8Array>;
+  try {
+    acilmis = unzipSync(baytlar, {
+      filter: (d) => {
+        toplam += d.originalSize;
+        if (d.originalSize > DOSYA_SINIRI + 16 * 1024 * 1024 || toplam > ACILMIS_SINIR) throw new Error("boyut");
+        return d.name === "yedek.json" || d.name.startsWith("dosyalar/");
+      },
+    });
+  } catch (e) {
+    return { ok: false, neden: hataMetni(e) === "boyut" ? "Yedek çok büyük." : "Dosya geçerli bir zip değil." };
+  }
+  const json = acilmis["yedek.json"];
+  if (!json) return { ok: false, neden: "Zip içinde yedek.json yok; Ürün Merkezi yedeği değil." };
+  const dosyalar = new Map<string, Uint8Array>();
+  for (const [ad, b] of Object.entries(acilmis))
+    if (ad.startsWith("dosyalar/")) dosyalar.set(ad.slice("dosyalar/".length), b);
+  return { ok: true, json: new TextDecoder().decode(json), dosyalar };
+}
+
+function sorun(r: Rapor, m: string) {
+  if (r.sorunlar.length < SORUN_SINIRI) r.sorunlar.push(m);
+  else if (r.sorunlar.length === SORUN_SINIRI) r.sorunlar.push("… ve başka sorunlar (liste kısaltıldı).");
+}
+
+async function dosyalariYukle(sb: SupabaseClient, y: Yedek, baytlar: Map<string, Uint8Array>, r: Rapor) {
+  for (const d of y.dosyalar) {
+    const b = baytlar.get(d.yol);
+    if (!b) {
+      sorun(r, `Dosya zip'te yok: ${d.yol}`);
+      continue;
+    }
+    if (b.byteLength > DOSYA_SINIRI) {
+      sorun(r, `Dosya çok büyük, atlandı: ${d.yol}`);
+      continue;
+    }
+    let yeni = false;
+    for (const kova of d.kovalar) {
+      const x = await sb.storage.from(kova).upload(d.yol, b, { contentType: d.tip, upsert: false });
+      if (!x.error) yeni = true;
+      else if (
+        !/already exists|Duplicate|409/i.test(
+          `${x.error.message} ${(x.error as { statusCode?: string }).statusCode ?? ""}`,
+        )
+      ) {
+        sorun(r, `Dosya yüklenemedi (${kova}/${d.yol}): ${x.error.message}`);
+      }
+    }
+    if (yeni) r.dosyaYeni++;
+    else r.dosyaVar++;
+  }
+}
+
+async function firmaEkle(sb: SupabaseClient, f: YedekFirma, r: Rapor): Promise<string | null> {
+  const var_ = await sb
+    .from("companies")
+    .select("id, logo_url, service_whatsapp, service_email, custom_domain")
+    .eq("slug", f.slug)
+    .maybeSingle();
+  if (var_.error) throw var_.error;
+  if (!var_.data) {
+    const e = await sb
+      .from("companies")
+      .insert({
+        slug: f.slug,
+        name: f.ad,
+        logo_url: f.logo,
+        service_whatsapp: f.whatsapp,
+        service_email: f.eposta,
+        custom_domain: f.alanAdi,
+      })
+      .select("id")
+      .single();
+    if (e.error) throw e.error;
+    r.firmaYeni++;
+    return (e.data as Satir).id as string;
+  }
+  // Var olan firma: yalnızca boş alanlar doldurulur.
+  const mevcut = var_.data as Satir;
+  const bos: Satir = {};
+  if (!mevcut.logo_url && f.logo) bos.logo_url = f.logo;
+  if (!mevcut.service_whatsapp && f.whatsapp) bos.service_whatsapp = f.whatsapp;
+  if (!mevcut.service_email && f.eposta) bos.service_email = f.eposta;
+  if (!mevcut.custom_domain && f.alanAdi) bos.custom_domain = f.alanAdi;
+  if (Object.keys(bos).length) await sb.from("companies").update(bos).eq("slug", f.slug);
+  return mevcut.id as string;
+}
+
+async function urunEkle(sb: SupabaseClient, firmaId: string, u: YedekUrun, r: Rapor): Promise<string | null> {
+  const var_ = await sb
+    .from("products")
+    .select("id, company_id, image_url, model_3d_url")
+    .eq("slug", u.slug)
+    .maybeSingle();
+  if (var_.error) throw var_.error;
+  let urunId: string;
+  if (!var_.data) {
+    const e = await sb
+      .from("products")
+      .insert({
+        company_id: firmaId,
+        slug: u.slug,
+        name: u.ad,
+        model: u.model,
+        serial_range: u.seriAraligi,
+        image_url: u.gorsel,
+        model_3d_url: u.model3d,
+        status: "draft",
+      })
+      .select("id")
+      .single();
+    if (e.error) throw e.error;
+    urunId = (e.data as Satir).id as string;
+    r.urunYeni++;
+  } else {
+    const m = var_.data as Satir;
+    // /p/<slug> kalıcı ve tek firmaya bağlı: başka firmaya aitse dokunma.
+    if (m.company_id !== firmaId) {
+      sorun(r, `${u.slug}: bu adres hedefte başka bir firmaya ait; ürün atlandı.`);
+      return null;
+    }
+    urunId = m.id as string;
+    const bos: Satir = {};
+    if (!m.image_url && u.gorsel) bos.image_url = u.gorsel;
+    if (!m.model_3d_url && u.model3d) bos.model_3d_url = u.model3d;
+    if (Object.keys(bos).length) await sb.from("products").update(bos).eq("id", urunId);
+  }
+
+  if (u.parcalar.length) {
+    const p = await sb.from("parts").upsert(
+      u.parcalar.map((x) => ({ product_id: urunId, tag: x.tag, label: x.label, sku: x.sku })),
+      { onConflict: "product_id,tag", ignoreDuplicates: true },
+    );
+    if (p.error) sorun(r, `${u.slug}: parçalar yazılamadı: ${p.error.message}`);
+  }
+  if (u.varliklar3d.length) {
+    const mevcut = await sb.from("assets_3d").select("glb_url").eq("product_id", urunId);
+    const var3d = new Set(((mevcut.data ?? []) as Satir[]).map((x) => x.glb_url));
+    const yeni = u.varliklar3d.filter((v) => !var3d.has(v.glb_url));
+    if (yeni.length) {
+      const a = await sb.from("assets_3d").insert(yeni.map((v) => ({ product_id: urunId, ...v })));
+      if (a.error) sorun(r, `${u.slug}: 3D varlıklar yazılamadı: ${a.error.message}`);
+    }
+  }
+  return urunId;
+}
+
+async function hedefYayinlilar(sb: SupabaseClient, urunId: string): Promise<Map<string, HedefYayinli>> {
+  const m = await sb
+    .from("manuals")
+    .select("locale, revision, published_at")
+    .eq("product_id", urunId)
+    .eq("status", "published");
+  const harita = new Map<string, HedefYayinli>();
+  for (const x of (m.data ?? []) as Satir[]) {
+    harita.set(x.locale as string, {
+      revizyon: x.revision as string,
+      tarih: (x.published_at as string | null) ?? null,
+    });
+  }
+  return harita;
+}
+
+async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, u: YedekUrun, r: Rapor) {
+  const adimlar = kilavuzSirasi(u.kilavuzlar, await hedefYayinlilar(sb, urunId));
+  for (const { kilavuz: k, yol } of adimlar) {
+    const dil = k.paket.kilavuz.dil;
+    const rev = k.paket.kilavuz.revizyon;
+    const etiket = `${u.slug} ${dil}/${rev}`;
+    try {
+      const mevcut = await sb
+        .from("manuals")
+        .select("id, status")
+        .eq("product_id", urunId)
+        .eq("locale", dil)
+        .eq("revision", rev)
+        .maybeSingle();
+      if (mevcut.error) throw mevcut.error;
+      const durum = (mevcut.data as Satir | null)?.status;
+      if (durum && durum !== "draft") {
+        r.kilavuzVar++; // yayınlanmış/eskimiş olana dokunulmaz
+        continue;
+      }
+      const a = await sb.rpc("kilavuz_aktar", { paket: k.paket, ek: {} });
+      if (a.error) throw a.error;
+      const kilavuzId = (a.data as { kilavuz_id: string }).kilavuz_id;
+      if (yol !== "taslak") {
+        if (!k.onay) throw new Error("onay kaydı yok");
+        if (yol === "yayinla") {
+          const y = await sb.rpc("kilavuz_yayinla", {
+            urun: u.slug,
+            dil,
+            revizyon: rev,
+            onaylayan: k.onay.onaylayan,
+            not_: geriYuklemeNotu(k.onay),
+          });
+          if (y.error) throw y.error;
+        } else {
+          // Eski sürüm: onay kaydı + "superseded"; hedefteki yayına dokunulmaz.
+          const o = await sb
+            .from("approvals")
+            .insert({ manual_id: kilavuzId, approved_by: k.onay.onaylayan, note: geriYuklemeNotu(k.onay) });
+          if (o.error) throw o.error;
+          const g = await sb.from("manuals").update({ status: "superseded" }).eq("id", kilavuzId);
+          if (g.error) throw g.error;
+        }
+      }
+      r.kilavuzYeni++;
+    } catch (e) {
+      sorun(r, `${etiket}: ${hataMetni(e)}`);
+    }
+  }
+}
+
+async function taslaklariEkle(sb: SupabaseClient, y: Yedek, r: Rapor) {
+  for (const t of y.taslaklar) {
+    try {
+      const var_ = await sb.from("kurulum_taslagi").select("firma_slug").eq("firma_slug", t.firma_slug).maybeSingle();
+      if (var_.error) throw var_.error;
+      if (var_.data) continue;
+      const e = await sb.from("kurulum_taslagi").insert({ firma_slug: t.firma_slug, adim: t.adim, veri: t.veri });
+      if (e.error) throw e.error;
+      r.taslakYeni++;
+    } catch (e) {
+      sorun(r, `Kurulum taslağı ${t.firma_slug}: ${hataMetni(e)}`);
+    }
+  }
+}
+
+export type IceAktarSonucu = { tamam: true; rapor: Rapor } | { tamam: false; neden: string };
+
+/** Zip baytlarını hedefe birleştirir. */
+export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<IceAktarSonucu> {
+  const acilan = zipAc(zip);
+  if (!acilan.ok) return { tamam: false, neden: acilan.neden };
+  let ham: unknown;
+  try {
+    // Kaynak adresler hedefinkiyle değiştirilmeden önce yalnızca önek okunur.
+    const onek = (JSON.parse(acilan.json) as { yayinOnek?: unknown }).yayinOnek;
+    const cevrilmis = typeof onek === "string" ? adresleriCevir(acilan.json, onek, yayinOnegi(sb)) : acilan.json;
+    ham = JSON.parse(cevrilmis);
+  } catch {
+    return { tamam: false, neden: "yedek.json okunamadı." };
+  }
+  const { yedek, hatalar } = yedekDenetle(ham);
+  if (!yedek) return { tamam: false, neden: hatalar.join(" ") };
+
+  const r = bosRapor();
+  try {
+    await dosyalariYukle(sb, yedek, acilan.dosyalar, r);
+    for (const f of yedek.firmalar) {
+      try {
+        const firmaId = await firmaEkle(sb, f, r);
+        if (!firmaId) continue;
+        for (const u of f.urunler) {
+          try {
+            const urunId = await urunEkle(sb, firmaId, u, r);
+            if (!urunId) continue;
+            await kilavuzlariEkle(sb, urunId, u, r);
+            if (u.durum !== "draft") await urunDurumu(sb, urunId, u.durum, r, u.slug);
+          } catch (e) {
+            sorun(r, `${u.slug}: ${hataMetni(e)}`);
+          }
+        }
+      } catch (e) {
+        sorun(r, `Firma ${f.slug}: ${hataMetni(e)}`);
+      }
+    }
+    await taslaklariEkle(sb, yedek, r);
+  } catch (e) {
+    return { tamam: false, neden: `Yükleme yarıda kaldı: ${hataMetni(e)}` };
+  }
+  return { tamam: true, rapor: r };
+}
+
+/** Ürün durumu: yedekte "archived" ise arşivler; "published" ise yalnızca yayında kılavuzu olan ürünü yayına alır. */
+async function urunDurumu(sb: SupabaseClient, urunId: string, durum: "published" | "archived", r: Rapor, slug: string) {
+  if (durum === "archived") {
+    const g = await sb.from("products").update({ status: "archived" }).eq("id", urunId);
+    if (g.error) sorun(r, `${slug}: ürün durumu yazılamadı: ${g.error.message}`);
+    return;
+  }
+  const yayinda = await sb.from("manuals").select("id").eq("product_id", urunId).eq("status", "published").limit(1);
+  if (!yayinda.error && (yayinda.data ?? []).length > 0) {
+    const g = await sb.from("products").update({ status: "published" }).eq("id", urunId);
+    if (g.error) sorun(r, `${slug}: ürün durumu yazılamadı: ${g.error.message}`);
+  }
+}

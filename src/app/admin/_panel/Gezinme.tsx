@@ -11,6 +11,7 @@ const OGELER = [
   { ad: "Ölçüm", href: "/admin" },
   { ad: "Raporlar", href: "/admin/rapor" },
   { ad: "Gelen kutusu", href: "/admin/gelen-kutusu" },
+  { ad: "Veri", href: "/admin/veri" },
 ] as const;
 
 // Kurulum sihirbazı Firmalar'ın parçası sayılır.
