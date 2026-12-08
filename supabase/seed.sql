@@ -6,7 +6,7 @@ values ('ornek-makine', 'Örnek Makine A.Ş.', 'servis@example.com')
 on conflict (slug) do nothing;
 
 insert into products (company_id, slug, name, model, serial_range, status)
-select c.id, 'pk-200', 'Paketleme Makinesi', 'PK-200', '2026-0001 – 2026-9999', 'published'
+select c.id, 'pk-200', 'Paketleme Makinesi', 'PK-200', '2026-0001 – 2026-9999', 'draft'
 from companies c where c.slug = 'ornek-makine'
 on conflict (slug) do nothing;
 
@@ -20,7 +20,8 @@ on conflict (product_id, locale, revision) do nothing;
 insert into approvals (manual_id, approved_by, note)
 select m.id, 'Örnek Üretici (seed)', 'Örnek veri onayı; gerçek müşteri onayı değildir'
 from manuals m join products p on p.id = m.product_id
-where p.slug = 'pk-200' and not exists (select 1 from approvals a where a.manual_id = m.id);
+where p.slug = 'pk-200' and p.company_id = (select id from companies where slug = 'ornek-makine')
+  and not exists (select 1 from approvals a where a.manual_id = m.id);
 
 
 -- Parçalar: örnek 3D modelin (public/3d/ornek-pk-200.glb, scripts/3d/ornek-model.mjs) malzeme adlarıyla birebir.
@@ -70,4 +71,11 @@ where p.slug = 'pk-200' and m.locale in ('en', 'de')
 -- Yayın EN SONDA: içerik kilidi (migration 20261210110000) yayındaki kılavuzun parçalarına ekleme/değiştirmeyi engeller.
 update manuals m set status = 'published'
 from products p
-where p.id = m.product_id and p.slug = 'pk-200' and m.status = 'draft';
+where p.id = m.product_id and p.slug = 'pk-200' and m.status = 'draft'
+  and p.company_id = (select id from companies where slug = 'ornek-makine');
+
+-- Ürün yayını yayınlı kılavuza bağlı (migration 20261212090000): ürün, kılavuzlar yayınlandıktan SONRA yayına alınır.
+update products set status = 'published'
+where slug = 'pk-200' and status = 'draft'
+  and company_id = (select id from companies where slug = 'ornek-makine')
+  and exists (select 1 from manuals m where m.product_id = products.id and m.status = 'published');

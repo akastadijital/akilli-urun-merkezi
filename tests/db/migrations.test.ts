@@ -199,9 +199,16 @@ describe("RLS (anon = tarayıcıdaki ziyaretçi)", () => {
 });
 
 describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
+  // Testlerin bıraktığı onaylı kılavuzlar kilit yüzünden silinemez: temizlik tetikleyicileri kapatarak (yalnızca test).
+  afterAll(async () => {
+    await db.exec(`set session_replication_role = replica;
+      delete from manuals where revision like 'Rev. kilit-%' or revision like 'Rev. icerik-%';
+      reset session_replication_role;`);
+  });
+
   const yeniKilavuz = async (durum: string, rev: string) =>
     db.exec(`insert into manuals (product_id, locale, revision, pdf_url, status)
-      select id, 'tr', '${rev}', '#', '${durum}' from products where slug = 'pk-200'`);
+      select id, 'd-${rev.replace(/\W+/g, "").toLowerCase()}', '${rev}', '#', '${durum}' from products where slug = 'pk-200'`); // dil başına tek yayınlı kılavuz kuralı: her test kendi dilini kullanır
 
   it("doğrudan 'published' olarak eklenemez", async () => {
     await expect(yeniKilavuz("published", "Rev. kilit-1")).rejects.toThrow(/onay_kilidi/);
@@ -252,9 +259,9 @@ describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
     // yayından eskiye geçiş (durum değişimi) serbest; eskiyince de içerik kilitli kalır
     await db.exec("update manuals set status = 'superseded' where revision = 'Rev. icerik-1'");
     await expect(db.exec(`update manual_chunks set content = 'hacked' where manual_id = ${id}`)).rejects.toThrow(/icerik_kilidi/);
-    // silme zinciri engellenmez (kılavuz silinince parçalar da gider)
-    await db.exec("delete from manuals where revision = 'Rev. icerik-1'");
-    expect(await count("select count(*) n from manual_chunks where section_title = 'T'")).toBe(0);
+    // yayınlanmış/eskimiş kılavuz silinemez (eski revizyonlar erişilebilir kalır; onay kaydı da korunur)
+    await expect(db.exec("delete from manuals where revision = 'Rev. icerik-1'")).rejects.toThrow(/silme_kilidi/);
+    expect(await count("select count(*) n from manual_chunks where section_title = 'T'")).toBe(1);
   });
 
   it("anon kilit fonksiyonunu çağıramaz", async () => {
@@ -598,6 +605,60 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     p.urun.slug = "eksik-urun";
     p.firma.slug = "";
     await expect(aktar(d, p)).rejects.toThrow(/Paket eksik: firma\.slug/);
+  });
+
+  it("bütünlük sertleştirmesi: kilit, silme, truncate, tek yayın, adres, doğrulama, eskitme", async () => {
+    const p = ornekPaket();
+    p.urun.slug = "sert-urun";
+    p.firma.slug = "sert-firma";
+    await aktar(d, p);
+
+    // başka firmaya ait ürün adresine yazılamaz
+    const q = JSON.parse(JSON.stringify(p)) as Paket;
+    q.firma.slug = "baska-firma";
+    await expect(aktar(d, q)).rejects.toThrow(/başka bir firmaya ait/);
+    // giriş doğrulamaları
+    const bad = JSON.parse(JSON.stringify(p)) as Paket;
+    (bad.kilavuz as { dil: string }).dil = "fr";
+    await expect(aktar(d, bad)).rejects.toThrow(/kilavuz\.dil/);
+    const bad2 = JSON.parse(JSON.stringify(p)) as Paket;
+    bad2.kilavuz.yayinTarihi = "2026-02-31";
+    await expect(aktar(d, bad2)).rejects.toThrow(/yayinTarihi/);
+    const bad3 = JSON.parse(JSON.stringify(p)) as Paket;
+    bad3.kilavuz.pdfUrl = "http://x.test/a.pdf";
+    await expect(aktar(d, bad3)).rejects.toThrow(/pdfUrl/);
+
+    // ürün yayın kilidi: yayında kılavuz yokken ürün yayınlanamaz
+    await expect(d.exec("update products set status = 'published' where slug = 'sert-urun'")).rejects.toThrow(/kilidi/);
+
+    await yayinla(d, p, "TEST onaylayan");
+    // yayından taslağa dönüş yok; slug / firma değişmez
+    await expect(d.exec("update manuals set status = 'draft' where status = 'published' and product_id = (select id from products where slug='sert-urun')")).rejects.toThrow();
+    await expect(d.exec("update products set slug = 'x-yeni' where slug = 'sert-urun'")).rejects.toThrow();
+    await expect(d.exec("update companies set slug = 'x-firma' where slug = 'sert-firma'")).rejects.toThrow();
+    // silme ve truncate engelli
+    await expect(d.exec("delete from products where slug = 'sert-urun'")).rejects.toThrow(/silme_kilidi/);
+    await expect(d.exec("truncate manual_chunks")).rejects.toThrow(/truncate/i);
+    // dilde ikinci yayın yok (tek yayın indeksi)
+    await expect(
+      d.exec(`insert into manuals (product_id, locale, revision, pdf_url, status)
+        select id, '${p.kilavuz.dil}', 'Rev. çift', '#', 'published' from products where slug = 'sert-urun'`),
+    ).rejects.toThrow();
+
+    // kilavuz_eskit: onay + superseded tek işlemde; boş onaylayan reddedilir
+    const e = JSON.parse(JSON.stringify(p)) as Paket;
+    e.kilavuz.revizyon = "Rev. eski-1";
+    await aktar(d, e);
+    await expect(d.query("select public.kilavuz_eskit($1,$2,$3,'',null)", [e.urun.slug, e.kilavuz.dil, e.kilavuz.revizyon])).rejects.toThrow(/onaylayan/);
+    await d.query("select public.kilavuz_eskit($1,$2,$3,'TEST onaylayan',null)", [e.urun.slug, e.kilavuz.dil, e.kilavuz.revizyon]);
+    expect(
+      await sayi(d, "select count(*) as n from manuals where revision = 'Rev. eski-1' and status = 'superseded'"),
+    ).toBe(1);
+    // eskimiş kılavuz yeniden yayına dönemez
+    await expect(d.exec("update manuals set status = 'published' where revision = 'Rev. eski-1'")).rejects.toThrow();
+    await asRole(d, "anon", async () => {
+      await expect(d.query("select public.kilavuz_eskit('a','tr','b','c',null)")).rejects.toThrow();
+    });
   });
 
   it("yayınlanmış revizyon yeniden aktarılamaz", async () => {
