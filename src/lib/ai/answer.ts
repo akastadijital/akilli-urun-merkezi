@@ -8,6 +8,7 @@ import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import { retrieve, soruKodlari, type Scored } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
+import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { detectRisk } from "./risk";
 import { maskPersonal, tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
@@ -149,13 +150,15 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   const earlier = (req.history ?? []).filter((t) => t.role === "user").map((t) => t.text);
   const questionRisk = detectRisk(req.question) || earlier.some((t) => detectRisk(t));
   const opts = { partContext: req.partContext };
-  let hits = retrieve(req.question, loaded.chunks, opts);
+  // Talimat enjeksiyonu: aranmaz, sağlayıcıya gitmez, servise aktarılır (risk yine ayrıca değerlendirilir).
+  const enjeksiyon = talimatEnjeksiyonu(req.question);
+  let hits = enjeksiyon ? [] : retrieve(req.question, loaded.chunks, opts);
   // Kısa takip mesajı ("evet", "hayır") tek başına bir şey bulmazsa son kullanıcı mesajıyla birlikte aranır.
-  if (hits.length === 0 && earlier.length > 0) {
+  if (!enjeksiyon && hits.length === 0 && earlier.length > 0) {
     hits = retrieve(`${earlier.slice(-2).join(" ")} ${req.question}`, loaded.chunks, opts);
   }
   // Hâlâ boşsa ve sağlayıcı varsa: günlük dil, kılavuzun kendi başlıklarına çevrilip yeniden aranır (yalnızca arama sorgusu).
-  if (hits.length === 0 && deps.provider) {
+  if (!enjeksiyon && hits.length === 0 && deps.provider) {
     const extra = await sorguYenidenYaz(deps.provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
     if (extra.length > 0) hits = retrieve(extra.join(" "), loaded.chunks, opts);
   }

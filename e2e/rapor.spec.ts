@@ -39,6 +39,10 @@ test.describe("/admin/rapor (firma raporu)", () => {
 
   test("baskı görünümü A4 tek sayfaya sığar, kontroller gizlenir", async ({ page }) => {
     await page.goto("/admin/rapor?firma=ornek-makine&ay=2026-11");
+    // Akış (Suspense) bitmeden PDF alınırsa yer tutucu ile içerik birlikte basılır: içerik gelene kadar bekle.
+    await expect(page.getByTestId("rapor-ozet").getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByRole("heading", { name: "Uyum durumu (2023/1230)" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
     await page.emulateMedia({ media: "print" });
     await expect(page.getByRole("button", { name: "Yazdır / PDF kaydet" })).toBeHidden();
     const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });

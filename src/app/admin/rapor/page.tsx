@@ -193,7 +193,7 @@ function Degisim({ v }: { v: number | null }) {
 }
 
 function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
-  const kutu = "rounded-lg border border-neutral-200 p-4 dark:border-neutral-800 print:break-inside-avoid print:p-3";
+  const kutu = "rounded-lg border border-neutral-200 p-4 dark:border-neutral-800 print:break-inside-avoid print:p-2";
   const ulkeToplam = r.ulkeler.reduce((t, x) => t + x.oturum, 0);
   const dilToplam = r.diller.reduce((t, x) => t + x.oturum, 0);
   const konuToplam = r.sohbet.soru;
@@ -202,7 +202,7 @@ function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
   const urunler = [...new Set(r.kilavuzlar.map((k) => k.urun))];
 
   return (
-    <article className="flex flex-col gap-5 print:gap-3" aria-labelledby="rapor-baslik">
+    <article className="flex flex-col gap-5 print:gap-2" aria-labelledby="rapor-baslik">
       <header className="flex items-start justify-between gap-4 border-b border-neutral-200 pb-3 dark:border-neutral-800">
         <div>
           <p className="text-sm text-neutral-500">{r.donem.tur === "ay" ? "Aylık rapor" : "Pilot dönem raporu"}</p>
@@ -224,7 +224,7 @@ function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
         </p>
       </header>
 
-      <section aria-label="Özet" className="rounded-lg bg-neutral-100 p-4 dark:bg-neutral-900 print:bg-neutral-100 print:p-3">
+      <section aria-label="Özet" className="rounded-lg bg-neutral-100 p-4 dark:bg-neutral-900 print:bg-neutral-100 print:p-2">
         <ul className="flex flex-col gap-1 text-base font-medium print:text-[12px]" data-testid="rapor-ozet">
           {r.ozet.map((s) => (
             <li key={s}>{s}</li>
