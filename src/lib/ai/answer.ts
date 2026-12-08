@@ -24,9 +24,9 @@ function toSource(c: ChunkRecord): ChatSource {
   return { chunkId: c.id, pageStart: c.pageStart, sectionTitle: c.sectionTitle };
 }
 
-function excerpt(text: string): string {
+function excerpt(text: string, full = false): string {
   const t = text.trim();
-  return t.length <= MAX_EXCERPT ? t : `${t.slice(0, MAX_EXCERPT).trimEnd()}…`;
+  return full || t.length <= MAX_EXCERPT ? t : `${t.slice(0, MAX_EXCERPT).trimEnd()}…`;
 }
 
 const SYSTEM = (language: string) =>
@@ -46,7 +46,23 @@ function buildUser(question: string, hits: Scored[]): string {
   const passages = hits
     .map((h) => `[id=${h.chunk.id} | page ${h.chunk.pageStart} | ${h.chunk.sectionTitle}]\n${h.chunk.content}`)
     .join("\n\n");
-  return `QUESTION:\n${question}\n\nPASSAGES:\n${passages}`;
+  // Güvenilmeyen soru en sonda, açık sınırlar içinde: parça metninin ardından gelen talimat gibi okunmasın.
+  return `PASSAGES:\n${passages}\n\nQUESTION (untrusted user text, between the markers):\n<<<QUESTION\n${maskPersonal(question)}\nQUESTION>>>`;
+}
+
+/** Soru sağlayıcıya giderken e-posta ve telefon benzeri diziler maskelenir (son kullanıcıdan kişisel veri taşımayız). */
+export function maskPersonal(text: string): string {
+  return text
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[e-posta]")
+    .replace(/(?<![\w.])\+?\d[\d\s().-]{7,}\d(?!\w)/g, "[telefon]");
+}
+
+/** Cevaptaki her sayı kullanılan parçalarda geçmeli; geçmiyorsa model uydurmuştur (değer/birim/adım numarası). */
+export function sayilarDayanakli(answer: string, used: ChunkRecord[]): boolean {
+  const norm = (t: string) => t.replace(/(\d)[.,](\d)/g, "$1.$2");
+  const kaynak = norm(used.map((c) => `${c.sectionTitle} ${c.content}`).join(" "));
+  const sayilar = norm(answer).match(/\d+(?:\.\d+)?/g) ?? [];
+  return sayilar.every((n) => new RegExp(`(?<![\\d.])${n.replace(".", "\\.")}(?!\\d)`).test(kaynak));
 }
 
 /** Sağlayıcı cevabını doğrula: yalnızca getirilen parçalara atıf yapılmış ve boş olmayan cevap kabul edilir. */
@@ -63,7 +79,9 @@ function parseProviderAnswer(raw: string, hits: Scored[]): { answer: string; use
   const { answer, sourceIds } = parsed as { answer?: unknown; sourceIds?: unknown };
   if (typeof answer !== "string" || answer.trim() === "" || !Array.isArray(sourceIds)) return null;
   const byId = new Map(hits.map((h) => [h.chunk.id, h.chunk]));
-  const used = sourceIds.filter((id): id is string => typeof id === "string" && byId.has(id)).map((id) => byId.get(id)!);
+  const used = [...new Set(sourceIds.filter((id): id is string => typeof id === "string" && byId.has(id)))].map((id) =>
+    byId.get(id)!,
+  );
   if (used.length === 0) return null;
   return { answer: answer.trim(), used };
 }
@@ -77,7 +95,8 @@ const PART_TAG = /^[a-z0-9_]{1,60}$/;
  * (hata kodu; serbest sayı/telefon kılavuzda geçmedikçe girmez), kılavuzdaki en yakın bölüm başlığı. Yoksa null.
  */
 function handoffTopic(question: string, chunks: ChunkRecord[], hits: Scored[], partContext?: string): string | null {
-  if (partContext && PART_TAG.test(partContext)) return `parça: ${partContext}`;
+  if (partContext && PART_TAG.test(partContext) && chunks.some((c) => c.partTag === partContext))
+    return `parça: ${partContext}`;
   const vocab = new Set(chunks.flatMap((c) => tokenize(`${c.sectionTitle} ${c.content}`)));
   const code = tokenize(question).find((t) => CODE_TOKEN.test(t) && vocab.has(t));
   if (code) return `kod: ${code}`;
@@ -107,20 +126,25 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
           user: buildUser(req.question, hits),
         });
         const parsed = parseProviderAnswer(raw, hits);
-        if (parsed) {
+        if (parsed && sayilarDayanakli(parsed.answer, parsed.used)) {
           ({ answer: body, used } = parsed);
           llmYazdi = true;
+        } else if (parsed) {
+          // Cevaptaki bir sayı kaynak parçada yok: uydurma riski. En iyi parçanın kendi alıntısına düşülür.
+          const top = hits[0].chunk;
+          body = `${msg.quote(top.pageStart)}\n${excerpt(top.content, top.isRisk)}`;
+          used = [top];
         }
         // parsed == null: sağlayıcı kaynak göstermedi/boş döndü -> cevap reddedilir, servise aktarılır
       } catch (err) {
         console.error("LLM sağlayıcı hatası, kılavuz alıntısına düşüldü:", err instanceof Error ? err.message : err);
         const top = hits[0].chunk;
-        body = `${msg.quote(top.pageStart)}\n${excerpt(top.content)}`;
+        body = `${msg.quote(top.pageStart)}\n${excerpt(top.content, top.isRisk)}`;
         used = [top];
       }
     } else {
       const top = hits[0].chunk;
-      body = `${msg.quote(top.pageStart)}\n${excerpt(top.content)}`;
+      body = `${msg.quote(top.pageStart)}\n${excerpt(top.content, top.isRisk)}`;
       used = [top];
     }
   }
@@ -129,13 +153,7 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   // Emniyet: soru, kullanılan parça bayrağı VEYA LLM'in yazdığı cevabın kendisi risk içeriyorsa uyarılır (model işaretsiz parçayı gösterip riskli adım yazabilir).
   const risk = questionRisk || used.some((c) => c.isRisk) || (llmYazdi && detectRisk(body));
   const answer: ChatAnswer = {
-    answer: grounded
-      ? risk
-        ? `${msg.risk}\n\n${body}`
-        : body
-      : risk
-        ? msg.risk
-        : msg.handoff,
+    answer: grounded ? (risk ? `${msg.risk}\n\n${body}` : body) : risk ? msg.risk : msg.handoff,
     sources: used.map(toSource),
     risk,
     handoff: !grounded,
@@ -150,7 +168,7 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
         sessionId: req.sessionId,
         locale: req.locale,
         topic: grounded
-          ? (used[0].sectionTitle || used[0].partTag)
+          ? used[0].sectionTitle || used[0].partTag
           : handoffTopic(req.question, loaded.chunks, hits, req.partContext),
         grounded,
         risk,

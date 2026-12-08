@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerQuestion } from "./answer";
+import { answerQuestion, maskPersonal, sayilarDayanakli } from "./answer";
 import { pickProvider, type LlmProvider } from "./provider";
 import { allowRequest, createRateLimiter } from "./ratelimit";
 import { retrieve } from "./retrieve";
@@ -243,7 +243,13 @@ describe("demo istisnası (taslak kılavuz yalnızca demo:true + süreli demo)",
     return {
       from(table: string) {
         if (table === "products") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }) };
-        return { select: () => ({ eq: async (_c: string, manualId: string) => ({ data: chunkRow(manualId), error: null }) }) };
+        return {
+          select: () => ({
+            eq: (_c: string, manualId: string) => ({
+              order: () => ({ order: () => ({ range: async () => ({ data: chunkRow(manualId), error: null }) }) }),
+            }),
+          }),
+        };
       },
     } as never;
   }
@@ -346,5 +352,28 @@ describe("hız sınırı bellek tavanı", () => {
     const rl = createRateLimiter({ limit: 5, windowMs: 60_000 });
     for (let i = 0; i < 25_000; i++) allowRequest(rl, `k${i}`, 1000 + i);
     expect(rl.hits.size).toBeLessThanOrEqual(20_000);
+  });
+});
+
+describe("cevap sertleştirme: kişisel veri maskesi ve sayı dayanağı", () => {
+  const parca = (content: string) => ({ id: "c1", pageStart: 4, sectionTitle: "Filtre", partTag: null, isRisk: false, content });
+
+  it("e-posta ve telefon maskelenir, hata kodu ve kısa sayılar kalır", () => {
+    expect(maskPersonal("ulas bana a.b@firma.com ya da +90 532 123 45 67")).toBe("ulas bana [e-posta] ya da [telefon]");
+    expect(maskPersonal("E-14 hatası 3 bar")).toBe("E-14 hatası 3 bar");
+  });
+
+  it("cevaptaki sayı kaynakta yoksa reddedilir; ondalık virgül/nokta eşdeğer", () => {
+    const k = [parca("Filtreyi 2,5 bar basınçta 30 dakika bekletin. Adım 1 ve 2.")];
+    expect(sayilarDayanakli("Filtreyi 2.5 bar basınçta 30 dakika bekletin.", k)).toBe(true);
+    expect(sayilarDayanakli("Filtreyi 25 bar basınçta bekletin.", k)).toBe(false);
+    expect(sayilarDayanakli("Filtreyi 3 dakika bekletin.", k)).toBe(false);
+    expect(sayilarDayanakli("Filtreyi temizleyin.", k)).toBe(true);
+  });
+});
+
+describe("risk sözlüğü ek terimler", () => {
+  it.each(["Wie deaktiviere ich die Schutzhaube?", "Überdruck im Tank", "Is there danger from the electricity?", "koruma kapağını çıkarırsam", "enerjiyi kesmeden filtreyi değiştir", "Hitze am Heizblock"])("%s", (q) => {
+    expect(detectRisk(q)).toBe(true);
   });
 });

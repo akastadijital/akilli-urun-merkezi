@@ -81,20 +81,31 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
       const manual = published.find((m) => m.locale === locale) ?? published[0];
       if (!manual) return { productId: product.id, chunks: [], manualLocale: locale };
 
-      const { data, error: chunkError } = await db
-        .from("manual_chunks")
-        .select("id, page_start, section_title, part_tag, is_risk, content")
-        .eq("manual_id", manual.id);
-      if (chunkError) throw new Error(`manual_chunks sorgusu başarısız: ${chunkError.message}`);
+      // Sayfalı okuma: PostgREST varsayılan 1000 satır sınırı büyük kılavuzu sessizce keserdi (eksik risk parçası).
+      const rows: Record<string, unknown>[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error: chunkError } = await db
+          .from("manual_chunks")
+          .select("id, page_start, section_title, part_tag, is_risk, content")
+          .eq("manual_id", manual.id)
+          .order("page_start", { ascending: true })
+          .order("ord", { ascending: true })
+          .range(from, from + 999);
+        if (chunkError) throw new Error(`manual_chunks sorgusu başarısız: ${chunkError.message}`);
+        rows.push(...((data ?? []) as Record<string, unknown>[]));
+        if (!data || data.length < 1000) break;
+      }
 
-      const chunks = (data ?? []).map((c) => ({
-        id: c.id as string,
-        pageStart: (c.page_start as number | null) ?? 0,
-        sectionTitle: (c.section_title as string | null) ?? "",
-        partTag: (c.part_tag as string | null) ?? null,
-        isRisk: Boolean(c.is_risk),
-        content: c.content as string,
-      }));
+      const chunks = rows
+        .filter((c) => typeof c.content === "string" && (c.content as string).trim() !== "")
+        .map((c) => ({
+          id: c.id as string,
+          pageStart: (c.page_start as number | null) ?? 0,
+          sectionTitle: (c.section_title as string | null) ?? "",
+          partTag: (c.part_tag as string | null) ?? null,
+          isRisk: Boolean(c.is_risk),
+          content: c.content as string,
+        }));
       return { productId: product.id, chunks, manualLocale: manual.locale };
     },
   };
