@@ -8,8 +8,8 @@ import { paketUyumu } from "@/modules/kurulum/paket-uyum";
 import type { KurulumVeri, UrunTaslagi } from "@/modules/kurulum/taslak";
 import { Uyari } from "../../_panel/Parcalar";
 import { ACIKLAMA, BAGLANTI, H2, MUREKKEP, SOLUK, YUZEY } from "../../_panel/stil";
-import { paketAktar } from "../eylemler";
-import { Alan, DOSYA, Dugmeler, GenelHata, alanAria, useFormGonder } from "./alanlar";
+import { paketAktar, pdfdenIsle } from "../eylemler";
+import { ANA_DUGME, Alan, DOSYA, Dugmeler, GenelHata, alanAria, useFormGonder } from "./alanlar";
 
 const PAKET_SINIRI = 20 * 1024 * 1024;
 
@@ -47,6 +47,7 @@ export function IslemeAdimi({
   kontrol?: string;
 }) {
   const { durum, bekliyor, onSubmit } = useFormGonder(paketAktar);
+  const otomatik = useFormGonder(pdfdenIsle);
   const [onizleme, setOnizleme] = useState<Onizleme | null>(null);
   const dil = urun.kilavuz?.dil ?? "tr";
 
@@ -69,12 +70,40 @@ export function IslemeAdimi({
   }
 
   const engel = !onizleme || onizleme.hatalar.length > 0 || onizleme.uyum.length > 0;
-  const uyarilar = onizleme?.uyarilar ?? durum.uyarilar ?? [];
+  const uyarilar = onizleme?.uyarilar ?? durum.uyarilar ?? otomatik.durum.uyarilar ?? [];
+  const pdfVar = !!urun.kilavuz?.pdf;
 
   return (
     <div className="mt-8 flex max-w-xl flex-col gap-6">
+      <section aria-label="PDF'ten otomatik işle" className={`rounded-xl px-6 py-5 ${YUZEY}`}>
+        <h2 className={H2}>PDF&apos;ten otomatik işle</h2>
+        <p className={`mt-2 text-[15px] leading-relaxed ${MUREKKEP}`}>
+          3. adımda yüklenen PDF bölümlere ayrılır, riskli bölümler işaretlenir, hata kodları çıkarılır ve kılavuz
+          taslak olarak aktarılır. Anahtar gerekmez, yaklaşık bir dakika sürer.
+        </p>
+        <p className={`mt-2 text-sm ${SOLUK}`}>
+          Çeviri ve 3D parça etiketi yapılmaz; kılavuza hiçbir bilgi eklenmez. Taranmış (metinsiz) PDF işlenemez.
+          Sonuç 5. adımda üreticiyle birlikte kontrol edilir. Daha ayrıntılı işleme için aşağıdaki Claude Code yolunu
+          kullanın.
+        </p>
+        <form onSubmit={otomatik.onSubmit} noValidate className="mt-4 flex flex-col gap-4">
+          <input type="hidden" name="firma" value={firma.slug} />
+          <input type="hidden" name="urun" value={urun.slug} />
+          <input type="hidden" name="guncelleme" value={guncelleme} />
+          <GenelHata durum={otomatik.durum} />
+          {!pdfVar && (
+            <p className={`text-sm ${SOLUK}`}>Bu ürün için 3. adımda PDF yüklenmemiş; otomatik işleme kullanılamaz.</p>
+          )}
+          <div>
+            <button type="submit" disabled={otomatik.bekliyor || !pdfVar} className={ANA_DUGME}>
+              {otomatik.bekliyor ? "İşleniyor…" : "PDF'i işle ve taslak olarak aktar"}
+            </button>
+          </div>
+        </form>
+      </section>
+
       <section aria-label="Yönerge" className={`rounded-xl px-6 py-5 ${YUZEY}`}>
-        <h2 className={H2}>Kılavuzu işleyin</h2>
+        <h2 className={H2}>Ya da Claude Code ile işleyin</h2>
         <ol className={`mt-2 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed ${MUREKKEP}`}>
           <li>
             Claude Code&apos;da <code className="font-mono text-sm">/kilavuz-isle</code> çalıştırın (3. adımdaki PDF ile).

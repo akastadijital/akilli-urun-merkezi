@@ -67,3 +67,34 @@ export async function dosyaYukle(
     return { tamam: false, neden: "Dosya yüklenemedi" };
   }
 }
+
+/** dosyaYukle'nin yol biçimi: <firma>/<12 hex>-<güvenli ad>. Başka yol okunmaz. */
+const KAYNAK_YOLU = /^[a-z0-9][a-z0-9-]{0,79}\/[0-9a-f]{12}-[a-z0-9.-]+$/;
+
+/**
+ * 3. adımda yüklenen PDF'in baytlarını özel `kaynak` kovasından okur. Verilen adres kendi `yayin` kovamızın açık
+ * adresi olmalı; dışarıya hiçbir istek atılmaz (SSRF yok), yalnızca servis anahtarıyla kovadan indirilir.
+ */
+export async function kaynakPdfOku(
+  adres: string,
+): Promise<{ tamam: true; bayt: Uint8Array } | { tamam: false; neden: string }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { tamam: false, neden: "Sunucu anahtarı yok" };
+  const onek = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl.slice(0, -1);
+  if (!adres.startsWith(onek)) return { tamam: false, neden: "Kılavuz PDF'i bu sistemde yüklü değil; 3. adımda yeniden yükleyin." };
+  let yol: string;
+  try {
+    yol = decodeURIComponent(adres.slice(onek.length));
+  } catch {
+    return { tamam: false, neden: "PDF adresi geçersiz." };
+  }
+  if (!KAYNAK_YOLU.test(yol)) return { tamam: false, neden: "PDF adresi geçersiz." };
+  try {
+    const r = await sb.storage.from("kaynak").download(yol);
+    if (r.error || !r.data) return { tamam: false, neden: "PDF kaynak kovasından okunamadı." };
+    if (r.data.size > SINIRLAR.pdf.bayt) return { tamam: false, neden: "PDF çok büyük." };
+    return { tamam: true, bayt: new Uint8Array(await r.data.arrayBuffer()) };
+  } catch {
+    return { tamam: false, neden: "PDF kaynak kovasından okunamadı." };
+  }
+}
