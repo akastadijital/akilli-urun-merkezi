@@ -34,3 +34,8 @@ export function allowRequest(rl: RateLimiter, key: string, now = Date.now()): bo
   }
   return true;
 }
+
+/** Penceredeki sayılmış istek sayısı (saymadan okur). */
+export function recentCount(rl: RateLimiter, key: string, now = Date.now()): number {
+  return (rl.hits.get(key) ?? []).filter((t) => now - t < rl.windowMs).length;
+}

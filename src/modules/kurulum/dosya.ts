@@ -28,6 +28,37 @@ export function dosyaDenetle(d: { ad: string; tip: string; boyut: number }, tur:
   return null;
 }
 
+/**
+ * Dosyanın İÇERİĞİ bildirilen türle uyuşmalı (tarayıcının bildirdiği tür yalnızca ipucudur): PDF/PNG/JPEG/WebP imzası;
+ * SVG metin olmalı, betik ve olay işleyicisi taşımamalı. Hata metni ya da null (geçerli).
+ */
+export function icerikDenetle(b: Uint8Array, tip: string): string | null {
+  const basi = (...x: number[]) => x.every((v, i) => b[i] === v);
+  const ok =
+    tip === "application/pdf"
+      ? basi(0x25, 0x50, 0x44, 0x46, 0x2d)
+      : tip === "image/png"
+        ? basi(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+        : tip === "image/jpeg"
+          ? basi(0xff, 0xd8, 0xff)
+          : tip === "image/webp"
+            ? basi(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
+            : tip === "image/svg+xml"
+              ? new RegExp(
+                  "^\\s*(\\<\\?xml[^>]*>\\s*)?(\\<!--[^]*?-->\\s*)*(\\<!DOCTYPE[^>]*>\\s*)?\\<svg[ \\t\\r\\n/>]",
+                  "i",
+                ).test(new TextDecoder("utf-8").decode(b.subarray(0, 2048)).replace(/^\uFEFF/, ""))
+              : false;
+  if (!ok) return "Dosya içeriği türüyle uyuşmuyor.";
+  if (tip === "image/svg+xml") {
+    const m = new TextDecoder("utf-8").decode(b);
+    if (/<script|<foreignObject|\son[a-z]+\s*=|javascript:|<iframe|<embed|<object/i.test(m)) {
+      return "SVG betik ya da gömülü içerik taşıyor; yüklenemez.";
+    }
+  }
+  return null;
+}
+
 const HARFLER: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" };
 
 export function guvenliAd(ad: string): string {
@@ -53,13 +84,18 @@ export async function dosyaYukle(
   const yol = `${firmaSlug}/${randomBytes(6).toString("hex")}-${guvenliAd(d.name)}`;
   try {
     const baytlar = new Uint8Array(await d.arrayBuffer());
+    const icerikHata = icerikDenetle(baytlar, d.type);
+    if (icerikHata) return { tamam: false, neden: icerikHata };
     const secenek = { contentType: d.type, upsert: false };
     const kaynak = await sb.storage.from("kaynak").upload(yol, baytlar, secenek);
     if (kaynak.error) return { tamam: false, neden: "Dosya yüklenemedi" };
     const yayin = await sb.storage.from("yayin").upload(yol, baytlar, secenek);
     if (yayin.error) {
       // En iyi çaba: kaynakta yetim kopya kalmasın (silme de düşerse sessiz geçilir).
-      await sb.storage.from("kaynak").remove([yol]).catch(() => undefined);
+      await sb.storage
+        .from("kaynak")
+        .remove([yol])
+        .catch(() => undefined);
       return { tamam: false, neden: "Dosya yüklenemedi" };
     }
     return { tamam: true, adres: sb.storage.from("yayin").getPublicUrl(yol).data.publicUrl };
@@ -82,7 +118,8 @@ export async function kaynakPdfOku(
   const sb = getServiceSupabase();
   if (!sb) return { tamam: false, neden: "Sunucu anahtarı yok" };
   const onek = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl.slice(0, -1);
-  if (!adres.startsWith(onek)) return { tamam: false, neden: "Kılavuz PDF'i bu sistemde yüklü değil; 3. adımda yeniden yükleyin." };
+  if (!adres.startsWith(onek))
+    return { tamam: false, neden: "Kılavuz PDF'i bu sistemde yüklü değil; 3. adımda yeniden yükleyin." };
   let yol: string;
   try {
     yol = decodeURIComponent(adres.slice(onek.length));
@@ -90,7 +127,8 @@ export async function kaynakPdfOku(
     return { tamam: false, neden: "PDF adresi geçersiz." };
   }
   // Yol dosyaYukle'nin biçiminde ve bu firmanın klasöründe olmalı (başka firmanın PDF'i okunmaz).
-  if (!KAYNAK_YOLU.test(yol) || !yol.startsWith(`${firmaSlug}/`)) return { tamam: false, neden: "PDF adresi geçersiz." };
+  if (!KAYNAK_YOLU.test(yol) || !yol.startsWith(`${firmaSlug}/`))
+    return { tamam: false, neden: "PDF adresi geçersiz." };
   try {
     const r = await sb.storage.from("kaynak").download(yol);
     if (r.error || !r.data) return { tamam: false, neden: "PDF kaynak kovasından okunamadı." };
