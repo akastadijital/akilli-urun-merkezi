@@ -109,7 +109,7 @@ test("önceki revizyonlar 375px'te açılır; eski revizyon dosyası 'geçersiz'
 });
 
 
-test("güvenlik föyü bağlantısı 375px'te görünür; föy riskli bölümü ve ürün adresini taşır (2023/1230)", async ({ page, request }) => {
+test("güvenlik föyü bağlantısı 375px'te görünür; föy açılır, yerel adres yazılmaz (2023/1230)", async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/p/pk-200");
   const link = page.getByTestId("guvenlik-foyu");
@@ -121,6 +121,7 @@ test("güvenlik föyü bağlantısı 375px'te görünür; föy riskli bölümü 
   expect(res.headers()["content-disposition"]).toMatch(/^inline;/);
   const html = await res.text();
   expect(html).toMatch(/Temel güvenlik bilgileri|Essential safety information|Grundlegende Sicherheitsinformationen/);
-  expect(html).toContain("/p/pk-200");
+  // e2e sunucusu localhost: SITE_URL yokken yerel adres föye yazılmaz
+  expect(html).not.toContain("localhost");
   expect(html).not.toContain("<script");
 });

@@ -56,6 +56,13 @@ const T: Record<
   },
 };
 
+/** İsteğin kökü; yerel/geri döngü adresiyse null. */
+export function kaliciKok(u: URL): string | null {
+  const h = u.hostname.toLowerCase();
+  const yerel = h === "localhost" || h.endsWith(".localhost") || h === "[::1]" || h === "::1" || /^127\./.test(h) || h === "0.0.0.0";
+  return yerel ? null : u.origin;
+}
+
 /** Föyde kaç riskli bölüm var (uyum denetimi ve testler için). */
 export function riskliBolumSayisi(m: Pick<ExportManual, "chunks">): number {
   return m.chunks.filter((c) => c.isRisk).length;

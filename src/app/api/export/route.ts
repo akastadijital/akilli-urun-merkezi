@@ -4,7 +4,7 @@
 //  - pdf : onaylı kılavuzun PDF'ine (manuals.pdf_url, üreticinin kendi dosyası) yönlendirir
 //  - revision (isteğe bağlı): yerini yenisine bırakmış onaylı eski revizyon; dosyada "geçersiz" uyarısı olur
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
-import { renderSafetySheetHtml } from "@/lib/export/guvenlik";
+import { kaliciKok, renderSafetySheetHtml } from "@/lib/export/guvenlik";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
 import { locales } from "@/lib/i18n";
@@ -52,9 +52,10 @@ export async function GET(request: Request) {
   }
 
   if (format === "guvenlik") {
-    // Föydeki adres: üretimde SITE_URL (kalıcı alan adı), yoksa isteğin kendi kökü.
-    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
-    return new Response(renderSafetySheetHtml(manual, `${kok}/p/${slug}`), {
+    // Föydeki adres basılıp makineye asılır: yalnızca kalıcı adres yazılır. Üretimde SITE_URL; yoksa isteğin kökü,
+    // ama yerel makine (masaüstü paneli, geliştirme: localhost/127.0.0.1) ise HİÇ yazılmaz (basılınca işe yaramaz).
+    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || kaliciKok(new URL(request.url));
+    return new Response(renderSafetySheetHtml(manual, kok ? `${kok}/p/${slug}` : null), {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Content-Disposition": `inline; filename="${exportFileName(slug, manual).replace(/\.html$/, "-guvenlik.html")}"`,
