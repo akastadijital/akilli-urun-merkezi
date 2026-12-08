@@ -9,6 +9,7 @@ import { Yok } from "../_panel/Parcalar";
 import { ACIKLAMA, BAGLANTI, CIZGI, H1, H2, SAYFA, SOLUK, YER_TUTUCU } from "../_panel/stil";
 import { YuklemeFormu } from "./YuklemeFormu";
 
+export const maxDuration = 300;
 export const metadata: Metadata = { title: "Panel · Veri", robots: { index: false, follow: false } };
 
 export default function VeriSayfasi() {
@@ -67,9 +68,9 @@ async function Icerik() {
           Yedek yükle
         </h2>
         <p className={`mt-2 text-[15px] leading-relaxed ${SOLUK}`}>
-          Yüklenen ortam: <strong>{ortam}</strong>. Yükleme birleştirir: var olana dokunmaz, yayındaki kılavuzu ezmez,
-          eksik olanı ekler. Yayınlı kılavuz yedekteki üretici onayıyla girer; onay notuna “yedekten geri yüklendi”
-          yazılır.
+          Yüklenen ortam: <strong>{ortam}</strong>. Yükleme birleştirir: var olana dokunmaz (hedefte aynı revizyon varsa
+          atlanır), eksik olanı ekler. CANLI ortama TEST onaylı kılavuz yayın olarak girmez, taslak kalır. Yayınlı
+          kılavuz yedekteki üretici onayıyla girer; onay notuna “yedekten geri yüklendi” yazılır.
         </p>
         <YuklemeFormu />
       </section>
