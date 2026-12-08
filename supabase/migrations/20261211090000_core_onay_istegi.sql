@@ -176,6 +176,9 @@ begin
     return jsonb_build_object('durum', 'reddedildi');
   end if;
 
+  -- Kılavuz satırını kilitle: eşzamanlı yeniden aktarım (kilavuz_aktar önce bu satırı günceller) içerik özetini okumamızla
+  -- yayınlamamız arasında parçaları değiştiremesin.
+  perform 1 from manuals m where m.id = r.manual_id for update;
   if public.kilavuz_icerik_ozeti(r.manual_id) is distinct from r.content_hash then
     raise exception 'Kılavuz bu bağlantı oluşturulduktan sonra değişti; yeni bağlantı isteyin.';
   end if;

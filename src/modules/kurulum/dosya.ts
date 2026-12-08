@@ -77,6 +77,7 @@ const KAYNAK_YOLU = /^[a-z0-9][a-z0-9-]{0,79}\/[0-9a-f]{12}-[a-z0-9.-]+$/;
  */
 export async function kaynakPdfOku(
   adres: string,
+  firmaSlug: string,
 ): Promise<{ tamam: true; bayt: Uint8Array } | { tamam: false; neden: string }> {
   const sb = getServiceSupabase();
   if (!sb) return { tamam: false, neden: "Sunucu anahtarı yok" };
@@ -88,7 +89,8 @@ export async function kaynakPdfOku(
   } catch {
     return { tamam: false, neden: "PDF adresi geçersiz." };
   }
-  if (!KAYNAK_YOLU.test(yol)) return { tamam: false, neden: "PDF adresi geçersiz." };
+  // Yol dosyaYukle'nin biçiminde ve bu firmanın klasöründe olmalı (başka firmanın PDF'i okunmaz).
+  if (!KAYNAK_YOLU.test(yol) || !yol.startsWith(`${firmaSlug}/`)) return { tamam: false, neden: "PDF adresi geçersiz." };
   try {
     const r = await sb.storage.from("kaynak").download(yol);
     if (r.error || !r.data) return { tamam: false, neden: "PDF kaynak kovasından okunamadı." };

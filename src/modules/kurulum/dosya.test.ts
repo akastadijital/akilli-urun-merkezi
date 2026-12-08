@@ -142,23 +142,25 @@ describe("kaynakPdfOku", () => {
   it("kendi yayin adresinden kaynak kovasındaki PDF'i okur", async () => {
     const s = indirenIstemci(new Uint8Array([1, 2, 3]));
     servis.istemci = s;
-    const r = await kaynakPdfOku(TEMEL + YOL);
+    const r = await kaynakPdfOku(TEMEL + YOL, "ornek");
     expect(r).toEqual({ tamam: true, bayt: new Uint8Array([1, 2, 3]) });
     expect(s.indirilen).toEqual([{ kova: "kaynak", yol: YOL }]);
   });
   it("başka sunucunun adresini ve beklenmeyen yolları okumaz (SSRF/yol gezme yok)", async () => {
     const s = indirenIstemci(new Uint8Array([1]));
     servis.istemci = s;
-    expect((await kaynakPdfOku("https://evil.test/a.pdf")).tamam).toBe(false);
-    expect((await kaynakPdfOku(TEMEL + "../gizli/x.pdf")).tamam).toBe(false);
-    expect((await kaynakPdfOku(TEMEL + "ornek/%2e%2e/0123456789ab-x.pdf")).tamam).toBe(false);
-    expect((await kaynakPdfOku(TEMEL + "ornek/x.pdf")).tamam).toBe(false);
+    expect((await kaynakPdfOku("https://evil.test/a.pdf", "ornek")).tamam).toBe(false);
+    // Başka firmanın klasöründeki geçerli biçimli yol da okunmaz.
+    expect((await kaynakPdfOku(TEMEL + YOL, "baska-firma")).tamam).toBe(false);
+    expect((await kaynakPdfOku(TEMEL + "../gizli/x.pdf", "ornek")).tamam).toBe(false);
+    expect((await kaynakPdfOku(TEMEL + "ornek/%2e%2e/0123456789ab-x.pdf", "ornek")).tamam).toBe(false);
+    expect((await kaynakPdfOku(TEMEL + "ornek/x.pdf", "ornek")).tamam).toBe(false);
     expect(s.indirilen).toEqual([]);
   });
   it("kova okuma hatasında anlaşılır neden verir; anahtar yoksa reddeder", async () => {
     servis.istemci = indirenIstemci(null);
-    expect(await kaynakPdfOku(TEMEL + YOL)).toEqual({ tamam: false, neden: "PDF kaynak kovasından okunamadı." });
+    expect(await kaynakPdfOku(TEMEL + YOL, "ornek", "ornek")).toEqual({ tamam: false, neden: "PDF kaynak kovasından okunamadı." });
     servis.istemci = null;
-    expect((await kaynakPdfOku(TEMEL + YOL)).tamam).toBe(false);
+    expect((await kaynakPdfOku(TEMEL + YOL, "ornek")).tamam).toBe(false);
   });
 });

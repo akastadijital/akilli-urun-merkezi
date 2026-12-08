@@ -451,7 +451,7 @@ export async function pdfdenIsle(_onceki: FormDurumu, fd: FormData): Promise<For
   const damga = formDamgasi(metin(fd, "guncelleme"), t.guncelleme);
   if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
 
-  const oku = await kaynakPdfOku(u.kilavuz.pdf);
+  const oku = await kaynakPdfOku(u.kilavuz.pdf, t.firmaSlug);
   if (!oku.tamam) return { hatalar: {}, genel: oku.neden };
   const sayfalar = await pdfSayfalari(oku.bayt);
   if (!sayfalar.tamam) return { hatalar: {}, genel: sayfalar.neden };
