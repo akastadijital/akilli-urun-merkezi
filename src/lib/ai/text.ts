@@ -34,6 +34,19 @@ export function tokenize(input: string): string[] {
   return [...out];
 }
 
+/** tokenize ile aynı sözcükler, ama her birinin kaç kez geçtiği ve toplam anlamlı sözcük sayısı (sıralama için). */
+export function tokenizeSay(input: string): { sayac: Map<string, number>; uzunluk: number } {
+  const sayac = new Map<string, number>();
+  let uzunluk = 0;
+  for (const raw of normalize(input).split(/[^a-z0-9-]+/)) {
+    const t = raw.replace(/^-+|-+$/g, "");
+    if (t.length < 2 || STOP.has(t)) continue;
+    sayac.set(t, (sayac.get(t) ?? 0) + 1);
+    uzunluk++;
+  }
+  return { sayac, uzunluk };
+}
+
 /**
  * Ek almış sözcükleri eşlemek için kaba kök: önce İngilizce -ed/-ing eki atılır ("jammed" ~ "jam", "locking" ~ "lock"),
  * sonra ilk 5 harf ("sensoru" ~ "sensorune").

@@ -55,9 +55,25 @@ export const KAVRAMLAR: Kavram[] = [
     ad: "gurultu",
     uyeler: [
       "gurultu", "tikirti", "tikirdiyor", "vizilti", "vizildiyor",
-      "noise", "noisy", "rattle", "rattling", "grinding", "squeal",
-      "geraeusch", "gerausch", "klappern",
+      "noise", "noisy", "rattle", "rattling", "grinding", "squeal", "clicking", "clicks", "skipping", "knocking",
+      "geraeusch", "gerausch", "klappern", "klackern",
     ],
+  },
+  {
+    ad: "fisten-cekme",
+    uyeler: [
+      "fisten", "fisini", "fisi",
+      "unplug", "unplugging", "unplugged", "disconnect", "disconnecting", "disconnected",
+      "ausstecken", "netzstecker", "stecker", "trennen",
+    ],
+  },
+  {
+    ad: "cocuk",
+    uyeler: ["cocuk", "cocuklar", "cocuklarin", "child", "children", "kid", "kids", "kinder", "kindern"],
+  },
+  {
+    ad: "malzeme",
+    uyeler: ["malzeme", "malzemeler", "material", "materials", "werkstoff", "werkstoffe", "materialien"],
   },
   {
     ad: "temizlik",

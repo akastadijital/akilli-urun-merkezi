@@ -1,7 +1,7 @@
 // Sahip: A. Kılavuz parçası arama: sözcük örtüşmesi + hata kodu tam eşleşmesi + parça bağlamı.
 // Embedding yok (model kararı docs/kararlar.md'de açık); aynı arayüzle sonra eklenir.
 import { tetiklenenKavramlar } from "./esanlam";
-import { normalize, stem, tokenize } from "./text";
+import { normalize, stem, tokenize, tokenizeSay } from "./text";
 import type { ChunkRecord } from "./store";
 
 export interface Scored {
@@ -14,6 +14,12 @@ export interface RetrieveOptions {
   partContext?: string;
   limit?: number;
 }
+
+const BM25_K1 = 1.2;
+const BM25_B = 0.75;
+const BASLIK_AGIRLIGI = 3;
+const DEVAM_PARCASI = /\(part \d+\)\s*$/i;
+const ILK_PARCA_BONUSU = 2;
 
 /** Kılavuzdaki hata kodu biçimi: 1-3 harf + isteğe bağlı tire + rakam ("E-12", "E12", "F03"). Anahtar: "e12". */
 const KILAVUZ_KODU = /\b([a-z]{1,3})-?(\d{1,4})\b/g;
@@ -53,13 +59,22 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
   const qKod = soruKodlari(question);
   const kavramlar = tetiklenenKavramlar(qTokens);
 
-  const indexed = chunks.map((chunk) => ({
-    chunk,
-    title: new Set(tokenize(chunk.sectionTitle).map(stem)),
-    body: new Set(tokenize(chunk.content).map(stem)),
-    exact: new Set(tokenize(`${chunk.sectionTitle} ${chunk.content}`)),
-    kod: kilavuzKodlari(`${chunk.sectionTitle} ${chunk.content}`),
-  }));
+  const indexed = chunks.map((chunk) => {
+    const say = tokenizeSay(chunk.content);
+    // Kök başına geçiş sayısı (BM25 terim sıklığı) ve parça uzunluğu.
+    const tf = new Map<string, number>();
+    for (const [t, n] of say.sayac) tf.set(stem(t), (tf.get(stem(t)) ?? 0) + n);
+    return {
+      chunk,
+      title: new Set(tokenize(chunk.sectionTitle).map(stem)),
+      body: new Set(tokenize(chunk.content).map(stem)),
+      exact: new Set(tokenize(`${chunk.sectionTitle} ${chunk.content}`)),
+      kod: kilavuzKodlari(`${chunk.sectionTitle} ${chunk.content}`),
+      tf,
+      uzunluk: say.uzunluk,
+    };
+  });
+  const ortUzunluk = Math.max(1, indexed.reduce((t, c) => t + c.uzunluk, 0) / indexed.length);
 
   const df = new Map<string, number>();
   for (const q of qTokens) {
@@ -83,7 +98,9 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
       matched++;
       if (inTitle && share <= 0.1) rareTitleHit = true;
       const idf = Math.log(1 + indexed.length / (1 + (df.get(s) ?? 0)));
-      score += idf * (inTitle ? 1.5 : 1);
+      // BM25: sık geçen ve kısa parçada yoğun sözcük, uzun parçada tek geçişten çok daha güçlüdür; başlık geçişi ek ağırlık.
+      const tfw = (c.tf.get(s) ?? 0) + (inTitle ? BASLIK_AGIRLIGI : 0);
+      score += (idf * (tfw * (BM25_K1 + 1))) / (tfw + BM25_K1 * (1 - BM25_B + (BM25_B * c.uzunluk) / ortUzunluk));
       if (/\d/.test(q) && c.exact.has(q)) {
         codeHit = true;
         score += 3;
@@ -96,7 +113,11 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
       if (!kendisi && [...k.kokler].some((t) => c.title.has(t) || c.body.has(t))) {
         matched++;
         score += 1.5;
-        if ([...k.kokler].some((t) => c.title.has(t))) kavramBaslikta = true;
+        // Kavram bölüm BAŞLIĞINDA geçiyorsa güçlü kanıt ("unplug" ~ "Disconnecting the power supply"): iki zayıf genel eşleşmenin önüne geçer.
+        if ([...k.kokler].some((t) => c.title.has(t))) {
+          kavramBaslikta = true;
+          score += 2.5;
+        }
       }
     }
     // Gevşek kod yazımı: "e 12" / "E12" ~ "E-12"; "error 12" / "hata 12" ~ kılavuzdaki 12 numaralı kod.
@@ -108,6 +129,8 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
 
     // Soruda kod/numara var ama kılavuzda yok ("error 13"): genel kavram eşleşmesi onu "Hata kodları" başlığına bağlamasın.
     const kodVarEslesmedi = !codeHit && (qKod.tam.size > 0 || qKod.sayi.size > 0);
+    // Uzun bölüm "(part 2)" gibi parçalara bölünür; sorulan konu çoğunlukla bölümün başında (ilk parça) anlatılır.
+    if (!DEVAM_PARCASI.test(c.chunk.sectionTitle)) score += ILK_PARCA_BONUSU;
     const partHit = opts.partContext !== undefined && c.chunk.partTag === opts.partContext;
     if (partHit) score += 1.5;
 
