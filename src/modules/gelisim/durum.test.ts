@@ -68,3 +68,19 @@ describe("durumAyristir", () => {
     expect(istekAcikMi(i("**yapıldı** (PR #13)"))).toBe(false);
   });
 });
+
+describe("docs/kararlar.md (gerçek dosya)", () => {
+  it("her tarihli karar satırı panelin okuduğu ilk tabloda; en yeni karar panelde görünür", () => {
+    const md = readFileSync(join(process.cwd(), "docs", "kararlar.md"), "utf8").replace(/\r\n?/g, "\n");
+    const satirlar = md.split("\n");
+    const bas = satirlar.findIndex((s) => /^\|\s*Tarih\s*\|/.test(s));
+    let son = bas;
+    while (son + 1 < satirlar.length && satirlar[son + 1].startsWith("|")) son++;
+    const disarida = satirlar.filter((s, i) => /^\|\s*\d{4}-\d{2}-\d{2}\s*\|/.test(s) && (i < bas || i > son));
+    expect(disarida, "ilk tablonun dışında kalan karar satırı (panel göremez)").toEqual([]);
+    const tarihler = satirlar.slice(bas, son + 1).map((s) => /^\|\s*(\d{4}-\d{2}-\d{2})/.exec(s)?.[1]).filter(Boolean) as string[];
+    const enYeni = [...tarihler].sort().at(-1);
+    const ozet = durumAyristir("", md);
+    expect(ozet.kararlar?.[0]?.tarih).toBe(enYeni);
+  });
+});
