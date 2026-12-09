@@ -189,8 +189,8 @@ export async function kilavuzDurumu(
 
 export interface TaslakIcerik {
   /** sayfa: "3" ya da "3–4" */
-  parcalar: { baslik: string; sayfa: string; risk: boolean; metin: string }[];
-  hataKodlari: { kod: string; anlam: string; sayfa: number }[];
+  parcalar: { baslik: string; sayfa: string; risk: boolean; metin: string; sayfaBaslangic?: number; sayfaBitis?: number; parcaEtiketi?: string | null }[];
+  hataKodlari: { kod: string; anlam: string; sayfa: number; cozumAdimlari?: string | null }[];
 }
 
 /**
@@ -207,8 +207,8 @@ export async function taslakIcerik(
   const sb = getServiceSupabase();
   if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
   const BULUNAMADI = "Kılavuz veritabanında bulunamadı; 4. adımda paketi aktarın.";
-  type P = { section_title: string; page_start: number; page_end: number; is_risk: boolean; content: string };
-  type K = { code: string; meaning: string; page: number };
+  type P = { section_title: string; page_start: number; page_end: number; is_risk: boolean; content: string; part_tag: string | null };
+  type K = { code: string; meaning: string; page: number; solution_steps: string | null };
   try {
     const kilavuz = await kilavuzBul(sb, firmaSlug, urunSlug, dil, revizyon);
     if (!kilavuz) return { durum: "yok", neden: BULUNAMADI };
@@ -218,14 +218,14 @@ export async function taslakIcerik(
       tumunuOku<P>((bas, son) =>
         sb
           .from("manual_chunks")
-          .select("section_title, page_start, page_end, is_risk, content")
+          .select("section_title, page_start, page_end, is_risk, content, part_tag")
           .eq("manual_id", id)
           .order("page_start")
           .order("id")
           .range(bas, son),
       ),
       tumunuOku<K>((bas, son) =>
-        sb.from("error_codes").select("code, meaning, page").eq("manual_id", id).order("page").order("id").range(bas, son),
+        sb.from("error_codes").select("code, meaning, page, solution_steps").eq("manual_id", id).order("page").order("id").range(bas, son),
       ),
     ]);
     return {
@@ -236,8 +236,11 @@ export async function taslakIcerik(
           sayfa: p.page_end > p.page_start ? `${p.page_start}–${p.page_end}` : String(p.page_start),
           risk: p.is_risk,
           metin: p.content,
+          sayfaBaslangic: p.page_start,
+          sayfaBitis: p.page_end,
+          parcaEtiketi: p.part_tag,
         })),
-        hataKodlari: kodlar.map((k) => ({ kod: k.code, anlam: k.meaning, sayfa: k.page })),
+        hataKodlari: kodlar.map((k) => ({ kod: k.code, anlam: k.meaning, sayfa: k.page, cozumAdimlari: k.solution_steps })),
       },
     };
   } catch {

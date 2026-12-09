@@ -19,7 +19,7 @@ Bir iş listeye ancak şunlardan birini yapıyorsa girer: (1) Türkiye'de makine
 2. **Çevrimdışı kılavuz (PWA)**: arıza anında atölyede çekim olmayabilir; açılmış ürün sayfası, föy ve HTML kılavuz cihazda kalır. `cacheComponents` ile uyumu önce küçük denemeyle.
 3. ~~**Uyum raporu PDF'i üreticiye**~~ **yapıldı (2026-12-10)**: `/admin/uyum/dosya?urun=<slug>`, A4, imza alanlı; satışta "uyum dosyası" olarak verilir.
 4. **GS1 Digital Link uyumlu QR** (GTIN varsa `/01/<gtin>` → kalıcı `/p/<slug>`): ileride AB Dijital Ürün Pasaportu ile aynı QR. Kalıcı adres değişmez, yalnızca takma ad eklenir.
-5. **Kılavuz kalite puanı**: risk işareti olmayan ama risk sözcüğü geçen bölüm, hata kodu tablosunda olmayan kod, sayfa atlaması; onaydan önce üreticiye liste.
+5. ~~**Kılavuz kalite puanı**~~ **yapıldı (2026-12-10)**: `src/lib/manual/kalite.ts`, `npm run kilavuz -- kalite`, sihirbaz 5. adım kutusu.
 6. **Canlı LLM ile** sağlayıcı testi + sorgu yeniden yazma (anahtar gelince); emniyet kapısı sağlayıcılı yol için de koşar (kayıtlı cevaplarla).
 
 ## Temel (bozulmaz düzey) için kalan

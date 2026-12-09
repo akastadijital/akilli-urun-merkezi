@@ -2,11 +2,13 @@
 // Kullanım (npm run kilavuz -- <komut>):
 //   denetle <paket.json>
 //   aktar   <paket.json> [--demo-bitis YYYY-AA-GG] [--cikti dosya.sql]   paketi TASLAK olarak aktaran SQL; --demo-bitis: satış demosu (onaysız, süreli; /demo sayfasında konuşur, /p ve /c'de görünmez)
+//   kalite  <paket.json> [--cikti kalite.md]   onaydan önce üreticiye verilecek kalite listesi + 0-100 puan (sayfa atlaması, hata kodu, risk tutarlılığı); kritik bulguda çıkış kodu 3
 //   fark    <eski.json> <yeni.json> [--cikti fark.md]   iki revizyon arasındaki değişiklik özeti (üretici onayı öncesi); risk kaldırılırsa öne çıkar
 //   yayinla --urun <slug> --dil <tr|en|de> --revizyon "<rev>" --onaylayan "<üretici sorumlusu>" [--not "..."] [--cikti dosya.sql]
 // Gizli anahtar gerekmez; SQL'i siz inceleyip çalıştırırsınız.
 import { readFileSync, writeFileSync } from "node:fs";
 import { farkHesapla, farkMarkdown } from "../../src/lib/manual/fark";
+import { kaliteDegerlendir, kaliteMarkdown } from "../../src/lib/manual/kalite";
 import { aktarimSql, denetle, yayinSql } from "../../src/lib/manual/paket";
 import { demoBitisDenetle } from "../../src/lib/tarih";
 
@@ -60,6 +62,11 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
 `;
   }
   cikti(sql, arg(rest, "cikti"));
+} else if (komut === "kalite") {
+  const p = paketOku(rest[0]);
+  const k = kaliteDegerlendir(p);
+  cikti(kaliteMarkdown(`${p.urun.ad} ${p.urun.model} · ${p.kilavuz.dil} · ${p.kilavuz.revizyon}`, k), arg(rest, "cikti"));
+  if (k.bulgular.some((b) => b.onem === "kritik")) process.exitCode = 3;
 } else if (komut === "fark") {
   const f = farkHesapla(paketOku(rest[0]), paketOku(rest[1]));
   cikti(farkMarkdown(f), arg(rest, "cikti"));
@@ -75,6 +82,6 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   }
   cikti(yayinSql({ urunSlug, dil, revizyon, onaylayan, not: arg(rest, "not") }), arg(rest, "cikti"));
 } else {
-  console.error("Komut: denetle | aktar | fark | yayinla (başlık yorumuna bakın).");
+  console.error("Komut: denetle | aktar | kalite | fark | yayinla (başlık yorumuna bakın).");
   process.exit(2);
 }

@@ -1,5 +1,6 @@
 // Sahip: B. Sihirbaz eylemlerinin saf kuralları (adım 1–5): iyimser kilit damgası, kilitli ürün, aktarım eki,
 // aktarım sonrası taslak, 5. adım kontrol maddeleri. eylemler.ts çağırır; burada veritabanı yok.
+import type { KaliteGirdisi } from "@/lib/manual/kalite";
 import type { Bolum } from "@/modules/gelisim/veri";
 import type { AktarimEki, KilavuzDurumu, TaslakIcerik } from "./cekirdek";
 import type { KurulumTaslagi, KurulumVeri, UrunTaslagi } from "./taslak";
@@ -111,6 +112,25 @@ export interface KontrolMaddesi {
   baslik: string;
   ayrinti: string;
   sayfa?: string;
+}
+
+/** Veritabanından okunan taslağı kalite değerlendiricisinin girdisine çevirir (sayfa metni "3–4" değil, sayısal alanlar). */
+export function kaliteGirdisi(icerik: TaslakIcerik): KaliteGirdisi {
+  const sayi = (s: string) => {
+    const n = Number(/\d+/.exec(s)?.[0] ?? 0);
+    return n >= 1 ? n : 1;
+  };
+  return {
+    parcalar: icerik.parcalar.map((p) => ({
+      baslik: p.baslik,
+      sayfaBaslangic: p.sayfaBaslangic ?? sayi(p.sayfa),
+      sayfaBitis: p.sayfaBitis ?? sayi(p.sayfa.split(/[–-]/).at(-1) ?? p.sayfa),
+      metin: p.metin,
+      parcaEtiketi: p.parcaEtiketi ?? null,
+      risk: p.risk,
+    })),
+    hataKodlari: icerik.hataKodlari.map((h) => ({ kod: h.kod, anlam: h.anlam, cozumAdimlari: h.cozumAdimlari ?? null, sayfa: h.sayfa })),
+  };
 }
 
 /** 5. adım maddeleri: risk işaretli parçalar, paket uyarıları ("üreticiye sor"), hata kodları. */

@@ -18,7 +18,7 @@ Girdi: `musteriler/<firma>/<model>/kaynak/` altındaki PDF ve (varsa) firma teri
 6. **Çeviri:** İstenen dillere çevir. `docs/terim-sozlugu.md` ve firma terim listesine birebir uy. Hata kodları, ölçü birimleri, parça numaraları asla çevrilmez.
 7. **Denetim:** `ceviri-denetleyici` ve `guvenlik-denetleyici` alt ajanlarını her dil için çalıştır. Bulguları `rapor.md`'ye ekle.
 8. **Test soruları:** Kılavuzdan 20 soru üret (en az 8 hata kodu, 4 risk konusu, 3 kılavuz dışı soru). `test-sorulari.<dil>.json` biçiminde yaz: `{soru, beklenenSayfa|null, risk, handoff}`.
-9. **Doğrula ve aktar:** `npm run kilavuz -- denetle <paket>` hatasız olmalı (risk işareti, sayfa numarası); `npm run check` (kalite testi dahil) geçmeli. Sonra `aktar` SQL'i taslak olarak girer; YAYIN yalnızca üretici onayından sonra (`yayinla`).
+9. **Doğrula ve aktar:** `npm run kilavuz -- denetle <paket>` hatasız olmalı (risk işareti, sayfa numarası); `npm run check` (kalite testi dahil) geçmeli. `npm run kilavuz -- kalite <paket> --cikti kalite.md` çıktısını üreticiye onay listesiyle ver (kritik bulgu açıklanmadan onaya sunma). Sonra `aktar` SQL'i taslak olarak girer; YAYIN yalnızca üretici onayından sonra (`yayinla`).
 10. **Onay paketi:** Üreticiye gidecek özet: kapsam, diller, eksik alanlar, risk işaretli bölüm sayısı, açık sorular.
 
 ## Kurallar
