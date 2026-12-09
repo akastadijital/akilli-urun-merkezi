@@ -51,7 +51,40 @@ test("/admin/uyum: ürün başına 2023/1230 maddeleri, 375px'te taşmaz", async
   await expect(urun.getByText("Basılı kopya talep yolu")).toBeVisible();
   await expect(urun.getByText("Temel güvenlik bilgisi baskıya hazır (güvenlik föyü)")).toBeVisible();
   await expect(urun.getByText("AB uygunluk beyanı erişilebilir")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Uyum" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Uyum", exact: true })).toHaveAttribute("aria-current", "page");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await ctx.close();
+});
+
+test("/admin/uyum/dosya: ürün uyum dosyası, 375px'te taşmaz, A4'e sığar, imza alanı var", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  const page = await ctx.newPage();
+  await page.goto("/admin/uyum");
+  await page.getByTestId("uyum-dosyasi-link").first().click();
+  await expect(page).toHaveURL(/\/admin\/uyum\/dosya\?urun=pk-200$/);
+  const dosya = page.getByTestId("uyum-dosyasi");
+  await expect(dosya).toContainText("PK-200");
+  await expect(dosya).toContainText("Madde madde durum");
+  await expect(dosya.getByText("Üretici adına inceleyen")).toBeVisible();
+  await expect(dosya.getByTestId("dosya-genel")).not.toBeEmpty();
+  await expect(dosya).toContainText("hukuki görüş değildir");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Yazdırma: A4 (794x1123 CSS px), tek sayfaya sığmalı.
+  await page.emulateMedia({ media: "print" });
+  await page.setViewportSize({ width: 794, height: 1123 });
+  const yukseklik = await dosya.evaluate((e) => e.getBoundingClientRect().height);
+  expect(yukseklik).toBeLessThanOrEqual(1100);
+  await ctx.close();
+});
+
+test("/admin/uyum/dosya: geçersiz ya da olmayan ürün güvenli cevap verir", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  const page = await ctx.newPage();
+  for (const q of ["", "?urun=../../etc", "?urun=yok-boyle", "?urun=%3Cscript%3E"]) {
+    const y = await page.goto(`/admin/uyum/dosya${q}`);
+    expect(y?.status(), q).toBe(200);
+    await expect(page.getByTestId("uyum-dosyasi")).toHaveCount(0);
+    await expect(page.locator("body")).toContainText(/Ürün seçilmedi|Ürün bulunamadı/);
+  }
   await ctx.close();
 });
