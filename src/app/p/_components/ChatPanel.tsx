@@ -71,6 +71,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
 
     let reply: Msg;
     try {
+      // Çevrimdışı: istek atmadan açıkla (asistan uydurmaz; servis/kayıtlı kılavuz yolu gösterilir).
+      if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("cevrimdisi");
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -96,7 +98,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
         }
       }
     } catch {
-      reply = { role: "assistant", text: t.error, failed: true };
+      const cevrimdisi = typeof navigator !== "undefined" && navigator.onLine === false;
+      reply = { role: "assistant", text: cevrimdisi ? t.offline : t.error, failed: true };
     }
     setMessages((m) => [...m, reply]);
     setBusy(false);
