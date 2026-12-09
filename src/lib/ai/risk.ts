@@ -277,6 +277,9 @@ const TURLER: [RiskTuru, string[]][] = [
   ["emniyet", ["emniyet", "atlat", "kopru", "devre disi", "koruyucu", "acil stop", "acil dur", "siper", "loto", "kilitleme", "kilitleyin", "kilidi", "etiketleme", "iptal et", "enerji kes", "enerjiyi kes", "enerjisini kes", "guvenlik", "safety", "sicherheit", "freischalt", "bypass", "by-pass", "baypas", "override", "interlock", "light curtain", "emergency stop", "lockout", "tagout", "lock out", "tag out", "safeguard", "guard", "tamper", "uberbruck", "umgeh", "schutztur", "schutzeinrichtung", "lichtschranke", "verriegel", "not-aus", "notaus", "not-halt", "nothalt", "schutzhaube", "deaktivier"]],
 ];
 
+/** Türlerin uyarıdaki gösterim sırası. */
+export const TUR_SIRASI: RiskTuru[] = TURLER.map(([tur]) => tur);
+
 /** Metindeki risk türleri (gösterim sırasıyla). Bulunamazsa boş: uyarı yine çıkar, genel metinle. */
 export function riskTurleri(text: string): RiskTuru[] {
   const q = ` ${normalize(text)} `;
