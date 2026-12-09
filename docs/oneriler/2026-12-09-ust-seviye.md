@@ -16,7 +16,7 @@ Bir iş listeye ancak şunlardan birini yapıyorsa girer: (1) Türkiye'de makine
 
 ## Sıradaki (öncelik sırasıyla)
 1. **Hedef pazar dilleri alanı** (`products` veya firma düzeyinde): uyum denetiminde dil maddesi "uyarı"dan kesin "tamam/eksik"e geçer. Migration + sihirbaz alanı (B ile).
-2. **Çevrimdışı kılavuz (PWA)**: arıza anında atölyede çekim olmayabilir; açılmış ürün sayfası, föy ve HTML kılavuz cihazda kalır. `cacheComponents` ile uyumu önce küçük denemeyle.
+2. ~~**Çevrimdışı kılavuz (PWA)**~~ **yapıldı (2026-12-10)**: `public/sw.js`, `CevrimdisiKayit`; ayrıntı kararlar.md. Telefonda gerçek kullanım için HTTPS alan adı gerekir.
 3. ~~**Uyum raporu PDF'i üreticiye**~~ **yapıldı (2026-12-10)**: `/admin/uyum/dosya?urun=<slug>`, A4, imza alanlı; satışta "uyum dosyası" olarak verilir.
 4. **GS1 Digital Link uyumlu QR** (GTIN varsa `/01/<gtin>` → kalıcı `/p/<slug>`): ileride AB Dijital Ürün Pasaportu ile aynı QR. Kalıcı adres değişmez, yalnızca takma ad eklenir.
 5. ~~**Kılavuz kalite puanı**~~ **yapıldı (2026-12-10)**: `src/lib/manual/kalite.ts`, `npm run kilavuz -- kalite`, sihirbaz 5. adım kutusu.

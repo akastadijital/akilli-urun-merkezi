@@ -12,6 +12,8 @@ export interface ChatStrings {
   privacy: string;
   error: string;
   rateLimited: string;
+  /** Cihaz çevrimdışı: asistan bağlantı ister, cevap uydurmaz */
+  offline: string;
   contactService: string;
   you: string;
   assistant: string;
@@ -30,6 +32,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     privacy: "Ad, telefon veya e-posta yazmayın. Cevaplar yalnızca üreticinin onaylı kılavuzundan gelir.",
     error: "Şu an cevap veremiyorum. Lütfen servise ulaşın.",
     rateLimited: "Çok fazla soru sordunuz. Biraz sonra tekrar deneyin ya da servise ulaşın.",
+    offline: "Çevrimdışısınız: asistan için internet gerekir. Cihaza kaydedilen kılavuzu yukarıdan açabilirsiniz; acil durumda servise ulaşın.",
     contactService: "Servise ulaşın",
     you: "Siz",
     assistant: "Asistan",
@@ -46,6 +49,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     privacy: "Do not enter your name, phone or email. Answers come only from the manufacturer's approved manual.",
     error: "I cannot answer right now. Please contact service.",
     rateLimited: "Too many questions. Try again shortly or contact service.",
+    offline: "You are offline: the assistant needs an internet connection. You can open the manual saved on this device above; in an emergency contact service.",
     contactService: "Contact service",
     you: "You",
     assistant: "Assistant",
@@ -62,6 +66,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     privacy: "Geben Sie keinen Namen, keine Telefonnummer und keine E-Mail ein. Antworten stammen nur aus dem freigegebenen Betriebsanleitung des Herstellers.",
     error: "Ich kann gerade nicht antworten. Bitte kontaktieren Sie den Service.",
     rateLimited: "Zu viele Fragen. Versuchen Sie es gleich erneut oder kontaktieren Sie den Service.",
+    offline: "Sie sind offline: der Assistent braucht eine Internetverbindung. Die auf diesem Gerät gespeicherte Anleitung können Sie oben öffnen; im Notfall kontaktieren Sie den Service.",
     contactService: "Service kontaktieren",
     you: "Sie",
     assistant: "Assistent",

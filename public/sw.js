@@ -1,0 +1,249 @@
+/* Sahip: A. Çevrimdışı kılavuz hizmet çalışanı (service worker).
+ *
+ * Amaç: arıza atölyede çekim olmayan yerde olur. Ürün sayfası, tek dosyalık HTML kılavuz ve güvenlik föyü
+ * cihaza kaydedilir; bağlantı yokken açılır. Asistan (/api/chat) bilerek önbelleğe alınmaz: cevap uydurmaz,
+ * çevrimdışıyken servise yönlendirir.
+ *
+ * Kurallar (değişmez):
+ *  - Yalnızca şu adresler: /p/<slug> (sayfa), /api/export?format=html|guvenlik (kılavuz, föy), /_next/static/ (derleme dosyaları).
+ *  - /admin, /api/chat, /api/track, /onay, POST, Authorization başlıklı ve Range istekleri asla dokunulmaz.
+ *  - Çevrimiçiyken ağ önceliklidir (revizyon güncel kalır); önbellek yalnızca ağ yokken ya da 4 sn'de cevap gelmezse devreye girer.
+ *  - Önbelleğe yazmayı sayfa ister (mesaj): kaydedilen adres listesi doğrulanır, yalnızca yukarıdaki türler yazılır.
+ *  - Kişisel veri saklanmaz; önbellekte yalnızca herkese açık kılavuz içeriği vardır.
+ *
+ * Test: Node'da `require` ile yüklenir (olustur); tarayıcıda `module` yoktur.
+ */
+"use strict";
+
+const SURUM = "1";
+const SAYFA_ONBELLEK = "aum-sayfa-" + SURUM;
+const VARLIK_ONBELLEK = "aum-varlik-" + SURUM;
+const ONEK = "aum-";
+const SAYFA_SINIRI = 40;
+const VARLIK_SINIRI = 250;
+const AG_ZAMAN_ASIMI = 4000;
+const MESAJ_URL_SINIRI = 120;
+
+const URUN_YOLU = /^\/p\/[a-z0-9][a-z0-9-]{0,79}\/?$/;
+const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const DIL = /^[a-z]{2}$/;
+
+/** Adresin türü: "sayfa" | "export" | "varlik" | null (dokunulmaz). */
+function dosyaTuru(u) {
+  if (u.pathname.indexOf("/_next/static/") === 0) return "varlik";
+  if (URUN_YOLU.test(u.pathname)) return "sayfa";
+  if (u.pathname === "/api/export") {
+    const p = u.searchParams;
+    const bicim = p.get("format");
+    if ((bicim === "html" || bicim === "guvenlik") && SLUG.test(p.get("slug") || "") && DIL.test(p.get("locale") || "")) {
+      return "export";
+    }
+  }
+  return null;
+}
+
+/**
+ * İstek önbellek kuralına girer mi? `istek`: { url, method, mode, yetkili, aralik }. Girmiyorsa null.
+ * Sayfa yalnızca gezinme isteğinde (RSC/prefetch istekleri değil).
+ */
+function sinif(istek, kok) {
+  if (istek.method !== "GET" || istek.yetkili || istek.aralik) return null;
+  let u;
+  try {
+    u = new URL(istek.url);
+  } catch {
+    return null;
+  }
+  if (u.origin !== kok) return null;
+  const tur = dosyaTuru(u);
+  if (tur === "sayfa" && (istek.mode !== "navigate" || u.searchParams.has("_rsc"))) return null;
+  return tur;
+}
+
+function cevrimdisiYanit() {
+  const html =
+    '<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex"><title>Çevrimdışı / Offline</title>' +
+    '<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5">' +
+    "<h1>Çevrimdışısınız</h1><p>Bu sayfa bu cihaza kaydedilmemiş. İnternete bağlanınca bir kez açın; kılavuz bu cihaza kaydedilir.</p>" +
+    "<h2>You are offline</h2><p>This page is not saved on this device. Open it once while online and the manual will be saved here.</p>" +
+    "<h2>Sie sind offline</h2><p>Diese Seite ist auf diesem Gerät nicht gespeichert. Öffnen Sie sie einmal mit Internetverbindung, dann wird die Anleitung hier gespeichert.</p></body></html>";
+  return new Response(html, {
+    status: 503,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+/** Ortam enjekte edilir (test): { fetch, caches, kok }. */
+function olustur(ortam) {
+  const { caches, kok } = ortam;
+  const ag = ortam.fetch;
+
+  async function kirp(onbellek, sinir) {
+    const anahtarlar = await onbellek.keys();
+    for (let i = 0; i < anahtarlar.length - sinir; i++) await onbellek.delete(anahtarlar[i]);
+  }
+
+  function agiDene(istek, ms) {
+    return new Promise(function (coz, red) {
+      let bitti = false;
+      const t = setTimeout(function () {
+        if (!bitti) {
+          bitti = true;
+          red(new Error("zaman-asimi"));
+        }
+      }, ms);
+      ag(istek).then(
+        function (r) {
+          if (!bitti) {
+            bitti = true;
+            clearTimeout(t);
+            coz(r);
+          }
+        },
+        function (e) {
+          if (!bitti) {
+            bitti = true;
+            clearTimeout(t);
+            red(e);
+          }
+        },
+      );
+    });
+  }
+
+  /** İsteğe cevap: varlık önce önbellek; sayfa/export önce ağ (önbellek yalnızca ağ yokken). */
+  async function yanitla(istek, tur) {
+    if (tur === "varlik") {
+      const c = await caches.open(VARLIK_ONBELLEK);
+      const kayit = await c.match(istek.url, { ignoreVary: true });
+      if (kayit) return kayit;
+      const yanit = await ag(istek);
+      if (yanit && yanit.ok && yanit.status === 200) {
+        await c.put(istek.url, yanit.clone());
+        await kirp(c, VARLIK_SINIRI);
+      }
+      return yanit;
+    }
+    const c = await caches.open(SAYFA_ONBELLEK);
+    // Sayfa adresine eklenen izleme parametreleri (?utm=...) kayıtla eşleşsin; export'ta tam adres eşleşir.
+    const secenek = tur === "sayfa" ? { ignoreVary: true, ignoreSearch: true } : { ignoreVary: true };
+    const kayit = await c.match(istek.url, secenek);
+    try {
+      return kayit ? await agiDene(istek, AG_ZAMAN_ASIMI) : await ag(istek);
+    } catch {
+      return kayit || cevrimdisiYanit();
+    }
+  }
+
+  /** Sayfanın istediği adresleri doğrulayıp önbelleğe yazar. { sayfa: bu sayfa kaydedildi mi, sayi: kaydedilen } */
+  async function onbellegeAl(adresler, sayfaAdresi) {
+    const liste = adresler.slice(0, MESAJ_URL_SINIRI);
+    let sayi = 0;
+    let sayfa = false;
+    await Promise.all(
+      liste.map(async function (ham) {
+        let u;
+        try {
+          u = new URL(String(ham), kok);
+        } catch {
+          return;
+        }
+        if (u.origin !== kok) return;
+        const tur = dosyaTuru(u);
+        if (!tur) return;
+        u.hash = "";
+        const c = await caches.open(tur === "varlik" ? VARLIK_ONBELLEK : SAYFA_ONBELLEK);
+        if (tur === "varlik" && (await c.match(u.href, { ignoreVary: true }))) {
+          sayi++;
+          return;
+        }
+        try {
+          const r = await ag(u.href, {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: tur === "varlik" ? undefined : { Accept: tur === "sayfa" ? "text/html" : "text/html,*/*" },
+          });
+          if (r && r.ok && r.status === 200) {
+            await c.put(u.href, r);
+            sayi++;
+            if (tur === "sayfa" && sayfaAdresi && new URL(sayfaAdresi, kok).pathname === u.pathname) sayfa = true;
+          }
+        } catch {
+          /* ağ yok: sessiz */
+        }
+      }),
+    );
+    await kirp(await caches.open(SAYFA_ONBELLEK), SAYFA_SINIRI);
+    await kirp(await caches.open(VARLIK_ONBELLEK), VARLIK_SINIRI);
+    return { sayfa: sayfa, sayi: sayi };
+  }
+
+  /** Eski sürüm önbelleklerini siler (yalnızca bizim önekli olanlar). */
+  async function eskiyiTemizle() {
+    const adlar = await caches.keys();
+    await Promise.all(
+      adlar
+        .filter(function (a) {
+          return a.indexOf(ONEK) === 0 && a !== SAYFA_ONBELLEK && a !== VARLIK_ONBELLEK;
+        })
+        .map(function (a) {
+          return caches.delete(a);
+        }),
+    );
+  }
+
+  return { yanitla: yanitla, onbellegeAl: onbellegeAl, eskiyiTemizle: eskiyiTemizle };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { olustur, sinif, dosyaTuru, cevrimdisiYanit, SAYFA_ONBELLEK, VARLIK_ONBELLEK, AG_ZAMAN_ASIMI };
+}
+
+// Hizmet çalışanı bağlamı: pencere yok, self var.
+if (typeof self !== "undefined" && typeof window === "undefined" && typeof self.addEventListener === "function") {
+  const k = olustur({
+    fetch: function (a, b) {
+      return self.fetch(a, b);
+    },
+    caches: self.caches,
+    kok: self.location.origin,
+  });
+  self.addEventListener("install", function () {
+    self.skipWaiting();
+  });
+  self.addEventListener("activate", function (e) {
+    e.waitUntil(k.eskiyiTemizle().then(function () {
+      return self.clients.claim();
+    }));
+  });
+  self.addEventListener("fetch", function (e) {
+    const r = e.request;
+    const tur = sinif(
+      {
+        url: r.url,
+        method: r.method,
+        mode: r.mode,
+        yetkili: r.headers.has("authorization"),
+        aralik: r.headers.has("range"),
+      },
+      self.location.origin,
+    );
+    if (!tur) return;
+    e.respondWith(
+      k.yanitla(r, tur).catch(function () {
+        return tur === "varlik" ? Response.error() : cevrimdisiYanit();
+      }),
+    );
+  });
+  self.addEventListener("message", function (e) {
+    const d = e.data;
+    if (!d || d.tip !== "onbellege-al" || !Array.isArray(d.adresler)) return;
+    const kaynak = e.source;
+    e.waitUntil(
+      k.onbellegeAl(d.adresler, typeof d.sayfa === "string" ? d.sayfa : "").then(function (s) {
+        if (kaynak && typeof kaynak.postMessage === "function") kaynak.postMessage({ tip: "onbellek-tamam", sayfa: s.sayfa, sayi: s.sayi });
+      }),
+    );
+  });
+}

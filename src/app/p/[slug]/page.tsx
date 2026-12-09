@@ -6,6 +6,7 @@ import { getCompany, getProduct } from "@/lib/data";
 import { defaultLocale, dict, pickLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import { TrackOnMount, TrackedLink } from "@/modules/olcum";
+import { CevrimdisiKayit } from "../_components/CevrimdisiKayit";
 import { ProductAssistant } from "../_components/ProductAssistant";
 
 const LANGUAGE_NAME: Record<Locale, Record<Locale, string>> = {
@@ -56,6 +57,12 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const printedHref = company?.serviceEmail
     ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(`${t.printedCopy}: ${product.model}`)}`
     : null;
+
+  // Çevrimdışı kayıt: yayındaki her dilin kılavuz HTML'i ve güvenlik föyü (hizmet çalışanı yalnızca bu türleri kabul eder).
+  const cevrimdisiAdresler = product.manuals.flatMap((m) => [
+    `/api/export?slug=${encodeURIComponent(product.slug)}&locale=${m.locale}&format=html`,
+    `/api/export?slug=${encodeURIComponent(product.slug)}&locale=${m.locale}&format=guvenlik`,
+  ]);
 
   return (
     <div lang={locale} className="flex flex-col gap-6">
@@ -184,6 +191,8 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           {t.contactService}
         </a>
       )}
+
+      <CevrimdisiKayit locale={locale} adresler={cevrimdisiAdresler} />
 
       <footer className="text-center text-xs text-neutral-500">
         <a href="/gizlilik" className="underline" data-testid="gizlilik-baglantisi">
