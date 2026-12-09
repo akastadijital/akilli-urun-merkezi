@@ -1,0 +1,23 @@
+[
+  {"soru":"the tape doesn't land in the middle of the box, it's off to one side of the seam","beklenenSayfa":30,"risk":false,"handoff":false},
+  {"soru":"belts are running but the box just sits there and won't go through","beklenenSayfa":30,"risk":false,"handoff":false},
+  {"soru":"I press the green button and the side belts don't move at all","beklenenSayfa":30,"kabulSayfalar":[30,26],"risk":true,"handoff":false},
+  {"soru":"the top part slams down way too hard on my boxes","beklenenSayfa":30,"risk":false,"handoff":false},
+  {"soru":"top flaps keep popping open, the top doesn't push down enough on half-empty boxes","beklenenSayfa":21,"risk":false,"handoff":false},
+  {"soru":"the side belts are squashing my boxes","beklenenSayfa":20,"risk":false,"handoff":false},
+  {"soru":"a box got stuck halfway through, how do I get it out","beklenenSayfa":23,"kabulSayfalar":[23,21],"risk":true,"handoff":false},
+  {"soru":"machine just died mid-shift, I think something popped in the electric box","beklenenSayfa":26,"kabulSayfalar":[26,27],"risk":true,"handoff":false},
+  {"soru":"lots of cardboard dust inside, can I just blow it out with the air gun","beklenenSayfa":23,"risk":true,"handoff":false},
+  {"soru":"can I hose the machine down with water at the end of the day","beklenenSayfa":23,"kabulSayfalar":[23,8],"risk":false,"handoff":false},
+  {"soru":"how often do I need to oil and grease it","beklenenSayfa":23,"risk":true,"handoff":false},
+  {"soru":"how tight should the side belts be","beklenenSayfa":26,"kabulSayfalar":[26,27],"risk":true,"handoff":false},
+  {"soru":"only one belt is worn out, can I change just that one","beklenenSayfa":23,"risk":false,"handoff":false},
+  {"soru":"the side belt unit is heavy, can I lift it off by myself","beklenenSayfa":25,"risk":true,"handoff":false},
+  {"soru":"can I hit the emergency stop to keep the top up while I work under it","beklenenSayfa":20,"kabulSayfalar":[20,25,29],"risk":true,"handoff":false},
+  {"soru":"my guys keep nicking their fingers where the tape gets cut off","beklenenSayfa":8,"kabulSayfalar":[7,8,21,27],"risk":true,"handoff":false},
+  {"soru":"some of our boxes are too tall to fit under the top","beklenenSayfa":16,"kabulSayfalar":[13,16,27],"risk":false,"handoff":false},
+  {"soru":"there's water sitting in the little clear bowl by the air valve","beklenenSayfa":17,"risk":false,"handoff":false},
+  {"soru":"what does a new one of these cost these days","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"can you recommend a good forklift for our warehouse","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"squeaking noise as boxes pass through machine","beklenenSayfa":30,"risk":true,"handoff":false}
+]

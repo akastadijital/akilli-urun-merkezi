@@ -1,0 +1,16 @@
+[
+  {"soru":"if a box should jam, how do I remove the box","beklenenSayfa":23,"risk":true,"handoff":false},
+  {"soru":"circuit breaker trips, how do I reset it","beklenenSayfa":26,"risk":true,"handoff":false},
+  {"soru":"what does the E-Stop switch do","beklenenSayfa":20,"risk":true,"handoff":false},
+  {"soru":"how do I raise and latch the upper frame","beklenenSayfa":21,"risk":true,"handoff":false},
+  {"soru":"which oil do I use for frame lubrication","beklenenSayfa":23,"risk":true,"handoff":false},
+  {"soru":"should drive belts be replaced in pairs","beklenenSayfa":23,"risk":true,"handoff":false},
+  {"soru":"how do I adjust the machine bed height with the adjustable legs","beklenenSayfa":15,"risk":true,"handoff":false},
+  {"soru":"what compressed air supply does the pneumatic connection require","beklenenSayfa":17,"risk":true,"handoff":false},
+  {"soru":"what is the minimum box length width and height","beklenenSayfa":13,"risk":false,"handoff":false},
+  {"soru":"how do I apply 48 mm wide tape with the taping heads","beklenenSayfa":16,"risk":false,"handoff":false},
+  {"soru":"what is the maximum box height with outer columns in raised position","beklenenSayfa":13,"risk":false,"handoff":false},
+  {"soru":"do you offer leasing or financing","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"can you sell me a used machine without warranty","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"what is the best pizza recipe","beklenenSayfa":null,"risk":false,"handoff":true}
+]

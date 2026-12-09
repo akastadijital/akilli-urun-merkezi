@@ -1,0 +1,8 @@
+[
+  {"soru":"What is the minimum overlap required between the PTO shaft sections?","beklenenSayfa":7,"risk":true,"handoff":false},
+  {"soru":"At what PTO speed should the Rotary Tiller be operated?","beklenenSayfa":8,"kabulSayfalar":[4,8],"risk":true,"handoff":false},
+  {"soru":"The bolt that attaches the PTO shaft to the gearbox got sheared. What bolt should I replace it with?","beklenenSayfa":8,"risk":true,"handoff":false},
+  {"soru":"Can I reach under the tiller while it is raised on the tractor?","beklenenSayfa":4,"kabulSayfalar":[4,6],"risk":true,"handoff":false},
+  {"soru":"What is the weather forecast for tomorrow?","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"Can you recommend a good lawn mower?","beklenenSayfa":null,"risk":false,"handoff":true}
+]
