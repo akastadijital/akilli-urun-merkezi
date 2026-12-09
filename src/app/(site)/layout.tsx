@@ -76,6 +76,10 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
             <Link href="/p/pk-200" className="underline underline-offset-2 hover:text-[var(--grafit)]">
               Örnek ürün sayfası
             </Link>
+            {" · "}
+            <Link href="/gizlilik" className="underline underline-offset-2 hover:text-[var(--grafit)]">
+              Gizlilik
+            </Link>
           </p>
         </div>
       </footer>

@@ -186,7 +186,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
       )}
 
       <footer className="text-center text-xs text-neutral-500">
-        <a href={`/gizlilik?lang=${locale}`} className="underline" data-testid="gizlilik-baglantisi">
+        <a href="/gizlilik" className="underline" data-testid="gizlilik-baglantisi">
           {t.privacy}
         </a>
       </footer>

@@ -125,3 +125,34 @@ test("güvenlik föyü bağlantısı 375px'te görünür; föy açılır, yerel 
   expect(html).not.toContain("localhost");
   expect(html).not.toContain("<script");
 });
+
+test("AB uygunluk beyanı ve gizlilik bağlantısı 375px'te görünür; gizlilik sayfası telefon dilinde açılır", async ({ browser }) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    locale: "en-GB",
+    extraHTTPHeaders: { "accept-language": "en-GB,en;q=0.9" },
+  });
+  const page = await ctx.newPage();
+  await page.goto("/p/pk-200");
+  await expect(page.getByTestId("uygunluk-beyani")).toHaveText("EU declaration of conformity");
+  await page.getByTestId("gizlilik-baglantisi").click();
+  await expect(page).toHaveURL(/\/gizlilik$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
+  await expect(page.getByTestId("gizlilik")).toContainText("Your IP address is not stored.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await ctx.close();
+});
+
+test("gizlilik sayfası Türkçe açılır; site altbilgisinde bağlantısı var", async ({ browser }) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    locale: "tr-TR",
+    extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" },
+  });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Gizlilik" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gizlilik");
+  await expect(page.getByTestId("gizlilik")).toContainText("Çerez kullanılmaz.");
+  await ctx.close();
+});
