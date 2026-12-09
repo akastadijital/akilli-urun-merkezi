@@ -9,7 +9,7 @@ import type { LlmProvider } from "./provider";
 import { retrieve, soruKodlari, type Scored } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
-import { detectRisk, riskTurleri } from "./risk";
+import { cevapRiskli, detectRisk, riskTurleri } from "./risk";
 import { maskPersonal, tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
 
@@ -234,14 +234,14 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   const grounded = used.length > 0;
   // Emniyet (kararlar.md 2026-12-09, kırmızı uyarı kuralı):
   //  - soru (ya da konuşmanın önceki bir turu) risk içeriyorsa her zaman uyarı;
-  //  - LLM'in yazdığı cevapta: cevap metni risk içeriyorsa uyarı (parçanın riskli bayrağı tek başına yetmez; Prusa'da
+  //  - LLM'in yazdığı cevapta: cevap metni tehlike/önlem ifadesi içeriyorsa uyarı (`cevapRiskli`: parça adı sayılmaz) (parçanın riskli bayrağı tek başına yetmez; Prusa'da
   //    parçaların yarısı riskli, her cevapta çıkan uyarı ciddiye alınmıyordu). Model riskli parçadaki önlemi cevaba
   //    yazmakla yükümlü (SYSTEM), yazdığı önlem de bu taramayla uyarıyı tetikler;
   //  - düz kılavuz alıntısında: kullanılan parça riskliyse uyarı (süzen bir model yok, temkinli kalınır).
   //  - 3D'de kullanıcının açıkça seçtiği parça riskli işaretliyse her zaman uyarı (soru "bunu nasıl sökerim" kadar kısa olabilir).
   const seciliParcaRiskli =
     !!req.partContext && loaded.chunks.some((c) => c.partTag === req.partContext && c.isRisk);
-  const risk = questionRisk || seciliParcaRiskli || (llmYazdi ? detectRisk(body) : used.some((c) => c.isRisk));
+  const risk = questionRisk || seciliParcaRiskli || (llmYazdi ? cevapRiskli(body) : used.some((c) => c.isRisk));
   // Uyarı riskin türünü söyler (sıcak yüzey, elektrik…); tür bulunamazsa genel uyarı.
   const seciliParcaMetni = seciliParcaRiskli
     ? loaded.chunks.filter((c) => c.partTag === req.partContext && c.isRisk).map((c) => c.content)

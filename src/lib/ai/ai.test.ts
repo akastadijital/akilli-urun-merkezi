@@ -6,7 +6,7 @@ import { pickProvider, type LlmProvider } from "./provider";
 import { allowRequest, createRateLimiter } from "./ratelimit";
 import { retrieve } from "./retrieve";
 import { createSupabaseStore } from "./store";
-import { detectRisk, riskTurleri } from "./risk";
+import { cevapRiskli, detectRisk, riskTurleri } from "./risk";
 import type { ChunkRecord, ChunkStore } from "./store";
 import { normalize, tokenize } from "./text";
 import type { ChatRequest } from "@/lib/contracts";
@@ -428,6 +428,27 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
     };
     await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), { store: store([kayis]), provider: yakala });
     expect(system).toMatch(/safety precaution/);
+  });
+
+  it("cevapRiskli parça adlarını değil, önlem/tehlike ifadesini sayar (canlı denemedeki gereksiz uyarılar)", () => {
+    // Canlı Haiku cevaplarından: hepsi gereksiz uyarıydı (wiring, heatbed, moving, melted, safety, "sheet. Stop" -> estop).
+    for (const t of [
+      "Check the wiring of the electronics box and the heatbed cable.",
+      "The belt is moving freely; tighten it a quarter turn.",
+      "Remove melted filament residue. See the safety chapter for details.",
+      "Clean the sheet. Stop when the plastic is slightly squished.",
+      "Motor kilitlendi mi kontrol edin; kayışı sıkın.",
+    ])
+      expect(cevapRiskli(t), t).toBe(false);
+    for (const t of [
+      "Safety: The nozzle is hot and melted material may pour out, so wear gloves.",
+      "Melted plastic can cause burns. Do not touch the nozzle.",
+      "Sıcak nozula dokunmayın.",
+      "Vorsicht: Düse ist heiß.",
+      "Bypass the safety interlock.",
+      "Emniyet sensörünü köprüleyin.",
+    ])
+      expect(cevapRiskli(t), t).toBe(true);
   });
 
   it("riskTurleri üç dilde türleri sırasıyla bulur, bilinmeyende boş", () => {

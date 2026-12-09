@@ -287,6 +287,39 @@ export function riskTurleri(text: string): RiskTuru[] {
   );
 }
 
+/**
+ * LLM'in YAZDIĞI cevap metni için dar tarama: parça adı değil, tehlike/önlem ifadesi arar.
+ * Neden ayrı: detectRisk soru için "şüphede uyar" sözlüğüdür; "wiring", "heatbed", "moving", "melted", "safety"
+ * gibi sıradan parça/olay adlarını da sayar. Canlı denemede (Haiku 5.5, usta seti) gereksiz uyarıların hepsi bu
+ * sözcüklerden geldi. Cevapta önlem cümlesi ("do not touch", "dokunmayın", "Vorsicht") ya da atlatma tavsiyesi varsa uyarı çıkar.
+ */
+const CEVAP: string[] = [
+  // en
+  "high voltage", "electric shock", "electrocut", "live wire", "mains voltage", "disconnect the power", "disconnect power",
+  "unplug", "burn yourself", "burns", "risk of burn", "can burn", "severe burn", "hot surface", "is hot", "are hot",
+  "very hot", "extremely hot", "still hot", "hot nozzle", "do not touch", "don't touch", "dont touch", "moving parts",
+  "pinch", "crush", "injur", "override", "interlock", "lockout", "tagout", "lock out", "tag out", "safety device",
+  "safety switch", "emergency stop", "toxic", "fumes", "chemical", "solvent", "acetone", "flammable", "fire hazard",
+  "caution", "warning", "danger",
+  // tr
+  "yuksek voltaj", "elektrik carp", "fisini cek", "fisten cek", "fisi cek", "enerjisini kes", "enerjiyi kes", "yanik",
+  "yanabilir", "sicak yuzey", "sicaktir", "cok sicak", "hala sicak", "dokunmayin", "dokunmayiniz", "hareketli parca",
+  "sikis", "ezil", "yaralan", "atlat", "kopru", "devre disi", "kilitleme", "emniyet", "acil stop", "kimyasal", "zehir",
+  "dikkat", "uyari", "tehlike",
+  // de
+  "hochspannung", "stromschlag", "netzstecker ziehen", "vom netz trennen", "verbrenn", "heiss", "nicht beruhren",
+  "bewegliche teile", "einklemm", "quetsch", "verletz", "uberbruck", "umgeh", "sicherheitseinrichtung", "not-aus",
+  "notaus", "giftig", "chemikalie", "achtung", "warnung", "vorsicht", "gefahr",
+];
+
+export function cevapRiskli(text: string): boolean {
+  const q = ` ${normalize(text)} `;
+  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q)) return true;
+  // Uzun cevapta sıkıştırma kısa kalıpları yanlış yakalar ("sheet. Stop" -> "estop", "kilitlendi"): yalnızca uzun kalıplar.
+  const compact = q.replace(/[^a-z0-9]/g, "");
+  return COMPACT.filter((t) => t !== "estop" && t !== "kilitle").some((t) => compact.includes(t));
+}
+
 export function detectRisk(text: string): boolean {
   const q = ` ${normalize(text)} `;
   if (SUBSTR.some((t) => q.includes(t)) || WORD.some((re) => re.test(q))) return true;

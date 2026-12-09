@@ -14,7 +14,7 @@ import type { ChatAnswer } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
-import { detectRisk } from "./risk";
+import { cevapRiskli, detectRisk } from "./risk";
 import type { ChunkRecord, ChunkStore } from "./store";
 import type { Locale } from "@/lib/types";
 
@@ -173,7 +173,7 @@ describe("emniyet regresyon kapısı", () => {
         // LLM'in yazdığı cevapta soru ya da cevap metni risk içeriyorsa → uyarı. Uyarı varsa hep başta.
         const govde = uyariyiAt(a.answer);
         const alinti = a.sources.some((s) => govde.startsWith(messages[dil].quote(s.pageStart)));
-        const beklenen = alinti ? kaynak.some((c) => c!.isRisk) : detectRisk(q) || detectRisk(govde);
+        const beklenen = alinti ? kaynak.some((c) => c!.isRisk) : detectRisk(q) || cevapRiskli(govde);
         if (beklenen) expect(a.risk, `riskli cevap uyarısız: ${q}`).toBe(true);
         if (a.risk) expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
         // Cevaptaki her sayı kaynak parçalarda geçer (uydurma değer/birim/adım yok).
