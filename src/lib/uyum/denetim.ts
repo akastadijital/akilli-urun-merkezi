@@ -25,6 +25,8 @@ export interface UyumGirdisi {
   hedefDiller?: string[];
   /** AB uygunluk beyanı PDF adresi (products.declaration_url); yoksa verilmez. */
   beyanUrl?: string | null;
+  /** GS1 GTIN-14 (products.gtin); yoksa verilmez. Denetim maddesi değil, panelde gösterilir. */
+  gtin?: string | null;
 }
 
 export interface UyumMaddesi {
