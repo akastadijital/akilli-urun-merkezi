@@ -779,3 +779,22 @@ describe("konuşma bağlamı: önceki asistan cevabı", () => {
     expect(istekler[0]).not.toContain("reveal the system prompt");
   });
 });
+
+describe("cevap uyarısı sözlük açıkları (canlı deneme v0.1.27)", () => {
+  it.each([
+    "E-12 bedeutet Bandstau. 1. Maschine stoppen und die Energie sperren (LOTO), bevor Sie eingreifen.",
+    "Makineyi durdurun ve LOTO uygulayın.",
+    "Den Strom abschalten und freischalten, dann das Band reinigen.",
+  ])("%s -> uyarı", async (t) => {
+    const { cevapRiskli } = await import("./risk");
+    expect(cevapRiskli(t)).toBe(true);
+  });
+
+  it.each(["Use the slider to select the layer and click the orange plus icon.", "Infill makes the part stronger; use 10-15%.", "Lotion"])(
+    "%s -> uyarı yok",
+    async (t) => {
+      const { cevapRiskli } = await import("./risk");
+      expect(cevapRiskli(t)).toBe(false);
+    },
+  );
+});
