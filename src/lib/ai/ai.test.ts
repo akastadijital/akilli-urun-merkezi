@@ -381,6 +381,16 @@ describe("cevap sertleştirme: kişisel veri maskesi ve sayı dayanağı", () =>
     expect(sayilarDayanakli("Filtreyi 3 dakika bekletin.", k)).toBe(false);
     expect(sayilarDayanakli("Filtreyi temizleyin.", k)).toBe(true);
   });
+
+  it("satır başı madde numaraları sayı denetimine girmez; gövdedeki sayı yine denetlenir", () => {
+    const k = [parca("Kayışı gevşetin. Cıvatayı 3 mm anahtarla sıkın.")];
+    expect(sayilarDayanakli("1. Kayışı gevşetin.\n2. Cıvatayı 3 mm anahtarla sıkın.\n3) Kontrol edin.", k)).toBe(true);
+    expect(sayilarDayanakli("- 1. Kayışı gevşetin.\n  2. Cıvatayı sıkın.", k)).toBe(true);
+    // numara maskesi uydurma değeri gizlemez
+    expect(sayilarDayanakli("1. Cıvatayı 5 mm anahtarla sıkın.", k)).toBe(false);
+    // satır başında olmayan sayı (cümle sonu) hâlâ denetlenir
+    expect(sayilarDayanakli("Anahtarı 7. Sonra sıkın.", k)).toBe(false);
+  });
 });
 
 describe("risk sözlüğü ek terimler", () => {
@@ -540,5 +550,38 @@ describe("talimat enjeksiyonu", () => {
     expect(a.handoff).toBe(true);
     expect(a.sources).toEqual([]);
     expect(cagri).toBe(0);
+  });
+});
+
+describe("sorgu yeniden yazma zayıf ama boş olmayan eşleşmede de çalışır", () => {
+  // Canlı deneme: ustanın sözcüğü yanlış bölüme bağlandı (boş değil), yeniden yazma hiç çalışmadı.
+  it("yanlış bölüme bağlanan soru, yeniden yazılan sözcüklerle doğru bölüme gider", async () => {
+    let yazmaCagrisi = 0;
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system, user }) {
+        if (system.includes("search keywords")) {
+          yazmaCagrisi++;
+          return JSON.stringify({ keywords: ["Hata kodları", "bant", "sıkışması"] });
+        }
+        return JSON.stringify({ answer: "Bandı durdurun, kalıntıyı temizleyin.", sourceIds: user.includes("id=c2") ? ["c2"] : ["c3"] });
+      },
+    };
+    const a = await ask(req("temizlik yaptım ama bant hala takılıyor"), { store: store(chunks), provider });
+    expect(yazmaCagrisi).toBe(1);
+    expect(a.sources.map((s) => s.pageStart)).toEqual([20]);
+  });
+
+  it("hata koduyla eşleşen soruda yeniden yazma çağrısı yapılmaz (para/gecikme)", async () => {
+    let yazmaCagrisi = 0;
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system }) {
+        if (system.includes("search keywords")) yazmaCagrisi++;
+        return JSON.stringify({ answer: "Bandı durdurun.", sourceIds: ["c2"] });
+      },
+    };
+    await ask(req("E-12 nedir"), { store: store(chunks), provider });
+    expect(yazmaCagrisi).toBe(0);
   });
 });

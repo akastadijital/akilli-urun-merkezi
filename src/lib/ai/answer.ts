@@ -62,7 +62,10 @@ export { maskPersonal } from "./text";
 export function sayilarDayanakli(answer: string, used: ChunkRecord[]): boolean {
   const norm = (t: string) => t.replace(/(\d)[.,](\d)/g, "$1.$2");
   const kaynak = norm(used.map((c) => `${c.sectionTitle} ${c.content}`).join(" "));
-  const sayilar = norm(answer).match(/\d+(?:\.\d+)?/g) ?? [];
+  // Satır başındaki madde numaraları ("1. ", "2) ") biçimdir, değer değil: LLM adımları numaralandırınca cevap reddedilmesin.
+  // Yalnızca satır başı ve 1-2 haneli; cümle sonundaki sayı ("30. Sonra…") satır başında değilse yine denetlenir.
+  const govde = answer.replace(/^[ \t]*(?:[-*•][ \t]+)?\d{1,2}[.)][ \t]+(?=\S)/gm, "");
+  const sayilar = norm(govde).match(/\d+(?:\.\d+)?/g) ?? [];
   return sayilar.every((n) => new RegExp(`(?<![\\d.])${n.replace(".", "\\.")}(?!\\d)`).test(kaynak));
 }
 
@@ -157,10 +160,17 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   if (!enjeksiyon && hits.length === 0 && earlier.length > 0) {
     hits = retrieve(`${earlier.slice(-2).join(" ")} ${req.question}`, loaded.chunks, opts);
   }
-  // Hâlâ boşsa ve sağlayıcı varsa: günlük dil, kılavuzun kendi başlıklarına çevrilip yeniden aranır (yalnızca arama sorgusu).
-  if (!enjeksiyon && hits.length === 0 && deps.provider) {
+  // Sağlayıcı varsa: günlük dil (ve kılavuzdan farklı dildeki soru), kılavuzun kendi başlıklarındaki sözcüklere çevrilip aranır
+  // (yalnızca arama sorgusu). Canlı denemede ("usta dili" soruları) zayıf ama boş olmayan eşleşme yanlış bölümü getirdi ve yeniden
+  // yazma hiç çalışmadı; bu yüzden yalnızca boş değil, kodla kesin eşleşmeyen her soruda çalışır. Özgün soru sözcükleri korunur.
+  const kodluEslesme = soruKodlari(req.question);
+  const kodVar = kodluEslesme.tam.size > 0 || kodluEslesme.sayi.size > 0;
+  if (!enjeksiyon && deps.provider && !(kodVar && hits.length > 0)) {
     const extra = await sorguYenidenYaz(deps.provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
-    if (extra.length > 0) hits = retrieve(extra.join(" "), loaded.chunks, opts);
+    if (extra.length > 0) {
+      const genis = retrieve(`${req.question} ${extra.join(" ")}`, loaded.chunks, opts);
+      if (genis.length > 0) hits = genis;
+    }
   }
 
   // Netleştirici soru: belirsiz, kısa ve kodsuz soruda birbirine yakın birkaç bölüm varsa kılavuzun KENDİ başlıklarını seçenek
