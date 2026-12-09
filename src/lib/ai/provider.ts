@@ -1,6 +1,8 @@
 // Sahip: A. LLM sağlayıcı arayüzü. Sağlayıcı kararı (Claude/Gemini) docs/kararlar.md'de açık;
 // kod sağlayıcıdan bağımsızdır, yeni sağlayıcı = bu arayüzü uygulayan bir fonksiyon.
 
+import { gunlukLimitOku, withBudget } from "./butce";
+
 export interface LlmProvider {
   name: string;
   /** Sistem + kullanıcı metni ver, ham metin cevabı al. Hata fırlatabilir. */
@@ -78,7 +80,16 @@ export function pickProvider(env: Record<string, string | undefined> = process.e
     env.ANTHROPIC_API_KEY ? createClaudeProvider(env.ANTHROPIC_API_KEY, env.ANTHROPIC_MODEL || undefined) : null;
   const gemini = () =>
     env.GEMINI_API_KEY ? createGeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL || undefined) : null;
-  if (env.LLM_PROVIDER === "gemini") return gemini();
-  if (env.LLM_PROVIDER === "claude") return claude();
-  return claude() ?? gemini();
+  const secilen =
+    env.LLM_PROVIDER === "gemini" ? gemini() : env.LLM_PROVIDER === "claude" ? claude() : (claude() ?? gemini());
+  return secilen ? korunmus(secilen, env) : null;
+}
+
+// Sunucuda her istek pickProvider çağırır; günlük sayaç ve önbellek istekler arasında kalıcı olmalı (örnek başına).
+let korunmusSaglayici: { anahtar: string; saglayici: LlmProvider } | null = null;
+function korunmus(p: LlmProvider, env: Record<string, string | undefined>): LlmProvider {
+  const limit = gunlukLimitOku(env);
+  const anahtar = `${p.name}|${limit}|${env.ANTHROPIC_API_KEY ?? ""}|${env.GEMINI_API_KEY ?? ""}`;
+  if (korunmusSaglayici?.anahtar !== anahtar) korunmusSaglayici = { anahtar, saglayici: withBudget(p, { gunlukLimit: limit }) };
+  return korunmusSaglayici.saglayici;
 }

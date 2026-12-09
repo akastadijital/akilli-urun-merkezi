@@ -7,6 +7,7 @@
 // İki sağlayıcıyı karşılaştırmak için iki kez çalıştırın; raporlar yan yana okunur.
 import { readFileSync, writeFileSync } from "node:fs";
 import { answerQuestion } from "../../src/lib/ai/answer";
+import { withBudget } from "../../src/lib/ai/butce";
 import { createClaudeProvider, createGeminiProvider, type LlmProvider } from "../../src/lib/ai/provider";
 import type { ChunkStore } from "../../src/lib/ai/store";
 import { denetle } from "../../src/lib/manual/paket";
@@ -47,7 +48,11 @@ async function main() {
   const paketYol = arg("paket");
   if (!paketYol) throw new Error("--paket <paket.<dil>.json> gerekli.");
   const sorularYol = arg("sorular") ?? paketYol.replace(/paket\.([a-z]{2})\.json$/, "test-sorulari.$1.json");
-  const provider = saglayici(arg("saglayici") ?? "yok");
+  const ham = saglayici(arg("saglayici") ?? "yok");
+  // Harcama koruması: bir koşuda en çok --limit gerçek çağrı (varsayılan 120; 22 soru ≈ 25-50 çağrı). Aşılırsa kalan sorular
+  // kılavuz alıntısına düşer ve rapordaki "Hata" satırı bunu gösterir; para akmaz.
+  const limit = Number.parseInt(arg("limit") ?? "120", 10);
+  const provider = ham ? withBudget(ham, { gunlukLimit: Number.isFinite(limit) && limit > 0 ? limit : 120, onbellek: false }) : null;
 
   const d = denetle(JSON.parse(readFileSync(paketYol, "utf8")));
   if (!d.paket) throw new Error(`Paket geçersiz: ${d.hatalar.join("; ")}`);
