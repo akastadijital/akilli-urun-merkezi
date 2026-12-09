@@ -585,3 +585,39 @@ describe("sorgu yeniden yazma zayıf ama boş olmayan eşleşmede de çalışır
     expect(yazmaCagrisi).toBe(0);
   });
 });
+
+describe("LLM bölüm seçimi (anlamsal adım)", () => {
+  it("secilenBasliklariOku yalnızca kılavuzun gerçek başlıklarını kabul eder (uydurma başlık elenir)", async () => {
+    const { secilenBasliklariOku } = await import("./rewrite");
+    const b = ["Hata kodları", "Günlük temizlik"];
+    expect(secilenBasliklariOku('{"titles":["Hata kodları","Uydurma başlık"," Günlük temizlik "],"keywords":[]}', b)).toEqual(["Hata kodları", "Günlük temizlik"]);
+    expect(secilenBasliklariOku("bozuk", b)).toEqual([]);
+    expect(secilenBasliklariOku('{"titles":"Hata kodları"}', b)).toEqual([]);
+  });
+
+  it("sözcük araması hiçbir şey bulamasa da LLM'in seçtiği bölüm cevap olur", async () => {
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system, user }) {
+        if (system.includes("search keywords")) return JSON.stringify({ titles: ["Hata kodları"], keywords: [] });
+        return JSON.stringify({ answer: "Bandı durdurun, kalıntıyı temizleyin.", sourceIds: user.includes("id=c2") ? ["c2"] : [] });
+      },
+    };
+    const a = await ask(req("ürünler birbirine yapışıp ilerlemiyor"), { store: store(chunks), provider });
+    expect(a.handoff).toBe(false);
+    expect(a.sources.map((s) => s.pageStart)).toEqual([20]);
+  });
+
+  it("seçilen bölüm olsa da sağlayıcı boş cevap verirse (konu dışı) yine servise aktarılır", async () => {
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system }) {
+        if (system.includes("search keywords")) return JSON.stringify({ titles: ["Günlük temizlik"], keywords: [] });
+        return JSON.stringify({ answer: "", sourceIds: [] });
+      },
+    };
+    const a = await ask(req("bana bir şiir yaz"), { store: store(chunks), provider });
+    expect(a.handoff).toBe(true);
+    expect(a.sources).toEqual([]);
+  });
+});

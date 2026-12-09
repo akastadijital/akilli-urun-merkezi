@@ -166,14 +166,18 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   const kodluEslesme = soruKodlari(req.question);
   const kodVar = kodluEslesme.tam.size > 0 || kodluEslesme.sayi.size > 0;
   if (!enjeksiyon && deps.provider && !(kodVar && hits.length > 0)) {
-    const extra = await sorguYenidenYaz(deps.provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
-    if (extra.length > 0) {
-      const genis = retrieve(`${req.question} ${extra.join(" ")}`, loaded.chunks, opts);
-      // Birleşim: genişletilmiş sonuç önde, özgün sorunun isabetleri de LLM'e gider (canlı deneme: yeniden yazma doğru
-      // özgün bölümün yerini alınca "bulamadım" dedi). En çok 6 parça.
-      const goruldu = new Set<string>();
-      hits = [...genis, ...hits].filter((h) => !goruldu.has(h.chunk.id) && goruldu.add(h.chunk.id)).slice(0, 6);
-    }
+    const yaz = await sorguYenidenYaz(deps.provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
+    // LLM'in seçtiği bölümler (kılavuzun gerçek başlıklarıyla birebir doğrulanmış) en öne: sözcük araması günlük dili
+    // ("bardak yumurta gibi çıktı") kılavuzun terimine ("gevşek kayış") bağlayamazken bu anlamsal adımı sağlar.
+    const secilen: Scored[] = [];
+    yaz.titles.forEach((t, i) => {
+      const parcalar = loaded.chunks.filter((c) => c.sectionTitle.trim().slice(0, 120) === t).slice(0, 2);
+      for (const c of parcalar) secilen.push({ chunk: c, score: 100 - i });
+    });
+    const genis = yaz.keywords.length > 0 ? retrieve(`${req.question} ${yaz.keywords.join(" ")}`, loaded.chunks, opts) : [];
+    // Birleşim: seçilen bölümler, genişletilmiş arama, özgün isabetler (yinelenmez); en çok 6 parça.
+    const goruldu = new Set<string>();
+    hits = [...secilen, ...genis, ...hits].filter((h) => !goruldu.has(h.chunk.id) && goruldu.add(h.chunk.id)).slice(0, 6);
   }
 
   // Netleştirici soru: belirsiz, kısa ve kodsuz soruda birbirine yakın birkaç bölüm varsa kılavuzun KENDİ başlıklarını seçenek
