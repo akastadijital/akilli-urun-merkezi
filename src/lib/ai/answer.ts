@@ -71,7 +71,13 @@ export function sayilarDayanakli(answer: string, used: ChunkRecord[]): boolean {
   const kaynak = norm(used.map((c) => `${c.sectionTitle} ${c.content}`).join(" "));
   // Satır başındaki madde numaraları ("1. ", "2) ") biçimdir, değer değil: LLM adımları numaralandırınca cevap reddedilmesin.
   // Yalnızca satır başı ve 1-2 haneli; cümle sonundaki sayı ("30. Sonra…") satır başında değilse yine denetlenir.
-  const govde = answer.replace(/^[ \t]*(?:[-*•][ \t]+)?\d{1,2}[.)][ \t]+(?=\S)/gm, "");
+  // Kullanılan parçanın sayfasına atıf ("see page 31", "Seite 31", "sayfa 31") değer değildir: parçalar LLM'e "page N"
+  // etiketiyle gider, model bunu yazınca cevap reddedilip alıntıya düşüyordu (JUKI canlı deneme). Yalnızca gerçek
+  // kaynak sayfası kabul edilir; başka sayfa ya da sayfa sözcüğü olmadan yazılan sayı yine denetlenir.
+  const sayfalar = new Set(used.map((c) => String(c.pageStart)));
+  const govde = answer
+    .replace(/^[ \t]*(?:[-*•][ \t]+)?\d{1,2}[.)][ \t]+(?=\S)/gm, "")
+    .replace(/\b(pages?|pp?\.|seiten?|s\.|sayfa(?:da|lar)?)\s*(\d{1,4})\b/giu, (m, _k, n: string) => (sayfalar.has(n) ? "" : m));
   const sayilar = norm(govde).match(/\d+(?:\.\d+)?/g) ?? [];
   return sayilar.every((n) => new RegExp(`(?<![\\d.])${n.replace(".", "\\.")}(?!\\d)`).test(kaynak));
 }

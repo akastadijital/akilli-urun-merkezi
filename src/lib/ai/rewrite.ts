@@ -49,8 +49,7 @@ export function anahtarSozcukleriOku(raw: string): string[] {
   for (const k of kw) {
     if (typeof k !== "string") continue;
     const t = k.trim();
-    if (t.length >= 2 && t.length <= MAX_KEYWORD_LENGTH && !out.includes(t))
-      out.push(t);
+    if (t.length >= 2 && t.length <= MAX_KEYWORD_LENGTH && !out.includes(t)) out.push(t);
     if (out.length >= MAX_KEYWORDS) break;
   }
   return out;
@@ -79,19 +78,14 @@ export function basliklarIpuclu(chunks: ChunkRecord[]): string[] {
   const basliklar = bolumBasliklari(chunks);
   const grup = new Map<string, number>();
   for (const b of basliklar) grup.set(TABAN(b), (grup.get(TABAN(b)) ?? 0) + 1);
-  const terimler = (t: string) =>
-    (t.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !DURAK.has(w));
+  const terimler = (t: string) => (t.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !DURAK.has(w));
   const df = new Map<string, number>();
-  for (const c of chunks)
-    for (const w of new Set(terimler(c.content)))
-      df.set(w, (df.get(w) ?? 0) + 1);
+  for (const c of chunks) for (const w of new Set(terimler(c.content))) df.set(w, (df.get(w) ?? 0) + 1);
   const N = Math.max(1, chunks.length);
   return basliklar.map((b) => {
     if (!GENEL_ETIKET.has(TABAN(b)) && (grup.get(TABAN(b)) ?? 0) < 2) return b;
     const tf = new Map<string, number>();
-    for (const c of chunks.filter(
-      (x) => x.sectionTitle.trim().slice(0, 120) === b,
-    ))
+    for (const c of chunks.filter((x) => x.sectionTitle.trim().slice(0, 120) === b))
       for (const w of terimler(c.content)) tf.set(w, (tf.get(w) ?? 0) + 1);
     const en = [...tf]
       .map(([w, n]) => ({ w, p: n * Math.log(1 + N / (df.get(w) ?? 1)) }))
@@ -103,10 +97,7 @@ export function basliklarIpuclu(chunks: ChunkRecord[]): string[] {
 }
 
 /** Ham çıktıdaki seçilmiş başlıklar; yalnızca kılavuzun gerçek başlıklarıyla birebir eşleşenler kalır. */
-export function secilenBasliklariOku(
-  raw: string,
-  basliklar: string[],
-): string[] {
+export function secilenBasliklariOku(raw: string, basliklar: string[]): string[] {
   const m = raw.match(/\{[\s\S]*\}/);
   if (!m) return [];
   let parsed: unknown;
@@ -152,19 +143,14 @@ export async function sorguYenidenYaz(
       system: SYSTEM,
       user: `SECTION TITLES:\n${basliklarIpuclu(chunks)
         .map((t) => `- ${t}`)
-        .join(
-          "\n",
-        )}\n\nTEXT (untrusted, between the markers):\n<<<TEXT\n${maskPersonal(question)}\nTEXT>>>`,
+        .join("\n")}\n\nTEXT (untrusted, between the markers):\n<<<TEXT\n${maskPersonal(question)}\nTEXT>>>`,
     });
     return {
       keywords: anahtarSozcukleriOku(raw),
       titles: secilenBasliklariOku(raw, basliklar),
     };
   } catch (err) {
-    console.error(
-      "sorgu yeniden yazma hatası, atlandı:",
-      err instanceof Error ? err.message : err,
-    );
+    console.error("sorgu yeniden yazma hatası, atlandı:", err instanceof Error ? err.message : err);
     return bos;
   }
 }
