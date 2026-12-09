@@ -182,6 +182,11 @@ async function urunEkle(
     const h = await sb.from("products").update({ target_locales: u.hedefDiller }).eq("id", urunId).eq("target_locales", "{}");
     if (h.error) sorun(r, `${u.slug}: hedef pazar dilleri yazılamadı (${h.error.message}).`);
   }
+  // Uygunluk beyanı: aynı kural (yalnızca hedefte boşsa; migration'sız ortamda atlanır ve rapora yazılır).
+  if (u.beyan) {
+    const b = await sb.from("products").update({ declaration_url: u.beyan }).eq("id", urunId).is("declaration_url", null);
+    if (b.error) sorun(r, `${u.slug}: uygunluk beyanı yazılamadı (${b.error.message}).`);
+  }
 
   if (u.parcalar.length) {
     const p = await sb.from("parts").upsert(

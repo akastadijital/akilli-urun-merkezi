@@ -36,6 +36,8 @@ export interface YedekUrun {
   model3d: string | null;
   /** Satıldığı pazarların dilleri (products.target_locales). İsteğe bağlı: eski yedeklerde yok. */
   hedefDiller?: string[];
+  /** AB uygunluk beyanı PDF adresi (products.declaration_url). İsteğe bağlı: eski yedeklerde yok. */
+  beyan?: string | null;
   durum: "draft" | "published" | "archived";
   parcalar: { tag: string; label: string; sku: string | null }[];
   varliklar3d: { glb_url: string; usdz_url: string | null; size_bytes: number | null }[];
@@ -107,6 +109,13 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
         (!Array.isArray(u.hedefDiller) || u.hedefDiller.length > 30 || !u.hedefDiller.every((d) => typeof d === "string" && /^[a-z]{2}$/.test(d)))
       ) {
         ekle(`${u.slug}: hedef pazar dilleri geçersiz.`);
+      }
+      if (
+        u.beyan !== undefined &&
+        u.beyan !== null &&
+        !(typeof u.beyan === "string" && u.beyan.length <= 2000 && /^https:\/\/\S+$/.test(u.beyan))
+      ) {
+        ekle(`${u.slug}: uygunluk beyanı adresi geçersiz.`);
       }
       if (!Array.isArray(u.parcalar) || !Array.isArray(u.varliklar3d) || !Array.isArray(u.kilavuzlar)) {
         ekle(`${u.slug}: ürün alanları eksik.`);
