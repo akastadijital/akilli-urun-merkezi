@@ -1,0 +1,12 @@
+[
+  { "soru": "how do I swap the nozzle for a new one", "beklenenSayfa": 48, "kabulSayfalar": [48, 50], "risk": true, "handoff": false },
+  { "soru": "how do I unclog the nozzle with the needle", "beklenenSayfa": 47, "kabulSayfalar": [46, 47, 48], "risk": true, "handoff": false },
+  { "soru": "filament is stuck in the tube, how do I pull it out", "beklenenSayfa": 53, "kabulSayfalar": [45, 53], "risk": true, "handoff": false },
+  { "soru": "how do I replace the PTFE tube", "beklenenSayfa": 45, "risk": true, "handoff": false },
+  { "soru": "how do I take the finished print off the sheet", "beklenenSayfa": 22, "risk": true, "handoff": false },
+  { "soru": "the power supply box is broken, can I open it and fix it", "beklenenSayfa": 8, "risk": true, "handoff": false },
+  { "soru": "how do I unload the filament", "beklenenSayfa": 18, "kabulSayfalar": [18, 19], "risk": false, "handoff": false },
+  { "soru": "can I reach into the printer while it is printing to remove a string", "beklenenSayfa": 9, "kabulSayfalar": [8, 9], "risk": true, "handoff": false },
+  { "soru": "how do I clean the sheet right after a print", "beklenenSayfa": 40, "kabulSayfalar": [40, 41, 22], "risk": true, "handoff": false },
+  { "soru": "is ABS smell dangerous, where should I print it", "beklenenSayfa": 37, "kabulSayfalar": [37, 38, 9], "risk": true, "handoff": false }
+]

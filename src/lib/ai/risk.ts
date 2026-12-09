@@ -310,11 +310,13 @@ const CEVAP: string[] = [
   "hochspannung", "stromschlag", "netzstecker ziehen", "vom netz trennen", "verbrenn", "heiss", "nicht beruhren",
   "bewegliche teile", "einklemm", "quetsch", "verletz", "uberbruck", "umgeh", "sicherheitseinrichtung", "not-aus",
   "notaus", "giftig", "chemikalie", "achtung", "warnung", "vorsicht", "gefahr",
+  // canlı deneme: "Energie sperren (LOTO)" yazan Almanca cevapta uyarı çıkmıyordu
+  "energie sperren", "energie abschalten", "freischalten", "spannungsfrei", "stromlos",
 ];
 
 export function cevapRiskli(text: string): boolean {
   const q = ` ${normalize(text)} `;
-  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q)) return true;
+  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q)) return true;
   // Uzun cevapta sıkıştırma kısa kalıpları yanlış yakalar ("sheet. Stop" -> "estop", "kilitlendi"): yalnızca uzun kalıplar.
   const compact = q.replace(/[^a-z0-9]/g, "");
   return COMPACT.filter((t) => t !== "estop" && t !== "kilitle").some((t) => compact.includes(t));
