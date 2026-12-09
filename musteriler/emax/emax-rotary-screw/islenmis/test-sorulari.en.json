@@ -1,0 +1,6 @@
+[
+  {"soru":"how do I release system pressure before maintenance","beklenenSayfa":28,"kabulSayfalar":[28,30],"risk":true,"handoff":false},
+  {"soru":"motor shaft is not turning counterclockwise, how do I fix the motor rotation","beklenenSayfa":9,"risk":true,"handoff":false},
+  {"soru":"pressure relief valve opens repeatedly","beklenenSayfa":35,"risk":true,"handoff":false},
+  {"soru":"can you recommend a good pizza place nearby","beklenenSayfa":null,"risk":false,"handoff":true}
+]

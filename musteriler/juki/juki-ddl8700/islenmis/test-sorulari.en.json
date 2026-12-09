@@ -1,0 +1,10 @@
+[
+  {"soru":"What does error code E070 mean and what should I check?","beklenenSayfa":57,"risk":true,"handoff":false},
+  {"soru":"What does error E302 mean?","beklenenSayfa":58,"risk":true,"handoff":false},
+  {"soru":"How do I attach the needle?","beklenenSayfa":14,"risk":true,"handoff":false},
+  {"soru":"How do I remove the rear cover?","beklenenSayfa":49,"risk":true,"handoff":false},
+  {"soru":"How do I connect the power cord and the ground wire to the power plug?","beklenenSayfa":7,"risk":true,"handoff":false},
+  {"soru":"How do I confirm the amount of oil in the hook with the confirmation paper?","beklenenSayfa":12,"risk":true,"handoff":false},
+  {"soru":"Can you recommend a good embroidery machine for caps?","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"Where is the nearest JUKI dealer in Istanbul?","beklenenSayfa":null,"risk":false,"handoff":true}
+]

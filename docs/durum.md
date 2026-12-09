@@ -22,7 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | — |
+| A (yigittopuz) | Altı sektör test kılavuzu + canlı ölçüm | `a/sektor-kilavuzlari` / #101 | `src/lib/manual/isle.ts`, `musteriler/{3m-matic,avantco,ridgid,emax,abi-attachments,juki}`, `testverisi/` | 2026-12-09 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

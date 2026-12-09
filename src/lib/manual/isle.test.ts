@@ -7,17 +7,29 @@ import { pdfSayfalari } from "./pdf-oku";
 const META: Omit<IsleGirdisi, "sayfalar"> = {
   firma: { slug: "ornek", ad: "Örnek A.Ş." },
   urun: { slug: "pk-200", ad: "Paketleme", model: "PK-200" },
-  kilavuz: { dil: "en", revizyon: "Rev. 1", yayinTarihi: "2026-12-08", pdfUrl: "https://x.test/k.pdf" },
+  kilavuz: {
+    dil: "en",
+    revizyon: "Rev. 1",
+    yayinTarihi: "2026-12-08",
+    pdfUrl: "https://x.test/k.pdf",
+  },
 };
 const uret = (sayfalar: string[], dil: "tr" | "en" | "de" = "en") =>
   paketUret({ ...META, kilavuz: { ...META.kilavuz, dil }, sayfalar });
 
-const GOVDE = "The machine must be cleaned every week with a soft cloth and mild detergent to keep it running well.";
+const GOVDE =
+  "The machine must be cleaned every week with a soft cloth and mild detergent to keep it running well.";
 
 describe("baslikMi", () => {
   it("numaralı, bölüm adlı ve BÜYÜK HARF başlıkları tanır", () => {
-    expect(baslikMi("3.2. Mesh Bed Leveling")).toEqual({ seviye: 2, metin: "3.2. Mesh Bed Leveling" });
-    expect(baslikMi("4. Handling")).toEqual({ seviye: 1, metin: "4. Handling" });
+    expect(baslikMi("3.2. Mesh Bed Leveling")).toEqual({
+      seviye: 2,
+      metin: "3.2. Mesh Bed Leveling",
+    });
+    expect(baslikMi("4. Handling")).toEqual({
+      seviye: 1,
+      metin: "4. Handling",
+    });
     expect(baslikMi("SAFETY INSTRUCTIONS")?.seviye).toBe(2);
     expect(baslikMi("Chapter 3")?.seviye).toBe(1);
   });
@@ -40,16 +52,32 @@ describe("paketUret", () => {
     const s = uret(sayfalar);
     expect(s.paket).not.toBeNull();
     const p = s.paket!.parcalar;
-    expect(p.map((c) => c.baslik)).toEqual(["1. Introduction", "2. Cleaning", "3. Errors", "4. Safety"]);
+    expect(p.map((c) => c.baslik)).toEqual([
+      "1. Introduction",
+      "2. Cleaning",
+      "3. Errors",
+      "4. Safety",
+    ]);
     expect(p.map((c) => c.sayfaBaslangic)).toEqual([2, 2, 3, 3]);
-    expect(p.every((c) => !c.metin.includes("Acme PK-200 Manual") && !c.metin.includes("Contents"))).toBe(true);
+    expect(
+      p.every(
+        (c) =>
+          !c.metin.includes("Acme PK-200 Manual") &&
+          !c.metin.includes("Contents"),
+      ),
+    ).toBe(true);
     expect(p[1].metin).toContain("example of hyphen");
   });
 
   it("riskli bölümü işaretler ve paket denetimden geçer", () => {
     const s = uret(sayfalar);
     // "3. Errors" bölümünde "Pressure sensor" geçtiği için o da riskli (basınç sözlüğü).
-    expect(s.paket!.parcalar.map((c) => c.risk)).toEqual([false, false, true, true]);
+    expect(s.paket!.parcalar.map((c) => c.risk)).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
     expect(denetle(s.paket).hatalar).toEqual([]);
     expect(s.ozet.riskli).toBe(2);
   });
@@ -65,8 +93,14 @@ describe("paketUret", () => {
   });
 
   it("uzun bölümü parçalara böler; riskli bölümün tüm parçaları riskli olur", () => {
-    const uzun = Array.from({ length: 30 }, (_, i) => `Step ${i}: ${GOVDE}`).join("\n\n");
-    const s = uret([`1. Service\nDisconnect power and use lockout tagout first.\n\n${uzun}`], "tr");
+    const uzun = Array.from(
+      { length: 30 },
+      (_, i) => `Step ${i}: ${GOVDE}`,
+    ).join("\n\n");
+    const s = uret(
+      [`1. Service\nDisconnect power and use lockout tagout first.\n\n${uzun}`],
+      "tr",
+    );
     const p = s.paket!.parcalar;
     expect(p.length).toBeGreaterThan(1);
     expect(p[1].baslik).toBe("1. Service (bölüm 2)");
@@ -95,34 +129,48 @@ describe("paketUret", () => {
   it("metinsiz sayfayı uyarıda sayar", () => {
     const s = uret([...sayfalar, "", ""]);
     expect(s.ozet.metinsizSayfa).toBe(2);
-    expect(s.uyarilar.some((u) => u.includes("2 sayfada seçilebilir metin yok"))).toBe(true);
+    expect(
+      s.uyarilar.some((u) => u.includes("2 sayfada seçilebilir metin yok")),
+    ).toBe(true);
   });
 
   it("kılavuzda olmayan hiçbir şey eklemez: her parça metni kaynak sayfadan gelir", () => {
     const s = uret(sayfalar);
     const kaynak = sayfalar.join(" ").replace(/-\n/g, "").replace(/\s+/g, " ");
-    for (const c of s.paket!.parcalar) for (const kelime of c.metin.split(/\s+/)) expect(kaynak).toContain(kelime);
+    for (const c of s.paket!.parcalar)
+      for (const kelime of c.metin.split(/\s+/))
+        expect(kaynak).toContain(kelime);
   });
 });
 
 const PRUSA = "testverisi/prusa-mini/prusa3d_manual_mini_en.pdf";
-describe.skipIf(!existsSync(PRUSA))("gerçek kılavuz (Prusa MINI+, 55 sayfa)", () => {
-  it("makul bölümlerle işlenir, paket geçerli, riskler işaretli", async () => {
-    const r = await pdfSayfalari(new Uint8Array(readFileSync(PRUSA)));
-    expect(r.tamam).toBe(true);
-    if (!r.tamam) return;
-    const s = paketUret({ ...META, sayfalar: r.sayfalar });
-    expect(s.paket).not.toBeNull();
-    const p = s.paket!.parcalar;
-    expect(p.length).toBeGreaterThan(60);
-    expect(p.length).toBeLessThan(160);
-    expect(p.some((c) => /^9\.13\./.test(c.baslik))).toBe(true);
-    expect(p.find((c) => /^4\.4\./.test(c.baslik))?.sayfaBaslangic).toBe(14);
-    expect(p.every((c) => c.sayfaBaslangic >= 1 && c.sayfaBitis <= 55 && c.sayfaBitis >= c.sayfaBaslangic)).toBe(true);
-    expect(s.ozet.riskli).toBeGreaterThan(30);
-    expect(denetle(s.paket).hatalar).toEqual([]);
-  }, 120_000);
-});
+describe.skipIf(!existsSync(PRUSA))(
+  "gerçek kılavuz (Prusa MINI+, 55 sayfa)",
+  () => {
+    it("makul bölümlerle işlenir, paket geçerli, riskler işaretli", async () => {
+      const r = await pdfSayfalari(new Uint8Array(readFileSync(PRUSA)));
+      expect(r.tamam).toBe(true);
+      if (!r.tamam) return;
+      const s = paketUret({ ...META, sayfalar: r.sayfalar });
+      expect(s.paket).not.toBeNull();
+      const p = s.paket!.parcalar;
+      expect(p.length).toBeGreaterThan(60);
+      expect(p.length).toBeLessThan(160);
+      expect(p.some((c) => /^9\.13\./.test(c.baslik))).toBe(true);
+      expect(p.find((c) => /^4\.4\./.test(c.baslik))?.sayfaBaslangic).toBe(14);
+      expect(
+        p.every(
+          (c) =>
+            c.sayfaBaslangic >= 1 &&
+            c.sayfaBitis <= 55 &&
+            c.sayfaBitis >= c.sayfaBaslangic,
+        ),
+      ).toBe(true);
+      expect(s.ozet.riskli).toBeGreaterThan(30);
+      expect(denetle(s.paket).hatalar).toEqual([]);
+    }, 120_000);
+  },
+);
 
 describe("pdfSayfalari", () => {
   it("PDF olmayan dosyayı reddeder", async () => {
@@ -136,34 +184,169 @@ describe("pdfSayfalari", () => {
 });
 
 describe("paketUret: emniyet korumaları", () => {
-  const sayfa = (n: number, govde: string) => `ACME PK-200 Kullanım Kılavuzu\nUYARI: Yüksek voltaj\n${govde}\n${n}`;
+  const sayfa = (n: number, govde: string) =>
+    `ACME PK-200 Kullanım Kılavuzu\nUYARI: Yüksek voltaj\n${govde}\n${n}`;
   const girdi = (sayfalar: string[]) => ({
     sayfalar,
     firma: { slug: "f", ad: "F" },
     urun: { slug: "u", ad: "U", model: "M" },
-    kilavuz: { dil: "tr" as const, revizyon: "r1", yayinTarihi: "2026-01-01", pdfUrl: "https://x/y.pdf" },
+    kilavuz: {
+      dil: "tr" as const,
+      revizyon: "r1",
+      yayinTarihi: "2026-01-01",
+      pdfUrl: "https://x/y.pdf",
+    },
   });
 
   it("her sayfada tekrar eden uyarı satırı üst bilgi sayılıp silinmez", () => {
     const s = paketUret(
       girdi(
         [1, 2, 3, 4, 5, 6].map((n) =>
-          sayfa(n, `1.${n} Bölüm ${n}\nBu bölüm ${n} için ayrıntılı çalışma adımları ve notlar burada yazılıdır.`),
+          sayfa(
+            n,
+            `1.${n} Bölüm ${n}\nBu bölüm ${n} için ayrıntılı çalışma adımları ve notlar burada yazılıdır.`,
+          ),
         ),
       ),
     );
     expect(s.paket).not.toBeNull();
-    expect(s.paket!.parcalar.some((p) => /Yüksek voltaj/.test(p.metin))).toBe(true);
+    expect(s.paket!.parcalar.some((p) => /Yüksek voltaj/.test(p.metin))).toBe(
+      true,
+    );
   });
 
   it("NUL ve eşleşmeyen vekil karakterler temizlenir", () => {
     const s = paketUret(
       girdi([
-        sayfa(1, "1 Giriş\nBu metinde \u0000 gizli NUL ve \uD800 yalnız vekil karakter bulunuyor, uzunca bir cümle."),
+        sayfa(
+          1,
+          "1 Giriş\nBu metinde \u0000 gizli NUL ve \uD800 yalnız vekil karakter bulunuyor, uzunca bir cümle.",
+        ),
       ]),
     );
     expect(s.paket).not.toBeNull();
     const m = s.paket!.parcalar.map((p) => p.metin).join(" ");
     expect(m).not.toMatch(/[\u0000\uD800]/);
+  });
+});
+
+describe("sinyal sözcükleri başlık değildir (gerçek sektör kılavuzları)", () => {
+  it.each([
+    "WARNING",
+    "CAUTION",
+    "NOTICE",
+    "DANGER",
+    "NOTE",
+    "IMPORTANT",
+    "WARNUNG",
+    "VORSICHT",
+    "ACHTUNG",
+    "HINWEIS",
+    "GEFAHR",
+    "UYARI",
+    "DİKKAT",
+    "TEHLİKE",
+    "ÖNEMLİ",
+    "WARNING!",
+    "! CAUTION",
+  ])("%s", (s) => expect(baslikMi(s)).toBeNull());
+  it("sinyal sözcüğüyle başlayan gerçek başlık yine başlıktır", () => {
+    expect(baslikMi("SAFETY WARNINGS FOR TABLE SAWS")).not.toBeNull();
+  });
+  it("aynı başlık farklı yerlerde tekrar etse de riskler doğrulayıcıyla uyumlu, kısa parça kalmaz", () => {
+    const sayfalar = [
+      `MAKING CUTS\n${GOVDE}\nKeep hands away from the rotating blade to avoid injury.`,
+      `ADJUSTMENTS\n${GOVDE}`,
+      `MAKING CUTS\n${GOVDE}`,
+      `PARTS\nok.\nSERVICE\n${GOVDE}`,
+    ];
+    const s = paketUret({ ...META, sayfalar });
+    expect(s.hata, s.hatalar.join(" | ")).toBeUndefined();
+    expect(denetle(s.paket).hatalar).toEqual([]);
+    expect(
+      s
+        .paket!.parcalar.filter((c) => c.baslik === "MAKING CUTS")
+        .every((c) => c.risk),
+    ).toBe(true);
+  });
+});
+
+const SEKTOR = [
+  "testverisi/ambalaj-3m-800r3/kilavuz.pdf",
+  "testverisi/gida-avantco-177mg/kilavuz.pdf",
+  "testverisi/agac-ridgid-r4540/kilavuz.pdf",
+  "testverisi/kompresor-emax/kilavuz.pdf",
+  "testverisi/tarim-abi-capa/kilavuz.pdf",
+  "testverisi/tekstil-juki-ddl8700/kilavuz.pdf",
+];
+describe("gerçek sektör kılavuzları otomatik işlenir ve doğrulayıcıdan geçer", () => {
+  it.each(SEKTOR.filter((f) => existsSync(f)))(
+    "%s",
+    async (f) => {
+      const r = await pdfSayfalari(new Uint8Array(readFileSync(f)));
+      expect(r.tamam).toBe(true);
+      if (!r.tamam) return;
+      const s = paketUret({ ...META, sayfalar: r.sayfalar });
+      expect(s.hata, s.hatalar.slice(0, 3).join(" | ")).toBeUndefined();
+      expect(denetle(s.paket).hatalar).toEqual([]);
+      expect(
+        s.paket!.parcalar.some((c) =>
+          /^(WARNING|CAUTION|NOTICE|DANGER|NOTE)$/i.test(c.baslik),
+        ),
+      ).toBe(false);
+    },
+    120_000,
+  );
+});
+
+describe("cümle parçası başlık değildir (EMAX, ABI kılavuzları)", () => {
+  it.each([
+    "NOTICE 4",
+    "CAUTIONNOTICE",
+    "MUST BE STOPPED!",
+    "YOUR SAFETY IS INVOLVED!",
+    "TAKE NOTE! THIS SAFETY ALERT SYMBOL IS",
+    "HAZARDS. MAKE SURE ALL THE COMPONENTS ARE PROPERLY",
+    "IMPROPERLY GROUNDED ELECTRICAL COMPONENTS ARE SHOCK",
+    "AUTHORIZED PERSONNEL SHOULD INSTALL AND MAINTAIN THIS",
+    "ALWAYS CHECK OIL IN GEARBOXES WITH",
+    "PROLONGED EXPOSURE TO LOUD NOISE MAY",
+    "ATTEMPT TO ADJUST THE ROTARY TILLER WHILE",
+    "8. Remove the",
+    "10. Check pressure settings in PLC; make",
+    "1. ON Button: Press to start compressor",
+    "11. Using the 5/8” x",
+  ])("%s", (s) => expect(baslikMi(s)).toBeNull());
+  it.each([
+    "SAFETY RULES",
+    "3.2. Mesh Bed Leveling",
+    "1. Introduction",
+    "CALIFORNIA PROPOSITION 65",
+    "KICKBACKS",
+    "7. Failed compressor pump",
+    "TROUBLESHOOTING",
+  ])("gerçek başlık kalır: %s", (s) => expect(baslikMi(s)).not.toBeNull());
+});
+
+describe("bozuk glif eşlemesi (JUKI: her 'i' U+0018 olarak gelir)", () => {
+  it("sık geçen sözcük içi denetim karakteri doğru harfle onarılır", () => {
+    const b = (t: string) => t.replace(/i/g, "\u0018");
+    const govde = b(
+      "Wind the bobbin thread until it is full. If the machine will not start, check the power switch. This is important for winding in the right direction.",
+    );
+    const s = uret([
+      `1. Bobbin winding\n${govde}\n${govde}`,
+      `2. Thread tension\n${govde}\n${govde}`,
+    ]);
+    expect(s.hata, s.hatalar.join(" | ")).toBeUndefined();
+    const metin = s.paket!.parcalar.map((c) => c.metin).join(" ");
+    expect(metin).toContain("Wind the bobbin thread until it is full");
+    expect(metin).not.toMatch(/\u0018/);
+  });
+  it("tek tük denetim karakteri harf sayılmaz", () => {
+    const s = uret([`1. Cleaning\n${GOVDE} \u0018 ${GOVDE}`]);
+    expect(s.paket!.parcalar.map((c) => c.metin).join(" ")).not.toMatch(
+      /[a-z]\u0018|\u0018[a-z]/i,
+    );
   });
 });

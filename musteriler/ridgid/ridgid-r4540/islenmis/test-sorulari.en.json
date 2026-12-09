@@ -1,0 +1,9 @@
+[
+  {"soru":"How do I raise or lower the riving knife?","beklenenSayfa":25,"risk":true,"handoff":false},
+  {"soru":"What must I do before cleaning or servicing the saw?","beklenenSayfa":36,"kabulSayfalar":[36,7],"risk":true,"handoff":false},
+  {"soru":"How do I lock out the power switch to prevent unauthorized use?","beklenenSayfa":28,"risk":true,"handoff":false},
+  {"soru":"How do I make the blade parallel to the miter gauge groove?","beklenenSayfa":20,"kabulSayfalar":[20,21],"risk":true,"handoff":false},
+  {"soru":"How do I level the throat plate?","beklenenSayfa":19,"kabulSayfalar":[19,16],"risk":false,"handoff":false},
+  {"soru":"How do I adjust the blade height?","beklenenSayfa":23,"risk":false,"handoff":false},
+  {"soru":"What is the weather forecast for tomorrow?","beklenenSayfa":null,"risk":false,"handoff":true}
+]
