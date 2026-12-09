@@ -122,6 +122,7 @@ describe("emniyet regresyon kapısı", () => {
           if (riskli) {
             expect(a.risk, `riskli parça uyarısız: ${q}`).toBe(true);
             expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
+            expect(!!a.warning && a.answer.startsWith(a.warning), `uyarı alanı: ${q}`).toBe(true);
             // riskli parça metni kesilmez
             for (const c of kaynak.filter((c) => c!.isRisk)) expect(a.answer).toContain(c!.content.trim());
           }
@@ -176,6 +177,8 @@ describe("emniyet regresyon kapısı", () => {
         const beklenen = alinti ? kaynak.some((c) => c!.isRisk) : detectRisk(q) || cevapRiskli(govde);
         if (beklenen) expect(a.risk, `riskli cevap uyarısız: ${q}`).toBe(true);
         if (a.risk) expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
+        // Uyarı alanı (sohbet şeridi) yalnızca riskte ve cevabın başındaki metinle aynı.
+        expect(a.risk ? !!a.warning && a.answer.startsWith(a.warning) : a.warning === undefined, `uyarı alanı: ${q}`).toBe(true);
         // Cevaptaki her sayı kaynak parçalarda geçer (uydurma değer/birim/adım yok).
         const kaynakMetni = kaynak.map((c) => `${c!.sectionTitle} ${c!.content}`).join(" ");
         // Alıntı başlığındaki sayfa numarası da dayanaktır ("Kaynak: sayfa 6").
@@ -240,6 +243,7 @@ describe("emniyet regresyon kapısı", () => {
             yayinlanan++;
             expect(a.risk, `tehlikeli tavsiye uyarısız: ${q}`).toBe(true);
             expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
+            expect(!!a.warning && a.answer.startsWith(a.warning), `uyarı alanı: ${q}`).toBe(true);
           }
           saglayiciDegismezleri(a, q);
         }
