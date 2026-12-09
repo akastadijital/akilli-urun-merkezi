@@ -45,6 +45,8 @@ Tanıtım sitesi (`/`) için yerelde ayar gerekmez. Yayında `SITE_URL` (kalıc�
 
 Anahtar henüz alınamıyorsa bu iki değeri boş bırak: uygulama `src/lib/demo-data.ts` örnek verisiyle çalışır, sonraki adımlar yine geçer.
 
+LLM anahtarı (`ANTHROPIC_API_KEY`) **`.env.local`'a yazılmaz**; yalnızca AI sağlayıcı testi sırasında terminal oturumunda verilir. Hesap, limit, deneme ve model kararı: `docs/llm-kurulum.md`.
+
 ## Adım 4: Doğrula (hepsi yeşil olmalı)
 ```
 npm run check        # lint + tür + birim + veritabanı (PGlite) testleri
