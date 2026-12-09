@@ -264,6 +264,29 @@ function uzaklik1(a: string, b: string): boolean {
   return sub || ins || del || swap;
 }
 
+/** Uyarı metninde adı geçen risk türleri (kararlar.md 2026-12-09: uyarı riskin türünü söyler). */
+export type RiskTuru = "sicak" | "elektrik" | "hareketli" | "basinc" | "kimyasal" | "emniyet";
+
+/** Tür → normalize edilmiş metinde aranan alt dizeler (tr/en/de). Sıra = uyarıda gösterim sırası. */
+const TURLER: [RiskTuru, string[]][] = [
+  ["sicak", ["sicak", "kizgin", "isitici", "isinmis", "isinan", "yanik", "eriyik", "hotend", "hot end", "hot surface", "hot nozzle", "hot bed", "heatbed", "heated", "molten", "scald", "burn", "overheat", "thermal runaway", "heiss", "verbruh", "verbrenn", "hitze", "uberhitz", "druckbett", "yangin", "fire hazard", "brandgefahr"]],
+  ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "akim ", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electric", "unplug", "disconnect power", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
+  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs"]],
+  ["basinc", ["basinc", "pnomatik", "pnematik", "hidrolik", "pressur", "pneumat", "hydraul", "druck ablassen", "druck abzulassen", "druck abbauen", "unter druck", "druckleitung", "druckbehalter", "druckluft", "hochdruck", "uberdruck", "druckentlast"]],
+  ["kimyasal", ["kimyasal", "cozucu", "aseton", "asit ", "zehir", "toksik", "chemical", "solvent", "acetone", "isopropyl", "fumes", "toxic", "corrosive", "flammable", "chemikalie", "losungsmittel", "aceton", "giftig", "dampf"]],
+  ["emniyet", ["emniyet", "atlat", "kopru", "devre disi", "koruyucu", "acil stop", "acil dur", "siper", "loto", "kilitleme", "kilitleyin", "kilidi", "etiketleme", "iptal et", "enerji kes", "enerjiyi kes", "enerjisini kes", "guvenlik", "safety", "sicherheit", "freischalt", "bypass", "by-pass", "baypas", "override", "interlock", "light curtain", "emergency stop", "lockout", "tagout", "lock out", "tag out", "safeguard", "guard", "tamper", "uberbruck", "umgeh", "schutztur", "schutzeinrichtung", "lichtschranke", "verriegel", "not-aus", "notaus", "not-halt", "nothalt", "schutzhaube", "deaktivier"]],
+];
+
+/** Metindeki risk türleri (gösterim sırasıyla). Bulunamazsa boş: uyarı yine çıkar, genel metinle. */
+export function riskTurleri(text: string): RiskTuru[] {
+  const q = ` ${normalize(text)} `;
+  // Noktalamadan sonra da yakalansın ("it is hot."): kısa sözcükler kelime sınırıyla.
+  const kelime: Partial<Record<RiskTuru, RegExp>> = { sicak: /\bhot\b|\bfire\b/, elektrik: /\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/ };
+  return TURLER.filter(([tur, sozler]) => sozler.some((s) => q.includes(s)) || (kelime[tur]?.test(q) ?? false)).map(
+    ([tur]) => tur,
+  );
+}
+
 export function detectRisk(text: string): boolean {
   const q = ` ${normalize(text)} `;
   if (SUBSTR.some((t) => q.includes(t)) || WORD.some((re) => re.test(q))) return true;

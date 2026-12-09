@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { answerQuestion, maskPersonal, sayilarDayanakli } from "./answer";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
+import { messages } from "./messages";
 import { pickProvider, type LlmProvider } from "./provider";
 import { allowRequest, createRateLimiter } from "./ratelimit";
 import { retrieve } from "./retrieve";
 import { createSupabaseStore } from "./store";
-import { detectRisk } from "./risk";
+import { detectRisk, riskTurleri } from "./risk";
 import type { ChunkRecord, ChunkStore } from "./store";
 import { normalize, tokenize } from "./text";
 import type { ChatRequest } from "@/lib/contracts";
@@ -355,6 +356,95 @@ describe("risk sözlüğü (emniyet denetimi bulguları)", () => {
   it("kılavuz alıntısı (insan gözden geçirmiş işaretsiz parça) fazladan uyarı üretmez", async () => {
     const a = await answerQuestion(req("günlük temizlik nasıl yapılır"), { store: store(chunks) });
     expect(a?.risk).toBe(false);
+  });
+});
+
+describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
+  // Riskli işaretli ama sorulan konu (kayış gerginliği) zararsız: Prusa'daki gibi bölümün başka yerinde risk notu var.
+  const kayis: ChunkRecord = {
+    id: "k1",
+    pageStart: 40,
+    sectionTitle: "Kayış gerginliği",
+    partTag: null,
+    isRisk: true,
+    content: "Kayışı parmakla bastırın; hafif esnemeli. Gevşekse gergi vidasını çeyrek tur sıkın. Sıcak nozula dokunmayın.",
+  };
+  const llm = (answer: string): LlmProvider => ({ name: "test", complete: async () => JSON.stringify({ answer, sourceIds: ["k1"] }) });
+
+  it("LLM cevabı riskli parçaya dayanıyor ama soru ve cevap zararsız: uyarı yok", async () => {
+    const a = await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), {
+      store: store([kayis]),
+      provider: llm("Gergi vidasını çeyrek tur sıkın; kayış hafif esnemeli."),
+    });
+    expect(a?.handoff).toBe(false);
+    expect(a?.risk).toBe(false);
+    expect(a?.answer).not.toContain("GÜVENLİK UYARISI");
+  });
+
+  it("LLM cevabı parçadaki önlemi yazarsa uyarı çıkar ve türünü söyler", async () => {
+    const a = await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), {
+      store: store([kayis]),
+      provider: llm("Gergi vidasını çeyrek tur sıkın. Sıcak nozula dokunmayın."),
+    });
+    expect(a?.risk).toBe(true);
+    expect(a?.answer.startsWith(messages.tr.riskOnek)).toBe(true);
+    expect(a?.answer).toContain("sıcak yüzey");
+  });
+
+  it("kılavuz alıntısında riskli parça yine uyarılır (kural değişmedi), tür adıyla", async () => {
+    const a = await answerQuestion(req("basınç sensörünü nasıl değiştiririm"), { store: store(chunks) });
+    expect(a?.risk).toBe(true);
+    expect(a?.answer).toMatch(/^⚠ GÜVENLİK UYARISI: Bu konu risk içerir: basınç, emniyet donanımı/);
+    expect(a?.answer).toMatch(/yetkili teknisyen/i);
+  });
+
+  it("riskli soru zararsız LLM cevabında da uyarılır", async () => {
+    const a = await answerQuestion(req("kayışı makine çalışırken ayarlayabilir miyim"), {
+      store: store([kayis]),
+      provider: llm("Gergi vidasını çeyrek tur sıkın."),
+    });
+    expect(a?.risk).toBe(true);
+    expect(a?.answer).toContain("hareketli parça");
+  });
+
+  it("3D'de seçilen parça riskliyse zararsız LLM cevabında da uyarı çıkar", async () => {
+    const parcali: ChunkRecord = { ...kayis, partTag: "kayis", content: "Kayışı sökmeden önce fişi çekin. Gergi vidasını gevşetin." };
+    const a = await answerQuestion(req("bunu nasıl sökerim", { partContext: "kayis" }), {
+      store: store([parcali]),
+      provider: llm("Gergi vidasını gevşetin."),
+    });
+    expect(a?.risk).toBe(true);
+    expect(a?.answer).toContain("elektrik");
+  });
+
+  it("LLM'e kullandığı parçadaki emniyet önlemini cevaba yazması söylenir", async () => {
+    let system = "";
+    const yakala: LlmProvider = {
+      name: "test",
+      complete: async (r) => {
+        system = r.system;
+        return JSON.stringify({ answer: "Gergi vidasını sıkın.", sourceIds: ["k1"] });
+      },
+    };
+    await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), { store: store([kayis]), provider: yakala });
+    expect(system).toMatch(/safety precaution/);
+  });
+
+  it("riskTurleri üç dilde türleri sırasıyla bulur, bilinmeyende boş", () => {
+    expect(riskTurleri("The nozzle is hot.")).toEqual(["sicak"]);
+    expect(riskTurleri("motor kilitlendi, panorama, parmak izi")).toEqual([]);
+    expect(riskTurleri("güvenlik sensörünü iptal et")).toEqual(["emniyet"]);
+    expect(riskTurleri("Sıcak nozul ve elektrik kablosu")).toEqual(["sicak", "elektrik"]);
+    expect(riskTurleri("bypass the interlock while the belt is moving")).toEqual(["hareketli", "emniyet"]);
+    expect(riskTurleri("Druck ablassen, dann Netzstecker ziehen")).toEqual(["elektrik", "basinc"]);
+    expect(riskTurleri("Gefahr")).toEqual([]);
+  });
+
+  it("tür bulunamazsa genel uyarı metni kullanılır", async () => {
+    const isaretli: ChunkRecord = { ...kayis, content: "Gergi vidasını çeyrek tur sıkın." };
+    const a = await answerQuestion(req("kayış gerginliği"), { store: store([isaretli]) });
+    expect(a?.risk).toBe(true);
+    expect(a?.answer.startsWith(messages.tr.risk)).toBe(true);
   });
 });
 
