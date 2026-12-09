@@ -169,7 +169,10 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
     const extra = await sorguYenidenYaz(deps.provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
     if (extra.length > 0) {
       const genis = retrieve(`${req.question} ${extra.join(" ")}`, loaded.chunks, opts);
-      if (genis.length > 0) hits = genis;
+      // Birleşim: genişletilmiş sonuç önde, özgün sorunun isabetleri de LLM'e gider (canlı deneme: yeniden yazma doğru
+      // özgün bölümün yerini alınca "bulamadım" dedi). En çok 6 parça.
+      const goruldu = new Set<string>();
+      hits = [...genis, ...hits].filter((h) => !goruldu.has(h.chunk.id) && goruldu.add(h.chunk.id)).slice(0, 6);
     }
   }
 
