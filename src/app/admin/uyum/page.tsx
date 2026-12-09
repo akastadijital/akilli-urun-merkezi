@@ -83,7 +83,12 @@ async function Icerik() {
             <h2 id={`u-${g.urun.slug}`} className={H2}>
               {g.firma.ad} · {g.urun.ad} {g.urun.model}
             </h2>
-            <Durum d={s.genel} />
+            <span className="flex items-center gap-4">
+              <a href={`/admin/uyum/dosya?urun=${g.urun.slug}`} className="text-sm underline underline-offset-4 print:hidden" data-testid="uyum-dosyasi-link">
+                Uyum dosyası
+              </a>
+              <Durum d={s.genel} />
+            </span>
           </div>
           <ul className="mt-2 flex flex-col">
             {s.maddeler.map((x) => (

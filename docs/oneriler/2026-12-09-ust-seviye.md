@@ -17,7 +17,7 @@ Bir iş listeye ancak şunlardan birini yapıyorsa girer: (1) Türkiye'de makine
 ## Sıradaki (öncelik sırasıyla)
 1. **Hedef pazar dilleri alanı** (`products` veya firma düzeyinde): uyum denetiminde dil maddesi "uyarı"dan kesin "tamam/eksik"e geçer. Migration + sihirbaz alanı (B ile).
 2. **Çevrimdışı kılavuz (PWA)**: arıza anında atölyede çekim olmayabilir; açılmış ürün sayfası, föy ve HTML kılavuz cihazda kalır. `cacheComponents` ile uyumu önce küçük denemeyle.
-3. **Uyum raporu PDF'i üreticiye**: `/admin/uyum` tek ürün A4 çıktısı, imza alanı; satışta "uyum dosyası" olarak verilir.
+3. ~~**Uyum raporu PDF'i üreticiye**~~ **yapıldı (2026-12-10)**: `/admin/uyum/dosya?urun=<slug>`, A4, imza alanlı; satışta "uyum dosyası" olarak verilir.
 4. **GS1 Digital Link uyumlu QR** (GTIN varsa `/01/<gtin>` → kalıcı `/p/<slug>`): ileride AB Dijital Ürün Pasaportu ile aynı QR. Kalıcı adres değişmez, yalnızca takma ad eklenir.
 5. **Kılavuz kalite puanı**: risk işareti olmayan ama risk sözcüğü geçen bölüm, hata kodu tablosunda olmayan kod, sayfa atlaması; onaydan önce üreticiye liste.
 6. **Canlı LLM ile** sağlayıcı testi + sorgu yeniden yazma (anahtar gelince); emniyet kapısı sağlayıcılı yol için de koşar (kayıtlı cevaplarla).
