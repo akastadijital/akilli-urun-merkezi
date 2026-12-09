@@ -1,9 +1,11 @@
 "use server";
-// Hedef pazar dillerini kaydet. Her eylem yetkiyi ayrıca denetler (proxy atlanırsa). Yalnızca products.target_locales yazılır.
+// Uyum ekranı eylemleri: hedef pazar dilleri (products.target_locales) ve AB uygunluk beyanı (products.declaration_url).
+// Her eylem yetkiyi ayrıca denetler (proxy atlanırsa).
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getServiceSupabase } from "@/lib/supabase";
 import { hedefDilleriAyristir } from "@/lib/uyum/diller";
+import { dosyaYukle } from "@/modules/kurulum/dosya";
 import { adminYetkisi } from "../yetki";
 
 export type DilKayitDurumu = { adim: "bos" } | { adim: "hata"; neden: string } | { adim: "tamam"; diller: string[] };
@@ -33,4 +35,43 @@ export async function hedefDilleriKaydet(_onceki: DilKayitDurumu, fd: FormData):
   if (!data || data.length === 0) return { adim: "hata", neden: "Ürün bulunamadı." };
   revalidatePath("/admin/uyum");
   return { adim: "tamam", diller: a.diller };
+}
+
+export type BeyanKayitDurumu = { adim: "bos" } | { adim: "hata"; neden: string } | { adim: "tamam"; adres: string | null };
+
+const BEYAN_YOK = "Veritabanında uygunluk beyanı alanı yok: 20261214090000_core_uygunluk_beyani migration'ı uygulanmalı.";
+
+/**
+ * Beyan PDF'ini yükler (kurulum sihirbazının denetimi: tür, boyut, içerik imzası) ve ürüne bağlar; "kaldir" verilirse
+ * bağlantıyı siler (dosya Storage'da kalır: yayımlanmış bir adres sonradan kırılmasın diye silinmez).
+ */
+export async function beyanKaydet(_onceki: BeyanKayitDurumu, fd: FormData): Promise<BeyanKayitDurumu> {
+  const yetki = adminYetkisi((await headers()).get("authorization"), process.env.ADMIN_KULLANICI, process.env.ADMIN_PAROLA);
+  if (yetki !== "izin") return { adim: "hata", neden: "Yetkisiz." };
+  const slug = fd.get("urun");
+  if (typeof slug !== "string" || !SLUG.test(slug)) return { adim: "hata", neden: "Geçersiz istek." };
+  const sb = getServiceSupabase();
+  if (!sb) return { adim: "hata", neden: "Sunucu anahtarı yok; kaydedilemez." };
+
+  const urun = await sb.from("products").select("slug, companies(slug)").eq("slug", slug).maybeSingle();
+  if (urun.error) return { adim: "hata", neden: "Ürün okunamadı." };
+  const firma = (urun.data?.companies as unknown as { slug: string } | null)?.slug;
+  if (!urun.data || !firma) return { adim: "hata", neden: "Ürün bulunamadı." };
+
+  let adres: string | null = null;
+  if (fd.get("kaldir") !== "1") {
+    const dosya = fd.get("beyan");
+    if (!(dosya instanceof File) || dosya.size === 0) return { adim: "hata", neden: "Beyan PDF'ini seçin." };
+    const y = await dosyaYukle(dosya, "pdf", firma);
+    if (!y.tamam) return { adim: "hata", neden: y.neden };
+    adres = y.adres;
+  }
+  const { error } = await sb.from("products").update({ declaration_url: adres }).eq("slug", slug);
+  if (error) {
+    console.error("uygunluk beyanı kaydı:", error.message);
+    return { adim: "hata", neden: /declaration_url/.test(error.message) ? BEYAN_YOK : "Kaydedilemedi." };
+  }
+  revalidatePath("/admin/uyum");
+  revalidatePath(`/p/${slug}`);
+  return { adim: "tamam", adres };
 }

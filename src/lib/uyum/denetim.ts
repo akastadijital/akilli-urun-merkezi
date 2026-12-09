@@ -23,6 +23,8 @@ export interface UyumGirdisi {
   kilavuzlar: UyumKilavuzu[];
   /** Ürünün satıldığı pazarların dilleri; bilinmiyorsa verilmez (madde uyarı olur). */
   hedefDiller?: string[];
+  /** AB uygunluk beyanı PDF adresi (products.declaration_url); yoksa verilmez. */
+  beyanUrl?: string | null;
 }
 
 export interface UyumMaddesi {
@@ -167,7 +169,21 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
     });
   }
 
-  // 8. Servis ulaşılabilir (kılavuzda olmayan soru aktarılır)
+  // 8. AB uygunluk beyanı aynı QR'dan erişilebilir. Beyan makineyle basılı da verilebilir: yoksa "gözden geçir", eksik değil.
+  {
+    const var_ = Boolean(g.beyanUrl && HTTPS.test(g.beyanUrl));
+    m.push({
+      kod: "beyan",
+      baslik: "AB uygunluk beyanı erişilebilir",
+      dayanak: "2023/1230 Md. 21, Ek V",
+      durum: var_ ? "tamam" : "uyari",
+      aciklama: var_
+        ? "Ürün sayfasında \"AB uygunluk beyanı\" bağlantısı; beyan PDF'i aynı QR'dan açılır."
+        : "Sistemde uygunluk beyanı yok: makineyle basılı verildiği doğrulanmalı ya da beyan PDF'i aşağıdan yüklenmeli.",
+    });
+  }
+
+  // 9. Servis ulaşılabilir (kılavuzda olmayan soru aktarılır)
   m.push({
     kod: "servis",
     baslik: "Kılavuzda olmayan soru için servise aktarma",

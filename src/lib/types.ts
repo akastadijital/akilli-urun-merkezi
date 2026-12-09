@@ -25,6 +25,8 @@ export interface Product {
   imageUrl: string | null;
   /** 3D model (GLB) adresi; yoksa 3D sekmesi gösterilmez */
   model3dUrl: string | null;
+  /** AB uygunluk beyanı PDF adresi (products.declaration_url); yoksa bağlantı gösterilmez */
+  declarationUrl?: string | null;
   manuals: ManualVersion[];
   /** Yerini yenisine bırakmış (superseded) onaylı revizyonlar, yeniden eskiye; 2023/1230: eski revizyonlar erişilebilir kalır */
   previousManuals?: ManualVersion[];
