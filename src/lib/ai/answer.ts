@@ -273,6 +273,7 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   };
   // Riskli ve kılavuzda yok: uyarıyla birlikte servise yönlendirme cümlesi de verilir.
   if (!grounded && risk) answer.answer = `${uyari}\n\n${msg.handoff}`;
+  if (risk) answer.warning = uyari;
   if (!grounded) {
     const ozet = servisOzeti([...earlier, req.question], loaded.chunks, hits, req.partContext);
     if (ozet) answer.serviceSummary = ozet;

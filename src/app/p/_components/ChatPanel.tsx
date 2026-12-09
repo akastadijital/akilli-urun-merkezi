@@ -6,6 +6,7 @@ import type { ChatAnswer, PartTag } from "@/lib/contracts";
 import type { Locale } from "@/lib/types";
 import { track } from "@/modules/olcum";
 import { chatStrings } from "./chat-strings";
+import { cevapGovdesi, uyariMetni } from "./uyari";
 
 export interface ChatPanelProps {
   productSlug: string;
@@ -136,16 +137,26 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
           ) : (
             <div
               key={i}
-              role={m.answer?.risk ? "alert" : undefined}
-              data-testid={m.answer?.risk ? "sohbet-risk" : undefined}
               className={
                 m.answer?.risk
-                  ? "mr-4 rounded-lg border-2 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-950 dark:bg-red-950 dark:text-red-50"
+                  ? "mr-4 overflow-hidden rounded-lg border border-red-700 text-sm dark:border-red-400"
                   : "mr-4 rounded-lg border border-neutral-200 px-3 py-2 text-sm dark:border-neutral-800"
               }
             >
+              {m.answer?.risk && (
+                // Uyarı cevabın ÜSTÜNDE: tehlikeli adımdan önce okunur (ISO/IEC 82079-1, ANSI Z535.6). Balonun geri
+                // kalanı normal renkte kalır ki uzun cevap okunabilsin.
+                <p
+                  role="alert"
+                  data-testid="sohbet-risk"
+                  className="bg-red-700 px-3 py-2 leading-snug font-semibold break-words text-white dark:bg-red-800"
+                >
+                  {uyariMetni(m.answer)}
+                </p>
+              )}
+              <div className={m.answer?.risk ? "px-3 py-2" : undefined}>
               <span className="sr-only">{t.assistant}: </span>
-              <p className="whitespace-pre-line break-words">{m.text}</p>
+              <p className="whitespace-pre-line break-words">{m.answer ? cevapGovdesi(m.answer, m.text) : m.text}</p>
               {m.answer && m.answer.sources.length > 0 && (
                 <ul className="mt-2 flex flex-col gap-1 text-xs opacity-80">
                   {m.answer.sources.map((s) => (
@@ -177,6 +188,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                 </p>
               )}
               {(m.failed || m.answer?.handoff) && service}
+              </div>
             </div>
           ),
         )}

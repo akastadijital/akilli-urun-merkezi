@@ -51,6 +51,12 @@ export interface ChatAnswer {
   sources: ChatSource[];
   /** true: kırmızı uyarı + yetkili teknisyen */
   risk: boolean;
+  /**
+   * Yalnızca risk true iken: uyarı metni (riskin türü + yetkili teknisyen). `answer` her zaman bu metinle başlar, böylece
+   * bu alanı tanımayan istemci (eski sürüm, önbellekteki sayfa) uyarıyı yine gösterir. Arayüz uyarıyı cevabın üstünde
+   * ayrı bir şerit olarak gösterir ve `answer`'dan bu öneki çıkarır.
+   */
+  warning?: string;
   /** true: kılavuzda yok, servise aktarılmalı */
   handoff: boolean;
   /** Netleştirici soru (seçenekleri yalnızca kılavuzun kendi bölüm başlıklarından gelir); yoksa cevap kesindir. */

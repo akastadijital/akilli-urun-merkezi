@@ -30,6 +30,15 @@ test.describe("/p/pk-200 servis asistanı", () => {
     const uyari = page.getByTestId("sohbet-risk");
     await expect(uyari).toContainText("yetkili teknisyen", { ignoreCase: true });
     await expect(page.getByText("Kaynak: sayfa 12")).toBeVisible();
+    // Uyarı ayrı şerit olarak cevabın ÜSTÜNDE ve bir kez; cevap metni kırmızı zeminde değil.
+    await expect(page.getByText(/GÜVENLİK UYARISI/)).toHaveCount(1);
+    const serit = (await uyari.boundingBox())!;
+    const kaynak = (await page.getByText("Kaynak: sayfa 12").boundingBox())!;
+    expect(serit.y).toBeLessThan(kaynak.y);
+    const govdeZemini = await page
+      .getByText("Kaynak: sayfa 12")
+      .evaluate((el) => getComputedStyle(el.closest("div")!).backgroundColor);
+    expect(govdeZemini).toBe("rgba(0, 0, 0, 0)");
 
     const body = JSON.parse((await olay).postData() ?? "{}");
     // Kişisel veri/soru metni ölçüme gitmez
