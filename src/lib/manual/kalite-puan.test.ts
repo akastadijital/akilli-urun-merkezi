@@ -1,0 +1,119 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { kaliteDegerlendir, kaliteMarkdown, sayfaBosluklari } from "./kalite";
+import { denetle, type Paket, type PaketParca } from "./paket";
+
+const parca = (b: number, e: number, o: Partial<PaketParca> = {}): PaketParca => ({
+  baslik: `Bölüm ${b}`,
+  sayfaBaslangic: b,
+  sayfaBitis: e,
+  metin: "Filtreyi temizleyin ve yerine takın, sonra kapağı kapatın.",
+  parcaEtiketi: null,
+  risk: false,
+  ...o,
+});
+const paket = (parcalar: PaketParca[], hataKodlari: Paket["hataKodlari"] = []): Paket => ({
+  surum: 1,
+  firma: { slug: "f", ad: "F" },
+  urun: { slug: "u", ad: "U", model: "M" },
+  kilavuz: { dil: "tr", revizyon: "1", yayinTarihi: "2026-01-01", pdfUrl: "https://x/y.pdf" },
+  parcalar,
+  hataKodlari,
+});
+const kodlar = (p: Paket) => kaliteDegerlendir(p).bulgular.map((b) => b.kod);
+
+describe("sayfaBosluklari", () => {
+  it("örtüşen ve bitişik aralıklarda boşluk yok; atlanan sayfayı bulur", () => {
+    expect(sayfaBosluklari([[1, 3], [2, 5], [6, 8]])).toEqual([]);
+    expect(sayfaBosluklari([[1, 3], [7, 9]])).toEqual([[4, 6]]);
+    expect(sayfaBosluklari([[10, 12], [1, 2], [5, 5]])).toEqual([[3, 4], [6, 9]]);
+  });
+});
+
+describe("kaliteDegerlendir", () => {
+  const temiz = () =>
+    paket(
+      [parca(1, 2, { risk: true, parcaEtiketi: "motor" }), parca(3, 4), parca(5, 6)],
+      [{ kod: "E-12", anlam: "Bant sıkıştı", cozumAdimlari: "Bandı durdurun, tıkanıklığı temizleyin.", sayfa: 3 }],
+    );
+  it("temiz paket: yüksek puan, kritik yok", () => {
+    const k = kaliteDegerlendir(temiz());
+    expect(k.bulgular.filter((b) => b.onem === "kritik")).toEqual([]);
+    expect(k.puan).toBeGreaterThanOrEqual(85);
+    expect(k.derece).toBe("iyi");
+  });
+  it("sayfa atlaması: 3+ sayfa kritik, 1-2 sayfa dikkat", () => {
+    const k = kaliteDegerlendir(paket([parca(1, 2, { risk: true, parcaEtiketi: "m" }), parca(6, 7), parca(9, 9)]));
+    const atlama = k.bulgular.filter((b) => b.kod === "sayfa-atlama");
+    expect(atlama.map((b) => [b.onem, b.yer])).toEqual([["kritik", "sayfa 3-5"], ["dikkat", "sayfa 8"]]);
+  });
+  it("riskli bölüm yoksa kritik", () => {
+    expect(kodlar(paket([parca(1, 2), parca(3, 4)]))).toContain("risk-yok");
+  });
+  it("kısa bölüm, uzun bölüm, belirsiz işaret", () => {
+    const k = kodlar(paket([parca(1, 1, { risk: true, metin: "kısa" }), parca(2, 2, { metin: "x".repeat(6001) }), parca(3, 3, { metin: "Bu kısım EKSİK ve üreticiye sorulacak ayrıntı." })]));
+    expect(k).toEqual(expect.arrayContaining(["kisa-bolum", "uzun-bolum", "belirsiz"]));
+  });
+  it("metinde geçen kod tabloda yoksa dikkat; farklı yazım aynı kod sayılır", () => {
+    const p = paket([parca(1, 1, { risk: true, metin: "Ekranda E-12 görünürse bandı durdurun. Error 07 için servisi arayın." })], [
+      { kod: "E12", anlam: "a", cozumAdimlari: "Bandı durdurun lütfen.", sayfa: 1 },
+    ]);
+    const b = kaliteDegerlendir(p).bulgular.find((x) => x.kod === "kod-eksik");
+    expect(b?.mesaj).toMatch(/Error 07/);
+    expect(b?.mesaj).not.toMatch(/E-12/);
+  });
+  it("hata kodu: çözüm adımı yok ve sayfa aralık dışı", () => {
+    const k = kodlar(paket([parca(1, 3, { risk: true })], [{ kod: "E-1", anlam: "a", sayfa: 40 }]));
+    expect(k).toEqual(expect.arrayContaining(["kod-cozum-yok", "kod-sayfa"]));
+  });
+  it("kod tablosu boş + metinde kod benzeri: dikkat; kod yoksa bilgi", () => {
+    const var_ = kaliteDegerlendir(paket([parca(1, 1, { risk: true, metin: "E-12 görünürse bandı durdurun ve bekleyin." })]));
+    expect(var_.bulgular.find((b) => b.kod === "kod-tablosu-yok")?.onem).toBe("dikkat");
+    const yok = kaliteDegerlendir(paket([parca(1, 1, { risk: true })]));
+    expect(yok.bulgular.find((b) => b.kod === "kod-tablosu-yok")?.onem).toBe("bilgi");
+  });
+  it("riskGozdenGecirildi istisnası üreticiye listelenir", () => {
+    const p = paket([parca(1, 1, { risk: true }), parca(2, 2, { metin: "Yüksek voltaj bulunan kapağı açmayın, güç kablosunu çekin.", riskGozdenGecirildi: true })]);
+    expect(kodlar(p)).toContain("risk-istisna");
+  });
+  it("puan: kritik -15, dikkat -4 (aynı koddan en çok 4), 0'ın altına inmez", () => {
+    const cok = paket(Array.from({ length: 30 }, (_, i) => parca(i * 10 + 1, i * 10 + 1, { metin: "kısa" })));
+    const k = kaliteDegerlendir(cok);
+    expect(k.puan).toBeGreaterThanOrEqual(0);
+    expect(k.puan).toBeLessThan(60);
+    expect(k.derece).toBe("zayif");
+  });
+  it("Markdown özet puanı ve bulguları içerir", () => {
+    const p = paket([parca(1, 2), parca(6, 7)]);
+    const md = kaliteMarkdown("U M · tr · 1", kaliteDegerlendir(p));
+    expect(md).toMatch(/Puan: \d+\/100/);
+    expect(md).toMatch(/sayfa-atlama/);
+    expect(md).toMatch(/onay değildir/);
+  });
+});
+
+// Gerçek paketler: taban çizgisi. Bir paket yeni kritik bulguya düşerse CI söyler.
+const kok = join(process.cwd(), "musteriler");
+const gercek: { ad: string; p: Paket }[] = [];
+if (existsSync(kok)) {
+  for (const f of readdirSync(kok, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+    for (const m of readdirSync(join(kok, f.name), { withFileTypes: true }).filter((d) => d.isDirectory())) {
+      const isl = join(kok, f.name, m.name, "islenmis");
+      if (!existsSync(isl)) continue;
+      for (const x of readdirSync(isl).filter((n) => /^paket\.[a-z]{2}\.json$/.test(n))) {
+        const d = denetle(JSON.parse(readFileSync(join(isl, x), "utf8")));
+        if (d.paket) gercek.push({ ad: `${f.name}/${m.name}/${x}`, p: d.paket });
+      }
+    }
+  }
+}
+describe.each(gercek)("gerçek paket kalitesi: $ad", ({ p }) => {
+  it("puan hesaplanır, sayfa kapsamı tutarlı", () => {
+    const k = kaliteDegerlendir(p);
+    expect(k.puan).toBeGreaterThanOrEqual(0);
+    expect(k.puan).toBeLessThanOrEqual(100);
+    expect(k.ozet.kapsananSayfa).toBeLessThanOrEqual(k.ozet.toplamSayfa);
+    expect(k.bulgular.some((b) => b.kod === "kod-sayfa")).toBe(false); // hata kodu hiç aralık dışı sayfaya işaret etmemeli
+  });
+});

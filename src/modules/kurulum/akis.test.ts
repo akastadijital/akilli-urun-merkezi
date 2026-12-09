@@ -329,3 +329,19 @@ describe("yayinKaydet", () => {
     expect(r).toEqual({ tamam: false, neden: "Veritabanına ulaşılamadı" });
   });
 });
+
+describe("kaliteGirdisi", () => {
+  it("sayfa metnini sayıya çevirir; sayısal alan varsa onu kullanır; çözüm adımı yoksa null", async () => {
+    const { kaliteGirdisi } = await import("./akis");
+    const g = kaliteGirdisi({
+      parcalar: [
+        { baslik: "A", sayfa: "3–4", risk: true, metin: "x" },
+        { baslik: "B", sayfa: "9", risk: false, metin: "y", sayfaBaslangic: 9, sayfaBitis: 11, parcaEtiketi: "motor" },
+      ],
+      hataKodlari: [{ kod: "E-1", anlam: "a", sayfa: 3 }],
+    });
+    expect(g.parcalar.map((p) => [p.sayfaBaslangic, p.sayfaBitis])).toEqual([[3, 4], [9, 11]]);
+    expect(g.parcalar[1].parcaEtiketi).toBe("motor");
+    expect(g.hataKodlari[0].cozumAdimlari).toBeNull();
+  });
+});

@@ -141,10 +141,10 @@ describe("taslakIcerik", () => {
       durum: "tamam",
       veri: {
         parcalar: [
-          { baslik: "Güvenlik", sayfa: "3–4", risk: true, metin: "Voltaj." },
-          { baslik: "Temizlik", sayfa: "9", risk: false, metin: "Bez." },
+          { baslik: "Güvenlik", sayfa: "3–4", risk: true, metin: "Voltaj.", sayfaBaslangic: 3, sayfaBitis: 4, parcaEtiketi: undefined },
+          { baslik: "Temizlik", sayfa: "9", risk: false, metin: "Bez.", sayfaBaslangic: 9, sayfaBitis: 9, parcaEtiketi: undefined },
         ],
-        hataKodlari: [{ kod: "E-14", anlam: "Basınç düşük", sayfa: 22 }],
+        hataKodlari: [{ kod: "E-14", anlam: "Basınç düşük", sayfa: 22, cozumAdimlari: undefined }],
       },
     });
   });

@@ -1,0 +1,169 @@
+// Sahip: A. Kılavuz kalite değerlendirmesi: onaydan ÖNCE üreticiye verilecek liste ve 0-100 puan.
+// Saf fonksiyon (dosya/ağ yok). Doğrulayıcının (`denetle`) durdurmadığı ama insanın görmesi gereken sinyaller:
+// sayfa atlaması, hata kodu eksikliği, riskin tutarlılığı, çok kısa/uzun bölüm, çözüm adımı. Hukuki/teknik onay değildir.
+import { detectRisk } from "@/lib/ai/risk";
+
+/** Kalite için gereken en az alan: Paket ve veritabanından okunan taslak ikisi de bunu verebilir. */
+export interface KaliteGirdisi {
+  parcalar: {
+    baslik: string;
+    sayfaBaslangic: number;
+    sayfaBitis: number;
+    metin: string;
+    parcaEtiketi?: string | null;
+    risk: boolean;
+    riskGozdenGecirildi?: boolean;
+  }[];
+  hataKodlari: { kod: string; anlam: string; cozumAdimlari?: string | null; sayfa: number }[];
+}
+
+export type KaliteOnemi = "kritik" | "dikkat" | "bilgi";
+
+export interface KaliteBulgusu {
+  kod: string;
+  onem: KaliteOnemi;
+  mesaj: string;
+  /** Sayfa ya da bölüm; yoksa null */
+  yer: string | null;
+}
+
+export interface KaliteSonucu {
+  /** 0-100. Kritik bulgu başına -15, dikkat -4 (kodla tavanlı), bilgi 0. */
+  puan: number;
+  derece: "iyi" | "gozden-gecir" | "zayif";
+  bulgular: KaliteBulgusu[];
+  ozet: { bolum: number; sayfaAraligi: [number, number]; riskli: number; hataKodu: number; kapsananSayfa: number; toplamSayfa: number };
+}
+
+export const KISA_BOLUM = 40;
+export const UZUN_BOLUM = 6000;
+/** Bu kadar ardışık sayfa hiçbir bölümde yoksa "atlama" sayılır. */
+export const SAYFA_BOSLUGU = 1;
+const KOD_BENZERI = /\b(?:E|F|ERR|ERROR|HATA|FEHLER|CODE|KOD)[-\s]?\d{1,4}\b/gi;
+const BELIRSIZ = /(EKS[İI]K|ÜRET[İI]C[İI]YE SOR)/i;
+
+const norm = (k: string) => k.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** "error 12", "E-12", "Fehler 12" -> "12": kodun sayısal çekirdeği (bildirilen kodla gevşek eşleşme). */
+const cekirdek = (k: string) => (/\d+/.exec(k)?.[0] ?? norm(k)).replace(/^0+(?=\d)/, "");
+
+/** Sayfa aralıklarını birleştirip örtülmeyen sayfa boşluklarını döndürür: [ilk, son] (dahil). */
+export function sayfaBosluklari(aralik: [number, number][]): [number, number][] {
+  const sirali = [...aralik].sort((a, b) => a[0] - b[0]);
+  const bosluk: [number, number][] = [];
+  let son = 0;
+  for (const [b, e] of sirali) {
+    if (son > 0 && b > son + 1) bosluk.push([son + 1, b - 1]);
+    son = Math.max(son, e);
+  }
+  return bosluk;
+}
+
+const sayfaMetni = (b: number, e: number) => (b === e ? `sayfa ${b}` : `sayfa ${b}-${e}`);
+
+export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
+  const bulgular: KaliteBulgusu[] = [];
+  const ekle = (kod: string, onem: KaliteOnemi, mesaj: string, yer: string | null = null) => bulgular.push({ kod, onem, mesaj, yer });
+
+  const ilk = Math.min(...p.parcalar.map((c) => c.sayfaBaslangic));
+  const son = Math.max(...p.parcalar.map((c) => c.sayfaBitis));
+  const kapsanan = new Set<number>();
+  for (const c of p.parcalar) for (let s = c.sayfaBaslangic; s <= c.sayfaBitis && s - c.sayfaBaslangic < 5000; s++) kapsanan.add(s);
+  const toplamSayfa = son - ilk + 1;
+
+  // 1) Sayfa atlaması
+  const bosluklar = sayfaBosluklari(p.parcalar.map((c) => [c.sayfaBaslangic, c.sayfaBitis]));
+  for (const [b, e] of bosluklar.slice(0, 20)) {
+    const n = e - b + 1;
+    if (n >= SAYFA_BOSLUGU) {
+      ekle("sayfa-atlama", n >= 3 ? "kritik" : "dikkat", `${sayfaMetni(b, e)} hiçbir bölümde yok (içindekiler, görsel ya da atlanmış içerik olabilir; üretici kontrol etsin).`, sayfaMetni(b, e));
+    }
+  }
+  if (bosluklar.length > 20) ekle("sayfa-atlama", "kritik", `${bosluklar.length} ayrı sayfa boşluğu var; ilk 20'si listelendi.`);
+
+  // 2) Bölüm boyu
+  p.parcalar.forEach((c) => {
+    const yer = `“${c.baslik}” (${sayfaMetni(c.sayfaBaslangic, c.sayfaBitis)})`;
+    if (c.metin.trim().length < KISA_BOLUM) ekle("kisa-bolum", "dikkat", `${yer}: metin çok kısa (${c.metin.trim().length} karakter); başlık kalıntısı ya da kopuk bölüm olabilir.`, yer);
+    if (c.metin.length > UZUN_BOLUM) ekle("uzun-bolum", "bilgi", `${yer}: ${c.metin.length} karakter; asistan cevabında kaynak olarak fazla uzun olabilir, bölmeyi düşünün.`, yer);
+    if (BELIRSIZ.test(c.metin)) ekle("belirsiz", "kritik", `${yer}: metinde “EKSİK/ÜRETİCİYE SOR” işareti kalmış.`, yer);
+  });
+
+  // 3) Risk tutarlılığı
+  const riskli = p.parcalar.filter((c) => c.risk);
+  const gozdenGecirilen = p.parcalar.filter((c) => !c.risk && c.riskGozdenGecirildi === true && detectRisk(`${c.baslik} ${c.metin}`));
+  if (riskli.length === 0) {
+    ekle("risk-yok", "kritik", "Hiçbir bölüm riskli işaretli değil. Makine kılavuzunda yüksek voltaj, basınç, hareketli parça gibi riskler genelde vardır; üretici ve guvenlik-denetleyici gözden geçirsin.");
+  }
+  if (gozdenGecirilen.length > 0) {
+    ekle("risk-istisna", "dikkat", `${gozdenGecirilen.length} bölümde risk sözcüğü var ama “insan gözden geçirdi” ile risk:false bırakılmış; üretici bu istisnaları onaylasın.`, gozdenGecirilen.slice(0, 5).map((c) => `“${c.baslik}”`).join(", "));
+  }
+  const riskOrani = p.parcalar.length ? riskli.length / p.parcalar.length : 0;
+  if (p.parcalar.length >= 20 && riskOrani > 0.6) {
+    ekle("risk-orani", "bilgi", `Bölümlerin %${Math.round(riskOrani * 100)}'i riskli; fazla işaretleme asistanı hep kırmızı uyarıya iter, gerçekten riskli olanları ayırın.`);
+  }
+  const riskEtiketsiz = riskli.filter((c) => !c.parcaEtiketi).length;
+  if (riskli.length > 0 && p.parcalar.some((c) => c.parcaEtiketi) && riskEtiketsiz === riskli.length) {
+    ekle("risk-etiketsiz", "bilgi", "Riskli bölümlerin hiçbirinde parça etiketi yok; 3D'de riskli parça seçilince uyarı çıkmaz.");
+  }
+
+  // 4) Hata kodları
+  const tablodaki = new Set(p.hataKodlari.map((h) => cekirdek(h.kod)));
+  const metin = p.parcalar.map((c) => c.metin).join("\n");
+  const metindeki = new Map<string, string>();
+  for (const m of metin.matchAll(KOD_BENZERI)) metindeki.set(cekirdek(m[0]), m[0].trim());
+  const eksikKodlar = [...metindeki].filter(([k]) => !tablodaki.has(k)).map(([, v]) => v);
+  if (p.hataKodlari.length === 0) {
+    ekle("kod-tablosu-yok", metindeki.size > 0 ? "dikkat" : "bilgi", metindeki.size > 0 ? `Hata kodu tablosu boş ama metinde kod benzeri ifadeler var (${[...metindeki.values()].slice(0, 5).join(", ")}); asistan kodla arama yapamaz.` : "Hata kodu tablosu boş. Kılavuzda hata kodu yoksa sorun değil; varsa eklenmeli.");
+  } else if (eksikKodlar.length > 0) {
+    ekle("kod-eksik", "dikkat", `Metinde geçip tabloda olmayan kod benzeri ifadeler: ${eksikKodlar.slice(0, 8).join(", ")}${eksikKodlar.length > 8 ? ` (+${eksikKodlar.length - 8})` : ""}.`, eksikKodlar.slice(0, 8).join(", "));
+  }
+  for (const h of p.hataKodlari) {
+    if (!h.cozumAdimlari || h.cozumAdimlari.trim().length < 10) ekle("kod-cozum-yok", "dikkat", `Hata kodu ${h.kod} için çözüm adımı yok; asistan yalnızca anlamı söyler.`, h.kod);
+    if (h.sayfa < ilk || h.sayfa > son) ekle("kod-sayfa", "kritik", `Hata kodu ${h.kod} sayfa ${h.sayfa}'yı gösteriyor, ama bölümler ${sayfaMetni(ilk, son)} aralığında; kaynak sayfa yanlış olabilir.`, h.kod);
+  }
+
+  // 5) 3D bağı
+  if (!p.parcalar.some((c) => c.parcaEtiketi)) ekle("etiket-yok", "bilgi", "Hiçbir bölümde parça etiketi yok; 3D'de parça seçince ilgili kılavuz bölümü bulunamaz.");
+
+  // Puan: kritik -15, dikkat -4 (aynı koddan en çok -16), bilgi 0.
+  const kodSayac = new Map<string, number>();
+  let puan = 100;
+  for (const b of bulgular) {
+    if (b.onem === "kritik") puan -= 15;
+    else if (b.onem === "dikkat") {
+      const n = (kodSayac.get(b.kod) ?? 0) + 1;
+      kodSayac.set(b.kod, n);
+      if (n <= 4) puan -= 4;
+    }
+  }
+  puan = Math.max(0, Math.min(100, puan));
+  const sira: Record<KaliteOnemi, number> = { kritik: 0, dikkat: 1, bilgi: 2 };
+  bulgular.sort((a, b) => sira[a.onem] - sira[b.onem]);
+  const derece = puan >= 85 && !bulgular.some((b) => b.onem === "kritik") ? "iyi" : puan >= 60 ? "gozden-gecir" : "zayif";
+
+  return {
+    puan,
+    derece,
+    bulgular,
+    ozet: { bolum: p.parcalar.length, sayfaAraligi: [ilk, son], riskli: riskli.length, hataKodu: p.hataKodlari.length, kapsananSayfa: kapsanan.size, toplamSayfa },
+  };
+}
+
+const ONEM_ETIKETI: Record<KaliteOnemi, string> = { kritik: "KRİTİK", dikkat: "Dikkat", bilgi: "Bilgi" };
+const DERECE_ETIKETI = { iyi: "iyi", "gozden-gecir": "gözden geçirin", zayif: "zayıf" } as const;
+
+/** Üreticiye / ortağa verilecek özet (Markdown). */
+export function kaliteMarkdown(baslik: string, k: KaliteSonucu): string {
+  const o = k.ozet;
+  const s = [
+    `# Kılavuz kalite raporu: ${baslik}`,
+    "",
+    `**Puan: ${k.puan}/100 (${DERECE_ETIKETI[k.derece]})** · ${o.bolum} bölüm · sayfa ${o.sayfaAraligi[0]}-${o.sayfaAraligi[1]} (${o.kapsananSayfa}/${o.toplamSayfa} kapsanan) · ${o.riskli} riskli · ${o.hataKodu} hata kodu`,
+    "",
+    "Bu rapor onaydan önce gözden geçirilecek noktaları listeler; teknik ya da hukuki onay değildir.",
+    "",
+  ];
+  if (k.bulgular.length === 0) s.push("Bulgu yok.");
+  for (const b of k.bulgular) s.push(`- **${ONEM_ETIKETI[b.onem]}** (${b.kod}): ${b.mesaj}`);
+  return s.join("\n") + "\n";
+}

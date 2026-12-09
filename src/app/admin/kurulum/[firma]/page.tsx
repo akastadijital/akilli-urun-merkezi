@@ -7,7 +7,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SITE_URL } from "@/app/(site)/site";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
-import { kontrolMaddeleri } from "@/modules/kurulum/akis";
+import { kaliteDegerlendir } from "@/lib/manual/kalite";
+import { kaliteGirdisi, kontrolMaddeleri } from "@/modules/kurulum/akis";
 import { cekirdekFirma, kilavuzDurumu, taslakIcerik } from "@/modules/kurulum/cekirdek";
 import { istekDurumu } from "@/modules/onay/deposu";
 import { DIL_ADI } from "@/modules/kurulum/form";
@@ -30,6 +31,7 @@ import { ADIMLAR, AdimCubugu } from "../_bilesen/AdimCubugu";
 import { FirmaFormu } from "../_bilesen/FirmaFormu";
 import { IslemeAdimi } from "../_bilesen/IslemeAdimi";
 import { KilavuzFormu } from "../_bilesen/KilavuzFormu";
+import { KaliteKutusu } from "../_bilesen/KaliteKutusu";
 import { KontrolAdimi } from "../_bilesen/KontrolAdimi";
 import { OnayAdimi, YayinTamamla } from "../_bilesen/OnayAdimi";
 import { OnizlemeAdimi } from "../_bilesen/OnizlemeAdimi";
@@ -294,15 +296,19 @@ async function KontrolBolumu({ t, u, geri }: { t: KurulumTaslagi; u: UrunTaslagi
   const r = await taslakIcerik(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
   if (r.durum === "yok") return <Yok neden={r.neden} />;
   const maddeler = kontrolMaddeleri(r.veri, u.paketUyarilari ?? []);
+  const kalite = kaliteDegerlendir(kaliteGirdisi(r.veri));
   return (
-    <KontrolAdimi
-      firma={t.firmaSlug}
-      urun={u.slug}
-      guncelleme={t.guncelleme}
-      maddeler={maddeler}
-      isaretli={Object.keys(u.kontrol ?? {})}
-      geri={geri}
-    />
+    <div className="flex flex-col gap-8">
+      <KaliteKutusu kalite={kalite} />
+      <KontrolAdimi
+        firma={t.firmaSlug}
+        urun={u.slug}
+        guncelleme={t.guncelleme}
+        maddeler={maddeler}
+        isaretli={Object.keys(u.kontrol ?? {})}
+        geri={geri}
+      />
+    </div>
   );
 }
 

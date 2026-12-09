@@ -40,12 +40,14 @@ Kurallar (doğrulayıcı `src/lib/manual/paket.ts` zorlar; hata varsa aktarım *
 ```
 npm run kilavuz -- denetle musteriler/<firma>/<model>/islenmis/paket.tr.json
 npm run kilavuz -- aktar   musteriler/<firma>/<model>/islenmis/paket.tr.json --cikti aktar.sql
+npm run kilavuz -- kalite  musteriler/<firma>/<model>/islenmis/paket.<dil>.json --cikti kalite.md
 npm run kilavuz -- fark    musteriler/<firma>/<model>/islenmis/<eski>.json musteriler/<firma>/<model>/islenmis/<yeni>.json --cikti fark.md
 npm run kilavuz -- yayinla --urun <slug> --dil tr --revizyon "Rev. 1.1" --onaylayan "<üretici teknik sorumlusu>" --cikti yayin.sql
 ```
 
 Üretilen SQL, Supabase → SQL Editor'a yapıştırılıp çalıştırılır (gerekirse "destructive" uyarısı onaylanır: taslak parçaların yenilenmesi).
 - **aktar:** firmayı/ürünü yoksa `draft` açar, kılavuzu `draft` yazar, parçaları ve hata kodlarını yeniler. Tekrar çalıştırmak çoğaltmaz. Yayınlanmış revizyon yeniden aktarılamaz (yeni revizyon numarası gerekir). Taslak, tarayıcıdan görünmez ve asistan tarafından kullanılmaz.
+- **kalite:** onaydan önce üreticiye verilecek liste ve 0-100 puan. Sayfa atlaması (hiçbir bölümde olmayan sayfa), çok kısa/uzun bölüm, "EKSİK" işareti, riskli bölüm yok / `riskGozdenGecirildi` istisnaları, metinde geçip tabloda olmayan hata kodu, çözüm adımsız kod, aralık dışı kod sayfası. Kritik bulguda çıkış kodu 3. Puan: kritik -15, dikkat -4 (aynı koddan en çok 4), bilgi 0; 85+ ve kritiksiz = iyi. Teknik/hukuki onay değildir. Sihirbazın 5. adımında da aynı özet görünür (bilgi amaçlı, devam etmeyi engellemez).
 - **fark:** iki revizyon paketini karşılaştırır (eklenen/silinen/değişen bölüm, taşınan sayfa, hata kodu değişikliği). Risk işareti kaldırılır ya da riskli bölüm silinirse "Onaydan önce mutlaka bakın" altında öne çıkar ve çıkış kodu 3 olur. Yeni revizyonu üreticiye onaya sunarken fark.md'yi ekleyin.
 - **yayinla:** `approvals` kaydı (onaylayan zorunlu) + kılavuzu ve ürünü `published` yapar; aynı dilin önceki yayını `superseded` olur (erişilebilir kalır). Üretici onayı olmadan SQL üretilmez.
 - Sıra: PDF işle → `denetle` → soru dosyası → CI (`npm run check`, kalite testi) → `aktar` → üreticiye önizleme/onay → `yayinla`.
