@@ -19,19 +19,24 @@ export function createClaudeProvider(apiKey: string, model = "claude-haiku-5-5")
           "x-api-key": apiKey,
           "anthropic-version": "2023-06-01",
         },
+        // Haiku 5.5 / Sonnet 5.5: varsayılan dışı temperature/top_p/top_k 400 verir (gönderilmez). Düşünme varsayılan açıktır ve
+        // max_tokens'tan harcar; 700 düşünmeyle bitip cevap metnini kesebilirdi, bu yüzden pay geniş tutulur (cevap kısa kalır).
         body: JSON.stringify({
           model,
-          max_tokens: 700,
-          temperature: 0,
+          max_tokens: 4000,
           system,
           messages: [{ role: "user", content: user }],
         }),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(30_000),
       });
       if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
       const data = (await res.json()) as { content?: { type: string; text?: string }[] };
-      const text = data.content?.find((b) => b.type === "text")?.text;
-      if (!text) throw new Error("Anthropic API boş cevap");
+      // Düşünme blokları (boş olabilir) atlanır; tüm metin blokları birleşir.
+      const text = (data.content ?? [])
+        .filter((b) => b.type === "text")
+        .map((b) => b.text ?? "")
+        .join("");
+      if (!text.trim()) throw new Error("Anthropic API boş cevap");
       return text;
     },
   };
