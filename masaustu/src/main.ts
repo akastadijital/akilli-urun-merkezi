@@ -543,6 +543,8 @@ function menuyuKur(): void {
         submenu: [
           { label: "Geri", accelerator: "Alt+Left", click: () => gezin("geri") },
           { label: "İleri", accelerator: "Alt+Right", click: () => gezin("ileri") },
+          // Sayfa durumunu (ör. sohbet geçmişi) sıfırlar; Görünüm menüsündeki Ctrl+R ile aynı iş, F5 tuşuyla.
+          { role: "reload", label: "Yenile", accelerator: "F5" },
           { type: "separator" },
           { label: "Panel ana sayfası", accelerator: "Alt+Home", click: () => gezin("panel") },
         ],
