@@ -7,7 +7,7 @@
 2. **CI'da, derlemede, PR'larda LLM yok.** Hiçbir otomatik iş anahtar görmez; testler sahte sağlayıcıyla (`emniyet.test.ts`, `provider.test.ts`) ücretsiz koşar.
 3. **Her güncellemede koşma.** `ai-test` yalnızca arama ya da prompt değişince, günde en çok bir tam koşu. Çıktı dosyaya (`--cikti`), ekrana basılmaz.
 4. **Konsolda harcama limiti $5.** Limit dolunca API durur; en kötü durumda kaybın $5.
-5. Uygulama içinde de koruma: soru başına hız sınırı var (`src/lib/ai/ratelimit.ts`), kaynaksız/enjeksiyon sorular sağlayıcıya hiç gitmez. Canlıya çıkmadan **günlük toplam çağrı tavanı** eklenecek (bkz. "Sonra").
+5. Uygulama içinde de koruma (`src/lib/ai/butce.ts`, yapıldı): soru başına hız sınırı (`ratelimit.ts`); **günlük gerçek LLM çağrı tavanı** `LLM_GUNLUK_LIMIT` (varsayılan 2000, UTC gün; dolunca sağlayıcısız yola, yani kılavuz alıntısına düşer, uydurma ve fatura yok); aynı girdi 6 saat bellekte önbelleklenir (limiti harcamaz); kaynaksız/enjeksiyon sorular sağlayıcıya hiç gitmez. `ai-test` bir koşuda en çok `--limit` çağrı yapar (varsayılan 120).
 
 ## Ne alacaksın (adım adım)
 > Konsol arayüzü adları zamanla değişebilir; mantık aynı: hesap → ödeme → limit → anahtar.
@@ -52,7 +52,6 @@ Remove-Item Env:ANTHROPIC_API_KEY; Remove-Item Env:ANTHROPIC_MODEL -ErrorAction 
 Canlı sunucuda `ANTHROPIC_API_KEY` (ve istenirse `ANTHROPIC_MODEL`) yalnızca barındırma ortamının gizli değişkenleri olarak tanımlanır. Anahtar tarayıcıya gitmez; `/api/chat` sunucuda kullanır. Masaüstü uygulamasında sohbet yoktur, anahtar gerekmez.
 
 ## Sonra (bu rehberin kapsamı dışı, açık işler)
-- **Günlük toplam çağrı tavanı** (`LLM_GUNLUK_LIMIT`): aşılırsa sağlayıcısız yola (kılavuz alıntısı) düşer; sürpriz fatura olmaz.
-- Aynı ürün + revizyon + aynı soru için sunucu tarafı cevap önbelleği (kişisel veri yok).
+- Kalıcı/dağıtık günlük tavan (şimdiki sayaç sunucu örneği başına bellekte; çok örnekli barındırmada toplam = örnek × limit, bu yüzden Console'daki $5 limit asıl güvence).
 - Ölçek büyürse yönlendirme: kolay sorular Haiku, riskli/uzun Sonnet.
 - Embedding araması (ayrı karar).
