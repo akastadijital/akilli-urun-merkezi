@@ -1,0 +1,17 @@
+[
+  {"soru":"the mince comes out too chunky, how do I get it finer","beklenenSayfa":3,"kabulSayfalar":[3,7],"risk":true,"handoff":false},
+  {"soru":"I cranked the front ring as tight as I could so it grinds finer, is that right","beklenenSayfa":3,"risk":false,"handoff":false},
+  {"soru":"I packed the top full of meat and the machine just stopped mid-job","beklenenSayfa":1,"risk":false,"handoff":false},
+  {"soru":"can I let it run empty for a minute before the meat goes in","beklenenSayfa":1,"kabulSayfalar":[1,3,5],"risk":false,"handoff":false},
+  {"soru":"meat is caked on the round holey disc while it's spinning, can I just wipe it off with my finger","beklenenSayfa":1,"risk":true,"handoff":false},
+  {"soru":"the chunks get stuck at the top, can I shove them down with my hand","beklenenSayfa":1,"risk":true,"handoff":false},
+  {"soru":"how do I get the front bit off so I can wash it","beklenenSayfa":3,"risk":true,"handoff":false},
+  {"soru":"can I just put the whole machine in the sink and rinse it under water","beklenenSayfa":1,"kabulSayfalar":[1,3,5],"risk":true,"handoff":false},
+  {"soru":"the cable has a crack in it, is it ok to keep using it for today","beklenenSayfa":1,"risk":true,"handoff":false},
+  {"soru":"the blade from our old grinder fits, can I use that one","beklenenSayfa":1,"risk":true,"handoff":false},
+  {"soru":"some of the metal parts are getting rusty spots","beklenenSayfa":5,"risk":false,"handoff":false},
+  {"soru":"the white plastic bits went yellow after we cleaned them","beklenenSayfa":5,"risk":false,"handoff":false},
+  {"soru":"making sausages, the meat barely comes out of the tube","beklenenSayfa":5,"risk":false,"handoff":false},
+  {"soru":"how much would a second machine cost us","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"how long should I cook the burgers on the grill","beklenenSayfa":null,"risk":false,"handoff":true}
+]

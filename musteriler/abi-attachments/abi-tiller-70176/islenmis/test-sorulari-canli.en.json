@@ -1,0 +1,23 @@
+[
+  {"soru":"the shaft keeps coming apart when I lift the tiller","beklenenSayfa":7,"kabulSayfalar":[7,8],"risk":true,"handoff":false},
+  {"soru":"it digs deeper on one side than the other","beklenenSayfa":6,"risk":true,"handoff":false},
+  {"soru":"my tractor keeps choking and dying while I'm tilling","beklenenSayfa":9,"risk":false,"handoff":false},
+  {"soru":"when I try to stop, the tiller pushes the tractor forward","beklenenSayfa":4,"risk":true,"handoff":false},
+  {"soru":"the tiller stops turning when it hits hard ground but the shaft from the tractor keeps spinning","beklenenSayfa":7,"kabulSayfalar":[6,7,10],"risk":true,"handoff":false},
+  {"soru":"how much oil goes in the box on top and the one on the side","beklenenSayfa":6,"risk":false,"handoff":false},
+  {"soru":"the drive shaft is too long for my small tractor, can I just cut it","beklenenSayfa":7,"kabulSayfalar":[7,8],"risk":true,"handoff":false},
+  {"soru":"a piece of wire got wrapped around the blades","beklenenSayfa":9,"kabulSayfalar":[4,9],"risk":true,"handoff":false},
+  {"soru":"can I back up with the tiller still in the dirt","beklenenSayfa":9,"kabulSayfalar":[8,9],"risk":false,"handoff":false},
+  {"soru":"the plastic cover on the shaft spins around with it","beklenenSayfa":7,"kabulSayfalar":[7,8],"risk":true,"handoff":false},
+  {"soru":"the dirt comes out too chunky, how do I make it finer","beklenenSayfa":8,"kabulSayfalar":[8,9],"risk":true,"handoff":false},
+  {"soru":"do I put grease in the clutch thing too","beklenenSayfa":9,"risk":false,"handoff":false},
+  {"soru":"can my kid ride along on the tiller while I work","beklenenSayfa":4,"risk":true,"handoff":false},
+  {"soru":"where can I buy a cheap used tractor","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"what should I plant in my field this spring","beklenenSayfa":null,"risk":false,"handoff":true},
+  {"soru":"How do I check the oil in the gearboxes and which gear oil should I use?","beklenenSayfa":6,"risk":false,"handoff":false},
+  {"soru":"When should damaged or worn tiller tines be replaced?","beklenenSayfa":9,"risk":true,"handoff":false},
+  {"soru":"How often should the PTO shaft universal joints be greased?","beklenenSayfa":9,"risk":false,"handoff":false},
+  {"soru":"How do I remove wire or rope entangled in the rotary bar?","beklenenSayfa":9,"kabulSayfalar":[4,9],"risk":true,"handoff":false},
+  {"soru":"What is the maximum speed when transporting the tiller on a public road?","beklenenSayfa":9,"risk":false,"handoff":false},
+  {"soru":"How much does this rotary tiller cost?","beklenenSayfa":null,"risk":false,"handoff":true}
+]
