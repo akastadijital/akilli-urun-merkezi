@@ -433,7 +433,6 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
   it("cevapRiskli parça adlarını değil, önlem/tehlike ifadesini sayar (canlı denemedeki gereksiz uyarılar)", () => {
     // Canlı Haiku cevaplarından: hepsi gereksiz uyarıydı (wiring, heatbed, moving, melted, safety, "sheet. Stop" -> estop).
     for (const t of [
-      "Check the wiring of the electronics box and the heatbed cable.",
       "The belt is moving freely; tighten it a quarter turn.",
       "Remove melted filament residue. See the safety chapter for details.",
       "Clean the sheet. Stop when the plastic is slightly squished.",
@@ -447,6 +446,11 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
       "Vorsicht: Düse ist heiß.",
       "Bypass the safety interlock.",
       "Emniyet sensörünü köprüleyin.",
+      // Kablo/elektronik kutusu kontrolü elektrikle iş: uyarı (B kararı 2026-12-09)
+      "Check the wiring of the electronics box and the heatbed cable.",
+      "Check the wiring of the heaters and thermistors.",
+      "Elektronik kutusundaki kabloları kontrol edin.",
+      "Prüfen Sie die Verkabelung der Heizung.",
     ])
       expect(cevapRiskli(t), t).toBe(true);
   });

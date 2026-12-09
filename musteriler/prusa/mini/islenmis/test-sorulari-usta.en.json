@@ -4,7 +4,7 @@
   { "soru": "long thin parts come off the plate halfway through the print", "beklenenSayfa": 43, "kabulSayfalar": [43, 32], "risk": false, "handoff": false },
   { "soru": "it clicks, the plastic comes out thin and there is dust on the top window", "beklenenSayfa": 44, "risk": false, "handoff": false },
   { "soru": "the spool ran out overnight and the printer is just waiting", "beklenenSayfa": 52, "risk": false, "handoff": false },
-  { "soru": "red screen and a heater error", "beklenenSayfa": 53, "risk": false, "handoff": false },
+  { "soru": "red screen and a heater error", "beklenenSayfa": 53, "risk": true, "handoff": false },
   { "soru": "when it goes back to start the head slams into the right side", "beklenenSayfa": 53, "risk": false, "handoff": false },
   { "soru": "which size is the new nozzle and where do I buy it", "beklenenSayfa": null, "risk": false, "handoff": true }
 ]

@@ -312,6 +312,10 @@ const CEVAP: string[] = [
   "notaus", "giftig", "chemikalie", "achtung", "warnung", "vorsicht", "gefahr",
   // canlı deneme: "Energie sperren (LOTO)" yazan Almanca cevapta uyarı çıkmıyordu
   "energie sperren", "energie abschalten", "freischalten", "spannungsfrei", "stromlos",
+  // Kablo/elektronik kutusu kontrolü elektrikle iş demektir (fişten çekmeyi gerektirir): B kararı 2026-12-09, şüphede uyar.
+  "wiring", "electronics box", "electronics enclosure", "thermistor", "heater cable", "heatbed cable", "power cable",
+  "mainboard", "motherboard", "kablolar", "kablo baglanti", "kablolari", "elektronik kutu", "termistor", "anakart",
+  "verkabelung", "elektronikbox", "elektronikgehause", "heizkabel", "platine",
 ];
 
 export function cevapRiskli(text: string): boolean {
