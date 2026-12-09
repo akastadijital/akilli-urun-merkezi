@@ -319,6 +319,10 @@ const CEVAP: string[] = [
   "pto is stopped", "shut off the engine", "shut off the tractor", "engine is running", "tractor is running",
   "while running", "relieve all pressure", "relieve the pressure", "release the pressure", "release all pressure",
   "bleed the pressure", "drain the pressure", "netzschalter aus", "strom ausschalten", "maschine ausschalten",
+  // Kablo/elektronik kutusu kontrolü elektrikle iş demektir (fişten çekmeyi gerektirir): B kararı 2026-12-09, şüphede uyar.
+  "wiring", "electronics box", "electronics enclosure", "thermistor", "heater cable", "heatbed cable", "power cable",
+  "mainboard", "motherboard", "kablolar", "kablo baglanti", "kablolari", "elektronik kutu", "termistor", "anakart",
+  "verkabelung", "elektronikbox", "elektronikgehause", "heizkabel", "platine",
 ];
 
 export function cevapRiskli(text: string): boolean {

@@ -52,7 +52,26 @@ async function main() {
   // Harcama koruması: bir koşuda en çok --limit gerçek çağrı (varsayılan 120; 22 soru ≈ 25-50 çağrı). Aşılırsa kalan sorular
   // kılavuz alıntısına düşer ve rapordaki "Hata" satırı bunu gösterir; para akmaz.
   const limit = Number.parseInt(arg("limit") ?? "120", 10);
-  const provider = ham ? withBudget(ham, { gunlukLimit: Number.isFinite(limit) && limit > 0 ? limit : 120, onbellek: false }) : null;
+  // Sağlayıcı hataları answer.ts içinde alıntıya düşülerek yutulur; burada sayılır ki rapor "kusursuz" görünmesin
+  // (ör. yanlış anahtar: her çağrı hata verir, sonuçlar LLM'siz olur).
+  let cagriBasarili = 0;
+  let cagriHatali = 0;
+  const sayan = ham
+    ? {
+        ...ham,
+        complete: async (r: Parameters<typeof ham.complete>[0]) => {
+          try {
+            const c = await ham.complete(r);
+            cagriBasarili++;
+            return c;
+          } catch (e) {
+            cagriHatali++;
+            throw e;
+          }
+        },
+      }
+    : null;
+  const provider = sayan ? withBudget(sayan, { gunlukLimit: Number.isFinite(limit) && limit > 0 ? limit : 120, onbellek: false }) : null;
 
   const d = denetle(JSON.parse(readFileSync(paketYol, "utf8")));
   if (!d.paket) throw new Error(`Paket geçersiz: ${d.hatalar.join("; ")}`);
@@ -136,7 +155,7 @@ async function main() {
     `- Doğru aktarma kararı: ${handoffOk}/${n}`,
     `- Doğru risk uyarısı: ${riskOk}/${n} (kaçan **${riskKacan}**, 0 olmalı; gereksiz ${riskGereksiz})`,
     `- **Uydurma kaynak / konu dışına cevap: ${uydurma}** (0 olmalı)`,
-    `- Hata (zaman aşımı, API): ${hata}`,
+    `- Hata (zaman aşımı, API): ${hata}; sağlayıcı çağrısı: ${cagriBasarili} başarılı, **${cagriHatali} hatalı** (hatalı çağrı kılavuz alıntısına düşer)`,
     `- Gecikme: ortalama ${ort} ms, p95 ${p95} ms`,
     "",
     "| Soru | Sayfa | Aktarma | Risk | Süre |",
@@ -150,6 +169,10 @@ async function main() {
     console.log(`Rapor yazıldı: ${cikti}`);
   }
   console.log(rapor.split("\n").slice(0, 10).join("\n"));
+  if (ham && cagriBasarili === 0) {
+    console.error("Sağlayıcı hiç cevap vermedi (anahtar/ağ hatası?): sonuçlar LLM'siz, geçersiz.");
+    process.exit(2);
+  }
   if (uydurma > 0) process.exit(1);
 }
 
