@@ -146,3 +146,17 @@ export async function getCompanyProducts(companySlug: string): Promise<Product[]
     manuals: [],
   }));
 }
+
+/** Örnek veri (Supabase yokken): GS1 Digital Link denemesi için pk-200'e atanmış geçerli GTIN-13. */
+const DEMO_GTIN: Record<string, string> = { "04006381333931": "pk-200" };
+
+/** GTIN-14 → yayındaki ürünün slug'ı (GS1 Digital Link yönlendirmesi). Yayında değilse ya da yoksa null. */
+export async function getSlugByGtin(gtin14: string): Promise<string | null> {
+  const db = supabase();
+  if (!db) return DEMO_GTIN[gtin14] ?? null;
+  const { data, error } = await db.from("products").select("slug").eq("gtin", gtin14).eq("status", "published").maybeSingle();
+  // Migration (core_gtin) uygulanmamış ortamda adres 404 olur, hata fırlatmaz.
+  if (error && /gtin/.test(error.message)) return null;
+  check(error, "products");
+  return data?.slug ?? null;
+}

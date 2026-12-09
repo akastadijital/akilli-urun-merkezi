@@ -20,6 +20,7 @@ interface UrunSatiri {
   status: string;
   target_locales: string[] | null;
   declaration_url?: string | null;
+  gtin?: string | null;
   companies: { name: string; service_email: string | null; service_whatsapp: string | null } | null;
   manuals: KilavuzSatiri[] | null;
 }
@@ -35,7 +36,7 @@ async function parcaSay(db: SupabaseClient, manualId: string, yalnizRiskli: bool
 export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGirdisi[]> {
   // Sonradan eklenen isteğe bağlı alanlar: migration'ı (core_hedef_pazar, core_uygunluk_beyani) uygulanmamış ortamda
   // masaüstü uygulaması önce güncellenebilir; hata o alanı adıyla söylerse alan çıkarılıp yeniden denenir (madde uyarı olur).
-  const istege = ["target_locales", "declaration_url"];
+  const istege = ["target_locales", "declaration_url", "gtin"];
   const sorgu = () =>
     db
       .from("products")
@@ -82,6 +83,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGir
         // boş liste = hedef pazar bilinmiyor (denetimde uyarı)
         ...(u.target_locales && u.target_locales.length > 0 ? { hedefDiller: u.target_locales } : {}),
         beyanUrl: u.declaration_url ?? null,
+        gtin: u.gtin ?? null,
       };
     }),
   );

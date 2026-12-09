@@ -9,6 +9,7 @@ import { uyumDenetle, type UyumDurumu, type UyumGirdisi } from "@/lib/uyum/denet
 import { ornekUyumGirdileri, supabaseUyumGirdileri } from "@/lib/uyum/store";
 import { Yok } from "../_panel/Parcalar";
 import { BeyanFormu } from "./BeyanFormu";
+import { GtinFormu } from "./GtinFormu";
 import { HedefDilFormu } from "./HedefDilFormu";
 import { ACIKLAMA, CIZGI, H1, H2, SAYFA, SOLUK, YER_TUTUCU } from "../_panel/stil";
 
@@ -103,6 +104,7 @@ async function Icerik() {
             ))}
           </ul>
           {yazilabilir && <HedefDilFormu urun={g.urun.slug} mevcut={g.hedefDiller ?? []} />}
+          {yazilabilir && <GtinFormu urun={g.urun.slug} mevcut={g.gtin ?? null} />}
           {yazilabilir && <BeyanFormu urun={g.urun.slug} mevcut={g.beyanUrl ?? null} />}
         </section>
       ))}

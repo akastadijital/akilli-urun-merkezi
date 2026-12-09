@@ -906,6 +906,21 @@ describe("hedef pazar dilleri (A): products.target_locales", () => {
   });
 });
 
+describe("GS1 GTIN (A): products.gtin", () => {
+  it("varsayılan boş; 14 haneli GTIN yazılır; biçim dışı reddedilir; aynı GTIN iki ürüne verilemez", async () => {
+    expect((await db.query<{ g: string | null }>("select gtin g from products where slug = 'pk-200'")).rows[0].g).toBeNull();
+    await db.exec("update products set gtin = '04006381333931' where slug = 'pk-200'");
+    expect((await db.query<{ g: string }>("select gtin g from products where slug = 'pk-200'")).rows[0].g).toBe("04006381333931");
+    for (const bozuk of ["'4006381333931'", "'0400638133393a'", "'040063813339311'", "''", "' 4006381333931'"]) {
+      await expect(db.exec(`update products set gtin = ${bozuk} where slug = 'pk-200'`), bozuk).rejects.toThrow();
+    }
+    await db.exec("insert into products (company_id, slug, name, model, status) select company_id, 'gtin-deneme', 'X', 'X', 'draft' from products where slug = 'pk-200'");
+    await expect(db.exec("update products set gtin = '04006381333931' where slug = 'gtin-deneme'")).rejects.toThrow();
+    await db.exec("update products set gtin = null where slug = 'pk-200'");
+    await db.exec("delete from products where slug = 'gtin-deneme'");
+  });
+});
+
 describe("AB uygunluk beyanı (B): products.declaration_url", () => {
   it("varsayılan boş; https adres yazılır; https olmayan ve boşluklu adres reddedilir; anon okuyabilir", async () => {
     const oku = async () =>

@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getServiceSupabase } from "@/lib/supabase";
+import { gtin14 } from "@/lib/gs1/gtin";
 import { hedefDilleriAyristir } from "@/lib/uyum/diller";
 import { dosyaYukle } from "@/modules/kurulum/dosya";
 import { adminYetkisi } from "../yetki";
@@ -74,4 +75,34 @@ export async function beyanKaydet(_onceki: BeyanKayitDurumu, fd: FormData): Prom
   revalidatePath("/admin/uyum");
   revalidatePath(`/p/${slug}`);
   return { adim: "tamam", adres };
+}
+
+export type GtinKayitDurumu = { adim: "bos" } | { adim: "hata"; neden: string } | { adim: "tamam"; gtin: string | null };
+
+/** GTIN kaydı: boş bırakılırsa siler. Sağlama basamağı denetlenir; aynı GTIN başka ürüne verilemez (DB tekil indeks). */
+export async function gtinKaydet(_onceki: GtinKayitDurumu, fd: FormData): Promise<GtinKayitDurumu> {
+  const yetki = adminYetkisi((await headers()).get("authorization"), process.env.ADMIN_KULLANICI, process.env.ADMIN_PAROLA);
+  if (yetki !== "izin") return { adim: "hata", neden: "Yetkisiz." };
+  const slug = fd.get("urun");
+  const girdi = fd.get("gtin");
+  if (typeof slug !== "string" || !SLUG.test(slug) || typeof girdi !== "string") return { adim: "hata", neden: "Geçersiz istek." };
+  let deger: string | null = null;
+  if (girdi.trim() !== "") {
+    deger = gtin14(girdi);
+    if (!deger) return { adim: "hata", neden: "GTIN geçersiz: 8, 12, 13 ya da 14 rakam ve doğru sağlama basamağı gerekir." };
+  }
+  const sb = getServiceSupabase();
+  if (!sb) return { adim: "hata", neden: "Sunucu anahtarı yok; kaydedilemez." };
+  const { data, error } = await sb.from("products").update({ gtin: deger }).eq("slug", slug).select("slug");
+  if (error) {
+    console.error("gtin kaydı:", error.message);
+    if (/products_gtin_tekil|duplicate/.test(error.message)) return { adim: "hata", neden: "Bu GTIN başka bir ürüne kayıtlı." };
+    return {
+      adim: "hata",
+      neden: /gtin/.test(error.message) ? "Veritabanında GTIN alanı yok: 20261215090000_core_gtin migration'ı uygulanmalı." : "Kaydedilemedi.",
+    };
+  }
+  if (!data || data.length === 0) return { adim: "hata", neden: "Ürün bulunamadı." };
+  revalidatePath("/admin/uyum");
+  return { adim: "tamam", gtin: deger };
 }
