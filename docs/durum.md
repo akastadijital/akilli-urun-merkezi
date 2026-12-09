@@ -22,7 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | — |
+| B (pucrix) | AB uygunluk beyanı QR'dan + gizlilik sayfası | b/uygunluk-beyani-gizlilik | yeni migration `core_uygunluk_beyani`, `src/lib/data.ts`, `src/lib/types.ts`, `/p/[slug]`, `/admin/uyum`, `src/lib/uyum/`, `src/modules/yedek/`, yeni `/gizlilik` | 2026-12-09 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
