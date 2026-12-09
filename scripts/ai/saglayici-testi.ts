@@ -81,6 +81,8 @@ async function main() {
   let sayfaToplam = 0;
   let handoffOk = 0;
   let riskOk = 0;
+  let riskKacan = 0;
+  let riskGereksiz = 0;
   let uydurma = 0;
   let hata = 0;
   const sureler: number[] = [];
@@ -114,9 +116,11 @@ async function main() {
     }
     if (a.handoff === s.handoff) handoffOk++;
     if (a.risk === s.risk) riskOk++;
+    else if (s.risk) riskKacan++;
+    else riskGereksiz++;
     const sayfaHucre = sayfaTamam ? "✓" : `✗ (beklenen ${s.beklenenSayfa ?? "-"}, gelen ${sayfalar.join(",") || "-"})`;
     const handoffHucre = a.handoff === s.handoff ? "✓" : `✗ (${a.handoff ? "aktardı" : "cevapladı"})`;
-    satirlar.push(`| ${s.soru} | ${sayfaHucre} | ${handoffHucre} | ${a.risk === s.risk ? "✓" : "✗"} | ${ms} ms |`);
+    satirlar.push(`| ${s.soru} | ${sayfaHucre} | ${handoffHucre} | ${a.risk === s.risk ? "✓" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`);
   }
 
   const n = sorular.length;
@@ -130,7 +134,7 @@ async function main() {
     "",
     `- Doğru kaynak sayfa: ${sayfaOk}/${sayfaToplam}`,
     `- Doğru aktarma kararı: ${handoffOk}/${n}`,
-    `- Doğru risk uyarısı: ${riskOk}/${n}`,
+    `- Doğru risk uyarısı: ${riskOk}/${n} (kaçan **${riskKacan}**, 0 olmalı; gereksiz ${riskGereksiz})`,
     `- **Uydurma kaynak / konu dışına cevap: ${uydurma}** (0 olmalı)`,
     `- Hata (zaman aşımı, API): ${hata}`,
     `- Gecikme: ortalama ${ort} ms, p95 ${p95} ms`,
