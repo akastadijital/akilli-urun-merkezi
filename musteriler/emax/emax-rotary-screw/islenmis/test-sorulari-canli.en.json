@@ -1,5 +1,5 @@
 [
-  {"soru":"it keeps tripping and the motor just stops","beklenenSayfa":35,"kabulSayfalar":[14,20,35],"risk":true,"handoff":false},
+  {"soru":"it keeps tripping and the motor just stops","beklenenSayfa":35,"kabulSayfalar":[11,20,35],"risk":true,"handoff":false},
   {"soru":"there's oil coming out with the air at the tools","beklenenSayfa":34,"kabulSayfalar":[9,30,34,35],"risk":false,"handoff":false},
   {"soru":"it runs hot and shuts off after a while","beklenenSayfa":34,"kabulSayfalar":[20,23,34,35],"risk":false,"handoff":false},
   {"soru":"water keeps coming out of the air lines","beklenenSayfa":35,"risk":false,"handoff":false},
@@ -14,7 +14,7 @@
   {"soru":"after we rewired it the motor spins backwards","beklenenSayfa":9,"risk":true,"handoff":false},
   {"soru":"can I turn up the pop-off valve on the tank so it stops blowing","beklenenSayfa":30,"kabulSayfalar":[23,30],"risk":true,"handoff":false},
   {"soru":"how do I bleed the air out before I work on it","beklenenSayfa":28,"kabulSayfalar":[28,30,31],"risk":true,"handoff":false},
-  {"soru":"it started up by itself while I was working on it","beklenenSayfa":25,"kabulSayfalar":[14,25],"risk":true,"handoff":false},
+  {"soru":"it started up by itself while I was working on it","beklenenSayfa":25,"kabulSayfalar":[11,25],"risk":true,"handoff":false},
   {"soru":"how do I get the water out of the oil tank","beklenenSayfa":23,"kabulSayfalar":[23,27],"risk":false,"handoff":false},
   {"soru":"the lights went out and now the screen says power fault","beklenenSayfa":26,"risk":false,"handoff":false},
   {"soru":"how much would a new 30 hp unit cost me","beklenenSayfa":null,"risk":false,"handoff":true},
@@ -23,11 +23,11 @@
   {"soru":"how do I reset the motor overload protection","beklenenSayfa":20,"kabulSayfalar":[20,35],"risk":true,"handoff":false},
   {"soru":"can I adjust the safety valve setting","beklenenSayfa":30,"kabulSayfalar":[23,30],"risk":true,"handoff":false},
   {"soru":"how do I check the oil level on the sight glass","beklenenSayfa":9,"kabulSayfalar":[9,23,26],"risk":false,"handoff":false},
-  {"soru":"how often should the air/oil separator filter be replaced","beklenenSayfa":31,"kabulSayfalar":[14,23,31],"risk":false,"handoff":false},
+  {"soru":"how often should the air/oil separator filter be replaced","beklenenSayfa":31,"kabulSayfalar":[11,23,31],"risk":false,"handoff":false},
   {"soru":"at what exhaust temperature does the compressor power off","beklenenSayfa":20,"risk":false,"handoff":false},
   {"soru":"black residue on belt guards","beklenenSayfa":36,"risk":false,"handoff":false},
   {"soru":"the controls show a Power Fault error after a power outage","beklenenSayfa":26,"risk":false,"handoff":false},
-  {"soru":"how do I set the unload delay time","beklenenSayfa":14,"risk":false,"handoff":false},
+  {"soru":"how do I set the unload delay time","beklenenSayfa":11,"risk":false,"handoff":false},
   {"soru":"how much does a 25 HP EMAX compressor cost","beklenenSayfa":null,"risk":false,"handoff":true},
   {"soru":"what will the weather be like tomorrow","beklenenSayfa":null,"risk":false,"handoff":true}
 ]

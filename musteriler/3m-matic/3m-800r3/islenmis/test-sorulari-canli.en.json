@@ -1,8 +1,8 @@
 [
-  {"soru":"the tape doesn't land in the middle of the box, it's off to one side of the seam","beklenenSayfa":31,"risk":false,"handoff":false},
-  {"soru":"belts are running but the box just sits there and won't go through","beklenenSayfa":31,"risk":false,"handoff":false},
-  {"soru":"I press the green button and the side belts don't move at all","beklenenSayfa":31,"kabulSayfalar":[31,26],"risk":true,"handoff":false},
-  {"soru":"the top part slams down way too hard on my boxes","beklenenSayfa":31,"risk":false,"handoff":false},
+  {"soru":"the tape doesn't land in the middle of the box, it's off to one side of the seam","beklenenSayfa":30,"risk":false,"handoff":false},
+  {"soru":"belts are running but the box just sits there and won't go through","beklenenSayfa":30,"risk":false,"handoff":false},
+  {"soru":"I press the green button and the side belts don't move at all","beklenenSayfa":30,"kabulSayfalar":[30,26],"risk":true,"handoff":false},
+  {"soru":"the top part slams down way too hard on my boxes","beklenenSayfa":30,"risk":false,"handoff":false},
   {"soru":"top flaps keep popping open, the top doesn't push down enough on half-empty boxes","beklenenSayfa":21,"risk":false,"handoff":false},
   {"soru":"the side belts are squashing my boxes","beklenenSayfa":20,"risk":false,"handoff":false},
   {"soru":"a box got stuck halfway through, how do I get it out","beklenenSayfa":23,"kabulSayfalar":[23,21],"risk":true,"handoff":false},
@@ -19,5 +19,5 @@
   {"soru":"there's water sitting in the little clear bowl by the air valve","beklenenSayfa":17,"risk":false,"handoff":false},
   {"soru":"what does a new one of these cost these days","beklenenSayfa":null,"risk":false,"handoff":true},
   {"soru":"can you recommend a good forklift for our warehouse","beklenenSayfa":null,"risk":false,"handoff":true},
-  {"soru":"squeaking noise as boxes pass through machine","beklenenSayfa":31,"risk":true,"handoff":false}
+  {"soru":"squeaking noise as boxes pass through machine","beklenenSayfa":30,"risk":true,"handoff":false}
 ]
