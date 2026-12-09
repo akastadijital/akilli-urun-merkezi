@@ -42,11 +42,11 @@ Uyarı, kullanılan parçanın `risk` bayrağıyla çıkıyor. Prusa'da 117 par�
 
 | # | İş | Neden | Büyüklük | Kim |
 |---|---|---|---|---|
-| 1 | `sayilarDayanakli`: satır başındaki madde numaralarını (`1.`, `2)`) ve parça başlığındaki bölüm numarasını sayı denetimine katma; test ekle | Bulgu 2; LLM cevaplarının yarısı boşa gidiyor | küçük | A ya da B |
+| 1 | `sayilarDayanakli`: satır başındaki madde numaralarını (`1.`, `2)`) ve parça başlığındaki bölüm numarasını sayı denetimine katma; test ekle | Bulgu 2; LLM cevaplarının yarısı boşa gidiyor | küçük | A |
 | 2 | Sorgu yeniden yazmayı zayıf eşleşmede de çalıştır (en iyi puan eşiğin altındaysa) ve kılavuzun diline çevirerek yaz | Bulgu 1 ve Türkçe soru; embedding'e kadar ara çözüm | orta | A |
 | 3 | Embedding (anlamsal arama): model ve sağlayıcı kararı, `manual_chunks` vektör sütunu, karma sıralama | Bulgu 1'in kalıcı çözümü | büyük | A (karar birlikte) |
 | 4 | Kırmızı uyarı kuralı: bayrağı bölüm yerine cümle düzeyinde koy ya da uyarıyı yalnızca soru veya cevap metni riskli olduğunda göster; uyarı metni riskin türünü söylesin | Bulgu 3 | orta | **önce ortak karar** (değişmez güvenlik kuralına dokunuyor, temkinli kalmalı) |
-| 5 | Bu 9 soruyu (+ soru 6) `test-sorulari.en.json`'a ve `parafraz.test.ts` çıtasına ekle; düzeltmelerden sonra aynı seti panelde tekrar koş | Gerileme ölçüsü | küçük | B |
+| 5 | Bu 9 soruyu (+ soru 6) `test-sorulari.en.json`'a ve `parafraz.test.ts` çıtasına ekle; düzeltmelerden sonra aynı seti panelde tekrar koş | Gerileme ölçüsü | küçük | A |
 | 6 | Console fatura adresi Türkmenistan görünüyor → Türkiye | Fatura doğruluğu | elle | B (pucrix) |
 
-Not: 1 ve 5 hemen yapılabilir. 2 ve 4 bu raporun ardından ortak görüşmeyle; 3 sağlayıcı/maliyet kararıyla birlikte.
+Not: 1–5 A'da (B kararı, 2026-12-09). 1 ve 5 hemen yapılabilir; 4 için önce ortak karar; 3 sağlayıcı/maliyet kararıyla birlikte. B, düzeltmelerden sonra aynı seti panelde tekrar koşar.
