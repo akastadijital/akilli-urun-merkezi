@@ -19,6 +19,7 @@ interface UrunSatiri {
   serial_range: string | null;
   status: string;
   target_locales: string[] | null;
+  declaration_url?: string | null;
   companies: { name: string; service_email: string | null; service_whatsapp: string | null } | null;
   manuals: KilavuzSatiri[] | null;
 }
@@ -32,17 +33,24 @@ async function parcaSay(db: SupabaseClient, manualId: string, yalnizRiskli: bool
 }
 
 export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGirdisi[]> {
-  const sorgu = (hedefli: boolean) =>
+  // Sonradan eklenen isteğe bağlı alanlar: migration'ı (core_hedef_pazar, core_uygunluk_beyani) uygulanmamış ortamda
+  // masaüstü uygulaması önce güncellenebilir; hata o alanı adıyla söylerse alan çıkarılıp yeniden denenir (madde uyarı olur).
+  const istege = ["target_locales", "declaration_url"];
+  const sorgu = () =>
     db
       .from("products")
       .select(
-        `slug, name, model, serial_range, status, ${hedefli ? "target_locales, " : ""}companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by))`,
+        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by))`,
       )
       .is("demo_until", null)
       .order("slug");
-  let { data, error } = await sorgu(true);
-  // Migration (core_hedef_pazar) uygulanmamış ortam: masaüstü uygulaması önce güncellenebilir; alan olmadan denetle (dil = bilinmiyor).
-  if (error && /target_locales/.test(error.message)) ({ data, error } = await sorgu(false));
+  let { data, error } = await sorgu();
+  for (let i = 0; error && i < 2; i++) {
+    const eksik = istege.find((a) => error!.message.includes(a));
+    if (!eksik) break;
+    istege.splice(istege.indexOf(eksik), 1);
+    ({ data, error } = await sorgu());
+  }
   if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
   const urunler = (data ?? []) as unknown as UrunSatiri[];
 
@@ -73,6 +81,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGir
         kilavuzlar,
         // boş liste = hedef pazar bilinmiyor (denetimde uyarı)
         ...(u.target_locales && u.target_locales.length > 0 ? { hedefDiller: u.target_locales } : {}),
+        beyanUrl: u.declaration_url ?? null,
       };
     }),
   );
@@ -85,6 +94,7 @@ export function ornekUyumGirdileri(): UyumGirdisi[] {
     const parca = (dil: string) => (demoChunks[p.slug] as Record<string, { isRisk: boolean }[]> | undefined)?.[dil] ?? [];
     return {
       urun: { slug: p.slug, ad: p.name, model: p.model, seriAraligi: p.serialRange, durum: "published" },
+      beyanUrl: p.declarationUrl ?? null,
       firma: { ad: f?.name ?? "", servisEposta: f?.serviceEmail ?? null, servisWhatsapp: f?.serviceWhatsapp ?? null },
       kilavuzlar: [
         ...p.manuals.map((m) => ({

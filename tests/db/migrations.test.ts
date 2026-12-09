@@ -905,3 +905,24 @@ describe("hedef pazar dilleri (A): products.target_locales", () => {
     await db.exec("update products set target_locales = '{}' where slug = 'pk-200'");
   });
 });
+
+describe("AB uygunluk beyanı (B): products.declaration_url", () => {
+  it("varsayılan boş; https adres yazılır; https olmayan ve boşluklu adres reddedilir; anon okuyabilir", async () => {
+    const oku = async () =>
+      (await db.query<{ d: string | null }>("select declaration_url d from products where slug = 'pk-200'")).rows[0].d;
+    expect(await oku()).toBeNull();
+    await db.exec("update products set declaration_url = 'https://ornek.test/doc/pk-200.pdf' where slug = 'pk-200'");
+    expect(await oku()).toBe("https://ornek.test/doc/pk-200.pdf");
+    for (const bozuk of ["'http://ornek.test/a.pdf'", "'javascript:alert(1)'", "'https://ornek test/a.pdf'", "''", "'https://' || repeat('a', 2000)"]) {
+      await expect(db.exec(`update products set declaration_url = ${bozuk} where slug = 'pk-200'`), bozuk).rejects.toThrow();
+    }
+    await db.exec("set role anon");
+    try {
+      const r = await db.query<{ d: string | null }>("select declaration_url d from products where slug = 'pk-200'");
+      expect(r.rows[0]?.d).toBe("https://ornek.test/doc/pk-200.pdf");
+    } finally {
+      await db.exec("reset role");
+    }
+    await db.exec("update products set declaration_url = null where slug = 'pk-200'");
+  });
+});

@@ -50,6 +50,7 @@ test("/admin/uyum: ürün başına 2023/1230 maddeleri, 375px'te taşmaz", async
   await expect(urun).toContainText("PK-200");
   await expect(urun.getByText("Basılı kopya talep yolu")).toBeVisible();
   await expect(urun.getByText("Temel güvenlik bilgisi baskıya hazır (güvenlik föyü)")).toBeVisible();
+  await expect(urun.getByText("AB uygunluk beyanı erişilebilir")).toBeVisible();
   await expect(page.getByRole("link", { name: "Uyum" })).toHaveAttribute("aria-current", "page");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await ctx.close();

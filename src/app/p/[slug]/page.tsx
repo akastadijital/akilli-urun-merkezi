@@ -49,6 +49,10 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const whatsappHref = company?.serviceWhatsapp
     ? `https://wa.me/${company.serviceWhatsapp.replace(/\D/g, "")}?text=${serviceText}`
     : null;
+  // Yalnızca http(s) adresi; "#" örnek (demo) veri yer tutucusudur.
+  const declarationHref = product.declarationUrl
+    ? (safeHttpUrl(product.declarationUrl) ?? (product.declarationUrl === "#" ? "#" : null))
+    : null;
   const printedHref = company?.serviceEmail
     ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(`${t.printedCopy}: ${product.model}`)}`
     : null;
@@ -146,6 +150,17 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
             </ul>
           </details>
         )}
+        {declarationHref && (
+          <a
+            href={declarationHref}
+            target="_blank"
+            rel="noopener"
+            data-testid="uygunluk-beyani"
+            className="text-center text-sm underline"
+          >
+            {t.declaration}
+          </a>
+        )}
         {printedHref && (
           <a href={printedHref} className="text-center text-sm underline">
             {t.printedCopy}
@@ -169,6 +184,12 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           {t.contactService}
         </a>
       )}
+
+      <footer className="text-center text-xs text-neutral-500">
+        <a href="/gizlilik" className="underline" data-testid="gizlilik-baglantisi">
+          {t.privacy}
+        </a>
+      </footer>
     </div>
   );
 }

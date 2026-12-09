@@ -29,18 +29,29 @@ export async function getCompany(slug: string): Promise<Company | null> {
   };
 }
 
+interface UrunSatiri {
+  slug: string;
+  name: string;
+  model: string;
+  serial_range: string | null;
+  image_url: string | null;
+  model_3d_url: string | null;
+  declaration_url?: string | null;
+  companies: unknown;
+  manuals: unknown[] | null;
+}
+
 export async function getProduct(slug: string): Promise<Product | null> {
   const db = supabase();
   if (!db) return demoProducts.find((p) => p.slug === slug) ?? null;
 
-  const { data, error } = await db
-    .from("products")
-    .select(
-      "slug, name, model, serial_range, image_url, model_3d_url, companies(slug), manuals(locale, revision, published_at, pdf_url, status)",
-    )
-    .eq("slug", slug)
-    .eq("status", "published")
-    .maybeSingle();
+  const ALANLAR =
+    "slug, name, model, serial_range, image_url, model_3d_url, companies(slug), manuals(locale, revision, published_at, pdf_url, status)";
+  const sorgu = (alanlar: string) =>
+    db.from("products").select(alanlar).eq("slug", slug).eq("status", "published").maybeSingle<UrunSatiri>();
+  let { data, error } = await sorgu(`${ALANLAR}, declaration_url`);
+  // Migration (core_uygunluk_beyani) uygulanmamış ortamda kalıcı QR sayfası bozulmasın: alan olmadan oku.
+  if (error && /declaration_url/.test(error.message)) ({ data, error } = await sorgu(ALANLAR));
   check(error, "products");
   if (!data) return null;
 
@@ -61,6 +72,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
     serialRange: data.serial_range,
     imageUrl: data.image_url,
     model3dUrl: data.model_3d_url,
+    declarationUrl: data.declaration_url ?? null,
     manuals: manuals
       .filter((m) => m.status === "published")
       .map<ManualVersion>((m) => ({

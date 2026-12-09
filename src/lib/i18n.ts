@@ -34,6 +34,8 @@ type Dict = {
   /** Kılavuz istenen dilde yoksa gösterilen dil için uyarı */
   manualOtherLanguage: (language: string) => string;
   printedCopy: string;
+  declaration: string;
+  privacy: string;
   manual: string;
   assistantTitle: string;
   assistantSoon: string;
@@ -56,6 +58,8 @@ export const dict: Record<Locale, Dict> = {
     previousRevisions: "Önceki revizyonlar",
     manualOtherLanguage: (l) => `Bu dilde kılavuz henüz yok; ${l} dilindeki kılavuz gösteriliyor.`,
     printedCopy: "Basılı kopya iste",
+    declaration: "AB uygunluk beyanı",
+    privacy: "Gizlilik",
     manual: "Kullanım kılavuzu",
     assistantTitle: "Sorun mu var?",
     assistantSoon: "Kılavuzdan, sayfa numarasıyla cevap veren servis asistanı burada olacak.",
@@ -76,6 +80,8 @@ export const dict: Record<Locale, Dict> = {
     previousRevisions: "Previous revisions",
     manualOtherLanguage: (l) => `No manual in this language yet; showing the manual in ${l}.`,
     printedCopy: "Request a printed copy",
+    declaration: "EU declaration of conformity",
+    privacy: "Privacy",
     manual: "Operating instructions",
     assistantTitle: "Having a problem?",
     assistantSoon: "A service assistant that answers from the manual, with page numbers, will appear here.",
@@ -97,6 +103,8 @@ export const dict: Record<Locale, Dict> = {
     manualOtherLanguage: (l) =>
       `Noch keine Betriebsanleitung in dieser Sprache; es wird die Anleitung auf ${l} angezeigt.`,
     printedCopy: "Gedrucktes Exemplar anfordern",
+    declaration: "EU-Konformitätserklärung",
+    privacy: "Datenschutz",
     manual: "Betriebsanleitung",
     assistantTitle: "Gibt es ein Problem?",
     assistantSoon: "Hier erscheint ein Service-Assistent, der mit Seitenangabe aus der Anleitung antwortet.",

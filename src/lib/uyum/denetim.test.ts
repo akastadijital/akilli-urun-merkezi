@@ -18,6 +18,7 @@ const tam: UyumGirdisi = {
   firma: { ad: "Örnek", servisEposta: "servis@ornek.test", servisWhatsapp: "905551112233" },
   kilavuzlar: [kilavuz(), kilavuz({ dil: "de" }), kilavuz({ revizyon: "Rev. 0", durum: "superseded" })],
   hedefDiller: ["tr", "de"],
+  beyanUrl: "https://cdn.ornek.test/doc.pdf",
 };
 
 const madde = (g: UyumGirdisi, kod: string) => {
@@ -27,11 +28,11 @@ const madde = (g: UyumGirdisi, kod: string) => {
 };
 
 describe("uyumDenetle (2023/1230)", () => {
-  it("her şart karşılanınca genel sonuç tamam; 8 madde, hepsinin dayanağı var", () => {
+  it("her şart karşılanınca genel sonuç tamam; 9 madde, hepsinin dayanağı var", () => {
     const s = uyumDenetle(tam);
     expect(s.genel).toBe("tamam");
-    expect(s.maddeler).toHaveLength(8);
-    expect(s.sayim).toEqual({ tamam: 8, uyari: 0, eksik: 0 });
+    expect(s.maddeler).toHaveLength(9);
+    expect(s.sayim).toEqual({ tamam: 9, uyari: 0, eksik: 0 });
     for (const m of s.maddeler) expect(m.dayanak.length).toBeGreaterThan(5);
     expect(madde(tam, "erisim").aciklama).toContain("1 eski revizyon");
   });
@@ -97,7 +98,17 @@ describe("uyumDenetle (2023/1230)", () => {
     const [g] = ornekUyumGirdileri();
     const s = uyumDenetle(g);
     expect(g.urun.slug).toBe("pk-200");
-    expect(s.maddeler).toHaveLength(8);
+    expect(s.maddeler).toHaveLength(9);
     expect(madde(g, "erisim").durum).toBe("tamam");
+  });
+
+  it("uygunluk beyanı: https adres tamam; yoksa ya da https değilse gözden geçir (eksik değil)", () => {
+    expect(madde(tam, "beyan").durum).toBe("tamam");
+    for (const beyanUrl of [undefined, null, "", "http://ornek.test/doc.pdf", "#"]) {
+      const m = madde({ ...tam, beyanUrl }, "beyan");
+      expect(m.durum, String(beyanUrl)).toBe("uyari");
+      expect(m.aciklama).toContain("basılı");
+    }
+    expect(uyumDenetle({ ...tam, beyanUrl: null }).genel).toBe("uyari");
   });
 });

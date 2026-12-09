@@ -136,6 +136,26 @@ describe("yedegiYukle", () => {
   });
 });
 
+describe("yedek: uygunluk beyanı", () => {
+  const ileBeyan = (beyan: unknown) => {
+    const y = yedek([kil("draft", "r1")]);
+    (y.firmalar[0].urunler[0] as unknown as Record<string, unknown>).beyan = beyan;
+    return y;
+  };
+  it("https adres yazılır (yalnızca hedefte boşsa); alan yoksa yazılmaz", async () => {
+    const a = sahteIstemci();
+    expect((await yedegiYukle(a.sb, ziple(ileBeyan("https://cdn.test/doc.pdf")))).tamam).toBe(true);
+    expect(a.guncellemeler).toContain('products:{"declaration_url":"https://cdn.test/doc.pdf"}');
+    const b = sahteIstemci();
+    await yedegiYukle(b.sb, ziple(yedek([kil("draft", "r1")])));
+    expect(b.guncellemeler.some((g) => g.includes("declaration_url"))).toBe(false);
+  });
+  it.each(["http://x.test/a.pdf", "javascript:alert(1)", 5])("geçersiz beyan adresi yedeği reddeder: %j", async (b) => {
+    const { sb } = sahteIstemci();
+    expect((await yedegiYukle(sb, ziple(ileBeyan(b)))).tamam).toBe(false);
+  });
+});
+
 describe("yedek: hedef pazar dilleri", () => {
   const ileDil = (diller: unknown) => {
     const y = yedek([kil("draft", "r1")]);

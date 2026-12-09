@@ -59,6 +59,16 @@ async function hedefDilleri(sb: SupabaseClient): Promise<Map<string, string[]>> 
   }
 }
 
+/** products.declaration_url: hedefDilleri gibi ayrı okunur (core_uygunluk_beyani uygulanmamış ortamda yedek yine alınır). */
+async function beyanlar(sb: SupabaseClient): Promise<Map<string, string>> {
+  try {
+    const r = await oku(sb, "products", "id, declaration_url", ["slug"]);
+    return new Map(r.filter((x) => typeof x.declaration_url === "string").map((x) => [s(x.id), x.declaration_url as string]));
+  } catch {
+    return new Map();
+  }
+}
+
 /** Açık `yayin` kovasının adres öneki (sonu `/`). */
 export function yayinOnegi(sb: SupabaseClient): string {
   const adres = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl;
@@ -69,8 +79,9 @@ export function yayinOnegi(sb: SupabaseClient): string {
 export async function veritabaniYedegi(
   sb: SupabaseClient,
 ): Promise<Omit<Yedek, "dosyalar" | "olusturma" | "yayinOnek" | "bicim" | "surum">> {
-  const [hedef, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+  const [hedef, beyan, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
     hedefDilleri(sb),
+    beyanlar(sb),
     Promise.all([
     oku(sb, "companies", "id, slug, name, logo_url, service_whatsapp, service_email, custom_domain", ["slug"]),
     oku(
@@ -163,6 +174,7 @@ export async function veritabaniYedegi(
           gorsel: sn(u.image_url),
           model3d: sn(u.model_3d_url),
           ...((hedef.get(s(u.id)) ?? []).length > 0 ? { hedefDiller: hedef.get(s(u.id)) } : {}),
+          ...(beyan.has(s(u.id)) ? { beyan: beyan.get(s(u.id)) } : {}),
           durum: s(u.status) as YedekUrun["durum"],
           parcalar: (urunParca.get(s(u.id)) ?? []).map((p) => ({ tag: s(p.tag), label: s(p.label), sku: sn(p.sku) })),
           varliklar3d: (urunVarlik.get(s(u.id)) ?? []).map((v) => ({

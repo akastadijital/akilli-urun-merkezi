@@ -20,6 +20,7 @@ export const demoProducts: Product[] = [
     serialRange: "2026-0001 – 2026-9999",
     imageUrl: null,
     model3dUrl: "/3d/ornek-pk-200.glb",
+    declarationUrl: "#",
     manuals: [
       {
         locale: "tr",
