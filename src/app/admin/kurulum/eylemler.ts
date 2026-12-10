@@ -350,7 +350,8 @@ export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<
 
   let pdfAdres = u.kilavuz?.pdf;
   if (pdf) {
-    const y = await dosyaYukle(pdf, "pdf", t.firmaSlug);
+    // Kılavuz PDF'i onaydan önce açık kovaya yazılmaz (yalnızca özel kaynak kovası).
+    const y = await dosyaYukle(pdf, "pdf", t.firmaSlug, { acik: false });
     if (!y.tamam) return { hatalar: { pdf: y.neden } };
     pdfAdres = y.adres;
   }

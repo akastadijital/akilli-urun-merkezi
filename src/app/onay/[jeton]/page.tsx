@@ -62,7 +62,7 @@ async function Icerik({ params }: { params: Promise<{ jeton: string }> }) {
       <Durum o={o} />
       {o.durum === "open" && !o.icerik_degisti && (
         <>
-          <Icindekiler o={o} />
+          <Icindekiler o={o} jeton={jeton} />
           <section aria-labelledby="karar" className="rounded-xl bg-[#f3f5f7] px-5 py-6 dark:bg-[#1a2128]">
             <h2 id="karar" className="mb-4 text-lg font-semibold">
               Kararınız
@@ -123,7 +123,7 @@ function Durum({ o }: { o: OnayIcerigi }) {
   return <Mesaj baslik="Bağlantı yenilendi" metin="Bu bağlantı iptal edildi; daha yeni bir bağlantı gönderilmiş olmalı." />;
 }
 
-function Icindekiler({ o }: { o: OnayIcerigi }) {
+function Icindekiler({ o, jeton }: { o: OnayIcerigi; jeton: string }) {
   const riskli = o.parcalar.filter((p) => p.risk);
   // Yayın öncesi eksik uyarı denetiminde eklenen uyarılar (kararlar.md 2026-12-10): PDF'te yoktur, üretici ayrıca görüp onaylar.
   const eklenen = o.parcalar.flatMap((p) => ekUyarilar(p.metin).map((u) => ({ uyari: u, baslik: p.baslik, bas: p.bas, bit: p.bit })));
@@ -149,7 +149,7 @@ function Icindekiler({ o }: { o: OnayIcerigi }) {
         </dl>
         <p className="text-sm text-[#5a6672] dark:text-[#9aa6b2]">
           Kaynak PDF:{" "}
-          <a href={o.kilavuz.pdf} rel="noreferrer noopener" target="_blank" className="underline underline-offset-4">
+          <a href={`/onay/${jeton}/pdf`} rel="noreferrer noopener" target="_blank" className="underline underline-offset-4">
             kılavuzu aç
           </a>
           . Aşağıdaki metin bu PDF&apos;ten çıkarılmıştır; farklılık görürseniz değişiklik isteyin.

@@ -227,7 +227,7 @@ function KilavuzSaltOkunur({ u, ileri }: { u: UrunTaslagi; ileri: string }) {
         <dt className={SOLUK}>PDF</dt>
         <dd>
           {k.pdf ? (
-            <a href={k.pdf} target="_blank" rel="noreferrer" className={`${BAGLANTI} underline`}>
+            <a href={`/admin/kurulum/pdf?adres=${encodeURIComponent(k.pdf)}`} target="_blank" rel="noreferrer" className={`${BAGLANTI} underline`}>
               Yüklü PDF&apos;i aç
             </a>
           ) : (
