@@ -1,5 +1,6 @@
 // Sahip: B. Kurulum sihirbazı dosya yükleme: denetim + Storage (kaynak: özel asıl, yayin: açık kopya).
 import { randomBytes } from "node:crypto";
+import { kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { getServiceSupabase } from "@/lib/supabase";
 
 export type DosyaTuru = "pdf" | "gorsel" | "paket";
@@ -71,11 +72,16 @@ export function guvenliAd(ad: string): string {
   return temiz || "dosya";
 }
 
-/** yayin kovasına <firmaSlug>/<12 hex>-<güvenli ad> yazar, kaynak kovasına aynı baytları; adres yayin'in açık URL'i. */
+/**
+ * kaynak kovasına <firmaSlug>/<12 hex>-<güvenli ad> yazar; `acik` ise (varsayılan) yayin kovasına da aynı baytları.
+ * Adres her durumda yayin'in açık adres biçimidir. Kılavuz PDF'i `acik: false` ile yüklenir: onaydan önce açık kopyası
+ * olmaz, adres yalnızca kimliktir (dosya imzalı adresle verilir, `@/lib/export/pdf-depo`).
+ */
 export async function dosyaYukle(
   d: File,
   tur: "pdf" | "gorsel",
   firmaSlug: string,
+  { acik = true }: { acik?: boolean } = {},
 ): Promise<{ tamam: true; adres: string } | { tamam: false; neden: string }> {
   const sb = getServiceSupabase();
   if (!sb) return { tamam: false, neden: "Sunucu anahtarı yok" };
@@ -89,6 +95,7 @@ export async function dosyaYukle(
     const secenek = { contentType: d.type, upsert: false };
     const kaynak = await sb.storage.from("kaynak").upload(yol, baytlar, secenek);
     if (kaynak.error) return { tamam: false, neden: "Dosya yüklenemedi" };
+    if (!acik) return { tamam: true, adres: `${yayinOneki(sb)}${yol}` };
     const yayin = await sb.storage.from("yayin").upload(yol, baytlar, secenek);
     if (yayin.error) {
       // En iyi çaba: kaynakta yetim kopya kalmasın (silme de düşerse sessiz geçilir).
@@ -104,12 +111,9 @@ export async function dosyaYukle(
   }
 }
 
-/** dosyaYukle'nin yol biçimi: <firma>/<12 hex>-<güvenli ad>. Başka yol okunmaz. */
-const KAYNAK_YOLU = /^[a-z0-9][a-z0-9-]{0,79}\/[0-9a-f]{12}-[a-z0-9.-]+$/;
-
 /**
- * 3. adımda yüklenen PDF'in baytlarını özel `kaynak` kovasından okur. Verilen adres kendi `yayin` kovamızın açık
- * adresi olmalı; dışarıya hiçbir istek atılmaz (SSRF yok), yalnızca servis anahtarıyla kovadan indirilir.
+ * 3. adımda yüklenen PDF'in baytlarını özel `kaynak` kovasından okur. Verilen adres kendi `yayin` kovamızın adres
+ * biçiminde olmalı; dışarıya hiçbir istek atılmaz (SSRF yok), yalnızca servis anahtarıyla kovadan indirilir.
  */
 export async function kaynakPdfOku(
   adres: string,
@@ -117,18 +121,12 @@ export async function kaynakPdfOku(
 ): Promise<{ tamam: true; bayt: Uint8Array } | { tamam: false; neden: string }> {
   const sb = getServiceSupabase();
   if (!sb) return { tamam: false, neden: "Sunucu anahtarı yok" };
-  const onek = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl.slice(0, -1);
+  const onek = yayinOneki(sb);
   if (!adres.startsWith(onek))
     return { tamam: false, neden: "Kılavuz PDF'i bu sistemde yüklü değil; 3. adımda yeniden yükleyin." };
-  let yol: string;
-  try {
-    yol = decodeURIComponent(adres.slice(onek.length));
-  } catch {
-    return { tamam: false, neden: "PDF adresi geçersiz." };
-  }
+  const yol = kendiPdfYolu(adres, onek);
   // Yol dosyaYukle'nin biçiminde ve bu firmanın klasöründe olmalı (başka firmanın PDF'i okunmaz).
-  if (!KAYNAK_YOLU.test(yol) || !yol.startsWith(`${firmaSlug}/`))
-    return { tamam: false, neden: "PDF adresi geçersiz." };
+  if (!yol || !yol.startsWith(`${firmaSlug}/`)) return { tamam: false, neden: "PDF adresi geçersiz." };
   try {
     const r = await sb.storage.from("kaynak").download(yol);
     if (r.error || !r.data) return { tamam: false, neden: "PDF kaynak kovasından okunamadı." };

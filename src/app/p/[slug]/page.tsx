@@ -41,8 +41,15 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
     product.manuals.find((m) => m.locale === defaultLocale) ??
     product.manuals[0] ??
     null;
-  // Yalnızca http(s) adresi; "#" örnek (demo) veri yer tutucusudur.
-  const pdfHref = manual ? (safeHttpUrl(manual.pdfUrl) ?? (manual.pdfUrl === "#" ? "#" : null)) : null;
+  // Yalnızca http(s) adresi; "#" örnek (demo) veri yer tutucusudur. Gerçek PDF dışa aktarma uç noktasından verilir:
+  // bizim depodaki dosyanın açık adresi yoktur (imzalı adrese yönlendirilir), üreticinin sitesindekine doğrudan gider.
+  const pdfHref = manual
+    ? safeHttpUrl(manual.pdfUrl)
+      ? `/api/export?slug=${encodeURIComponent(product.slug)}&locale=${manual.locale}&format=pdf`
+      : manual.pdfUrl === "#"
+        ? "#"
+        : null
+    : null;
 
   const previous = (product.previousManuals ?? []).filter((m) => m.locale === (manual?.locale ?? locale));
 

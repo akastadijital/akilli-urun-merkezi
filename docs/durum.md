@@ -22,6 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
+| A (yigittopuz) | Onaysız kılavuz PDF'i açık kovada olmasın | a/pdf-onaysiz-gizli | `src/modules/kurulum/dosya.ts`, `src/lib/export/`, `/api/export`, `/p/[slug]`, `/onay/[jeton]`, `/admin/kurulum` | 2026-12-10 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
@@ -61,7 +62,7 @@ B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
 - [x] 1. (yigittopuz, 2026-12-08) Test DB'ye `supabase/migrations/20261210090000_core_kilavuz_fonksiyonlari.sql`'i ad `core_kilavuz_fonksiyonlari` ile uygula (Supabase MCP `apply_migration` ya da SQL Editor'a dosyayı olduğu gibi). Uygulanmadan sihirbazın 4. adımı ve sonrası "migration uygulanmamış" der. `ext_kurulum` uygulandı (kovalar `kaynak`/`yayin` ve `kurulum_taslagi` doğrulandı). **Sonuç:** uygulandı (SQL Editor); `kilavuz_aktar`/`kilavuz_yayinla` var, anon/authenticated çalıştıramaz, service_role çalıştırır; `schema_migrations` kaydı yazıldı.
 - [ ] 2. GitHub belirtecine **Actions: Read-only** izni ekle (Checks yerine; panelin CI sütunu için). `BASLA.md` güncel.
 - [ ] 3. Exe'yi v0.1.4'e güncelle (açılışta kendisi). Firmalar → **Yeni firma** ile bir test firmasını 8 adımın sonuna götür: 10 MB üstü PDF yükleme; 4. adımda `/kilavuz-isle` çıktısı `paket.<dil>.json` (örnek: `musteriler/ornek-makine/pk-200/islenmis/paket.tr.json`, firma/ürün adresi, dil ve revizyon sihirbazdakiyle aynı olmalı); iki pencerede aynı firmayı düzenleyince "sayfayı yenileyin" uyarısı; onay metninde "TEST — üretici onayı değildir"; QR PNG indir + A4 yazdır; yayından sonra `/c/<firma>` ve `/p/<ürün>` açılır. Sonucu buraya yaz.
-- Bilinen açıklar (kararlı, sonra): QR göreli adres taşır (`SITE_URL` masaüstüne bağlı değil, alan adı kararı bekliyor); kılavuz PDF'i onaydan önce açık kovada (tahmin edilemez adres); yüklemede dosya içeriği (magic bytes) denetlenmiyor.
+- Bilinen açıklar (kararlı, sonra): QR göreli adres taşır (`SITE_URL` masaüstüne bağlı değil, alan adı kararı bekliyor); ~~kılavuz PDF'i onaydan önce açık kovada~~ (kapandı, PR a/pdf-onaysiz-gizli: PDF yalnızca özel `kaynak` kovasında, imzalı adresle verilir); ~~yüklemede dosya içeriği (magic bytes) denetlenmiyor~~ (kapandı, PR a/sertlestirme-admin-yukleme).
 
 ## İstekler (karşı kulvardan)
 | Tarih | Kimden → Kime | İstek | Durum |
