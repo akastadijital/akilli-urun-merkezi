@@ -42,6 +42,9 @@ const SONUC = /\b(injur\w*|death|fatal|kill\w*|burns?|shock|electrocut\w*|amputa
  * JUKI gibi kılavuzlar onu bilgi notu için kullanır ("(caution) the pedal sensor does not work properly").
  */
 const ETIKET = /^\s*(warning|caution|danger|uyari|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\b/;
+/** Cümle içinde noktalamalı uyarı etiketi ("… Page 13 WARNING – Turn …", "… head WarNING : Be sure …"); grup 1 öncesi. */
+const ORTA_ETIKET =
+  /(^|.*?\s)(?=(warning|caution|danger|uyari|uyarı|dikkat|tehlike|tehlİke|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*[:–—-]\s)/iu;
 /** Yalnız mala zarar/arıza bildiren not (ANSI Z535 NOTICE): "(caution) When the value is excessively small, malfunction will be caused." */
 const MAL_ZARARI =
   /\b(malfunction\w*|damage\w*|breakage|loss of power|overheat\w*|(does|will) not work|not work properly|failure of motion|electrical failures?|beschadig\w*|fehlfunktion\w*|uberhitz\w*|ariza\w*|hasar\w*|bozul\w*|asiri isin\w*)\b/;
@@ -49,7 +52,11 @@ const MAL_ZARARI =
 const INSAN_TEHLIKESI =
   /\b(injur\w*|death|fatal|burns?|shock|electrocut\w*|hazard\w*|danger\w*|fire|risk\w*|personal|operator|safety|bypass\w*|by-pass\w*|override|atlat\w*|uberbruck\w*|emniyet|guvenlik|sicherheit|verletz\w*|gefahr\w*|brand\w*|stromschlag|verbrenn\w*|yaralan\w*|olum\w*|yanik\w*|tehlik\w*|yangin\w*|carpilma\w*)\b/;
 /** Bilgi notu ya da tanıtım cümlesi ("Note – The air valve has provisions for lock out", "our firmware goes through testing"). */
-const BILGI = /^\s*(note|notes|hinweis|bilgi)\b|\b(provisions? for|goes through|is equipped with|verfugt uber)\b/;
+const BILGI =
+  /^\s*(note|notes|hinweis|bilgi)\b|\b(provisions? for|goes through|is equipped with|verfugt uber|save these instructions|bewahren sie diese|bu talimatlari saklayin)\b/;
+/** Sinyal sözcüğü tanımı ("WARNING indicates a potentially hazardous situation which … could result in death"): uyarı değil. */
+const TANIM =
+  /\bindicates (an? |the )?(imminently |immediate |potentially )?hazardous situation\b|\b(bezeichnet|kennzeichnet) eine (moglich\w* |unmittelbar\w* )?gefahr/;
 /**
  * Kurulum/arıza denetimi talimatı: "Check for correct voltage and make sure all fuses are functioning", "Make sure you
  * connected all the cables leading to the electronics box correctly". Tehlike sözcüğü (gerilim, kablo) ve "make sure" taşır
@@ -80,7 +87,13 @@ export function uyariCumleleri(metin: string): string[] {
   const goruldu = new Set<string>();
   const sonuc: string[] = [];
   for (const ham of metin.split(CUMLE)) {
-    const c = ham.replace(/\s+/g, " ").trim();
+    let c = ham.replace(/\s+/g, " ").trim();
+    // Etiket cümlenin ortasındaysa önündeki başlık/içindekiler kırıntısı atılır: "TAPE WEB ALIGNMENT – Section II, Page 11
+    // … WARNING – Turn air supply … off", "Figure 4-1 – Frame Lubrication Points WARNING – Turn off …".
+    const etiket = ORTA_ETIKET.exec(c);
+    // Yalnızca büyük harfle başlayan etiket ("WARNING –", "WarNING :"); düz yazıdaki "must exercise caution - consult" değil.
+    // "⚠ EK UYARI:" (denetimde eklenen uyarı) olduğu gibi kalır.
+    if (etiket?.[1] && !c.startsWith("⚠") && /\p{Lu}/u.test(c[etiket[1].length] ?? "")) c = c.slice(etiket[1].length);
     if (c.length < 12) continue;
     const n = ` ${normalize(c)} `;
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
@@ -90,6 +103,7 @@ export function uyariCumleleri(metin: string): string[] {
     // … overheat the motor", "Avoid overheating blade tips"); kurulum doğrulama talimatı ("make sure all fuses are functioning").
     // Koruyucu donanım, LOTO ve enerji kesme her zaman uyarıdır.
     // LOTO düzeneğinden söz eden bilgi notu ("provisions for lock out") talimat değildir; enerji kesme ve koruyucu donanım kalır.
+    if (TANIM.test(n)) continue;
     if (BILGI.test(n) && !SONUC.test(n) && !KORUYUCU.test(n) && !ENERJI_KES.test(n)) continue;
     const kesin = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n);
     if (!kesin && !SONUC.test(n)) {

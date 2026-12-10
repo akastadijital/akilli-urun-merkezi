@@ -1,13 +1,13 @@
 [
   {"soru":"die Naht lässt dauernd Stiche aus, was kann ich machen","beklenenSayfa":11,"risk":true,"handoff":false},
   {"soru":"der Stoff kräuselt sich beim Nähen","beklenenSayfa":11,"risk":true,"handoff":false},
-  {"soru":"unten ist der Faden zu locker, wie mach ich den Unterfaden fester","beklenenSayfa":9,"risk":false,"handoff":false},
+  {"soru":"unten ist der Faden zu locker, wie mach ich den Unterfaden fester","beklenenSayfa":9,"risk":true,"handoff":false},
   {"soru":"ich hab Ölflecken auf dem Stoff","beklenenSayfa":5,"kabulSayfalar":[5,6],"risk":true,"handoff":false},
   {"soru":"die Maschine soll langsamer laufen, welche Riemenscheibe brauch ich","beklenenSayfa":14,"risk":true,"handoff":false},
   {"soru":"ich näh dicken Stoff, muss ich an der Fadenführung was ändern","beklenenSayfa":10,"risk":false,"handoff":false},
   {"soru":"Maschine ist neu aufgestellt, kann ich gleich Vollgas nähen","beklenenSayfa":4,"risk":false,"handoff":false},
   {"soru":"wo bekomm ich günstig Nadeln","beklenenSayfa":null,"risk":false,"handoff":true},
-  {"soru":"Wie stelle ich die Nadelfadenspannung und die Spulenfadenspannung ein?","beklenenSayfa":9,"risk":false,"handoff":false},
+  {"soru":"Wie stelle ich die Nadelfadenspannung und die Spulenfadenspannung ein?","beklenenSayfa":9,"risk":true,"handoff":false},
   {"soru":"Wie lange muss eine neue Nähmaschine einlaufen?","beklenenSayfa":4,"risk":false,"handoff":false},
   {"soru":"Können Sie mir einen Nähmaschinenhändler in München empfehlen?","beklenenSayfa":null,"risk":false,"handoff":true}
 ]

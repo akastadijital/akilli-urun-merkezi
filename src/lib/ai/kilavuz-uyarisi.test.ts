@@ -80,6 +80,26 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
       expect(uyariCumleleri(t), t).toEqual([]);
   });
 
+  it("etiketten önceki başlık/içindekiler kırıntısı atılır; düz yazıdaki küçük harfli 'caution -' kesilmez", () => {
+    expect(
+      uyariCumleleri(
+        "TAPE WEB ALIGNMENT – Section II, Page 11 TAPE LEG LENGTH ADJUSTMENT – Section II, Page 13 WARNING – Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments.",
+      ),
+    ).toEqual(["WARNING – Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments."]);
+    expect(uyariCumleleri("16. threading the machine head WarNING : Be sure to turn the power oFF before the following work.")).toEqual([
+      "WarNING : Be sure to turn the power oFF before the following work.",
+    ]);
+    const kalp = "Persons with a pacemaker must exercise caution - consult your doctor about the use of this device.";
+    expect(uyariCumleleri(kalp)).toEqual([kalp]);
+  });
+  it("sinyal sözcüğü tanımı ve 'talimatları saklayın' uyarı değildir", () => {
+    for (const c of [
+      "WARNING indicates a potentially hazardous situation which, if not avoided, could result in death or serious injury.",
+      "CAUTION: Indicates a potentially hazardous situation that, if not avoided, may result in minor or moderate injury.",
+      "WARNING: SAVE THESE INSTRUCTIONS.",
+    ])
+      expect(uyariCumleleri(c), c).toEqual([]);
+  });
   it("çok cümleli metinden yalnızca uyarı cümlelerini, sırayla ve yinelenmeden verir", () => {
     const t = "Gergi vidasını gevşetin. Sıcak nozula dokunmayın. Kayışı takın.\nSıcak nozula dokunmayın.";
     expect(uyariCumleleri(t)).toEqual(["Sıcak nozula dokunmayın."]);

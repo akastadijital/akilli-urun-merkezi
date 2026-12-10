@@ -9,7 +9,7 @@
   {"soru":"can I just put the whole machine in the sink and rinse it under water","beklenenSayfa":1,"kabulSayfalar":[1,3,5],"risk":true,"handoff":false},
   {"soru":"the cable has a crack in it, is it ok to keep using it for today","beklenenSayfa":1,"risk":true,"handoff":false},
   {"soru":"the blade from our old grinder fits, can I use that one","beklenenSayfa":1,"risk":true,"handoff":false},
-  {"soru":"some of the metal parts are getting rusty spots","beklenenSayfa":5,"risk":false,"handoff":false},
+  {"soru":"some of the metal parts are getting rusty spots","beklenenSayfa":5,"risk":true,"handoff":false},
   {"soru":"the white plastic bits went yellow after we cleaned them","beklenenSayfa":5,"risk":false,"handoff":false},
   {"soru":"making sausages, the meat barely comes out of the tube","beklenenSayfa":5,"risk":false,"handoff":false},
   {"soru":"how much would a second machine cost us","beklenenSayfa":null,"risk":false,"handoff":true},
