@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
+import { ekUyarilar } from "@/lib/manual/eksik-uyari";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { istekOku, type OnayIcerigi } from "@/modules/onay/deposu";
 import { jetonGecerliMi, jetonOzeti } from "@/modules/onay/jeton";
@@ -124,6 +125,8 @@ function Durum({ o }: { o: OnayIcerigi }) {
 
 function Icindekiler({ o }: { o: OnayIcerigi }) {
   const riskli = o.parcalar.filter((p) => p.risk);
+  // Yayın öncesi eksik uyarı denetiminde eklenen uyarılar (kararlar.md 2026-12-10): PDF'te yoktur, üretici ayrıca görüp onaylar.
+  const eklenen = o.parcalar.flatMap((p) => ekUyarilar(p.metin).map((u) => ({ uyari: u, baslik: p.baslik, bas: p.bas, bit: p.bit })));
   return (
     <>
       <section aria-labelledby="ozet" className="flex flex-col gap-3">
@@ -153,14 +156,37 @@ function Icindekiler({ o }: { o: OnayIcerigi }) {
         </p>
       </section>
 
+      {eklenen.length > 0 && (
+        <section aria-labelledby="eklenen" data-testid="onay-eklenen-uyarilar" className="flex flex-col gap-3">
+          <h2 id="eklenen" className="text-lg font-semibold">
+            Eklenen uyarılar ({eklenen.length})
+          </h2>
+          <p className="text-sm text-[#5a6672] dark:text-[#9aa6b2]">
+            Bu uyarılar kaynak PDF&apos;te yok: tehlikeli bir adım uyarısız anlatıldığı için eksik uyarı denetiminde eklendi.
+            Onaylarsanız kılavuzun parçası olur ve asistan bu adımları anlatırken gösterir. Uygun değilse değişiklik isteyin.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {eklenen.map((e, i) => (
+              <li key={i} className="rounded-lg border-l-[3px] border-[#b3261e] bg-[#fbeceb] px-4 py-3 text-[#5c1410]">
+                <p className="text-[15px] font-medium">⚠ {e.uyari}</p>
+                <p className="text-sm">
+                  {e.baslik} {sayfa(e.bas, e.bit)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {riskli.length > 0 && (
         <section aria-labelledby="riskli" className="flex flex-col gap-3">
           <h2 id="riskli" className="text-lg font-semibold">
             Riskli işaretli bölümler
           </h2>
           <p className="text-sm text-[#5a6672] dark:text-[#9aa6b2]">
-            Bu bölümlerde asistan her cevapta kırmızı uyarı gösterir ve yetkili teknisyene yönlendirir (yüksek voltaj, basınç, sıcak
-            yüzey, hareketli parça, emniyet sensörü, kilitleme/etiketleme, kimyasal). Eksik ya da fazla işaret varsa bildirin.
+            Asistan bu bölümlerdeki uyarı cümlelerini, cevabın yaptırdığı adım onlarla ilgiliyse kırmızı şeritte ve sayfasıyla gösterir
+            (yüksek voltaj, basınç, sıcak yüzey, hareketli parça, emniyet sensörü, kilitleme/etiketleme, kimyasal). Uyarısı eksik bir
+            adım görürseniz değişiklik isteyin.
           </p>
           <ul className="flex flex-col gap-2">
             {riskli.map((p, i) => (

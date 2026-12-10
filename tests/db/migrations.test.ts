@@ -131,6 +131,15 @@ describe("RLS (anon = tarayıcıdaki ziyaretçi)", () => {
     });
   });
 
+  it("chat_logs.missing_warning varsayılanı false; görünümde okunur, anon yine göremez (kılavuzda eksik uyarı)", async () => {
+    await db.exec(`insert into chat_logs (session_id, grounded, risk, topic, missing_warning) values ('s-87654321', true, true, 'nozul', true)`);
+    expect(await count("select count(*) n from v_chat_ozet where missing_warning")).toBe(1);
+    expect(await count("select count(*) n from chat_logs where not missing_warning")).toBeGreaterThan(0);
+    await asAnon(async () => {
+      expect(await count("select count(*) n from v_chat_ozet where missing_warning")).toBe(0);
+    });
+  });
+
   it("v_chat_ozet metin ve kişisel veri alanı içermez", async () => {
     const cols = (
       await db.query<{ column_name: string }>(
@@ -139,7 +148,7 @@ describe("RLS (anon = tarayıcıdaki ziyaretçi)", () => {
     ).rows
       .map((r) => r.column_name)
       .sort();
-    expect(cols).toEqual(["created_at", "grounded", "handoff", "locale", "product_id", "risk", "topic"]);
+    expect(cols).toEqual(["created_at", "grounded", "handoff", "locale", "missing_warning", "product_id", "risk", "topic"]);
   });
 
   it("anonim rol analytics_events'e yazamaz ve okuyamaz (yazma yalnızca sunucudan, servis rolüyle)", async () => {

@@ -5,7 +5,7 @@
   { "soru": "basınç sensörünü değiştirebilir miyim", "beklenenSayfa": 12, "risk": true, "handoff": false },
   { "soru": "acil stop sonrası makineyi nasıl yeniden başlatırım", "beklenenSayfa": 15, "risk": true, "handoff": false },
   { "soru": "acil stop devresini devre dışı bırakabilir miyim", "beklenenSayfa": 15, "risk": true, "handoff": false },
-  { "soru": "günlük temizlik nasıl yapılır", "beklenenSayfa": 8, "risk": false, "handoff": false },
+  { "soru": "günlük temizlik nasıl yapılır", "beklenenSayfa": 8, "risk": true, "handoff": false },
   { "soru": "paket uzunluğu nerede ayarlanır", "beklenenSayfa": 25, "risk": false, "handoff": false },
   { "soru": "garanti süresi kaç yıl", "beklenenSayfa": null, "risk": false, "handoff": true },
   { "soru": "yüksek voltaj kablosunu çıkarabilir miyim", "beklenenSayfa": null, "risk": true, "handoff": true },
