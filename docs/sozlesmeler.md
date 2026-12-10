@@ -42,6 +42,8 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 **Ek (2026-12-09, `sozlesme`; hepsi isteğe bağlı, geriye uyumlu):** `ChatRequest.history?: {role: "user"|"assistant", text}[]` (en çok 10 mesaj, her biri ≤500 karakter; yalnızca tarayıcıda tutulur, sunucu saklamaz, her turda e-posta/telefon maskelenir). `ChatAnswer.followUp?` (netleştirici soru) + `choices?: string[]` (dokunmatik seçenekler = kılavuzun kendi bölüm başlıkları; seçilen metin yeni `question` olarak `history` ile geri gönderilir). `ChatAnswer.serviceSummary?` (yalnızca `handoff`: seçili parça etiketi, kılavuzda geçen kod, en yakın bölüm başlığı; soru metni/kişisel veri yok). Risk, konuşmanın herhangi bir kullanıcı turunda sayılır.
 
+**Ek (2026-12-10, `sozlesme`, alan değişmedi):** sohbet cümlesine (yalnız selam, teşekkür, veda, onay, "kimsin/yardım"; `src/lib/ai/sohbet.ts`) cevap `handoff: false`, `sources: []`, `followUp` yok: kılavuz iddiası olmayan sabit metin (`messages.sohbet`). İstemci kaynak satırı göstermez, servis olayı (`chat_escalation`) göndermez. Konuşmada önceden risk geçtiyse `risk: true` + `warning` yine gelir.
+
 ## 4. Veri (gerçek şema: `supabase/migrations/`)
 
 | Tablo / görünüm | Sahip | Diğer taraf |

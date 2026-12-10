@@ -48,6 +48,7 @@ export interface ChatSource {
 
 export interface ChatAnswer {
   answer: string;
+  /** Boş + handoff false + followUp yok = sohbet cümlesine sabit cevap (selam, teşekkür…; kılavuz iddiası yok). */
   sources: ChatSource[];
   /** true: kırmızı uyarı + yetkili teknisyen */
   risk: boolean;
