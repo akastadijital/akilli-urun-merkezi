@@ -7,13 +7,14 @@ import { messages } from "@/lib/ai/messages";
 import { pickProvider } from "@/lib/ai/provider";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
+import { dagitikIzin } from "@/lib/hiz-siniri";
 import { getServiceSupabase } from "@/lib/supabase";
 import { parseChatRequest } from "@/lib/validate";
 
 const perSession = createRateLimiter({ limit: 20, windowMs: 10 * 60_000 });
 const perIp = createRateLimiter({ limit: 60, windowMs: 10 * 60_000 });
 // Oturum kimliği ve (taklit edilebilen) IP başlıkları döndürülerek aşılabildiği için, LLM maliyetini sınırlayan genel tavan:
-// örnek başına 10 dakikada en çok 600 soru. Kalıcı/dağıtık sınır (Cloudflare/Upstash) üretimde ayrıca gerekir.
+// örnek başına 10 dakikada en çok 600 soru. Aynı sınırlar veritabanında bütün örnekler için ortak sayılır (dagitikIzin).
 const globalCeiling = createRateLimiter({ limit: 600, windowMs: 10 * 60_000 });
 
 function clientIp(request: Request): string {
@@ -50,6 +51,17 @@ export async function POST(request: Request) {
   if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request)) || !allowRequest(globalCeiling, "tum")) {
     return Response.json({ error: "rate_limited" }, { status: 429 });
   }
+  // Bellek sınırı yalnızca bu örneği görür; birden çok örnekte (sunucusuz) ortak tavan veritabanında.
+  const dagitik = await dagitikIzin(
+    getServiceSupabase(),
+    [
+      { tur: "sohbet:oturum", deger: req.sessionId, sinir: perSession.limit },
+      { tur: "sohbet:ip", deger: clientIp(request), sinir: perIp.limit },
+      { tur: "sohbet:tum", deger: "tum", sinir: globalCeiling.limit },
+    ],
+    perIp.windowMs / 1000,
+  );
+  if (!dagitik) return Response.json({ error: "rate_limited" }, { status: 429 });
 
   const backend = resolveBackend();
   if (!backend) {

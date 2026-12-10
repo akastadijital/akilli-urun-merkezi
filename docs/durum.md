@@ -22,7 +22,6 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| A (yigittopuz) | Tam CSP | a/csp | `next.config.ts`, `src/lib/csp.ts`, `e2e/csp.spec.ts` | 2026-12-10 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

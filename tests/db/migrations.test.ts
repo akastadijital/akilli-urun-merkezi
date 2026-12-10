@@ -950,3 +950,39 @@ describe("AB uygunluk beyanı (B): products.declaration_url", () => {
     await db.exec("update products set declaration_url = null where slug = 'pk-200'");
   });
 });
+
+describe("dağıtık hız sınırı (A): hiz_siniri_say", () => {
+  const say = async (anahtarlar: string[], sinirlar: number[], pencere = 600) =>
+    (await db.query<{ ok: boolean }>("select public.hiz_siniri_say($1, $2, $3) as ok", [anahtarlar, sinirlar, pencere]))
+      .rows[0].ok;
+
+  it("sınıra kadar izin verir, sonra reddeder; anahtarlar birbirini etkilemez", async () => {
+    for (let i = 0; i < 3; i++) expect(await say(["t:a"], [3])).toBe(true);
+    expect(await say(["t:a"], [3])).toBe(false);
+    expect(await say(["t:b"], [3])).toBe(true);
+  });
+
+  it("birden çok anahtar tek çağrıda: biri aşılırsa ret, hepsi sayılır", async () => {
+    expect(await say(["t:c", "t:tum"], [1, 100])).toBe(true);
+    expect(await say(["t:c", "t:tum"], [1, 100])).toBe(false);
+    expect(Number((await db.query<{ sayi: number }>("select sayi from public.hiz_siniri where anahtar = 't:tum'")).rows[0].sayi)).toBe(2);
+  });
+
+  it("geçersiz çağrı reddedilir: boş, eşit olmayan diziler, 8'den çok anahtar, sınır 0, pencere dışı, uzun anahtar", async () => {
+    await expect(say([], [])).rejects.toThrow(/geçersiz/);
+    await expect(say(["t:d"], [1, 2])).rejects.toThrow(/geçersiz/);
+    await expect(say(Array.from({ length: 9 }, (_, i) => `t:${i}`), Array(9).fill(1))).rejects.toThrow(/geçersiz/);
+    await expect(say(["t:d"], [0])).rejects.toThrow(/geçersiz/);
+    await expect(say(["t:d"], [1], 0)).rejects.toThrow(/geçersiz/);
+    await expect(say(["t:d"], [1], 86401)).rejects.toThrow(/geçersiz/);
+    await expect(say(["x".repeat(121)], [1])).rejects.toThrow();
+  });
+
+  it("anon fonksiyonu çağıramaz, tabloyu okuyamaz ve yazamaz", async () => {
+    await asAnon(async () => {
+      await expect(db.query("select public.hiz_siniri_say(array['t:e'], array[1], 600)")).rejects.toThrow(/permission denied/);
+      expect((await db.query("select * from public.hiz_siniri")).rows).toEqual([]);
+      await expect(db.query("insert into public.hiz_siniri (anahtar, pencere, sayi) values ('t:f', now(), 0)")).rejects.toThrow();
+    });
+  });
+});
