@@ -44,13 +44,15 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 **Ek (2026-12-10, `sozlesme`, alan değişmedi):** sohbet cümlesine (yalnız selam, teşekkür, veda, onay, "kimsin/yardım"; `src/lib/ai/sohbet.ts`) cevap `handoff: false`, `sources: []`, `followUp` yok: kılavuz iddiası olmayan sabit metin (`messages.sohbet`). İstemci kaynak satırı göstermez, servis olayı (`chat_escalation`) göndermez. Konuşmada önceden risk geçtiyse `risk: true` + `warning` yine gelir.
 
+**Ek (2026-12-10, `sozlesme`, dayanaklı uyarı; alan değişmedi):** `warning` metni artık kılavuzun kendi uyarı cümlesini sayfasıyla taşır (`⚠ GÜVENLİK UYARISI: Kılavuzun uyarısı (sayfa 9): “…”`; kılavuz başka dildeyse risk türü sayfa dilinde de yazılır). Emniyet ağı uyarı gerektirip kılavuzda uyarı cümlesi bulunamazsa `warning` = "kılavuzda bu adım için ayrı bir uyarı bulunamadı" metni ve `chat_logs.missing_warning = true` (`v_chat_ozet`'e sona eklenen sütun; migration `20261216090000_core_eksik_uyari`). Düz kılavuz alıntısında `risk` artık parçanın `is_risk` bayrağından değil, gösterilen metindeki uyarı cümlesinden gelir. Sağlayıcı istemi JSON'a `warnings: string[]` (U1… numaraları) ekler; sunucu doğrular.
+
 ## 4. Veri (gerçek şema: `supabase/migrations/`)
 
 | Tablo / görünüm | Sahip | Diğer taraf |
 | --- | --- | --- |
 | `companies`, `products`, `manuals`, `manual_chunks`, `error_codes`, `approvals`, `chat_logs` | A | B salt okur |
 | `analytics_events`, `assets_3d`, `parts` | B | A yalnızca `track()` ile yazar |
-| `v_chat_ozet` (tarih, ürün, locale, kaynaklı mı, risk, handoff, konu; metin yok) | A tanımlar | B rapor için okur (yalnızca servis rolüyle; anon göremez) |
+| `v_chat_ozet` (tarih, ürün, locale, kaynaklı mı, risk, handoff, konu, `missing_warning`; metin yok) | A tanımlar | B rapor için okur (yalnızca servis rolüyle; anon göremez) |
 
 - `0001_init.sql` ortak başlangıçtır. Sonrası: `<zaman>_core_*.sql` (A), `<zaman>_ext_*.sql` (B).
 - Şema değişikliği isteği: GitHub issue (şablon "Sözleşme / şema isteği") veya `docs/durum.md` "İstekler".

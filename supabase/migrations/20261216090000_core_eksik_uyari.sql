@@ -6,3 +6,8 @@ alter table public.chat_logs
 
 comment on column public.chat_logs.missing_warning is
   'Uyarı verildi ama kılavuzda bu adım için uyarı cümlesi bulunamadı (genel uyarı gösterildi).';
+
+-- Panel (Gelen kutusu) ve rapor bu görünümden okur (sözleşme: docs/sozlesmeler.md). Sütun sona eklenir; metin yine yok.
+create or replace view public.v_chat_ozet with (security_invoker = true) as
+  select created_at, product_id, locale, grounded, risk, handoff, topic, missing_warning
+  from public.chat_logs;
