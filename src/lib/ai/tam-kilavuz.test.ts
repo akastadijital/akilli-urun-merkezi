@@ -196,6 +196,64 @@ describe("tam kılavuz modu (deney)", () => {
     expect(bulmaz.handoff).toBe(true);
   });
 
+  describe("uyarı ilgisi (İngilizce, kılavuz boyunda df)", () => {
+    const en = (id: string, pageStart: number, sectionTitle: string, content: string): ChunkRecord => ({
+      id,
+      pageStart,
+      sectionTitle,
+      partTag: null,
+      isRisk: false,
+      content,
+    });
+    // Her yerde geçen sözcükler (turn, power, switch, sewing machine, before, work, starting) dolgu parçalarıyla yaygınlaşır.
+    const dolgu = Array.from({ length: 12 }, (_, i) =>
+      en(`f${i}`, 40 + i, `Setting ${i}`, "Turn the power switch ON before starting the work and follow these steps on the sewing machine."),
+    );
+    const kilavuz: ChunkRecord[] = [
+      en("e1", 10, "Thread tension", "WARNING: Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine. Turn tension nut 2 clockwise to increase the needle thread tension."),
+      en("e4", 30, "Bobbin", "Open the bobbin case latch and remove the bobbin."),
+      ...dolgu,
+      en("e2", 57, "Error codes", "E302 Head tilt detection. ⚠ ADDED WARNING: Turn the power switch OFF before checking the motor pulley. Hold switch 3 and turn the power ON to see the last error code."),
+    ];
+    const enStore: ChunkStore = { load: async () => ({ productId: "p2", chunks: kilavuz, manualLocale: "en" }) };
+    const sorEn = async (q: string, p: LlmProvider) => {
+      const a = await answerQuestion(req(q, { locale: "en" }), { store: enStore, provider: p, mod: "tam" });
+      if (!a) throw new Error("ürün yok");
+      return a;
+    };
+    const no = async (metin: string) => {
+      const { p, cagrilar } = sahte('{"answer":"","sourceIds":[]}');
+      await sorEn("x", p);
+      const n = cagrilar[0].system.match(new RegExp(`\\[(U\\d+) \\| page \\d+\\] [^\\n]*${metin}`))?.[1];
+      expect(n, metin).toBeTruthy();
+      return n;
+    };
+
+    it("iş adı taşımayan genel enerji kesme uyarısı, cevap adım yaptırıyorsa gösterilir (ortak sözcük gerekmez)", async () => {
+      const u = await no("following work");
+      const { p } = sahte(`{"answer":"Turn tension nut 2 clockwise.","sourceIds":["e1"],"warnings":["${u}"]}`);
+      const a = await sorEn("how do I make the thread tighter", p);
+      expect(a.risk).toBe(true);
+      expect(a.warning).toContain("following work");
+    });
+
+    it("belirli bir işe ait uyarı (motor kasnağı) o iş cevapta yoksa gösterilmez", async () => {
+      const u = await no("motor pulley");
+      const { p } = sahte(`{"answer":"Hold switch 3 and turn the power ON to see the last error code.","sourceIds":["e2"],"warnings":["${u}"]}`);
+      const a = await sorEn("screen shows an error, how do I see which one", p);
+      expect(a.warning ?? "").not.toContain("pulley");
+    });
+
+    it("cevap alıntıya düşse de LLM'in seçtiği uyarı gösterilir (alıntı bölümünde uyarı olmasa da)", async () => {
+      const u = await no("following work");
+      const { p } = sahte(`{"answer":"Remove the bobbin after 45 seconds.","sourceIds":["e4"],"warnings":["${u}"]}`);
+      const a = await sorEn("how do I take out the bobbin", p);
+      expect(a.answer).toContain("bobbin case latch"); // alıntı
+      expect(a.risk).toBe(true);
+      expect(a.warning).toContain("following work");
+    });
+  });
+
   it("sağlayıcı yoksa mod etkisiz: parça modu gibi kılavuz alıntısı", async () => {
     const a = await answerQuestion(req("E-12 hatası"), { store, provider: null, mod: "tam" });
     expect(a?.sources.map((s) => s.pageStart)).toEqual([20]);

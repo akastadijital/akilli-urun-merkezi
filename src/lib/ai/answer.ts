@@ -181,7 +181,7 @@ const kokler = (t: string) =>
  * kılavuzda SEYREK geçen (parçaların ≤%15'i) bir sözcüğü paylaşıyorsa ilgilidir ("power", "switch", "machine" gibi her
  * yerde geçen sözcükler sayılmaz). Emniyet ağları (sorudaki risk, cevaptaki tehlikeli adım) yine genel uyarı ekler.
  */
-function uyariIlgili(uyari: string, metin: string, tum: ChunkRecord[]): boolean {
+function uyariIlgili(uyari: string, metin: string, tum: ChunkRecord[], adimVar: boolean): boolean {
   let df = kokSikligi.get(tum);
   if (!df) {
     df = new Map();
@@ -189,10 +189,22 @@ function uyariIlgili(uyari: string, metin: string, tum: ChunkRecord[]): boolean 
     kokSikligi.set(tum, df);
   }
   const sinir = Math.max(2, tum.length * 0.15);
+  // Tehlikeyi anlatan sözcükler işi belirtmez: "Be sure to turn the power OFF before the following work in order to prevent
+  // personal injury due to unintentional starting" (JUKI) seyrek ama genel sözcükler taşır.
+  const ozel = [...kokler(uyari)].filter((k) => (df.get(k) ?? 0) <= sinir && !GENEL_KOK.has(k));
+  // İş adı taşımayan genel uyarı (enerji kesme, sıcak yüzey…): cevap adım yaptırıyorsa ilgilidir (canlı deneme 2: iplik
+  // gerginliği ayarına "gücü kapatın" uyarısı süzülüp kaçmıştı).
+  if (ozel.length === 0) return adimVar;
   const metinK = kokler(metin);
-  for (const k of kokler(uyari)) if (metinK.has(k) && (df.get(k) ?? 0) <= sinir) return true;
-  return false;
+  return ozel.some((k) => metinK.has(k));
 }
+
+/** Uyarının tehlikeyi/sonucu anlatan sözcükleri (kök, ilk 6 harf): ilgi denetiminde işin adı sayılmaz. */
+const GENEL_KOK = new Set(
+  "injury injuri person preven order uninte accide hazard danger warnin cautio seriou death severe burns risk risking riskin otherw always never sure ensure".split(
+    " ",
+  ).map((w) => w.slice(0, 6)),
+);
 
 /** Sağlayıcı cevabını doğrula: yalnızca getirilen parçalara atıf yapılmış ve boş olmayan cevap kabul edilir. */
 function parseProviderAnswer(
@@ -405,8 +417,10 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
         ({ answer: body, used, warnings: llmUyarilari } = parsed);
         llmYazdi = true;
       } else if (parsed) {
-        // Sayı kaynakta yok: LLM'in seçtiği ilk parçanın kendi alıntısı (sözcük aramasından daha isabetli).
+        // Sayı kaynakta yok: LLM'in seçtiği ilk parçanın kendi alıntısı (sözcük aramasından daha isabetli). LLM'in bu iş için
+        // seçtiği (numarası doğrulanmış) uyarılar da gösterilir: alıntı bölümünde uyarı yoksa kaçmasın (canlı deneme 2: PTFE).
         alinti(parsed.used[0]);
+        llmUyarilari = parsed.warnings;
       }
     } catch (err) {
       console.error("LLM sağlayıcı hatası, kılavuz alıntısına düşüldü:", err instanceof Error ? err.message : err);
@@ -478,7 +492,8 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   // Tam kılavuz modunda LLM cevabı için uyarı, soru/cevapla seyrek bir sözcük paylaşmalı (`uyariIlgili`). Alıntıda gösterilen
   // metnin kendi uyarısı, 3D'de seçilen parçanın uyarısı ve cevaba aynen yazılan uyarı her zaman gösterilir.
   const ilgili = (u: KilavuzUyarisi) =>
-    !(tam && llmYazdi) || uyariIlgili(u.metin, [req.question, ...earlier, body].join(" "), loaded.chunks);
+    !(tam && llmYazdi) ||
+    uyariIlgili(u.metin, [req.question, ...earlier, body].join(" "), loaded.chunks, cevapTalimatlari.length > 0);
   let gosterilen = tekil([...llmUyarilari.filter(ilgili), ...yankilanan, ...alintiUyarilari, ...seciliUyarilar]);
   // Ağ çalıştı, LLM uyarı seçmedi: kullanılan parçaların uyarılarından, cevabın/sorunun risk türüyle örtüşenler.
   const agTurleri = ag ? riskTurleri([req.question, ...earlier, body].join(" ")) : [];
