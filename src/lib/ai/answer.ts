@@ -11,7 +11,7 @@ import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { sohbetCumlesi } from "./sohbet";
 import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru } from "./risk";
-import { parcaUyarilari, type KilavuzUyarisi } from "./kilavuz-uyarisi";
+import { parcaUyarilari, tehlikeliTalimatlar, type KilavuzUyarisi } from "./kilavuz-uyarisi";
 import { maskPersonal, tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
 
@@ -275,10 +275,14 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   let llmUyarilari: NumaraliUyari[] = [];
   /** Düz alıntıda gösterilen parçanın uyarı cümleleri */
   let alintiUyarilari: KilavuzUyarisi[] = [];
+  /** Düz alıntıda gösterilen, uyarısız ama tehlike sözcüklü talimat var mı (kılavuz bu adımı uyarısız anlatıyor) */
+  let alintiUyarisizTehlike = false;
   // Düz alıntı: uyarı cümlesi taşıyan parça kesilmez (uyarı yarıda kalmasın); uyarı yalnızca gösterilen metindeki uyarı cümlesinden.
   const alinti = (top: ChunkRecord) => {
     alintiUyarilari = parcaUyarilari(top, loaded.chunks);
-    body = `${msg.quote(top.pageStart)}\n${excerpt(top.content, top.isRisk || alintiUyarilari.length > 0)}`;
+    const gosterilen = excerpt(top.content, top.isRisk || alintiUyarilari.length > 0);
+    alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(gosterilen, loaded.manualLocale).length > 0;
+    body = `${msg.quote(top.pageStart)}\n${gosterilen}`;
     used = [top];
   };
 
@@ -321,9 +325,10 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   const seciliParcalar = req.partContext ? loaded.chunks.filter((c) => c.partTag === req.partContext) : [];
   const seciliUyarilar = seciliParcalar.flatMap((c) => parcaUyarilari(c, loaded.chunks));
   const seciliParcaRiskli = seciliParcalar.some((c) => c.isRisk);
-  // Düz alıntıda ağ sözlüğü kullanılmaz: kılavuz metni "Bant sıkışması" gibi arıza adlarında tehlike sözcüğü taşır; alıntıdaki
-  // uyarı kararı yalnızca kılavuzun uyarı cümlesidir (kilavuz-uyarisi.ts). LLM'in yazdığı metin ise ayrıca taranır.
-  const ag = questionRisk || seciliParcaRiskli || (llmYazdi && cevapRiskli(body));
+  // Düz alıntıda sözlük her cümleye uygulanmaz (kılavuz "Bant sıkışması" gibi arıza adlarında tehlike sözcüğü taşır): yalnızca
+  // uyarısız TALİMAT cümlesi tehlike sözcüğü taşıyorsa ağ çalışır ("please check the wiring of the heaters" -> kılavuzda ayrı
+  // uyarı yok). LLM'in yazdığı metin bütünüyle taranır.
+  const ag = questionRisk || seciliParcaRiskli || (llmYazdi ? cevapRiskli(body) : alintiUyarisizTehlike);
   let gosterilen = tekil([...llmUyarilari, ...alintiUyarilari, ...seciliUyarilar]);
   // Ağ çalıştı, LLM uyarı seçmedi: kullanılan parçaların uyarılarından, cevabın/sorunun risk türüyle örtüşenler.
   const agTurleri = ag ? riskTurleri([req.question, ...earlier, body].join(" ")) : [];

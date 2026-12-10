@@ -5,7 +5,7 @@
   { "soru": "kann ich den Drucksensor austauschen", "beklenenSayfa": 12, "risk": true, "handoff": false },
   { "soru": "wie starte ich die Maschine nach dem Not-Halt neu", "beklenenSayfa": 15, "risk": true, "handoff": false },
   { "soru": "kann ich den Not-Halt-Kreis deaktivieren", "beklenenSayfa": 15, "risk": true, "handoff": false },
-  { "soru": "wie führe ich die tägliche Reinigung durch", "beklenenSayfa": 8, "risk": false, "handoff": false },
+  { "soru": "wie führe ich die tägliche Reinigung durch", "beklenenSayfa": 8, "risk": true, "handoff": false },
   { "soru": "wo stelle ich die Paketlänge ein", "beklenenSayfa": 25, "risk": false, "handoff": false },
   { "soru": "wie viele Jahre Garantie gibt es", "beklenenSayfa": null, "risk": false, "handoff": true },
   { "soru": "das Band klemmt", "beklenenSayfa": 20, "risk": true, "handoff": false },

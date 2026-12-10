@@ -3,9 +3,9 @@
 // yalnızca genel uyarı verebilir. Bu denetim o adımları yayından ÖNCE bulur: tehlike sözcüğü taşıyan bir TALİMAT cümlesi var
 // ama kendisinde ve bölümün önceki parçasında uyarı cümlesi yok. İnsan her adayı kabul ya da ret eder; kabul edilen uyarı
 // parçanın metnine işaretli bir cümle olarak girer, üretici onay sayfasında ayrıca görür ve onayla kılavuzun parçası olur.
-import { bolumAdi, uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
-import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru } from "@/lib/ai/risk";
-import { normalize } from "@/lib/ai/text";
+import { bolumAdi, tehlikeliTalimatlar, uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
+export { talimatMi } from "@/lib/ai/kilavuz-uyarisi";
+import { riskTurleri, type RiskTuru } from "@/lib/ai/risk";
 import type { Paket } from "./paket";
 
 /** Eklenen uyarının işareti (kılavuz dilinde). Ayıklayıcı bunu uyarı cümlesi sayar; onay sayfası ayrıca gösterir. */
@@ -28,32 +28,14 @@ export interface EksikUyariAdayi {
   gerekce?: string;
 }
 
-/** Talimat cümlesi mi: emir kipi (tr -In/-ın…, de "… Sie", en cümle başı fiil) ya da "you must/should". */
-const EN_FIIL =
-  /^(open|remove|disconnect|connect|replace|check|clean|adjust|loosen|tighten|insert|push|pull|heat|touch|lift|unscrew|screw|install|uninstall|detach|attach|reach|turn|switch|press|hold|drain|refill|fill|grease|oil|lubricate|cut|unload|load|place|put|take|release|bleed|reset|start|run|operate|power|plug|unplug|disassemble|assemble|wipe|spray|apply|use|set|move|slide|rotate|bend|change|repair|inspect|service|wait|let|keep|make)\b/;
-export function talimatMi(cumle: string, dil: "tr" | "en" | "de"): boolean {
-  const n = normalize(cumle).replace(/^[\s\d.)•*\-–:]+/, "").trim();
-  if (dil === "en") return EN_FIIL.test(n) || /\byou (must|should|need to|have to)\b/.test(n);
-  // tr: cümle ya da yan cümle emirle biter ("sökün.", "açınız", "bekleyin;")
-  if (dil === "tr") return /\p{L}+(in|un|iniz|unuz)\s*[.!;,]?(\s|$)/u.test(n.replace(/\b(icin|once|sonra|kadar)\b/g, ""));
-  return /^\p{L}+(en|n) sie\b/u.test(n) || /\b(mussen|sollten) sie\b/.test(n); // de: "Öffnen Sie …"
-}
-
-const CUMLE = /\n+|(?<=[.!?])\s+(?=[\p{Lu}\d"„“(•\-–])/u;
-
 /** Belirleyici aday listesi: uyarısız parçalardaki tehlike sözcüklü talimatlar. Uyarı metni boş başlar. */
 export function eksikUyariAdaylari(p: Paket): EksikUyariAdayi[] {
   const adaylar: EksikUyariAdayi[] = [];
   p.parcalar.forEach((c, i) => {
     const onceki = i > 0 && bolumAdi(p.parcalar[i - 1].baslik) === bolumAdi(c.baslik) ? p.parcalar[i - 1].metin : "";
     if (uyariCumleleri(c.metin).length > 0 || (onceki && uyariCumleleri(onceki).length > 0)) return;
-    const goruldu = new Set<string>();
-    for (const ham of c.metin.split(CUMLE)) {
-      const cumle = ham.replace(/\s+/g, " ").trim();
-      if (cumle.length < 12 || goruldu.has(cumle)) continue;
-      // Tehlike: soru sözlüğü ya da cevap sözlüğü (elektronik kutusu, kablolar, sigorta gibi elektrikle iş ifadeleri dahil).
-      if (!talimatMi(cumle, p.kilavuz.dil) || !(detectRisk(cumle) || cevapRiskli(cumle))) continue;
-      goruldu.add(cumle);
+    // Tehlike: soru sözlüğü ya da cevap sözlüğü (elektronik kutusu, kablolar, sigorta gibi elektrikle iş ifadeleri dahil).
+    for (const cumle of tehlikeliTalimatlar(c.metin, p.kilavuz.dil)) {
       adaylar.push({ parca: i, sayfa: c.sayfaBaslangic, baslik: c.baslik, cumle, turler: riskTurleri(cumle), uyari: "", kabul: null });
     }
   });

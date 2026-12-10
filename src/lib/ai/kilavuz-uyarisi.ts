@@ -4,7 +4,7 @@
 // kendi uyarı/önlem cümlelerine dayanır: LLM cevabında yalnızca kullanıcıya yaptırdığı adıma uyan uyarıyı seçer (numarasıyla,
 // sunucu doğrular); düz alıntıda gösterilen metin bir uyarı cümlesi içeriyorsa uyarı çıkar.
 // Belirleyici ve saf: aynı metin her zaman aynı uyarıları verir (veritabanı/migration değişmez, yayındaki kılavuzlarda çalışır).
-import { detectRisk, riskTurleri, type RiskTuru } from "./risk";
+import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru } from "./risk";
 import { normalize } from "./text";
 import type { ChunkRecord } from "./store";
 
@@ -41,8 +41,15 @@ const KORUYUCU =
 /** Enerji kilitleme (LOTO) talimatı kendi başına önlemdir ("Makineyi durdurun ve enerjiyi kilitleyin (LOTO)."). */
 const KILITLEME = /\b(loto|lockout|tagout|lock out|tag out|kilitleyin|kilitleme|freischalten|sperren sie)\b/;
 
-/** Cümle sınırı: satır sonu ya da nokta/ünlem/soru işaretinden sonra büyük harf, rakam ya da madde işareti. */
-const CUMLE = /\n+|(?<=[.!?])\s+(?=[\p{Lu}\d"„“(•\-–])/u;
+/** Enerjiyi kesme talimatı kendi başına önlemdir ("Be sure the grinder is unplugged.", "ensure the unit is removed from the power source"). */
+const ENERJI_KES =
+  /\b(unplug\w*|disconnect\w* (the )?(power|mains|plug|cord|unit|machine)|(removed|disconnected|unplugged) from (the )?(power|mains|outlet|socket)|turn (the )?power off|power (is )?(off|disconnected)|fisten cek\w*|fisini cek\w*|enerji\w* kes\w*|netzstecker zieh\w*|vom netz (ge)?trenn\w*|stromlos|spannungsfrei)\b/;
+
+/**
+ * Cümle sınırı: satır sonu ya da nokta/ünlem/soru işaretinden sonra büyük harf, rakam ya da madde işareti. U+FFFD: bozuk
+ * glifli PDF'lerde (Avantco) nokta yerine geçen karakter.
+ */
+export const CUMLE = /\n+|(?<=[.!?�])\s+(?=[\p{Lu}\d"„“(•\-–])/u;
 
 /** Bir metnin uyarı cümleleri (özgün biçimiyle, sırayla, yinelenmeden). */
 export function uyariCumleleri(metin: string): string[] {
@@ -54,8 +61,10 @@ export function uyariCumleleri(metin: string): string[] {
     const n = ` ${normalize(c)} `;
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
-    if (sozcuk.length < 3) continue;
-    const uyari = ISARET.test(n) || KORUYUCU.test(n) || KILITLEME.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
+    if (sozcuk.length < 2) continue;
+    const icerik = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
+    // Yalnız işaret sözcüğüyle tanınan cümle en az 3 içerik sözcüğü taşımalı; önlem cümlesi kısa olabilir ("Çözücü kullanmayın.").
+    const uyari = icerik || (ISARET.test(n) && sozcuk.length >= 3);
     if (uyari && !goruldu.has(n)) {
       goruldu.add(n);
       sonuc.push(c);
@@ -90,6 +99,33 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
       goruldu.add(k);
       sonuc.push({ metin, sayfa: c.pageStart, parcaId: c.id, turler: riskTurleri(metin) });
     }
+  }
+  return sonuc;
+}
+
+/** Talimat cümlesi mi: emir kipi (tr -In/-ın…, de "… Sie", en cümle ya da yan cümle başı fiil, "please check") ya da "you must". */
+const EN_FIIL =
+  "open|remove|disconnect|connect|replace|check|clean|adjust|loosen|tighten|insert|push|pull|heat|touch|lift|unscrew|screw|install|uninstall|detach|attach|reach|turn|switch|press|hold|drain|refill|fill|grease|oil|lubricate|cut|unload|load|place|put|take|release|bleed|reset|start|run|operate|power|plug|unplug|disassemble|assemble|wipe|spray|apply|use|set|move|slide|rotate|bend|change|repair|inspect|service|wait|let|keep|make|raise|lower";
+const EN_TALIMAT = new RegExp(`(^|[,;:]\\s*)(please\\s+)?(${EN_FIIL})\\b`);
+export function talimatMi(cumle: string, dil: "tr" | "en" | "de"): boolean {
+  const n = normalize(cumle).replace(/^[\s\d.)•*\-–:]+/, "").trim();
+  if (dil === "en") return EN_TALIMAT.test(n) || /\byou (must|should|need to|have to)\b/.test(n);
+  // tr: cümle ya da yan cümle emirle biter ("sökün.", "açınız", "bekleyin;")
+  if (dil === "tr") return /\p{L}+(in|un|iniz|unuz)\s*[.!;,]?(\s|$)/u.test(n.replace(/\b(icin|once|sonra|kadar)\b/g, ""));
+  return /^\p{L}+(en|n) sie\b/u.test(n) || /\b(mussen|sollten) sie\b/.test(n); // de: "Öffnen Sie …"
+}
+
+/**
+ * Tehlike sözcüğü taşıyan talimat cümleleri (uyarı cümlesi olmayanlar): kılavuz bu adımı uyarısız anlatıyor.
+ * Sohbette düz alıntıda emniyet ağıdır ("kılavuzda ayrı uyarı yok" uyarısı); yayın öncesi eksik uyarı denetiminin adayıdır.
+ */
+export function tehlikeliTalimatlar(metin: string, dil: "tr" | "en" | "de"): string[] {
+  const uyarilar = new Set(uyariCumleleri(metin));
+  const sonuc: string[] = [];
+  for (const ham of metin.split(CUMLE)) {
+    const c = ham.replace(/\s+/g, " ").trim();
+    if (c.length < 12 || uyarilar.has(c) || sonuc.includes(c)) continue;
+    if (talimatMi(c, dil) && (detectRisk(c) || cevapRiskli(c))) sonuc.push(c);
   }
   return sonuc;
 }

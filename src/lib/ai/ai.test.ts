@@ -353,9 +353,12 @@ describe("risk sözlüğü (emniyet denetimi bulguları)", () => {
     expect(a?.answer).toContain("GÜVENLİK UYARISI");
   });
 
-  it("kılavuz alıntısı (insan gözden geçirmiş işaretsiz parça) fazladan uyarı üretmez", async () => {
+  it("kılavuz alıntısında uyarı kılavuzun kendi önlem cümlesinden gelir, sözlükten uydurulmaz (kararlar.md 2026-12-10)", async () => {
     const a = await answerQuestion(req("günlük temizlik nasıl yapılır"), { store: store(chunks) });
-    expect(a?.risk).toBe(false);
+    expect(a?.risk).toBe(true);
+    expect(a?.warning).toBe("⚠ GÜVENLİK UYARISI: Kılavuzun uyarısı (sayfa 31): “Çözücü kullanmayın.”");
+    const hata = await answerQuestion(req("E-12 hatası ne demek"), { store: store(chunks) });
+    expect(hata?.risk).toBe(false); // "Bant sıkışması" arıza adıdır, uyarı değil
   });
 });
 
