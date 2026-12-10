@@ -41,6 +41,7 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
       "VORSICHT: Quetschgefahr an der Riemenscheibe.",
       "Wearing gloves is recommended - melted material may pour out unexpectedly.",
       "Tragen Sie Schutzhandschuhe beim Wechseln der Düse.",
+      "Makineyi durdurun ve enerjiyi kilitleyin (LOTO).",
     ])
       expect(uyariCumleleri(t), t).toHaveLength(1);
   });

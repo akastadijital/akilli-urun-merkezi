@@ -26,7 +26,7 @@ const ONLEM = [
   // en
   /\b(never|do not|don'?t|must|always|avoid|before|make sure|ensure|keep (your )?(hands|fingers|body|clothing|hair)|keep away|wear|careful|risk|hazard|injur\w*|burns?|shock|only (when|after|by)|could (cause|lead|result)|(may|can|will) (cause|lead|result)|(may|can|will) (get|become|be) (very |extremely )?hot|exercise caution|unplug|disconnect)\b/,
   // tr (normalize: ı->i, ü->u, ö->o, ç->c, ş->s, ğ->g)
-  /\b(asla|kesinlikle|mutlaka|once|dikkat|tehlike|yaralan\w*|yanik\w*|carp\w*|takin|giyin|emin olun|sakin|uzak tut\w*|fisten cek\w*|fisini cek\w*|enerji\w* kes\w*)\b/,
+  /\b(asla|kesinlikle|mutlaka|ancak|once|dikkat|tehlike|yaralan\w*|yanik\w*|carp\w*|takin|giyin|emin olun|sakin|uzak tut\w*|fisten cek\w*|fisini cek\w*|enerji\w* kes\w*)\b/,
   /\w(mayin|meyin|mayiniz|meyiniz)\b/,
   // de
   /\b(nie|niemals|nicht|keine?[nmrs]?|bevor|vor dem|vor der|immer|stets|vorsicht|gefahr|verletz\w*|verbrenn\w*|tragen|sicherstellen|achten sie|trennen|sperren|abkuhlen|abgekuhlt|ziehen sie den netzstecker)\b/,
@@ -37,6 +37,9 @@ const ONLEM = [
 /** Koruyucu donanım tavsiyesi kendi başına uyarıdır ("Wearing gloves is recommended - melted material may pour out"). */
 const KORUYUCU =
   /\b(gloves|goggles|safety glasses|eye protection|ear protection|hearing protection|face shield|respirator|protective (clothing|equipment)|eldiven|koruyucu gozluk|kulak koruyucu|maske|schutzhandschuh\w*|handschuh\w*|schutzbrille|gehorschutz|atemschutz)\b/;
+
+/** Enerji kilitleme (LOTO) talimatı kendi başına önlemdir ("Makineyi durdurun ve enerjiyi kilitleyin (LOTO)."). */
+const KILITLEME = /\b(loto|lockout|tagout|lock out|tag out|kilitleyin|kilitleme|freischalten|sperren sie)\b/;
 
 /** Cümle sınırı: satır sonu ya da nokta/ünlem/soru işaretinden sonra büyük harf, rakam ya da madde işareti. */
 const CUMLE = /\n+|(?<=[.!?])\s+(?=[\p{Lu}\d"„“(•\-–])/u;
@@ -52,7 +55,7 @@ export function uyariCumleleri(metin: string): string[] {
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
     if (sozcuk.length < 3) continue;
-    const uyari = ISARET.test(n) || KORUYUCU.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
+    const uyari = ISARET.test(n) || KORUYUCU.test(n) || KILITLEME.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
     if (uyari && !goruldu.has(n)) {
       goruldu.add(n);
       sonuc.push(c);

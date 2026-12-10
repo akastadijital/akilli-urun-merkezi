@@ -4,11 +4,25 @@
 //   aktar   <paket.json> [--demo-bitis YYYY-AA-GG] [--cikti dosya.sql]   paketi TASLAK olarak aktaran SQL; --demo-bitis: satış demosu (onaysız, süreli; /demo sayfasında konuşur, /p ve /c'de görünmez)
 //   kalite  <paket.json> [--cikti kalite.md]   onaydan önce üreticiye verilecek kalite listesi + 0-100 puan (sayfa atlaması, hata kodu, risk tutarlılığı); kritik bulguda çıkış kodu 3
 //   fark    <eski.json> <yeni.json> [--cikti fark.md]   iki revizyon arasındaki değişiklik özeti (üretici onayı öncesi); risk kaldırılırsa öne çıkar
+//   uyari-denetimi <paket.json> [--saglayici claude] [--cikti adaylar.json]   yayın öncesi eksik uyarı denetimi: uyarısız bölümdeki
+//           tehlikeli talimatlar; --saglayici ile LLM eler ve uyarı metni önerir (ANTHROPIC_API_KEY ortamdan). Her aday için
+//           "kabul" (true/false) ve "uyari" metnini JSON'da siz doldurursunuz; LLM kabul etmez
+//   uyari-ekle <paket.json> <adaylar.json> --cikti <yeni-paket.json>   kabul edilen uyarıları "⚠ EK UYARI:" satırıyla pakete işler
+//           (üretici onay sayfasında ayrıca görür)
 //   yayinla --urun <slug> --dil <tr|en|de> --revizyon "<rev>" --onaylayan "<üretici sorumlusu>" [--not "..."] [--cikti dosya.sql]
 // Gizli anahtar gerekmez; SQL'i siz inceleyip çalıştırırsınız.
 import { readFileSync, writeFileSync } from "node:fs";
 import { farkHesapla, farkMarkdown } from "../../src/lib/manual/fark";
 import { kaliteDegerlendir, kaliteMarkdown } from "../../src/lib/manual/kalite";
+import {
+  denetimCevabiUygula,
+  denetimIstemi,
+  denetimMarkdown,
+  eksikUyariAdaylari,
+  uyarilariEkle,
+  type EksikUyariAdayi,
+} from "../../src/lib/manual/eksik-uyari";
+import { createClaudeProvider } from "../../src/lib/ai/provider";
 import { aktarimSql, denetle, yayinSql } from "../../src/lib/manual/paket";
 import { demoBitisDenetle } from "../../src/lib/tarih";
 
@@ -71,6 +85,48 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   const f = farkHesapla(paketOku(rest[0]), paketOku(rest[1]));
   cikti(farkMarkdown(f), arg(rest, "cikti"));
   if (f.kritik.length) process.exitCode = 3;
+} else if (komut === "uyari-denetimi") {
+  const p = paketOku(rest[0]);
+  const baslik = `${p.urun.ad} ${p.urun.model} · ${p.kilavuz.dil} · ${p.kilavuz.revizyon}`;
+  void (async () => {
+    let adaylar = eksikUyariAdaylari(p);
+    if (arg(rest, "saglayici") === "claude" && adaylar.length > 0) {
+      if (!process.env.ANTHROPIC_API_KEY) {
+        console.error("ANTHROPIC_API_KEY ortam değişkeni yok.");
+        process.exit(2);
+      }
+      const provider = createClaudeProvider(process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_MODEL || undefined);
+      adaylar = denetimCevabiUygula(await provider.complete(denetimIstemi(p, adaylar)), adaylar);
+    }
+    const dosya = arg(rest, "cikti");
+    if (dosya) {
+      writeFileSync(dosya, JSON.stringify(adaylar, null, 2), "utf8");
+      console.log(`Adaylar yazıldı: ${dosya} (her biri için "kabul" ve "uyari" alanını doldurun)`);
+    }
+    console.log(denetimMarkdown(baslik, adaylar));
+  })().catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(2);
+  });
+} else if (komut === "uyari-ekle") {
+  const p = paketOku(rest[0]);
+  const dosya = arg(rest, "cikti");
+  if (!rest[1] || !dosya) {
+    console.error("uyari-ekle <paket.json> <adaylar.json> --cikti <yeni-paket.json>");
+    process.exit(2);
+  }
+  const adaylar = JSON.parse(readFileSync(rest[1], "utf8")) as EksikUyariAdayi[];
+  const bekleyen = adaylar.filter((a) => a.kabul === null).length;
+  if (bekleyen > 0) console.error(`UYARI: ${bekleyen} aday için karar verilmedi (kabul: null); eklenmedi.`);
+  const s = uyarilariEkle(p, adaylar);
+  for (const h of s.hatalar) console.error(`HATA: ${h}`);
+  const d = denetle(s.paket);
+  if (!d.paket || s.hatalar.length > 0) {
+    for (const h of d.hatalar) console.error(`HATA: ${h}`);
+    process.exit(1);
+  }
+  writeFileSync(dosya, `${JSON.stringify(s.paket, null, 2)}\n`, "utf8");
+  console.log(`${s.eklenen} uyarı eklendi: ${dosya}. Üretici onay sayfasında "Eklenen uyarılar" olarak görür.`);
 } else if (komut === "yayinla") {
   const urunSlug = arg(rest, "urun");
   const dil = arg(rest, "dil");
@@ -82,6 +138,6 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   }
   cikti(yayinSql({ urunSlug, dil, revizyon, onaylayan, not: arg(rest, "not") }), arg(rest, "cikti"));
 } else {
-  console.error("Komut: denetle | aktar | kalite | fark | yayinla (başlık yorumuna bakın).");
+  console.error("Komut: denetle | aktar | kalite | fark | uyari-denetimi | uyari-ekle | yayinla (başlık yorumuna bakın).");
   process.exit(2);
 }
