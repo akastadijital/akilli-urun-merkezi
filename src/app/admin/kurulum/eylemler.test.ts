@@ -36,7 +36,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("sunucu eylemleri: yetki", () => {
   it("dışa açılan eylemlerin hepsi denetlenir", () => {
     expect(tumu.map(([ad]) => ad).sort()).toEqual(
-      ["firmaKaydet", "kilavuzKaydet", "kontrolKaydet", "onayBaglantisiOlustur", "onizlemeGec", "paketAktar", "pdfdenIsle", "urunEklemeBaslat", "urunleriKaydet", "yayinla"].sort(),
+      ["eksikUyariEkle", "eksikUyariOner", "firmaKaydet", "kilavuzKaydet", "kontrolKaydet", "onayBaglantisiOlustur", "onizlemeGec", "paketAktar", "pdfdenIsle", "urunEklemeBaslat", "urunleriKaydet", "yayinla"].sort(),
     );
   });
   it.each([

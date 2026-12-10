@@ -8,6 +8,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { SITE_URL } from "@/app/(site)/site";
+import { pickProvider } from "@/lib/ai/provider";
+import { denetimCevabiUygula, denetimIstemi, eksikUyariAdaylari, uyariSatiriEkle } from "@/lib/manual/eksik-uyari";
 import { paketUret } from "@/lib/manual/isle";
 import { denetle, type Paket } from "@/lib/manual/paket";
 import { pdfSayfalari } from "@/lib/manual/pdf-oku";
@@ -19,9 +21,12 @@ import {
   firmaKilitliMi,
   formDamgasi,
   kilavuzDegisir,
+  eksikAnahtari,
   kontrolMaddeleri,
   kontrolSonrasi,
+  oneriSonrasi,
   onizlemeSonrasi,
+  uyariMetniDenetle,
   urunKilitliMi,
   urunSahipligi,
   yayinKarari,
@@ -36,6 +41,7 @@ import {
   kilavuzAktar,
   kilavuzDurumu,
   kilavuzYayinla,
+  parcaUyariYaz,
   servisVar,
   taslakIcerik,
 } from "@/modules/kurulum/cekirdek";
@@ -51,6 +57,7 @@ import {
   taslakOku,
   type KurulumTaslagi,
   type UrunTaslagi,
+  type UyariOnerisi,
 } from "@/modules/kurulum/taslak";
 import { adminYetkisi } from "../yetki";
 import type { FormDurumu } from "./_bilesen/durum";
@@ -508,7 +515,7 @@ export async function kontrolKaydet(_onceki: FormDurumu, fd: FormData): Promise<
 
   const icerik = await taslakIcerik(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
   if (icerik.durum === "yok") return { hatalar: {}, genel: icerik.neden };
-  const maddeler = kontrolMaddeleri(icerik.veri, u.paketUyarilari ?? []).map((m) => m.anahtar);
+  const maddeler = kontrolMaddeleri(icerik.veri, u.paketUyarilari ?? [], { dil: u.kilavuz.dil }).map((m) => m.anahtar);
   const isaretli = fd.getAll("kontrol").filter((v): v is string => typeof v === "string");
   const devam = metin(fd, "islem") === "devam";
   const s = kontrolSonrasi(t, u.slug, isaretli, maddeler, devam);
@@ -516,6 +523,87 @@ export async function kontrolKaydet(_onceki: FormDurumu, fd: FormData): Promise<
   const k = await taslakKaydet(s.t, damga.damga);
   if (!k.tamam) return { hatalar: {}, genel: k.neden };
   redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=${devam ? 6 : 5}`));
+}
+
+/**
+ * Adım 5: uyarısız tehlikeli adıma kılavuz dilinde uyarı ekler. Uyarı taslak kılavuzun o parçasına, talimattan hemen
+ * önce "⚠ EK UYARI:" satırıyla girer, parça riskli işaretlenir; üretici onay sayfasında "Eklenen uyarılar" altında
+ * ayrıca görür. Yalnızca 5. adımın gösterdiği adaylara (sunucuda yeniden hesaplanır) ve yalnızca taslak kılavuza.
+ */
+export async function eksikUyariEkle(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const t = g.t;
+  const u = t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
+  if (!u?.kilavuz || !u.kilitli) return { hatalar: {}, genel: "Önce paketi aktarın (4. adım)." };
+  const damga = formDamgasi(metin(fd, "guncelleme"), t.guncelleme);
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
+  const uyari = metin(fd, "uyari");
+  const hata = uyariMetniDenetle(uyari);
+  if (hata) return { hatalar: { uyari: hata }, genel: hata };
+
+  const { dil, revizyon } = u.kilavuz;
+  const icerik = await taslakIcerik(t.firmaSlug, u.slug, dil, revizyon);
+  if (icerik.durum === "yok") return { hatalar: {}, genel: icerik.neden };
+  const madde = kontrolMaddeleri(icerik.veri, [], { dil }).find((m) => m.tur === "eksik" && m.anahtar === metin(fd, "anahtar"));
+  if (!madde?.eksik) return { hatalar: {}, genel: "Bu adım artık listede yok; sayfayı yenileyin." };
+  const { parcaId, cumle } = madde.eksik;
+  const r = await parcaUyariYaz({
+    firmaSlug: t.firmaSlug,
+    urunSlug: u.slug,
+    dil,
+    revizyon,
+    parcaId,
+    yeniMetin: (eski) => (eski.includes(cumle) ? uyariSatiriEkle(eski, cumle, uyari, dil) : eski),
+  });
+  if (!r.tamam) return { hatalar: {}, genel: r.neden };
+  redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=5`));
+}
+
+/**
+ * Adım 5: uyarısız tehlikeli adımlar için yapay zekâdan öneri (gerekli mi, uyarı metni ne olmalı). Öneri taslağa yazılır,
+ * kılavuza hiçbir şey eklenmez: her adımda karar insanda. Sağlayıcı anahtarı yoksa öneri yok, uyarı elle yazılır.
+ */
+export async function eksikUyariOner(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
+  if (!(await yetkili())) return yetkisiz();
+  if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
+  const g = await taslakGetir(metin(fd, "firma"));
+  if ("hata" in g) return g.hata;
+  const t = g.t;
+  const u = t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
+  if (!u?.kilavuz || !u.kilitli) return { hatalar: {}, genel: "Önce paketi aktarın (4. adım)." };
+  const damga = formDamgasi(metin(fd, "guncelleme"), t.guncelleme);
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
+  const saglayici = pickProvider();
+  if (!saglayici) return { hatalar: {}, genel: "Yapay zekâ anahtarı tanımlı değil; uyarı metnini elle yazın." };
+
+  const { dil, revizyon } = u.kilavuz;
+  const icerik = await taslakIcerik(t.firmaSlug, u.slug, dil, revizyon);
+  if (icerik.durum === "yok") return { hatalar: {}, genel: icerik.neden };
+  const girdi = {
+    kilavuz: { dil },
+    parcalar: icerik.veri.parcalar.map((p) => ({ baslik: p.baslik, sayfaBaslangic: p.sayfaBaslangic ?? 1, metin: p.metin })),
+  };
+  const adaylar = eksikUyariAdaylari(girdi).slice(0, 60);
+  if (adaylar.length === 0) return { hatalar: {}, genel: "Uyarısız tehlikeli adım yok." };
+  let degerlendirilen;
+  try {
+    degerlendirilen = denetimCevabiUygula(await saglayici.complete(denetimIstemi(girdi, adaylar)), adaylar);
+  } catch {
+    return { hatalar: {}, genel: "Yapay zekâya ulaşılamadı; tekrar deneyin ya da uyarıyı elle yazın." };
+  }
+  const oneriler: Record<string, UyariOnerisi> = {};
+  for (const a of degerlendirilen) {
+    if (a.kabul === null && !a.uyari) continue;
+    oneriler[eksikAnahtari(a.sayfa, a.cumle)] = { uyari: a.uyari, gerekli: a.kabul !== false, ...(a.gerekce ? { gerekce: a.gerekce } : {}) };
+  }
+  const s = oneriSonrasi(t, u.slug, oneriler);
+  if ("neden" in s) return { hatalar: {}, genel: s.neden };
+  const k = await taslakKaydet(s.t, damga.damga);
+  if (!k.tamam) return { hatalar: {}, genel: k.neden };
+  redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=5`));
 }
 
 /** Adım 6 (ürün başına): önizleme okundu → onay adımına geç (kontrolü bitmiş ürün). */

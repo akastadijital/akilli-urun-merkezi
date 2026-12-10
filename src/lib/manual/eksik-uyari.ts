@@ -28,8 +28,22 @@ export interface EksikUyariAdayi {
   gerekce?: string;
 }
 
+/** Denetimin okuduğu kadarı: paket ya da veritabanındaki taslak kılavuz (sihirbaz 5. adım). */
+export interface DenetimGirdisi {
+  kilavuz: { dil: Paket["kilavuz"]["dil"] };
+  parcalar: { baslik: string; sayfaBaslangic: number; metin: string }[];
+}
+
+/** Cümleden hemen önceki satır eklenmiş uyarı mı (bu adım zaten denetlenip uyarılmış). */
+function ekUyariyla(metin: string, cumle: string): boolean {
+  const yer = metin.indexOf(cumle);
+  if (yer <= 0) return false;
+  const onceki = metin.slice(0, yer).replace(/\s+$/, "").split("\n").at(-1) ?? "";
+  return EK_UYARI_KALIP.test(onceki.trim());
+}
+
 /** Belirleyici aday listesi: uyarısız parçalardaki tehlike sözcüklü talimatlar. Uyarı metni boş başlar. */
-export function eksikUyariAdaylari(p: Paket): EksikUyariAdayi[] {
+export function eksikUyariAdaylari(p: DenetimGirdisi): EksikUyariAdayi[] {
   const adaylar: EksikUyariAdayi[] = [];
   p.parcalar.forEach((c, i) => {
     const onceki = i > 0 && bolumAdi(p.parcalar[i - 1].baslik) === bolumAdi(c.baslik) ? p.parcalar[i - 1].metin : "";
@@ -39,15 +53,26 @@ export function eksikUyariAdaylari(p: Paket): EksikUyariAdayi[] {
     // Parçada ya da bölüm başında AYNI türden uyarı varsa adım uyarılmış sayılır; ilgisiz uyarı (eldiven) elektrikle işi örtmez.
     for (const cumle of tehlikeliTalimatlar(c.metin, p.kilavuz.dil)) {
       const turler = riskTurleri(cumle);
-      if (turler.some((t) => komsuTurler.has(t))) continue;
+      if (turler.some((t) => komsuTurler.has(t)) || ekUyariyla(c.metin, cumle)) continue;
       adaylar.push({ parca: i, sayfa: c.sayfaBaslangic, baslik: c.baslik, cumle, turler: riskTurleri(cumle), uyari: "", kabul: null });
     }
   });
   return adaylar;
 }
 
+/**
+ * Uyarıyı parçanın metnine işler: talimat cümlesinden hemen önce kendi satırında, işaretli cümle olarak. Aynı satır
+ * zaten varsa metin değişmez. Cümle metinde yoksa uyarı parçanın başına girer.
+ */
+export function uyariSatiriEkle(metin: string, cumle: string, uyari: string, dil: Paket["kilavuz"]["dil"]): string {
+  const satir = `${EK_UYARI_ISARETI[dil]} ${uyari.replace(/\s+/g, " ").trim()}`;
+  if (metin.includes(satir)) return metin;
+  const yer = metin.indexOf(cumle);
+  return yer >= 0 ? `${metin.slice(0, yer)}\n${satir}\n${metin.slice(yer)}`.replace(/^\n/, "") : `${satir}\n${metin}`;
+}
+
 /** LLM'e giden eleme istemi: hangi adım gerçekten tehlikeli ve uyarı gerektirir, uyarı metni ne olmalı (kılavuz dilinde). */
-export function denetimIstemi(p: Paket, adaylar: EksikUyariAdayi[]): { system: string; user: string } {
+export function denetimIstemi(p: DenetimGirdisi, adaylar: EksikUyariAdayi[]): { system: string; user: string } {
   const dil = { tr: "Turkish", en: "English", de: "German" }[p.kilavuz.dil];
   return {
     system: [
@@ -88,7 +113,6 @@ export function denetimCevabiUygula(raw: string, adaylar: EksikUyariAdayi[]): Ek
  */
 export function uyarilariEkle(p: Paket, adaylar: EksikUyariAdayi[]): { paket: Paket; eklenen: number; hatalar: string[] } {
   const paket: Paket = { ...p, parcalar: p.parcalar.map((c) => ({ ...c })) };
-  const isaret = EK_UYARI_ISARETI[p.kilavuz.dil];
   const hatalar: string[] = [];
   let eklenen = 0;
   for (const a of adaylar.filter((x) => x.kabul === true)) {
@@ -102,10 +126,9 @@ export function uyarilariEkle(p: Paket, adaylar: EksikUyariAdayi[]): { paket: Pa
       hatalar.push(`s.${a.sayfa} "${a.cumle.slice(0, 60)}": kabul edildi ama uyarı metni boş`);
       continue;
     }
-    const satir = `${isaret} ${uyari}`;
-    if (c.metin.includes(satir)) continue;
-    const yer = c.metin.indexOf(a.cumle);
-    c.metin = yer >= 0 ? `${c.metin.slice(0, yer)}\n${satir}\n${c.metin.slice(yer)}`.replace(/^\n/, "") : `${satir}\n${c.metin}`;
+    const yeni = uyariSatiriEkle(c.metin, a.cumle, uyari, p.kilavuz.dil);
+    if (yeni === c.metin) continue;
+    c.metin = yeni;
     c.risk = true;
     eklenen++;
   }

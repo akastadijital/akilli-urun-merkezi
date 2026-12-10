@@ -295,7 +295,7 @@ async function KontrolBolumu({ t, u, geri }: { t: KurulumTaslagi; u: UrunTaslagi
   if (!u.kilavuz || !u.kilitli) return <Yok neden="Önce paketi aktarın (4. adım)." />;
   const r = await taslakIcerik(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
   if (r.durum === "yok") return <Yok neden={r.neden} />;
-  const maddeler = kontrolMaddeleri(r.veri, u.paketUyarilari ?? []);
+  const maddeler = kontrolMaddeleri(r.veri, u.paketUyarilari ?? [], { dil: u.kilavuz.dil, oneriler: u.uyariOnerileri });
   const kalite = kaliteDegerlendir(kaliteGirdisi(r.veri));
   return (
     <div className="flex flex-col gap-8">

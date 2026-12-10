@@ -6,6 +6,7 @@ import {
   eksikUyariAdaylari,
   ekUyarilar,
   talimatMi,
+  uyariSatiriEkle,
   uyarilariEkle,
 } from "./eksik-uyari";
 import { denetle, type Paket } from "./paket";
@@ -83,5 +84,28 @@ describe("eksik uyarı denetimi (yayın öncesi)", () => {
     const p = paket();
     const a = eksikUyariAdaylari(p).map((x) => ({ ...x, kabul: true }));
     expect(uyarilariEkle(p, a).hatalar.length).toBe(2);
+  });
+});
+
+describe("uyariSatiriEkle (sihirbaz 5. adım)", () => {
+  const metin = "Elektronik kutusunun kapağını açın. Sigortayı yenisiyle değiştirin.";
+  it("uyarıyı talimatın hemen önüne, kendi satırına yazar; ikinci kez yazmaz", () => {
+    const y = uyariSatiriEkle(metin, "Elektronik kutusunun kapağını açın.", "Fişi prizden çekin.", "tr");
+    expect(y).toBe(`⚠ EK UYARI: Fişi prizden çekin.\n${metin}`);
+    expect(uyariSatiriEkle(y, "Elektronik kutusunun kapağını açın.", "Fişi prizden çekin.", "tr")).toBe(y);
+  });
+  it("uyarısı eklenmiş talimat yeniden aday olmaz; uyarı kılavuzun uyarı cümlesi sayılır", () => {
+    const p = paket();
+    const ilk = eksikUyariAdaylari(p).filter((a) => a.parca === 0);
+    expect(ilk.length).toBeGreaterThan(0);
+    let m = p.parcalar[0].metin;
+    for (const a of ilk) m = uyariSatiriEkle(m, a.cumle, "Makineyi kapatın, fişini çekin ve enerjiyi kesin.", "tr");
+    p.parcalar[0].metin = m;
+    expect(eksikUyariAdaylari(p).filter((a) => a.parca === 0)).toEqual([]);
+    expect(parcaUyarilari({ id: "x", pageStart: 34, sectionTitle: "Elektronik kutusu", partTag: null, isRisk: true, content: m }, []).length).toBe(1);
+  });
+  it("veritabanı taslağı biçimiyle de çalışır (yalnızca dil, başlık, sayfa, metin)", () => {
+    const g = { kilavuz: { dil: "en" as const }, parcalar: [{ baslik: "Fuse", sayfaBaslangic: 53, metin: "Open the electronics box cover and replace the fuse." }] };
+    expect(eksikUyariAdaylari(g).map((a) => a.sayfa)).toEqual([53]);
   });
 });

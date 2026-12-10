@@ -15,7 +15,15 @@ export interface UrunTaslagi {
   kontrol?: Record<string, true>;
   /** Aktarılan paketin denetle() uyarıları (5. adımda "üreticiye sor" maddeleri). */
   paketUyarilari?: string[];
+  /** 5. adım: uyarısız tehlikeli adımlar için yapay zekâ önerileri (anahtar: akis.eksikAnahtari). Karar insanda. */
+  uyariOnerileri?: Record<string, UyariOnerisi>;
   yayinda?: boolean;
+}
+export interface UyariOnerisi {
+  /** Önerilen uyarı metni (kılavuz dilinde); gerekli görülmediyse boş */
+  uyari: string;
+  gerekli: boolean;
+  gerekce?: string;
 }
 export interface KurulumVeri {
   firma: { slug: string; ad: string; logo?: string; whatsapp?: string; eposta?: string };
