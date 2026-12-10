@@ -56,7 +56,7 @@ export function KilavuzFormu({
         hata={h.pdf}
         ek={
           mevcut?.pdf ? (
-            <a href={mevcut.pdf} target="_blank" rel="noreferrer" className={`${BAGLANTI} text-xs underline`}>
+            <a href={`/admin/kurulum/pdf?adres=${encodeURIComponent(mevcut.pdf)}`} target="_blank" rel="noreferrer" className={`${BAGLANTI} text-xs underline`}>
               Yüklü PDF&apos;i aç
             </a>
           ) : undefined

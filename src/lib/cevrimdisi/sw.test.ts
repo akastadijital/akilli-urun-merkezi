@@ -71,6 +71,7 @@ describe("sinif: hangi istekler önbellek kuralına girer", () => {
     ["/admin", {}],
     ["/admin/uyum", {}],
     ["/api/chat", { method: "POST" }],
+    ["/api/saglik", { mode: "cors" }],
     ["/api/chat", {}],
     ["/api/track", { method: "POST" }],
     ["/onay/abc123", {}],
