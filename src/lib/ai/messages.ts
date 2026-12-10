@@ -11,6 +11,13 @@ interface Messages {
   /** Türü belli uyarı: "… Bu konu risk içerir: sıcak yüzey, elektrik. Yetkili teknisyen olmadan uygulamayın." */
   riskTurlu: (turler: string[]) => string;
   riskAdi: Record<RiskTuru, string>;
+  /**
+   * Kılavuzun kendi uyarı cümleleriyle uyarı (kararlar.md 2026-12-10): "⚠ … Kılavuzun uyarısı (sayfa 9): “…”".
+   * `turler` doluysa (kılavuz başka dildeyse) risk türü sayfa dilinde de yazılır; `teknisyen` elektrik/basınç/emniyet donanımında.
+   */
+  kilavuzUyarisi: (alintilar: { sayfa: number; metin: string }[], turler: string[], teknisyen: boolean) => string;
+  /** Emniyet ağı uyarı gerektirdi ama kılavuzda bu adım için uyarı cümlesi yok. */
+  eksikUyari: (turler: string[]) => string;
   handoff: string;
   quote: (page: number) => string;
   clarify: string;
@@ -31,6 +38,10 @@ export const messages: Record<Locale, Messages> = {
       kimyasal: "kimyasal madde",
       emniyet: "emniyet donanımı / kilitleme (LOTO)",
     },
+    kilavuzUyarisi: (a, t, tek) =>
+      `⚠ GÜVENLİK UYARISI: ${t.length > 0 ? `Bu işlem risk içerir: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Kılavuzun uyarısı" : "ve"} (sayfa ${x.sayfa}): “${x.metin}”`).join(" ")}${tek ? " Yetkili teknisyen olmadan uygulamayın." : ""}`,
+    eksikUyari: (t) =>
+      `⚠ GÜVENLİK UYARISI: Bu işlem risk taşıyabilir${t.length > 0 ? `: ${t.join(", ")}` : ""}. Kılavuzda bu adım için ayrı bir uyarı bulunamadı; yetkili teknisyen olmadan uygulamayın.`,
     handoff:
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
     quote: (page) => `Kılavuzdan (sayfa ${page}):`,
@@ -58,6 +69,10 @@ export const messages: Record<Locale, Messages> = {
       kimyasal: "chemicals",
       emniyet: "safety devices / lockout-tagout",
     },
+    kilavuzUyarisi: (a, t, tek) =>
+      `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "The manual warns" : "and"} (page ${x.sayfa}): “${x.metin}”`).join(" ")}${tek ? " Do not proceed without a qualified technician." : ""}`,
+    eksikUyari: (t) =>
+      `⚠ SAFETY WARNING: This may involve risk${t.length > 0 ? `: ${t.join(", ")}` : ""}. The manual has no separate warning for this step; do not proceed without a qualified technician.`,
     handoff:
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
     quote: (page) => `From the manual (page ${page}):`,
@@ -85,6 +100,10 @@ export const messages: Record<Locale, Messages> = {
       kimyasal: "Chemikalien",
       emniyet: "Sicherheitseinrichtungen / Lockout-Tagout",
     },
+    kilavuzUyarisi: (a, t, tek) =>
+      `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Die Betriebsanleitung warnt" : "und"} (Seite ${x.sayfa}): „${x.metin}“`).join(" ")}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
+    eksikUyari: (t) =>
+      `⚠ SICHERHEITSWARNUNG: Dies kann risikobehaftet sein${t.length > 0 ? `: ${t.join(", ")}` : ""}. Die Betriebsanleitung enthält für diesen Schritt keinen eigenen Warnhinweis; nicht ohne Fachkraft ausführen.`,
     handoff:
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
     quote: (page) => `Aus der Betriebsanleitung (Seite ${page}):`,

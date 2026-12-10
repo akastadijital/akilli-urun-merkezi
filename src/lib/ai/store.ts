@@ -35,6 +35,8 @@ export interface ChatLogEntry {
   grounded: boolean;
   risk: boolean;
   handoff: boolean;
+  /** Uyarı verildi ama kılavuzda gösterilecek uyarı cümlesi yoktu (genel uyarı): panelde "kılavuzda eksik uyarı". */
+  missingWarning?: boolean;
 }
 
 export type ChatLogger = (entry: ChatLogEntry) => Promise<void>;
@@ -114,7 +116,7 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
 /** chat_logs yazıcısı (servis rolü). Hata cevabı bozmaz; yalnızca günlüğe düşer. */
 export function createSupabaseLogger(db: SupabaseClient): ChatLogger {
   return async (e) => {
-    const { error } = await db.from("chat_logs").insert({
+    const satir: Record<string, unknown> = {
       product_id: e.productId,
       session_id: e.sessionId,
       locale: e.locale,
@@ -122,7 +124,12 @@ export function createSupabaseLogger(db: SupabaseClient): ChatLogger {
       grounded: e.grounded,
       risk: e.risk,
       handoff: e.handoff,
-    });
+    };
+    // missing_warning yalnızca true iken gönderilir: migration'ı (20261216090000) uygulanmamış ortamda normal kayıt bozulmasın.
+    let { error } = await db.from("chat_logs").insert(e.missingWarning ? { ...satir, missing_warning: true } : satir);
+    if (error && e.missingWarning && /missing_warning/.test(error.message)) {
+      ({ error } = await db.from("chat_logs").insert(satir));
+    }
     if (error) console.error("chat_logs yazılamadı:", error.message);
   };
 }

@@ -381,21 +381,24 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
     expect(a?.answer).not.toContain("GÜVENLİK UYARISI");
   });
 
-  it("LLM cevabı parçadaki önlemi yazarsa uyarı çıkar ve türünü söyler", async () => {
+  it("LLM cevabı parçadaki önlemi yazarsa uyarı çıkar, kılavuzun cümlesiyle", async () => {
     const a = await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), {
       store: store([kayis]),
       provider: llm("Gergi vidasını çeyrek tur sıkın. Sıcak nozula dokunmayın."),
     });
     expect(a?.risk).toBe(true);
     expect(a?.answer.startsWith(messages.tr.riskOnek)).toBe(true);
-    expect(a?.answer).toContain("sıcak yüzey");
+    // Uyarı kılavuzun kendi cümlesi (kararlar.md 2026-12-10)
+    expect(a?.warning).toContain("“Sıcak nozula dokunmayın.”");
   });
 
-  it("kılavuz alıntısında riskli parça yine uyarılır (kural değişmedi), tür adıyla", async () => {
+  it("kılavuz alıntısında gösterilen uyarı cümlesi şeritte kılavuzun kendi sözüyle ve sayfasıyla çıkar", async () => {
     const a = await answerQuestion(req("basınç sensörünü nasıl değiştiririm"), { store: store(chunks) });
     expect(a?.risk).toBe(true);
-    expect(a?.answer).toMatch(/^⚠ GÜVENLİK UYARISI: Bu konu risk içerir: basınç, emniyet donanımı/);
-    expect(a?.answer).toMatch(/yetkili teknisyen/i);
+    expect(a?.warning).toBe(
+      "⚠ GÜVENLİK UYARISI: Kılavuzun uyarısı (sayfa 12): “Basınç sensörüne dokunmadan önce makineyi kilitleyin (LOTO) ve yetkili teknisyen çağırın.” Yetkili teknisyen olmadan uygulamayın.",
+    );
+    expect(a?.answer.startsWith(a!.warning!)).toBe(true);
   });
 
   it("riskli soru zararsız LLM cevabında da uyarılır", async () => {
@@ -427,7 +430,8 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
       },
     };
     await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), { store: store([kayis]), provider: yakala });
-    expect(system).toMatch(/safety precaution/);
+    expect(system).toMatch(/MANUAL WARNINGS/);
+    expect(system).toMatch(/state that precaution/);
   });
 
   it("cevapRiskli parça adlarını değil, önlem/tehlike ifadesini sayar (canlı denemedeki gereksiz uyarılar)", () => {
@@ -465,11 +469,11 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
     expect(riskTurleri("Gefahr")).toEqual([]);
   });
 
-  it("tür bulunamazsa genel uyarı metni kullanılır", async () => {
+  it("bölüm riskli işaretli ama gösterilen alıntıda uyarı cümlesi yok: uyarı yok (kararlar.md 2026-12-10)", async () => {
     const isaretli: ChunkRecord = { ...kayis, content: "Gergi vidasını çeyrek tur sıkın." };
     const a = await answerQuestion(req("kayış gerginliği"), { store: store([isaretli]) });
-    expect(a?.risk).toBe(true);
-    expect(a?.answer.startsWith(messages.tr.risk)).toBe(true);
+    expect(a?.risk).toBe(false);
+    expect(a?.warning).toBeUndefined();
   });
 });
 

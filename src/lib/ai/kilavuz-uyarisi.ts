@@ -47,7 +47,7 @@ export function uyariCumleleri(metin: string): string[] {
     const n = ` ${normalize(c)} `;
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
-    if (sozcuk.length < 4) continue;
+    if (sozcuk.length < 3) continue;
     const uyari = ISARET.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
     if (uyari && !goruldu.has(n)) {
       goruldu.add(n);
