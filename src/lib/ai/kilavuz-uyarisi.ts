@@ -37,10 +37,26 @@ const ONLEM = [
 /** Yaralanma/ölüm sonucu ("could cause serious injury or death", "Verletzungsgefahr", "yaralanmaya yol açabilir"). */
 const SONUC = /\b(injur\w*|death|fatal|kill\w*|burns?|shock|electrocut\w*|amputat\w*|blind\w*|verletz\w*|tod\w*|todlich\w*|verbrenn\w*|stromschlag|yaralan\w*|olum\w*|olume|yanik\w*|carpilma\w*|elektrik carp\w*)\b/;
 
-/** Cümle başında uyarı etiketi ("CAUTION – Machine weighs 208 kg", "WARNING:", "(Vorsicht)"). */
-const ETIKET = /^\s*\(?\s*(warning|caution|danger|uyari|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\b/;
+/**
+ * Cümle başında uyarı etiketi ("CAUTION – Machine weighs 208 kg", "WARNING:", "UYARI:"). Parantezli "(caution)" sayılmaz:
+ * JUKI gibi kılavuzlar onu bilgi notu için kullanır ("(caution) the pedal sensor does not work properly").
+ */
+const ETIKET = /^\s*(warning|caution|danger|uyari|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\b/;
 /** Yalnız mala zarar/arıza bildiren not (ANSI Z535 NOTICE): "(caution) When the value is excessively small, malfunction will be caused." */
-const MAL_ZARARI = /\b(malfunction\w*|damage\w*|break(s|age)?|beschadig\w*|fehlfunktion\w*|ariza\w*|hasar\w*|bozul\w*)\b/;
+const MAL_ZARARI =
+  /\b(malfunction\w*|damage\w*|breakage|loss of power|overheat\w*|(does|will) not work|not work properly|failure of motion|electrical failures?|beschadig\w*|fehlfunktion\w*|uberhitz\w*|ariza\w*|hasar\w*|bozul\w*|asiri isin\w*)\b/;
+/** İnsana yönelik tehlike ifadesi: mala zarar sözcüğü geçse de cümle uyarıdır ("dangerous overheating, electrical and fire hazards"). */
+const INSAN_TEHLIKESI =
+  /\b(injur\w*|death|fatal|burns?|shock|electrocut\w*|hazard\w*|danger\w*|fire|risk\w*|personal|operator|safety|bypass\w*|by-pass\w*|override|atlat\w*|uberbruck\w*|emniyet|guvenlik|sicherheit|verletz\w*|gefahr\w*|brand\w*|stromschlag|verbrenn\w*|yaralan\w*|olum\w*|yanik\w*|tehlik\w*|yangin\w*|carpilma\w*)\b/;
+/** Bilgi notu ya da tanıtım cümlesi ("Note – The air valve has provisions for lock out", "our firmware goes through testing"). */
+const BILGI = /^\s*(note|notes|hinweis|bilgi)\b|\b(provisions? for|goes through|is equipped with|verfugt uber)\b/;
+/**
+ * Kurulum/arıza denetimi talimatı: "Check for correct voltage and make sure all fuses are functioning", "Make sure you
+ * connected all the cables leading to the electronics box correctly". Tehlike sözcüğü (gerilim, kablo) ve "make sure" taşır
+ * ama bir tehlikeye karşı önlem değil, doğru kurulumu doğrulama adımıdır. Topraklama ve emniyet donanımı hariç.
+ */
+const DOGRULAMA = /^\s*(\d+[.)]\s*)?(check|verify|kontrol edin|prufen sie)\b|\b(correctly|properly|is set|are functioning|is correct|dogru (takil|baglan)\w*|richtig angeschlossen)\b/;
+const DOGRULAMA_ISTISNA = /\b(ground\w*|earth\w*|topraklam\w*|geerdet|erdung|guard\w*|shield\w*|koruyucu|schutz\w*|safety|emniyet|sicherheit)\b/;
 
 /** Koruyucu donanım tavsiyesi kendi başına uyarıdır ("Wearing gloves is recommended - melted material may pour out"). */
 const KORUYUCU =
@@ -70,10 +86,20 @@ export function uyariCumleleri(metin: string): string[] {
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
     if (sozcuk.length < 2) continue;
-    const icerik = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
+    // Uyarı olmayanlar (canlı ölçüm 2026-12-10): bilgi notu; insana tehlike söylemeyen mala zarar notu ("voltage drop will
+    // … overheat the motor", "Avoid overheating blade tips"); kurulum doğrulama talimatı ("make sure all fuses are functioning").
+    // Koruyucu donanım, LOTO ve enerji kesme her zaman uyarıdır.
+    // LOTO düzeneğinden söz eden bilgi notu ("provisions for lock out") talimat değildir; enerji kesme ve koruyucu donanım kalır.
+    if (BILGI.test(n) && !SONUC.test(n) && !KORUYUCU.test(n) && !ENERJI_KES.test(n)) continue;
+    const kesin = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n);
+    if (!kesin && !SONUC.test(n)) {
+      if (MAL_ZARARI.test(n) && !INSAN_TEHLIKESI.test(n) && !DOGRULAMA_ISTISNA.test(n)) continue;
+      if (DOGRULAMA.test(n) && !DOGRULAMA_ISTISNA.test(n) && !ETIKET.test(n)) continue;
+    }
+    const icerik = kesin || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
     // İşaret sözcüğü tek başına yetmez: "E220 Grease-up warning", "warning sound", "(caution) malfunction will be caused"
     // güvenlik uyarısı değildir (ANSI Z535: mala zarar NOTICE). İşaretli cümle tehlike, yaralanma sonucu ya da önlem/yasak taşımalı.
-    const uyari = icerik || (ISARET.test(n) && sozcuk.length >= 3 && (detectRisk(c) || SONUC.test(n) || ONLEM.some((re) => re.test(n)) || (ETIKET.test(n) && !MAL_ZARARI.test(n))));
+    const uyari = icerik || (ISARET.test(n) && sozcuk.length >= 3 && (detectRisk(c) || SONUC.test(n) || ONLEM.some((re) => re.test(n)) || ETIKET.test(n)));
     if (uyari && !goruldu.has(n)) {
       goruldu.add(n);
       sonuc.push(c);

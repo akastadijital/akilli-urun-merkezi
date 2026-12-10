@@ -45,6 +45,13 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
       "Makineyi durdurun ve enerjiyi kilitleyin (LOTO).",
       "CAUTION – Machine weighs approximately 208 kg [460 pounds] uncrated.",
       "WARNING: Never use warped saw blades or saw blades with cracked or broken teeth.",
+      // mala zarar ya da "make sure" geçse de insana tehlike/emniyet donanımı/enerji kesme taşıyanlar uyarıdır
+      "Always stop the PTO, set break, shut off the tractor engine, remove the tractor key, and allow implement to come to a complete stop before dismounting.",
+      "Insufficient cooling may lead to dangerous overheating, electrical and fire hazards, and damage to the printer.",
+      "Do not try to bypass the fan checks - heated parts could overheat, causing damage to the printer.",
+      "A guard that is loose, damaged, or is not functioning correctly must be repaired or replaced.",
+      "Make sure compressor is properly grounded and verify voltage is correct.",
+      "Turn the saw off and wait until the saw blade stops before removing material.",
     ])
       expect(uyariCumleleri(t), t).toHaveLength(1);
   });
@@ -61,6 +68,14 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
       "E220 Grease-up warning • When the predetermined number of stitches has been reached.",
       "(caution) When the value is excessively small, malfunction will be caused.",
       "The warning sound peeps in single tone two times.",
+      // kurulum doğrulama talimatı, bilgi notu, yalnız mala zarar (canlı ölçüm 2026-12-10)
+      "Make sure you connected all the cables leading to the electronics box correctly.",
+      "Check for correct voltage and make sure all fuses are functioning",
+      "Note – The air valve has provisions for lock out/tag out according to plant regulations.",
+      "Before every release, our firmware goes through intense testing to verify that all safety features work properly.",
+      "A substantial voltage drop will cause a loss of power and overheat the motor.",
+      "Avoid overheating blade tips by pushing material through blade evenly.",
+      "(caution) 1. at this time, the pedal sensor does not work properly if the pedal is depressed.",
     ])
       expect(uyariCumleleri(t), t).toEqual([]);
   });
