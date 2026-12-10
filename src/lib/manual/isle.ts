@@ -135,7 +135,7 @@ export function baslikMi(satir: string): { seviye: number; metin: string } | nul
     harf.length / t.length > 0.7 &&
     t.split(/\s+/).length <= 8 &&
     !(CUMLE_FIIL.test(t) && t.split(/\s+/).length > 3) &&
-    !/(are|is)\s+\p{L}+$/iu.test(t)
+    !/\b(are|is)\s+\p{L}+$/iu.test(t)
   ) {
     return { seviye: 2, metin: t };
   }
