@@ -1,0 +1,64 @@
+[
+  {
+    "parca": 15,
+    "sayfa": 15,
+    "baslik": "1. Lift off fiberboard cover off pallet after removing",
+    "cumle": "Lift off fiberboard cover off pallet after removing staples at bottom.",
+    "turler": [
+      "hareketli"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "ambalaj açma"
+  },
+  {
+    "parca": 22,
+    "sayfa": 20,
+    "baslik": "3 E-Stop Switch",
+    "cumle": "To restart machine, rotate E-stop switch (releases switch latch) and then restart machine by pressing electrical switch \"I\" (On) button on side guard of machine.",
+    "turler": [
+      "elektrik",
+      "emniyet"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "kumanda ile yeniden başlatma"
+  },
+  {
+    "parca": 26,
+    "sayfa": 20,
+    "baslik": "7 Air Pressure Regulator, Box Drive Belt",
+    "cumle": "If more pressure is needed to center box, turn knob clockwise to desired pressure.",
+    "turler": [
+      "basinc"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "regülatör düğmesi, kumanda"
+  },
+  {
+    "parca": 26,
+    "sayfa": 20,
+    "baslik": "7 Air Pressure Regulator, Box Drive Belt",
+    "cumle": "If box is being crushed, turn knob counterclockwise to relieve pressure.",
+    "turler": [
+      "hareketli",
+      "basinc"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "regülatör düğmesi, kumanda"
+  },
+  {
+    "parca": 31,
+    "sayfa": 22,
+    "baslik": "WARNINGS",
+    "cumle": "Push electrical switch \"On\" to start drive belts",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "normal çalıştırma"
+  }
+]

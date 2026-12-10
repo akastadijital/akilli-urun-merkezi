@@ -1,0 +1,93 @@
+[
+  {
+    "parca": 76,
+    "sayfa": 39,
+    "baslik": "8.6. Flexible Materials",
+    "cumle": "When inserting Flex, loosen the pressure on the idler as much as possible.",
+    "turler": [
+      "basinc"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "filament baskı yayı, tehlike yok"
+  },
+  {
+    "parca": 77,
+    "sayfa": 40,
+    "baslik": "8.6. Flexible Materials (part 2)",
+    "cumle": "Heatbed: If you print on a smooth sheet, apply a separation layer on it (glue stick or Kapton tape should work).",
+    "turler": [
+      "sicak"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "yapıştırıcı sürmek; soğuk tablada yapılır, kılavuz başka yerde söylüyor"
+  },
+  {
+    "parca": 89,
+    "sayfa": 44,
+    "baslik": "9.7. Bearings",
+    "cumle": "Move the heatbed back and forth on the Y-axis.",
+    "turler": [
+      "sicak"
+    ],
+    "uyari": "Turn the printer off and let the heatbed cool down before moving it by hand.",
+    "kabul": true
+  },
+  {
+    "parca": 104,
+    "sayfa": 52,
+    "baslik": "10.0.2. False sensor readings and debugging",
+    "cumle": "Inspect whether the filament sensor is connected correctly and that the wiring is not damaged.",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Turn the printer off and unplug it before checking or reconnecting the wiring.",
+    "kabul": true
+  },
+  {
+    "parca": 106,
+    "sayfa": 52,
+    "baslik": "11.1. Skewed X-axis",
+    "cumle": "Loosen the three screws that connect the whole Z-axis assembly to the Y-axis (heatbed).",
+    "turler": [
+      "sicak"
+    ],
+    "uyari": "Turn the printer off and let the heatbed and nozzle cool down before loosening the screws.",
+    "kabul": true
+  },
+  {
+    "parca": 111,
+    "sayfa": 53,
+    "baslik": "11.6. Heating errors",
+    "cumle": "If your printer stops with a red screen and error related to heating, please check the wiring of the heaters and thermistors.",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Turn the printer off, unplug it and let the hotend and heatbed cool down before checking the wiring.",
+    "kabul": true
+  },
+  {
+    "parca": 112,
+    "sayfa": 54,
+    "baslik": "11.7. Fan errors",
+    "cumle": "If your printer stops operating and displays an error related to fans, please check the wiring of both print head fans (hotend fan and print fan).",
+    "turler": [
+      "sicak",
+      "elektrik"
+    ],
+    "uyari": "Turn the printer off and unplug it before checking or reconnecting the wiring.",
+    "kabul": true
+  },
+  {
+    "parca": 114,
+    "sayfa": 54,
+    "baslik": "11.9. Nozzle hitting the sheet and similar issues",
+    "cumle": "Make sure you connected all the cables leading to the electronics box correctly.",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Turn the printer off and unplug it before opening the electronics box.",
+    "kabul": true
+  }
+]

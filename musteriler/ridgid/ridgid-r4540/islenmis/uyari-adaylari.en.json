@@ -1,0 +1,93 @@
+[
+  {
+    "parca": 10,
+    "sayfa": 5,
+    "baslik": "4. Power tool use and care",
+    "cumle": "Check for misalignment or binding of moving parts, breakage of parts and any other condition that may affect the power tool’s operation.",
+    "turler": [
+      "hareketli"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "genel bakım kuralı, kendisi önlem"
+  },
+  {
+    "parca": 38,
+    "sayfa": 15,
+    "baslik": "INSTALLATION",
+    "cumle": "Detach the On-Board Wrenches located on the Right Side of the Saw behind blade guard storage in Figure 19 Q by loosening and removing M8 Wing Nut.",
+    "turler": [
+      "hareketli",
+      "emniyet"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "anahtarları yerinden almak"
+  },
+  {
+    "parca": 46,
+    "sayfa": 18,
+    "baslik": "REMOVING THE FENCE",
+    "cumle": "Lift the Blade Guard Assembly Lock Tab A to the unlocked position as seen in Figure 16.",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; reinstall them before cutting.",
+    "kabul": true
+  },
+  {
+    "parca": 46,
+    "sayfa": 18,
+    "baslik": "REMOVING THE FENCE",
+    "cumle": "Rotate the Guard back and slide the Pin from the Riving Knife slot.",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; reinstall them before cutting.",
+    "kabul": true
+  },
+  {
+    "parca": 50,
+    "sayfa": 20,
+    "baslik": "MITER GAUGE GROOVE (HEEL)",
+    "cumle": "Remove blade guard and anti-kickback pawls.",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; reinstall them before cutting.",
+    "kabul": true
+  },
+  {
+    "parca": 59,
+    "sayfa": 25,
+    "baslik": "RIVING KNIFE HEIGHT SETTINGS",
+    "cumle": "Remove the guard, anti-kickback pawls, and throat plate and raise blade to the full height above the table.",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; reinstall them before cutting.",
+    "kabul": true
+  },
+  {
+    "parca": 83,
+    "sayfa": 32,
+    "baslik": "MAKING A NON-THROUGH CUT",
+    "cumle": "Remove blade guard and anti-kickback pawls",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; reinstall them before cutting.",
+    "kabul": true
+  },
+  {
+    "parca": 94,
+    "sayfa": 37,
+    "baslik": "FAILURE TO START",
+    "cumle": "Also, check for blown fuses or open circuit breakers in your power line.",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Breaker and fuse checks in the building's power line must be done by a qualified electrician.",
+    "kabul": true
+  }
+]

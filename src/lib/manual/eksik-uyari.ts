@@ -6,6 +6,7 @@
 import { bolumAdi, tehlikeliTalimatlar, uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
 export { talimatMi } from "@/lib/ai/kilavuz-uyarisi";
 import { riskTurleri, type RiskTuru } from "@/lib/ai/risk";
+import { normalize } from "@/lib/ai/text";
 import type { Paket } from "./paket";
 
 /** Eklenen uyarının işareti (kılavuz dilinde). Ayıklayıcı bunu uyarı cümlesi sayar; onay sayfası ayrıca gösterir. */
@@ -34,6 +35,35 @@ export interface DenetimGirdisi {
   parcalar: { baslik: string; sayfaBaslangic: number; metin: string }[];
 }
 
+/** Kumanda paneli/menü adımı ("Press Enter and the pressure setting flashes", "Press Down Arrow to change the settings"). */
+const MENU_ISLEMI =
+  /^\s*(\d+[.)]\s*)?(press|tap|select|scroll|use the (up|down) arrow|tusuna bas\w*|druck\w* sie)\b.*\b(enter|arrows?|button|key|menu|display|screen|lcd|tus\w*|menu\w*|taste\w*|anzeige)\b/;
+
+/**
+ * Kendisi önlem olan talimat: tehlikeden uzak durma, emniyet donanımını kullanma/takma, enerjiyi kesme ("Keep children and
+ * bystanders away", "Use saw blade guard … for every operation", "remove the power plug", "turn OFF the power switch").
+ * Uyarılması gereken tehlikeli adım değil, uyarının kendisidir.
+ */
+const ONLEM_TALIMATI = new RegExp(
+  [
+    "\\bkeep\\b.*\\b(away|clear|in place|nearby|at least)\\b",
+    "^\\W*(\\d+[.)]\\s*)?(always )?(use|install|reinstall|attach)\\b.*\\b(guards?|shields?|push (stick|block)s?|riving knife|anti-?kickback)\\b",
+    "\\bmake (certain|sure)\\b.*\\b(guards?|shields?)\\b.*\\b(in place|installed)\\b",
+    "\\b(remove|pull( out)?) the (power )?plug\\b|\\bturn (off )?the power( switch)? off\\b|\\bturn off the power\\b|\\bpress off button\\b",
+    "\\bturn (the )?(air and )?(electrical )?(power|supplies|supply)\\b.*\\boff\\b",
+    "\\buzak tut\\w*|\\bkoruyucu\\w* tak\\w*|\\bfernhalten\\b|\\bschutz\\w* (anbringen|verwenden)\\b",
+  ].join("|"),
+);
+
+/** Talimat değil başlık/teknik bilgi kırıntısı: büyük harfli başlıkla başlar, 3 sözcükten kısadır ya da tanım satırıdır. */
+function baslikKirintisi(cumle: string): boolean {
+  const sozcukler = cumle.match(/\p{L}[\p{L}'’-]*/gu) ?? [];
+  if (sozcukler.length < 3) return true;
+  // Terim tanımı ya da teknik değer satırı: "• Push stick – A wooden or plastic stick…", "Power Requirements: Electrical – 115 VAC"
+  if (/^\W*[\p{L} ]{3,30}\s[–—-]\s(a|an|the)\s/iu.test(cumle) || /^\W*[\p{L} ]{3,30}(requirements|specifications|daten|gereksinim\w*):/iu.test(cumle)) return true;
+  return sozcukler.slice(0, 2).every((s) => s.length > 1 && s === s.toUpperCase());
+}
+
 /** Cümleden hemen önceki satır eklenmiş uyarı mı (bu adım zaten denetlenip uyarılmış). */
 function ekUyariyla(metin: string, cumle: string): boolean {
   const yer = metin.indexOf(cumle);
@@ -51,9 +81,15 @@ export function eksikUyariAdaylari(p: DenetimGirdisi): EksikUyariAdayi[] {
     const komsuTurler = new Set(komsuUyarilar.flatMap((u) => riskTurleri(u)));
     // Tehlike: soru sözlüğü ya da cevap sözlüğü (elektronik kutusu, kablolar, sigorta gibi elektrikle iş ifadeleri dahil).
     // Parçada ya da bölüm başında AYNI türden uyarı varsa adım uyarılmış sayılır; ilgisiz uyarı (eldiven) elektrikle işi örtmez.
+    // Kendisi uyarı olan cümle ("KEEP FINGERS CLEAR of the Auger", "Use caution when opening fill plug") aday değildir.
+    // Türü belirlenemeyen adımı yakındaki herhangi bir uyarı örter; yalnızca kumanda/menü kullandıran adım aday değildir.
+    const kendisiUyari = new Set(uyariCumleleri(c.metin).map((u) => u.replace(/\s+/g, " ").trim()));
     for (const cumle of tehlikeliTalimatlar(c.metin, p.kilavuz.dil)) {
       const turler = riskTurleri(cumle);
-      if (turler.some((t) => komsuTurler.has(t)) || ekUyariyla(c.metin, cumle)) continue;
+      if (kendisiUyari.has(cumle.replace(/\s+/g, " ").trim()) || uyariCumleleri(cumle).length > 0) continue;
+      if (turler.length === 0 ? komsuUyarilar.length > 0 : turler.some((t) => komsuTurler.has(t))) continue;
+      const n = normalize(cumle);
+      if (MENU_ISLEMI.test(n) || ONLEM_TALIMATI.test(n) || baslikKirintisi(cumle) || ekUyariyla(c.metin, cumle)) continue;
       adaylar.push({ parca: i, sayfa: c.sayfaBaslangic, baslik: c.baslik, cumle, turler: riskTurleri(cumle), uyari: "", kabul: null });
     }
   });

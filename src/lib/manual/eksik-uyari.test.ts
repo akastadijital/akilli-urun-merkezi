@@ -109,3 +109,28 @@ describe("uyariSatiriEkle (sihirbaz 5. adım)", () => {
     expect(eksikUyariAdaylari(g).map((a) => a.sayfa)).toEqual([53]);
   });
 });
+
+describe("eksik uyarı adayları: yanlış alarm süzgeci", () => {
+  const g = (metin: string) => ({ kilavuz: { dil: "en" as const }, parcalar: [{ baslik: "Bölüm", sayfaBaslangic: 5, metin }] });
+  it("kendisi uyarı ya da önlem olan talimat, menü adımı ve başlık kırıntısı aday değildir", () => {
+    for (const m of [
+      "KEEP FINGERS CLEAR of the Auger and Cutting Blades AT ALL TIMES.",
+      "Keep children and bystanders away while operating a power tool.",
+      "Use saw blade guard, anti-kickback pawls, and riving knife assembly for every possible operation.",
+      "In the case the machine is not used for a long time, remove the power plug from the plug receptacle.",
+      "Turn air and electrical supplies off when machine is not in use.",
+      "Press Enter and the pressure setting flashes and can be changed by using the Up & Down Arrows.",
+      "SAW BLADE GUARD, ANTI-KICKBACK PAWLS AND RIVING KNIFE",
+      "• Push stick – A wooden or plastic stick that is used to push a small workpiece through the saw blade.",
+    ])
+      expect(eksikUyariAdaylari(g(m)), m).toEqual([]);
+  });
+  it("koruyucu sökme, sigorta değiştirme ve kablo kontrolü aday kalır", () => {
+    for (const m of [
+      "Remove blade guard and anti-kickback pawls.",
+      "Replace fuse or reset breaker in the control box.",
+      "Please check the wiring of the heaters and thermistors.",
+    ])
+      expect(eksikUyariAdaylari(g(m)).length, m).toBe(1);
+  });
+});
