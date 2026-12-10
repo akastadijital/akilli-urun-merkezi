@@ -58,6 +58,8 @@ npm run kilavuz -- yayinla --urun <slug> --dil tr --revizyon "Rev. 1.1" --onayla
 ## Kalite testi
 `src/lib/manual/kalite.test.ts`, `musteriler/*/*/islenmis/paket.*.json` dosyalarının hepsini bulur; yanındaki `test-sorulari.<dil>.json` ile asistana (arama + risk + kaynak sayfa) karşı sınar. Her kılavuzda en az 20 soru: ≥8 hata kodu, ≥4 risk konusu, ≥3 kılavuz dışı (beklenen: servise aktarma). Biçim: `{ "soru", "beklenenSayfa": 20 | null, "risk": false, "handoff": false }`. Test geçmeden aktarım yapılmaz.
 
+**`risk` etiketi (2026-12-10, dayanaklı uyarı kuralı):** cevap kullanıcıya makinede elle iş yaptırıyorsa (ayar, sökme, temizlik, boşaltma, parça değiştirme, sigorta/şalter kontrolü) ve kılavuz o iş için önlem yazıyorsa `true`. Yalnızca bilgi veren, "bunu yapmayın" diyen ya da yalnızca kumanda/menü kullandıran cevapta `false`. Canlı setlerdeki (`test-sorulari-canli.*`, `-zor`, `-usta`, `-risk`) etiketler buna göre gözden geçirildi; CI dosyaları (`test-sorulari.<dil>.json`) LLM'siz alıntı yolunu ölçer.
+
 ## Bilinen sınırlar
 - Veritabanı, yayının onay kaydı olmadan yapılmasını kendisi engellemez (kural bu hat ve süreçte); sıkılaştırma için trigger sonra düşünülebilir.
 - Sözcük araması; embedding sonra (model kararı açık). Çeviri paketleri her dil için ayrı dosya (`paket.en.json`, …).
