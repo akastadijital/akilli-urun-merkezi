@@ -110,6 +110,29 @@ describe("dosyaYukle", () => {
     }
     if (r.tamam) expect(r.adres).toBe(`https://x.supabase.co/storage/v1/object/public/yayin/${yol}`);
   });
+  it("acik: false yalnızca özel kaynak kovasına yazar; adres yine yayin biçiminde (kimlik), açık kopya yok", async () => {
+    const s = sahteStorage();
+    servis.istemci = s;
+    const f = new File([PDF(500)], "kilavuz.pdf", { type: "application/pdf" });
+    const r = await dosyaYukle(f, "pdf", "ornek-makine", { acik: false });
+    expect(r.tamam).toBe(true);
+    expect(s.yuklenen.map((y) => y.kova)).toEqual(["kaynak"]);
+    const yol = s.yuklenen[0].yol;
+    if (r.tamam) expect(r.adres).toBe(`https://x.supabase.co/storage/v1/object/public/yayin/${yol}`);
+    // Aynı adres 4. adımda kaynak kovasından okunabilmeli.
+    servis.istemci = {
+      storage: {
+        from: (kova: string) => ({
+          getPublicUrl: (y: string) => ({ data: { publicUrl: `https://x.supabase.co/storage/v1/object/public/${kova}/${y}` } }),
+          download: async (y: string) =>
+            kova === "kaynak" && y === yol ? { data: new Blob([PDF(500)]), error: null } : { data: null, error: { message: "yok" } },
+        }),
+      },
+    };
+    const o = r.tamam ? await kaynakPdfOku(r.adres, "ornek-makine") : null;
+    expect(o?.tamam).toBe(true);
+  });
+
   it("yükleme hatasında neden söyler", async () => {
     servis.istemci = sahteStorage({ kova: "yayin" });
     const f = new File([PNG(10)], "a.png", { type: "image/png" });

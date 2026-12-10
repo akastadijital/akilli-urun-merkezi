@@ -1,11 +1,13 @@
 // Sahip: A. Tek tıkla dışa aktarma: GET /api/export?slug=<ürün>&locale=<tr|en|de>&format=html|pdf|guvenlik
 //  - html: onaylı kılavuzun tek dosyalık, yazdırılabilir HTML'i (indirme)
 //  - guvenlik: riskli bölümlerden baskıya hazır güvenlik föyü (tarayıcıda açılır, yazdırılır; 2023/1230)
-//  - pdf : onaylı kılavuzun PDF'ine (manuals.pdf_url, üreticinin kendi dosyası) yönlendirir
+//  - pdf : onaylı kılavuzun PDF'ine yönlendirir: bizim depodaki dosyaya kısa ömürlü imzalı adresle (özel kovada durur,
+//          onaydan önce açık adresi yoktur; `@/lib/export/pdf-depo`), üreticinin kendi sitesindekine doğrudan
 //  - revision (isteğe bağlı): yerini yenisine bırakmış onaylı eski revizyon; dosyada "geçersiz" uyarısı olur
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
 import { kaliciKok, renderSafetySheetHtml } from "@/lib/export/guvenlik";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
+import { imzaliPdfAdresi, kendiPdfYolu, yayinOneki, yonlendir } from "@/lib/export/pdf-depo";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
 import { locales } from "@/lib/i18n";
 import { getServiceSupabase } from "@/lib/supabase";
@@ -45,10 +47,25 @@ export async function GET(request: Request) {
   }
   if (!manual) return Response.json({ error: "not_found" }, { status: 404 });
 
+  const service = getServiceSupabase();
+  const kendiYol = service ? kendiPdfYolu(manual.pdfUrl, yayinOneki(service)) : null;
+
   if (format === "pdf") {
+    if (service && kendiYol) {
+      const imzali = await imzaliPdfAdresi(service, kendiYol);
+      return imzali ? yonlendir(imzali) : Response.json({ error: "pdf_not_available" }, { status: 404 });
+    }
     const pdf = safeHttpUrl(manual.pdfUrl);
     if (!pdf) return Response.json({ error: "pdf_not_available" }, { status: 404 });
     return Response.redirect(pdf, 302);
+  }
+
+  if (kendiYol) {
+    // Depodaki dosyanın açık adresi yok: indirilen HTML'deki PDF bağlantısı bu uç noktaya gider.
+    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
+    const p = new URLSearchParams({ slug, locale, format: "pdf" });
+    if (revision !== undefined) p.set("revision", revision);
+    manual = { ...manual, pdfUrl: `${kok}/api/export?${p}` };
   }
 
   if (format === "guvenlik") {
