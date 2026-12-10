@@ -5,15 +5,30 @@ import { gunlukLimitOku, withBudget } from "./butce";
 
 export interface LlmProvider {
   name: string;
-  /** Sistem + kullanıcı metni ver, ham metin cevabı al. Hata fırlatabilir. */
-  complete(input: { system: string; user: string }): Promise<string>;
+  /**
+   * Sistem + kullanıcı metni ver, ham metin cevabı al. Hata fırlatabilir.
+   * onbellek: sistem metni uzun ve istekler arasında aynıysa (tam kılavuz) sağlayıcı önbelleğe alır (Claude prompt caching).
+   */
+  complete(input: { system: string; user: string; onbellek?: boolean }): Promise<string>;
+}
+
+/** Bir çağrının jeton kullanımı (maliyet ölçümü için; ai-test toplar). */
+export interface LlmKullanim {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
 }
 
 /** Anthropic Messages API (ham fetch; ek bağımlılık yok). Canlı anahtarla henüz denenmedi. */
-export function createClaudeProvider(apiKey: string, model = "claude-haiku-5-5"): LlmProvider {
+export function createClaudeProvider(
+  apiKey: string,
+  model = "claude-haiku-5-5",
+  onKullanim?: (k: LlmKullanim) => void,
+): LlmProvider {
   return {
     name: `claude:${model}`,
-    async complete({ system, user }) {
+    async complete({ system, user, onbellek }) {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
@@ -26,13 +41,28 @@ export function createClaudeProvider(apiKey: string, model = "claude-haiku-5-5")
         body: JSON.stringify({
           model,
           max_tokens: 4000,
-          system,
+          // Tam kılavuz: kılavuz sistem metnindedir ve her soruda aynıdır; önbellekten okunur (~%10 fiyat, daha hızlı).
+          system: onbellek ? [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] : system,
           messages: [{ role: "user", content: user }],
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(onbellek ? 90_000 : 30_000),
       });
       if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
-      const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+      const data = (await res.json()) as {
+        content?: { type: string; text?: string }[];
+        usage?: {
+          input_tokens?: number;
+          output_tokens?: number;
+          cache_read_input_tokens?: number;
+          cache_creation_input_tokens?: number;
+        };
+      };
+      onKullanim?.({
+        input: data.usage?.input_tokens ?? 0,
+        output: data.usage?.output_tokens ?? 0,
+        cacheRead: data.usage?.cache_read_input_tokens ?? 0,
+        cacheWrite: data.usage?.cache_creation_input_tokens ?? 0,
+      });
       // Düşünme blokları (boş olabilir) atlanır; tüm metin blokları birleşir.
       const text = (data.content ?? [])
         .filter((b) => b.type === "text")
