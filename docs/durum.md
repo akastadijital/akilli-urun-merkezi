@@ -22,7 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| A (yigittopuz) | Onaysız kılavuz PDF'i açık kovada olmasın | a/pdf-onaysiz-gizli | `src/modules/kurulum/dosya.ts`, `src/lib/export/`, `/api/export`, `/p/[slug]`, `/onay/[jeton]`, `/admin/kurulum` | 2026-12-10 |
+| A (yigittopuz) | Tam CSP | a/csp | `next.config.ts`, `src/lib/csp.ts`, `e2e/csp.spec.ts` | 2026-12-10 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
