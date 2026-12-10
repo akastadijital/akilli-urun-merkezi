@@ -10,9 +10,12 @@ import {
   formDamgasi,
   kilavuzDegisir,
   urunSahipligi,
+  eksikAnahtari,
   kontrolMaddeleri,
   kontrolSonrasi,
+  oneriSonrasi,
   onizlemeSonrasi,
+  uyariMetniDenetle,
   yayinKarari,
   yayinKaydet,
   yayinOncesi,
@@ -127,6 +130,53 @@ describe("kontrolMaddeleri", () => {
       ["uyari:0", "uyari"],
       ["kod:E-14", "kod"],
     ]);
+  });
+});
+
+describe("kontrolMaddeleri: uyarısız tehlikeli adımlar", () => {
+  const ic = {
+    parcalar: [
+      { id: "c1", baslik: "Sigorta", sayfa: "34", risk: false, metin: "Elektronik kutusunun kapağını açın. Sigortayı değiştirin." },
+      { id: "c2", baslik: "Temizlik", sayfa: "9", risk: false, metin: "Bez ile silin." },
+    ],
+    hataKodlari: [],
+  };
+  it("kılavuz dili verilince 'eksik' maddesi çıkar: parça kimliği, talimat, öneri", () => {
+    const cumle = "Elektronik kutusunun kapağını açın.";
+    const oneri = { uyari: "Fişi çekin.", gerekli: true };
+    const m = kontrolMaddeleri(ic, [], { dil: "tr", oneriler: { [eksikAnahtari(34, cumle)]: oneri } }).filter((x) => x.tur === "eksik");
+    expect(m.length).toBeGreaterThan(0);
+    expect(m[0]).toMatchObject({ anahtar: eksikAnahtari(34, cumle), sayfa: "34", ayrinti: cumle, eksik: { parcaId: "c1", cumle, oneri } });
+  });
+  it("dil verilmezse denetim yok (eski çağrılar değişmez)", () => {
+    expect(kontrolMaddeleri(ic, []).some((x) => x.tur === "eksik")).toBe(false);
+  });
+  it("kimliği olmayan parça madde üretmez (uyarı yazılamaz)", () => {
+    const k = { ...ic, parcalar: ic.parcalar.map((p) => ({ ...p, id: undefined })) };
+    expect(kontrolMaddeleri(k, [], { dil: "tr" }).some((x) => x.tur === "eksik")).toBe(false);
+  });
+  it("eksik maddesi de işaretlenmeden devam edilmez", () => {
+    const t = taslak([urun({ kilitli: true, adim: 5 })]);
+    const maddeler = kontrolMaddeleri(ic, [], { dil: "tr" }).map((x) => x.anahtar);
+    expect(kontrolSonrasi(t, "pk-200", [], maddeler, true)).toEqual({ neden: "Devam etmek için her maddeyi gözden geçirin." });
+  });
+});
+
+describe("uyariMetniDenetle / oneriSonrasi", () => {
+  it("boş ve 300 karakterden uzun uyarı reddedilir", () => {
+    expect(uyariMetniDenetle("  ")).toMatch(/yazın/);
+    expect(uyariMetniDenetle("a".repeat(301))).toMatch(/300/);
+    expect(uyariMetniDenetle("Fişi çekin.")).toBeNull();
+  });
+  it("öneriler yalnızca o ürüne yazılır; aktarılmamış üründe red", () => {
+    const t = taslak([urun({ kilitli: true, adim: 5 }), urun({ slug: "pk-300", adim: 3, kilavuz: undefined })]);
+    const o = { k: { uyari: "Fişi çekin.", gerekli: true } };
+    const s = oneriSonrasi(t, "pk-200", o);
+    if ("neden" in s) throw new Error(s.neden);
+    expect(s.t.veri.urunler.find((u) => u.slug === "pk-200")?.uyariOnerileri).toEqual(o);
+    expect(s.t.veri.urunler.find((u) => u.slug === "pk-300")?.uyariOnerileri).toBeUndefined();
+    const kilitsiz = { ...t, veri: { ...t.veri, urunler: t.veri.urunler.map((u) => ({ ...u, kilitli: false })) } };
+    expect(oneriSonrasi(kilitsiz, "pk-200", o)).toEqual({ neden: "Önce paketi aktarın (4. adım)." });
   });
 });
 

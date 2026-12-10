@@ -1,0 +1,114 @@
+[
+  {
+    "parca": 30,
+    "sayfa": 28,
+    "baslik": "PFL KFL (part 9)",
+    "cumle": "To return to the normal sewing state, press switch 7.(caution) Modes F100 to F500 have been factoryset in the oFF state at the time of delivery. the mode state is changed over to oN/oFF according to the setting of the bobbin thread counter function (function setting No.",
+    "turler": [],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "menü kipi"
+  },
+  {
+    "parca": 38,
+    "sayfa": 33,
+    "baslik": "25 Thread trimming",
+    "cumle": "25 Thread trimming operation after turning the handwheel by han Thread trimming operation after moving the needle away from its upper or lower position by turning the handwheel by hand is specified.",
+    "turler": [
+      "hareketli"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "işlev açıklaması"
+  },
+  {
+    "parca": 84,
+    "sayfa": 53,
+    "baslik": "95 Head selection (part 24)",
+    "cumle": "3) Open the cover referring to \"#-13. removing the rear cover\" p.46.",
+    "turler": [
+      "hareketli"
+    ],
+    "uyari": "Turn the power switch OFF and remove the power plug before opening the cover.",
+    "kabul": true
+  },
+  {
+    "parca": 88,
+    "sayfa": 57,
+    "baslik": "95 Head selection (part 28)",
+    "cumle": "• Check whether the thread has been entangled in the motor pulley.",
+    "turler": [
+      "hareketli"
+    ],
+    "uyari": "Turn the power switch OFF before checking the motor pulley.",
+    "kabul": true
+  },
+  {
+    "parca": 89,
+    "sayfa": 58,
+    "baslik": "95 Head selection (part 29)",
+    "cumle": "• Check whether the machine head is tilted without turning OFF the power switch (sewing machine operation is prohibited for safety sake).",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "kendisi emniyet kuralı"
+  },
+  {
+    "parca": 90,
+    "sayfa": 59,
+    "baslik": "95 Head selection (part 30)",
+    "cumle": "• Check whether the pneumatic pressure is adequate.",
+    "turler": [
+      "basinc"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "basınç göstergesine bakmak"
+  },
+  {
+    "parca": 91,
+    "sayfa": 59,
+    "baslik": "95 Head selection (part 31)",
+    "cumle": "• Check whether the solenoid is abnormally heated.",
+    "turler": [
+      "sicak"
+    ],
+    "uyari": "Turn the power switch OFF and let the solenoid cool down before touching it; it can be hot.",
+    "kabul": true
+  },
+  {
+    "parca": 91,
+    "sayfa": 59,
+    "baslik": "95 Head selection (part 31)",
+    "cumle": "• Check whether the applied power voltage is higher than the rated voltage + (plus) 10% or more.",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Voltage and fuse checks must be done by a qualified electrician with the power switch OFF and the power plug removed where possible.",
+    "kabul": true
+  },
+  {
+    "parca": 92,
+    "sayfa": 60,
+    "baslik": "95 Head selection (part 32)",
+    "cumle": "• Check whether the voltage is lower than the rated voltage - (minus) i0% or less.",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Voltage and fuse checks must be done by a qualified electrician with the power switch OFF and the power plug removed where possible.",
+    "kabul": true
+  },
+  {
+    "parca": 92,
+    "sayfa": 60,
+    "baslik": "95 Head selection (part 32)",
+    "cumle": "• Check whether fuse or regenerative resistance is broken.",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Voltage and fuse checks must be done by a qualified electrician with the power switch OFF and the power plug removed where possible.",
+    "kabul": true
+  }
+]

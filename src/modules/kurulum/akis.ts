@@ -1,9 +1,10 @@
 // Sahip: B. Sihirbaz eylemlerinin saf kuralları (adım 1–5): iyimser kilit damgası, kilitli ürün, aktarım eki,
 // aktarım sonrası taslak, 5. adım kontrol maddeleri. eylemler.ts çağırır; burada veritabanı yok.
 import type { KaliteGirdisi } from "@/lib/manual/kalite";
+import { eksikUyariAdaylari } from "@/lib/manual/eksik-uyari";
 import type { Bolum } from "@/modules/gelisim/veri";
 import type { AktarimEki, KilavuzDurumu, TaslakIcerik } from "./cekirdek";
-import type { KurulumTaslagi, KurulumVeri, UrunTaslagi } from "./taslak";
+import type { KurulumTaslagi, KurulumVeri, UrunTaslagi, UyariOnerisi } from "./taslak";
 
 export const CAKISMA = "Bu kurulum başka bilgisayarda değişti; sayfayı yenileyin.";
 
@@ -108,10 +109,12 @@ export function aktarimSonrasi(t: KurulumTaslagi, urunSlug: string, uyarilar: st
 
 export interface KontrolMaddesi {
   anahtar: string;
-  tur: "risk" | "uyari" | "kod";
+  tur: "risk" | "eksik" | "uyari" | "kod";
   baslik: string;
   ayrinti: string;
   sayfa?: string;
+  /** tur "eksik": uyarısız tehlikeli adım; parça veritabanı kimliği, talimat cümlesi ve (varsa) yapay zekâ önerisi. */
+  eksik?: { parcaId: string; cumle: string; turler: string[]; oneri?: UyariOnerisi };
 }
 
 /** Veritabanından okunan taslağı kalite değerlendiricisinin girdisine çevirir (sayfa metni "3–4" değil, sayısal alanlar). */
@@ -133,8 +136,19 @@ export function kaliteGirdisi(icerik: TaslakIcerik): KaliteGirdisi {
   };
 }
 
-/** 5. adım maddeleri: risk işaretli parçalar, paket uyarıları ("üreticiye sor"), hata kodları. */
-export function kontrolMaddeleri(icerik: TaslakIcerik, uyarilar: string[]): KontrolMaddesi[] {
+/** Uyarısız tehlikeli adımın kontrol anahtarı (sayfa + cümle; yeniden aktarımda içerik değişirse anahtar da değişir). */
+export const eksikAnahtari = (sayfa: number, cumle: string) => `eksik:${sayfa}:${cumle.replace(/\s+/g, " ").slice(0, 120)}`;
+
+/**
+ * 5. adım maddeleri: risk işaretli parçalar, uyarısız tehlikeli adımlar (yayın öncesi eksik uyarı denetimi; uyarı
+ * eklenince madde kalkar, "gerek yok" için işaretlenir), paket uyarıları ("üreticiye sor"), hata kodları. Denetim
+ * kılavuz dili verilince çalışır.
+ */
+export function kontrolMaddeleri(
+  icerik: TaslakIcerik,
+  uyarilar: string[],
+  denetim?: { dil: "tr" | "en" | "de"; oneriler?: Record<string, UyariOnerisi> },
+): KontrolMaddesi[] {
   // Aynı başlık+sayfa (ya da hata kodu) iki kez geçebilir (denetle yalnızca uyarır): anahtar tekil kalsın diye
   // sıra eki.
   const gorulen = new Map<string, number>();
@@ -155,11 +169,60 @@ export function kontrolMaddeleri(icerik: TaslakIcerik, uyarilar: string[]): Kont
           sayfa: p.sayfa,
         }),
       ),
+    ...eksikMaddeleri(icerik, denetim, tekil),
     ...uyarilar.map((u, i): KontrolMaddesi => ({ anahtar: `uyari:${i}`, tur: "uyari", baslik: "Üreticiye sor", ayrinti: u })),
     ...icerik.hataKodlari.map(
       (k): KontrolMaddesi => ({ anahtar: tekil(`kod:${k.kod}`), tur: "kod", baslik: k.kod, ayrinti: k.anlam, sayfa: String(k.sayfa) }),
     ),
   ];
+}
+
+function eksikMaddeleri(
+  icerik: TaslakIcerik,
+  denetim: { dil: "tr" | "en" | "de"; oneriler?: Record<string, UyariOnerisi> } | undefined,
+  tekil: (a: string) => string,
+): KontrolMaddesi[] {
+  if (!denetim) return [];
+  const girdi = {
+    kilavuz: { dil: denetim.dil },
+    parcalar: icerik.parcalar.map((p) => ({ baslik: p.baslik, sayfaBaslangic: p.sayfaBaslangic ?? (Number(/\d+/.exec(p.sayfa)?.[0]) || 1), metin: p.metin })),
+  };
+  return eksikUyariAdaylari(girdi).flatMap((a): KontrolMaddesi[] => {
+    const parcaId = icerik.parcalar[a.parca]?.id;
+    if (!parcaId) return [];
+    const anahtar = eksikAnahtari(a.sayfa, a.cumle);
+    return [
+      {
+        anahtar: tekil(anahtar),
+        tur: "eksik",
+        baslik: a.baslik,
+        ayrinti: a.cumle,
+        sayfa: String(a.sayfa),
+        eksik: { parcaId, cumle: a.cumle, turler: a.turler, oneri: denetim.oneriler?.[anahtar] },
+      },
+    ];
+  });
+}
+
+/** 5. adımda eklenecek uyarı metni: tek satır, boş değil, en çok 300 karakter. Sorun yoksa null. */
+export function uyariMetniDenetle(uyari: string): string | null {
+  const s = uyari.replace(/\s+/g, " ").trim();
+  if (!s) return "Uyarı metnini yazın (kılavuz dilinde, tek cümle).";
+  if (s.length > 300) return "Uyarı en çok 300 karakter olabilir.";
+  return null;
+}
+
+/** Yapay zekâ önerileri taslağa yazılır (yalnızca bu ürünün; eski öneriler yenileriyle değişir). Karar yine insanda. */
+export function oneriSonrasi(
+  t: KurulumTaslagi,
+  urunSlug: string,
+  oneriler: Record<string, UyariOnerisi>,
+): { t: KurulumTaslagi } | { neden: string } {
+  const u = t.veri.urunler.find((x) => x.slug === urunSlug);
+  if (!u || !u.kilitli) return { neden: "Önce paketi aktarın (4. adım)." };
+  return {
+    t: { ...t, veri: { ...t.veri, urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, uyariOnerileri: oneriler } : x)) } },
+  };
 }
 
 /**

@@ -1,0 +1,162 @@
+[
+  {
+    "parca": 12,
+    "sayfa": 11,
+    "baslik": "CALIFORNIA PROPOSITION 65 (part 9)",
+    "cumle": "These pressures settings are the compressor’s operating pressure settings, Top Range Transducer, High Pressure Alarm, Stop Pressure, etc.",
+    "turler": [
+      "basinc"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "açıklama, talimat değil"
+  },
+  {
+    "parca": 18,
+    "sayfa": 23,
+    "baslik": "CALIFORNIA PROPOSITION 65 (part 15)",
+    "cumle": "Low air pressure can be used to blow them off or if needed, use waterbased solvent to clean.",
+    "turler": [
+      "basinc",
+      "kimyasal"
+    ],
+    "uyari": "Shut the compressor off and relieve system pressure first; wear eye protection when blowing parts clean with compressed air.",
+    "kabul": true
+  },
+  {
+    "parca": 18,
+    "sayfa": 23,
+    "baslik": "CALIFORNIA PROPOSITION 65 (part 15)",
+    "cumle": "Low air pressure can be used to blow them off or if needed, use water-based solvent to clean.",
+    "turler": [
+      "basinc",
+      "kimyasal"
+    ],
+    "uyari": "Shut the compressor off and relieve system pressure first; wear eye protection when blowing parts clean with compressed air.",
+    "kabul": true
+  },
+  {
+    "parca": 24,
+    "sayfa": 27,
+    "baslik": "CALIFORNIA PROPOSITION 65 (part 21)",
+    "cumle": "Check “Emergency Stop” function by pressing the button shortly after pressing ON button.",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "emniyet işlevinin denenmesi, kendisi önlem"
+  },
+  {
+    "parca": 31,
+    "sayfa": 33,
+    "baslik": "1. Power supply problem",
+    "cumle": "Power supply problem",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "arıza başlığı, talimat değil"
+  },
+  {
+    "parca": 33,
+    "sayfa": 33,
+    "baslik": "7. Failed compressor pump",
+    "cumle": "Check complete circuit for proper voltage, ensure all electrical connections are secure; once power is restored, press Enter button on controls.",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.",
+    "kabul": true
+  },
+  {
+    "parca": 33,
+    "sayfa": 33,
+    "baslik": "7. Failed compressor pump",
+    "cumle": "Replace fuse(s) as needed",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.",
+    "kabul": true
+  },
+  {
+    "parca": 33,
+    "sayfa": 33,
+    "baslik": "7. Failed compressor pump",
+    "cumle": "Check for correct voltage and make sure all fuses are functioning",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.",
+    "kabul": true
+  },
+  {
+    "parca": 34,
+    "sayfa": 34,
+    "baslik": "7. Failed compressor pump (part 2)",
+    "cumle": "Check for proper voltage – 220V required",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.",
+    "kabul": true
+  },
+  {
+    "parca": 35,
+    "sayfa": 34,
+    "baslik": "9. Check compressor & complete air",
+    "cumle": "Check pressure settings in PLC; make sure unload pressure is set properly",
+    "turler": [
+      "basinc"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "PLC menü ayarı"
+  },
+  {
+    "parca": 36,
+    "sayfa": 34,
+    "baslik": "10. Compressor running in unload",
+    "cumle": "Reset additional compressor pressure settings to 145 psi or lower",
+    "turler": [
+      "basinc"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "PLC menü ayarı"
+  },
+  {
+    "parca": 38,
+    "sayfa": 36,
+    "baslik": "10. Compressor running in unload (part 3)",
+    "cumle": "Replace fuse or reset breaker",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.",
+    "kabul": true
+  },
+  {
+    "parca": 38,
+    "sayfa": 36,
+    "baslik": "10. Compressor running in unload (part 3)",
+    "cumle": "Replace E-Stop button",
+    "turler": [],
+    "uyari": "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.",
+    "kabul": true
+  },
+  {
+    "parca": 38,
+    "sayfa": 36,
+    "baslik": "10. Compressor running in unload (part 3)",
+    "cumle": "Bypass dryer, if available; allow dryer to thaw; if symptom persist, make adjustments to dryer",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "kurutucu devre dışı; emniyet donanımı değil"
+  }
+]

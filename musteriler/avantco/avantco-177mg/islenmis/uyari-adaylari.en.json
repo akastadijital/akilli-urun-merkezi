@@ -1,0 +1,13 @@
+[
+  {
+    "parca": 1,
+    "sayfa": 3,
+    "baslik": "LUBRICATE THE BLADE AND PLATE�",
+    "cumle": "Remove the tray and unscrew the front guard.",
+    "turler": [
+      "emniyet"
+    ],
+    "uyari": "Unplug the grinder before removing the tray or the front guard; the cutting blade is sharp.",
+    "kabul": true
+  }
+]

@@ -6,6 +6,7 @@ import {
   eksikUyariAdaylari,
   ekUyarilar,
   talimatMi,
+  uyariSatiriEkle,
   uyarilariEkle,
 } from "./eksik-uyari";
 import { denetle, type Paket } from "./paket";
@@ -83,5 +84,53 @@ describe("eksik uyarı denetimi (yayın öncesi)", () => {
     const p = paket();
     const a = eksikUyariAdaylari(p).map((x) => ({ ...x, kabul: true }));
     expect(uyarilariEkle(p, a).hatalar.length).toBe(2);
+  });
+});
+
+describe("uyariSatiriEkle (sihirbaz 5. adım)", () => {
+  const metin = "Elektronik kutusunun kapağını açın. Sigortayı yenisiyle değiştirin.";
+  it("uyarıyı talimatın hemen önüne, kendi satırına yazar; ikinci kez yazmaz", () => {
+    const y = uyariSatiriEkle(metin, "Elektronik kutusunun kapağını açın.", "Fişi prizden çekin.", "tr");
+    expect(y).toBe(`⚠ EK UYARI: Fişi prizden çekin.\n${metin}`);
+    expect(uyariSatiriEkle(y, "Elektronik kutusunun kapağını açın.", "Fişi prizden çekin.", "tr")).toBe(y);
+  });
+  it("uyarısı eklenmiş talimat yeniden aday olmaz; uyarı kılavuzun uyarı cümlesi sayılır", () => {
+    const p = paket();
+    const ilk = eksikUyariAdaylari(p).filter((a) => a.parca === 0);
+    expect(ilk.length).toBeGreaterThan(0);
+    let m = p.parcalar[0].metin;
+    for (const a of ilk) m = uyariSatiriEkle(m, a.cumle, "Makineyi kapatın, fişini çekin ve enerjiyi kesin.", "tr");
+    p.parcalar[0].metin = m;
+    expect(eksikUyariAdaylari(p).filter((a) => a.parca === 0)).toEqual([]);
+    expect(parcaUyarilari({ id: "x", pageStart: 34, sectionTitle: "Elektronik kutusu", partTag: null, isRisk: true, content: m }, []).length).toBe(1);
+  });
+  it("veritabanı taslağı biçimiyle de çalışır (yalnızca dil, başlık, sayfa, metin)", () => {
+    const g = { kilavuz: { dil: "en" as const }, parcalar: [{ baslik: "Fuse", sayfaBaslangic: 53, metin: "Open the electronics box cover and replace the fuse." }] };
+    expect(eksikUyariAdaylari(g).map((a) => a.sayfa)).toEqual([53]);
+  });
+});
+
+describe("eksik uyarı adayları: yanlış alarm süzgeci", () => {
+  const g = (metin: string) => ({ kilavuz: { dil: "en" as const }, parcalar: [{ baslik: "Bölüm", sayfaBaslangic: 5, metin }] });
+  it("kendisi uyarı ya da önlem olan talimat, menü adımı ve başlık kırıntısı aday değildir", () => {
+    for (const m of [
+      "KEEP FINGERS CLEAR of the Auger and Cutting Blades AT ALL TIMES.",
+      "Keep children and bystanders away while operating a power tool.",
+      "Use saw blade guard, anti-kickback pawls, and riving knife assembly for every possible operation.",
+      "In the case the machine is not used for a long time, remove the power plug from the plug receptacle.",
+      "Turn air and electrical supplies off when machine is not in use.",
+      "Press Enter and the pressure setting flashes and can be changed by using the Up & Down Arrows.",
+      "SAW BLADE GUARD, ANTI-KICKBACK PAWLS AND RIVING KNIFE",
+      "• Push stick – A wooden or plastic stick that is used to push a small workpiece through the saw blade.",
+    ])
+      expect(eksikUyariAdaylari(g(m)), m).toEqual([]);
+  });
+  it("koruyucu sökme, sigorta değiştirme ve kablo kontrolü aday kalır", () => {
+    for (const m of [
+      "Remove blade guard and anti-kickback pawls.",
+      "Replace fuse or reset breaker in the control box.",
+      "Please check the wiring of the heaters and thermistors.",
+    ])
+      expect(eksikUyariAdaylari(g(m)).length, m).toBe(1);
   });
 });
