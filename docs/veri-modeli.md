@@ -8,6 +8,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 | --- | --- |
 | `companies`, `products`, `manuals`, `manual_chunks`, `error_codes`, `approvals`, `chat_logs` | A |
 | `v_chat_ozet` | A tanımlar, B okur |
+| `hiz_siniri` (dağıtık hız sınırı sayaçları; yalnızca `hiz_siniri_say` yazar, anahtar HMAC özeti) | A |
 | `analytics_events`, `assets_3d`, `parts` | B |
 
 ## Migration'lar
