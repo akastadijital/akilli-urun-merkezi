@@ -14,6 +14,8 @@ export interface ChatStrings {
   rateLimited: string;
   /** Cihaz çevrimdışı: asistan bağlantı ister, cevap uydurmaz */
   offline: string;
+  /** Cihaz ağda ama sunucuya ulaşılamadı (istek ağ hatasıyla düştü). */
+  unreachable: string;
   contactService: string;
   you: string;
   assistant: string;
@@ -33,6 +35,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     error: "Şu an cevap veremiyorum. Lütfen servise ulaşın.",
     rateLimited: "Çok fazla soru sordunuz. Biraz sonra tekrar deneyin ya da servise ulaşın.",
     offline: "Çevrimdışısınız: asistan için internet gerekir. Cihaza kaydedilen kılavuzu yukarıdan açabilirsiniz; acil durumda servise ulaşın.",
+    unreachable: "Sunucuya şu an ulaşılamıyor; biraz sonra tekrar deneyin. Kılavuzu yukarıdan açabilirsiniz; acil durumda servise ulaşın.",
     contactService: "Servise ulaşın",
     you: "Siz",
     assistant: "Asistan",
@@ -50,6 +53,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     error: "I cannot answer right now. Please contact service.",
     rateLimited: "Too many questions. Try again shortly or contact service.",
     offline: "You are offline: the assistant needs an internet connection. You can open the manual saved on this device above; in an emergency contact service.",
+    unreachable: "The server cannot be reached right now; try again a little later. You can open the manual above; in an emergency contact service.",
     contactService: "Contact service",
     you: "You",
     assistant: "Assistant",
@@ -67,6 +71,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     error: "Ich kann gerade nicht antworten. Bitte kontaktieren Sie den Service.",
     rateLimited: "Zu viele Fragen. Versuchen Sie es gleich erneut oder kontaktieren Sie den Service.",
     offline: "Sie sind offline: der Assistent braucht eine Internetverbindung. Die auf diesem Gerät gespeicherte Anleitung können Sie oben öffnen; im Notfall kontaktieren Sie den Service.",
+    unreachable: "Der Server ist gerade nicht erreichbar; versuchen Sie es etwas später erneut. Die Anleitung können Sie oben öffnen; im Notfall kontaktieren Sie den Service.",
     contactService: "Service kontaktieren",
     you: "Sie",
     assistant: "Assistent",
