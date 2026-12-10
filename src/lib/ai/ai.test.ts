@@ -374,14 +374,13 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
   };
   const llm = (answer: string): LlmProvider => ({ name: "test", complete: async () => JSON.stringify({ answer, sourceIds: ["k1"] }) });
 
-  it("LLM adım yaptırıyor, dayandığı parçada kılavuz uyarısı var ama seçmedi: uyarı yine çıkar (sessiz kaçak kapalı)", async () => {
+  it("LLM adım yaptırıyor ama parçadaki uyarı adımla ilgisiz (kayış adımı, sıcak nozul uyarısı): uyarı yok", async () => {
     const a = await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), {
       store: store([kayis]),
       provider: llm("Gergi vidasını çeyrek tur sıkın; kayış hafif esnemeli."),
     });
     expect(a?.handoff).toBe(false);
-    expect(a?.risk).toBe(true);
-    expect(a?.warning).toContain("“Sıcak nozula dokunmayın.”");
+    expect(a?.risk).toBe(false);
   });
 
   it("LLM cevabı riskli parçaya dayanıyor ama adım yaptırmıyor (açıklama): uyarı yok", async () => {
@@ -430,7 +429,7 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
       provider: llm("Gergi vidasını gevşetin."),
     });
     expect(a?.risk).toBe(true);
-    expect(a?.answer).toContain("elektrik");
+    expect(a?.warning).toContain("“Kayışı sökmeden önce fişi çekin.”");
   });
 
   it("LLM'e kullandığı parçadaki emniyet önlemini cevaba yazması söylenir", async () => {

@@ -43,6 +43,8 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
       "Wearing gloves is recommended - melted material may pour out unexpectedly.",
       "Tragen Sie Schutzhandschuhe beim Wechseln der Düse.",
       "Makineyi durdurun ve enerjiyi kilitleyin (LOTO).",
+      "CAUTION – Machine weighs approximately 208 kg [460 pounds] uncrated.",
+      "WARNING: Never use warped saw blades or saw blades with cracked or broken teeth.",
     ])
       expect(uyariCumleleri(t), t).toHaveLength(1);
   });
@@ -55,6 +57,10 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
       "(caution) 1.",
       "Black 3 WARNING :",
       "Kayışı parmakla bastırın; hafif esnemeli.",
+      // işaret sözcüğü geçen ama güvenlik uyarısı olmayan cümleler (canlı ölçüm 2026-12-10, JUKI)
+      "E220 Grease-up warning • When the predetermined number of stitches has been reached.",
+      "(caution) When the value is excessively small, malfunction will be caused.",
+      "The warning sound peeps in single tone two times.",
     ])
       expect(uyariCumleleri(t), t).toEqual([]);
   });
@@ -136,10 +142,10 @@ describe("dayanaklı uyarı: sohbet", () => {
     expect(a?.warning).toBeUndefined();
   });
 
-  it("LLM adım yaptırıp parçadaki kılavuz uyarısını seçmezse (sessiz kaçak): sunucu uyarıyı kendisi ekler", async () => {
+  it("LLM adım yaptırıp parçadaki kılavuz uyarısını seçmezse (sessiz kaçak): sunucu aynı türdeki uyarıyı kendisi ekler", async () => {
     const provider: LlmProvider = {
       name: "test",
-      complete: async () => JSON.stringify({ answer: "Fırçayla temizleyin.", sourceIds: ["s1"], warnings: [] }),
+      complete: async () => JSON.stringify({ answer: "Sıcak nozulu fırçayla temizleyin.", sourceIds: ["s1"], warnings: [] }),
     };
     const a = await answerQuestion(req("nozul nasıl temizlenir"), { store: store([sicak]), provider });
     expect(a?.risk).toBe(true);

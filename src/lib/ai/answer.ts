@@ -371,13 +371,13 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
     );
   }
   // LLM kullanıcıya adım yaptırıyor, dayandığı parçalarda kılavuz uyarısı var ama hiçbirini seçmedi (güvenlik denetimi
-  // 2026-12-10: "sessiz kaçak"). Fazla uyarı eksik uyarıdan iyidir: önce adımların risk türüyle örtüşen, sonra enerji
-  // kesme/LOTO uyarısı (bakım adımlarının genel önlemi), o da yoksa ilk uyarı.
+  // 2026-12-10: "sessiz kaçak"): adımların risk türüyle örtüşen uyarı, yoksa enerji kesme/LOTO uyarısı (bakım adımlarının
+  // genel önlemi). İlgisiz ilk uyarı gösterilmez: canlı ölçümde yağ sorusuna devrilme uyarısı çıkıyordu (ABI).
   if (llmYazdi && gosterilen.length === 0 && cevapTalimatlari.length > 0 && kullanilanUyarilar.length > 0) {
     const turler = riskTurleri([req.question, ...cevapTalimatlari].join(" "));
     const ortusen = kullanilanUyarilar.filter((u) => u.turler.some((t) => turler.includes(t)));
     const enerji = kullanilanUyarilar.filter((u) => enerjiKesmeUyarisi(u.metin));
-    gosterilen = ortusen.length > 0 ? ortusen : enerji.length > 0 ? enerji : kullanilanUyarilar.slice(0, 1);
+    gosterilen = ortusen.length > 0 ? ortusen : enerji;
   }
   gosterilen = gosterilen.slice(0, MAX_SERIT_UYARI);
   const risk = gosterilen.length > 0 || ag;

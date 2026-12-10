@@ -34,6 +34,14 @@ const ONLEM = [
   /!\s*$/,
 ];
 
+/** Yaralanma/ölüm sonucu ("could cause serious injury or death", "Verletzungsgefahr", "yaralanmaya yol açabilir"). */
+const SONUC = /\b(injur\w*|death|fatal|kill\w*|burns?|shock|electrocut\w*|amputat\w*|blind\w*|verletz\w*|tod\w*|todlich\w*|verbrenn\w*|stromschlag|yaralan\w*|olum\w*|olume|yanik\w*|carpilma\w*|elektrik carp\w*)\b/;
+
+/** Cümle başında uyarı etiketi ("CAUTION – Machine weighs 208 kg", "WARNING:", "(Vorsicht)"). */
+const ETIKET = /^\s*\(?\s*(warning|caution|danger|uyari|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\b/;
+/** Yalnız mala zarar/arıza bildiren not (ANSI Z535 NOTICE): "(caution) When the value is excessively small, malfunction will be caused." */
+const MAL_ZARARI = /\b(malfunction\w*|damage\w*|break(s|age)?|beschadig\w*|fehlfunktion\w*|ariza\w*|hasar\w*|bozul\w*)\b/;
+
 /** Koruyucu donanım tavsiyesi kendi başına uyarıdır ("Wearing gloves is recommended - melted material may pour out"). */
 const KORUYUCU =
   /\b(gloves|goggles|safety glasses|eye protection|ear protection|hearing protection|face shield|respirator|protective (clothing|equipment)|eldiven|koruyucu gozluk|kulak koruyucu|maske|schutzhandschuh\w*|handschuh\w*|schutzbrille|gehorschutz|atemschutz)\b/;
@@ -43,7 +51,7 @@ const KILITLEME = /\b(loto|lockout|tagout|lock out|tag out|kilitleyin|kilitleme|
 
 /** Enerjiyi kesme talimatı kendi başına önlemdir ("Be sure the grinder is unplugged.", "ensure the unit is removed from the power source"). */
 const ENERJI_KES =
-  /\b(unplug\w*|disconnect\w* (the )?(power|mains|plug|cord|unit|machine)|(removed|disconnected|unplugged) from (the )?(power|mains|outlet|socket)|turn (the )?power off|power (is )?(off|disconnected)|fisten cek\w*|fisini cek\w*|enerji\w* kes\w*|netzstecker zieh\w*|vom netz (ge)?trenn\w*|stromlos|spannungsfrei)\b/;
+  /\b(unplug\w*|disconnect\w* (the )?(power|mains|plug|cord|unit|machine)|(removed|disconnected|unplugged) from (the )?(power|mains|outlet|socket)|turn (the )?power off|power (is )?(off|disconnected)|fisten cek\w*|fisini cek\w*|fisi cek\w*|enerji\w* kes\w*|netzstecker zieh\w*|vom netz (ge)?trenn\w*|stromlos|spannungsfrei)\b/;
 
 /**
  * Cümle sınırı: satır sonu ya da nokta/ünlem/soru işaretinden sonra büyük harf, rakam ya da madde işareti. U+FFFD: bozuk
@@ -63,8 +71,9 @@ export function uyariCumleleri(metin: string): string[] {
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
     if (sozcuk.length < 2) continue;
     const icerik = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
-    // Yalnız işaret sözcüğüyle tanınan cümle en az 3 içerik sözcüğü taşımalı; önlem cümlesi kısa olabilir ("Çözücü kullanmayın.").
-    const uyari = icerik || (ISARET.test(n) && sozcuk.length >= 3);
+    // İşaret sözcüğü tek başına yetmez: "E220 Grease-up warning", "warning sound", "(caution) malfunction will be caused"
+    // güvenlik uyarısı değildir (ANSI Z535: mala zarar NOTICE). İşaretli cümle tehlike, yaralanma sonucu ya da önlem/yasak taşımalı.
+    const uyari = icerik || (ISARET.test(n) && sozcuk.length >= 3 && (detectRisk(c) || SONUC.test(n) || ONLEM.some((re) => re.test(n)) || (ETIKET.test(n) && !MAL_ZARARI.test(n))));
     if (uyari && !goruldu.has(n)) {
       goruldu.add(n);
       sonuc.push(c);

@@ -215,6 +215,8 @@ const SUBSTR = [
 
 /** Kelime sınırı gerektirenler (kısa/belirsiz alt dizeler). */
 const WORD = [
+  // Şebeke gerilimi: "220 volt", "230V", "plug it into the 220 outlet" (canlı ölçüm 2026-12-10, RIDGID)
+  /\b(1[01][05]|12[07]|208|2[234]0|380|400|415)\s*(v|volts?|vac|outlet|socket|priz\w*|steckdose)\b/,
   /\bhot\b/,
   /\bvolt\b/,
   /\bvolts\b/,
