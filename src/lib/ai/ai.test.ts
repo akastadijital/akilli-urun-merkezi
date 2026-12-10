@@ -374,10 +374,20 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
   };
   const llm = (answer: string): LlmProvider => ({ name: "test", complete: async () => JSON.stringify({ answer, sourceIds: ["k1"] }) });
 
-  it("LLM cevabı riskli parçaya dayanıyor ama soru ve cevap zararsız: uyarı yok", async () => {
+  it("LLM adım yaptırıyor, dayandığı parçada kılavuz uyarısı var ama seçmedi: uyarı yine çıkar (sessiz kaçak kapalı)", async () => {
     const a = await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), {
       store: store([kayis]),
       provider: llm("Gergi vidasını çeyrek tur sıkın; kayış hafif esnemeli."),
+    });
+    expect(a?.handoff).toBe(false);
+    expect(a?.risk).toBe(true);
+    expect(a?.warning).toContain("“Sıcak nozula dokunmayın.”");
+  });
+
+  it("LLM cevabı riskli parçaya dayanıyor ama adım yaptırmıyor (açıklama): uyarı yok", async () => {
+    const a = await answerQuestion(req("kayış gerginliği nasıl ayarlanır"), {
+      store: store([kayis]),
+      provider: llm("Kayış hafif esnemeli; fazla gergin kayış yatakları yorar."),
     });
     expect(a?.handoff).toBe(false);
     expect(a?.risk).toBe(false);

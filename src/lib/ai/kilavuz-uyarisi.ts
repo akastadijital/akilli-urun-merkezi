@@ -103,16 +103,36 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
   return sonuc;
 }
 
+/** Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. */
+export function enerjiKesmeUyarisi(metin: string): boolean {
+  const n = ` ${normalize(metin)} `;
+  return ENERJI_KES.test(n) || KILITLEME.test(n) || /\bpower off\b|\bswitch(ed)? off\b|\bturn(ed)? off\b/.test(n);
+}
+
+/** Metnin cümleleri (uyarı ayıklayıcıyla aynı sınır). */
+export function cumleler(metin: string): string[] {
+  return metin
+    .split(CUMLE)
+    .map((c) => c.replace(/\s+/g, " ").trim())
+    .filter((c) => c.length >= 12);
+}
+
 /** Talimat cümlesi mi: emir kipi (tr -In/-ın…, de "… Sie", en cümle ya da yan cümle başı fiil, "please check") ya da "you must". */
 const EN_FIIL =
-  "open|remove|disconnect|connect|replace|check|clean|adjust|loosen|tighten|insert|push|pull|heat|touch|lift|unscrew|screw|install|uninstall|detach|attach|reach|turn|switch|press|hold|drain|refill|fill|grease|oil|lubricate|cut|unload|load|place|put|take|release|bleed|reset|start|run|operate|power|plug|unplug|disassemble|assemble|wipe|spray|apply|use|set|move|slide|rotate|bend|change|repair|inspect|service|wait|let|keep|make|raise|lower";
+  "open|remove|disconnect|connect|replace|check|clean|adjust|loosen|tighten|insert|push|pull|heat|touch|lift|unscrew|screw|install|uninstall|detach|attach|reach|turn|switch|press|hold|drain|refill|fill|grease|oil|lubricate|cut|unload|load|place|put|take|release|bleed|reset|start|run|operate|power|plug|unplug|disassemble|assemble|wipe|spray|apply|use|set|move|slide|rotate|bend|change|repair|inspect|service|wait|let|keep|make|raise|lower|clamp|measure|mark|allow|align|secure|fasten|mount|dismount|unclamp|sharpen|grind|saw|drill|weld|tilt|feed|thread|wind|tension|cool|clear|flush|empty|refit|reinstall|reassemble|realign|shorten|trim|swap|stop";
 const EN_TALIMAT = new RegExp(`(^|[,;:]\\s*)(please\\s+)?(${EN_FIIL})\\b`);
 export function talimatMi(cumle: string, dil: "tr" | "en" | "de"): boolean {
   const n = normalize(cumle).replace(/^[\s\d.)•*\-–:]+/, "").trim();
   if (dil === "en") return EN_TALIMAT.test(n) || /\byou (must|should|need to|have to)\b/.test(n);
-  // tr: cümle ya da yan cümle emirle biter ("sökün.", "açınız", "bekleyin;")
-  if (dil === "tr") return /\p{L}+(in|un|iniz|unuz)\s*[.!;,]?(\s|$)/u.test(n.replace(/\b(icin|once|sonra|kadar)\b/g, ""));
-  return /^\p{L}+(en|n) sie\b/u.test(n) || /\b(mussen|sollten) sie\b/.test(n); // de: "Öffnen Sie …"
+  // tr: cümle ya da yan cümle emirle BİTER ("sökün.", "açınız", "bekleyin;"); "gergin kayış" gibi sıfat emir sayılmaz
+  if (dil === "tr") return /\p{L}{2,}(in|un|iniz|unuz)\s*([.!;,:]|$)/u.test(n.replace(/\b(icin|once|sonra|kadar)\b/g, ""));
+  // de: "Öffnen Sie …", "… ist zu verwenden", mastarla biten adım ("Die Feststellschraube 1 lösen.")
+  return (
+    /^\p{L}+(en|n) sie\b/u.test(n) ||
+    /\b(mussen|sollten) sie\b/.test(n) ||
+    /\bist zu \p{L}+en\b/u.test(n) ||
+    /\p{L}{3,}(en|ern|eln)\s*[.:;!]?$/u.test(n)
+  );
 }
 
 /**

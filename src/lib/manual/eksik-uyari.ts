@@ -33,9 +33,13 @@ export function eksikUyariAdaylari(p: Paket): EksikUyariAdayi[] {
   const adaylar: EksikUyariAdayi[] = [];
   p.parcalar.forEach((c, i) => {
     const onceki = i > 0 && bolumAdi(p.parcalar[i - 1].baslik) === bolumAdi(c.baslik) ? p.parcalar[i - 1].metin : "";
-    if (uyariCumleleri(c.metin).length > 0 || (onceki && uyariCumleleri(onceki).length > 0)) return;
+    const komsuUyarilar = [...uyariCumleleri(c.metin), ...(onceki ? uyariCumleleri(onceki) : [])];
+    const komsuTurler = new Set(komsuUyarilar.flatMap((u) => riskTurleri(u)));
     // Tehlike: soru sözlüğü ya da cevap sözlüğü (elektronik kutusu, kablolar, sigorta gibi elektrikle iş ifadeleri dahil).
+    // Parçada ya da bölüm başında AYNI türden uyarı varsa adım uyarılmış sayılır; ilgisiz uyarı (eldiven) elektrikle işi örtmez.
     for (const cumle of tehlikeliTalimatlar(c.metin, p.kilavuz.dil)) {
+      const turler = riskTurleri(cumle);
+      if (turler.some((t) => komsuTurler.has(t))) continue;
       adaylar.push({ parca: i, sayfa: c.sayfaBaslangic, baslik: c.baslik, cumle, turler: riskTurleri(cumle), uyari: "", kabul: null });
     }
   });

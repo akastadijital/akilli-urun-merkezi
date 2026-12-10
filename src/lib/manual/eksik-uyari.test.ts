@@ -33,6 +33,14 @@ describe("eksik uyarı denetimi (yayın öncesi)", () => {
     expect(a.every((x) => x.kabul === null && x.uyari === "")).toBe(true);
   });
 
+  it("parçadaki ilgisiz uyarı (eldiven) elektrikle işi örtmez; aynı türden uyarı örter", () => {
+    const p = paket();
+    p.parcalar[0].metin = "Eldiven takmanız önerilir. Elektronik kutusunun kapağını açın.";
+    expect(eksikUyariAdaylari(p).map((x) => x.cumle)).toEqual(["Elektronik kutusunun kapağını açın."]);
+    p.parcalar[0].metin = "UYARI: Fişi çekmeden elektronik kutusunu açmayın. Elektronik kutusunun kapağını açın.";
+    expect(eksikUyariAdaylari(p)).toEqual([]);
+  });
+
   it("emir kipi dile göre: İngilizce 'again' Türkçe emir sanılmaz", () => {
     expect(talimatMi("Then the compressor starts again.", "en")).toBe(false);
     expect(talimatMi("Open the electronics box cover.", "en")).toBe(true);

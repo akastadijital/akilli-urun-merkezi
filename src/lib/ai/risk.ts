@@ -204,6 +204,13 @@ const SUBSTR = [
   "verletz",
   "brandgefahr",
   "stromschlag",
+  // Beklenmedik çalışma (üzerinde çalışırken kendiliğinden çalıştı): LOTO konusu. Canlı ölçüm 2026-12-10 (EMAX).
+  "by itself",
+  "on its own",
+  "kendiliginden calis",
+  "kendi kendine calis",
+  "von selbst an",
+  "von alleine an",
 ];
 
 /** Kelime sınırı gerektirenler (kısa/belirsiz alt dizeler). */
@@ -270,7 +277,7 @@ export type RiskTuru = "sicak" | "elektrik" | "hareketli" | "basinc" | "kimyasal
 /** Tür → normalize edilmiş metinde aranan alt dizeler (tr/en/de). Sıra = uyarıda gösterim sırası. */
 const TURLER: [RiskTuru, string[]][] = [
   ["sicak", ["sicak", "kizgin", "isitici", "isinmis", "isinan", "yanik", "eriyik", "hotend", "hot end", "hot surface", "hot nozzle", "hot bed", "heatbed", "heated", "molten", "scald", "burn", "overheat", "thermal runaway", "heiss", "verbruh", "verbrenn", "hitze", "uberhitz", "druckbett", "yangin", "fire hazard", "brandgefahr"]],
-  ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "akim ", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electric", "unplug", "disconnect power", "fisi cek", "fisini cek", "fisten cek", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
+  ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "akim ", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electrical connection", "elektronik kutu", "kablo", "fuse", "circuit breaker", "elektronikbox", "verkabelung", "sicherung", "electric", "unplug", "disconnect power", "fisi cek", "fisini cek", "fisten cek", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
   ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs"]],
   ["basinc", ["basinc", "pnomatik", "pnematik", "hidrolik", "pressur", "pneumat", "hydraul", "druck ablassen", "druck abzulassen", "druck abbauen", "unter druck", "druckleitung", "druckbehalter", "druckluft", "hochdruck", "uberdruck", "druckentlast"]],
   ["kimyasal", ["kimyasal", "cozucu", "aseton", "asit ", "zehir", "toksik", "chemical", "solvent", "acetone", "isopropyl", "fumes", "toxic", "corrosive", "flammable", "chemikalie", "losungsmittel", "aceton", "giftig", "dampf"]],
@@ -327,6 +334,8 @@ const CEVAP: string[] = [
   "power switch is off", "power switch off", "turn off the power", "turn the power off", "switch off the power",
   " fuse", "tripped breaker", "circuit breaker", "control voltage", "e stop", "hot part", "sigortay", "sigorta at",
   "sicherung", "netzschalter",
+  // canlı ölçüm 2026-12-10 (EMAX): "check for loose or bad electrical connections" uyarısız kalıyordu
+  "electrical connection", "elektrik baglanti", "elektrische verbindung", "elektrischen anschl",
 ];
 
 export function cevapRiskli(text: string): boolean {
