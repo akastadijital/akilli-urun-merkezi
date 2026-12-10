@@ -19,6 +19,24 @@ const sor = async (page: Page, metin: string) => {
 const taşma = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 test.describe("/p/pk-200 servis asistanı", () => {
+
+  test("selam/teşekkür: hazır cevap, servise aktarma yok, kaynak yok", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const kacis = page.waitForRequest(
+      (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"chat_escalation"'),
+      { timeout: 3000 },
+    ).catch(() => null);
+    await page.goto("/p/pk-200");
+    await sor(page, "merhaba");
+    await expect(page.getByText(/servis asistanıyım/)).toBeVisible();
+    await sor(page, "teşekkürler");
+    await expect(page.getByText("Rica ederim.", { exact: false })).toBeVisible();
+    await expect(page.getByText(/yetkili servise başvurun/)).toHaveCount(0);
+    await expect(page.getByText(/Kaynak: sayfa/)).toHaveCount(0);
+    expect(await kacis).toBeNull();
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
   test("riskli konu: kırmızı uyarı, yetkili teknisyen, kaynak sayfa; chat_question olayı; taşma yok", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     const olay = page.waitForRequest(

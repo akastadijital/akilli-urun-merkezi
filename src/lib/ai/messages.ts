@@ -1,6 +1,7 @@
 // Sahip: A. Kullanıcıya gösterilen sabit metinler (tr/en/de). AI üretmez; sabit ve onaylı.
 import type { Locale } from "@/lib/types";
 import type { RiskTuru } from "./risk";
+import type { SohbetTuru } from "./sohbet";
 
 interface Messages {
   /** Genel uyarı (tür bulunamadığında). `riskOnek` ile başlar. */
@@ -13,6 +14,8 @@ interface Messages {
   handoff: string;
   quote: (page: number) => string;
   clarify: string;
+  /** Sohbet cümlesine (selam, teşekkür…) sabit cevap: LLM çağrılmaz, kılavuz iddiası yoktur. */
+  sohbet: Record<SohbetTuru, string>;
 }
 
 export const messages: Record<Locale, Messages> = {
@@ -32,6 +35,16 @@ export const messages: Record<Locale, Messages> = {
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
     quote: (page) => `Kılavuzdan (sayfa ${page}):`,
     clarify: "Kılavuzda buna benzeyen birkaç bölüm var. Hangisi durumunuza en yakın?",
+    sohbet: {
+      selam:
+        "Merhaba! Ben bu ürünün servis asistanıyım. Yaşadığınız sorunu, ekrandaki hata kodunu ya da merak ettiğiniz konuyu yazın; üreticinin kılavuzundan sayfa numarasıyla cevaplayayım.",
+      hal: "Teşekkürler, buradayım. Ürününüzle ilgili sorunuzu ya da hata kodunu yazın; kılavuzdan cevaplayayım.",
+      tesekkur: "Rica ederim. Başka bir sorunuz olursa yazabilirsiniz.",
+      veda: "İyi çalışmalar! Yeni bir sorunuz olursa bu sayfadan tekrar yazabilirsiniz.",
+      onay: "Tamam. Başka bir sorunuz varsa yazabilirsiniz.",
+      tanit:
+        "Ben bu ürünün servis asistanıyım: yalnızca üreticinin onaylı kılavuzundan, sayfa numarasıyla cevap veririm. Sorununuzu ya da hata kodunu yazın; kılavuzda yoksa sizi yetkili servise yönlendiririm.",
+    },
   },
   en: {
     risk: "⚠ SAFETY WARNING: This topic involves risk (electricity, pressure, safety devices, lockout/tagout, etc.). Do not proceed without a qualified technician.",
@@ -49,6 +62,16 @@ export const messages: Record<Locale, Messages> = {
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
     quote: (page) => `From the manual (page ${page}):`,
     clarify: "The manual has a few sections that could fit. Which one is closest to your situation?",
+    sohbet: {
+      selam:
+        "Hello! I am the service assistant for this product. Describe your problem, the error code on the display or what you would like to know, and I will answer from the manufacturer's manual with the page number.",
+      hal: "Thank you, I am here. Type your question about the product or the error code, and I will answer from the manual.",
+      tesekkur: "You are welcome. If you have another question, just type it.",
+      veda: "Goodbye! If you have a new question, you can write again on this page.",
+      onay: "OK. If you have another question, just type it.",
+      tanit:
+        "I am the service assistant for this product: I answer only from the manufacturer's approved manual, with the page number. Describe your problem or the error code; if the manual does not cover it, I will refer you to authorized service.",
+    },
   },
   de: {
     risk: "⚠ SICHERHEITSWARNUNG: Dieses Thema ist risikobehaftet (Elektrik, Druck, Sicherheitseinrichtungen, Lockout/Tagout usw.). Nicht ohne Fachkraft ausführen.",
@@ -66,5 +89,15 @@ export const messages: Record<Locale, Messages> = {
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
     quote: (page) => `Aus der Betriebsanleitung (Seite ${page}):`,
     clarify: "In der Betriebsanleitung gibt es mehrere passende Abschnitte. Welcher trifft Ihre Situation am besten?",
+    sohbet: {
+      selam:
+        "Hallo! Ich bin der Service-Assistent für dieses Produkt. Beschreiben Sie Ihr Problem, den Fehlercode im Display oder Ihre Frage; ich antworte aus der Betriebsanleitung des Herstellers mit Seitenangabe.",
+      hal: "Danke, ich bin da. Schreiben Sie Ihre Frage zum Produkt oder den Fehlercode; ich antworte aus der Betriebsanleitung.",
+      tesekkur: "Gern geschehen. Wenn Sie noch eine Frage haben, schreiben Sie einfach.",
+      veda: "Auf Wiedersehen! Bei einer neuen Frage können Sie hier jederzeit wieder schreiben.",
+      onay: "Alles klar. Wenn Sie noch eine Frage haben, schreiben Sie einfach.",
+      tanit:
+        "Ich bin der Service-Assistent für dieses Produkt: Ich antworte nur aus der freigegebenen Betriebsanleitung des Herstellers, mit Seitenangabe. Beschreiben Sie Ihr Problem oder den Fehlercode; steht es nicht in der Anleitung, verweise ich Sie an den autorisierten Service.",
+    },
   },
 };

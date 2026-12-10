@@ -9,6 +9,7 @@ import type { LlmProvider } from "./provider";
 import { retrieve, soruKodlari, type Scored } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
+import { sohbetCumlesi } from "./sohbet";
 import { cevapRiskli, detectRisk, riskTurleri } from "./risk";
 import { maskPersonal, tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
@@ -171,6 +172,22 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   const opts = { partContext: req.partContext };
   // Talimat enjeksiyonu: aranmaz, sağlayıcıya gitmez, servise aktarılır (risk yine ayrıca değerlendirilir).
   const enjeksiyon = talimatEnjeksiyonu(req.question);
+  // Sohbet cümlesi (yalnız "merhaba", "teşekkürler", "bye"…): aranmaz, LLM çağrılmaz, servise aktarılmaz; sabit cevap.
+  // Kılavuz iddiası olmadığı için kaynak boştur. Konuşmada önceden risk geçtiyse uyarı yine başta durur (risk her turda).
+  // chat_logs'a yazılmaz: soru değil, rapordaki "sık konular"ı kirletmesin.
+  const sohbet = enjeksiyon ? null : sohbetCumlesi(req.question);
+  if (sohbet) {
+    const turler = questionRisk ? riskTurleri([req.question, ...earlier].join(" ")) : [];
+    const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
+    const cevap: ChatAnswer = {
+      answer: questionRisk ? `${uyari}\n\n${msg.sohbet[sohbet]}` : msg.sohbet[sohbet],
+      sources: [],
+      risk: questionRisk,
+      handoff: false,
+    };
+    if (questionRisk) cevap.warning = uyari;
+    return cevap;
+  }
   let hits = enjeksiyon ? [] : retrieve(req.question, loaded.chunks, opts);
   // Kısa takip mesajı ("evet", "hayır") tek başına bir şey bulmazsa son kullanıcı mesajıyla birlikte aranır.
   if (!enjeksiyon && hits.length === 0 && earlier.length > 0) {
