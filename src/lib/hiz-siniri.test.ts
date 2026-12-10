@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { _uyariSifirla, dagitikAnahtar, dagitikIzin } from "./hiz-siniri";
+
+function sahte(cevap: { data?: unknown; error?: { code?: string; message: string } | null; firlat?: boolean }) {
+  const cagrilar: { ad: string; args: Record<string, unknown> }[] = [];
+  return {
+    cagrilar,
+    rpc: async (ad: string, args: Record<string, unknown>) => {
+      cagrilar.push({ ad, args });
+      if (cevap.firlat) throw new Error("ağ yok");
+      return { data: cevap.data ?? null, error: cevap.error ?? null };
+    },
+  };
+}
+
+afterEach(() => {
+  _uyariSifirla();
+  vi.restoreAllMocks();
+});
+
+describe("dagitikAnahtar", () => {
+  it("değer açık yazılmaz; aynı girdi aynı anahtar, farklı tür ya da gizli farklı anahtar", () => {
+    const a = dagitikAnahtar("sohbet:ip", "203.0.113.5", "g1");
+    expect(a).toMatch(/^sohbet:ip:[A-Za-z0-9_-]{32}$/);
+    expect(a).not.toContain("203.0.113.5");
+    expect(dagitikAnahtar("sohbet:ip", "203.0.113.5", "g1")).toBe(a);
+    expect(dagitikAnahtar("sohbet:oturum", "203.0.113.5", "g1")).not.toBe(a);
+    expect(dagitikAnahtar("sohbet:ip", "203.0.113.5", "g2")).not.toBe(a);
+  });
+
+  it("çok uzun değer de veritabanı sınırını (120) aşmaz", () => {
+    expect(dagitikAnahtar("x".repeat(200), "y".repeat(5000), "g").length).toBeLessThanOrEqual(120);
+  });
+});
+
+describe("dagitikIzin", () => {
+  const kurallar = [
+    { tur: "sohbet:ip", deger: "1.2.3.4", sinir: 60 },
+    { tur: "sohbet:tum", deger: "tum", sinir: 600 },
+  ];
+
+  it("tek çağrıyla bütün anahtarları sayar; veritabanı false derse reddeder", async () => {
+    const sb = sahte({ data: false });
+    expect(await dagitikIzin(sb as never, kurallar, 600)).toBe(false);
+    expect(sb.cagrilar).toHaveLength(1);
+    expect(sb.cagrilar[0].ad).toBe("hiz_siniri_say");
+    expect(sb.cagrilar[0].args.sinirlar).toEqual([60, 600]);
+    expect(sb.cagrilar[0].args.pencere_sn).toBe(600);
+    expect(JSON.stringify(sb.cagrilar[0].args)).not.toContain("1.2.3.4");
+    expect(await dagitikIzin(sahte({ data: true }) as never, kurallar, 600)).toBe(true);
+  });
+
+  it("istemci yok ya da kural yok: izin, çağrı yok", async () => {
+    expect(await dagitikIzin(null, kurallar, 600)).toBe(true);
+    const sb = sahte({ data: false });
+    expect(await dagitikIzin(sb as never, [], 600)).toBe(true);
+    expect(sb.cagrilar).toHaveLength(0);
+  });
+
+  it("migration yok, hata ya da ağ kopuk: izin verir (bellek sınırı sürer), yalnızca bir kez uyarır", async () => {
+    const uyari = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await dagitikIzin(sahte({ error: { code: "PGRST202", message: "yok" } }) as never, kurallar, 600)).toBe(true);
+    expect(await dagitikIzin(sahte({ error: { message: "zaman aşımı" } }) as never, kurallar, 600)).toBe(true);
+    expect(await dagitikIzin(sahte({ firlat: true }) as never, kurallar, 600)).toBe(true);
+    expect(uyari).toHaveBeenCalledTimes(1);
+    expect(String(uyari.mock.calls[0][1])).toContain("migration uygulanmamış");
+  });
+});

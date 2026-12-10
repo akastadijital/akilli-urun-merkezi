@@ -1,37 +1,53 @@
 "use client";
 // Sahip: A. Çevrimdışı kılavuz: ürün sayfası açılınca hizmet çalışanını (public/sw.js) kaydeder, sayfayı + kılavuz HTML'ini
-// + güvenlik föyünü cihaza kaydettirir. Çevrimdışıyken uyarı çubuğu çıkar. Yalnızca üretim derlemesinde ve masaüstü
+// + güvenlik föyünü cihaza kaydettirir. Çevrimdışıyken uyarı çubuğu çıkar; cihaz ağdayken sunucuya ulaşılamıyorsa
+// (sayfa kayıttan açıldı) da çıkar: /api/saglik yoklaması, yalnızca sayfa hizmet çalışanının denetimindeyken. Yalnızca üretim derlemesinde ve masaüstü
 // panelinin (Electron) dışında çalışır. Asistan çevrimdışı çalışmaz (cevap uydurmaz): ChatPanel servise yönlendirir.
 import { useEffect, useState } from "react";
+import { sunucuyaUlasiliyor, type BaglantiDurumu } from "@/lib/cevrimdisi/ulasim";
 import type { Locale } from "@/lib/types";
 
-const METIN: Record<Locale, { hazir: string; uyari: string }> = {
+const METIN: Record<Locale, { hazir: string; uyari: string; ulasilamiyor: string }> = {
   tr: {
     hazir: "✓ Bu kılavuz çevrimdışı kullanım için cihazınıza kaydedildi.",
     uyari:
       "Çevrimdışısınız. Cihaza kaydedilen kılavuz gösteriliyor: en son çevrimiçi iken kaydedilen revizyondur (revizyon sayfanın üstünde). Bağlanınca sayfayı yenileyin. Servis asistanı için internet gerekir.",
+    ulasilamiyor:
+      "Sunucuya şu an ulaşılamıyor. Cihaza kaydedilen kılavuz gösteriliyor: en son kaydedilen revizyondur (revizyon sayfanın üstünde). Biraz sonra sayfayı yenileyin. Servis asistanı şu an çalışmaz.",
   },
   en: {
     hazir: "✓ This manual is saved on your device for offline use.",
     uyari:
       "You are offline. Showing the manual saved on this device: it is the revision saved when you were last online (revision shown at the top). Reload when connected. The service assistant needs internet.",
+    ulasilamiyor:
+      "The server cannot be reached right now. Showing the manual saved on this device: it is the last saved revision (revision shown at the top). Reload the page a little later. The service assistant does not work right now.",
   },
   de: {
     hazir: "✓ Diese Anleitung ist für die Offline-Nutzung auf Ihrem Gerät gespeichert.",
     uyari:
       "Sie sind offline. Angezeigt wird die auf diesem Gerät gespeicherte Anleitung: die Revision vom letzten Online-Besuch (Revision oben auf der Seite). Bei Verbindung neu laden. Der Service-Assistent braucht Internet.",
+    ulasilamiyor:
+      "Der Server ist gerade nicht erreichbar. Angezeigt wird die auf diesem Gerät gespeicherte Anleitung: die zuletzt gespeicherte Revision (Revision oben auf der Seite). Laden Sie die Seite etwas später neu. Der Service-Assistent funktioniert gerade nicht.",
   },
 };
 
 export function CevrimdisiKayit({ locale, adresler }: { locale: Locale; adresler: string[] }) {
   const [hazir, setHazir] = useState(false);
-  const [cevrimdisi, setCevrimdisi] = useState(false);
+  const [durum, setDurum] = useState<BaglantiDurumu>("cevrimici");
   const anahtar = adresler.join("|");
 
-  // Bağlantı durumu (yalnızca bilgi çubuğu için)
+  // Bağlantı durumu (yalnızca bilgi çubuğu için). Ağdayken yoklama yalnızca sayfa hizmet çalışanının denetimindeyse:
+  // ilk ziyarette sayfa zaten sunucudan geldi, gereksiz istek atılmaz.
   useEffect(() => {
-    const guncelle = () => setCevrimdisi(!navigator.onLine);
-    guncelle();
+    let son = 0;
+    const guncelle = async () => {
+      const no = ++son;
+      if (!navigator.onLine) return setDurum("cevrimdisi");
+      if (!navigator.serviceWorker?.controller) return setDurum("cevrimici");
+      const ulasildi = await sunucuyaUlasiliyor();
+      if (no === son) setDurum(ulasildi ? "cevrimici" : "ulasilamiyor");
+    };
+    void guncelle();
     window.addEventListener("online", guncelle);
     window.addEventListener("offline", guncelle);
     return () => {
@@ -80,16 +96,16 @@ export function CevrimdisiKayit({ locale, adresler }: { locale: Locale; adresler
   const t = METIN[locale];
   return (
     <>
-      {cevrimdisi && (
+      {durum !== "cevrimici" && (
         <p
           role="status"
           data-testid="cevrimdisi-uyari"
           className="fixed inset-x-0 top-0 z-50 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
         >
-          {t.uyari}
+          {durum === "cevrimdisi" ? t.uyari : t.ulasilamiyor}
         </p>
       )}
-      {hazir && !cevrimdisi && (
+      {hazir && durum === "cevrimici" && (
         <p data-testid="cevrimdisi-hazir" className="text-center text-xs text-neutral-500 print:hidden">
           {t.hazir}
         </p>

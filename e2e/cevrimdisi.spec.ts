@@ -86,3 +86,27 @@ test("masaüstü panelinin (Electron) kullanıcı ajanında hizmet çalışanı 
   await expect(page.getByTestId("cevrimdisi-hazir")).toHaveCount(0);
   await ctx.close();
 });
+
+test("cihaz ağda ama sunucuya ulaşılamıyor: kayıtlı sayfada uyarı çubuğu, asistan 'ulaşılamıyor' der", async ({ browser }) => {
+  const ctx = await browser.newContext(TR);
+  const page = await ctx.newPage();
+  await page.goto("/p/pk-200");
+  await expect(page.getByTestId("cevrimdisi-hazir")).toBeVisible({ timeout: 30_000 });
+  // Sayfa artık hizmet çalışanının denetiminde; sunucu çalışırken yoklama başarılı, uyarı yok.
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await expect(page.getByTestId("cevrimdisi-hazir")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("cevrimdisi-uyari")).toHaveCount(0);
+
+  // Sunucu "kapalı": yoklama ve asistan isteği ağ hatasıyla düşer, cihaz çevrimiçi kalır.
+  await ctx.route("**/api/saglik", (r) => r.abort("connectionrefused"));
+  await ctx.route("**/api/chat", (r) => r.abort("connectionrefused"));
+  await page.reload();
+  await expect(page.getByTestId("cevrimdisi-uyari")).toContainText("Sunucuya şu an ulaşılamıyor");
+  expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+
+  await page.getByLabel("Sorunuz").fill("bant takıldı");
+  await page.getByRole("button", { name: "Gönder" }).click();
+  await expect(page.getByText("Sunucuya şu an ulaşılamıyor; biraz sonra tekrar deneyin")).toBeVisible();
+  await ctx.close();
+});

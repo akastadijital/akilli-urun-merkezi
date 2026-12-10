@@ -54,9 +54,11 @@ Fonksiyonları B yazar; 2026-12-08 kulvar kararıyla A onayı gerekmez. Kulvarla
 
 ### Dosyalar (test: Supabase Storage)
 - `kaynak` kovası (özel): yüklenen kılavuz PDF'i ve logo/fotoğrafın aslı.
-- `yayin` kovası (herkese açık okuma): logo, ürün fotoğrafı ve kılavuz PDF'i; `pdf_url`, `logo_url`, `image_url`
-  bunu gösterir. Kılavuz PDF'i kural gereği son kullanıcıya indirilebilir olduğu için açık kovada; dosya adı
+- `yayin` kovası (herkese açık okuma): logo, ürün fotoğrafı; `logo_url`, `image_url` bunu gösterir. Dosya adı
   tahmin edilemez (rastgele ek). Kovalar migration'la açılır (storage politikaları: yalnızca servis rolü yazar).
+- Kılavuz PDF'i (2026-12-10'dan beri) yalnızca `kaynak` kovasında: onaydan önce açık adresi yok. `pdf_url` yayin
+  biçiminde bir kimlik adresidir; dosya kısa ömürlü imzalı adresle verilir: yayında `/api/export?format=pdf`, panelde
+  `/admin/kurulum/pdf`, onay bağlantısında `/onay/<jeton>/pdf` (`src/lib/export/pdf-depo.ts`).
 - Sınırlar: PDF ≤ 50 MB, görsel ≤ 5 MB (png/jpg/webp/svg). Müşteri kaynak dosyası depoya (git) girmez.
 
 ### Adımlar
