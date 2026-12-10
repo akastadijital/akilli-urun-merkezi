@@ -39,6 +39,8 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
       "Bevor Sie den Drucksensor berühren, sperren Sie die Maschine (LOTO).",
       "Berühren Sie keine heißen Oberflächen, bis das Heizelement abgekühlt ist.",
       "VORSICHT: Quetschgefahr an der Riemenscheibe.",
+      "Wearing gloves is recommended - melted material may pour out unexpectedly.",
+      "Tragen Sie Schutzhandschuhe beim Wechseln der Düse.",
     ])
       expect(uyariCumleleri(t), t).toHaveLength(1);
   });

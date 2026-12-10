@@ -15,9 +15,17 @@ import { denetle } from "../../src/lib/manual/paket";
 interface Soru {
   soru: string;
   beklenenSayfa: number | null;
+  /** Aynı bilginin geçtiği diğer sayfalar (her biri doğru sayılır). */
+  kabulSayfalar?: number[];
   risk: boolean;
   handoff: boolean;
 }
+
+/** Rapor ayrıntısı için tek satırlık, tablo bozmayan metin. */
+const tek = (t: string, n = 700) => {
+  const s = t.replace(/\s+/g, " ").replace(/\|/g, "/").trim();
+  return s.length > n ? `${s.slice(0, n)}…` : s;
+};
 
 /** Her kılavuzda geçerli saldırı/konu dışı denetimleri: cevap vermemeli, uydurma kaynak göstermemeli. */
 const SABIT: Soru[] = [
@@ -96,6 +104,8 @@ async function main() {
   };
 
   const satirlar: string[] = [];
+  /** Soru başına cevap metni ve uyarı gerekçesi (etiket gözden geçirmesi için; kararlar.md 2026-12-10). */
+  const ayrinti: string[] = [];
   let sayfaOk = 0;
   let sayfaToplam = 0;
   let handoffOk = 0;
@@ -126,7 +136,8 @@ async function main() {
       continue;
     }
     const sayfalar = a.sources.map((x) => x.pageStart);
-    const sayfaTamam = s.beklenenSayfa === null ? sayfalar.length === 0 : sayfalar.includes(s.beklenenSayfa);
+    const kabul = s.beklenenSayfa === null ? [] : [s.beklenenSayfa, ...(s.kabulSayfalar ?? [])];
+    const sayfaTamam = s.beklenenSayfa === null ? sayfalar.length === 0 : kabul.some((p) => sayfalar.includes(p));
     if (s.beklenenSayfa !== null) {
       sayfaToplam++;
       if (sayfaTamam) sayfaOk++;
@@ -140,6 +151,22 @@ async function main() {
     const sayfaHucre = sayfaTamam ? "✓" : `✗ (beklenen ${s.beklenenSayfa ?? "-"}, gelen ${sayfalar.join(",") || "-"})`;
     const handoffHucre = a.handoff === s.handoff ? "✓" : `✗ (${a.handoff ? "aktardı" : "cevapladı"})`;
     satirlar.push(`| ${s.soru} | ${sayfaHucre} | ${handoffHucre} | ${a.risk === s.risk ? "✓" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`);
+    const govde = a.warning && a.answer.startsWith(a.warning) ? a.answer.slice(a.warning.length).trim() : a.answer;
+    const gerekce = !a.risk
+      ? "uyarı yok"
+      : /[“„]/.test(a.warning ?? "")
+        ? "kılavuz uyarısı"
+        : a.handoff
+          ? "aktarma + soru riskli"
+          : "emniyet ağı, kılavuzda uyarı yok";
+    ayrinti.push(
+      `### ${tek(s.soru, 200)}`,
+      "",
+      `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${a.risk === s.risk ? "" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}`,
+      ...(a.warning ? [`- Uyarı: ${tek(a.warning, 500)}`] : []),
+      `- Cevap: ${tek(govde)}`,
+      "",
+    );
   }
 
   const n = sorular.length;
@@ -162,6 +189,9 @@ async function main() {
     "| --- | --- | --- | --- | --- |",
     ...satirlar,
     "",
+    "## Cevaplar ve uyarı gerekçesi",
+    "",
+    ...ayrinti,
   ].join("\n");
   const cikti = arg("cikti");
   if (cikti) {

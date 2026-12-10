@@ -34,6 +34,10 @@ const ONLEM = [
   /!\s*$/,
 ];
 
+/** Koruyucu donanım tavsiyesi kendi başına uyarıdır ("Wearing gloves is recommended - melted material may pour out"). */
+const KORUYUCU =
+  /\b(gloves|goggles|safety glasses|eye protection|ear protection|hearing protection|face shield|respirator|protective (clothing|equipment)|eldiven|koruyucu gozluk|kulak koruyucu|maske|schutzhandschuh\w*|handschuh\w*|schutzbrille|gehorschutz|atemschutz)\b/;
+
 /** Cümle sınırı: satır sonu ya da nokta/ünlem/soru işaretinden sonra büyük harf, rakam ya da madde işareti. */
 const CUMLE = /\n+|(?<=[.!?])\s+(?=[\p{Lu}\d"„“(•\-–])/u;
 
@@ -48,7 +52,7 @@ export function uyariCumleleri(metin: string): string[] {
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
     if (sozcuk.length < 3) continue;
-    const uyari = ISARET.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
+    const uyari = ISARET.test(n) || KORUYUCU.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
     if (uyari && !goruldu.has(n)) {
       goruldu.add(n);
       sonuc.push(c);
