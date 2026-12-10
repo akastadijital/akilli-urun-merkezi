@@ -48,6 +48,18 @@
     "gerekce": "emniyet işlevinin denenmesi, kendisi önlem"
   },
   {
+    "parca": 31,
+    "sayfa": 33,
+    "baslik": "1. Power supply problem",
+    "cumle": "Power supply problem",
+    "turler": [
+      "elektrik"
+    ],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "arıza başlığı, talimat değil"
+  },
+  {
     "parca": 33,
     "sayfa": 33,
     "baslik": "7. Failed compressor pump",
@@ -123,6 +135,15 @@
     "turler": [
       "elektrik"
     ],
+    "uyari": "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.",
+    "kabul": true
+  },
+  {
+    "parca": 38,
+    "sayfa": 36,
+    "baslik": "10. Compressor running in unload (part 3)",
+    "cumle": "Replace E-Stop button",
+    "turler": [],
     "uyari": "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.",
     "kabul": true
   },
