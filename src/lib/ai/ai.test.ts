@@ -926,3 +926,19 @@ describe("sayfa atfı uydurma sayı sayılmaz (JUKI canlı deneme: LLM cevabı a
     expect(sayilarDayanakli("Set the speed to 31.", [c])).toBe(false);
   });
 });
+
+describe("cevap uyarısı: güç anahtarı, sigorta, sıcak parça (canlı deneme v0.1.32)", () => {
+  it("canlı cevaplarda yazılan önlem uyarıyı tetikler", async () => {
+    const { cevapRiskli } = await import("./risk");
+    expect(cevapRiskli("1. Check that the power switch is OFF before connecting anything.")).toBe(true);
+    expect(cevapRiskli("Cause: the fuse for solenoid power protection has blown out.")).toBe(true);
+    expect(cevapRiskli("a blown fuse or tripped breaker in the control voltage circuit, or a faulty E-Stop button")).toBe(true);
+    expect(cevapRiskli("The nozzle is a hot part, so handle it with care.")).toBe(true);
+    expect(cevapRiskli("Die Sicherung prüfen.")).toBe(true);
+  });
+  it("benzer ama zararsız sözcükler uyarı vermez", async () => {
+    const { cevapRiskli } = await import("./risk");
+    expect(cevapRiskli("If you are confused, refuse the default and set function No. 96.")).toBe(false);
+    expect(cevapRiskli("Adjust the thread tension and the stitch length.")).toBe(false);
+  });
+});

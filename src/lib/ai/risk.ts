@@ -323,6 +323,10 @@ const CEVAP: string[] = [
   "wiring", "electronics box", "electronics enclosure", "thermistor", "heater cable", "heatbed cable", "power cable",
   "mainboard", "motherboard", "kablolar", "kablo baglanti", "kablolari", "elektronik kutu", "termistor", "anakart",
   "verkabelung", "elektronikbox", "elektronikgehause", "heizkabel", "platine",
+  // canlı deneme v0.1.32 (JUKI, Prusa): önlem/elektrikle iş yazılmış ama uyarı çıkmıyordu. Sigorta/şalter = kablo ile aynı sınıf.
+  "power switch is off", "power switch off", "turn off the power", "turn the power off", "switch off the power",
+  " fuse", "tripped breaker", "circuit breaker", "control voltage", "e stop", "hot part", "sigortay", "sigorta at",
+  "sicherung", "netzschalter",
 ];
 
 export function cevapRiskli(text: string): boolean {
