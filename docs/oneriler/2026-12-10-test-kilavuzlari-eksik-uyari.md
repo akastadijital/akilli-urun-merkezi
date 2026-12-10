@@ -4,7 +4,7 @@
 
 **Sonuç:** 27 ekle, 21 gerek yok (JUKI EN yeni bölümlemeyle, TEST r2). Pakete uygulanınca (`uyari-ekle`) 21 satır eklenir (aynı bölümdeki aynı uyarı bir kez girer) ve eklenen adımlar yeniden denetimde listeden düşer. Kalan adaylar yalnızca "gerek yok" dediklerimiz.
 
-**Henüz uygulanmadı.** Test DB'deki yayındaki kılavuz değişmez (içerik kilidi); uygulamak için her kılavuz yeni revizyon olarak aktarılıp TEST onayıyla yayınlanır:
+**Uygulandı (2026-12-10, PR #116):** paketlere eklendi, test DB'de yeni revizyonlar TEST onayıyla yayında (ABI/Avantco/EMAX/RIDGID/JUKI EN TEST r2, Prusa Handbook r3; eski revizyonlar `superseded`). Yayındaki kılavuz değişmediği için (içerik kilidi) her kılavuz yeni revizyon olarak aktarıldı. Bir paket için komut:
 
 ```
 npm run kilavuz -- uyari-ekle musteriler/<firma>/<model>/islenmis/paket.en.json musteriler/<firma>/<model>/islenmis/uyari-adaylari.en.json --cikti musteriler/<firma>/<model>/islenmis/paket.en.json
