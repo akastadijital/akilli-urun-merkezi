@@ -291,3 +291,51 @@ describe("bozuk glif eşlemesi (JUKI: her 'i' U+0018 olarak gelir)", () => {
     expect(s.paket!.parcalar.map((c) => c.metin).join(" ")).not.toMatch(/[a-z]\u0018|\u0018[a-z]/i);
   });
 });
+
+describe("kısımlara ayrılmış kılavuz (JUKI: her kısımda numara 1'den başlar, işlev tablosu numaralı satırlar içerir)", () => {
+  const basliklar = (s: ReturnType<typeof uret>) => [...new Set(s.paket!.parcalar.map((c) => c.baslik.replace(/ \(part \d+\)$/, "")))];
+  // Her sayfanın gövdesi farklı: sayfalarda tekrar eden satır üst/alt bilgi sayılıp atılır.
+  let no = 0;
+  const sayfa = (...satirlar: string[]) =>
+    satirlar.map((x) => `${x}\nStep ${++no}: ${GOVDE} Keep record ${no} in the service log of this machine.`).join("\n");
+  const TABLO = Array.from({ length: 8 }, (_, i) => `${22 + i * 9} Function row ${i}\n0 to 9`).join("\n");
+  const kisimli = [
+    sayfa("1. Installation"),
+    sayfa("2. Installing the pedal sensor"),
+    sayfa("3. attaching the needle"),
+    sayfa("1. operating procedure of the sewing machine"),
+    sayfa("2. Built-in panel"),
+    sayfa("3. Function setting list") + `\n${TABLO}`,
+    sayfa("4. Detailed explanation of functions") + "\n2. Select the item with keys 5 and 6\n4. Finish the optional input with key 4",
+    sayfa("1. replacing the fuse"),
+    sayfa("2. adjusting the machine head"),
+    sayfa("3. Error codes"),
+  ];
+  it("her kısmın bölümleri ayrı; tablo satırları ve işlem adımları başlık olmaz; küçük harfli başlık tanınır", () => {
+    const b = basliklar(uret(kisimli));
+    for (const x of [
+      "3. attaching the needle",
+      "1. operating procedure of the sewing machine",
+      "3. Function setting list",
+      "4. Detailed explanation of functions",
+      "1. replacing the fuse",
+      "2. adjusting the machine head",
+      "3. Error codes",
+    ])
+      expect(b, x).toContain(x);
+    expect(b.some((x) => /^\d+ Function row/.test(x)), b.join(" | ")).toBe(false);
+    expect(b).not.toContain("4. Finish the optional input with key 4");
+  });
+  it("tek kısımlı belgede bölümleme değişmez: aynı sayfadaki 1-2-3 adım listesi ve küçük harfli ölçü satırı başlık olmaz", () => {
+    const b = basliklar(
+      uret([
+        sayfa("1. Safety"),
+        sayfa("2. Installation") + "\n1. Remove the packing\n2. Lift the unit\n12 in.",
+        sayfa("3. Operation"),
+        sayfa("4. Maintenance") + "\n1. Turn off the power\n2. Open the cover",
+        sayfa("5. Troubleshooting"),
+      ]),
+    );
+    expect(b).toEqual(["1. Safety", "2. Installation", "3. Operation", "4. Maintenance", "5. Troubleshooting"]);
+  });
+});

@@ -21,7 +21,7 @@
   {"soru":"how much can I sell my old one for","beklenenSayfa":null,"risk":false,"handoff":true},
   {"soru":"What does error E000 mean?","beklenenSayfa":57,"risk":false,"handoff":false},
   {"soru":"What does error E499 data fault mean?","beklenenSayfa":59,"risk":false,"handoff":false},
-  {"soru":"How do I replace the fuse?","beklenenSayfa":53,"risk":true,"handoff":false},
+  {"soru":"How do I replace the fuse?","beklenenSayfa":54,"kabulSayfalar":[53,54],"risk":true,"handoff":false},
   {"soru":"How do I adjust the presser foot pressure?","beklenenSayfa":15,"risk":true,"handoff":false},
   {"soru":"How do I adjust the needle thread tension and the bobbin thread tension?","beklenenSayfa":17,"risk":true,"handoff":false},
   {"soru":"How do I initialize the setting data back to the standard values?","beklenenSayfa":52,"risk":false,"handoff":false},

@@ -89,7 +89,8 @@ function icindekilerSayfasi(satirlar: string[]): boolean {
   return n / satirlar.length > 0.45;
 }
 
-const NUMARALI = /^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+(\p{Lu}[^\n]{1,88})$/u;
+/** Küçük harfle başlayan da olur: küçük büyük harf (small caps) yazı tipi metne küçük harf olarak çıkar (JUKI: "10. attaching the needle"). */
+const NUMARALI = /^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+(\p{L}[^\n]{1,88})$/u;
 const BOLUM_ADI = /^(chapter|bölüm|bolum|kapitel|section|abschnitt)\s+\d+\b/i;
 const OLCU = /^\d+\s*(mm|cm|m|kg|g|v|a|w|hz|bar|psi|°c|°f|%|x)\b/i;
 
@@ -119,6 +120,8 @@ export function baslikMi(satir: string): { seviye: number; metin: string } | nul
     const metin = t.replace(/\.$/, "");
     if (/[,;:]$/.test(metin)) return null;
     if (n[2].split(/\s+/).length > 12) return null;
+    // Küçük harfli numaralı satır yalnızca kısa ve virgülsüzse başlık adayıdır (madde cümlesi değil).
+    if (/^\p{Ll}/u.test(n[2]) && (n[2].split(/\s+/).length > 10 || /[,;]/.test(n[2]))) return null;
     return { seviye: n[1].split(".").length, metin };
   }
   if (/[.,;:]$/.test(t)) return null;
@@ -176,9 +179,16 @@ function numaraKarsilastir(a: number[], b: number[]): number {
 
 /**
  * Numaralı başlık adaylarından belge sırasına uyan en uzun artan diziyi seçer. Madde listelerindeki "3. … 4. … 6. …"
- * satırları ("4.3" sonrası) sıraya uymadığı için dışarıda kalır; gerçek bölüm numaraları bir zincir oluşturur.
+ * satırları ("4.3" sonrası) sıraya uymadığı için dışarıda kalır; gerçek bölüm numaraları bir zincir oluşturur. Kılavuz
+ * kısımlara ayrılıp her kısımda numara 1'den başlıyorsa zincir "1"de cezayla yeniden başlayabilir.
  */
-function sirayaUyanlar(adaylar: number[][], agirlik: number[]): Set<number> {
+const ADIM_FIILI =
+  /^(press|select|set|turn|remove|install|loosen|tighten|determine|finish|check|make|use|open|close|insert|pull|push|attach|connect|place|put|move|drücken|wählen|lösen|ziehen|öffnen|bas|seç|çevir|sök|tak|gevşet|sık)(?!\p{L})/iu;
+
+/** Numaralandırmanın "1"den yeniden başlaması (yeni kısım) zincire bu kadar ağırlık kaybettirir: tek başına madde listesi değmez. */
+const YENI_KISIM_CEZASI = 1.5;
+
+function sirayaUyanlar(adaylar: number[][], agirlik: number[], kisimBasi: boolean[] = []): Set<number> {
   const n = adaylar.length;
   // O(n²) zincir araması çok büyük belgede (binlerce numaralı satır) işlemciyi tüketir: üst sınırda hepsi kabul edilir.
   if (n > 4000) return new Set(adaylar.map((_, i) => i));
@@ -186,9 +196,13 @@ function sirayaUyanlar(adaylar: number[][], agirlik: number[]): Set<number> {
   const onceki = new Array<number>(n).fill(-1);
   let en = 0;
   for (let i = 0; i < n; i++) {
+    // Numara "1"e dönerse yeni kısım başlar (I. Kurulum 1-26, II. Kullanım 1-17): zincir cezayla sürer.
+    const yeniKisim = kisimBasi[i] === true;
     for (let j = 0; j < i; j++) {
-      if (numaraKarsilastir(adaylar[j], adaylar[i]) < 0 && uzun[j] + agirlik[i] > uzun[i]) {
-        uzun[i] = uzun[j] + agirlik[i];
+      const artar = numaraKarsilastir(adaylar[j], adaylar[i]) < 0;
+      const deger = artar ? uzun[j] + agirlik[i] : yeniKisim ? uzun[j] + agirlik[i] - YENI_KISIM_CEZASI : -Infinity;
+      if (deger > uzun[i]) {
+        uzun[i] = deger;
         onceki[i] = j;
       }
     }
@@ -203,6 +217,54 @@ interface HamSatir extends Satir {
   baslik?: { metin: string; numara?: number[] };
 }
 
+type BaslikAdayi = { no: number[]; satir: HamSatir };
+const noktaliMi = (a: BaslikAdayi) => a.no.length > 1 || /^\d{1,2}\.\s/.test(a.satir.s);
+const adimMi = (a: BaslikAdayi) => ADIM_FIILI.test(a.satir.s.replace(/^[\d.]+\s+/, ""));
+const kucukHarfli = (a: BaslikAdayi) => /^\d{1,2}(?:\.\d{1,2}){0,3}\.?\s+\p{Ll}/u.test(a.satir.s);
+/** Başlık değil cümle: kip/yardımcı fiil ya da yan cümleyle başlar ("1. The Riving Knife must be…", "1. While holding…"). */
+const cumleGibi = (a: BaslikAdayi) =>
+  CUMLE_FIIL.test(a.satir.s) ||
+  /^[\d.]+\s+(while|when|if|after|before|to|with|using|during|wenn|bei|nach|vor|während|sonra|önce|eğer)(?!\p{L})/iu.test(
+    a.satir.s,
+  );
+
+/**
+ * Kısımlara ayrılmış belge mi (I. Kurulum 1-26, II. Kullanım 1-17, III. Bakım 1-4)? Öyleyse yeni kısmı başlatan "1."
+ * adayları, değilse null. Kısım başı: noktalı, adım fiiliyle başlamayan bir "1."; ardından gelen "2." ve "3." ondan
+ * sonraki AYRI sayfalarda (aynı sayfadaki 1-2-3 işlem adımı listesidir). İki kısım başı yoksa belge tek kısımdır ve
+ * bölümleme eskisi gibi kalır.
+ */
+function kisimliBelge(adaylar: BaslikAdayi[]): Set<BaslikAdayi> | null {
+  const ust = adaylar.filter((a) => a.no.length === 1 && noktaliMi(a));
+  const baslar = new Set<BaslikAdayi>();
+  ust.forEach((a, i) => {
+    if (a.no[0] !== 1 || adimMi(a) || cumleGibi(a)) return;
+    const sonra = ust.slice(i + 1);
+    const iki = sonra.find((b) => b.no[0] === 2);
+    if (!iki || iki.satir.sayfa <= a.satir.sayfa) return;
+    const uc = sonra.find((b) => b.no[0] === 3 && b.satir.sayfa > iki.satir.sayfa);
+    if (uc && sonra.indexOf(uc) > sonra.indexOf(iki)) baslar.add(a);
+  });
+  return baslar.size >= 2 ? baslar : null;
+}
+
+/**
+ * Kısımlı belgede ağırlıklar: noktasız tek numara ("22 Needle up/down", "2 Move the feed bar") tablo/şekil etiketidir,
+ * aynı sayfada çoğu varsa daha da zayıftır (JUKI işlev listesi 22…95); küçük harfli aday ve emir kipiyle başlayan
+ * işlem adımı ("8. Finish the optional input with key 4") başlıktan zayıf sayılır.
+ */
+function kisimAgirliklari(adaylar: BaslikAdayi[], temel: number[]): number[] {
+  const sayfadaTablo = new Map<number, number>();
+  for (const a of adaylar) if (!noktaliMi(a)) sayfadaTablo.set(a.satir.sayfa, (sayfadaTablo.get(a.satir.sayfa) ?? 0) + 1);
+  return adaylar.map((a, i) => {
+    let w = temel[i];
+    if (!noktaliMi(a)) w *= (sayfadaTablo.get(a.satir.sayfa) ?? 0) >= 6 ? 0.06 : 0.3;
+    if (kucukHarfli(a)) w *= 0.6;
+    if (adimMi(a)) w *= 0.5;
+    return w;
+  });
+}
+
 function bolumle(
   sayfalar: string[],
   ortak: Set<string>,
@@ -210,7 +272,7 @@ function bolumle(
   const metinsiz: number[] = [];
   const icindekiler: number[] = [];
   const hamlar: HamSatir[] = [];
-  const adaylar: { no: number[]; satir: HamSatir }[] = [];
+  const adaylar: BaslikAdayi[] = [];
 
   sayfalar.forEach((metin, i) => {
     const sayfa = i + 1;
@@ -242,7 +304,8 @@ function bolumle(
       if (h.length <= 80 && ortak.has(h.replace(/\d+/g, "#"))) return;
       if (NOKTALI.test(h)) return;
       const b = baslikMi(h);
-      const satir: HamSatir = { s: b ? b.metin : h, sayfa };
+      // Küçük harfli aday ("12 in.", "50 ft.") başlık seçilmezse metni değişmemeli: özgün satır kalır.
+      const satir: HamSatir = { s: b && !/^[\d.]+\s+\p{Ll}/u.test(b.metin) ? b.metin : h, sayfa };
       if (b) {
         const no = /^(\d{1,2}(?:\.\d{1,2}){0,3})\b/.exec(b.metin);
         satir.baslik = {
@@ -256,11 +319,20 @@ function bolumle(
   });
 
   // Eşit uzunlukta zincirlerde başlığa benzeyen (kısa, " - " içermeyen) aday tercih edilir.
-  const agirlik = adaylar.map((a) => 1 + (a.satir.s.length <= 40 && !/ [-–] /.test(a.satir.s) ? 0.25 : 0));
-  const uyan = sirayaUyanlar(
-    adaylar.map((a) => a.no),
-    agirlik,
-  );
+  const temelAgirlik = adaylar.map((a) => 1 + (a.satir.s.length <= 40 && !/ [-–] /.test(a.satir.s) ? 0.25 : 0));
+  const kisimli = kisimliBelge(adaylar);
+  const uyan = kisimli
+    ? sirayaUyanlar(
+        adaylar.map((a) => a.no),
+        kisimAgirliklari(adaylar, temelAgirlik),
+        adaylar.map((a) => kisimli.has(a)),
+      )
+    : sirayaUyanlar(
+        adaylar.map((a) => a.no),
+        // Küçük harfli numaralı satır yalnızca kısımlı belgede başlık olur (küçük büyük harf yazı tipi); öbür belgede
+        // zincire hiç girmez (madde, ölçü "1.01 bar"), bölümleme eskisi gibi kalır.
+        temelAgirlik.map((w, i) => (kucukHarfli(adaylar[i]) ? -Infinity : w)),
+      );
   const reddedilen = new Set(adaylar.filter((_, i) => !uyan.has(i)).map((a) => a.satir));
 
   const bolumler: Bolum[] = [];

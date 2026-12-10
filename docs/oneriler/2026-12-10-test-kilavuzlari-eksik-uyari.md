@@ -1,8 +1,8 @@
 # Test kılavuzlarında eksik uyarı denetimi (2026-12-10, B)
 
-`npm run kilavuz -- uyari-denetimi` 7 test kılavuzunda çalıştırıldı (yanlış alarm süzgeciyle; önce 114 aday, süzgeçten sonra 47; #114 ayıklayıcısıyla). Her aday için karar ve önerilen uyarı metni (kılavuz dilinde) aşağıda; kararlar `musteriler/<firma>/<model>/islenmis/uyari-adaylari.en.json` dosyalarında (`kabul`, `uyari`). Bunlar **test kılavuzları**: uyarıyı üretici değil biz öneriyoruz, gerçek müşteride karar üreticinin teknik sorumlusundadır.
+`npm run kilavuz -- uyari-denetimi` 7 test kılavuzunda çalıştırıldı (yanlış alarm süzgeciyle; önce 114 aday, süzgeçten sonra 48; #114 ayıklayıcısıyla). Her aday için karar ve önerilen uyarı metni (kılavuz dilinde) aşağıda; kararlar `musteriler/<firma>/<model>/islenmis/uyari-adaylari.en.json` dosyalarında (`kabul`, `uyari`). Bunlar **test kılavuzları**: uyarıyı üretici değil biz öneriyoruz, gerçek müşteride karar üreticinin teknik sorumlusundadır.
 
-**Sonuç:** 28 ekle, 19 gerek yok. Pakete uygulanınca (`uyari-ekle`) 22 satır eklenir (aynı bölümdeki aynı uyarı bir kez girer) ve eklenen adımlar yeniden denetimde listeden düşer. Kalan adaylar yalnızca "gerek yok" dediklerimiz.
+**Sonuç:** 27 ekle, 21 gerek yok (JUKI EN yeni bölümlemeyle, TEST r2). Pakete uygulanınca (`uyari-ekle`) 21 satır eklenir (aynı bölümdeki aynı uyarı bir kez girer) ve eklenen adımlar yeniden denetimde listeden düşer. Kalan adaylar yalnızca "gerek yok" dediklerimiz.
 
 **Henüz uygulanmadı.** Test DB'deki yayındaki kılavuz değişmez (içerik kilidi); uygulamak için her kılavuz yeni revizyon olarak aktarılıp TEST onayıyla yayınlanır:
 
@@ -36,8 +36,9 @@ npm run kilavuz -- uyari-ekle musteriler/<firma>/<model>/islenmis/paket.en.json 
 | emax | 36 | Replace E-Stop button | **ekle**: Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel. |
 | emax | 36 | Bypass dryer, if available; allow dryer to thaw; if symptom persist, make adjustments to dryer | gerek yok (kurutucu devre dışı; emniyet donanımı değil) |
 | juki | 28 | To return to the normal sewing state, press switch 7.(caution) Modes F100 to F500 have been factoryset in the oFF state at the time of deliv | gerek yok (menü kipi) |
-| juki | 33 | 25 Thread trimming operation after turning the handwheel by han Thread trimming operation after moving the needle away from its upper or low | gerek yok (işlev açıklaması) |
-| juki | 53 | 3) Open the cover referring to "#-13. removing the rear cover" p.46. | **ekle**: Turn the power switch OFF and remove the power plug before opening the cover. |
+| juki | 32 | (Output of solenoid is prohibited. : Thread trimmer and wiper) 0/i 9 0 33 i0 Setting of needle bar stop position when the sewing machine sto | gerek yok (tablo satırı, talimat değil) |
+| juki | 54 | 3) Open the cover referring to "#-13. removing the rear cover" p.46. | gerek yok (aynı prosedürün 1-2. adımı gücü kesip fişi çektiriyor) |
+| juki | 55 | 2. adjusting the machine head (caution) When the slip between the white marker dot on the handwheel and the concave of the cover is excessiv | gerek yok (kumanda paneliyle ayar) |
 | juki | 57 | • Check whether the thread has been entangled in the motor pulley. | **ekle**: Turn the power switch OFF before checking the motor pulley. |
 | juki | 58 | • Check whether the machine head is tilted without turning OFF the power switch (sewing machine operation is prohibited for safety sake). | gerek yok (kendisi emniyet kuralı) |
 | juki | 59 | • Check whether the pneumatic pressure is adequate. | gerek yok (basınç göstergesine bakmak) |

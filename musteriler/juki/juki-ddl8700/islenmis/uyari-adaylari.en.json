@@ -1,8 +1,8 @@
 [
   {
-    "parca": 30,
+    "parca": 38,
     "sayfa": 28,
-    "baslik": "PFL KFL (part 9)",
+    "baslik": "4. one-touch setting (part 2)",
     "cumle": "To return to the normal sewing state, press switch 7.(caution) Modes F100 to F500 have been factoryset in the oFF state at the time of delivery. the mode state is changed over to oN/oFF according to the setting of the bobbin thread counter function (function setting No.",
     "turler": [],
     "uyari": "",
@@ -10,32 +10,40 @@
     "gerekce": "menü kipi"
   },
   {
-    "parca": 38,
-    "sayfa": 33,
-    "baslik": "25 Thread trimming",
-    "cumle": "25 Thread trimming operation after turning the handwheel by han Thread trimming operation after moving the needle away from its upper or lower position by turning the handwheel by hand is specified.",
-    "turler": [
-      "hareketli"
-    ],
+    "parca": 44,
+    "sayfa": 32,
+    "baslik": "7. Function setting list",
+    "cumle": "(Output of solenoid is prohibited. : Thread trimmer and wiper) 0/i 9 0 33 i0 Setting of needle bar stop position when the sewing machine stops.",
+    "turler": [],
     "uyari": "",
     "kabul": false,
-    "gerekce": "işlev açıklaması"
+    "gerekce": "tablo satırı, talimat değil"
   },
   {
-    "parca": 84,
-    "sayfa": 53,
-    "baslik": "95 Head selection (part 24)",
+    "parca": 80,
+    "sayfa": 54,
+    "baslik": "1. replacing the fuse",
     "cumle": "3) Open the cover referring to \"#-13. removing the rear cover\" p.46.",
     "turler": [
       "hareketli"
     ],
-    "uyari": "Turn the power switch OFF and remove the power plug before opening the cover.",
-    "kabul": true
+    "kabul": false,
+    "gerekce": "aynı prosedürün 1-2. adımı gücü kesip fişi çektiriyor"
   },
   {
-    "parca": 88,
+    "parca": 81,
+    "sayfa": 55,
+    "baslik": "2. adjusting the machine head",
+    "cumle": "2. adjusting the machine head (caution) When the slip between the white marker dot on the handwheel and the concave of the cover is excessive after thread trimming, adjust the angle of the machine head by the operation below. i) Simultaneously pressing switch 4 and switch 5, turn ON the power switch.",
+    "turler": [],
+    "uyari": "",
+    "kabul": false,
+    "gerekce": "kumanda paneliyle ayar"
+  },
+  {
+    "parca": 84,
     "sayfa": 57,
-    "baslik": "95 Head selection (part 28)",
+    "baslik": "4. Error codes",
     "cumle": "• Check whether the thread has been entangled in the motor pulley.",
     "turler": [
       "hareketli"
@@ -44,9 +52,9 @@
     "kabul": true
   },
   {
-    "parca": 89,
+    "parca": 85,
     "sayfa": 58,
-    "baslik": "95 Head selection (part 29)",
+    "baslik": "4. Error codes (part 2)",
     "cumle": "• Check whether the machine head is tilted without turning OFF the power switch (sewing machine operation is prohibited for safety sake).",
     "turler": [
       "emniyet"
@@ -56,9 +64,9 @@
     "gerekce": "kendisi emniyet kuralı"
   },
   {
-    "parca": 90,
+    "parca": 86,
     "sayfa": 59,
-    "baslik": "95 Head selection (part 30)",
+    "baslik": "4. Error codes (part 3)",
     "cumle": "• Check whether the pneumatic pressure is adequate.",
     "turler": [
       "basinc"
@@ -68,9 +76,9 @@
     "gerekce": "basınç göstergesine bakmak"
   },
   {
-    "parca": 91,
+    "parca": 87,
     "sayfa": 59,
-    "baslik": "95 Head selection (part 31)",
+    "baslik": "4. Error codes (part 4)",
     "cumle": "• Check whether the solenoid is abnormally heated.",
     "turler": [
       "sicak"
@@ -79,9 +87,9 @@
     "kabul": true
   },
   {
-    "parca": 91,
+    "parca": 87,
     "sayfa": 59,
-    "baslik": "95 Head selection (part 31)",
+    "baslik": "4. Error codes (part 4)",
     "cumle": "• Check whether the applied power voltage is higher than the rated voltage + (plus) 10% or more.",
     "turler": [
       "elektrik"
@@ -90,9 +98,9 @@
     "kabul": true
   },
   {
-    "parca": 92,
+    "parca": 88,
     "sayfa": 60,
-    "baslik": "95 Head selection (part 32)",
+    "baslik": "4. Error codes (part 5)",
     "cumle": "• Check whether the voltage is lower than the rated voltage - (minus) i0% or less.",
     "turler": [
       "elektrik"
@@ -101,9 +109,9 @@
     "kabul": true
   },
   {
-    "parca": 92,
+    "parca": 88,
     "sayfa": 60,
-    "baslik": "95 Head selection (part 32)",
+    "baslik": "4. Error codes (part 5)",
     "cumle": "• Check whether fuse or regenerative resistance is broken.",
     "turler": [
       "elektrik"
