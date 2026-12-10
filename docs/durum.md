@@ -22,7 +22,6 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| A (yigittopuz) | Dağıtık hız sınırı | a/hiz-siniri-db | `supabase/migrations/20261217090000_core_hiz_siniri.sql`, `src/lib/hiz-siniri.ts`, `/api/chat` | 2026-12-10 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

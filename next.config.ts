@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { cspBaslik } from "./src/lib/csp";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -13,8 +14,8 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "60mb",
   },
   // Güvenlik başlıkları (denetim bulgusu): /admin yayın/onay formları başka sitede çerçevelenemez (clickjacking),
-  // tarayıcı içerik türü tahmini kapalı, Referer ve cihaz izinleri kısıtlı. Tam CSP model-viewer/3D kaynakları
-  // netleşince eklenir; frame-ancestors şimdiden.
+  // tarayıcı içerik türü tahmini kapalı, Referer ve cihaz izinleri kısıtlı. CSP ve istisnalarının gerekçesi:
+  // src/lib/csp.ts.
   async headers() {
     return [
       {
@@ -30,7 +31,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Content-Security-Policy", value: cspBaslik(process.env.NODE_ENV !== "production") },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
           ...(process.env.NODE_ENV === "production"
