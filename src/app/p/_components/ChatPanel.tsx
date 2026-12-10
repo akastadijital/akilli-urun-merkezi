@@ -99,8 +99,9 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
         }
       }
     } catch {
+      // fetch yalnızca ağ hatasında düşer (HTTP hatası cevaptır): cihaz ağda görünse de sunucuya ulaşılamadı.
       const cevrimdisi = typeof navigator !== "undefined" && navigator.onLine === false;
-      reply = { role: "assistant", text: cevrimdisi ? t.offline : t.error, failed: true };
+      reply = { role: "assistant", text: cevrimdisi ? t.offline : t.unreachable, failed: true };
     }
     setMessages((m) => [...m, reply]);
     setBusy(false);
