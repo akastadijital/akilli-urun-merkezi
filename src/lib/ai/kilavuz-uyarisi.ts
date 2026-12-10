@@ -1,0 +1,88 @@
+// Kılavuzun kendi uyarı cümleleri (kararlar.md 2026-12-10, kırmızı uyarı kılavuz uyarısına bağlanır).
+// Bölüm düzeyindeki is_risk bayrağı uyarı kararı için yetersiz: otomatik işlenen kılavuzlarda bölümlerin %60-98'i riskli
+// işaretli (bölüm bir kez risk sözcüğü geçirince tamamı riskli sayılıyor). Bu yüzden uyarı kararı CÜMLE düzeyinde, kılavuzun
+// kendi uyarı/önlem cümlelerine dayanır: LLM cevabında yalnızca kullanıcıya yaptırdığı adıma uyan uyarıyı seçer (numarasıyla,
+// sunucu doğrular); düz alıntıda gösterilen metin bir uyarı cümlesi içeriyorsa uyarı çıkar.
+// Belirleyici ve saf: aynı metin her zaman aynı uyarıları verir (veritabanı/migration değişmez, yayındaki kılavuzlarda çalışır).
+import { detectRisk, riskTurleri, type RiskTuru } from "./risk";
+import { normalize } from "./text";
+import type { ChunkRecord } from "./store";
+
+export interface KilavuzUyarisi {
+  /** Kılavuzdaki cümle (özgün dilinde, olduğu gibi). */
+  metin: string;
+  sayfa: number;
+  /** Cümlenin geldiği parça. */
+  parcaId: string;
+  turler: RiskTuru[];
+}
+
+/** Uyarı işaret sözcükleri (ANSI Z535 / ISO 3864 sinyal sözcükleri ve tr/de karşılıkları; ek uyarı etiketleri dahil). */
+const ISARET = /\b(warning|caution|danger|uyari|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\b/;
+const ISARET_TUM = new RegExp(ISARET.source, "g");
+
+/** Önlem/yasak/sonuç kalıpları: tehlike sözcüğüyle aynı cümlede geçerse cümle uyarıdır ("Touching heated parts may lead to burns"). */
+const ONLEM = [
+  // en
+  /\b(never|do not|don'?t|must|always|avoid|before|make sure|ensure|keep (your )?(hands|fingers|body|clothing|hair)|keep away|wear|careful|risk|hazard|injur\w*|burns?|shock|only (when|after|by)|could (cause|lead|result)|(may|can|will) (cause|lead|result)|(may|can|will) (get|become|be) (very |extremely )?hot|exercise caution|unplug|disconnect)\b/,
+  // tr (normalize: ı->i, ü->u, ö->o, ç->c, ş->s, ğ->g)
+  /\b(asla|kesinlikle|mutlaka|once|dikkat|tehlike|yaralan\w*|yanik\w*|carp\w*|takin|giyin|emin olun|sakin|uzak tut\w*|fisten cek\w*|fisini cek\w*|enerji\w* kes\w*)\b/,
+  /\w(mayin|meyin|mayiniz|meyiniz)\b/,
+  // de
+  /\b(nie|niemals|nicht|keine?[nmrs]?|bevor|vor dem|vor der|immer|stets|vorsicht|gefahr|verletz\w*|verbrenn\w*|tragen|sicherstellen|achten sie|trennen|sperren|abkuhlen|abgekuhlt|ziehen sie den netzstecker)\b/,
+  // Ünlemle biten tehlike cümlesi ("…may get very hot!")
+  /!\s*$/,
+];
+
+/** Cümle sınırı: satır sonu ya da nokta/ünlem/soru işaretinden sonra büyük harf, rakam ya da madde işareti. */
+const CUMLE = /\n+|(?<=[.!?])\s+(?=[\p{Lu}\d"„“(•\-–])/u;
+
+/** Bir metnin uyarı cümleleri (özgün biçimiyle, sırayla, yinelenmeden). */
+export function uyariCumleleri(metin: string): string[] {
+  const goruldu = new Set<string>();
+  const sonuc: string[] = [];
+  for (const ham of metin.split(CUMLE)) {
+    const c = ham.replace(/\s+/g, " ").trim();
+    if (c.length < 12) continue;
+    const n = ` ${normalize(c)} `;
+    // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
+    const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
+    if (sozcuk.length < 4) continue;
+    const uyari = ISARET.test(n) || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
+    if (uyari && !goruldu.has(n)) {
+      goruldu.add(n);
+      sonuc.push(c);
+    }
+  }
+  return sonuc;
+}
+
+/** "(part 2)" gibi devam ekini atar: aynı bölümün parçaları aynı ada iner. */
+export function bolumAdi(baslik: string): string {
+  return baslik
+    .replace(/\s*\((part|teil|bölüm|bolum)\s*\d+\)\s*$/i, "")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Bir parçaya uygulanan kılavuz uyarıları: parçanın kendi uyarı cümleleri + aynı bölümün HEMEN ÖNCEKİ parçasınınkiler
+ * (uzun bölüm bölününce başındaki uyarı sonraki parçadaki adımlara da uyar). Daha geriye gidilmez: otomatik işlemede
+ * yanlış birleşen dev "bölümler" (EMAX: bir başlık kılavuzun tamamını kapsıyor) her parçaya tüm uyarıları taşımasın.
+ * `tum` sayfa + özgün sırayla olmalı (store böyle verir).
+ */
+export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzUyarisi[] {
+  const i = tum.findIndex((c) => c.id === parca.id);
+  const onceki = i > 0 && bolumAdi(tum[i - 1].sectionTitle) === bolumAdi(parca.sectionTitle) ? [tum[i - 1]] : [];
+  const sonuc: KilavuzUyarisi[] = [];
+  const goruldu = new Set<string>();
+  for (const c of [...onceki, parca]) {
+    for (const metin of uyariCumleleri(c.content)) {
+      const k = normalize(metin);
+      if (goruldu.has(k)) continue;
+      goruldu.add(k);
+      sonuc.push({ metin, sayfa: c.pageStart, parcaId: c.id, turler: riskTurleri(metin) });
+    }
+  }
+  return sonuc;
+}

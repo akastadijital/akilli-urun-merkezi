@@ -22,7 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | — |
+| B (pucrix) | Kırmızı uyarı kılavuzun kendi uyarı cümlesine bağlanır + yayın öncesi eksik uyarı denetimi | `b/uyari-dayanakli` | `src/lib/ai/answer.ts`, `kilavuz-uyarisi.ts`, `messages.ts`, `store.ts`, `emniyet.test.ts`, `scripts/ai/saglayici-testi.ts`, `scripts/kilavuz/`, `/onay/[jeton]`, test soru setleri, yeni migration (`chat_logs.missing_warning`) | 2026-12-10 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
