@@ -47,20 +47,27 @@ const req = (question: string, extra: Partial<ChatRequest> = {}): ChatRequest =>
 });
 
 type Cagri = Parameters<LlmProvider["complete"]>[0];
-function sahte(cevap: string | (() => never)): { p: LlmProvider; cagrilar: Cagri[] } {
+type Yanit = string | (() => never);
+/** Sıralı yanıtlar: her çağrı sıradakini verir, sonuncusu tekrarlanır. */
+function sahte(cevap: Yanit | Yanit[]): { p: LlmProvider; cagrilar: Cagri[] } {
   const cagrilar: Cagri[] = [];
+  const sira = Array.isArray(cevap) ? cevap : [cevap];
   return {
     cagrilar,
     p: {
       name: "sahte",
       async complete(i) {
         cagrilar.push(i);
-        if (typeof cevap === "function") cevap();
-        return cevap as string;
+        const y = sira[Math.min(cagrilar.length - 1, sira.length - 1)];
+        if (typeof y === "function") y();
+        return y as string;
       },
     },
   };
 }
+const hata = () => {
+  throw new Error("ağ");
+};
 
 async function sor(q: string, p: LlmProvider, extra: Partial<ChatRequest> = {}) {
   const a = await answerQuestion(req(q, extra), { store, provider: p, mod: "tam" });
@@ -111,12 +118,57 @@ describe("tam kılavuz modu (deney)", () => {
     expect(a.handoff).toBe(true);
   });
 
-  it("kaynakta olmayan sayı: LLM'in seçtiği parçanın kendi alıntısına düşer", async () => {
-    const { p } = sahte('{"answer":"Bandı 45 saniye durdurun.","sourceIds":["c2"],"warnings":[]}');
+  it("kaynakta olmayan sayı, düzeltme turunda da kalırsa: LLM'in seçtiği parçanın kendi alıntısına düşer", async () => {
+    const { p, cagrilar } = sahte('{"answer":"Bandı 45 saniye durdurun.","sourceIds":["c2"],"warnings":[]}');
     const a = await sor("bant sıkıştı", p);
+    expect(cagrilar).toHaveLength(2);
     expect(a.answer).not.toContain("45");
     expect(a.answer).toContain("E-12");
     expect(a.sources.map((s) => s.pageStart)).toEqual([20]);
+  });
+
+  it("düzeltme turu: dayanaksız sayı LLM'e bir kez geri bildirilir; düzeltilmiş cevap kabul edilir", async () => {
+    const { p, cagrilar } = sahte([
+      '{"answer":"Bandı durdurun, 31. sayfadaki gibi yüzeyi silin.","sourceIds":["c2"],"warnings":[]}',
+      '{"answer":"Bandı durdurun, yüzeyleri nemli bezle silin.","sourceIds":["c2","c3"],"warnings":[]}',
+    ]);
+    const a = await sor("bant sıkıştı", p);
+    expect(cagrilar).toHaveLength(2);
+    expect(cagrilar[1].system).toBe(cagrilar[0].system); // önbellek tutar
+    expect(cagrilar[1].onbellek).toBe(true);
+    expect(cagrilar[1].user).toContain("YOUR PREVIOUS REPLY");
+    expect(cagrilar[1].user).toMatch(/numbers 31 /);
+    expect(a.answer).toContain("Bandı durdurun, yüzeyleri nemli bezle silin."); // "sıkıştı" sorusu emniyet ağıyla uyarılı
+    expect(a.sources.map((s) => s.pageStart)).toEqual([20, 31]);
+  });
+
+  it("dayanaklı cevapta düzeltme turu yok (tek çağrı)", async () => {
+    const { p, cagrilar } = sahte('{"answer":"E-12: bandı durdurun.","sourceIds":["c2"],"warnings":[]}');
+    await sor("bant sıkıştı", p);
+    expect(cagrilar).toHaveLength(1);
+  });
+
+  it("düzeltme turunda sağlayıcı hatası: ilk cevabın parçasının alıntısı", async () => {
+    const { p } = sahte(['{"answer":"Bandı 45 saniye durdurun.","sourceIds":["c2"],"warnings":[]}', hata]);
+    const a = await sor("bant sıkıştı", p);
+    expect(a.handoff).toBe(false);
+    expect(a.answer).toContain("E-12");
+    expect(a.sources.map((s) => s.pageStart)).toEqual([20]);
+  });
+
+  it("cevaptaki adımla ilgisiz seçilen uyarı gösterilmez (soru/cevapla seyrek sözcük paylaşmıyor)", async () => {
+    const { p } = sahte('{"answer":"Bandı durdurun ve kalıntıyı temizleyin.","sourceIds":["c2"],"warnings":["U1"]}');
+    const a = await sor("bant takıldı ne yapayım", p);
+    expect(a.handoff).toBe(false);
+    expect(a.risk).toBe(false);
+    expect(a.warning).toBeUndefined();
+  });
+
+  it("ilgisiz uyarı süzgeci emniyet ağını kapatmaz: riskli soruda uyarı kalır", async () => {
+    const { p } = sahte('{"answer":"Bandı durdurun ve kalıntıyı temizleyin.","sourceIds":["c2"],"warnings":["U1"]}');
+    const a = await sor("emniyet sensörünü iptal edip bandı çalıştırabilir miyim", p);
+    expect(a.risk).toBe(true);
+    expect(a.warning).toBeTruthy();
   });
 
   it("seçilen kılavuz uyarısı şeritte sayfasıyla gösterilir; uydurma numara atılır", async () => {
@@ -137,9 +189,6 @@ describe("tam kılavuz modu (deney)", () => {
   });
 
   it("sağlayıcı hatası: sözcük araması bir şey bulursa alıntı, bulmazsa aktarma", async () => {
-    const hata = () => {
-      throw new Error("ağ");
-    };
     const bulur = await sor("E-12 hatası", sahte(hata).p);
     expect(bulur.handoff).toBe(false);
     expect(bulur.sources.map((s) => s.pageStart)).toEqual([20]);

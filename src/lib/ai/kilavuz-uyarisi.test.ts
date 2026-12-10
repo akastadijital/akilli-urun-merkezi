@@ -100,6 +100,22 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
     ])
       expect(uyariCumleleri(c), c).toEqual([]);
   });
+  it("veri/ayar kaybı notu, 'thermal shock' ve 'also, check' kurulum adımı uyarı değildir (tam kılavuz denemesi)", () => {
+    for (const c of [
+      "(caution) If the power is turned oFF before carrying out this procedure, the changed content is not updated.",
+      "(caution) Do not turn oFF the power on the way of initializing operation.",
+      "The heated bed will quickly heat the enclosure and reduce the thermal shock on the extruded filament.",
+      "Also, check the three pins above it - there must be a jumper on the two pins closer to the center of the board.",
+    ])
+      expect(uyariCumleleri(c), c).toEqual([]);
+    // Ama insana tehlike söyleyen benzerleri uyarı olarak kalır.
+    for (const c of [
+      "Do not turn off the power while the guard is open - the needle may cause injury.",
+      "Touching the heated bed can cause an electric shock or burns.",
+      "⚠ ADDED WARNING: Turn the power switch OFF before checking the motor pulley.",
+    ])
+      expect(uyariCumleleri(c), c).toEqual([c]);
+  });
   it("çok cümleli metinden yalnızca uyarı cümlelerini, sırayla ve yinelenmeden verir", () => {
     const t = "Gergi vidasını gevşetin. Sıcak nozula dokunmayın. Kayışı takın.\nSıcak nozula dokunmayın.";
     expect(uyariCumleleri(t)).toEqual(["Sıcak nozula dokunmayın."]);

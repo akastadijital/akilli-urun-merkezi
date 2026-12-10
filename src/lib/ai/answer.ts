@@ -150,6 +150,11 @@ export { maskPersonal } from "./text";
 
 /** Cevaptaki her sayı kullanılan parçalarda geçmeli; geçmiyorsa model uydurmuştur (değer/birim/adım numarası). */
 export function sayilarDayanakli(answer: string, used: ChunkRecord[]): boolean {
+  return dayanaksizSayilar(answer, used).length === 0;
+}
+
+/** Cevapta geçen ama kullanılan parçalarda geçmeyen sayılar (yinelenmeden). Kurallar: `sayilarDayanakli`. */
+export function dayanaksizSayilar(answer: string, used: ChunkRecord[]): string[] {
   const norm = (t: string) => t.replace(/(\d)[.,](\d)/g, "$1.$2");
   const kaynak = norm(used.map((c) => `${c.sectionTitle} ${c.content}`).join(" "));
   // Satır başındaki madde numaraları ("1. ", "2) ") biçimdir, değer değil: LLM adımları numaralandırınca cevap reddedilmesin.
@@ -162,7 +167,31 @@ export function sayilarDayanakli(answer: string, used: ChunkRecord[]): boolean {
     .replace(/^[ \t]*(?:[-*•][ \t]+)?\d{1,2}[.)][ \t]+(?=\S)/gm, "")
     .replace(/\b(pages?|pp?\.|seiten?|s\.|sayfa(?:da|lar)?)\s*(\d{1,4})\b/giu, (m, _k, n: string) => (sayfalar.has(n) ? "" : m));
   const sayilar = norm(govde).match(/\d+(?:\.\d+)?/g) ?? [];
-  return sayilar.every((n) => new RegExp(`(?<![\\d.])${n.replace(".", "\\.")}(?!\\d)`).test(kaynak));
+  return [...new Set(sayilar.filter((n) => !new RegExp(`(?<![\\d.])${n.replace(".", "\\.")}(?!\\d)`).test(kaynak)))];
+}
+
+/** Kılavuzdaki sözcük köklerinin (ilk 6 harf, ≥4 harfli sözcük) kaç parçada geçtiği; kılavuz başına bir kez hesaplanır. */
+const kokSikligi = new WeakMap<ChunkRecord[], Map<string, number>>();
+const kokler = (t: string) =>
+  new Set((normalize(t.replace(/^\s*⚠[^:]{0,40}:\s*/, "")).match(/\p{L}{4,}/gu) ?? []).map((w) => w.slice(0, 6)));
+
+/**
+ * Tam kılavuz modu: LLM bütün kılavuzun uyarılarını görür ve cevabındaki adımla ilgisiz uyarı da seçer (canlı deneme
+ * 2026-12-10: hata kodunu görme sorusuna "motor kasnağını kontrol etmeden önce kapatın"). Uyarı ancak soruyla ya da cevapla
+ * kılavuzda SEYREK geçen (parçaların ≤%15'i) bir sözcüğü paylaşıyorsa ilgilidir ("power", "switch", "machine" gibi her
+ * yerde geçen sözcükler sayılmaz). Emniyet ağları (sorudaki risk, cevaptaki tehlikeli adım) yine genel uyarı ekler.
+ */
+function uyariIlgili(uyari: string, metin: string, tum: ChunkRecord[]): boolean {
+  let df = kokSikligi.get(tum);
+  if (!df) {
+    df = new Map();
+    for (const c of tum) for (const k of kokler(`${c.sectionTitle} ${c.content}`)) df.set(k, (df.get(k) ?? 0) + 1);
+    kokSikligi.set(tum, df);
+  }
+  const sinir = Math.max(2, tum.length * 0.15);
+  const metinK = kokler(metin);
+  for (const k of kokler(uyari)) if (metinK.has(k) && (df.get(k) ?? 0) <= sinir) return true;
+  return false;
 }
 
 /** Sağlayıcı cevabını doğrula: yalnızca getirilen parçalara atıf yapılmış ve boş olmayan cevap kabul edilir. */
@@ -348,14 +377,31 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
     // sayılar kullanılan parçada, uyarı numarası listede.
     const tumu: Scored[] = loaded.chunks.map((c) => ({ chunk: c, score: 0 }));
     const uyarilar = numaralaUyarilar(tumu, loaded.chunks, Number.POSITIVE_INFINITY);
+    const system = SYSTEM_TAM(loaded.chunks, uyarilar);
+    const user = buildUserTam(LANGUAGE[req.locale], req.question, earlier.slice(-2), oncekiCevap);
     try {
-      const raw = await deps.provider.complete({
-        system: SYSTEM_TAM(loaded.chunks, uyarilar),
-        user: buildUserTam(LANGUAGE[req.locale], req.question, earlier.slice(-2), oncekiCevap),
-        onbellek: true,
-      });
-      const parsed = parseProviderAnswer(raw, tumu, uyarilar);
-      if (parsed && sayilarDayanakli(parsed.answer, parsed.used)) {
+      const raw = await deps.provider.complete({ system, user, onbellek: true });
+      let parsed = parseProviderAnswer(raw, tumu, uyarilar);
+      let eksik = parsed ? dayanaksizSayilar(parsed.answer, parsed.used) : [];
+      if (parsed && eksik.length > 0) {
+        // Tek düzeltme turu (canlı deneme 2026-12-10: doğru cevaplar, sayısı kaynak gösterilmeyen parçadan geldiği için
+        // alıntıya düşüyordu). Sistem metni aynı, önbellekten okunur. Yine dayanaksızsa alıntı; sağlayıcı hatası da alıntı.
+        try {
+          const raw2 = await deps.provider.complete({
+            system,
+            user: `${user}\n\nYOUR PREVIOUS REPLY (rejected):\n${raw.slice(0, 6000)}\n\nThe numbers ${eksik.slice(0, 10).join(", ")} in that answer do not appear in the passages listed in its sourceIds. Every number must come from a cited passage: add the id of the passage that contains each number to sourceIds, or remove the number. All other rules still apply. Reply with JSON only.`,
+            onbellek: true,
+          });
+          const p2 = parseProviderAnswer(raw2, tumu, uyarilar);
+          if (p2 && dayanaksizSayilar(p2.answer, p2.used).length === 0) {
+            parsed = p2;
+            eksik = [];
+          }
+        } catch (err) {
+          console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
+        }
+      }
+      if (parsed && eksik.length === 0) {
         ({ answer: body, used, warnings: llmUyarilari } = parsed);
         llmYazdi = true;
       } else if (parsed) {
@@ -429,12 +475,16 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
     questionRisk ||
     seciliParcaRiskli ||
     (llmYazdi ? cevapRiskli(body) || cevapTalimatlari.some((c) => detectRisk(c)) : alintiUyarisizTehlike);
-  let gosterilen = tekil([...llmUyarilari, ...yankilanan, ...alintiUyarilari, ...seciliUyarilar]);
+  // Tam kılavuz modunda LLM cevabı için uyarı, soru/cevapla seyrek bir sözcük paylaşmalı (`uyariIlgili`). Alıntıda gösterilen
+  // metnin kendi uyarısı, 3D'de seçilen parçanın uyarısı ve cevaba aynen yazılan uyarı her zaman gösterilir.
+  const ilgili = (u: KilavuzUyarisi) =>
+    !(tam && llmYazdi) || uyariIlgili(u.metin, [req.question, ...earlier, body].join(" "), loaded.chunks);
+  let gosterilen = tekil([...llmUyarilari.filter(ilgili), ...yankilanan, ...alintiUyarilari, ...seciliUyarilar]);
   // Ağ çalıştı, LLM uyarı seçmedi: kullanılan parçaların uyarılarından, cevabın/sorunun risk türüyle örtüşenler.
   const agTurleri = ag ? riskTurleri([req.question, ...earlier, body].join(" ")) : [];
   if (ag && grounded && gosterilen.length === 0 && agTurleri.length > 0) {
-    gosterilen = tekil(used.flatMap((c) => parcaUyarilari(c, loaded.chunks))).filter((u) =>
-      u.turler.some((t) => agTurleri.includes(t)),
+    gosterilen = tekil(used.flatMap((c) => parcaUyarilari(c, loaded.chunks))).filter(
+      (u) => u.turler.some((t) => agTurleri.includes(t)) && ilgili(u),
     );
   }
   // LLM kullanıcıya adım yaptırıyor, dayandığı parçalarda kılavuz uyarısı var ama hiçbirini seçmedi (güvenlik denetimi
@@ -442,8 +492,8 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   // genel önlemi). İlgisiz ilk uyarı gösterilmez: canlı ölçümde yağ sorusuna devrilme uyarısı çıkıyordu (ABI).
   if (llmYazdi && gosterilen.length === 0 && cevapTalimatlari.length > 0 && kullanilanUyarilar.length > 0) {
     const turler = riskTurleri([req.question, ...cevapTalimatlari].join(" "));
-    const ortusen = kullanilanUyarilar.filter((u) => u.turler.some((t) => turler.includes(t)));
-    const enerji = kullanilanUyarilar.filter((u) => enerjiKesmeUyarisi(u.metin));
+    const ortusen = kullanilanUyarilar.filter((u) => u.turler.some((t) => turler.includes(t)) && ilgili(u));
+    const enerji = kullanilanUyarilar.filter((u) => enerjiKesmeUyarisi(u.metin) && ilgili(u));
     gosterilen = ortusen.length > 0 ? ortusen : enerji;
   }
   gosterilen = gosterilen.slice(0, MAX_SERIT_UYARI);

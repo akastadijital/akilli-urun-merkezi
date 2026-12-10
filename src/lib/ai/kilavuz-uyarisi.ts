@@ -62,8 +62,16 @@ const TANIM =
  * connected all the cables leading to the electronics box correctly". Tehlike sözcüğü (gerilim, kablo) ve "make sure" taşır
  * ama bir tehlikeye karşı önlem değil, doğru kurulumu doğrulama adımıdır. Topraklama ve emniyet donanımı hariç.
  */
-const DOGRULAMA = /^\s*(\d+[.)]\s*)?(check|verify|kontrol edin|prufen sie)\b|\b(correctly|properly|is set|are functioning|is correct|dogru (takil|baglan)\w*|richtig angeschlossen)\b/;
+const DOGRULAMA = /^\s*(\d+[.)]\s*)?(also,?\s+)?(check|verify|kontrol edin|prufen sie)\b|\b(correctly|properly|is set|are functioning|is correct|dogru (takil|baglan)\w*|richtig angeschlossen)\b/;
 const DOGRULAMA_ISTISNA = /\b(ground\w*|earth\w*|topraklam\w*|geerdet|erdung|guard\w*|shield\w*|koruyucu|schutz\w*|safety|emniyet|sicherheit)\b/;
+
+/**
+ * Yalnız veri/ayar kaybı notu (tam kılavuz denemesi 2026-12-10, JUKI): "(caution) If the power is turned OFF before carrying
+ * out this procedure, the changed content is not updated", "Do not turn OFF the power on the way of initializing operation".
+ * Gücü KAPATMAMAYI söyler, insana tehlike söylemez.
+ */
+const VERI_KAYBI =
+  /\b(not (be )?updated|(is|are|will be) (lost|erased|cleared)|program (may|can|will) be (broken|damaged|destroyed)|(do not|don'?t|never) (turn|switch) off (the )?power|(do not|don'?t|never) (turn|switch) (the )?power off|on the way of initializ\w*|during (the )?(initializ\w*|updat\w*|writing|saving)|veri\w* kaybol\w*|daten\w* (gehen )?verloren)\b/;
 
 /** Koruyucu donanım tavsiyesi kendi başına uyarıdır ("Wearing gloves is recommended - melted material may pour out"). */
 const KORUYUCU =
@@ -95,7 +103,8 @@ export function uyariCumleleri(metin: string): string[] {
     // "⚠ EK UYARI:" (denetimde eklenen uyarı) olduğu gibi kalır.
     if (etiket?.[1] && !c.startsWith("⚠") && /\p{Lu}/u.test(c[etiket[1].length] ?? "")) c = c.slice(etiket[1].length);
     if (c.length < 12) continue;
-    const n = ` ${normalize(c)} `;
+    // "thermal shock" malzeme gerilmesidir, elektrik çarpması değil ("The heated bed … reduce the thermal shock on the filament").
+    const n = ` ${normalize(c)} `.replace(/\b(thermal|thermischer?|termal) (shock|schock|sok)\b/g, "$1 stress");
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
     if (sozcuk.length < 2) continue;
@@ -108,6 +117,7 @@ export function uyariCumleleri(metin: string): string[] {
     const kesin = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n);
     if (!kesin && !SONUC.test(n)) {
       if (MAL_ZARARI.test(n) && !INSAN_TEHLIKESI.test(n) && !DOGRULAMA_ISTISNA.test(n)) continue;
+      if (VERI_KAYBI.test(n) && !INSAN_TEHLIKESI.test(n)) continue;
       if (DOGRULAMA.test(n) && !DOGRULAMA_ISTISNA.test(n) && !ETIKET.test(n)) continue;
     }
     const icerik = kesin || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
