@@ -8,6 +8,7 @@ import { pickProvider } from "@/lib/ai/provider";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
 import { dagitikIzin } from "@/lib/hiz-siniri";
+import { AZAMI_SOHBET_GOVDE, sinirliGovdeOku } from "@/lib/govde";
 import { getServiceSupabase } from "@/lib/supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 import { parseChatRequest } from "@/lib/validate";
@@ -41,9 +42,12 @@ function resolveBackend(): { store: ChunkStore; log?: ChatLogger } | null {
 }
 
 export async function POST(request: Request) {
+  const govde = await sinirliGovdeOku(request, AZAMI_SOHBET_GOVDE);
+  if (govde.tur === "buyuk") return Response.json({ error: "too_large" }, { status: 413 });
+  if (govde.tur === "hata") return Response.json({ error: "invalid_json" }, { status: 400 });
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(govde.metin);
   } catch {
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }
