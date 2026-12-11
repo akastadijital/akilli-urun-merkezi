@@ -11,7 +11,7 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "Handbook r2 (prusa3d_manual_mini_en.pdf)",
+    "revizyon": "Handbook r3 (prusa3d_manual_mini_en.pdf)",
     "yayinTarihi": "2026-12-07",
     "pdfUrl": "https://ornek.test/prusa-mini-test-kilavuz-en.pdf"
   },
@@ -740,7 +740,7 @@
       "baslik": "9.7. Bearings",
       "sayfaBaslangic": 44,
       "sayfaBitis": 44,
-      "metin": "After a couple hundred hours of printing, the smooth rods should be cleaned with a paper towel. The MINI+ comes with a tube of Prusa lubricant and you can also buy it in our e-shop in the Accessories section. Apply it onto the smooth rods (XYZ axes). Then, move the X-axis by hand left and right a couple of times and use the printer’s menu to move the Z-axis up and down. Move the heatbed back and forth on the Y-axis. For our detailed maintenance guide, please head to help.prusa3d.com. If you feel that one of the axes doesn’t move smoothly anymore, the bearings can be taken out and greased on the inside (they need to be removed from axis because the plastic lip will prevent most of the grease from getting inside).",
+      "metin": "After a couple hundred hours of printing, the smooth rods should be cleaned with a paper towel. The MINI+ comes with a tube of Prusa lubricant and you can also buy it in our e-shop in the Accessories section. Apply it onto the smooth rods (XYZ axes). Then, move the X-axis by hand left and right a couple of times and use the printer’s menu to move the Z-axis up and down. \n⚠ ADDED WARNING: Turn the printer off and let the heatbed cool down before moving it by hand.\nMove the heatbed back and forth on the Y-axis. For our detailed maintenance guide, please head to help.prusa3d.com. If you feel that one of the axes doesn’t move smoothly anymore, the bearings can be taken out and greased on the inside (they need to be removed from axis because the plastic lip will prevent most of the grease from getting inside).",
       "parcaEtiketi": "bearings",
       "risk": true
     },
@@ -860,7 +860,7 @@
       "baslik": "10.0.2. False sensor readings and debugging",
       "sayfaBaslangic": 52,
       "sayfaBitis": 52,
-      "metin": "If you encounter issues with the filament sensor, such as incorrect (or random) readings, please make sure that the sensor is connected properly. Follow the steps in the assembly guide at help.prusa3d.com (Original Prusa MINI+ assembly - Building your MINI+ - 27. Connecting the filament sensor) and open the electronics box cover. Inspect whether the filament sensor is connected correctly and that the wiring is not damaged. Contact our tech support if the issue persists.",
+      "metin": "If you encounter issues with the filament sensor, such as incorrect (or random) readings, please make sure that the sensor is connected properly. Follow the steps in the assembly guide at help.prusa3d.com (Original Prusa MINI+ assembly - Building your MINI+ - 27. Connecting the filament sensor) and open the electronics box cover. \n⚠ ADDED WARNING: Turn the printer off and unplug it before checking or reconnecting the wiring.\nInspect whether the filament sensor is connected correctly and that the wiring is not damaged. Contact our tech support if the issue persists.",
       "parcaEtiketi": null,
       "risk": true
     },
@@ -876,7 +876,7 @@
       "baslik": "11.1. Skewed X-axis",
       "sayfaBaslangic": 52,
       "sayfaBitis": 52,
-      "metin": "If Mesh Bed Leveling fails, there are two possible causes of this: a faulty SuperPINDA sensor, or a skewed X-axis. The latter is usually the result of incorrect assembly. Loosen the three screws that connect the whole Z-axis assembly to the Y-axis (heatbed). Re-attach the Z-axis according to the assembly manual. Pay special attention to the correct alignment of both parts. Once the 3D printer is reassembled, move the Z-axis (nozzle) close to the steel sheet without touching it. Then, carefully move the print head from left to right by hand and observe, whether the nozzle keeps the same distance from the sheet all the time. Slight deviations are allowed, since the printer can compensate for them thanks to the Mesh Bed Leveling routine. A faulty SuperPINDA sensor can be recognized easily. When you start Mesh Bed Leveling from the Calibration menu, you can see a red light at the top of the sensor. If it turns off during a certain movement or it doesn’t light up at all, then the sensor or its cable can be defective. More details can be found at help.prusa3d.com - see Original Prusa MINI+ - Troubleshooting - XZ-axis skew correction.",
+      "metin": "If Mesh Bed Leveling fails, there are two possible causes of this: a faulty SuperPINDA sensor, or a skewed X-axis. The latter is usually the result of incorrect assembly. \n⚠ ADDED WARNING: Turn the printer off and let the heatbed and nozzle cool down before loosening the screws.\nLoosen the three screws that connect the whole Z-axis assembly to the Y-axis (heatbed). Re-attach the Z-axis according to the assembly manual. Pay special attention to the correct alignment of both parts. Once the 3D printer is reassembled, move the Z-axis (nozzle) close to the steel sheet without touching it. Then, carefully move the print head from left to right by hand and observe, whether the nozzle keeps the same distance from the sheet all the time. Slight deviations are allowed, since the printer can compensate for them thanks to the Mesh Bed Leveling routine. A faulty SuperPINDA sensor can be recognized easily. When you start Mesh Bed Leveling from the Calibration menu, you can see a red light at the top of the sensor. If it turns off during a certain movement or it doesn’t light up at all, then the sensor or its cable can be defective. More details can be found at help.prusa3d.com - see Original Prusa MINI+ - Troubleshooting - XZ-axis skew correction.",
       "parcaEtiketi": null,
       "risk": true
     },
@@ -916,7 +916,7 @@
       "baslik": "11.6. Heating errors",
       "sayfaBaslangic": 53,
       "sayfaBitis": 53,
-      "metin": "If your printer stops with a red screen and error related to heating, please check the wiring of the heaters and thermistors. See help.prusa3d.com for more details.",
+      "metin": "⚠ ADDED WARNING: Turn the printer off, unplug it and let the hotend and heatbed cool down before checking the wiring.\nIf your printer stops with a red screen and error related to heating, please check the wiring of the heaters and thermistors. See help.prusa3d.com for more details.",
       "parcaEtiketi": "heatbed",
       "risk": true
     },
@@ -924,7 +924,7 @@
       "baslik": "11.7. Fan errors",
       "sayfaBaslangic": 54,
       "sayfaBitis": 54,
-      "metin": "If your printer stops operating and displays an error related to fans, please check the wiring of both print head fans (hotend fan and print fan). See help.prusa3d.com for more details.",
+      "metin": "⚠ ADDED WARNING: Turn the printer off and unplug it before checking or reconnecting the wiring.\nIf your printer stops operating and displays an error related to fans, please check the wiring of both print head fans (hotend fan and print fan). See help.prusa3d.com for more details.",
       "parcaEtiketi": "fans",
       "risk": true
     },
@@ -940,7 +940,7 @@
       "baslik": "11.9. Nozzle hitting the sheet and similar issues",
       "sayfaBaslangic": 54,
       "sayfaBitis": 54,
-      "metin": "If you have trouble with the first layer calibration or mesh bed levelling, double-check the printer's wiring. Make sure you connected all the cables leading to the electronics box correctly.\nIf you have the assembly kit version of the MINI+, make sure that the SuperPINDA probe is in the correct position. If the probe is too high / too low, it can cause issues with calibration and selftest.",
+      "metin": "If you have trouble with the first layer calibration or mesh bed levelling, double-check the printer's wiring. \n⚠ ADDED WARNING: Turn the printer off and unplug it before opening the electronics box.\nMake sure you connected all the cables leading to the electronics box correctly.\nIf you have the assembly kit version of the MINI+, make sure that the SuperPINDA probe is in the correct position. If the probe is too high / too low, it can cause issues with calibration and selftest.",
       "parcaEtiketi": "nozzle",
       "risk": true
     },
