@@ -20,6 +20,8 @@ export interface ChatStrings {
   you: string;
   assistant: string;
   summary: string;
+  /** WhatsApp servis mesajına eklenen satır etiketleri (servis baştan sormasın) */
+  serviceLines: { soru: string; ozet: string; adres: string };
 }
 
 export const chatStrings: Record<Locale, ChatStrings> = {
@@ -40,6 +42,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     you: "Siz",
     assistant: "Asistan",
     summary: "Servise iletilecek özet",
+    serviceLines: { soru: "Sorun", ozet: "Özet", adres: "Ürün sayfası" },
   },
   en: {
     label: "Your question",
@@ -58,6 +61,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     you: "You",
     assistant: "Assistant",
     summary: "Summary for the service",
+    serviceLines: { soru: "Problem", ozet: "Summary", adres: "Product page" },
   },
   de: {
     label: "Ihre Frage",
@@ -76,5 +80,6 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     you: "Sie",
     assistant: "Assistent",
     summary: "Zusammenfassung für den Service",
+    serviceLines: { soru: "Problem", ozet: "Zusammenfassung", adres: "Produktseite" },
   },
 };

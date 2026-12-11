@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { servisBaglantisi } from "./servis-mesaji";
+
+const etiket = { soru: "Sorun", ozet: "Özet", adres: "Ürün sayfası" };
+const temel = `https://wa.me/905551112233?text=${encodeURIComponent("Merhaba, PK-200 için servis desteği istiyorum.")}`;
+const metin = (u: string | null) => new URL(u!).searchParams.get("text");
+
+describe("servisBaglantisi", () => {
+  it("WhatsApp metnine soru, özet ve ürün adresini ekler", () => {
+    const u = servisBaglantisi(temel, {
+      soru: "  makine   E-12 verdi\nduruyor ",
+      ozet: "kod: e-12 · yakın bölüm: Hata kodları",
+      adres: "https://ornek.test/p/pk-200",
+      etiket,
+    });
+    expect(metin(u)).toBe(
+      "Merhaba, PK-200 için servis desteği istiyorum.\nSorun: makine E-12 verdi duruyor\nÖzet: kod: e-12 · yakın bölüm: Hata kodları\nÜrün sayfası: https://ornek.test/p/pk-200",
+    );
+    expect(u!.startsWith("https://wa.me/905551112233?")).toBe(true);
+  });
+
+  it("ek yoksa ya da WhatsApp değilse bağlantı aynen döner", () => {
+    expect(servisBaglantisi(temel, { etiket })).toBe(temel);
+    expect(servisBaglantisi("mailto:servis@ornek.test", { soru: "x", etiket })).toBe("mailto:servis@ornek.test");
+    expect(servisBaglantisi("https://wa.me.kotu.test/90?text=a", { soru: "x", etiket })).toBe("https://wa.me.kotu.test/90?text=a");
+    expect(servisBaglantisi("bozuk adres", { soru: "x", etiket })).toBe("bozuk adres");
+    expect(servisBaglantisi(null, { soru: "x", etiket })).toBeNull();
+  });
+
+  it("http(s) olmayan adres eklenmez; uzun soru ve toplam metin kırpılır", () => {
+    const u = servisBaglantisi(temel, { soru: "a".repeat(2000), adres: "javascript:alert(1)", etiket });
+    const m = metin(u)!;
+    expect(m).not.toContain("javascript:");
+    expect(m).toContain("Sorun: " + "a".repeat(299) + "…");
+    expect(m.length).toBeLessThanOrEqual(1200);
+  });
+
+  it("metin parametresi yoksa yalnızca ek satırlar yazılır", () => {
+    expect(metin(servisBaglantisi("https://wa.me/905551112233", { ozet: "parça: pompa", etiket }))).toBe("Özet: parça: pompa");
+  });
+});

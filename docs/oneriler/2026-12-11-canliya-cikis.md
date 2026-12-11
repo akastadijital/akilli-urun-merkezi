@@ -1,0 +1,38 @@
+# Canlıya çıkış: açık kararlar ve sıra
+
+**Kimden:** A (yigittopuz) · **Tarih:** 2026-12-11 · **Durum:** karar bekliyor (A + B)
+
+Yazılım tarafı pilot için büyük ölçüde hazır; ilk gerçek QR'ı basmamızı engelleyen şey kod değil, aşağıdaki üç karar. Bu belge kararları ve karar sonrası adımları tek yerde toplar. Fiyat ve sağlayıcı karşılaştırması burada yok; karar anında güncel fiyatla yapılmalı.
+
+## 1. Kararlar (sırayla)
+| # | Karar | Neden önce | Kim |
+| --- | --- | --- | --- |
+| 1 | **Marka adı + alan adı** | QR'a basılan adres kalıcı (`/p/<slug>`, `/c/<firma>`; değişmez kural). Alan adı değişirse basılı QR'lar çöpe gider | A + B |
+| 2 | **Barındırma** (Next.js 16 sunucusu, AB bölgesi) | `/api/chat`, `/api/export`, `/onay`, `/01/...` sunucu ister; statik barındırma yetmez | A + B |
+| 3 | **CANLI Supabase projesi** (AB bölgesi, test projesinden ayrı) | Test DB'de TEST onaylı kılavuzlar var; canlıya karışmamalı | A + B |
+| 4 | Canlı dosya deposu: Supabase Storage mı, R2 mi (`kararlar.md` 2026-12-07: "canlıda R2") | Kod şu an Supabase Storage kullanıyor (`kaynak` özel, `yayin` açık); R2 için uyarlama gerekir | A + B |
+
+## 2. Karar bekleyen işler (kod hazır, adres/ortam yok)
+| İş | Ne bekliyor |
+| --- | --- |
+| Basılı QR, QR PNG, A4 etiket | `SITE_URL` (şu an QR göreli adres taşıyor) |
+| Üretici onay bağlantısı `/onay/<jeton>` | Site yayında + `SITE_URL` |
+| Telefonda çevrimdışı kılavuz | HTTPS alan adı (hizmet çalışanı güvenli bağlam ister) |
+| GS1 Digital Link `/01/<GTIN>` | Alan adı; GS1 Resolver kaydı (isteğe bağlı) |
+| Güvenlik föyü / uyum dosyasındaki kalıcı adres | `SITE_URL` (yoksa yerel adres yazılmıyor, boş kalıyor) |
+| İmzalı PDF adresi canlı sınaması | İlk sihirbaz yüklemesi (test DB'de Storage boş) |
+| Tanıtım sitesi iletişim satırı | Marka kararı (`src/app/(site)/site.ts`) |
+
+## 3. Karar sonrası adımlar (sırayla)
+1. Alan adını al, DNS'i barındırmaya bağla, HTTPS'i doğrula.
+2. CANLI Supabase projesini aç (AB). `supabase/migrations/` hepsini sırayla uygula; `schema_migrations` kayıtlarını doğrula. Seed **uygulanmaz** (örnek veri).
+3. Güvenlik denetimi: RLS kapalı tablo yok, anon'un çalıştırabildiği security definer fonksiyon yok, `kaynak` kovası özel (test DB'deki denetimin aynısı, `durum.md` "Engeller").
+4. Barındırmada ortam değişkenleri (değerler yalnızca barındırma panelinde ve `.env.local`'de, depoya asla): `SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `LLM_PROVIDER`, `LLM_GUNLUK_LIMIT`, `ADMIN_KULLANICI`, `ADMIN_PAROLA` (uzun, rastgele).
+5. Masaüstü uygulamasına CANLI ortamı ekle (anahtarlar Windows kasasında); yedekle TEST → CANLI aktarımı TEST onaylı kılavuzu zaten yayınlamaz.
+6. Duman testi: `/`, `/p/<slug>` (375px), sohbet (LLM cevabı + kaynak sayfa), PDF indirme (imzalı adres), `/api/saglik` 204, CSP başlığı, `/admin` 401, hız sınırı sayacı.
+7. İlk pilot kılavuzu: sihirbaz → üretici onay bağlantısı → yayın → QR bas → telefonda gerçek QR ile dene (çevrimdışı dahil).
+
+## 4. Pilot öncesi kod dışı
+- Gerçek müşteri kılavuzu (tanıdık üretici).
+- Avukat: gizlilik metni (`/gizlilik`), uyum dosyası ve onay metni ("hukuki görüş değildir" notları var).
+- Tam kılavuz modu kararı (#123; emniyet incelemesi `2026-12-11-tam-kilavuz-emniyet-incelemesi.md`).

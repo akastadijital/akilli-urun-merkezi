@@ -38,6 +38,12 @@ describe("baslikMi", () => {
     expect(baslikMi("3 mm hex key")).toBeNull();
     expect(baslikMi("PETG")).toBeNull();
   });
+  it("'X IS Y' / 'X ARE Y' biçimli BÜYÜK HARF cümleyi başlık saymaz", () => {
+    expect(baslikMi("BELTS ARE MOVING")).toBeNull();
+    expect(baslikMi("THIS IS IMPORTANT")).toBeNull();
+    expect(baslikMi("WHAT IS NEW")).toBeNull();
+    expect(baslikMi("MAINTENANCE")?.seviye).toBe(2);
+  });
 });
 
 describe("paketUret", () => {
