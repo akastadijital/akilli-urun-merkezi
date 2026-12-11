@@ -73,6 +73,17 @@ Canlı ölçümün bulduğu ve **ana yolu da etkileyen** bir açık: `talimatMi`
 
 Ara turlar (aynı gün): ilk koşuda tam modda kaçan 13, uyarı süzgeci 32 kez çalışıp 7 sektör kaçağına yol açtı → "atıflı bölüm süzülmez" düzeltmesi → `talimatMi` düzeltmesi (iki modu da iyileştirdi: parça 17 → 12 kaçak). Kalan 7 kaçağın çoğu iki modda da kaçan, "evet/hayır" ya da bilgi sorusu ("kayışlar çift mi değişir", "PTO kaç devirde çalışır"); etiketleri gözden geçirilmeli. Düzeltme turu 26 soruda çalıştı: 13 kurtardı, 10 alıntıya düştü, 3'ünde ilgisiz bölümden "aklama" reddedildi.
 
+## Tanı: model kılavuzu doğru okuyor, cevabı biz reddediyorduk (2026-12-11, B)
+
+Tam modda JUKI EN'de "yanlış" görünen cevapların çoğu "Kılavuzdan (sayfa X):" diye ilgisiz bir alıntıydı. 6 soruluk tanı koşusu (< 0,02 $) ham LLM cevaplarını kaydetti: model doğru bölümü ve doğru değeri yazıyor, bizim denetimimiz reddediyordu.
+
+1. **PDF'te "1" rakamı "i" olmuş (ana neden).** JUKI'nin yazı tipi "i" harfini ve "1" rakamını aynı denetim karakterine eşliyor; `bozukGlifOnar` hepsini "i" yapıyordu: sigorta "3.i5 A", azami hız "i50", "Fi00", adım "i)". Model doğru olarak "3.15 A" / "150" yazınca sayı denetimi bu sayıyı kaynakta bulamayıp cevabı reddediyordu. **Düzeltme:** rakama bitişik karakter ve satır başı "x) " adım numarası "1" olur (`rakamBagliOnar`, `isle.ts`). Diğer 6 test kılavuzunun çıktısı birebir aynı. JUKI paketleri onarıldı: EN TEST r3 (63 alan), DE TEST r2 (16 alan); bölümleme ve risk işaretleri değişmedi (`kilavuz fark`: kritik değişiklik yok). Test DB'de yayında (onay "TEST — üretici onayı değildir").
+2. **"(part N)" ayrı bölüm sayılıyordu.** Düzeltme turunun atıf denetimi "4. Error codes" ile "4. Error codes (part 3)"ü farklı bölüm sanıp E499'un doğru atfını reddediyordu. Bölüm adı karşılaştırmasında ek atılır.
+3. **"p.46" sayfa atfı kaynak sayılmıyordu.** Sayı kalıbı önünde nokta olan her sayıyı dışlıyordu; artık yalnızca ondalığın parçası ("3.46"daki 46) dışlanır.
+4. **Reddedilen cevabın yerine ilk atıf alıntılanıyordu.** Artık atıflardan cevapla en çok sözcük paylaşan parça gösterilir (azami hız sorusuna "üretim sayacı" sayfası gelmez).
+
+Kayıtlı 6 cevabın yeni denetimle yeniden oynatımı: eski pakette 3'ü reddediliyordu (sigorta, azami hız, kalın kumaş); yeni pakette 5'i ilk turda, E499 düzeltme turunda kabul (eski kodda o da "uzak atıf" diye reddediliyordu). Geniş canlı set kredi yenilenince yeniden koşulmalı.
+
 ## Bilinen sınırlar ve açık sorular
 - Ölçülen 7 kılavuz (pk-200 hariç) 3K–34K jeton; 80K üstü otomatik parça modu (madde 6).
 - Önbellek 5 dakika yaşar: seyrek trafikte her soru önbelleğe yazma öder (~30K jeton × 1,25 → soru başına ~0,004 $). Yine ucuz; günlük bütçe tavanı (`LLM_GUNLUK_LIMIT`) aynen geçerli.

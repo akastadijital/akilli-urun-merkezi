@@ -941,6 +941,12 @@ describe("sayfa atfı uydurma sayı sayılmaz (JUKI canlı deneme: LLM cevabı a
     expect(sayilarDayanakli("Set function No. 96 (see page 40).", [c])).toBe(false);
     expect(sayilarDayanakli("Set the speed to 31.", [c])).toBe(false);
   });
+  it("kılavuzdaki 'p.46', 'No.96' bitişik yazımı kaynak sayılır; ondalığın parçası ('3.46'daki 46) sayılmaz (canlı tanı 2026-12-11)", async () => {
+    const { sayilarDayanakli } = await import("./answer");
+    const k = { ...c, content: 'Open the cover referring to "#-13. removing the rear cover" p.46. Use No.96. Fuse 3.46 A.' };
+    expect(sayilarDayanakli("Open the cover as described on p. 46 and set No. 96.", [k])).toBe(true);
+    expect(sayilarDayanakli("Wait 46 minutes.", [{ ...c, content: "Fuse 3.46 A." }])).toBe(false);
+  });
 });
 
 describe("cevap uyarısı: güç anahtarı, sigorta, sıcak parça (canlı deneme v0.1.32)", () => {

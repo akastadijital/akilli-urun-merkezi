@@ -22,7 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| B (pucrix) | Tam kılavuz modu: inceleme düzeltmeleri bitti, ana yol kararı A ile ortak bekliyor | `b/tam-kilavuz-deneme` (PR #123, incelemeye hazır) | `src/lib/ai/answer.ts`, `provider.ts`, `kilavuz-uyarisi.ts`, `scripts/ai/saglayici-testi.ts` | 2026-12-10 |
+| B (pucrix) | Tam kılavuz modu: inceleme düzeltmeleri + JUKI '1→i' glif tanısı bitti (JUKI EN r3 / DE r2 test DB'de yayında), ana yol kararı A ile ortak bekliyor | `b/tam-kilavuz-deneme` (PR #123, incelemeye hazır) | `src/lib/ai/answer.ts`, `provider.ts`, `kilavuz-uyarisi.ts`, `scripts/ai/saglayici-testi.ts`, `src/lib/manual/isle.ts`, JUKI paketleri | 2026-12-10 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

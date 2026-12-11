@@ -188,11 +188,36 @@ export function dayanaksizSayilar(answer: string, used: ChunkRecord[]): string[]
     .replace(/^[ \t]*(?:[-*•][ \t]+)?\d{1,2}[.)][ \t]+(?=\S)/gm, "")
     .replace(/\b(pages?|pp?\.|seiten?|s\.|sayfa(?:da|lar)?)\s*(\d{1,4})\b/giu, (m, _k, n: string) => (sayfalar.has(n) ? "" : m));
   const sayilar = norm(govde).match(/\d+(?:\.\d+)?/g) ?? [];
-  return [...new Set(sayilar.filter((n) => !new RegExp(`(?<![\\d.])${n.replace(".", "\\.")}(?!\\d)`).test(kaynak)))];
+  return [...new Set(sayilar.filter((n) => !new RegExp(sayiKalibi(n)).test(kaynak)))];
 }
 
 const sayiNorm = (t: string) => normalize(t).replace(/(\d)[.,](\d)/g, "$1.$2");
-const sayiKalibi = (n: string) => `(?<![\\d.])${n.replace(".", "\\.")}(?!\\d)`;
+/**
+ * Kaynakta sayı arama kalıbı: önünde rakam ya da "rakam+nokta" (ondalığın parçası, "3.46"daki 46) olmamalı. Yalnız nokta
+ * engellenmez: kılavuzdaki "p.46" sayfa atfı ve "No.96" ayar numarası geçerli kaynaktır (canlı tanı 2026-12-11, JUKI sigorta).
+ */
+function sayiKalibi(n: string): string {
+  return `(?<!\\d)(?<!\\d[.])${n.replace(".", "\\.")}(?!\\d)`;
+}
+/**
+ * Cevap reddedilip alıntıya düşülünce gösterilecek parça: LLM'in atıf yaptıkları içinden cevabıyla en çok sözcük paylaşan.
+ * İlk atıf çoğu zaman bir tablo/bölümün başıydı ve kullanıcıya ilgisiz metin gösteriliyordu (canlı tanı 2026-12-11: azami
+ * hız sorusuna "üretim sayacı" sayfası).
+ */
+function enYakinParca(atiflar: ChunkRecord[], cevap: string): ChunkRecord {
+  const sozcuk = (t: string) => new Set(normalize(t).match(/\p{L}{4,}|\d+(?:\.\d+)?/gu) ?? []);
+  const c = sozcuk(cevap);
+  let iyi = atiflar[0];
+  let puan = -1;
+  for (const a of atiflar) {
+    let p = 0;
+    for (const w of sozcuk(`${a.sectionTitle} ${a.content}`)) if (c.has(w)) p++;
+    if (p > puan) [iyi, puan] = [a, p];
+  }
+  return iyi;
+}
+/** Bölümün kendi adı: otomatik bölmenin "(part N)" eki atılır ("4. Error codes (part 3)" = "4. Error codes"). */
+const bolumAdi = (t: string) => t.replace(/\s*\(part \d+\)\s*$/i, "").trim();
 /** Metinde sayıdan hemen sonra gelen birim ("5 nm", "215 °c", "0.4 mm", "30 %"); yoksa null. */
 function sayiBirimi(metin: string, n: string): string | null {
   const m = new RegExp(`${sayiKalibi(n)}\\s*(°\\s?[cf]\\b|%|[\\p{L}µ]{1,8}\\b)`, "u").exec(sayiNorm(metin));
@@ -209,7 +234,7 @@ export function sayiYakinDayanakli(n: string, cevap: string, kullanilan: ChunkRe
   const tasiyan = kullanilan.filter((c) => re.test(sayiNorm(`${c.sectionTitle} ${c.content}`)));
   if (tasiyan.length === 0) return true; // sayı cevaptan çıkarılmış
   const yakin = (c: ChunkRecord) =>
-    ilkAtif.some((i) => i.id === c.id || i.sectionTitle.trim() === c.sectionTitle.trim() || Math.abs(i.pageStart - c.pageStart) <= 1);
+    ilkAtif.some((i) => i.id === c.id || bolumAdi(i.sectionTitle) === bolumAdi(c.sectionTitle) || Math.abs(i.pageStart - c.pageStart) <= 1);
   if (tasiyan.some(yakin)) return true;
   const birim = sayiBirimi(cevap, n);
   return birim !== null && tasiyan.some((c) => sayiBirimi(c.content, n) === birim);
@@ -473,7 +498,7 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
       } else if (parsed) {
         // Sayı kaynakta yok: LLM'in seçtiği ilk parçanın kendi alıntısı (sözcük aramasından daha isabetli). LLM'in bu iş için
         // seçtiği (numarası doğrulanmış) uyarılar da gösterilir: alıntı bölümünde uyarı yoksa kaçmasın (canlı deneme 2: PTFE).
-        alinti(parsed.used[0]);
+        alinti(enYakinParca(parsed.used, parsed.answer));
         llmUyarilari = parsed.warnings;
       }
     } catch (err) {

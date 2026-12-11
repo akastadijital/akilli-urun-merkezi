@@ -524,9 +524,27 @@ function bozukGlifOnar(sayfalar: string[]): string[] {
       p: sozcukler.filter((w) => YAYGIN.has(w.split(ch).join(h))).length,
     }));
     puanlar.sort((a, b) => b.p - a.p);
-    if (puanlar[0].p >= 10 && puanlar[0].p > 2 * puanlar[1].p) sonuc = sonuc.map((t) => t.split(ch).join(puanlar[0].h));
+    if (puanlar[0].p >= 10 && puanlar[0].p > 2 * puanlar[1].p)
+      sonuc = sonuc.map((t) => rakamBagliOnar(t, ch).split(ch).join(puanlar[0].h));
   }
   return sonuc;
+}
+
+/**
+ * Bozuk yazı tipi harfle birlikte "1" rakamını da aynı karaktere eşler (JUKI: "3.15 A" → "3.\u00185 A", "E811" →
+ * "E8\u0018\u0018", adım "1)" → "\u0018)"). Rakama bitişik (ya da ondalık noktasıyla bitişik) karakter ve satır/boşluk
+ * başındaki "x) " adım numarası "1" olur; kalanı harf onarımına bırakılır. Zincir ("\u0018\u00182") için tekrarlanır.
+ * Canlı ölçüm 2026-12-11: "3.i5 A", "i50" yüzünden model doğru değeri yazınca sayı denetimi cevabı reddediyordu.
+ */
+export function rakamBagliOnar(t: string, ch: string): string {
+  const e = ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const komsu = new RegExp(`(?<=\\d[.,]?)${e}|${e}(?=[.,]?\\d)`, "g");
+  let onceki = "";
+  while (onceki !== t) {
+    onceki = t;
+    t = t.replace(komsu, "1");
+  }
+  return t.replace(new RegExp(`(^|\\s)${e}(?=\\)\\s)`, "gm"), (_m, bas: string) => `${bas}1`);
 }
 
 export function paketUret(g: IsleGirdisi): IsleSonucu {

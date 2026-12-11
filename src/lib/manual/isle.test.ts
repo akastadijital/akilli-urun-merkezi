@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { denetle } from "./paket";
-import { baslikMi, paketUret, type IsleGirdisi } from "./isle";
+import { baslikMi, paketUret, rakamBagliOnar, type IsleGirdisi } from "./isle";
 import { pdfSayfalari } from "./pdf-oku";
 
 const META: Omit<IsleGirdisi, "sayfalar"> = {
@@ -291,6 +291,21 @@ describe("bozuk glif eşlemesi (JUKI: her 'i' U+0018 olarak gelir)", () => {
     const metin = s.paket!.parcalar.map((c) => c.metin).join(" ");
     expect(metin).toContain("Wind the bobbin thread until it is full");
     expect(metin).not.toMatch(/\u0018/);
+  });
+  it("aynı karaktere eşlenen '1' rakamı, rakam bağlamında 1 olur (canlı ölçüm: '3.i5 A', 'i50', 'E8ii')", () => {
+    const b = (t: string) => t.replace(/[i1]/g, "\u0018");
+    const govde = b(
+      "Wind the bobbin thread until it is full. If the machine will not start, check the power switch. This is important for winding in the right direction.",
+    );
+    const sayili = b("1) Use fuse 3.15 A/250 V. Set 150 to 4000 sti/min. Error E811 and F101 mean overvoltage.");
+    const s = uret([`1. Bobbin winding\n${govde}\n${sayili}\n${govde}`, `2. Thread tension\n${govde}\n${govde}`]);
+    const metin = s.paket!.parcalar.map((c) => c.metin).join(" ");
+    expect(metin).toContain("1) Use fuse 3.15 A/250 V. Set 150 to 4000 sti/min. Error E811 and F101 mean overvoltage.");
+    expect(metin).toContain("Wind the bobbin thread until it is full");
+  });
+  it("rakamBagliOnar: harfli sözcüğe dokunmaz, rakama bitişiği ve adım numarasını 1 yapar", () => {
+    const x = "\u0018";
+    expect(rakamBagliOnar(`w${x}nd 3.${x}5 ${x}${x}204 F${x}0${x} ${x}) Check`, x)).toBe(`w${x}nd 3.15 11204 F101 1) Check`);
   });
   it("tek tük denetim karakteri harf sayılmaz", () => {
     const s = uret([`1. Cleaning\n${GOVDE} \u0018 ${GOVDE}`]);
