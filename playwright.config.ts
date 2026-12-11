@@ -10,6 +10,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  // Yerelde çok işçi + her sayfada yazılımla çizilen 3D işlemciyi doldurur, aynı makinedeki sunucu yavaşlar:
+  // 10 sayfa açıkken /api/chat 15 sn'ye çıktı (boşta 15-80 ms). İşçi sayısı sınırlı, bekleme 10 sn.
+  workers: process.env.CI ? undefined : 4,
+  expect: { timeout: 10_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",

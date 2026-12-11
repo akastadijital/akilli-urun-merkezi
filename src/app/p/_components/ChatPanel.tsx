@@ -27,6 +27,10 @@ type Msg =
   | { role: "user"; text: string }
   | { role: "assistant"; text: string; answer?: ChatAnswer; failed?: boolean };
 
+// Sunucu takılırsa "Kılavuz taranıyor…" sonsuza kadar kalmasın. Sunucunun en uzun yolu (sorgu yeniden yazma 20 sn +
+// cevap 30 sn, src/lib/ai/provider.ts) bunun altında kalmalı; yoksa geçerli cevap kesilir.
+export const SOHBET_ZAMAN_ASIMI_MS = 90_000;
+
 // Ölçümle aynı oturum kimliği (src/modules/olcum/client.tsx ile aynı anahtar).
 function sessionId(): string {
   try {
@@ -72,11 +76,14 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     track({ event: "chat_question", productSlug, locale });
 
     let reply: Msg;
+    const iptal = new AbortController();
+    const sure = setTimeout(() => iptal.abort(), SOHBET_ZAMAN_ASIMI_MS);
     try {
       // Çevrimdışı: istek atmadan açıkla (asistan uydurmaz; servis/kayıtlı kılavuz yolu gösterilir).
       if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("cevrimdisi");
       const res = await fetch("/api/chat", {
         method: "POST",
+        signal: iptal.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           productSlug,
@@ -100,9 +107,11 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
         }
       }
     } catch {
-      // fetch yalnızca ağ hatasında düşer (HTTP hatası cevaptır): cihaz ağda görünse de sunucuya ulaşılamadı.
+      // fetch yalnızca ağ hatasında ya da zaman aşımında düşer (HTTP hatası cevaptır): sunucuya ulaşılamadı.
       const cevrimdisi = typeof navigator !== "undefined" && navigator.onLine === false;
       reply = { role: "assistant", text: cevrimdisi ? t.offline : t.unreachable, failed: true };
+    } finally {
+      clearTimeout(sure);
     }
     setMessages((m) => [...m, reply]);
     setBusy(false);
