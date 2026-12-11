@@ -30,7 +30,7 @@ class Sahte {
   }
 }
 
-const { getCompany, getCompanyProducts, getDemoProduct, getProduct, getSlugByGtin } = await import("./data");
+const { getCompany, getCompanyProducts, getDemoProduct, getProduct, getProductPage, getSlugByGtin } = await import("./data");
 
 const urunSatiri = {
   slug: "x-1",
@@ -40,7 +40,7 @@ const urunSatiri = {
   image_url: null,
   model_3d_url: null,
   declaration_url: "https://ornek.com/beyan.pdf",
-  companies: { slug: "firma" },
+  companies: { slug: "firma", name: "Firma A.Ş.", logo_url: null, service_whatsapp: "905000000000", service_email: null },
   manuals: [
     { locale: "tr", revision: "2", published_at: "2026-12-10", pdf_url: "p2", status: "published" },
     { locale: "tr", revision: "1.0", published_at: "2026-11-01", pdf_url: "p0", status: "superseded" },
@@ -68,6 +68,15 @@ describe("getProduct", () => {
     expect(p?.previousManuals?.map((m) => m.revision)).toEqual(["1.1", "1.0"]);
   });
 
+  it("ürün sayfası: ürün ve firması tek sorguda (QR açılışında tek gidiş)", async () => {
+    durum.anon = new Sahte([{ data: urunSatiri, error: null }]);
+    const s = await getProductPage("x-1");
+    expect(durum.anon.sorgular).toHaveLength(1);
+    expect(durum.anon.sorgular[0].alanlar).toMatch(/companies\(slug, name, logo_url, service_whatsapp, service_email\)/);
+    expect(s?.company).toEqual({ slug: "firma", name: "Firma A.Ş.", logoUrl: null, serviceWhatsapp: "905000000000", serviceEmail: null });
+    expect(s?.product.slug).toBe("x-1");
+  });
+
   it("ürün yoksa null (sayfa 404)", async () => {
     durum.anon = new Sahte([{ data: null, error: null }]);
     expect(await getProduct("yok")).toBeNull();
@@ -93,6 +102,7 @@ describe("getProduct", () => {
 
   it("Supabase ayarlı değilse örnek veri", async () => {
     expect((await getProduct("pk-200"))?.slug).toBe("pk-200");
+    expect((await getProductPage("pk-200"))?.company?.slug).toBe("ornek-makine");
     expect(await getProduct("yok")).toBeNull();
   });
 });
