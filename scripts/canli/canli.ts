@@ -8,9 +8,15 @@
 //   denetim-sql
 //       Veritabanı güvenlik denetimi SQL'ini yazar (supabase/denetim.sql): Supabase SQL Editor'a yapıştırın,
 //       satır dönmezse temiz.
-import { readFileSync } from "node:fs";
+//   kurulum-sql [--cikti <dosya>]
+//       BOŞ CANLI Supabase projesi için tek dosyalık kurulum SQL'i: bütün migration'lar sırayla, tek işlemde,
+//       schema_migrations kayıtlarıyla; seed yok. Boş olmayan veritabanında hiçbir şey yapmadan durur.
+//       --cikti verilirse UTF-8 dosyaya yazar (PowerShell 5.1 `>` yönlendirmesi kodlamayı bozabilir); dosyanın içeriğini
+//       SQL Editor'a yapıştırın: npm run canli '--' kurulum-sql --cikti canli-kurulum.sql
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dumanGecti, dumanTesti, type Seviye } from "../../src/lib/canli/duman";
+import { kurulumSql } from "../../src/lib/canli/kurulum-sql";
 
 const IM: Record<Seviye, string> = { tamam: "✓", uyari: "!", hata: "✗" };
 const [komut, ...arg] = process.argv.slice(2);
@@ -22,7 +28,7 @@ const deger = (ad: string) => {
 
 async function main() {
   // PowerShell `npm run canli -- …` içindeki `--`'yi yutar; bayraklar npm'e gider ve sessizce kaybolur.
-  if (["urun", "canli", "sohbet"].some((b) => process.env[`npm_config_${b}`] !== undefined)) {
+  if (["urun", "canli", "sohbet", "cikti"].some((b) => process.env[`npm_config_${b}`] !== undefined)) {
     console.error("Bayraklar npm'e gitti (PowerShell '--'yi yutar). Şöyle çalıştırın: npm run canli '--' duman <adres> --urun <slug> …");
     process.exit(2);
   }
@@ -43,7 +49,20 @@ async function main() {
     process.stdout.write(readFileSync(join(process.cwd(), "supabase", "denetim.sql"), "utf8"));
     return;
   }
-  console.error("Komutlar: duman <adres> [--urun <slug>] [--canli] [--sohbet] | denetim-sql");
+  if (komut === "kurulum-sql") {
+    const klasor = join(process.cwd(), "supabase", "migrations");
+    const dosyalar = readdirSync(klasor)
+      .filter((f) => f.endsWith(".sql"))
+      .map((ad) => ({ ad, icerik: readFileSync(join(klasor, ad), "utf8") }));
+    const sql = kurulumSql(dosyalar);
+    const cikti = deger("cikti");
+    if (cikti) {
+      writeFileSync(cikti, sql, "utf8");
+      console.error(`${dosyalar.length} migration, ${cikti} dosyasına yazıldı. SQL Editor'a yapıştırın (yalnızca boş projede).`);
+    } else process.stdout.write(sql);
+    return;
+  }
+  console.error("Komutlar: duman <adres> [--urun <slug>] [--canli] [--sohbet] | denetim-sql | kurulum-sql [--cikti <dosya>]");
   process.exit(2);
 }
 
