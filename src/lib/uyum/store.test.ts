@@ -1,0 +1,102 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { describe, expect, it } from "vitest";
+import { supabaseUyumGirdileri } from "./store";
+
+interface Cagri {
+  tablo: string;
+  filtreler: [string, unknown][];
+}
+
+const URUNLER = [
+  {
+    slug: "a-urun",
+    name: "A",
+    model: "A-1",
+    serial_range: null,
+    status: "published",
+    target_locales: ["en"],
+    declaration_url: null,
+    gtin: null,
+    companies: { name: "Firma", service_email: "s@example.com", service_whatsapp: null },
+    manuals: [
+      { id: "m1", locale: "en", revision: "r2", status: "published", pdf_url: null, approvals: [{ approved_by: "X" }] },
+      { id: "m0", locale: "en", revision: "r1", status: "superseded", pdf_url: null, approvals: [{ approved_by: "X" }] },
+    ],
+  },
+  {
+    slug: "b-urun",
+    name: "B",
+    model: "B-1",
+    serial_range: null,
+    status: "draft",
+    target_locales: null,
+    declaration_url: null,
+    gtin: null,
+    companies: null,
+    manuals: [],
+  },
+];
+
+/** Yalnızca store.ts'in kullandığı zincirleri taklit eden istemci; sayım sorgularının eşzamanlılığını da ölçer. */
+function sahteIstemci() {
+  const cagrilar: Cagri[] = [];
+  let ucusta = 0;
+  let enCokUcusta = 0;
+  const sorgu = (tablo: string) => {
+    const c: Cagri = { tablo, filtreler: [] };
+    cagrilar.push(c);
+    const b = {
+      select: () => b,
+      is: (k: string, v: unknown) => (c.filtreler.push([k, v]), b),
+      eq: (k: string, v: unknown) => (c.filtreler.push([k, v]), b),
+      order: () => b,
+      then: (coz: (s: unknown) => unknown, red?: (e: unknown) => unknown) => {
+        if (tablo === "products") {
+          const slug = c.filtreler.find(([k]) => k === "slug")?.[1];
+          const data = slug === undefined ? URUNLER : URUNLER.filter((u) => u.slug === slug);
+          return Promise.resolve({ data, error: null }).then(coz, red);
+        }
+        ucusta++;
+        enCokUcusta = Math.max(enCokUcusta, ucusta);
+        const riskli = c.filtreler.some(([k]) => k === "is_risk");
+        return new Promise((r) => setTimeout(r, 5))
+          .then(() => {
+            ucusta--;
+            return { count: riskli ? 4 : 10, error: null };
+          })
+          .then(coz, red);
+      },
+    };
+    return b;
+  };
+  return {
+    db: { from: sorgu } as unknown as SupabaseClient,
+    cagrilar,
+    enCokUcusta: () => enCokUcusta,
+  };
+}
+
+describe("supabaseUyumGirdileri", () => {
+  it("bütün ürünleri okur; yalnızca yayındaki kılavuzu sayar, iki sayım aynı anda gider", async () => {
+    const s = sahteIstemci();
+    const g = await supabaseUyumGirdileri(s.db);
+    expect(g.map((x) => x.urun.slug)).toEqual(["a-urun", "b-urun"]);
+    const k = g[0].kilavuzlar;
+    expect(k.find((x) => x.revizyon === "r2")).toMatchObject({ parcaSayisi: 10, riskliParca: 4, onaylayan: "X" });
+    expect(k.find((x) => x.revizyon === "r1")).toMatchObject({ parcaSayisi: 0, riskliParca: 0 });
+    const sayimlar = s.cagrilar.filter((c) => c.tablo === "manual_chunks");
+    expect(sayimlar).toHaveLength(2);
+    expect(sayimlar.every((c) => c.filtreler.some(([k2, v]) => k2 === "manual_id" && v === "m1"))).toBe(true);
+    expect(s.enCokUcusta()).toBe(2);
+    // satış demoları her zaman dışarıda
+    expect(s.cagrilar[0].filtreler).toContainEqual(["demo_until", null]);
+  });
+
+  it("slug verilince yalnızca o ürünü sorgular", async () => {
+    const s = sahteIstemci();
+    const g = await supabaseUyumGirdileri(s.db, { slug: "b-urun" });
+    expect(g.map((x) => x.urun.slug)).toEqual(["b-urun"]);
+    expect(s.cagrilar[0].filtreler).toContainEqual(["slug", "b-urun"]);
+    expect(s.cagrilar.filter((c) => c.tablo === "manual_chunks")).toHaveLength(0);
+  });
+});
