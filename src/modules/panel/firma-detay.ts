@@ -22,12 +22,17 @@ export interface UrunSatiri {
 export interface FirmaDetay {
   slug: string;
   ad: string;
+  /** Servis kanalları (companies.service_whatsapp / service_email); yoksa null */
+  whatsapp: string | null;
+  eposta: string | null;
   urunler: UrunSatiri[];
 }
 
 export interface FirmaSatiri {
   slug: string;
   name: string;
+  service_whatsapp?: string | null;
+  service_email?: string | null;
 }
 export interface UrunKaydi {
   id: string;
@@ -101,7 +106,13 @@ export function firmaDetayEsle(
       Number(b.durum === "yayında") - Number(a.durum === "yayında") ||
       a.ad.localeCompare(b.ad, "tr"),
   );
-  return { slug: firma.slug, ad: firma.name, urunler: satirlar };
+  return {
+    slug: firma.slug,
+    ad: firma.name,
+    whatsapp: firma.service_whatsapp ?? null,
+    eposta: firma.service_email ?? null,
+    urunler: satirlar,
+  };
 }
 
 /** null = böyle bir firma yok (sayfa notFound). */
@@ -113,7 +124,7 @@ export async function firmaDetay(
   try {
     const f = await sb
       .from("companies")
-      .select("id, slug, name")
+      .select("id, slug, name, service_whatsapp, service_email")
       .eq("slug", slug)
       .maybeSingle();
     if (f.error) throw f.error;

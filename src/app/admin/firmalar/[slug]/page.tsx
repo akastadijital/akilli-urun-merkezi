@@ -1,4 +1,4 @@
-// Sahip: B. Panel "Firma ayrıntısı": firmanın ürünleri ve kılavuz durumları (salt okunur).
+// Sahip: B. Panel "Firma ayrıntısı": firmanın ürünleri ve kılavuz durumları; servis iletişimi düzenlenebilir (A, IletisimFormu).
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { firmaDetay, type UrunSatiri } from "@/modules/panel/firma-detay";
 import { Bos, Yok } from "../../_panel/Parcalar";
+import { IletisimFormu } from "./IletisimFormu";
 import {
   AYRAC,
   BAGLANTI,
@@ -82,6 +83,9 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
           Ürün ekle
         </Link>
       </header>
+      <section className={`mt-6 rounded-xl px-6 pb-6 ${YUZEY}`}>
+        <IletisimFormu firma={f.slug} whatsapp={f.whatsapp} eposta={f.eposta} />
+      </section>
       {f.urunler.length === 0 ? (
         <Bos>Bu firmaya henüz ürün eklenmemiş.</Bos>
       ) : (
