@@ -78,6 +78,21 @@ test.describe("/p/pk-200 servis asistanı", () => {
     await ctx.close();
   });
 
+  test("sunucu cevap vermezse 'Kılavuz taranıyor…' sonsuza kalmaz: süre dolunca 'ulaşılamıyor'", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.clock.install();
+    await page.route("**/api/chat", () => {}); // istek asılı kalır, cevap gelmez
+    await page.goto("/p/pk-200");
+    await sor(page, "bant takıldı");
+    await expect(page.getByText("Kılavuz taranıyor…")).toBeVisible();
+    await page.clock.fastForward(60_000);
+    await expect(page.getByText("Kılavuz taranıyor…")).toBeVisible(); // en uzun sunucu yolu (50 sn) kesilmez
+    await page.clock.fastForward(31_000);
+    await expect(page.getByText(/Sunucuya şu an ulaşılamıyor/)).toBeVisible();
+    await expect(page.getByText("Kılavuz taranıyor…")).toHaveCount(0);
+    await ctx.close();
+  });
+
   test("3D'de parça seçilince sohbete bağlam olur ve istekle gider", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     await page.goto("/p/pk-200");
