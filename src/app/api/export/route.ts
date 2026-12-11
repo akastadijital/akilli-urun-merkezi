@@ -5,17 +5,27 @@
 //          onaydan önce açık adresi yoktur; `@/lib/export/pdf-depo`), üreticinin kendi sitesindekine doğrudan
 //  - revision (isteğe bağlı): yerini yenisine bırakmış onaylı eski revizyon; dosyada "geçersiz" uyarısı olur
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
+import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { kaliciKok, renderSafetySheetHtml } from "@/lib/export/guvenlik";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
 import { imzaliYonlendir, kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
 import { locales } from "@/lib/i18n";
+import { istemciIp } from "@/lib/hiz-siniri";
 import { getServiceSupabase } from "@/lib/supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 import type { Locale } from "@/lib/types";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const REVISION = /^[\p{L}\p{N} ._()\-/]{1,40}$/u;
+
+// Herkese açık ve her istekte kılavuzun tamamını veritabanından okur: bellek içi sınır (örnek başına).
+// Ürün sayfası her açılışta HTML kılavuz + güvenlik föyünü çevrimdışı için arka planda ister (public/sw.js), yani
+// IP sınırı bol: fabrika ağı arkasında çok kullanıcı. Genel tavan, IP başlığı döndürülerek aşılmaya karşı.
+const ipSiniri = createRateLimiter({ limit: 600, windowMs: 10 * 60_000 });
+const genelTavan = createRateLimiter({ limit: 6000, windowMs: 10 * 60_000 });
+const SINIRDA = () =>
+  Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "600", "Cache-Control": "no-store" } });
 
 function resolveStore(): ExportStore | null {
   const service = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
@@ -35,6 +45,7 @@ export async function GET(request: Request) {
   if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf" && format !== "guvenlik") || (revision !== undefined && !REVISION.test(revision))) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
+  if (!allowRequest(ipSiniri, istemciIp(request.headers)) || !allowRequest(genelTavan, "tum")) return SINIRDA();
 
   const store = resolveStore();
   if (!store) return Response.json({ error: "unavailable" }, { status: 503 });
