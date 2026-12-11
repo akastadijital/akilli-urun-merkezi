@@ -13,6 +13,8 @@ test.describe("/p/pk-200 (ürün QR sayfası)", () => {
     await page.goto("/p/pk-200");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Paketleme Makinesi");
     await expect(page.getByRole("link", { name: /Betriebsanleitung herunterladen/ })).toBeVisible();
+    // Sekme/yer imi: ürün + model · firma (geçici çalışma adı değil).
+    await expect(page).toHaveTitle("Paketleme Makinesi PK-200 · Örnek Makine A.Ş.");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await ctx.close();
@@ -43,10 +45,18 @@ test.describe("/p/pk-200 (ürün QR sayfası)", () => {
 
 test("/c/ornek-makine firma QR'ı ürünü listeler ve ürün sayfasına götürür", async ({ page }) => {
   await page.goto("/c/ornek-makine");
+  await expect(page).toHaveTitle("Örnek Makine A.Ş.");
   const link = page.getByRole("link", { name: /PK-200/ });
   await expect(link).toBeVisible();
   await link.click();
   await expect(page).toHaveURL(/\/p\/pk-200$/);
+});
+
+test("paylaşım önizlemesi (WhatsApp) <head>'de ürün başlığını görür", async ({ request }) => {
+  const html = await (await request.get("/p/pk-200", { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text();
+  const head = html.slice(0, html.indexOf("</head>"));
+  expect(head).toContain("<title>Paketleme Makinesi PK-200 · Örnek Makine A.Ş.</title>");
+  expect(head).toContain('property="og:title" content="Paketleme Makinesi PK-200 · Örnek Makine A.Ş."');
 });
 
 test.describe("API sözleşmeleri", () => {

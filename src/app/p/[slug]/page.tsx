@@ -1,8 +1,10 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { safeHttpUrl } from "@/lib/export/html";
 import { getProductPage } from "@/lib/data";
+import { sayfaBasligi } from "@/lib/sayfa-basligi";
 import { defaultLocale, dict, pickLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import { TrackOnMount, TrackedLink } from "@/modules/olcum";
@@ -14,6 +16,19 @@ const LANGUAGE_NAME: Record<Locale, Record<Locale, string>> = {
   en: { tr: "Turkish", en: "English", de: "German" },
   de: { tr: "Türkisch", en: "Englisch", de: "Deutsch" },
 };
+
+// Ürün + firma, istek başına tek sorgu: sayfa başlığı (generateMetadata) ve içerik aynı sonucu paylaşır.
+const urunSayfasi = cache(getProductPage);
+
+// Sekme, yer imi ve paylaşım önizlemesi ürünü ve firmayı göstersin (geçici çalışma adı değil).
+// Veritabanı hatasında boş: hatayı içerik (hata sayfası) gösterir.
+export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const s = await urunSayfasi(slug).catch(() => null);
+  if (!s) return {};
+  const baslik = sayfaBasligi(s.product.name, s.product.model, s.company?.name ?? null);
+  return { title: baslik, openGraph: { title: baslik } };
+}
 
 // Kalıcı QR adresi: /p/<slug>. Bu yol asla değiştirilmez.
 export default function ProductPage(props: PageProps<"/p/[slug]">) {
@@ -32,7 +47,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const t = dict[locale];
 
   // Ürün ve firması tek sorguda (QR açılışında veritabanına tek gidiş).
-  const sayfa = await getProductPage(slug);
+  const sayfa = await urunSayfasi(slug);
   if (!sayfa) notFound();
   const { product, company } = sayfa;
 
