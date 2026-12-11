@@ -1,0 +1,15 @@
+[
+  { "dil": "tr", "soru": "iğne kırıldı, yenisini doğru yönde nasıl takarım", "beklenenSayfa": 14, "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "alttaki dikişler gevşek, masura ipliğini nasıl sıkarım", "beklenenSayfa": 17, "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "sigortayı nasıl değiştiririm", "beklenenSayfa": 54, "kabulSayfalar": [53, 54], "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "kafayı geriye yatırınca ötüyor ve dikmiyor", "beklenenSayfa": 56, "kabulSayfalar": [56, 58], "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "açtım ama panel karanlık kalıyor", "beklenenSayfa": 22, "kabulSayfalar": [21, 22], "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "yeni kız için çok hızlı, en yüksek hızı sınırlayabilir miyim", "beklenenSayfa": 31, "kabulSayfalar": [31, 35, 44], "risk": false, "handoff": false },
+  { "dil": "tr", "soru": "kot için en iyi iplik markası hangisi", "beklenenSayfa": null, "risk": false, "handoff": true },
+  { "dil": "de", "soru": "der Faden reißt ständig bei Polyestergarn", "beklenenSayfa": 14, "risk": true, "handoff": false },
+  { "dil": "de", "soru": "wie stelle ich den Nähfußdruck ein", "beklenenSayfa": 15, "risk": true, "handoff": false },
+  { "dil": "de", "soru": "Ölflecken auf dem Stoff", "beklenenSayfa": 12, "kabulSayfalar": [12, 13, 14], "risk": true, "handoff": false },
+  { "dil": "de", "soru": "welcher Draht kommt wohin, wenn ich einen Stecker anschließe", "beklenenSayfa": 7, "kabulSayfalar": [7, 8], "risk": true, "handoff": false },
+  { "dil": "de", "soru": "was bedeutet Fehler E000", "beklenenSayfa": 57, "risk": false, "handoff": false },
+  { "dil": "de", "soru": "wie viel kostet eine neue DDL-8700A-7", "beklenenSayfa": null, "risk": false, "handoff": true }
+]

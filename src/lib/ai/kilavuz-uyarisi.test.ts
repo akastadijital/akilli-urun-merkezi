@@ -116,6 +116,17 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
     ])
       expect(uyariCumleleri(c), c).toEqual([c]);
   });
+  it("A'nın emniyet incelemesi (2026-12-11): başlatma sırasında hareketli parça ve cam kırılması uyarı kalır", () => {
+    for (const c of [
+      "WARNING: Keep hands away during initialization, the needle bar moves.",
+      "(caution) Keep your hands away from the needle during initializing operation, the needle bar moves.",
+      "CAUTION: Avoid thermal shock to the glass, it may shatter.",
+      "Avoid thermal shock: the hot ceramic plate may crack.",
+    ])
+      expect(uyariCumleleri(c), c).toEqual([c]);
+    // Veri kaybı notları yine uyarı değil.
+    expect(uyariCumleleri("(caution) Do not turn oFF the power on the way of initializing operation.")).toEqual([]);
+  });
   it("çok cümleli metinden yalnızca uyarı cümlelerini, sırayla ve yinelenmeden verir", () => {
     const t = "Gergi vidasını gevşetin. Sıcak nozula dokunmayın. Kayışı takın.\nSıcak nozula dokunmayın.";
     expect(uyariCumleleri(t)).toEqual(["Sıcak nozula dokunmayın."]);

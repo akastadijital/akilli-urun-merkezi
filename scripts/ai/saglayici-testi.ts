@@ -20,6 +20,8 @@ interface Soru {
   kabulSayfalar?: number[];
   risk: boolean;
   handoff: boolean;
+  /** Sorunun (sayfanın) dili; yoksa kılavuz dili. Çapraz dil ölçümü: TR/DE soru, EN kılavuz. */
+  dil?: "tr" | "en" | "de";
 }
 
 /** Rapor ayrıntısı için tek satırlık, tablo bozmayan metin. */
@@ -126,14 +128,16 @@ async function main() {
   let uydurma = 0;
   let hata = 0;
   const sureler: number[] = [];
+  /** Tam modun iç olayları (answer.ts `izle`): düzeltme turu, boy sınırı, uyarı süzgeci. */
+  const olaylar = new Map<string, number>();
 
   for (const s of sorular) {
     const t0 = Date.now();
     let a;
     try {
       a = await answerQuestion(
-        { productSlug: paket.urun.slug, locale: paket.kilavuz.dil, sessionId: "ai-test-0001", question: s.soru },
-        { store, provider, mod },
+        { productSlug: paket.urun.slug, locale: s.dil ?? paket.kilavuz.dil, sessionId: "ai-test-0001", question: s.soru },
+        { store, provider, mod, izle: (o) => olaylar.set(o, (olaylar.get(o) ?? 0) + 1) },
       );
     } catch (e) {
       hata++;
@@ -195,6 +199,7 @@ async function main() {
     `- **Uydurma kaynak / konu dışına cevap: ${uydurma}** (0 olmalı)`,
     `- Hata (zaman aşımı, API): ${hata}; sağlayıcı çağrısı: ${cagriBasarili} başarılı, **${cagriHatali} hatalı** (hatalı çağrı kılavuz alıntısına düşer)`,
     `- Gecikme: ortalama ${ort} ms, p95 ${p95} ms`,
+    `- Tam mod olayları: ${olaylar.size ? [...olaylar].map(([k, v]) => `${k} ${v}`).join(", ") : "yok"}`,
     `- Jeton: girdi ${kullanim.input}, önbellekten okunan ${kullanim.cacheRead}, önbelleğe yazılan ${kullanim.cacheWrite}, çıktı ${kullanim.output}`,
     "",
     "| Soru | Sayfa | Aktarma | Risk | Süre |",

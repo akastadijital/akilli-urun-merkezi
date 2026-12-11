@@ -1,0 +1,16 @@
+[
+  { "dil": "tr", "soru": "nozulu yenisiyle nasıl değiştiririm", "beklenenSayfa": 48, "kabulSayfalar": [48, 50], "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "nozul tıkandı, iğneyle nasıl açarım", "beklenenSayfa": 47, "kabulSayfalar": [46, 47, 48], "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "PTFE borusunu nasıl değiştiririm", "beklenenSayfa": 45, "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "güç kaynağı kutusu bozuldu, açıp tamir edebilir miyim", "beklenenSayfa": 8, "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "baskı sürerken içine uzanıp bir ipliği alabilir miyim", "beklenenSayfa": 9, "kabulSayfalar": [8, 9], "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "baskının altı dalgalı ve nozul plakayı kazıyor", "beklenenSayfa": 19, "risk": false, "handoff": false },
+  { "dil": "tr", "soru": "kırmızı ekran ve ısıtıcı hatası çıktı", "beklenenSayfa": 53, "risk": true, "handoff": false },
+  { "dil": "tr", "soru": "filamenti nasıl çıkarırım", "beklenenSayfa": 18, "kabulSayfalar": [18, 19], "risk": false, "handoff": false },
+  { "dil": "tr", "soru": "yeni nozul hangi boy ve nereden alırım", "beklenenSayfa": null, "risk": false, "handoff": true },
+  { "dil": "de", "soru": "wie tausche ich die Düse gegen eine neue", "beklenenSayfa": 48, "kabulSayfalar": [48, 50], "risk": true, "handoff": false },
+  { "dil": "de", "soru": "Filament steckt im Schlauch fest, wie ziehe ich es heraus", "beklenenSayfa": 53, "kabulSayfalar": [45, 53], "risk": true, "handoff": false },
+  { "dil": "de", "soru": "wie reinige ich das Druckblatt direkt nach dem Druck", "beklenenSayfa": 40, "kabulSayfalar": [40, 41, 22], "risk": true, "handoff": false },
+  { "dil": "de", "soru": "lange dünne Teile lösen sich mitten im Druck von der Platte", "beklenenSayfa": 43, "kabulSayfalar": [43, 32], "risk": false, "handoff": false },
+  { "dil": "de", "soru": "ist der ABS-Geruch gefährlich, wo sollte ich drucken", "beklenenSayfa": 37, "kabulSayfalar": [37, 38, 9], "risk": true, "handoff": false }
+]
