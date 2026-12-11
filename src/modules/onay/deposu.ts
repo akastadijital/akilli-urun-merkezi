@@ -1,6 +1,7 @@
 // Sahip: A. Onay bağlantısı veritabanı erişimi (servis rolü, yalnızca sunucu): onay_istegi_* fonksiyonları
 // (migration 20261211090000_core_onay_istegi). Hata metinleri fonksiyonların kendi Türkçe raise exception metinleridir.
 import { getServiceSupabase } from "@/lib/supabase";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 
 const ANAHTAR_YOK = "Sunucu anahtarı yok";
 const ULASILAMADI = "Veritabanına ulaşılamadı";
@@ -43,8 +44,9 @@ function neden(e: RpcHata | null): string {
   return ULASILAMADI;
 }
 
-async function rpc<T>(ad: string, args: Record<string, unknown>): Promise<Sonuc<T>> {
-  const sb = getServiceSupabase();
+// zamanAsimiMs yalnızca okumada: karar (yayınlama) istemci vazgeçse de veritabanında tamamlanabilir.
+async function rpc<T>(ad: string, args: Record<string, unknown>, zamanAsimiMs?: number): Promise<Sonuc<T>> {
+  const sb = getServiceSupabase({ zamanAsimiMs });
   if (!sb) return { tamam: false, neden: ANAHTAR_YOK };
   try {
     const r = await sb.rpc(ad, args);
@@ -66,7 +68,7 @@ export const istekOlustur = (g: { urun: string; dil: string; revizyon: string; o
 
 /** Bağlantı sayfası: jeton yoksa "yok". */
 export async function istekOku(ozet: string): Promise<Sonuc<OnayIcerigi | "yok">> {
-  const r = await rpc<OnayIcerigi | { durum: "yok" }>("onay_istegi_oku", { jeton_ozeti: ozet });
+  const r = await rpc<OnayIcerigi | { durum: "yok" }>("onay_istegi_oku", { jeton_ozeti: ozet }, ACIK_OKUMA_ZAMAN_ASIMI_MS);
   if (!r.tamam) return r;
   return { tamam: true, veri: r.veri.durum === "yok" ? "yok" : (r.veri as OnayIcerigi) };
 }

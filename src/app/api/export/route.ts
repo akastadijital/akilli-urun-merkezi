@@ -11,13 +11,14 @@ import { imzaliPdfAdresi, kendiPdfYolu, yayinOneki, yonlendir } from "@/lib/expo
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
 import { locales } from "@/lib/i18n";
 import { getServiceSupabase } from "@/lib/supabase";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 import type { Locale } from "@/lib/types";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const REVISION = /^[\p{L}\p{N} ._()\-/]{1,40}$/u;
 
 function resolveStore(): ExportStore | null {
-  const service = getServiceSupabase();
+  const service = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (service) return createSupabaseExportStore(service);
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return createDemoExportStore();
   console.warn("SUPABASE_SERVICE_ROLE_KEY yok: /api/export kılavuzu okuyamaz.");

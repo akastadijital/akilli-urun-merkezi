@@ -1,6 +1,7 @@
 import { bugunTr } from "./tarih";
 import { demoCompanies, demoProducts } from "./demo-data";
 import { getServiceSupabase, getSupabase as supabase } from "./supabase";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "./zaman-asimi";
 import type { Company, Locale, ManualVersion, Product } from "./types";
 
 // Supabase ortam değişkenleri yoksa (src/lib/supabase.ts) örnek veriyle çalışır.
@@ -100,7 +101,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
 export async function getDemoProduct(slug: string): Promise<Product | null> {
   const yayinda = await getProduct(slug);
   if (yayinda) return yayinda;
-  const db = getServiceSupabase();
+  const db = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (!db) return null;
   const { data, error } = await db
     .from("products")
