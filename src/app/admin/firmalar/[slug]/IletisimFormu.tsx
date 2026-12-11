@@ -1,9 +1,10 @@
 "use client";
 // Firmanın servis kanalları: WhatsApp ("Servise ulaşın", konuşma özetiyle) ve e-posta ("basılı kopya iste").
-import { startTransition, useActionState, useId, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, type FormEvent } from "react";
 import { ANA_DUGME, GIRDI } from "../../kurulum/_bilesen/alanlar";
 import { SOLUK } from "../../_panel/stil";
 import { iletisimKaydet, type IletisimKayitDurumu } from "./eylemler";
+import { kayitliDegerler } from "./kayitliDegerler";
 
 const BOS: IletisimKayitDurumu = { adim: "bos" };
 const HATA = "text-[#b3261e] dark:text-[#f2b8b5]";
@@ -11,6 +12,16 @@ const HATA = "text-[#b3261e] dark:text-[#f2b8b5]";
 export function IletisimFormu({ firma, whatsapp, eposta }: { firma: string; whatsapp: string | null; eposta: string | null }) {
   const [durum, gonder, bekliyor] = useActionState(iletisimKaydet, BOS);
   const id = useId();
+  const wRef = useRef<HTMLInputElement>(null);
+  const eRef = useRef<HTMLInputElement>(null);
+  // Alanlar denetimsiz (hatada yazılan kalsın); kayıttan sonra veritabanına yazılan sade biçimi göster
+  // ("+90 500 …" → "905…"), yoksa sayfa yenilenene kadar kaydedilenle görünen farklı olur.
+  useEffect(() => {
+    const k = kayitliDegerler(durum);
+    if (!k) return;
+    if (wRef.current) wRef.current.value = k.whatsapp;
+    if (eRef.current) eRef.current.value = k.eposta;
+  }, [durum]);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -26,6 +37,7 @@ export function IletisimFormu({ firma, whatsapp, eposta }: { firma: string; what
           WhatsApp (ülke koduyla)
         </label>
         <input
+          ref={wRef}
           id={`${id}-w`}
           name="whatsapp"
           defaultValue={whatsapp ?? ""}
@@ -47,6 +59,7 @@ export function IletisimFormu({ firma, whatsapp, eposta }: { firma: string; what
           Servis e-postası
         </label>
         <input
+          ref={eRef}
           id={`${id}-e`}
           name="eposta"
           type="email"
