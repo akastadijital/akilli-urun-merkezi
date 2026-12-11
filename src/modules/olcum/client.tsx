@@ -3,22 +3,10 @@
 // Kişisel veri YOK: yalnızca rastgele oturum kimliği, ürün slug'ı, dil ve olay adı.
 import { useEffect, type ComponentProps } from "react";
 import type { TrackEvent } from "../../lib/contracts";
+import { oturumKimligi } from "../../lib/oturum";
 
-const SESSION_KEY = "aum_sid";
-
-function sessionId(): string {
-  try {
-    let id = sessionStorage.getItem(SESSION_KEY);
-    if (!id) {
-      id = crypto.randomUUID();
-      sessionStorage.setItem(SESSION_KEY, id);
-    }
-    return id;
-  } catch {
-    // sessionStorage kapalıysa (gizli mod vb.) her çağrıda yeni rastgele kimlik
-    return crypto.randomUUID();
-  }
-}
+// Sohbetle aynı oturum kimliği (src/lib/oturum.ts; http yerel ağda da çalışır).
+const sessionId = (): string => oturumKimligi();
 
 /** Ölçüm olayı gönderir. Hata verse de kullanıcı akışını asla bozmaz. */
 export function track(e: Omit<TrackEvent, "sessionId">): void {
