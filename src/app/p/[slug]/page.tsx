@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { safeHttpUrl } from "@/lib/export/html";
-import { getCompany, getProduct } from "@/lib/data";
+import { getProductPage } from "@/lib/data";
 import { defaultLocale, dict, pickLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import { TrackOnMount, TrackedLink } from "@/modules/olcum";
@@ -31,9 +31,10 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
   const locale = pickLocale((await headers()).get("accept-language"));
   const t = dict[locale];
 
-  const product = await getProduct(slug);
-  if (!product) notFound();
-  const company = await getCompany(product.companySlug);
+  // Ürün ve firması tek sorguda (QR açılışında veritabanına tek gidiş).
+  const sayfa = await getProductPage(slug);
+  if (!sayfa) notFound();
+  const { product, company } = sayfa;
 
   // İstenen dil yoksa varsayılan dil (en), o da yoksa ilk yayınlı kılavuz.
   const manual =

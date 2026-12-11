@@ -21,9 +21,9 @@ async function CompanyContent({ params }: { params: Promise<{ firma: string }> }
   const locale = pickLocale((await headers()).get("accept-language"));
   const t = dict[locale];
 
-  const company = await getCompany(firma);
+  // Birbirinden bağımsız: paralel (firma yoksa ürün listesi zaten boş döner).
+  const [company, products] = await Promise.all([getCompany(firma), getCompanyProducts(firma)]);
   if (!company) notFound();
-  const products = await getCompanyProducts(company.slug);
   // Yayında ürünü olmayan firma (panelde kurulumu süren taslak) dışarıya görünmez.
   if (products.length === 0) notFound();
 
