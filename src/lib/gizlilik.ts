@@ -2,7 +2,7 @@
 // yeni alan, sağlayıcı) bu metin aynı PR'da güncellenir. Hukuki görüş değildir: sözleşme öncesi avukata gösterilir.
 import type { Locale } from "./types";
 
-export const GIZLILIK_TARIHI = "2026-12-09";
+export const GIZLILIK_TARIHI = "2026-12-12";
 
 export interface GizlilikMetni {
   baslik: string;
@@ -54,7 +54,7 @@ export const gizlilik: Record<Locale, GizlilikMetni> = {
         baslik: "Amaç ve yer",
         maddeler: [
           "Bilgiler, üreticinin kılavuzunu ve servisini iyileştirmesi için kişiye bağlanamayan istatistik olarak kullanılır (sayfa kaç kez açıldı, hangi konular soruldu).",
-          "Kötüye kullanımı önlemek için IP adresi soru sayısını sınırlamakta kısa süre bellekte kullanılır, kaydedilmez.",
+          "Kötüye kullanımı önlemek için IP adresi, soru ve indirme sayısını sınırlamakta kısa süre kullanılır. IP adresinin kendisi kaydedilmez; soru sayacı için IP adresinin ve oturum numarasının gizli bir anahtarla oluşturulan, geri çevrilemez özeti veritabanında tutulur. Bir günden eski sayaçlar düzenli olarak silinir.",
           "Veriler Avrupa Birliği'ndeki sunucularda tutulur.",
         ],
       },
@@ -103,7 +103,7 @@ export const gizlilik: Record<Locale, GizlilikMetni> = {
         baslik: "Purpose and location",
         maddeler: [
           "The information is used as statistics that cannot be linked to a person, so the manufacturer can improve its manual and service (how often the page was opened, which topics were asked).",
-          "To prevent abuse, the IP address is used briefly in memory to limit the number of questions; it is not recorded.",
+          "To prevent abuse, the IP address is used briefly to limit the number of questions and downloads. The IP address itself is not recorded; for the question counter, an irreversible hash of the IP address and of the session number, made with a secret key, is kept in the database. Counters older than one day are deleted regularly.",
           "Data is kept on servers in the European Union.",
         ],
       },
@@ -152,7 +152,7 @@ export const gizlilik: Record<Locale, GizlilikMetni> = {
         baslik: "Zweck und Speicherort",
         maddeler: [
           "Die Informationen dienen als nicht personenbeziehbare Statistik, damit der Hersteller Anleitung und Service verbessern kann (wie oft die Seite geöffnet wurde, welche Themen gefragt wurden).",
-          "Zum Schutz vor Missbrauch wird die IP-Adresse kurzzeitig im Arbeitsspeicher genutzt, um die Zahl der Fragen zu begrenzen; sie wird nicht gespeichert.",
+          "Zum Schutz vor Missbrauch wird die IP-Adresse kurzzeitig genutzt, um die Zahl der Fragen und Downloads zu begrenzen. Die IP-Adresse selbst wird nicht gespeichert; für den Fragenzähler wird ein mit einem geheimen Schlüssel gebildeter, nicht umkehrbarer Hashwert der IP-Adresse und der Sitzungsnummer in der Datenbank gehalten. Zähler, die älter als einen Tag sind, werden regelmäßig gelöscht.",
           "Die Daten werden auf Servern in der Europäischen Union gespeichert.",
         ],
       },
