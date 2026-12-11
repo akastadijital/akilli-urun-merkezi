@@ -32,3 +32,6 @@ musteriler/*/*/kaynak/
 
 # Yedek zip dosyaları müşteri kılavuzu içerir
 urun-merkezi-yedek-*.zip
+
+# Üretilen CANLI kurulum SQL'i (npm run canli -- kurulum-sql --cikti …); depoya girmez
+canli-kurulum*.sql
