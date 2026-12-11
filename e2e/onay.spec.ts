@@ -38,3 +38,20 @@ test("PDF ucu: biçimsiz jeton 404; veritabanına ulaşılamıyorsa 503, yönlen
   expect(r.status()).toBe(503);
   expect(r.headers()["location"]).toBeUndefined();
 });
+
+test("sunucu eylemi gövde sınırı (src/proxy.ts): tarayıcının form isteği geçer, büyüğü 413", async ({ page }) => {
+  await page.goto("/onay/kisa-jeton");
+  const durum = await page.evaluate(async () => {
+    const gonder = async (metin: string) => {
+      const f = new FormData();
+      f.set("not", metin);
+      // Bilinmeyen eylem kimliği: proxy'yi geçen istek Next'te reddedilir ama 411/413 almaz.
+      return (await fetch(location.pathname, { method: "POST", headers: { "next-action": "e2e-yok" }, body: f })).status;
+    };
+    return { kucuk: await gonder("x".repeat(2000)), buyuk: await gonder("x".repeat(100 * 1024)) };
+  });
+  // Tarayıcı FormData isteğinde Content-Length bildirir: 411 değil, proxy'den geçer.
+  expect(durum.kucuk).not.toBe(411);
+  expect(durum.kucuk).not.toBe(413);
+  expect(durum.buyuk).toBe(413);
+});
