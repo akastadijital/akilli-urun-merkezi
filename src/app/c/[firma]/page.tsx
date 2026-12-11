@@ -1,9 +1,19 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getCompany, getCompanyProducts } from "@/lib/data";
 import { dict, pickLocale } from "@/lib/i18n";
+
+const firmaOku = cache(getCompany);
+
+// Sekme ve paylaşım önizlemesinde firma adı. Veritabanı hatasında boş (hatayı içerik gösterir).
+export async function generateMetadata({ params }: PageProps<"/c/[firma]">): Promise<Metadata> {
+  const { firma } = await params;
+  const company = await firmaOku(firma).catch(() => null);
+  return company ? { title: company.name, openGraph: { title: company.name } } : {};
+}
 
 // Firma QR'ı: /c/<firma>. Ürün seçici; seçilen ürün /p/<slug> sayfasını açar.
 export default function CompanyPage(props: PageProps<"/c/[firma]">) {
@@ -22,7 +32,7 @@ async function CompanyContent({ params }: { params: Promise<{ firma: string }> }
   const t = dict[locale];
 
   // Birbirinden bağımsız: paralel (firma yoksa ürün listesi zaten boş döner).
-  const [company, products] = await Promise.all([getCompany(firma), getCompanyProducts(firma)]);
+  const [company, products] = await Promise.all([firmaOku(firma), getCompanyProducts(firma)]);
   if (!company) notFound();
   // Yayında ürünü olmayan firma (panelde kurulumu süren taslak) dışarıya görünmez.
   if (products.length === 0) notFound();
