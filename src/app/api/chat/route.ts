@@ -9,6 +9,7 @@ import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
 import { dagitikIzin } from "@/lib/hiz-siniri";
 import { getServiceSupabase } from "@/lib/supabase";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 import { parseChatRequest } from "@/lib/validate";
 
 const perSession = createRateLimiter({ limit: 20, windowMs: 10 * 60_000 });
@@ -31,7 +32,8 @@ function clientIp(request: Request): string {
 
 /** Supabase ayarlıysa servis rolüyle gerçek veri; hiç ayarlı değilse örnek veri; ayarlı ama anahtar yoksa güvenli yol (aktarma). */
 function resolveBackend(): { store: ChunkStore; log?: ChatLogger } | null {
-  const service = getServiceSupabase();
+  // Veritabanı süre sınırlı (LLM çağrıları ayrı, kendi süreleriyle: src/lib/ai/provider.ts).
+  const service = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (service) return { store: createSupabaseStore(service), log: createSupabaseLogger(service) };
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return { store: createDemoStore() };
   console.warn("SUPABASE_SERVICE_ROLE_KEY yok: /api/chat kılavuz parçalarını okuyamaz, her soruyu servise aktarır.");
@@ -53,7 +55,7 @@ export async function POST(request: Request) {
   }
   // Bellek sınırı yalnızca bu örneği görür; birden çok örnekte (sunucusuz) ortak tavan veritabanında.
   const dagitik = await dagitikIzin(
-    getServiceSupabase(),
+    getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS }),
     [
       { tur: "sohbet:oturum", deger: req.sessionId, sinir: perSession.limit },
       { tur: "sohbet:ip", deger: clientIp(request), sinir: perIp.limit },
