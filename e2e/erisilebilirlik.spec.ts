@@ -1,0 +1,94 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+// Sahip: A. Son kullanıcının açtığı sayfalarda otomatik erişilebilirlik denetimi (axe, WCAG 2.1 A/AA), 375px.
+// Otomatik denetim her şeyi yakalamaz (ekran okuyucu akışı, anlam); ama yakaladığı her şey gerçek hatadır.
+
+const ETIKETLER = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+
+async function denetle(page: Page, ad: string) {
+  const sonuc = await new AxeBuilder({ page }).withTags(ETIKETLER).analyze();
+  const ozet = sonuc.violations.map(
+    (v) => `${ad}: ${v.id} (${v.impact}) ${v.help} → ${v.nodes.map((n) => n.target.join(" ")).slice(0, 5).join(" | ")}`,
+  );
+  expect(ozet, ozet.join("\n")).toEqual([]);
+}
+
+test.use({ locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" } });
+
+test("ürün sayfası /p/pk-200", async ({ page }) => {
+  await page.goto("/p/pk-200");
+  await expect(page.getByLabel("Sorunuz")).toBeVisible();
+  await denetle(page, "/p/pk-200");
+});
+
+test("ürün sayfası İngilizce /p/pk-200?lang=en", async ({ browser }) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    locale: "en-US",
+    extraHTTPHeaders: { "accept-language": "en-US,en;q=0.9" },
+  });
+  const page = await ctx.newPage();
+  await page.goto("/p/pk-200");
+  await denetle(page, "/p/pk-200 (en)");
+  await ctx.close();
+});
+
+test("sohbet: riskli cevap, kaynak ve servis bağlantısı", async ({ page }) => {
+  await page.goto("/p/pk-200");
+  await page.getByLabel("Sorunuz").fill("basınç sensörünü nasıl değiştiririm");
+  await page.getByRole("button", { name: "Gönder" }).click();
+  await expect(page.getByTestId("sohbet-risk")).toBeVisible();
+  await page.getByLabel("Sorunuz").fill("makine durdu");
+  await page.getByRole("button", { name: "Gönder" }).click();
+  await expect(page.locator("[data-testid=sohbet-risk]").first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await denetle(page, "sohbet");
+});
+
+test("firma sayfası /c/ornek-makine", async ({ page }) => {
+  await page.goto("/c/ornek-makine");
+  await denetle(page, "/c/ornek-makine");
+});
+
+test("olmayan ürün sayfası", async ({ page }) => {
+  await page.goto("/p/boyle-bir-urun-yok");
+  await denetle(page, "/p/yok");
+});
+
+test("tanıtım sitesi ve gizlilik", async ({ page }) => {
+  await page.goto("/");
+  await denetle(page, "/");
+  await page.goto("/gizlilik");
+  await denetle(page, "/gizlilik");
+});
+
+test("demo sayfası /demo/ornek-makine/pk-200", async ({ page }) => {
+  await page.goto("/demo/ornek-makine/pk-200");
+  await denetle(page, "/demo");
+});
+
+// Panel (masaüstü uygulaması ve uyum/rapor belgeleri üreticiye verilir). Supabase boş: ekranlar örnek veriyle ya da
+// kendi "yok" durumuyla açılır.
+test.describe("panel ekranları", () => {
+  test.use({ httpCredentials: { username: "test-admin", password: "test-parola" } });
+  for (const yol of [
+    "/admin",
+    "/admin/gelisim",
+    "/admin/firmalar",
+    "/admin/firmalar/ornek-makine",
+    "/admin/gelen-kutusu",
+    "/admin/uyum",
+    "/admin/uyum/dosya?urun=pk-200",
+    "/admin/rapor?firma=ornek-makine&ay=2026-11",
+    "/admin/veri",
+    "/admin/kurulum/yeni",
+    "/admin/kurulum/ornek-makine?urun=pk-200&adim=8",
+  ]) {
+    test(yol, async ({ page }) => {
+      await page.goto(yol);
+      await page.waitForLoadState("networkidle");
+      await denetle(page, yol);
+    });
+  }
+});
