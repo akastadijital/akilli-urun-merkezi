@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
+import { istemciIp } from "@/lib/hiz-siniri";
 import { ekUyarilar } from "@/lib/manual/eksik-uyari";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { istekOku, type OnayIcerigi } from "@/modules/onay/deposu";
@@ -40,7 +41,7 @@ async function Icerik({ params }: { params: Promise<{ jeton: string }> }) {
   const { jeton } = await params;
   if (!jetonGecerliMi(jeton)) notFound();
   const h = await headers();
-  const ip = h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || h.get("cf-connecting-ip") || h.get("x-real-ip") || h.get("x-forwarded-for")?.split(",")[0]?.trim() || "bilinmiyor";
+  const ip = istemciIp(h);
   if (!allowRequest(sinir, ip)) return <Mesaj baslik="Çok fazla istek" metin="Birkaç dakika sonra tekrar deneyin." />;
 
   const r = await istekOku(jetonOzeti(jeton));

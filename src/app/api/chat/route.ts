@@ -7,7 +7,7 @@ import { messages } from "@/lib/ai/messages";
 import { pickProvider } from "@/lib/ai/provider";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
-import { dagitikIzin } from "@/lib/hiz-siniri";
+import { dagitikIzin, istemciIp } from "@/lib/hiz-siniri";
 import { AZAMI_SOHBET_GOVDE, sinirliGovdeOku } from "@/lib/govde";
 import { getServiceSupabase } from "@/lib/supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
@@ -19,17 +19,8 @@ const perIp = createRateLimiter({ limit: 60, windowMs: 10 * 60_000 });
 // örnek başına 10 dakikada en çok 600 soru. Aynı sınırlar veritabanında bütün örnekler için ortak sayılır (dagitikIzin).
 const globalCeiling = createRateLimiter({ limit: 600, windowMs: 10 * 60_000 });
 
-function clientIp(request: Request): string {
-  // Önce platformun kendi yazdığı başlıklar (istemci taklit edemez), en son x-forwarded-for.
-  const h = request.headers;
-  return (
-    h.get("cf-connecting-ip")?.trim() ||
-    h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-    h.get("x-real-ip")?.trim() ||
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
-}
+// Önce platformun kendi yazdığı başlıklar (istemci taklit edemez), en son x-forwarded-for (src/lib/hiz-siniri.ts).
+const clientIp = (request: Request): string => istemciIp(request.headers);
 
 /** Supabase ayarlıysa servis rolüyle gerçek veri; hiç ayarlı değilse örnek veri; ayarlı ama anahtar yoksa güvenli yol (aktarma). */
 function resolveBackend(): { store: ChunkStore; log?: ChatLogger } | null {
