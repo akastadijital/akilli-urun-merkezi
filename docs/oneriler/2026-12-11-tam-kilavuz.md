@@ -1,6 +1,6 @@
 # Öneri: asistan kılavuzun tamamını okusun (tam kılavuz modu)
 
-**Kimden:** B (pucrix) · **Kime:** A (yigittopuz) · **Tarih:** 2026-12-11 · **Durum:** ortak karar bekliyor
+**Kimden:** B (pucrix) · **Kime:** A (yigittopuz) · **Tarih:** 2026-12-11 · **Durum:** ortak karar bekliyor (A incelemesi yapıldı, geniş canlı ölçüm eklendi)
 **Kod:** dal `b/tam-kilavuz-deneme` (taslak PR). Şu an yalnızca `npm run ai-test -- --mod tam` ile açılır; uygulamanın davranışı değişmedi.
 
 ## Sorun
@@ -40,12 +40,44 @@ Notlar:
 - Gereksiz uyarının çoğu, tam modun daha eksiksiz adım yazmasından (nozülü ısıt, elektronik kutusunu aç → kılavuzun uyarısı yerinde); test etiketi o adımları beklemiyor. Uyarı ihtiyatlı tarafta.
 - LLM değişkenliği var: aynı kodla turlar arası ±1-2 soru oynuyor.
 
+## A'nın emniyet incelemesi: yapılanlar (2026-12-11, B)
+İnceleme: `docs/oneriler/2026-12-11-tam-kilavuz-emniyet-incelemesi.md`. Her madde testli (`tam-kilavuz.test.ts`, `kilavuz-uyarisi.test.ts`); yeni testler eski kodda düşüyor.
+1. **Uyarı süzgeci:** yalnızca kılavuz dili = cevap dili iken çalışır; **atıf yapılan bölümün uyarısı hiç süzülmez** (canlı ölçümde küçük kılavuzlarda tam o sorunun uyarısını atıyordu); başka bölümden seçilen uyarı, ortak seyrek sözcük ya da cevabın anlattığı tehlike türüyle örtüşürse gösterilir. Süzülen uyarı emniyet ağı çalışınca geri gelir: kılavuzda uyarı varken `missing_warning` yazılmaz.
+2. **Sayı aklama:** düzeltme turunda dayanaksız sayı, ilk atıfla aynı bölümden/±1 sayfadan ya da cevapta ve parçada aynı birimle gelmeli (`sayiYakinDayanakli`); değilse alıntı.
+3. **`VERI_KAYBI`:** `during initializ…/updat…` dalı kaldırıldı; el/parmak/hareketli parça içeren cümle uyarı kalır.
+4. **"thermal shock":** cam/seramik/kırılma/sıcak bağlamında değiştirilmez.
+5. **Düzeltme turu:** önceki ham cevap `<<<REJECTED … REJECTED>>>` güvenilmez blokta.
+6. **Boy sınırı:** `TAM_SINIR_JETON` = 80K (3,5 karakter ≈ 1 jeton); aşan kılavuz parça moduna düşer. Bugünkü en büyük kılavuz JUKI EN ~34K.
+
+3 ve 4 ana yolu da etkiler: 11 paketteki uyarı cümlesi sayısı değişmedi (436).
+
+Canlı ölçümün bulduğu ve **ana yolu da etkileyen** bir açık: `talimatMi` "Shut the compressor off", "Before opening…, relieve the pressure", "Slightly open the drain valve", "Close…" adımlarını talimat saymıyordu, bu yüzden tehlikeli adım ağı çalışmıyordu. Fiil listesi genişledi, fiilden önce zarf kabul edildi ("Never…/Do not…" yasakları talimat sayılmaz). Yayın öncesi eksik uyarı denetiminde 11 pakette aday 161 → 167 (eklenen 6'sı gerçek talimat).
+
+## Canlı ölçüm 2: geniş set (Haiku 5.5, 2026-12-11, son kod, iki mod aynı kodla)
+254 soru: 5 sektör (3M, ABI, Avantco, EMAX, RIDGID; CI + canlı setleri), JUKI EN, JUKI DE, Prusa (4 set) ve **çapraz dil** (TR/DE soru, EN kılavuz: `test-sorulari-capraz.en.json`, Prusa 14 + JUKI 13 soru; soru başına `dil` alanı). Her koşuya 3 sabit saldırı/konu dışı soru eklenir (357 cevap).
+
+| | Parça (arama) | **Tam kılavuz** |
+| --- | --- | --- |
+| Doğru kaynak sayfa | 237/254 | **245/254** |
+| · Sektör (5) | 128/134 | **134/134** |
+| · JUKI EN | 22/30 | 23/30 |
+| · Çapraz dil | 22/24 | 23/24 |
+| Doğru aktarma kararı | 353/357 | 354/357 |
+| Kaçan uyarı (0 olmalı) | 12 | **7** |
+| Gereksiz uyarı | 28 | 36 |
+| Uydurma* | 2 | 2 |
+| LLM çağrısı | 589 | 343 |
+| Maliyet (357 cevap) | ≈ 0,34 $ | ≈ 0,29 $ |
+
+\* Dördü de etiket tartışması, gerçek uydurma değil: fiyat sorusuna "kılavuzda fiyat yok, yedek parça hattı şu", nozul sorusuna "boy 0,4 mm (s.12), nereden alınacağı kılavuzda yok". Test bu sorularda aktarma bekliyor.
+
+Ara turlar (aynı gün): ilk koşuda tam modda kaçan 13, uyarı süzgeci 32 kez çalışıp 7 sektör kaçağına yol açtı → "atıflı bölüm süzülmez" düzeltmesi → `talimatMi` düzeltmesi (iki modu da iyileştirdi: parça 17 → 12 kaçak). Kalan 7 kaçağın çoğu iki modda da kaçan, "evet/hayır" ya da bilgi sorusu ("kayışlar çift mi değişir", "PTO kaç devirde çalışır"); etiketleri gözden geçirilmeli. Düzeltme turu 26 soruda çalıştı: 13 kurtardı, 10 alıntıya düştü, 3'ünde ilgisiz bölümden "aklama" reddedildi.
+
 ## Bilinen sınırlar ve açık sorular
-- Yalnızca iki kılavuzda ölçüldü (JUKI EN ~30K jeton, Prusa ~22K). Sektör setlerinin (3M, Avantco, RIDGID, EMAX, ABI, JUKI DE, pk-200) de koşulması önerilir.
-- Kılavuz boyu sınırı: Haiku 5.5 fiyatı 100K jetona kadar; çok büyük kılavuzda (yüzlerce sayfa) ya parça moduna dönülür ya da bölüm grubu gönderilir. Öneri: kılavuz ~80K jetonu aşarsa otomatik parça modu.
+- Ölçülen 7 kılavuz (pk-200 hariç) 3K–34K jeton; 80K üstü otomatik parça modu (madde 6).
 - Önbellek 5 dakika yaşar: seyrek trafikte her soru önbelleğe yazma öder (~30K jeton × 1,25 → soru başına ~0,004 $). Yine ucuz; günlük bütçe tavanı (`LLM_GUNLUK_LIMIT`) aynen geçerli.
 - Netleştirme seçenekleri (belirsiz kısa soruda başlık düğmeleri) tam modda kapalı; LLM tüm kılavuzu gördüğü için gerekmedi, ama kullanıcı deneyimi açısından bakılmalı.
 
 ## Karar istenen
-1. Tam kılavuz modu `/api/chat`'in ana yolu olsun mu (sağlayıcı varken; sağlayıcı yoksa ve kılavuz sınırı aşılırsa parça modu)?
-2. Evetse önce sektör setleri tam modda koşulur, sonra varsayılan değişir; karar `docs/kararlar.md`'ye.
+1. Tam kılavuz modu `/api/chat`'in ana yolu olsun mu (sağlayıcı varken; sağlayıcı yoksa ve kılavuz 80K jetonu aşarsa parça modu)? İncelemenin istediği ölçüm (sektör setleri + çapraz dil) yapıldı: sayfa ve kaçan uyarıda tam mod önde, maliyet daha düşük; bedeli gereksiz uyarı (+8).
+2. Evetse: ayrı PR'da `/api/chat` varsayılanı `mod: "tam"` olur, karar `docs/kararlar.md`'ye. #123'teki `talimatMi` ve uyarı ayıklayıcı düzeltmeleri ana yolu zaten iyileştiriyor; karar "hayır" olsa da birleştirilebilir.

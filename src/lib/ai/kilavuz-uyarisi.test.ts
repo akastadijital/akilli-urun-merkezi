@@ -134,6 +134,17 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
 });
 
 describe("talimatMi ve enerji kesme", () => {
+  it("canlı ölçüm (EMAX, 2026-12-11): kapatma, basınç boşaltma ve zarflı adımlar talimattır; yasak ve tanım cümlesi değil", () => {
+    for (const c of [
+      "Shut the compressor off and let it sit for one hour.",
+      "Before opening any drain valve, relieve all internal pressure from the system.",
+      "Slightly open the drain valve located under the tank.",
+      "Close the drain valve after the water has drained.",
+    ])
+      expect(talimatMi(c, "en"), c).toBe(true);
+    for (const c of ["The PTO shaft shield is a non-rotating design.", "Never wash down the machine.", "Do not grease the slip clutch."])
+      expect(talimatMi(c, "en"), c).toBe(false);
+  });
   it("emir kipi adımları tanır (en/de mastar dahil)", () => {
     expect(talimatMi("Clamp one end of the PTO shaft in a vise and cut the shield.", "en")).toBe(true);
     expect(talimatMi("Die Feststellschraube 1 lösen.", "de")).toBe(true);
