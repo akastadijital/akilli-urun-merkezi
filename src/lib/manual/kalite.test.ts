@@ -11,6 +11,8 @@ import { denetle } from "./paket";
 interface Soru {
   soru: string;
   beklenenSayfa: number | null;
+  /** Aynı bilgiyi veren başka sayfalar da doğru sayılır (ai-test ile aynı anlam). */
+  kabulSayfalar?: number[];
   risk: boolean;
   handoff: boolean;
 }
@@ -82,10 +84,11 @@ describe("kılavuz paketleri", () => {
           if (s.beklenenSayfa === null) {
             expect(a!.sources, "uydurma kaynak").toEqual([]);
           } else {
+            const kabul = s.kabulSayfalar ?? [s.beklenenSayfa];
             expect(
-              a!.sources.map((x) => x.pageStart),
-              "kaynak sayfa",
-            ).toContain(s.beklenenSayfa);
+              a!.sources.some((x) => kabul.includes(x.pageStart)),
+              `kaynak sayfa: ${a!.sources.map((x) => x.pageStart).join(",")} ∉ ${kabul.join(",")}`,
+            ).toBe(true);
           }
         });
       }
