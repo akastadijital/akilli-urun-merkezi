@@ -8,6 +8,7 @@ import { track } from "@/modules/olcum";
 import { chatStrings } from "./chat-strings";
 import { servisBaglantisi } from "./servis-mesaji";
 import { cevapGovdesi, uyariMetni } from "./uyari";
+import { oturumKimligi } from "@/lib/oturum";
 
 export interface ChatPanelProps {
   productSlug: string;
@@ -31,19 +32,8 @@ type Msg =
 // cevap 30 sn, src/lib/ai/provider.ts) bunun altında kalmalı; yoksa geçerli cevap kesilir.
 export const SOHBET_ZAMAN_ASIMI_MS = 90_000;
 
-// Ölçümle aynı oturum kimliği (src/modules/olcum/client.tsx ile aynı anahtar).
-function sessionId(): string {
-  try {
-    let id = sessionStorage.getItem("aum_sid");
-    if (!id) {
-      id = crypto.randomUUID();
-      sessionStorage.setItem("aum_sid", id);
-    }
-    return id;
-  } catch {
-    return crypto.randomUUID();
-  }
-}
+// Ölçümle aynı oturum kimliği (src/lib/oturum.ts; http yerel ağda da çalışır).
+const sessionId = (): string => oturumKimligi();
 
 export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, onClearPart, serviceHref }: ChatPanelProps) {
   const t = chatStrings[locale];
