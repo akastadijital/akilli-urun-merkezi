@@ -6,7 +6,7 @@ B2B üreticiler için tek QR'dan açılan ürün sayfası: 2023/1230'a uygun ço
 @docs/baglam.md
 @docs/durum.md
 Yeni ortak/bilgisayar kurulumu: `BASLA.md` (Claude adımları kendisi uygular). Ortağın yapması gereken yeni adım, komut, anahtar veya araç çıkarsa işi bitirmeden `BASLA.md`'yi aynı PR'da güncelle.
-Oturum sonunda `docs/durum.md`'de kullanıcının kulvarına ait satırı güncelle. Karşı kulvardan isteği oraya "İstekler"e yaz.
+Oturum sonunda `docs/durum.md`'de kullanıcının kulvarına ait satırı güncelle. Karşı kulvardan isteği oraya "İstekler"e yaz. Biten işin kaydı `docs/durum-arsiv.md`'ye (en üste) gider; o dosya otomatik yüklenmez, `durum.md` kısa kalsın.
 
 ## Teknoloji
 Next.js (App Router) + TypeScript + Tailwind · `<model-viewer>` · Supabase AB bölgesi (Postgres + pgvector + FTS) · Cloudflare R2 · LLM: Claude veya Gemini (karar `docs/kararlar.md`).
