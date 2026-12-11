@@ -6,6 +6,7 @@ import type { ChatAnswer, PartTag } from "@/lib/contracts";
 import type { Locale } from "@/lib/types";
 import { track } from "@/modules/olcum";
 import { chatStrings } from "./chat-strings";
+import { servisBaglantisi } from "./servis-mesaji";
 import { cevapGovdesi, uyariMetni } from "./uyari";
 
 export interface ChatPanelProps {
@@ -107,11 +108,29 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     setBusy(false);
   }
 
-  const service = serviceHref ? (
-    <a href={serviceHref} className="mt-2 inline-block rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium dark:border-neutral-700">
-      {t.contactService}
-    </a>
-  ) : null;
+  // Servis bağlantısı: servise aktarılan cevapta WhatsApp mesajına o cevabın sorusu, arıza özeti ve ürün sayfası eklenir.
+  function service(i: number) {
+    const m = messages[i];
+    let href = serviceHref ?? null;
+    if (href && m.role === "assistant" && m.answer?.handoff) {
+      const soru = messages
+        .slice(0, i)
+        .reverse()
+        .find((x) => x.role === "user")?.text;
+      const adres = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : undefined;
+      href = servisBaglantisi(href, { soru, ozet: m.answer.serviceSummary, adres, etiket: t.serviceLines });
+    }
+    if (!href) return null;
+    return (
+      <a
+        href={href}
+        data-testid="sohbet-servis"
+        className="mt-2 inline-block rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium dark:border-neutral-700"
+      >
+        {t.contactService}
+      </a>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -188,7 +207,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                   {t.summary}: {m.answer.serviceSummary}
                 </p>
               )}
-              {(m.failed || m.answer?.handoff) && service}
+              {(m.failed || m.answer?.handoff) && service(i)}
               </div>
             </div>
           ),
