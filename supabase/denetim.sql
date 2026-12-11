@@ -1,0 +1,61 @@
+-- Veritabanı güvenlik denetimi (salt okunur). Satır dönmezse temiz.
+-- Kullanım: TEST ya da CANLI Supabase projesinde SQL Editor'a dosyayı olduğu gibi yapıştırın, çalıştırın.
+-- Her migration'dan sonra ve canlıya çıkışta (docs/oneriler/2026-12-11-canliya-cikis.md adım 3) koşulur.
+-- Aynı sorgular CI'da PGlite üzerinde koşar (tests/db/guvenlik-denetimi.test.ts): yeni migration bir kuralı
+-- bozarsa test düşer. Supabase varsayılanı: public şemasındaki yeni tablo/fonksiyon anon ve authenticated'a
+-- açıktır; koruma RLS ve açık revoke ile yapılır.
+
+-- 1. Şema denetimi
+select bulgu, nesne
+from (
+  -- RLS kapalı tablo: anon tablonun tamamını okuyup yazabilir.
+  select 'RLS kapalı tablo' as bulgu, c.relname::text as nesne
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity
+
+  union all
+  -- Security definer fonksiyon sahibinin yetkisiyle (RLS'yi atlayarak) çalışır; anon/authenticated çağıramamalı.
+  select 'anon/authenticated çalıştırabilen security definer fonksiyon', p.oid::regprocedure::text
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'
+    and p.prosecdef
+    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
+
+  union all
+  -- Sabit search_path'i olmayan security definer fonksiyon, çağıranın şemasındaki aynı adlı nesneyi kullanabilir.
+  select 'search_path sabitlenmemiş security definer fonksiyon', p.oid::regprocedure::text
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'
+    and p.prosecdef
+    and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) a where a like 'search_path=%')
+
+  union all
+  -- security_invoker'sız görünüm, sahibinin yetkisiyle okur: alttaki tablonun RLS'si anon için devre dışı kalır.
+  select 'security_invoker olmayan, anon/authenticated okuyabilen görünüm', c.relname::text
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public'
+    and c.relkind in ('v', 'm')
+    and not exists (
+      select 1 from unnest(coalesce(c.reloptions, '{}'::text[])) o
+      where lower(o) in ('security_invoker=true', 'security_invoker=on', 'security_invoker=1')
+    )
+    and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select'))
+
+  union all
+  -- Yayında onaysız kılavuz (değişmez kural 4: üretici onayı olmadan yayın yok).
+  select 'yayında onaysız kılavuz', m.id::text
+  from public.manuals m
+  where m.status = 'published'
+    and not exists (select 1 from public.approvals a where a.manual_id = m.id)
+) bulgular
+order by bulgu, nesne;
+
+-- @supabase: aşağısı yalnızca gerçek Supabase projesinde çalışır (storage şeması), CI'da koşmaz.
+-- 2. Dosya deposu: onaysız kılavuz PDF'leri yalnızca özel "kaynak" kovasında durur.
+select 'kaynak kovası herkese açık' as bulgu, id as nesne
+from storage.buckets
+where id = 'kaynak' and public;
