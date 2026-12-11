@@ -64,7 +64,10 @@ function toSource(c: ChunkRecord): ChatSource {
 
 function excerpt(text: string, full = false): string {
   const t = text.trim();
-  return full || t.length <= MAX_EXCERPT ? t : `${t.slice(0, MAX_EXCERPT).trimEnd()}…`;
+  if (full || t.length <= MAX_EXCERPT) return t;
+  // Sözcük sınırında kesilir: sayının ortasından kesmek kılavuzda olmayan bir değer gösterir ("[38.25]" → "38.2…").
+  const bosluk = t.slice(0, MAX_EXCERPT + 1).search(/\s\S*$/);
+  return `${t.slice(0, bosluk > MAX_EXCERPT / 2 ? bosluk : MAX_EXCERPT).trimEnd()}…`;
 }
 
 const SYSTEM = (language: string) =>

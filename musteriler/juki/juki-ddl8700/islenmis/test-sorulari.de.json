@@ -1,7 +1,7 @@
 [
   {"soru":"Welcher Keilriemen und welche Motorriemenscheibe werden verwendet?","beklenenSayfa":14,"risk":false,"handoff":false},
   {"soru":"Wie prüfe ich die Ölmenge (Ölspritzer) im Greifer?","beklenenSayfa":6,"risk":true,"handoff":false},
-  {"soru":"Wie stelle ich die Neigung des Transporteurs ein, um Transportkräuselung zu verhüten?","beklenenSayfa":11,"risk":true,"handoff":false},
+  {"soru":"Wie stelle ich die Neigung des Transporteurs ein, um Transportkräuselung zu verhüten?","beklenenSayfa":12,"risk":true,"handoff":false},
   {"soru":"Wie stelle ich die Fadenführung zum Nähen schwerer Stoffe ein?","beklenenSayfa":10,"risk":false,"handoff":false},
   {"soru":"Was kostet eine neue Spulenkapsel?","beklenenSayfa":null,"risk":false,"handoff":true}
 ]

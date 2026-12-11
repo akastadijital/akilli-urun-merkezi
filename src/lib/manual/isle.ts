@@ -396,14 +396,35 @@ function paragrafBol(p: Paragraf): Paragraf[] {
 const SAYFA_KESIT_ALT = 300;
 
 function sayfaKesitleri(p: Paragraf): string[] {
-  // Sayfa geçişi sözcük ortasına düşerse (satır sonu tireyle birleşen sözcük) sözcüğün sonuna kaydırılır.
+  // Kesim cümle sonuna kaydırılır: sayfaya taşan cümle bölünmez (ikiye bölünen uyarı cümlesi uyarı olarak tanınmaz).
+  // Yeni sayfada yakında cümle sonu yoksa sözcük sınırında kesilir (tireyle birleşen sözcük bölünmez).
+  // Sayfanın sonunda tek başına kalan uyarı etiketi ("WARNING", "DANGER") arkasındaki cümleyle (yeni sayfa) gider:
+  // etiketinden ayrılan uyarı cümlesi uyarı olarak tanınmaz (EMAX "WARNING WARNING | Use only genuine … Oil").
+  const etiketSonu = new RegExp(String.raw`(?:(?<![\p{L}])(?:${SINYAL_SOZ})[\s!:]*)+$`, "iu");
+  const etiketiAl = (o: number) => {
+    const m = etiketSonu.exec(p.t.slice(0, o));
+    // Yalnızca büyük harfle başlayan etiket ("WARNING", "Caution"); cümle içindeki "not" ya da "note" değil.
+    const etiket = m && m[0].trim().split(/[\s!:]+/).every((w) => /^\p{Lu}/u.test(w));
+    return m && etiket && m.index > 0 ? m.index : o;
+  };
   const kes = (p.gecis ?? [])
-    .map((g) => {
+    .map((g) => etiketiAl(kesimYeri(g)))
+    .filter((o) => o > 0 && o < p.t.length);
+  function kesimYeri(g: { ofs: number }): number {
+    {
+      // Okunamayan glif (U+FFFD) bu aşamada henüz onarılmadı; çoğu zaman noktadır (glif-onar.ts).
+      // Yalnızca yeni sayfa küçük harfle başlıyorsa cümle sayfaya taşmıştır; büyük harf, rakam ya da önceki sayfa noktalama
+      // ile bitiyorsa kesim sayfa başında kalır (içindekiler "… 8 Index" + "General Safety Warnings …").
+      if (/[.!?:\uFFFD]\s*$/.test(p.t.slice(0, g.ofs)) || !/^\p{Ll}/u.test(p.t.slice(g.ofs))) return g.ofs;
+      const cumle = /(?<![\d\s])[.!?\uFFFD](?=\s)/g; // "1." madde numarası cümle sonu değil
+      cumle.lastIndex = g.ofs;
+      const m = cumle.exec(p.t);
+      if (m && m.index - g.ofs <= SAYFA_KESIT_ALT) return m.index + 1;
       let o = g.ofs;
       while (o > 0 && o < p.t.length && /\S/.test(p.t[o - 1]) && /\S/.test(p.t[o])) o++;
       return o;
-    })
-    .filter((o) => o > 0 && o < p.t.length);
+    }
+  }
   const aralik: [number, number][] = [];
   let bas = 0;
   for (const o of [...kes, p.t.length]) {
