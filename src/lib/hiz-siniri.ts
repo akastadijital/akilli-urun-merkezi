@@ -52,3 +52,17 @@ export async function dagitikIzin(sb: SupabaseClient | null, kurallar: DagitikKu
 export function _uyariSifirla(): void {
   uyarildi = false;
 }
+
+/**
+ * Bellek içi sayaç anahtarı için istemci IP'si: önce platformun yazdığı (istemcinin taklit edemediği) başlıklar,
+ * en son x-forwarded-for'un ilk değeri. Saklanmaz, günlüğe yazılmaz.
+ */
+export function istemciIp(h: Headers): string {
+  return (
+    h.get("cf-connecting-ip")?.trim() ||
+    h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    h.get("x-real-ip")?.trim() ||
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "bilinmiyor"
+  );
+}

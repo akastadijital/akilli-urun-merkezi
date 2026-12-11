@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AZAMI_SOHBET_GOVDE } from "@/lib/govde";
 import { POST as chat } from "./chat/route";
+import { GET as disaAktar } from "./export/route";
 import { POST as track } from "./track/route";
 
 const post = (url: string, body: unknown, raw = false) =>
@@ -67,5 +68,23 @@ describe("POST /api/chat", () => {
   it("bilinmeyen üründe 404 (Supabase yokken örnek veri modunda)", async () => {
     const res = await chat(post("/api/chat", { ...goodChat, productSlug: "yok-urun", sessionId: "nf-session-0001" }));
     expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /api/export hız sınırı", () => {
+  const iste = (ip: string) =>
+    disaAktar(new Request("http://localhost/api/export?slug=pk-200&locale=tr&format=html", { headers: { "cf-connecting-ip": ip } }));
+
+  it("IP başına 10 dakikada 600 istek; sonra 429 + Retry-After, başka IP etkilenmez", async () => {
+    for (let i = 0; i < 600; i++) expect((await iste("198.51.100.7")).status).toBe(200);
+    const r = await iste("198.51.100.7");
+    expect(r.status).toBe(429);
+    expect(r.headers.get("retry-after")).toBe("600");
+    expect((await iste("198.51.100.8")).status).toBe(200);
+  });
+
+  it("geçersiz istek sayaca girmeden 400", async () => {
+    const r = await disaAktar(new Request("http://localhost/api/export?slug=../x&locale=tr", { headers: { "cf-connecting-ip": "198.51.100.7" } }));
+    expect(r.status).toBe(400);
   });
 });
