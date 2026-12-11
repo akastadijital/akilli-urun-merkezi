@@ -10,6 +10,7 @@ import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { SITE_URL } from "@/app/(site)/site";
 import { pickProvider } from "@/lib/ai/provider";
 import { denetimCevabiUygula, denetimIstemi, eksikUyariAdaylari, uyariSatiriEkle } from "@/lib/manual/eksik-uyari";
+import { paketGlifleriniOnar } from "@/lib/manual/glif-onar";
 import { paketUret } from "@/lib/manual/isle";
 import { denetle, type Paket } from "@/lib/manual/paket";
 import { pdfSayfalari } from "@/lib/manual/pdf-oku";
@@ -478,7 +479,8 @@ export async function pdfdenIsle(_onceki: FormDurumu, fd: FormData): Promise<For
       uyarilar: sonuc.uyarilar,
     };
   }
-  return paketiAktar(t, u, sonuc.paket, sonuc.uyarilar, damga.damga);
+  // Eşlemesiz glif ("�") bölümlemeden sonra onarılır; bölüm sınırları değişmez. Onarılamayan kalırsa kalite kutusunda görünür.
+  return paketiAktar(t, u, paketGlifleriniOnar(sonuc.paket), sonuc.uyarilar, damga.damga);
 }
 
 /**

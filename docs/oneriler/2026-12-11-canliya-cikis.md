@@ -25,11 +25,11 @@ Yazılım tarafı pilot için büyük ölçüde hazır; ilk gerçek QR'ı basmam
 
 ## 3. Karar sonrası adımlar (sırayla)
 1. Alan adını al, DNS'i barındırmaya bağla, HTTPS'i doğrula.
-2. CANLI Supabase projesini aç (AB). `supabase/migrations/` hepsini sırayla uygula; `schema_migrations` kayıtlarını doğrula. Seed **uygulanmaz** (örnek veri).
-3. Güvenlik denetimi: RLS kapalı tablo yok, anon'un çalıştırabildiği security definer fonksiyon yok, `kaynak` kovası özel (test DB'deki denetimin aynısı, `durum.md` "Engeller").
+2. CANLI Supabase projesini aç (AB). Kurulum SQL'ini üret: `npm run canli '--' kurulum-sql --cikti canli-kurulum.sql` (dosya .gitignore'da). İçeriğini CANLI projenin SQL Editor'ına yapıştırıp bir kez çalıştır: bütün migration'lar sırayla, **tek işlemde** uygulanır ve `schema_migrations` kayıtları dosya adlarıyla yazılır; sonda `uygulanan_migration` sayısı depodaki migration sayısına eşit olmalı. Boş olmayan veritabanında hiçbir şey yapmadan durur; bir migration hata verirse hiçbiri uygulanmaz. Seed **uygulanmaz** (örnek veri). CI'da PGlite ile sınanır (`tests/db/canli-kurulum.test.ts`).
+3. Güvenlik denetimi: `supabase/denetim.sql`'i CANLI projenin SQL Editor'ında çalıştır (`npm run canli '--' denetim-sql` yazdırır); **satır dönmemeli**. Kapsam: RLS kapalı tablo, anon/authenticated'ın çalıştırabildiği ya da search_path'i sabitlenmemiş security definer fonksiyon, security_invoker'sız görünüm, yayında onaysız kılavuz, açık `kaynak` kovası. Şema kısmı her PR'da CI'da da koşar (`tests/db/guvenlik-denetimi.test.ts`).
 4. Barındırmada ortam değişkenleri (değerler yalnızca barındırma panelinde ve `.env.local`'de, depoya asla): `SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `LLM_PROVIDER`, `LLM_GUNLUK_LIMIT`, `ADMIN_KULLANICI`, `ADMIN_PAROLA` (uzun, rastgele).
 5. Masaüstü uygulamasına CANLI ortamı ekle (anahtarlar Windows kasasında); yedekle TEST → CANLI aktarımı TEST onaylı kılavuzu zaten yayınlamaz.
-6. Duman testi: `/`, `/p/<slug>` (375px), sohbet (LLM cevabı + kaynak sayfa), PDF indirme (imzalı adres), `/api/saglik` 204, CSP başlığı, `/admin` 401, hız sınırı sayacı.
+6. Duman testi: `npm run canli '--' duman https://<alan-adı> --urun <ilk-ürün> --canli --sohbet` (PowerShell'de `'--'` tırnaklı); **GEÇTİ** demeli. Otomatik: `/api/saglik` 204, CSP + güvenlik başlıkları, HSTS, ürün sayfası 200 ve dizinlenebilir, olmayan ürün noindex, örnek ürün pk-200 görünmüyor, `/admin` 401, robots, site haritası = alan adı (`SITE_URL`), sohbet "merhaba" (LLM'siz). Elle kalan: `/p/<slug>` 375px görünüm, LLM cevabı + kaynak sayfa, PDF indirme (imzalı adres), hız sınırı sayacı.
 7. İlk pilot kılavuzu: sihirbaz → üretici onay bağlantısı → yayın → QR bas → telefonda gerçek QR ile dene (çevrimdışı dahil).
 
 ## 4. Pilot öncesi kod dışı
