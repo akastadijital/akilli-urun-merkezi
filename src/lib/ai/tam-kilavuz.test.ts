@@ -207,13 +207,17 @@ describe("tam kılavuz modu (deney)", () => {
     });
     // Her yerde geçen sözcükler (turn, power, switch, sewing machine, before, work, starting) dolgu parçalarıyla yaygınlaşır.
     const dolgu = Array.from({ length: 12 }, (_, i) =>
-      en(`f${i}`, 40 + i, `Setting ${i}`, "Turn the power switch ON before starting the work and follow these steps on the sewing machine."),
+      en(`f${i}`, 40 + i, `Setting ${i}`, "Turn the power switch ON before starting the work and follow these steps on the sewing machine. Read the pressure gauge and relieve the valve if the system is high."),
     );
     const kilavuz: ChunkRecord[] = [
       en("e1", 10, "Thread tension", "WARNING: Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine. Turn tension nut 2 clockwise to increase the needle thread tension."),
       en("e4", 30, "Bobbin", "Open the bobbin case latch and remove the bobbin."),
       ...dolgu,
-      en("e2", 57, "Error codes", "E302 Head tilt detection. ⚠ ADDED WARNING: Turn the power switch OFF before checking the motor pulley. Hold switch 3 and turn the power ON to see the last error code."),
+      en("e2", 57, "Error codes", "E302 Head tilt detection. Hold switch 3 and turn the power ON to see the last error code."),
+      en("e5", 33, "Motor pulley", "⚠ ADDED WARNING: Turn the power switch OFF before checking the motor pulley. Loosen the belt cover screw."),
+      en("e7", 60, "Oil tank", "Drain the condensed water from the oil tank: open the drain valve under the tank slightly, close it when oil appears."),
+      en("e8", 61, "Air lines", "⚠ ADDED WARNING: Shut the compressor off and relieve system pressure first; wear eye protection when blowing out lines."),
+      en("e6", 5, "Head tilting", "CAUTION: Tilt the machine head slowly; the head is heavy and can trap fingers. Lift the head with both hands."),
     ];
     const enStore: ChunkStore = { load: async () => ({ productId: "p2", chunks: kilavuz, manualLocale: "en" }) };
     const sorEn = async (q: string, p: LlmProvider) => {
@@ -279,6 +283,24 @@ describe("tam kılavuz modu (deney)", () => {
       expect(logs[0].missingWarning).toBeUndefined();
       expect(olaylar).toContain("uyari_suzuldu");
       expect(olaylar).toContain("uyari_suzulen_geri");
+    });
+
+    it("atıf yapılan bölümün uyarısı ortak sözcük olmasa da gösterilir (canlı ölçüm: ABI koruyucu, 3M ağırlık)", async () => {
+      const u = await no("trap fingers");
+      const { p } = sahte(`{"answer":"Raise it with both hands.","sourceIds":["e6"],"warnings":["${u}"]}`);
+      const a = await sorEn("how do I put it back up", p);
+      expect(a.risk).toBe(true);
+      expect(a.warning).toContain("trap fingers");
+    });
+
+    it("başka bölümden seçilen uyarı, cevap aynı tehlikeyi anlatıyorsa gösterilir (canlı ölçüm: EMAX basınç)", async () => {
+      const u = await no("relieve system pressure");
+      const { p } = sahte(
+        `{"answer":"1. Switch the unit off and wait one hour. 2. Before opening any drain valve, relieve all internal pressure. 3. Slightly open the drain valve under the tank.","sourceIds":["e7"],"warnings":["${u}"]}`,
+      );
+      const a = await sorEn("how do I get the water out of the oil tank", p);
+      expect(a.risk).toBe(true);
+      expect(a.warning).toContain("relieve system pressure");
     });
 
     it("cevap alıntıya düşse de LLM'in seçtiği uyarı gösterilir (alıntı bölümünde uyarı olmasa da)", async () => {

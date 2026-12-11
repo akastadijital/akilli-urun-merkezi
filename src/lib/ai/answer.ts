@@ -548,8 +548,17 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   // Süzgeç yalnızca kılavuz dili = cevap dili iken çalışır: kök örtüşmesi dil farkında anlamsızdır (TR soru + EN kılavuzda
   // seçilen "hot nozzle" uyarısı süzülüp kayboluyordu; emniyet incelemesi 2026-12-11, madde 1). Şüphede göster.
   const suzgecAcik = tam && llmYazdi && loaded.manualLocale === req.locale;
+  // Cevabın atıf yaptığı bölümün uyarısı hiç süzülmez (canlı ölçüm 2026-12-11, 6 sektör: küçük kılavuzda "seyrek sözcük"
+  // eşiği düşük kalıyor, "PTO mili koruyucusu dönmemeli" uyarısı tam o soruda atılıyordu; 7 kaçak). Süzgeç yalnızca LLM'in
+  // başka bölümlerden seçtiği uyarılara uygulanır: bütün kılavuzu gördüğü için ilgisiz bölümden seçebilir.
+  const atifli = new Set(used.map((c) => c.id));
+  // Cevap metninin kendisi bir tehlike türü anlatıyorsa ("relieve all internal pressure"), aynı türdeki uyarı ilgilidir
+  // (canlı ölçüm: EMAX yağ tankı, "basıncı boşaltın" uyarısı başka bölümde ve seyrek sözcük ortak değildi).
+  const cevapTurleri = suzgecAcik ? riskTurleri(body) : [];
   const ilgili = (u: KilavuzUyarisi) =>
     !suzgecAcik ||
+    atifli.has(u.parcaId) ||
+    u.turler.some((t) => cevapTurleri.includes(t)) ||
     uyariIlgili(u.metin, [req.question, ...earlier, body].join(" "), loaded.chunks, cevapTalimatlari.length > 0);
   const llmIlgili = llmUyarilari.filter(ilgili);
   const llmSuzulen = llmUyarilari.filter((u) => !ilgili(u));
