@@ -4,11 +4,17 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { adminYetkisi } from "./app/admin/yetki";
 import { allowRequest, createRateLimiter, recentCount } from "./lib/ai/ratelimit";
+import { istemciIp } from "./lib/hiz-siniri";
 
 // Kaba kuvvet sınırı: yanlış kimlik bilgisi gönderen istemci (IP) 10 dakikada en çok 10 kez denemeli; sonrası 429.
 // Bellek içi (örnek başına). Masaüstü uygulamasında kimlik bilgisi kabuktan otomatik gelir, etkilenmez.
 const YANLIS_DENEME = createRateLimiter({ limit: 10, windowMs: 10 * 60_000 });
-const istemciAnahtari = (r: NextRequest) => (r.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "yerel";
+// İstemci önce platformun yazdığı başlıktan (cf-connecting-ip, x-vercel-forwarded-for, x-real-ip): istemci taklit
+// edemez. Yalnızca x-forwarded-for'a bakılsaydı her denemede başlığı değiştiren kaba kuvvet sınırı aşardı.
+const istemciAnahtari = (r: NextRequest) => {
+  const ip = istemciIp(r.headers);
+  return ip === "bilinmiyor" ? "yerel" : ip;
+};
 
 /**
  * Sunucu eylemi gövde sınırı (next.config.ts) panelin PDF yüklemesi için 60 MB ve geneldir. /admin dışında herkese
