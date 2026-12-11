@@ -82,6 +82,8 @@ Tam modda JUKI EN'de "yanlış" görünen cevapların çoğu "Kılavuzdan (sayfa
 3. **"p.46" sayfa atfı kaynak sayılmıyordu.** Sayı kalıbı önünde nokta olan her sayıyı dışlıyordu; artık yalnızca ondalığın parçası ("3.46"daki 46) dışlanır.
 4. **Reddedilen cevabın yerine ilk atıf alıntılanıyordu.** Artık atıflardan cevapla en çok sözcük paylaşan parça gösterilir (azami hız sorusuna "üretim sayacı" sayfası gelmez).
 
+**Diğer kılavuzlar (aynı gün tarandı):** her paketteki sayılar PDF'in bağımsız okumasıyla (`pdftotext`) karşılaştırıldı. 3M, ABI, Avantco, EMAX, Prusa, RIDGID'de harf/rakam bozulması yok (yalnızca çizim etiketleri sözcüğe yapışık: "Wrench5mm", "Filter17"; anlam bozulmuyor). Avantco'da 420 "�" (eşlemesiz nokta glifi) yayındaydı: `paketGlifleriniOnar` ile onarıldı, TEST r3 olarak yayında; aynı kılavuzla sihirbazda kurulan `test-sihirbaz-tsd-2` de TEST-2 ile onarıldı. EMAX'ta bakım çizelgesinde 33 onay kutusu simgesi (U+F02A) kalıyor, anlamı bozmuyor. Önlem: kalite denetimine `supheli-glif` bulgusu eklendi (denetim karakteri, özel alan simgesi, rakam içinde "i/l/I"); eski JUKI paketinde 23 bölümü yakalıyor, sihirbazın 5. adımında da görünür.
+
 Kayıtlı 6 cevabın yeni denetimle yeniden oynatımı: eski pakette 3'ü reddediliyordu (sigorta, azami hız, kalın kumaş); yeni pakette 5'i ilk turda, E499 düzeltme turunda kabul (eski kodda o da "uzak atıf" diye reddediliyordu). Geniş canlı set kredi yenilenince yeniden koşulmalı.
 
 ## Bilinen sınırlar ve açık sorular
