@@ -23,6 +23,20 @@ describe("POST /api/track", () => {
   it("bozuk JSON'da 400", async () => {
     expect((await track(post("/api/track", "{not json", true))).status).toBe(400);
   });
+  it("Content-Length'siz (chunked) büyük gövdede 413", async () => {
+    const parca = new TextEncoder().encode("x".repeat(1024));
+    let n = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (n++ < 100) c.enqueue(parca);
+        else c.close();
+      },
+    });
+    const r = new Request("http://localhost/api/track", { method: "POST", body, duplex: "half" } as RequestInit);
+    expect(r.headers.get("content-length")).toBeNull();
+    expect((await track(r)).status).toBe(413);
+    expect(n).toBeLessThan(10);
+  });
 });
 
 describe("POST /api/chat", () => {

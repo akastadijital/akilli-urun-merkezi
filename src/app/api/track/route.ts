@@ -1,21 +1,22 @@
 // Sahip: B. Anonim ölçüm uç noktası. Kişisel veri alınmaz; geçersiz istek 400, büyük gövde 413, sınır aşımı 429.
 // Tabloya yalnızca bu uç nokta (servis rolüyle) yazar; anon rolün doğrudan yazma izni yok (migration 20261208100000).
 import { recordEvent } from "@/modules/olcum/server";
-import { AZAMI_GOVDE, govdeCokBuyuk, istemciAnahtari, izinVar, olcumSinirlari } from "@/modules/olcum/hiz";
+import { sinirliGovdeOku } from "@/lib/govde";
+import { AZAMI_GOVDE, istemciAnahtari, izinVar, olcumSinirlari } from "@/modules/olcum/hiz";
 import { parseTrackEvent } from "@/lib/validate";
 
 const COUNTRY = /^[A-Za-z]{2}$/;
 const sinirlar = olcumSinirlari();
 
 export async function POST(request: Request) {
-  if (govdeCokBuyuk(request.headers)) return new Response(null, { status: 413 });
+  // Content-Length bildirilmemiş (chunked) gövde de sınırda kesilir; tamamı belleğe alınmaz.
+  const govde = await sinirliGovdeOku(request, AZAMI_GOVDE);
+  if (govde.tur === "buyuk") return new Response(null, { status: 413 });
+  if (govde.tur === "hata") return new Response(null, { status: 400 });
 
   let body: unknown;
   try {
-    const metin = await request.text();
-    // Content-Length bildirilmemiş (chunked) istekler için de sınır.
-    if (metin.length > AZAMI_GOVDE) return new Response(null, { status: 413 });
-    body = JSON.parse(metin);
+    body = JSON.parse(govde.metin);
   } catch {
     return new Response(null, { status: 400 });
   }
