@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AZAMI_SOHBET_GOVDE } from "@/lib/govde";
 import { POST as chat } from "./chat/route";
 import { POST as track } from "./track/route";
 
@@ -42,6 +43,12 @@ describe("POST /api/chat", () => {
     expect(body).toMatchObject({ risk: true, handoff: false });
     expect(body.sources[0]).toMatchObject({ pageStart: 12 });
     expect(body.answer).toMatch(/yetkili teknisyen/i);
+  });
+  it("sınırı aşan gövdede 413, ayrıştırmadan", async () => {
+    const buyuk = JSON.stringify({ ...goodChat, sessionId: "big-session-001", question: "x".repeat(AZAMI_SOHBET_GOVDE) });
+    const res = await chat(post("/api/chat", buyuk, true));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "too_large" });
   });
   it("bilinmeyen üründe 404 (Supabase yokken örnek veri modunda)", async () => {
     const res = await chat(post("/api/chat", { ...goodChat, productSlug: "yok-urun", sessionId: "nf-session-0001" }));
