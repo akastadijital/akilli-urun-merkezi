@@ -26,6 +26,12 @@ describe("proxy: /admin kaba kuvvet sınırı", () => {
     expect(kilitli.headers.get("Retry-After")).toBe("600");
     expect(proxy(istek("10.0.0.3", basic("admin", "parola"))).status).toBe(200);
   });
+  it("platform başlığı varken x-forwarded-for döndürmek kilidi aşamaz", () => {
+    const dene = (xff: string, auth: string) =>
+      proxy(new NextRequest("http://x/admin/gelisim", { headers: { "cf-connecting-ip": "10.0.0.9", "x-forwarded-for": xff, authorization: auth } }));
+    for (let i = 0; i < 10; i++) expect(dene(`1.2.3.${i}`, basic("admin", "yanlis")).status).toBe(401);
+    expect(dene("1.2.3.99", basic("admin", "parola")).status).toBe(429);
+  });
   it("parola tanımsızsa 404 (sayaç işlemez)", () => {
     vi.stubEnv("ADMIN_PAROLA", "");
     expect(proxy(istek("10.0.0.4", basic("admin", "x"))).status).toBe(404);
