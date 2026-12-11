@@ -31,6 +31,15 @@ describe("sayfaBosluklari", () => {
   });
 });
 
+describe("kaliteDegerlendir: okunamayan karakter", () => {
+  it("'�' kalan bölümleri sayar ve dikkat olarak bildirir; temiz metinde bulgu yok", () => {
+    const p = paket([parca(1, 2, { risk: true, metin: "Unplug the unit� Then clean the blade carefully." }), parca(3, 4)]);
+    const b = kaliteDegerlendir(p).bulgular.find((x) => x.kod === "okunamayan-karakter");
+    expect(b).toMatchObject({ onem: "dikkat", mesaj: expect.stringContaining("1 bölümde 1 okunamayan karakter") });
+    expect(kodlar(paket([parca(1, 2, { risk: true })]))).not.toContain("okunamayan-karakter");
+  });
+});
+
 describe("kaliteDegerlendir", () => {
   const temiz = () =>
     paket(

@@ -88,6 +88,15 @@ export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
     if (BELIRSIZ.test(c.metin)) ekle("belirsiz", "kritik", `${yer}: metinde “EKSİK/ÜRETİCİYE SOR” işareti kalmış.`, yer);
   });
 
+  // 2b) Okunamayan karakter (pdf.js'in eşlemesiz glifi "�"; pdf-oku.ts onaramadığında kalır): üretici de son
+  // kullanıcı da bozuk metin görür; uyarı cümlesindeyse anlam kaybolabilir.
+  const bozuk = p.parcalar.filter((c) => c.baslik.includes("�") || c.metin.includes("�"));
+  if (bozuk.length > 0) {
+    const adet = bozuk.reduce((n, c) => n + [...`${c.baslik}${c.metin}`].filter((x) => x === "�").length, 0);
+    const yer = bozuk.slice(0, 5).map((c) => `“${c.baslik}” (${sayfaMetni(c.sayfaBaslangic, c.sayfaBitis)})`).join(", ");
+    ekle("okunamayan-karakter", "dikkat", `${bozuk.length} bölümde ${adet} okunamayan karakter (�) var: PDF'in yazı tipi bazı harfleri metne çevirmiyor. Kaynak PDF'le karşılaştırıp düzeltin ya da metni elle işleyin (/kilavuz-isle).`, yer);
+  }
+
   // 3) Risk tutarlılığı
   const riskli = p.parcalar.filter((c) => c.risk);
   const gozdenGecirilen = p.parcalar.filter((c) => !c.risk && c.riskGozdenGecirildi === true && detectRisk(`${c.baslik} ${c.metin}`));
