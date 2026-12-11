@@ -1,0 +1,166 @@
+// Sahip: A. Tek tıkla yedek, dışa aktarma (disa-aktar.ts). Asıl kural: alınan yedek içe aktarmanın denetiminden
+// (yedekDenetle) aynen geçer; bin satırı aşan tablo eksiksiz okunur; satış demosu ve geçersiz dosya yedeğe girmez;
+// migration'ı uygulanmamış isteğe bağlı sütun yedeği bozmaz.
+import { strFromU8, unzipSync } from "fflate";
+import { describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { yedekDenetle } from "./bicim";
+import { yedekOlustur } from "./disa-aktar";
+
+type Satir = Record<string, unknown>;
+const YAYIN = "https://a.supabase.co/storage/v1/object/public/yayin/";
+
+interface Kurulum {
+  tablolar: Record<string, Satir[]>;
+  /** Bu sütunu seçen sorgu "column does not exist" hatası alır (migration uygulanmamış). */
+  eksikSutunlar?: string[];
+  kovalar?: Record<string, { yol: string; tip?: string; icerik?: string }[]>;
+}
+
+function sahteDb(k: Kurulum) {
+  const sayac = { sorgu: 0, indirilen: [] as string[] };
+  const db = {
+    from(tablo: string) {
+      let sutunlar = "";
+      const zincir = {
+        select: (c: string) => ((sutunlar = c), zincir),
+        order: () => zincir,
+        range: async (bas: number, son: number) => {
+          sayac.sorgu++;
+          const eksik = (k.eksikSutunlar ?? []).find((s) => sutunlar.split(/,\s*/).includes(s));
+          if (eksik) return { data: null, error: { message: `column ${tablo}.${eksik} does not exist` } };
+          return { data: (k.tablolar[tablo] ?? []).slice(bas, son + 1), error: null };
+        },
+      };
+      return zincir;
+    },
+    storage: {
+      from(kova: string) {
+        const dosyalar = k.kovalar?.[kova] ?? [];
+        return {
+          getPublicUrl: (yol: string) => ({ data: { publicUrl: `https://a.supabase.co/storage/v1/object/public/${kova}/${yol}` } }),
+          list: async (onek: string, s: { limit: number; offset: number }) => {
+            const altlar = new Map<string, { name: string; id: string | null; metadata: { mimetype?: string } | null }>();
+            for (const d of dosyalar) {
+              if (onek && !d.yol.startsWith(`${onek}/`)) continue;
+              const kalan = onek ? d.yol.slice(onek.length + 1) : d.yol;
+              const [ilk, ...gerisi] = kalan.split("/");
+              altlar.set(ilk, gerisi.length ? { name: ilk, id: null, metadata: null } : { name: ilk, id: "1", metadata: d.tip ? { mimetype: d.tip } : null });
+            }
+            const liste = [...altlar.values()].sort((a, b) => a.name.localeCompare(b.name));
+            return { data: liste.slice(s.offset, s.offset + s.limit), error: null };
+          },
+          download: async (yol: string) => {
+            const d = dosyalar.find((x) => x.yol === yol);
+            sayac.indirilen.push(`${kova}/${yol}`);
+            return d ? { data: new Blob([d.icerik ?? kova]), error: null } : { data: null, error: { message: "yok" } };
+          },
+        };
+      },
+    },
+  };
+  return { sb: db as unknown as SupabaseClient, sayac };
+}
+
+const bolum = (i: number, manual_id = "m1") => ({
+  id: `c${i}`,
+  manual_id,
+  section_title: `Bölüm ${i}`,
+  page_start: 1 + Math.floor(i / 100),
+  page_end: 1 + Math.floor(i / 100),
+  part_tag: null,
+  is_risk: false,
+  content: `Filtreyi temizleyin ve yerine takın (${i}).`,
+});
+
+const temel = (): Kurulum => ({
+  tablolar: {
+    companies: [{ id: "f1", slug: "firma", name: "Firma A.Ş.", logo_url: null, service_whatsapp: "905000000000", service_email: null, custom_domain: null }],
+    products: [
+      { id: "p1", company_id: "f1", slug: "urun-1", name: "Ürün", model: "U-1", serial_range: null, image_url: null, model_3d_url: null, status: "published", demo_until: null, target_locales: ["tr", "en"], declaration_url: `${YAYIN}firma/0123456789ab-beyan.pdf` },
+      { id: "p2", company_id: "f1", slug: "demo-1", name: "Demo", model: "D-1", serial_range: null, image_url: null, model_3d_url: null, status: "draft", demo_until: "2999-01-01", target_locales: [], declaration_url: null },
+    ],
+    parts: [{ product_id: "p1", tag: "filtre", label: "Filtre", sku: null }],
+    assets_3d: [],
+    manuals: [
+      { id: "m1", product_id: "p1", locale: "tr", revision: "1", published_at: "2026-12-01T00:00:00Z", pdf_url: `${YAYIN}firma/0123456789ab-kilavuz.pdf`, status: "published", created_at: "2026-11-30T00:00:00Z" },
+      { id: "m2", product_id: "p2", locale: "tr", revision: "D", published_at: null, pdf_url: "", status: "draft", created_at: "2026-12-01T00:00:00Z" },
+    ],
+    manual_chunks: [bolum(0), bolum(1)],
+    error_codes: [{ manual_id: "m1", code: "E-1", meaning: "Filtre tıkalı", cause: null, solution_steps: "Filtreyi temizleyin.", page: 1 }],
+    approvals: [{ manual_id: "m1", approved_by: "Üretici A.Ş.", approved_at: "2026-12-01T00:00:00Z", note: null }],
+    kurulum_taslagi: [{ firma_slug: "firma", adim: 3, veri: { a: 1 } }],
+  },
+});
+
+describe("yedekOlustur", () => {
+  it("yedek içe aktarma denetiminden aynen geçer; satış demosu girmez; onay, hedef diller, beyan taşınır", async () => {
+    const { sb } = sahteDb(temel());
+    const { yedek, zip } = await yedekOlustur(sb, false, new Date("2026-12-12T00:00:00Z"));
+    const d = yedekDenetle(JSON.parse(strFromU8(unzipSync(zip)["yedek.json"])));
+    expect(d.hatalar).toEqual([]);
+    expect(yedek.yayinOnek).toBe(YAYIN);
+    const urunler = yedek.firmalar[0].urunler;
+    expect(urunler.map((u) => u.slug)).toEqual(["urun-1"]);
+    expect(urunler[0].hedefDiller).toEqual(["tr", "en"]);
+    expect(urunler[0].beyan).toMatch(/beyan\.pdf$/);
+    expect(urunler[0].kilavuzlar[0].onay?.onaylayan).toBe("Üretici A.Ş.");
+    expect(urunler[0].kilavuzlar[0].paket.hataKodlari[0]).toMatchObject({ kod: "E-1", cozumAdimlari: "Filtreyi temizleyin." });
+    expect(yedek.taslaklar).toEqual([{ firma_slug: "firma", adim: 3, veri: { a: 1 } }]);
+  });
+
+  it("bin satırı aşan kılavuz bölümleri eksiksiz ve sırasıyla okunur", async () => {
+    const k = temel();
+    k.tablolar.manual_chunks = Array.from({ length: 2345 }, (_, i) => bolum(i));
+    const { sb } = sahteDb(k);
+    const { yedek } = await yedekOlustur(sb, false);
+    const parcalar = yedek.firmalar[0].urunler[0].kilavuzlar[0].paket.parcalar;
+    expect(parcalar).toHaveLength(2345);
+    expect(parcalar.at(-1)?.baslik).toBe("Bölüm 2344");
+  });
+
+  it("hedef dil ve beyan sütunu yoksa (migration uygulanmamış) yedek yine alınır, alanlar boş kalır", async () => {
+    const { sb } = sahteDb({ ...temel(), eksikSutunlar: ["target_locales", "declaration_url"] });
+    const { yedek } = await yedekOlustur(sb, false);
+    const u = yedek.firmalar[0].urunler[0];
+    expect(u.hedefDiller).toBeUndefined();
+    expect(u.beyan).toBeUndefined();
+    expect(yedekDenetle(JSON.parse(JSON.stringify(yedek))).hatalar).toEqual([]);
+  });
+
+  it("zorunlu tablo okunamazsa yarım yedek vermez, hata fırlatır", async () => {
+    const { sb } = sahteDb({ ...temel(), eksikSutunlar: ["content"] });
+    await expect(yedekOlustur(sb, false)).rejects.toBeTruthy();
+  });
+
+  it("dosyalar: alt klasörler gezilir, asıl özel kovadan indirilir, geçersiz yol/tür atlanır; dosyasız seçenekte hiç indirilmez", async () => {
+    const k: Kurulum = {
+      ...temel(),
+      kovalar: {
+        kaynak: [
+          { yol: "firma/0123456789ab-kilavuz.pdf", tip: "application/pdf", icerik: "asil" },
+          { yol: "firma/0123456789ab-betik.html", tip: "text/html" },
+        ],
+        yayin: [
+          { yol: "firma/0123456789ab-kilavuz.pdf", tip: "application/pdf", icerik: "kopya" },
+          { yol: "firma/0123456789ab-beyan.pdf", icerik: "beyan" },
+          { yol: "../kacak.pdf", tip: "application/pdf" },
+        ],
+      },
+    };
+    const dosyasiz = sahteDb(k);
+    expect((await yedekOlustur(dosyasiz.sb, false)).yedek.dosyalar).toEqual([]);
+    expect(dosyasiz.sayac.indirilen).toEqual([]);
+
+    const { sb, sayac } = sahteDb(k);
+    const { yedek, zip, atlananDosya } = await yedekOlustur(sb, true);
+    const z = unzipSync(zip);
+    expect(strFromU8(z["dosyalar/firma/0123456789ab-kilavuz.pdf"])).toBe("asil");
+    expect(strFromU8(z["dosyalar/firma/0123456789ab-beyan.pdf"])).toBe("beyan");
+    expect(yedek.dosyalar.find((d) => d.yol.endsWith("kilavuz.pdf"))?.kovalar).toEqual(["kaynak", "yayin"]);
+    expect(sayac.indirilen).not.toContain("yayin/firma/0123456789ab-kilavuz.pdf");
+    expect(atlananDosya.sort()).toEqual(["kaynak/firma/0123456789ab-betik.html", "yayin/../kacak.pdf"]);
+    expect(Object.keys(z).some((a) => a.includes("betik") || a.includes("kacak"))).toBe(false);
+    expect(yedekDenetle(JSON.parse(strFromU8(z["yedek.json"]))).hatalar).toEqual([]);
+  });
+});
