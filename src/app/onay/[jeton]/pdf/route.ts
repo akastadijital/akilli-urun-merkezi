@@ -3,7 +3,7 @@
 // sitesindeki PDF'e doğrudan yönlendirilir (yalnızca https).
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { safeHttpUrl } from "@/lib/export/html";
-import { imzaliPdfAdresi, kendiPdfYolu, yayinOneki, yonlendir } from "@/lib/export/pdf-depo";
+import { imzaliYonlendir, kendiPdfYolu, yayinOneki, yonlendir } from "@/lib/export/pdf-depo";
 import { getServiceSupabase } from "@/lib/supabase";
 import { istekOku } from "@/modules/onay/deposu";
 import { jetonGecerliMi, jetonOzeti } from "@/modules/onay/jeton";
@@ -31,8 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ jeto
   const adres = r.veri.kilavuz.pdf;
   const yol = sb ? kendiPdfYolu(adres, yayinOneki(sb)) : null;
   if (sb && yol) {
-    const imzali = await imzaliPdfAdresi(sb, yol);
-    return imzali ? yonlendir(imzali) : YOK();
+    return imzaliYonlendir(sb, yol, YOK);
   }
   const dis = safeHttpUrl(adres);
   return dis && dis.startsWith("https://") ? yonlendir(dis) : YOK();

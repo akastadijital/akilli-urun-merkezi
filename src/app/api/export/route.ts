@@ -7,7 +7,7 @@
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
 import { kaliciKok, renderSafetySheetHtml } from "@/lib/export/guvenlik";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
-import { imzaliPdfAdresi, kendiPdfYolu, yayinOneki, yonlendir } from "@/lib/export/pdf-depo";
+import { imzaliYonlendir, kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
 import { locales } from "@/lib/i18n";
 import { getServiceSupabase } from "@/lib/supabase";
@@ -53,8 +53,7 @@ export async function GET(request: Request) {
 
   if (format === "pdf") {
     if (service && kendiYol) {
-      const imzali = await imzaliPdfAdresi(service, kendiYol);
-      return imzali ? yonlendir(imzali) : Response.json({ error: "pdf_not_available" }, { status: 404 });
+      return imzaliYonlendir(service, kendiYol, () => Response.json({ error: "pdf_not_available" }, { status: 404 }));
     }
     const pdf = safeHttpUrl(manual.pdfUrl);
     if (!pdf) return Response.json({ error: "pdf_not_available" }, { status: 404 });

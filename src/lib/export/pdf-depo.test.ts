@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { IMZA_SURESI, imzaliPdfAdresi, kendiPdfYolu, yayinOneki, yonlendir } from "./pdf-depo";
+import { describe, expect, it, vi } from "vitest";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
+import {
+  IMZA_SURESI,
+  imzaliPdfAdresi,
+  imzaliYonlendir,
+  kendiPdfYolu,
+  PdfGeciciHata,
+  yayinOneki,
+  yonlendir,
+} from "./pdf-depo";
 
 const ONEK = "https://x.supabase.co/storage/v1/object/public/yayin/";
 const YOL = "ornek-makine/0123456789ab-kilavuz.pdf";
@@ -60,6 +69,30 @@ describe("imzaliPdfAdresi", () => {
     const s = sahte();
     expect(await imzaliPdfAdresi(s as never, "../gizli.pdf")).toBeNull();
     expect(s.istenen).toEqual([]);
+  });
+});
+
+describe("imzaliPdfAdresi zaman aşımı", () => {
+  const asili = () => ({ storage: { from: () => ({ createSignedUrl: () => new Promise(() => {}) }) } });
+
+  it("depo cevap vermezse süre sonunda PdfGeciciHata (sonsuza beklemez)", async () => {
+    await expect(imzaliPdfAdresi(asili() as never, YOL, 20)).rejects.toBeInstanceOf(PdfGeciciHata);
+  });
+
+  it("imzaliYonlendir: zaman aşımı 503 + Retry-After, önbelleksiz; dosya yoksa verilen cevap", async () => {
+    vi.useFakeTimers();
+    try {
+      const bekleyen = imzaliYonlendir(asili() as never, YOL, () => new Response(null, { status: 404 }));
+      await vi.advanceTimersByTimeAsync(ACIK_OKUMA_ZAMAN_ASIMI_MS);
+      const r = await bekleyen;
+      expect(r.status).toBe(503);
+      expect(r.headers.get("Retry-After")).toBe("30");
+      expect(r.headers.get("Cache-Control")).toBe("no-store");
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await imzaliYonlendir(sahte(true) as never, YOL, () => new Response(null, { status: 404 }))).status).toBe(404);
+    expect((await imzaliYonlendir(sahte() as never, YOL, () => new Response(null, { status: 404 }))).status).toBe(302);
   });
 });
 
