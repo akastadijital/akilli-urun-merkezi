@@ -152,7 +152,7 @@ function Huni({ ad, s }: { ad: string; s: Toplam }) {
           return (
             <li key={a.ad} className="grid grid-cols-[6.5rem_1fr] items-center gap-3" title={etiket}>
               <span className={`text-xs ${SOLUK}`}>{a.ad}</span>
-              <span className="flex items-center gap-2" aria-label={etiket}>
+              <span className="flex items-center gap-2" role="img" aria-label={etiket}>
                 <span
                   className={`h-4 rounded-r-[3px] ${CUBUK}`}
                   style={{ width: a.deger > 0 ? `max(2px, ${(a.deger / tepe) * 75}%)` : 0 }}
@@ -229,7 +229,7 @@ function Tablo({ satirlar }: { satirlar: HuniSatiri[] }) {
       {satirlar.length === 0 ? (
         <Bos>Bu aralıkta olay yok.</Bos>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Ürün tablosu" tabIndex={0}>
           <table className="w-full text-[15px] tabular-nums">
             <caption className="sr-only">Ürün başına oturum sayıları ve dönüşüm oranları</caption>
             <thead>
