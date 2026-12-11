@@ -33,18 +33,21 @@ async function parcaSay(db: SupabaseClient, manualId: string, yalnizRiskli: bool
   return count ?? 0;
 }
 
-export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGirdisi[]> {
+/** `slug` verilirse yalnızca o ürün okunur (uyum dosyası tek ürün ister; bütün ürünlerin parça sayımı gereksiz). */
+export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?: string } = {}): Promise<UyumGirdisi[]> {
   // Sonradan eklenen isteğe bağlı alanlar: migration'ı (core_hedef_pazar, core_uygunluk_beyani) uygulanmamış ortamda
   // masaüstü uygulaması önce güncellenebilir; hata o alanı adıyla söylerse alan çıkarılıp yeniden denenir (madde uyarı olur).
   const istege = ["target_locales", "declaration_url", "gtin"];
-  const sorgu = () =>
-    db
+  const sorgu = () => {
+    let q = db
       .from("products")
       .select(
         `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by))`,
       )
-      .is("demo_until", null)
-      .order("slug");
+      .is("demo_until", null);
+    if (secenek.slug !== undefined) q = q.eq("slug", secenek.slug);
+    return q.order("slug");
+  };
   let { data, error } = await sorgu();
   for (let i = 0; error && i < 2; i++) {
     const eksik = istege.find((a) => error!.message.includes(a));
@@ -60,15 +63,19 @@ export async function supabaseUyumGirdileri(db: SupabaseClient): Promise<UyumGir
       const kilavuzlar = await Promise.all(
         (u.manuals ?? []).map(async (k): Promise<UyumKilavuzu> => {
           // Parça sayımı yalnızca yayındaki kılavuz için gerekir (föy ve uyum yalnızca güncel revizyona bakar).
+          // İki sayım aynı anda gider (önce art arda bekleniyordu: her kılavuz iki gidiş-dönüş).
           const yayinda = k.status === "published";
+          const [parcaSayisi, riskliParca] = yayinda
+            ? await Promise.all([parcaSay(db, k.id, false), parcaSay(db, k.id, true)])
+            : [0, 0];
           return {
             dil: k.locale,
             revizyon: k.revision,
             durum: k.status,
             pdfUrl: k.pdf_url,
             onaylayan: k.approvals?.[0]?.approved_by ?? null,
-            parcaSayisi: yayinda ? await parcaSay(db, k.id, false) : 0,
-            riskliParca: yayinda ? await parcaSay(db, k.id, true) : 0,
+            parcaSayisi,
+            riskliParca,
           };
         }),
       );
