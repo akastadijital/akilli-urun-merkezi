@@ -92,3 +92,19 @@ test.describe("panel ekranları", () => {
     });
   }
 });
+
+// Dışa aktarılan belgeler: kullanıcı indirir, yazdırır, ekran okuyucuyla açar.
+for (const [ad, yol] of [
+  ["HTML kılavuz tr", "/api/export?slug=pk-200&locale=tr&format=html"],
+  ["HTML kılavuz en", "/api/export?slug=pk-200&locale=en&format=html"],
+  ["güvenlik föyü tr", "/api/export?slug=pk-200&locale=tr&format=guvenlik"],
+  ["güvenlik föyü de", "/api/export?slug=pk-200&locale=de&format=guvenlik"],
+]) {
+  test(`belge: ${ad}`, async ({ page }) => {
+    // HTML kılavuz ek olarak iner (Content-Disposition); içeriği sayfaya koyup denetleriz.
+    const yanit = await page.request.get(yol);
+    expect(yanit.status()).toBe(200);
+    await page.setContent(await yanit.text());
+    await denetle(page, ad);
+  });
+}
