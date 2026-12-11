@@ -35,7 +35,7 @@ declare module "react" {
 
 const METIN: Record<
   Locale,
-  { baslik: string; ipucu: string; secili: string; parcalar: string; alt: string; teklif: string }
+  { baslik: string; ipucu: string; secili: string; parcalar: string; alt: string; teklif: string; yuklenemedi: string }
 > = {
   tr: {
     baslik: "3D görünüm",
@@ -44,6 +44,7 @@ const METIN: Record<
     parcalar: "Parçalar",
     alt: "Ürünün 3D modeli",
     teklif: "Bu parça için teklif iste",
+    yuklenemedi: "3D görünüm yüklenemedi. Parçayı aşağıdaki listeden seçebilirsiniz.",
   },
   en: {
     baslik: "3D view",
@@ -52,6 +53,7 @@ const METIN: Record<
     parcalar: "Parts",
     alt: "3D model of the product",
     teklif: "Request a quote for this part",
+    yuklenemedi: "The 3D view could not be loaded. You can select the part from the list below.",
   },
   de: {
     baslik: "3D-Ansicht",
@@ -60,6 +62,7 @@ const METIN: Record<
     parcalar: "Teile",
     alt: "3D-Modell des Produkts",
     teklif: "Angebot für dieses Teil anfordern",
+    yuklenemedi: "Die 3D-Ansicht konnte nicht geladen werden. Sie können das Teil in der Liste unten auswählen.",
   },
 };
 
@@ -83,6 +86,8 @@ export function ModelViewer3D({
   const t = METIN[locale];
   const ref = useRef<MvElement | null>(null);
   const [hazir, setHazir] = useState(false);
+  // Kütüphane ya da model dosyası yüklenemezse (ağ, 404) boş kutu yerine kısa açıklama; parça listesi çalışır.
+  const [yuklenemedi, setYuklenemedi] = useState(false);
   const [iceSecili, setSecili] = useState<PartTag | null>(null);
   // Denetimli kullanım: selectedPart verilirse seçim odur (ör. sohbette "kaldır" -> null, vurgu ve teklif kalkar).
   const secili = selectedPart !== undefined ? selectedPart : iceSecili;
@@ -91,7 +96,9 @@ export function ModelViewer3D({
   // Web bileşeni yalnızca tarayıcıda yüklenir (sunucuda window yok).
   useEffect(() => {
     let iptal = false;
-    import("@google/model-viewer").then(() => !iptal && setHazir(true)).catch(() => {});
+    import("@google/model-viewer")
+      .then(() => !iptal && setHazir(true))
+      .catch(() => !iptal && setYuklenemedi(true));
     return () => {
       iptal = true;
     };
@@ -109,11 +116,14 @@ export function ModelViewer3D({
         track({ event: "view_ar", productSlug, locale });
       }
     };
+    const hata = () => setYuklenemedi(true);
     el.addEventListener("load", yuklendi, { once: true });
     el.addEventListener("ar-status", ar);
+    el.addEventListener("error", hata);
     return () => {
       el.removeEventListener("load", yuklendi);
       el.removeEventListener("ar-status", ar);
+      el.removeEventListener("error", hata);
     };
   }, [hazir, productSlug, locale]);
 
@@ -138,8 +148,13 @@ export function ModelViewer3D({
       </h2>
       <p className="mt-1 text-sm text-neutral-500">{t.ipucu}</p>
 
-      <div className="mt-3 aspect-square w-full overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900">
-        {hazir && (
+      <div className="relative mt-3 aspect-square w-full overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900">
+        {yuklenemedi && (
+          <p role="status" data-testid="3d-yuklenemedi" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-700 dark:text-neutral-300">
+            {t.yuklenemedi}
+          </p>
+        )}
+        {hazir && !yuklenemedi && (
           <model-viewer
             ref={(el) => {
               ref.current = el as MvElement | null;

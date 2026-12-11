@@ -79,3 +79,21 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     await expect(page.getByText(/404|could not be found|not found/i).first()).toBeVisible();
   });
 });
+
+test("model dosyası yüklenemezse boş kutu yerine açıklama; parça listesi ve teklif çalışır", async ({ browser }) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    locale: "tr-TR",
+    extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" },
+  });
+  const page = await ctx.newPage();
+  await page.route("**/*.glb", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.goto("/demo/ornek-makine/pk-200");
+  await expect(page.getByTestId("3d-yuklenemedi")).toHaveText(/3D görünüm yüklenemedi/);
+  await expect(page.locator("model-viewer")).toHaveCount(0);
+  const sensor = page.getByRole("button", { name: "Basınç sensörü" });
+  await sensor.click();
+  await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
+  await expect(page.getByRole("link", { name: "Bu parça için teklif iste" })).toBeVisible();
+  await ctx.close();
+});
