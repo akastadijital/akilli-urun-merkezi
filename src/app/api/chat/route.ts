@@ -33,18 +33,32 @@ function resolveBackend(): { store: ChunkStore; log?: ChatLogger } | null {
   return null;
 }
 
+// Kılavuz okunamadı (arıza, ayar eksiği): "kılavuzda bulamadım" demek yanıltır, kullanıcı bilginin kılavuzda olmadığını sanar.
+// Özne asistan: makinedeki basılı kılavuz ve sayfadaki PDF kullanılabilir kalır (çeviri denetimi önerisi).
+const ULASILAMIYOR: Record<ChatRequest["locale"], string> = {
+  tr: "Asistan teknik bir sorun nedeniyle şu an kılavuza erişemiyor. Yanlış yönlendirmemek için tahmin yürütmüyorum; biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
+  en: "The assistant cannot access the manual right now due to a technical problem. To avoid misleading you, I will not guess; please try again a little later or contact an authorized service.",
+  de: "Der Assistent kann wegen eines technischen Problems gerade nicht auf die Betriebsanleitung zugreifen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
+};
+
 /**
  * Kılavuza ulaşılamadığında (servis anahtarı yok, iç hata, veritabanı zaman aşımı) cevap: uydurmaz, servise aktarır.
  * Riskli soruda kırmızı uyarı yine başta durur; normal yoldaki kural (src/lib/ai/answer.ts): risk konuşmanın HERHANGİ bir
- * kullanıcı turunda sayılır, uyarı riskin türünü söyler. Kılavuz okunamadığı için 3D'de seçili parçanın risk bayrağı bilinmez.
+ * kullanıcı turunda sayılır, uyarı riskin türünü söyler. Kılavuz okunamadığı için 3D'de seçili parçanın risk bayrağı bilinmez:
+ * şüphede uyar, parça etiketinin kendisi de taranır (örn. basinc_sensoru, isitici, elektrik_panosu).
  */
 function aktarmaCevabi(req: ChatRequest): ChatAnswer {
   const msg = messages[req.locale];
-  const sorular = [req.question, ...(req.history ?? []).filter((t) => t.role === "user").map((t) => t.text)];
-  if (!sorular.some((s) => detectRisk(s))) return { answer: msg.handoff, sources: [], risk: false, handoff: true };
-  const turler = riskTurleri(sorular.join(" "));
+  const metinler = [
+    req.question,
+    ...(req.history ?? []).filter((t) => t.role === "user").map((t) => t.text),
+    ...(req.partContext ? [req.partContext.split("_").join(" ")] : []),
+  ];
+  const metin = ULASILAMIYOR[req.locale];
+  if (!metinler.some((s) => detectRisk(s))) return { answer: metin, sources: [], risk: false, handoff: true };
+  const turler = riskTurleri(metinler.join(" "));
   const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
-  return { answer: `${uyari}\n\n${msg.handoff}`, sources: [], risk: true, handoff: true, warning: uyari };
+  return { answer: `${uyari}\n\n${metin}`, sources: [], risk: true, handoff: true, warning: uyari };
 }
 
 export async function POST(request: Request) {
@@ -63,22 +77,24 @@ export async function POST(request: Request) {
   if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request)) || !allowRequest(globalCeiling, "tum")) {
     return Response.json({ error: "rate_limited" }, { status: 429 });
   }
-  // Bellek sınırı yalnızca bu örneği görür; birden çok örnekte (sunucusuz) ortak tavan veritabanında.
-  const dagitik = await dagitikIzin(
-    getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS }),
-    [
-      { tur: "sohbet:oturum", deger: req.sessionId, sinir: perSession.limit },
-      { tur: "sohbet:ip", deger: clientIp(request), sinir: perIp.limit },
-      { tur: "sohbet:tum", deger: "tum", sinir: globalCeiling.limit },
-    ],
-    perIp.windowMs / 1000,
-  );
-  if (!dagitik) return Response.json({ error: "rate_limited" }, { status: 429 });
-
-  const backend = resolveBackend();
-  if (!backend) return Response.json(aktarmaCevabi(req));
-
+  // Buradan sonraki her beklenmeyen hata (örn. bozuk Supabase adresinde istemci kurulumu) da 503 aktarma yoluna düşer:
+  // riskli soruda uyarı kaybolmaz, istemci genel hata göstermez.
   try {
+    // Bellek sınırı yalnızca bu örneği görür; birden çok örnekte (sunucusuz) ortak tavan veritabanında.
+    const dagitik = await dagitikIzin(
+      getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS }),
+      [
+        { tur: "sohbet:oturum", deger: req.sessionId, sinir: perSession.limit },
+        { tur: "sohbet:ip", deger: clientIp(request), sinir: perIp.limit },
+        { tur: "sohbet:tum", deger: "tum", sinir: globalCeiling.limit },
+      ],
+      perIp.windowMs / 1000,
+    );
+    if (!dagitik) return Response.json({ error: "rate_limited" }, { status: 429 });
+
+    const backend = resolveBackend();
+    if (!backend) return Response.json(aktarmaCevabi(req));
+
     // Demo sohbeti gerçek ürün istatistiğine (chat_logs, aylık rapor) karışmaz: kayıt yazılmaz.
     const answer = await answerQuestion(req, { ...backend, log: req.demo ? undefined : backend.log, provider: pickProvider() });
     if (!answer) return Response.json({ error: "not_found" }, { status: 404 });
