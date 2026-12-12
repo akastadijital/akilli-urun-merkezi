@@ -21,6 +21,7 @@ import {
 } from "./kilavuz-uyarisi";
 import { maskPersonal, normalize, tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
+import { guncelKullanim, kullanimAlani } from "./kullanim";
 
 export interface AnswerDeps {
   store: ChunkStore;
@@ -365,8 +366,12 @@ function servisOzeti(texts: string[], chunks: ChunkRecord[], hits: Scored[], par
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** Ürün yoksa null (çağıran 404 verir). */
-export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer | null> {
+/** Ürün yoksa null (çağıran 404 verir). Bu isteğin LLM jeton kullanımı sayılır ve kayda yazılır (cevabı etkilemez). */
+export function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer | null> {
+  return kullanimAlani(() => cevapla(req, deps));
+}
+
+async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer | null> {
   const loaded = await deps.store.load(req.productSlug, req.locale, { demo: req.demo });
   if (!loaded) return null;
 
@@ -654,6 +659,7 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
   }
 
   if (deps.log) {
+    const llm = guncelKullanim();
     try {
       await deps.log({
         productId: loaded.productId,
@@ -666,6 +672,7 @@ export async function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promis
         risk,
         handoff: !grounded,
         ...(eksikUyari ? { missingWarning: true } : {}),
+        ...(llm ? { llm } : {}),
       });
     } catch (err) {
       console.error("sohbet kaydı yazılamadı:", err instanceof Error ? err.message : err);

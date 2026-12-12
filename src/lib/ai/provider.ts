@@ -2,6 +2,7 @@
 // kod sağlayıcıdan bağımsızdır, yeni sağlayıcı = bu arayüzü uygulayan bir fonksiyon.
 
 import { gunlukLimitOku, withBudget } from "./butce";
+import { kullanimEkle } from "./kullanim";
 
 export interface LlmProvider {
   name: string;
@@ -57,12 +58,15 @@ export function createClaudeProvider(
           cache_creation_input_tokens?: number;
         };
       };
-      onKullanim?.({
+      const kullanim = {
         input: data.usage?.input_tokens ?? 0,
         output: data.usage?.output_tokens ?? 0,
         cacheRead: data.usage?.cache_read_input_tokens ?? 0,
         cacheWrite: data.usage?.cache_creation_input_tokens ?? 0,
-      });
+      };
+      onKullanim?.(kullanim);
+      // Üretimde soru başına kayıt (chat_logs); istek alanı dışında etkisiz.
+      kullanimEkle(`claude:${model}`, kullanim);
       // Düşünme blokları (boş olabilir) atlanır; tüm metin blokları birleşir.
       const text = (data.content ?? [])
         .filter((b) => b.type === "text")
@@ -93,7 +97,16 @@ export function createGeminiProvider(apiKey: string, model = "gemini-3.8-flash")
         },
       );
       if (!res.ok) throw new Error(`Gemini API ${res.status}`);
-      const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const data = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+        usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number };
+      };
+      kullanimEkle(`gemini:${model}`, {
+        input: data.usageMetadata?.promptTokenCount ?? 0,
+        output: data.usageMetadata?.candidatesTokenCount ?? 0,
+        cacheRead: data.usageMetadata?.cachedContentTokenCount ?? 0,
+        cacheWrite: 0,
+      });
       const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("");
       if (!text) throw new Error("Gemini API boş cevap");
       return text;

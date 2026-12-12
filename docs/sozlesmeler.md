@@ -53,6 +53,7 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 | `companies`, `products`, `manuals`, `manual_chunks`, `error_codes`, `approvals`, `chat_logs` | A | B salt okur |
 | `analytics_events`, `assets_3d`, `parts` | B | A yalnızca `track()` ile yazar |
 | `v_chat_ozet` (tarih, ürün, locale, kaynaklı mı, risk, handoff, konu, `missing_warning`; metin yok) | A tanımlar | B rapor için okur (yalnızca servis rolüyle; anon göremez) |
+| `llm_kullanim_gunluk(gun_sayisi)` (gün, model, cevap, çağrı, giriş/çıkış/önbellek jetonu; 2026-12-12) | A tanımlar | Panel/rapor maliyet için okur (yalnızca servis rolü). Kaynak: `chat_logs` jeton sütunları (`llm_model`, `llm_calls`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`; migration `20261218090000_core_llm_kullanim`). `v_chat_ozet` değişmedi |
 
 - `0001_init.sql` ortak başlangıçtır. Sonrası: `<zaman>_core_*.sql` (A), `<zaman>_ext_*.sql` (B).
 - Şema değişikliği isteği: GitHub issue (şablon "Sözleşme / şema isteği") veya `docs/durum.md` "İstekler".
