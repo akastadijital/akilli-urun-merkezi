@@ -42,10 +42,18 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
   const [messages, setMessages] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [messages, busy]);
+
+  // Yavaş telefonda kullanıcı sayfa etkileşimli olmadan yazmaya başlayabilir. Giriş denetimsiz (defaultValue):
+  // hidrasyon yazılanı silmez; burada state'e alınır, Gönder düğmesi açılır.
+  useEffect(() => {
+    const erken = inputRef.current?.value ?? "";
+    if (erken) setQuestion(erken);
+  }, []);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,6 +64,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     const q = text.trim();
     if (!q || busy) return;
     setQuestion("");
+    if (inputRef.current) inputRef.current.value = "";
     // Geçmiş yalnızca tarayıcıda tutulur, her istekte gönderilir (sunucu saklamaz). Başarısız mesajlar girmez.
     const history = messages
       .filter((m) => !(m.role === "assistant" && m.failed))
@@ -222,7 +231,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
         <div className="flex gap-2">
           <input
             id={inputId}
-            value={question}
+            ref={inputRef}
+            defaultValue=""
             onChange={(e) => setQuestion(e.target.value)}
             maxLength={500}
             placeholder={t.placeholder}

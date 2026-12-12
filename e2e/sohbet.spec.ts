@@ -161,3 +161,20 @@ test.describe("netleştirici soru (375px)", () => {
     await ctx.close();
   });
 });
+
+// Yavaş telefonda kullanıcı sayfa etkileşimli olmadan yazmaya başlarsa yazdığı silinmemeli, Gönder açılmalı.
+// (Kontrollü giriş hidrasyonda değeri boş state'e eşitliyordu; yerel tam koşuda "selam" testi bu yüzden arada düşüyordu.)
+test("sayfa etkileşimli olmadan yazılan soru kaybolmaz, gönderilebilir", async ({ browser }) => {
+  const { ctx, page } = await trPage(browser);
+  await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 20 });
+  await page.goto("/p/pk-200", { waitUntil: "commit" });
+  const girdi = page.getByLabel("Sorunuz");
+  await girdi.waitFor({ state: "attached" });
+  await girdi.fill("merhaba", { force: true });
+  await expect(girdi).toHaveValue("merhaba", { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Gönder" })).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Gönder" }).click();
+  await expect(page.getByText(/servis asistanıyım/)).toBeVisible({ timeout: 20_000 });
+  await expect(girdi).toHaveValue("");
+  await ctx.close();
+});
