@@ -7,7 +7,8 @@
  * Kurallar (değişmez):
  *  - Yalnızca şu adresler: /p/<slug> (sayfa), /api/export?format=html|guvenlik (kılavuz, föy), /_next/static/ (derleme dosyaları).
  *  - /admin, /api/chat, /api/track, /onay, POST, Authorization başlıklı ve Range istekleri asla dokunulmaz.
- *  - Çevrimiçiyken ağ önceliklidir (revizyon güncel kalır); önbellek yalnızca ağ yokken ya da 4 sn'de cevap gelmezse devreye girer.
+ *  - Çevrimiçiyken ağ önceliklidir (revizyon güncel kalır); önbellek yalnızca ağ yokken, 4 sn'de cevap gelmezse ya da
+ *    sunucu 5xx dönerse devreye girer.
  *  - Önbelleğe yazmayı sayfa ister (mesaj): kaydedilen adres listesi doğrulanır, yalnızca yukarıdaki türler yazılır.
  *  - Kişisel veri saklanmaz; önbellekte yalnızca herkese açık kılavuz içeriği vardır.
  *
@@ -130,7 +131,11 @@ function olustur(ortam) {
     const secenek = tur === "sayfa" ? { ignoreVary: true, ignoreSearch: true } : { ignoreVary: true };
     const kayit = await c.match(istek.url, secenek);
     try {
-      return kayit ? await agiDene(istek, AG_ZAMAN_ASIMI) : await ag(istek);
+      const yanit = kayit ? await agiDene(istek, AG_ZAMAN_ASIMI) : await ag(istek);
+      // Sunucu ayakta ama hata veriyor (5xx; örn. veritabanı zaman aşımında /api/export 503): cihazdaki kayıt hata
+      // sayfasından iyidir. 4xx (ürün kaldırıldı, hız sınırı) sunucunun kararıdır, kayda düşülmez.
+      if (kayit && yanit && yanit.status >= 500) return kayit;
+      return yanit;
     } catch {
       return kayit || cevrimdisiYanit();
     }

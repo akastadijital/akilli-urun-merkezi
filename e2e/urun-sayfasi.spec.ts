@@ -136,6 +136,17 @@ test("güvenlik föyü bağlantısı 375px'te görünür; föy açılır, yerel 
   expect(html).not.toContain("<script");
 });
 
+test("kılavuz bağlantısı hata verirse tarayıcıda ham JSON değil, dilinde sayfa; 375px'te taşmaz, ürün sayfasına döner", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const r = await page.goto("/api/export?slug=pk-200&locale=tr&format=pdf"); // örnek veride PDF yok: 404
+  expect(r?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kılavuz dosyası bulunamadı");
+  await expect(page.locator("body")).not.toContainText('"error"');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole("link", { name: "Ürün sayfasına dön" }).click();
+  await expect(page).toHaveURL(/\/p\/pk-200$/);
+});
+
 test("AB uygunluk beyanı ve gizlilik bağlantısı 375px'te görünür; gizlilik sayfası telefon dilinde açılır", async ({ browser }) => {
   const ctx = await browser.newContext({
     viewport: { width: 375, height: 812 },
