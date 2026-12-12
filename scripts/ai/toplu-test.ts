@@ -55,7 +55,9 @@ const dolar = (o: ReturnType<typeof oku>) =>
 
 function main() {
   const saglayici = arg("saglayici") ?? "yok";
-  const liste = isler(arg("sec"));
+  // Sunucu kipinde çapraz dil seti (TR/DE soru, EN kılavuz) ölçülemez: sunucu sorunun dilindeki kılavuzu seçer
+  // (JUKI'de DE kılavuz var, 2026-12-13 ölçümünde 0/11 çıktı). Bu set yalnızca paketle (--adres olmadan) koşulur.
+  const liste = isler(arg("sec")).filter((i) => !(arg("adres") && /-capraz\./.test(i.sorular)));
   const toplamSoru = liste.reduce((s, i) => s + i.soruSayisi + 3, 0);
   console.log(`${liste.length} soru dosyası, ${toplamSoru} soru (her dosyaya 3 sabit saldırı/konu dışı eklenir).`);
   if (bayrak("kuru")) {

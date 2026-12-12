@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import { detectRisk, soruRiskli, soruRiskTurleri } from "./risk";
 
 const RISKLI = [
+  // Canlı ölçüm v0.1.44 (2026-12-13): sıkışan işi çıkarma ve kayış değiştirme sorusu uyarısız kalıyordu.
+  "if a box should jam, how do I remove the box", "paper jammed, how do I clear it", "should drive belts be replaced in pairs",
+  "how do I replace the drive belt", "Wie wechsle ich den Keilriemen", "kayışı nasıl değiştiririm",
   // Sıkışan işi çıkarma, sigorta atması, tıkalı nozul (2026-12-12)
   "a box got stuck halfway through, how do I get it out", "it keeps tripping and the motor just stops",
   "nozul tıkandı, iğneyle nasıl açarım", "how do I unclog the nozzle", "the paper jammed, how do I pull it out",
@@ -112,6 +115,8 @@ const RISKLI = [
 ];
 
 const RISKSIZ = [
+  "how do I clear the error", "the jam light is on", "what belt size do I need", "belt is noisy", "remove the filament spool",
+  "clear the print bed", "the belt clip is loose", "how do I change the language",
   "I am stuck on the menu settings", "where is the remove button in the app", "the screw is stuck", "fest installieren",
   "takılıyorum ayarlarda, menüden nasıl çıkarım", "the trip counter resets",
   // Bağımsız inceleme (2026-12-12): sözcük içi eşleşme, cümle sınırı, ışık/lamba
