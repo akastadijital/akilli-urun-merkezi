@@ -5,6 +5,7 @@
 //  - Panel önizlemesi: /admin/kurulum/pdf (Basic Auth)
 //  - Üretici onay bağlantısı: /onay/<jeton>/pdf (jeton)
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 
 /** dosyaYukle'nin yol biçimi: <firma>/<12 hex>-<güvenli ad>. Başka yol okunmaz. */
 export const PDF_YOLU = /^[a-z0-9][a-z0-9-]{0,79}\/[0-9a-f]{12}-[a-z0-9.-]+$/;
@@ -29,14 +30,48 @@ export function kendiPdfYolu(adres: string | null | undefined, onek: string): st
   return PDF_YOLU.test(yol) ? yol : null;
 }
 
-/** Özel `kaynak` kovasındaki dosya için kısa ömürlü imzalı adres; yoksa ya da hata olursa null. */
-export async function imzaliPdfAdresi(sb: SupabaseClient, yol: string): Promise<string | null> {
+/** Depo süre içinde cevap vermedi: geçici (rota 503 döner, "PDF yok" 404'ü değil). */
+export class PdfGeciciHata extends Error {
+  constructor() {
+    super("Depo zaman aşımı");
+    this.name = "PdfGeciciHata";
+  }
+}
+
+/**
+ * Özel `kaynak` kovasındaki dosya için kısa ömürlü imzalı adres; yoksa ya da hata olursa null.
+ * Depo `zamanAsimiMs` içinde cevap vermezse PdfGeciciHata fırlatır (storage-js createSignedUrl sinyal almaz).
+ */
+export async function imzaliPdfAdresi(
+  sb: SupabaseClient,
+  yol: string,
+  zamanAsimiMs = ACIK_OKUMA_ZAMAN_ASIMI_MS,
+): Promise<string | null> {
   if (!PDF_YOLU.test(yol)) return null;
+  let sure: ReturnType<typeof setTimeout> | undefined;
+  const zamanAsimi = new Promise<"zaman-asimi">((coz) => {
+    sure = setTimeout(() => coz("zaman-asimi"), zamanAsimiMs);
+  });
   try {
-    const r = await sb.storage.from("kaynak").createSignedUrl(yol, IMZA_SURESI);
+    const r = await Promise.race([sb.storage.from("kaynak").createSignedUrl(yol, IMZA_SURESI), zamanAsimi]);
+    if (r === "zaman-asimi") throw new PdfGeciciHata();
     return r.error || !r.data?.signedUrl ? null : r.data.signedUrl;
-  } catch {
+  } catch (e) {
+    if (e instanceof PdfGeciciHata) throw e;
     return null;
+  } finally {
+    clearTimeout(sure);
+  }
+}
+
+/** imzaliPdfAdresi'ni çağırıp geçici hatayı 503'e çevirir; adres yoksa `yok()`. */
+export async function imzaliYonlendir(sb: SupabaseClient, yol: string, yok: () => Response): Promise<Response> {
+  try {
+    const imzali = await imzaliPdfAdresi(sb, yol);
+    return imzali ? yonlendir(imzali) : yok();
+  } catch (e) {
+    if (!(e instanceof PdfGeciciHata)) throw e;
+    return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
   }
 }
 

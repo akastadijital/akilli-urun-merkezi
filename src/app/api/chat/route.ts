@@ -1,14 +1,17 @@
 // Sahip: A. AI servis asistanı uç noktası. Sözleşme: ChatRequest -> ChatAnswer (src/lib/contracts.ts).
 // Akış: doğrula -> hız sınırı -> onaylı kılavuz parçalarını getir -> ara -> (varsa LLM) -> kaynak sayfayla cevap.
 // Bilmiyorsa uydurmaz (handoff), riskte uyarı verir; chat_logs'a yalnızca konu özeti yazılır.
-import type { ChatAnswer } from "@/lib/contracts";
+import type { ChatAnswer, ChatRequest } from "@/lib/contracts";
 import { answerQuestion } from "@/lib/ai/answer";
 import { messages } from "@/lib/ai/messages";
 import { pickProvider } from "@/lib/ai/provider";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
+import { detectRisk, riskTurleri } from "@/lib/ai/risk";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
-import { dagitikIzin } from "@/lib/hiz-siniri";
+import { dagitikIzin, istemciIp } from "@/lib/hiz-siniri";
+import { AZAMI_SOHBET_GOVDE, sinirliGovdeOku } from "@/lib/govde";
 import { getServiceSupabase } from "@/lib/supabase";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 import { parseChatRequest } from "@/lib/validate";
 
 const perSession = createRateLimiter({ limit: 20, windowMs: 10 * 60_000 });
@@ -17,31 +20,54 @@ const perIp = createRateLimiter({ limit: 60, windowMs: 10 * 60_000 });
 // örnek başına 10 dakikada en çok 600 soru. Aynı sınırlar veritabanında bütün örnekler için ortak sayılır (dagitikIzin).
 const globalCeiling = createRateLimiter({ limit: 600, windowMs: 10 * 60_000 });
 
-function clientIp(request: Request): string {
-  // Önce platformun kendi yazdığı başlıklar (istemci taklit edemez), en son x-forwarded-for.
-  const h = request.headers;
-  return (
-    h.get("cf-connecting-ip")?.trim() ||
-    h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-    h.get("x-real-ip")?.trim() ||
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
-}
+// Önce platformun kendi yazdığı başlıklar (istemci taklit edemez), en son x-forwarded-for (src/lib/hiz-siniri.ts).
+const clientIp = (request: Request): string => istemciIp(request.headers);
 
 /** Supabase ayarlıysa servis rolüyle gerçek veri; hiç ayarlı değilse örnek veri; ayarlı ama anahtar yoksa güvenli yol (aktarma). */
 function resolveBackend(): { store: ChunkStore; log?: ChatLogger } | null {
-  const service = getServiceSupabase();
+  // Veritabanı süre sınırlı (LLM çağrıları ayrı, kendi süreleriyle: src/lib/ai/provider.ts).
+  const service = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (service) return { store: createSupabaseStore(service), log: createSupabaseLogger(service) };
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return { store: createDemoStore() };
   console.warn("SUPABASE_SERVICE_ROLE_KEY yok: /api/chat kılavuz parçalarını okuyamaz, her soruyu servise aktarır.");
   return null;
 }
 
+// Kılavuz okunamadı (arıza, ayar eksiği): "kılavuzda bulamadım" demek yanıltır, kullanıcı bilginin kılavuzda olmadığını sanar.
+// Özne asistan: makinedeki basılı kılavuz ve sayfadaki PDF kullanılabilir kalır (çeviri denetimi önerisi).
+const ULASILAMIYOR: Record<ChatRequest["locale"], string> = {
+  tr: "Asistan teknik bir sorun nedeniyle şu an kılavuza erişemiyor. Yanlış yönlendirmemek için tahmin yürütmüyorum; biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
+  en: "The assistant cannot access the manual right now due to a technical problem. To avoid misleading you, I will not guess; please try again a little later or contact an authorized service.",
+  de: "Der Assistent kann wegen eines technischen Problems gerade nicht auf die Betriebsanleitung zugreifen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
+};
+
+/**
+ * Kılavuza ulaşılamadığında (servis anahtarı yok, iç hata, veritabanı zaman aşımı) cevap: uydurmaz, servise aktarır.
+ * Riskli soruda kırmızı uyarı yine başta durur; normal yoldaki kural (src/lib/ai/answer.ts): risk konuşmanın HERHANGİ bir
+ * kullanıcı turunda sayılır, uyarı riskin türünü söyler. Kılavuz okunamadığı için 3D'de seçili parçanın risk bayrağı bilinmez:
+ * şüphede uyar, parça etiketinin kendisi de taranır (örn. basinc_sensoru, isitici, elektrik_panosu).
+ */
+function aktarmaCevabi(req: ChatRequest): ChatAnswer {
+  const msg = messages[req.locale];
+  const metinler = [
+    req.question,
+    ...(req.history ?? []).filter((t) => t.role === "user").map((t) => t.text),
+    ...(req.partContext ? [req.partContext.split("_").join(" ")] : []),
+  ];
+  const metin = ULASILAMIYOR[req.locale];
+  if (!metinler.some((s) => detectRisk(s))) return { answer: metin, sources: [], risk: false, handoff: true };
+  const turler = riskTurleri(metinler.join(" "));
+  const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
+  return { answer: `${uyari}\n\n${metin}`, sources: [], risk: true, handoff: true, warning: uyari };
+}
+
 export async function POST(request: Request) {
+  const govde = await sinirliGovdeOku(request, AZAMI_SOHBET_GOVDE);
+  if (govde.tur === "buyuk") return Response.json({ error: "too_large" }, { status: 413 });
+  if (govde.tur === "hata") return Response.json({ error: "invalid_json" }, { status: 400 });
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(govde.metin);
   } catch {
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }
@@ -51,33 +77,31 @@ export async function POST(request: Request) {
   if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request)) || !allowRequest(globalCeiling, "tum")) {
     return Response.json({ error: "rate_limited" }, { status: 429 });
   }
-  // Bellek sınırı yalnızca bu örneği görür; birden çok örnekte (sunucusuz) ortak tavan veritabanında.
-  const dagitik = await dagitikIzin(
-    getServiceSupabase(),
-    [
-      { tur: "sohbet:oturum", deger: req.sessionId, sinir: perSession.limit },
-      { tur: "sohbet:ip", deger: clientIp(request), sinir: perIp.limit },
-      { tur: "sohbet:tum", deger: "tum", sinir: globalCeiling.limit },
-    ],
-    perIp.windowMs / 1000,
-  );
-  if (!dagitik) return Response.json({ error: "rate_limited" }, { status: 429 });
-
-  const backend = resolveBackend();
-  if (!backend) {
-    const fallback: ChatAnswer = { answer: messages[req.locale].handoff, sources: [], risk: false, handoff: true };
-    return Response.json(fallback);
-  }
-
+  // Buradan sonraki her beklenmeyen hata (örn. bozuk Supabase adresinde istemci kurulumu) da 503 aktarma yoluna düşer:
+  // riskli soruda uyarı kaybolmaz, istemci genel hata göstermez.
   try {
+    // Bellek sınırı yalnızca bu örneği görür; birden çok örnekte (sunucusuz) ortak tavan veritabanında.
+    const dagitik = await dagitikIzin(
+      getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS }),
+      [
+        { tur: "sohbet:oturum", deger: req.sessionId, sinir: perSession.limit },
+        { tur: "sohbet:ip", deger: clientIp(request), sinir: perIp.limit },
+        { tur: "sohbet:tum", deger: "tum", sinir: globalCeiling.limit },
+      ],
+      perIp.windowMs / 1000,
+    );
+    if (!dagitik) return Response.json({ error: "rate_limited" }, { status: 429 });
+
+    const backend = resolveBackend();
+    if (!backend) return Response.json(aktarmaCevabi(req));
+
     // Demo sohbeti gerçek ürün istatistiğine (chat_logs, aylık rapor) karışmaz: kayıt yazılmaz.
     const answer = await answerQuestion(req, { ...backend, log: req.demo ? undefined : backend.log, provider: pickProvider() });
     if (!answer) return Response.json({ error: "not_found" }, { status: 404 });
     return Response.json(answer);
   } catch (err) {
     console.error("/api/chat hatası:", err instanceof Error ? err.message : err);
-    // Hata durumunda da uydurmayız: servise aktar.
-    const fallback: ChatAnswer = { answer: messages[req.locale].handoff, sources: [], risk: false, handoff: true };
-    return Response.json(fallback, { status: 503 });
+    // Hata durumunda da uydurmayız: servise aktar (riskli soruda uyarıyla).
+    return Response.json(aktarmaCevabi(req), { status: 503 });
   }
 }

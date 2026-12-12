@@ -156,6 +156,29 @@ describe("yanitla", () => {
     coz(yanit("geldi"));
     expect(await (await q).text()).toBe("geldi");
   });
+  it("sunucu hatası (5xx, örn. veritabanı zaman aşımında export 503) + kayıt var: kayıtlı kılavuz/sayfa döner", async () => {
+    const c = await caches.open(sw.SAYFA_ONBELLEK);
+    await c.put(KOK + "/api/export?slug=pk-200&locale=tr&format=guvenlik", yanit("kayitli-foy"));
+    await c.put(KOK + "/p/pk-200", yanit("kayitli-sayfa"));
+    for (const durum of [500, 502, 503, 504]) {
+      const k = kur(async () => yanit('{"error":"unavailable"}', durum));
+      expect(await (await k.yanitla(nav("/api/export?slug=pk-200&locale=tr&format=guvenlik"), "export")).text()).toBe("kayitli-foy");
+      expect(await (await k.yanitla(nav("/p/pk-200"), "sayfa")).text()).toBe("kayitli-sayfa");
+    }
+  });
+  it("sunucu hatası + kayıt yok: sunucunun cevabı olduğu gibi döner; 4xx (yok, hız sınırı) kayda düşmez", async () => {
+    const k503 = kur(async () => yanit("sunucu-hatasi", 503));
+    const r = await k503.yanitla(nav("/api/export?slug=pk-200&locale=de&format=html"), "export");
+    expect(r.status).toBe(503);
+    expect(await r.text()).toBe("sunucu-hatasi");
+
+    await (await caches.open(sw.SAYFA_ONBELLEK)).put(KOK + "/p/kaldirilan", yanit("eski-kayit"));
+    for (const durum of [404, 429]) {
+      const k = kur(async () => yanit("dort-yuz", durum));
+      const y = await k.yanitla(nav("/p/kaldirilan"), "sayfa");
+      expect(y.status).toBe(durum);
+    }
+  });
   it("derleme dosyası: önce önbellek (ikinci istek ağa gitmez); 200 dışı yazılmaz", async () => {
     const f = vi.fn(async () => yanit("js"));
     const k = kur(f);

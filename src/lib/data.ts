@@ -1,6 +1,7 @@
 import { bugunTr } from "./tarih";
 import { demoCompanies, demoProducts } from "./demo-data";
 import { getServiceSupabase, getSupabase as supabase } from "./supabase";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "./zaman-asimi";
 import type { Company, Locale, ManualVersion, Product } from "./types";
 
 // Supabase ortam değişkenleri yoksa (src/lib/supabase.ts) örnek veriyle çalışır.
@@ -9,24 +10,31 @@ function check(error: { message: string } | null, what: string) {
   if (error) throw new Error(`${what} sorgusu başarısız: ${error.message}`);
 }
 
+const FIRMA_ALANLARI = "slug, name, logo_url, service_whatsapp, service_email";
+
+interface FirmaSatiri {
+  slug: string;
+  name: string;
+  logo_url: string | null;
+  service_whatsapp: string | null;
+  service_email: string | null;
+}
+
+const firmaEsle = (data: FirmaSatiri): Company => ({
+  slug: data.slug,
+  name: data.name,
+  logoUrl: data.logo_url,
+  serviceWhatsapp: data.service_whatsapp,
+  serviceEmail: data.service_email,
+});
+
 export async function getCompany(slug: string): Promise<Company | null> {
   const db = supabase();
   if (!db) return demoCompanies.find((c) => c.slug === slug) ?? null;
 
-  const { data, error } = await db
-    .from("companies")
-    .select("slug, name, logo_url, service_whatsapp, service_email")
-    .eq("slug", slug)
-    .maybeSingle();
+  const { data, error } = await db.from("companies").select(FIRMA_ALANLARI).eq("slug", slug).maybeSingle<FirmaSatiri>();
   check(error, "companies");
-  if (!data) return null;
-  return {
-    slug: data.slug,
-    name: data.name,
-    logoUrl: data.logo_url,
-    serviceWhatsapp: data.service_whatsapp,
-    serviceEmail: data.service_email,
-  };
+  return data ? firmaEsle(data) : null;
 }
 
 interface UrunSatiri {
@@ -42,11 +50,21 @@ interface UrunSatiri {
 }
 
 export async function getProduct(slug: string): Promise<Product | null> {
-  const db = supabase();
-  if (!db) return demoProducts.find((p) => p.slug === slug) ?? null;
+  return (await getProductPage(slug))?.product ?? null;
+}
 
-  const ALANLAR =
-    "slug, name, model, serial_range, image_url, model_3d_url, companies(slug), manuals(locale, revision, published_at, pdf_url, status)";
+/**
+ * Ürün sayfası (/p/<slug>) için ürün + firması TEK sorguda: QR'dan açılışta veritabanına bir gidiş (önce ürün, sonra
+ * firma sırayla iki gidişti). Firma alanları getCompany ile aynı (anon'a açık sütunlar).
+ */
+export async function getProductPage(slug: string): Promise<{ product: Product; company: Company | null } | null> {
+  const db = supabase();
+  if (!db) {
+    const product = demoProducts.find((p) => p.slug === slug);
+    return product ? { product, company: demoCompanies.find((c) => c.slug === product.companySlug) ?? null } : null;
+  }
+
+  const ALANLAR = `slug, name, model, serial_range, image_url, model_3d_url, companies(${FIRMA_ALANLARI}), manuals(locale, revision, published_at, pdf_url, status)`;
   const sorgu = (alanlar: string) =>
     db.from("products").select(alanlar).eq("slug", slug).eq("status", "published").maybeSingle<UrunSatiri>();
   let { data, error } = await sorgu(`${ALANLAR}, declaration_url`);
@@ -55,7 +73,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
   check(error, "products");
   if (!data) return null;
 
-  const company = data.companies as unknown as { slug: string } | null;
+  const company = data.companies as unknown as FirmaSatiri | null;
   const manuals = (data.manuals ?? []) as {
     locale: Locale;
     revision: string;
@@ -64,7 +82,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
     status: string;
   }[];
 
-  return {
+  const product: Product = {
     slug: data.slug,
     companySlug: company?.slug ?? "",
     name: data.name,
@@ -91,6 +109,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
         pdfUrl: m.pdf_url,
       })),
   };
+  return { product, company: company ? firmaEsle(company) : null };
 }
 
 /**
@@ -100,7 +119,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
 export async function getDemoProduct(slug: string): Promise<Product | null> {
   const yayinda = await getProduct(slug);
   if (yayinda) return yayinda;
-  const db = getServiceSupabase();
+  const db = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (!db) return null;
   const { data, error } = await db
     .from("products")

@@ -49,7 +49,7 @@ async function Icerik() {
   if (sonuc.veri.length === 0) return <div className="mt-6"><Bos>Son 30 günde servise aktarılan soru ya da eksik uyarı yok.</Bos></div>;
   const hucre = "py-3 pr-6 last:pr-0";
   return (
-    <div className="mt-10 overflow-x-auto">
+    <div className="mt-10 overflow-x-auto" role="region" aria-label="Gelen kutusu tablosu" tabIndex={0}>
       <table className="w-full min-w-[44rem] border-collapse text-left text-[15px]">
         <caption className="sr-only">Servise aktarılan sorular ve kılavuzda eksik uyarılar, en yeni önce</caption>
         <thead className={`border-b text-xs ${CIZGI} ${SOLUK}`}>

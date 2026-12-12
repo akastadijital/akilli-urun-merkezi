@@ -1,11 +1,14 @@
 "use client";
 // Sahip: A. Ürün sayfasında 3D (B) ile sohbeti (A) bağlar: 3D'de seçilen parça sohbete partContext olur (sözleşme bölüm 2).
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import type { PartTag } from "@/lib/contracts";
 import type { Locale } from "@/lib/types";
-import { Viewer3D } from "@/modules/viewer3d";
-import { modelGetir } from "@/modules/viewer3d/katalog";
 import { ChatPanel } from "./ChatPanel";
+
+// 3D ve model kataloğu (Supabase istemcisi dahil, ~60 KB sıkıştırılmış) yalnızca 3D'li üründe indirilir.
+// Sunucu yine çizer: yer tutucu ilk HTML'de durur, sayfa kaymaz.
+const Viewer3D = dynamic(() => import("@/modules/viewer3d").then((m) => m.Viewer3D));
 
 export function ProductAssistant({
   productSlug,
@@ -27,7 +30,8 @@ export function ProductAssistant({
   useEffect(() => {
     if (!show3d) return;
     let iptal = false;
-    modelGetir(productSlug, locale)
+    import("@/modules/viewer3d/katalog")
+      .then(({ modelGetir }) => modelGetir(productSlug, locale))
       .then((m) => !iptal && m && setLabels(Object.fromEntries(m.parts.map((x) => [x.tag, x.label]))))
       .catch(() => {});
     return () => {

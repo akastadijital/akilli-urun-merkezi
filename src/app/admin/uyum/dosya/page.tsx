@@ -43,7 +43,11 @@ async function Icerik({ searchParams }: { searchParams: Promise<{ urun?: string 
 
 async function girdiBul(slug: string): Promise<UyumGirdisi | null | "anahtar-yok"> {
   const db = getServiceSupabase();
-  const hepsi = db ? await supabaseUyumGirdileri(db) : process.env.NEXT_PUBLIC_SUPABASE_URL ? null : ornekUyumGirdileri();
+  const hepsi = db
+    ? await supabaseUyumGirdileri(db, { slug })
+    : process.env.NEXT_PUBLIC_SUPABASE_URL
+      ? null
+      : ornekUyumGirdileri();
   if (!hepsi) return "anahtar-yok";
   return hepsi.find((g) => g.urun.slug === slug) ?? null;
 }

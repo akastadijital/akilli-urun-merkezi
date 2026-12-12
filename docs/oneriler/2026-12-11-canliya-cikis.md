@@ -20,7 +20,7 @@ Yazılım tarafı pilot için büyük ölçüde hazır; ilk gerçek QR'ı basmam
 | Telefonda çevrimdışı kılavuz | HTTPS alan adı (hizmet çalışanı güvenli bağlam ister) |
 | GS1 Digital Link `/01/<GTIN>` | Alan adı; GS1 Resolver kaydı (isteğe bağlı) |
 | Güvenlik föyü / uyum dosyasındaki kalıcı adres | `SITE_URL` (yoksa yerel adres yazılmıyor, boş kalıyor) |
-| İmzalı PDF adresi canlı sınaması | İlk sihirbaz yüklemesi (test DB'de Storage boş) |
+| ~~İmzalı PDF adresi canlı sınaması~~ | **Yapıldı (2026-12-11, TEST, exe v0.1.40):** panel, onay sayfası ve `/api/export?format=pdf` → 302 imzalı adres → 200 `application/pdf` (`docs/durum.md`, sihirbaz devri 3. adım). CANLI'da duman testiyle tekrar |
 | Tanıtım sitesi iletişim satırı | Marka kararı (`src/app/(site)/site.ts`) |
 
 ## 3. Karar sonrası adımlar (sırayla)

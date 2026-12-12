@@ -5,6 +5,7 @@
 | TR | EN | DE | Not |
 | --- | --- | --- | --- |
 | Acil durdurma butonu | Emergency stop button | Not-Halt-Taster | |
+| Yetkili servis | Authorized service | Autorisierter Service | Üreticinin servisi (aktarma). "Yetkili teknisyen" ayrı kavram: Qualified technician |
 | Kilitleme / etiketleme | Lockout/tagout (LOTO) | Lockout/Tagout (LOTO) | Çevrilmeden kısaltma korunur |
 | Koruyucu kapak | Guard | Schutzeinrichtung | |
 | Basınç sensörü | Pressure sensor | Drucksensor | |

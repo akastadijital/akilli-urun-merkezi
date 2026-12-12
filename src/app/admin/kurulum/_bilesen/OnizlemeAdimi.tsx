@@ -75,7 +75,7 @@ export function OnizlemeAdimi({
         {icerik.hataKodlari.length === 0 ? (
           <p className={`mt-2 text-sm ${SOLUK}`}>Kılavuzda hata kodu yok.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3 overflow-x-auto" role="region" aria-label="Hata kodları tablosu" tabIndex={0}>
             <table className={`w-full text-left text-sm ${MUREKKEP}`}>
               <thead>
                 <tr className={`border-b ${CIZGI}`}>

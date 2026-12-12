@@ -2,6 +2,7 @@
 // migration 20261208100000_ext_olcum_hiz_siniri.sql, oturum başına saatte 100 olay).
 // IP adresi yalnızca bellek içinde sayaç anahtarı olarak kullanılır; saklanmaz, günlüğe yazılmaz.
 import { allowRequest, createRateLimiter, type RateLimiter } from "@/lib/ai/ratelimit";
+import { istemciIp } from "@/lib/hiz-siniri";
 
 /** Ölçüm gövdesi küçük bir JSON'dur (~150 bayt); büyüğü okumadan reddedilir. */
 export const AZAMI_GOVDE = 2048;
@@ -21,14 +22,9 @@ export function olcumSinirlari(): OlcumSinirlari {
   };
 }
 
-/** Sayaç anahtarı için istemci IP'si: önce CDN'in güvenilir başlığı, sonra x-forwarded-for'un ilk değeri. */
+/** Sayaç anahtarı için istemci IP'si: önce platformun güvenilir başlığı, en son x-forwarded-for (src/lib/hiz-siniri.ts). */
 export function istemciAnahtari(h: Headers): string {
-  return (
-    h.get("cf-connecting-ip")?.trim() ||
-    h.get("x-real-ip")?.trim() ||
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "bilinmiyor"
-  );
+  return istemciIp(h);
 }
 
 /** Content-Length bildirilmiş ve sınırı aşıyorsa true. */

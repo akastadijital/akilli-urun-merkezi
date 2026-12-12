@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { _uyariSifirla, dagitikAnahtar, dagitikIzin } from "./hiz-siniri";
+import { _uyariSifirla, dagitikAnahtar, dagitikIzin, istemciIp } from "./hiz-siniri";
 
 function sahte(cevap: { data?: unknown; error?: { code?: string; message: string } | null; firlat?: boolean }) {
   const cagrilar: { ad: string; args: Record<string, unknown> }[] = [];
@@ -64,5 +64,14 @@ describe("dagitikIzin", () => {
     expect(await dagitikIzin(sahte({ firlat: true }) as never, kurallar, 600)).toBe(true);
     expect(uyari).toHaveBeenCalledTimes(1);
     expect(String(uyari.mock.calls[0][1])).toContain("migration uygulanmamış");
+  });
+});
+
+describe("istemciIp", () => {
+  it("platform başlığı x-forwarded-for'dan önce gelir; hiçbiri yoksa 'bilinmiyor'", () => {
+    expect(istemciIp(new Headers({ "x-forwarded-for": "1.1.1.1", "cf-connecting-ip": " 2.2.2.2 " }))).toBe("2.2.2.2");
+    expect(istemciIp(new Headers({ "x-forwarded-for": "1.1.1.1, 9.9.9.9", "x-vercel-forwarded-for": "3.3.3.3, 4.4.4.4" }))).toBe("3.3.3.3");
+    expect(istemciIp(new Headers({ "x-forwarded-for": "1.1.1.1, 9.9.9.9" }))).toBe("1.1.1.1");
+    expect(istemciIp(new Headers())).toBe("bilinmiyor");
   });
 });

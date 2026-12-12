@@ -5,6 +5,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
+import { istemciIp } from "@/lib/hiz-siniri";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { onaylayanMetni } from "@/modules/kurulum/onay";
 import { jetonGecerliMi, jetonOzeti } from "@/modules/onay/jeton";
@@ -25,7 +26,7 @@ const metin = (fd: FormData, ad: string): string => {
 
 async function istemci(): Promise<string> {
   const h = await headers();
-  return h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || h.get("cf-connecting-ip") || h.get("x-real-ip") || h.get("x-forwarded-for")?.split(",")[0]?.trim() || "bilinmiyor";
+  return istemciIp(h);
 }
 
 export async function kararGonder(_onceki: KararDurumu, fd: FormData): Promise<KararDurumu> {

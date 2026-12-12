@@ -5,19 +5,29 @@
 //          onaydan önce açık adresi yoktur; `@/lib/export/pdf-depo`), üreticinin kendi sitesindekine doğrudan
 //  - revision (isteğe bağlı): yerini yenisine bırakmış onaylı eski revizyon; dosyada "geçersiz" uyarısı olur
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
+import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { kaliciKok, renderSafetySheetHtml } from "@/lib/export/guvenlik";
+import { exportHatasi } from "@/lib/export/hata";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
-import { imzaliPdfAdresi, kendiPdfYolu, yayinOneki, yonlendir } from "@/lib/export/pdf-depo";
+import { imzaliYonlendir, kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
 import { locales } from "@/lib/i18n";
+import { istemciIp } from "@/lib/hiz-siniri";
 import { getServiceSupabase } from "@/lib/supabase";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 import type { Locale } from "@/lib/types";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const REVISION = /^[\p{L}\p{N} ._()\-/]{1,40}$/u;
 
+// Herkese açık ve her istekte kılavuzun tamamını veritabanından okur: bellek içi sınır (örnek başına).
+// Ürün sayfası her açılışta HTML kılavuz + güvenlik föyünü çevrimdışı için arka planda ister (public/sw.js), yani
+// IP sınırı bol: fabrika ağı arkasında çok kullanıcı. Genel tavan, IP başlığı döndürülerek aşılmaya karşı.
+const ipSiniri = createRateLimiter({ limit: 600, windowMs: 10 * 60_000 });
+const genelTavan = createRateLimiter({ limit: 6000, windowMs: 10 * 60_000 });
+
 function resolveStore(): ExportStore | null {
-  const service = getServiceSupabase();
+  const service = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (service) return createSupabaseExportStore(service);
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return createDemoExportStore();
   console.warn("SUPABASE_SERVICE_ROLE_KEY yok: /api/export kılavuzu okuyamaz.");
@@ -34,29 +44,34 @@ export async function GET(request: Request) {
   if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf" && format !== "guvenlik") || (revision !== undefined && !REVISION.test(revision))) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
-
-  const store = resolveStore();
-  if (!store) return Response.json({ error: "unavailable" }, { status: 503 });
+  const dil = locale as Locale;
+  // Tarayıcıda açılan bağlantıya dilinde kısa sayfa, diğer istemcilere JSON (src/lib/export/hata.ts).
+  const hata = (durum: number, kod: Parameters<typeof exportHatasi>[2]) => exportHatasi(request, durum, kod, dil, slug);
+  if (!allowRequest(ipSiniri, istemciIp(request.headers)) || !allowRequest(genelTavan, "tum")) return hata(429, "rate_limited");
 
   let manual;
   try {
-    manual = await store.load(slug, locale as Locale, revision);
+    // İstemci kurulumu da burada: bozuk Supabase adresinde genel 500 değil 503.
+    const store = resolveStore();
+    if (!store) return hata(503, "unavailable");
+    manual = await store.load(slug, dil, revision);
   } catch (e) {
     console.error("export hatası:", e instanceof Error ? e.message : e);
-    return Response.json({ error: "unavailable" }, { status: 503 });
+    return hata(503, "unavailable");
   }
-  if (!manual) return Response.json({ error: "not_found" }, { status: 404 });
+  if (!manual) return hata(404, "not_found");
 
   const service = getServiceSupabase();
   const kendiYol = service ? kendiPdfYolu(manual.pdfUrl, yayinOneki(service)) : null;
 
   if (format === "pdf") {
     if (service && kendiYol) {
-      const imzali = await imzaliPdfAdresi(service, kendiYol);
-      return imzali ? yonlendir(imzali) : Response.json({ error: "pdf_not_available" }, { status: 404 });
+      const r = await imzaliYonlendir(service, kendiYol, () => hata(404, "pdf_not_available"));
+      // Depo geçici hatası (imzalı adres alınamadı): pdf-depo JSON 503 döner; tarayıcıya dilinde sayfa.
+      return r.status === 503 ? hata(503, "unavailable") : r;
     }
     const pdf = safeHttpUrl(manual.pdfUrl);
-    if (!pdf) return Response.json({ error: "pdf_not_available" }, { status: 404 });
+    if (!pdf) return hata(404, "pdf_not_available");
     return Response.redirect(pdf, 302);
   }
 

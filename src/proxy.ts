@@ -1,16 +1,42 @@
 // ORTAK dosya: Next.js projede tek bir proxy (eski adıyla middleware) dosyasına izin verir.
-// Şu an yalnızca /admin (B) korumasını yapar; başka yol eklenecekse matcher'a ekleyip dallandırın.
+// /admin (B) korumasını ve /admin dışındaki (herkese açık) sunucu eylemlerinin gövde sınırını yapar; başka yol
+// eklenecekse matcher'a ekleyip dallandırın.
 import { type NextRequest, NextResponse } from "next/server";
 import { adminYetkisi } from "./app/admin/yetki";
 import { allowRequest, createRateLimiter, recentCount } from "./lib/ai/ratelimit";
+import { istemciIp } from "./lib/hiz-siniri";
 
 // Kaba kuvvet sınırı: yanlış kimlik bilgisi gönderen istemci (IP) 10 dakikada en çok 10 kez denemeli; sonrası 429.
 // Bellek içi (örnek başına). Masaüstü uygulamasında kimlik bilgisi kabuktan otomatik gelir, etkilenmez.
 const YANLIS_DENEME = createRateLimiter({ limit: 10, windowMs: 10 * 60_000 });
-const istemciAnahtari = (r: NextRequest) => (r.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "yerel";
+// İstemci önce platformun yazdığı başlıktan (cf-connecting-ip, x-vercel-forwarded-for, x-real-ip): istemci taklit
+// edemez. Yalnızca x-forwarded-for'a bakılsaydı her denemede başlığı değiştiren kaba kuvvet sınırı aşardı.
+const istemciAnahtari = (r: NextRequest) => {
+  const ip = istemciIp(r.headers);
+  return ip === "bilinmiyor" ? "yerel" : ip;
+};
+
+/**
+ * Sunucu eylemi gövde sınırı (next.config.ts) panelin PDF yüklemesi için 60 MB ve geneldir. /admin dışında herkese
+ * açık tek eylem üretici onay formu (`/onay/<jeton>`: ad, unvan, not ≤ 2000 karakter); 64 KB bol. Büyük gövde,
+ * ayrıştırılmadan önce Content-Length ile reddedilir; uzunluğu bildirmeyen (chunked) eylem isteği kabul edilmez
+ * (tarayıcı eylem isteğinde uzunluğu her zaman bildirir).
+ */
+export const AZAMI_ACIK_EYLEM = 64 * 1024;
+
+function adminYolu(yol: string): boolean {
+  return yol === "/admin" || yol.startsWith("/admin/");
+}
 
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/admin" || request.nextUrl.pathname.startsWith("/admin/")) {
+  if (request.headers.has("next-action") && !adminYolu(request.nextUrl.pathname)) {
+    const ham = request.headers.get("content-length");
+    const n = ham === null ? Number.NaN : Number(ham);
+    if (!Number.isFinite(n)) return new NextResponse(null, { status: 411, headers: { "Cache-Control": "no-store" } });
+    if (n > AZAMI_ACIK_EYLEM) return new NextResponse(null, { status: 413, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.next();
+  }
+  if (adminYolu(request.nextUrl.pathname)) {
     const sonuc = adminYetkisi(
       request.headers.get("authorization"),
       process.env.ADMIN_KULLANICI,
@@ -43,5 +69,10 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*"],
+  matcher: [
+    "/admin",
+    "/admin/:path*",
+    // Herkese açık sunucu eylemi istekleri (gövde sınırı); sayfa ve statik dosya istekleri proxy'den geçmez.
+    { source: "/((?!admin|_next/static|_next/image).*)", has: [{ type: "header", key: "next-action" }] },
+  ],
 };

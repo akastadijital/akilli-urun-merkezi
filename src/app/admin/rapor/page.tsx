@@ -315,7 +315,7 @@ function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
         <h2 id="urunler" className="mb-2 font-semibold">
           Ürün bazında
         </h2>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Ürün bazında tablo" tabIndex={0}>
           <table className="w-full min-w-[520px] text-sm print:min-w-0">
             <thead className="text-left text-xs text-neutral-500">
               <tr>

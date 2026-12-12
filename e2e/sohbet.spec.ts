@@ -78,6 +78,21 @@ test.describe("/p/pk-200 servis asistanı", () => {
     await ctx.close();
   });
 
+  test("sunucu cevap vermezse 'Kılavuz taranıyor…' sonsuza kalmaz: süre dolunca 'ulaşılamıyor'", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.clock.install();
+    await page.route("**/api/chat", () => {}); // istek asılı kalır, cevap gelmez
+    await page.goto("/p/pk-200");
+    await sor(page, "bant takıldı");
+    await expect(page.getByText("Kılavuz taranıyor…")).toBeVisible();
+    await page.clock.fastForward(60_000);
+    await expect(page.getByText("Kılavuz taranıyor…")).toBeVisible(); // en uzun sunucu yolu (50 sn) kesilmez
+    await page.clock.fastForward(31_000);
+    await expect(page.getByText(/Sunucuya şu an ulaşılamıyor/)).toBeVisible();
+    await expect(page.getByText("Kılavuz taranıyor…")).toHaveCount(0);
+    await ctx.close();
+  });
+
   test("3D'de parça seçilince sohbete bağlam olur ve istekle gider", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     await page.goto("/p/pk-200");
@@ -145,4 +160,21 @@ test.describe("netleştirici soru (375px)", () => {
     expect(await taşma(page)).toBeLessThanOrEqual(0);
     await ctx.close();
   });
+});
+
+// Yavaş telefonda kullanıcı sayfa etkileşimli olmadan yazmaya başlarsa yazdığı silinmemeli, Gönder açılmalı.
+// (Kontrollü giriş hidrasyonda değeri boş state'e eşitliyordu; yerel tam koşuda "selam" testi bu yüzden arada düşüyordu.)
+test("sayfa etkileşimli olmadan yazılan soru kaybolmaz, gönderilebilir", async ({ browser }) => {
+  const { ctx, page } = await trPage(browser);
+  await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 20 });
+  await page.goto("/p/pk-200", { waitUntil: "commit" });
+  const girdi = page.getByLabel("Sorunuz");
+  await girdi.waitFor({ state: "attached" });
+  await girdi.fill("merhaba", { force: true });
+  await expect(girdi).toHaveValue("merhaba", { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Gönder" })).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Gönder" }).click();
+  await expect(page.getByText(/servis asistanıyım/)).toBeVisible({ timeout: 20_000 });
+  await expect(girdi).toHaveValue("");
+  await ctx.close();
 });

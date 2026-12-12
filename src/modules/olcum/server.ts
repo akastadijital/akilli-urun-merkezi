@@ -1,6 +1,7 @@
 // Sahip: B. Ölçüm olayını analytics_events tablosuna yazar (yalnızca sunucuda çağrılır).
 import type { TrackEvent } from "../../lib/contracts";
 import { getServiceSupabase } from "../../lib/supabase";
+import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "../../lib/zaman-asimi";
 
 export type RecordResult = "stored" | "skipped" | "unknown_product";
 
@@ -11,7 +12,7 @@ export type RecordResult = "stored" | "skipped" | "unknown_product";
  * Servis rolü RLS'i aştığı için "yalnızca yayınlanmış ürün" koşulu aşağıda açıkça uygulanır.
  */
 export async function recordEvent(e: TrackEvent, country: string | null): Promise<RecordResult> {
-  const db = getServiceSupabase();
+  const db = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (!db) return "skipped";
 
   const { data: product, error: lookupError } = await db
