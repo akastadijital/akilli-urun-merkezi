@@ -100,6 +100,33 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
     ])
       expect(uyariCumleleri(c), c).toEqual([]);
   });
+  it("veri/ayar kaybı notu, 'thermal shock' ve 'also, check' kurulum adımı uyarı değildir (tam kılavuz denemesi)", () => {
+    for (const c of [
+      "(caution) If the power is turned oFF before carrying out this procedure, the changed content is not updated.",
+      "(caution) Do not turn oFF the power on the way of initializing operation.",
+      "The heated bed will quickly heat the enclosure and reduce the thermal shock on the extruded filament.",
+      "Also, check the three pins above it - there must be a jumper on the two pins closer to the center of the board.",
+    ])
+      expect(uyariCumleleri(c), c).toEqual([]);
+    // Ama insana tehlike söyleyen benzerleri uyarı olarak kalır.
+    for (const c of [
+      "Do not turn off the power while the guard is open - the needle may cause injury.",
+      "Touching the heated bed can cause an electric shock or burns.",
+      "⚠ ADDED WARNING: Turn the power switch OFF before checking the motor pulley.",
+    ])
+      expect(uyariCumleleri(c), c).toEqual([c]);
+  });
+  it("A'nın emniyet incelemesi (2026-12-11): başlatma sırasında hareketli parça ve cam kırılması uyarı kalır", () => {
+    for (const c of [
+      "WARNING: Keep hands away during initialization, the needle bar moves.",
+      "(caution) Keep your hands away from the needle during initializing operation, the needle bar moves.",
+      "CAUTION: Avoid thermal shock to the glass, it may shatter.",
+      "Avoid thermal shock: the hot ceramic plate may crack.",
+    ])
+      expect(uyariCumleleri(c), c).toEqual([c]);
+    // Veri kaybı notları yine uyarı değil.
+    expect(uyariCumleleri("(caution) Do not turn oFF the power on the way of initializing operation.")).toEqual([]);
+  });
   it("çok cümleli metinden yalnızca uyarı cümlelerini, sırayla ve yinelenmeden verir", () => {
     const t = "Gergi vidasını gevşetin. Sıcak nozula dokunmayın. Kayışı takın.\nSıcak nozula dokunmayın.";
     expect(uyariCumleleri(t)).toEqual(["Sıcak nozula dokunmayın."]);
@@ -107,6 +134,17 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
 });
 
 describe("talimatMi ve enerji kesme", () => {
+  it("canlı ölçüm (EMAX, 2026-12-11): kapatma, basınç boşaltma ve zarflı adımlar talimattır; yasak ve tanım cümlesi değil", () => {
+    for (const c of [
+      "Shut the compressor off and let it sit for one hour.",
+      "Before opening any drain valve, relieve all internal pressure from the system.",
+      "Slightly open the drain valve located under the tank.",
+      "Close the drain valve after the water has drained.",
+    ])
+      expect(talimatMi(c, "en"), c).toBe(true);
+    for (const c of ["The PTO shaft shield is a non-rotating design.", "Never wash down the machine.", "Do not grease the slip clutch."])
+      expect(talimatMi(c, "en"), c).toBe(false);
+  });
   it("emir kipi adımları tanır (en/de mastar dahil)", () => {
     expect(talimatMi("Clamp one end of the PTO shaft in a vise and cut the shield.", "en")).toBe(true);
     expect(talimatMi("Die Feststellschraube 1 lösen.", "de")).toBe(true);

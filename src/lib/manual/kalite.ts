@@ -97,6 +97,23 @@ export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
     ekle("okunamayan-karakter", "dikkat", `${bozuk.length} bölümde ${adet} okunamayan karakter (�) var: PDF'in yazı tipi bazı harfleri metne çevirmiyor. Kaynak PDF'le karşılaştırıp düzeltin ya da metni elle işleyin (/kilavuz-isle).`, yer);
   }
 
+  // 2c) Şüpheli glif: denetim karakteri, özel kullanım alanı simgesi ya da rakamın içinde harf ("3.i5 A", "i50"). Bozuk yazı
+  // tipi "1"i "i" ile aynı karaktere eşleyebiliyor (JUKI); kalan sayı yanlış okunur ve asistanın sayı denetimi doğru cevabı
+  // reddeder (canlı tanı 2026-12-11). Uyarı: kaynak PDF'le karşılaştırılmalı.
+  const SUPHELI = /[\u0001-\u0008\u000B\u000C\u000E-\u001F\uE000-\uF8FF]|\d[.,]?[iIl]\d|(?<![\p{L}\d])[iIl]\d{2,}(?![\p{L}\d])/u;
+  const supheli = p.parcalar.filter((c) => SUPHELI.test(c.baslik) || SUPHELI.test(c.metin));
+  if (supheli.length > 0) {
+    const ornek = supheli
+      .slice(0, 3)
+      .map((c) => {
+        const m = `${c.baslik}\n${c.metin}`.match(SUPHELI)!;
+        const goster = m[0].replace(/[\u0001-\u001F\uE000-\uF8FF]/gu, (x) => `U+${x.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`);
+        return `“${c.baslik}” (${sayfaMetni(c.sayfaBaslangic, c.sayfaBitis)}): “${goster}”`;
+      })
+      .join(", ");
+    ekle("supheli-glif", "dikkat", `${supheli.length} bölümde şüpheli karakter ya da harf içeren sayı var (ör. ${ornek}). PDF'in yazı tipi bazı rakam/simgeleri yanlış çevirmiş olabilir; kaynak PDF'le karşılaştırın.`, ornek);
+  }
+
   // 3) Risk tutarlılığı
   const riskli = p.parcalar.filter((c) => c.risk);
   const gozdenGecirilen = p.parcalar.filter((c) => !c.risk && c.riskGozdenGecirildi === true && detectRisk(`${c.baslik} ${c.metin}`));

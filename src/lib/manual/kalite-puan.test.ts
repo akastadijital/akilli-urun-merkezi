@@ -40,6 +40,19 @@ describe("kaliteDegerlendir: okunamayan karakter", () => {
   });
 });
 
+describe("kaliteDegerlendir: şüpheli glif (JUKI '3.i5 A', EMAX özel simge)", () => {
+  it("rakam içinde harf, denetim karakteri ve özel alan simgesi dikkat olarak bildirilir", () => {
+    for (const metin of ["Use a 3.i5 A fuse.", "Set the speed to i50 sti/min.", "Daily \uf02a Check oil level.", "Step \u0018) Open the cover."]) {
+      const b = kaliteDegerlendir(paket([parca(1, 2, { risk: true, metin })])).bulgular.find((x) => x.kod === "supheli-glif");
+      expect(b, metin).toMatchObject({ onem: "dikkat" });
+    }
+  });
+  it("model adı ve normal sayılar bulgu sayılmaz", () => {
+    for (const metin of ["Original Prusa i3 MK3S printer.", "Use M8x12 bolts, 120 V, 3.15 A.", "Pin CN36-4 and E811.", "Lift the lid 10 mm."])
+      expect(kodlar(paket([parca(1, 2, { risk: true, metin })])), metin).not.toContain("supheli-glif");
+  });
+});
+
 describe("kaliteDegerlendir", () => {
   const temiz = () =>
     paket(
