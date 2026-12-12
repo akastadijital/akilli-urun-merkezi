@@ -55,6 +55,8 @@ interface Paragraf {
   t: string;
   bas: number;
   bit: number;
+  /** Paragraf sayfa sınırını aşıyorsa yeni sayfanın metinde başladığı yer (bölünen parçanın gerçek sayfası için). */
+  gecis?: { ofs: number; sayfa: number }[];
 }
 
 const bosluk = (s: string) =>
@@ -93,6 +95,11 @@ function icindekilerSayfasi(satirlar: string[]): boolean {
 const NUMARALI = /^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+(\p{L}[^\n]{1,88})$/u;
 const BOLUM_ADI = /^(chapter|bölüm|bolum|kapitel|section|abschnitt)\s+\d+\b/i;
 const OLCU = /^\d+\s*(mm|cm|m|kg|g|v|a|w|hz|bar|psi|°c|°f|%|x)\b/i;
+// Büyük harfsiz ve numarasız da olsa sayfanın başında tek başına duran arka bölüm adları başlıktır: parça listesi ve
+// garanti, önceki bölümün (Avantco'da "AFTER USE") devamı sanılırsa o bölümün uyarısı parça numarası sorusuna eklenir.
+// Yalnızca sayfa başında: sayfa ortasındaki "Warranty" (Prusa) ara başlıktır, arkasındaki emniyet metnini yutar.
+const ARKA_BOLUM =
+  /^(?:(?:spare |replacement )?parts? (?:key|list|diagram|breakdown)|exploded view|wiring diagram|(?:equipment |product )?(?:limited )?(?:replacement )?warranty|ersatzteil(?:e|liste)|garantie|gew[äa]hrleistung|yedek par[çc]a(?: listesi)?|garanti(?: belgesi| ko[şs]ullar[ıi])?)$/i;
 
 /** Başlık mı? Seviye (1 = en üst) ve metin ya da null. Cümle (noktalama ile biten) ve ölçü satırları başlık değildir. */
 /** Tek başına duran uyarı sinyal sözcüğü (ANSI/ISO etiketi) başlık değildir: altındaki metin önceki bölümün parçasıdır. */
@@ -110,6 +117,10 @@ export function baslikMi(satir: string): { seviye: number; metin: string } | nul
   const t = bosluk(satir);
   if (t.length < 3 || t.length > 90) return null;
   if (SINYAL.test(t)) return null;
+  // Web/e-posta adresi başlık değildir ("4 www.AvantcoEquipment.com" sayfa altı); sonu okunamayan glifle biten satır
+  // cümledir: eşlemesiz glif çoğu zaman noktadır ("…LUBRICATE THE BLADE AND PLATE�", Avantco).
+  // Numarasından sonra okunamayan glif gelen satır ("11� SAVE THESE INSTRUCTIONS") madde listesinin öğesidir.
+  if (/www\.|https?:\/\/|\S@\S|\.(?:com|net|org|eu|de|tr)\b/i.test(t) || /\uFFFD$/.test(t) || /^\d{1,3}\uFFFD/.test(t)) return null;
   // Ünlemle biten ya da (numarasından sonra) içinde cümle sınırı olan satır cümledir.
   const govde = t.replace(/^\d{1,2}(?:\.\d{1,2}){0,3}\.?\s+/, "");
   if (/[!?]$/.test(t) || /\S[.!?;:]\s+\S/.test(govde)) return null;
@@ -163,7 +174,9 @@ function paragrafla(satirlar: Satir[]): Paragraf[] {
     if (p && (MADDE.test(x.s) || KOD_BASI.test(x.s))) kapat();
     if (!p) p = { t: x.s, bas: x.sayfa, bit: x.sayfa };
     else {
-      p.t = /\p{L}-$/u.test(p.t) && /^\p{Ll}/u.test(x.s) ? p.t.slice(0, -1) + x.s : `${p.t} ${x.s}`;
+      const tireli = /\p{L}-$/u.test(p.t) && /^\p{Ll}/u.test(x.s);
+      if (x.sayfa !== p.bit) (p.gecis ??= []).push({ ofs: tireli ? p.t.length - 1 : p.t.length + 1, sayfa: x.sayfa });
+      p.t = tireli ? p.t.slice(0, -1) + x.s : `${p.t} ${x.s}`;
       p.bit = x.sayfa;
     }
   }
@@ -184,6 +197,14 @@ function numaraKarsilastir(a: number[], b: number[]): number {
  */
 const ADIM_FIILI =
   /^(press|select|set|turn|remove|install|loosen|tighten|determine|finish|check|make|use|open|close|insert|pull|push|attach|connect|place|put|move|drücken|wählen|lösen|ziehen|öffnen|bas|seç|çevir|sök|tak|gevşet|sık)(?!\p{L})/iu;
+
+/** Bir sayfada bu kadar noktasız numaralı satır ("12 Gear Box") varsa parça/şekil tablosudur, bölüm başlığı değil. */
+const TABLO_ESIGI = 6;
+/**
+ * Kısımsız belgede tablo satırı zincirden tümüyle çıkarılır; eşik daha yüksek: küçük tablo (3M kumanda listesi, sayfada
+ * 5-6 satır) çıkınca yerine işlem adımları başlık oluyordu. Büyük parça listesi (Avantco: bir sayfada 36 satır) çıkar.
+ */
+const BUYUK_TABLO_ESIGI = 10;
 
 /** Numaralandırmanın "1"den yeniden başlaması (yeni kısım) zincire bu kadar ağırlık kaybettirir: tek başına madde listesi değmez. */
 const YENI_KISIM_CEZASI = 1.5;
@@ -209,7 +230,9 @@ function sirayaUyanlar(adaylar: number[][], agirlik: number[], kisimBasi: boolea
     if (uzun[i] > uzun[en]) en = i;
   }
   const secili = new Set<number>();
-  for (let i = n > 0 ? en : -1; i >= 0; i = onceki[i]) secili.add(i);
+  // Hiçbir aday geçerli değilse (hepsi -Infinity: tablo satırı, küçük harfli madde) ilk aday da seçilmez.
+  if (n === 0 || uzun[en] === -Infinity) return secili;
+  for (let i = en; i >= 0; i = onceki[i]) secili.add(i);
   return secili;
 }
 
@@ -258,7 +281,7 @@ function kisimAgirliklari(adaylar: BaslikAdayi[], temel: number[]): number[] {
   for (const a of adaylar) if (!noktaliMi(a)) sayfadaTablo.set(a.satir.sayfa, (sayfadaTablo.get(a.satir.sayfa) ?? 0) + 1);
   return adaylar.map((a, i) => {
     let w = temel[i];
-    if (!noktaliMi(a)) w *= (sayfadaTablo.get(a.satir.sayfa) ?? 0) >= 6 ? 0.06 : 0.3;
+    if (!noktaliMi(a)) w *= (sayfadaTablo.get(a.satir.sayfa) ?? 0) >= TABLO_ESIGI ? 0.06 : 0.3;
     if (kucukHarfli(a)) w *= 0.6;
     if (adimMi(a)) w *= 0.5;
     return w;
@@ -303,7 +326,8 @@ function bolumle(
       if (kenar.has(k) && (numara.test(h) || /^\d{1,3}$/.test(h))) return;
       if (h.length <= 80 && ortak.has(h.replace(/\d+/g, "#"))) return;
       if (NOKTALI.test(h)) return;
-      const b = baslikMi(h);
+      const sayfaBasi = doluIdx.indexOf(k) <= 2;
+      const b = baslikMi(h) ?? (sayfaBasi && ARKA_BOLUM.test(bosluk(h)) ? { seviye: 2, metin: bosluk(h) } : null);
       // Küçük harfli aday ("12 in.", "50 ft.") başlık seçilmezse metni değişmemeli: özgün satır kalır.
       const satir: HamSatir = { s: b && !/^[\d.]+\s+\p{Ll}/u.test(b.metin) ? b.metin : h, sayfa };
       if (b) {
@@ -321,6 +345,9 @@ function bolumle(
   // Eşit uzunlukta zincirlerde başlığa benzeyen (kısa, " - " içermeyen) aday tercih edilir.
   const temelAgirlik = adaylar.map((a) => 1 + (a.satir.s.length <= 40 && !/ [-–] /.test(a.satir.s) ? 0.25 : 0));
   const kisimli = kisimliBelge(adaylar);
+  const sayfadaNoktasiz = new Map<number, number>();
+  for (const a of adaylar) if (!noktaliMi(a)) sayfadaNoktasiz.set(a.satir.sayfa, (sayfadaNoktasiz.get(a.satir.sayfa) ?? 0) + 1);
+  const tabloSatiri = (a: BaslikAdayi) => !noktaliMi(a) && (sayfadaNoktasiz.get(a.satir.sayfa) ?? 0) >= BUYUK_TABLO_ESIGI;
   const uyan = kisimli
     ? sirayaUyanlar(
         adaylar.map((a) => a.no),
@@ -331,7 +358,9 @@ function bolumle(
         adaylar.map((a) => a.no),
         // Küçük harfli numaralı satır yalnızca kısımlı belgede başlık olur (küçük büyük harf yazı tipi); öbür belgede
         // zincire hiç girmez (madde, ölçü "1.01 bar"), bölümleme eskisi gibi kalır.
-        temelAgirlik.map((w, i) => (kucukHarfli(adaylar[i]) ? -Infinity : w)),
+        // Noktasız numaralı satır aynı sayfada çoksa parça/şekil tablosudur ("1 Bronze Bushing … 43 Running Capacitor",
+        // Avantco): artan numaraları gerçek başlıkları bastırmasın diye zincire girmez.
+        temelAgirlik.map((w, i) => (kucukHarfli(adaylar[i]) || tabloSatiri(adaylar[i]) ? -Infinity : w)),
       );
   const reddedilen = new Set(adaylar.filter((_, i) => !uyan.has(i)).map((a) => a.satir));
 
@@ -356,13 +385,74 @@ function bolumle(
 
 /** Çok uzun tek paragrafı cümle sınırından PARCA_UST altı parçalara böler. */
 function paragrafBol(p: Paragraf): Paragraf[] {
-  if (p.t.length <= PARCA_UST) return [p];
+  if (p.t.length <= PARCA_UST && !p.gecis?.length) return [p];
+  const imlec = { ofs: 0 };
+  // Önce sayfa sınırından: her sayfanın metni ayrı parçada başlar, kaynak sayfa doğru çıkar (Avantco parça listesi
+  // 7. sayfada ama 5. sayfada başlayan paragrafın içindeydi). Kısa kalan sayfa parçası komşusuna katılır.
+  return sayfaKesitleri(p).flatMap((t) => paragrafBolMetin({ ...p, t }).map((x) => parcaSayfasi(p, x, imlec)));
+}
+
+/** Sayfa sınırında kesilecek en kısa kesit: daha kısası (cümlenin sayfaya taşan ucu) komşusunda kalır. */
+const SAYFA_KESIT_ALT = 300;
+
+function sayfaKesitleri(p: Paragraf): string[] {
+  // Kesim cümle sonuna kaydırılır: sayfaya taşan cümle bölünmez (ikiye bölünen uyarı cümlesi uyarı olarak tanınmaz).
+  // Yeni sayfada yakında cümle sonu yoksa sözcük sınırında kesilir (tireyle birleşen sözcük bölünmez).
+  // Sayfanın sonunda tek başına kalan uyarı etiketi ("WARNING", "DANGER") arkasındaki cümleyle (yeni sayfa) gider:
+  // etiketinden ayrılan uyarı cümlesi uyarı olarak tanınmaz (EMAX "WARNING WARNING | Use only genuine … Oil").
+  const etiketSonu = new RegExp(String.raw`(?:(?<![\p{L}])(?:${SINYAL_SOZ})[\s!:]*)+$`, "iu");
+  const etiketiAl = (o: number) => {
+    const m = etiketSonu.exec(p.t.slice(0, o));
+    // Yalnızca büyük harfle başlayan etiket ("WARNING", "Caution"); cümle içindeki "not" ya da "note" değil.
+    const etiket = m && m[0].trim().split(/[\s!:]+/).every((w) => /^\p{Lu}/u.test(w));
+    return m && etiket && m.index > 0 ? m.index : o;
+  };
+  const kes = (p.gecis ?? [])
+    .map((g) => etiketiAl(kesimYeri(g)))
+    .filter((o) => o > 0 && o < p.t.length);
+  function kesimYeri(g: { ofs: number }): number {
+    {
+      // Okunamayan glif (U+FFFD) bu aşamada henüz onarılmadı; çoğu zaman noktadır (glif-onar.ts).
+      // Yalnızca yeni sayfa küçük harfle başlıyorsa cümle sayfaya taşmıştır; büyük harf, rakam ya da önceki sayfa noktalama
+      // ile bitiyorsa kesim sayfa başında kalır (içindekiler "… 8 Index" + "General Safety Warnings …").
+      if (/[.!?:\uFFFD]\s*$/.test(p.t.slice(0, g.ofs)) || !/^\p{Ll}/u.test(p.t.slice(g.ofs))) return g.ofs;
+      const cumle = /(?<![\d\s])[.!?\uFFFD](?=\s)/g; // "1." madde numarası cümle sonu değil
+      cumle.lastIndex = g.ofs;
+      const m = cumle.exec(p.t);
+      if (m && m.index - g.ofs <= SAYFA_KESIT_ALT) return m.index + 1;
+      let o = g.ofs;
+      while (o > 0 && o < p.t.length && /\S/.test(p.t[o - 1]) && /\S/.test(p.t[o])) o++;
+      return o;
+    }
+  }
+  const aralik: [number, number][] = [];
+  let bas = 0;
+  for (const o of [...kes, p.t.length]) {
+    if (o <= bas) continue;
+    // Kısa sayfa parçası (sayfaya taşan cümle ucu, şekil etiketi) önceki kesite katılır; ilk kesit kalır.
+    if (aralik.length && p.t.slice(bas, o).trim().length < SAYFA_KESIT_ALT) aralik[aralik.length - 1][1] = o;
+    else aralik.push([bas, o]);
+    bas = o;
+  }
+  return aralik.map(([a, b]) => p.t.slice(a, b).trim()).filter(Boolean);
+}
+
+/** Bölünen parçanın sayfası: metindeki yerine düşen sayfa geçişlerinden (yoksa paragrafın sayfaları). */
+function parcaSayfasi(p: Paragraf, t: string, imlec: { ofs: number }): Paragraf {
+  const at = p.t.indexOf(t, imlec.ofs);
+  if (at < 0 || !p.gecis?.length) return { t, bas: p.bas, bit: p.bit };
+  imlec.ofs = at + t.length;
+  const sayfaAt = (o: number) => p.gecis!.reduce((s, g) => (g.ofs <= o ? g.sayfa : s), p.bas);
+  return { t, bas: sayfaAt(at), bit: sayfaAt(at + t.length - 1) };
+}
+
+function paragrafBolMetin(p: Paragraf): string[] {
   const cumleler = p.t.split(/(?<=[.!?])\s+/);
-  const sonuc: Paragraf[] = [];
+  const sonuc: string[] = [];
   let t = "";
   for (const c of cumleler) {
     if (t && t.length + c.length + 1 > PARCA_UST) {
-      sonuc.push({ t, bas: p.bas, bit: p.bit });
+      sonuc.push(t);
       t = "";
     }
     // Cümlenin kendisi sınırı aşıyorsa (noktasız uzun metin) sözcük sınırından kes.
@@ -371,15 +461,15 @@ function paragrafBol(p: Paragraf): Paragraf[] {
       const kes = kalan.lastIndexOf(" ", PARCA_UST);
       const n = kes > PARCA_UST / 2 ? kes : PARCA_UST;
       if (t) {
-        sonuc.push({ t, bas: p.bas, bit: p.bit });
+        sonuc.push(t);
         t = "";
       }
-      sonuc.push({ t: kalan.slice(0, n).trim(), bas: p.bas, bit: p.bit });
+      sonuc.push(kalan.slice(0, n).trim());
       kalan = kalan.slice(n).trim();
     }
     t = t ? `${t} ${kalan}` : kalan;
   }
-  if (t) sonuc.push({ t, bas: p.bas, bit: p.bit });
+  if (t) sonuc.push(t);
   return sonuc;
 }
 
@@ -427,7 +517,9 @@ function parcalar(bolumler: Bolum[], dil: string): Parca[] {
       uzunluk = 0;
     };
     for (const p of paragraflar) {
-      if (grup.length && uzunluk + p.t.length > PARCA_ESIK) kapat();
+      // Yeni sayfada başlayan uzun paragraf yeni kaynak parçası açar: parçanın sayfası metninin sayfasıyla uyuşur.
+      const yeniSayfa = grup.length > 0 && p.bas > grup[grup.length - 1].bit && uzunluk >= SAYFA_KESIT_ALT && p.t.length >= SAYFA_KESIT_ALT;
+      if (grup.length && (uzunluk + p.t.length > PARCA_ESIK || yeniSayfa)) kapat();
       grup.push(p);
       uzunluk += p.t.length + 1;
     }
@@ -524,9 +616,27 @@ function bozukGlifOnar(sayfalar: string[]): string[] {
       p: sozcukler.filter((w) => YAYGIN.has(w.split(ch).join(h))).length,
     }));
     puanlar.sort((a, b) => b.p - a.p);
-    if (puanlar[0].p >= 10 && puanlar[0].p > 2 * puanlar[1].p) sonuc = sonuc.map((t) => t.split(ch).join(puanlar[0].h));
+    if (puanlar[0].p >= 10 && puanlar[0].p > 2 * puanlar[1].p)
+      sonuc = sonuc.map((t) => rakamBagliOnar(t, ch).split(ch).join(puanlar[0].h));
   }
   return sonuc;
+}
+
+/**
+ * Bozuk yazı tipi harfle birlikte "1" rakamını da aynı karaktere eşler (JUKI: "3.15 A" → "3.\u00185 A", "E811" →
+ * "E8\u0018\u0018", adım "1)" → "\u0018)"). Rakama bitişik (ya da ondalık noktasıyla bitişik) karakter ve satır/boşluk
+ * başındaki "x) " adım numarası "1" olur; kalanı harf onarımına bırakılır. Zincir ("\u0018\u00182") için tekrarlanır.
+ * Canlı ölçüm 2026-12-11: "3.i5 A", "i50" yüzünden model doğru değeri yazınca sayı denetimi cevabı reddediyordu.
+ */
+export function rakamBagliOnar(t: string, ch: string): string {
+  const e = ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const komsu = new RegExp(`(?<=\\d[.,]?)${e}|${e}(?=[.,]?\\d)`, "g");
+  let onceki = "";
+  while (onceki !== t) {
+    onceki = t;
+    t = t.replace(komsu, "1");
+  }
+  return t.replace(new RegExp(`(^|\\s)${e}(?=\\)\\s)`, "gm"), (_m, bas: string) => `${bas}1`);
 }
 
 export function paketUret(g: IsleGirdisi): IsleSonucu {

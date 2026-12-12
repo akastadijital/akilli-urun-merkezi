@@ -62,8 +62,25 @@ const TANIM =
  * connected all the cables leading to the electronics box correctly". Tehlike sözcüğü (gerilim, kablo) ve "make sure" taşır
  * ama bir tehlikeye karşı önlem değil, doğru kurulumu doğrulama adımıdır. Topraklama ve emniyet donanımı hariç.
  */
-const DOGRULAMA = /^\s*(\d+[.)]\s*)?(check|verify|kontrol edin|prufen sie)\b|\b(correctly|properly|is set|are functioning|is correct|dogru (takil|baglan)\w*|richtig angeschlossen)\b/;
+const DOGRULAMA = /^\s*(\d+[.)]\s*)?(also,?\s+)?(check|verify|kontrol edin|prufen sie)\b|\b(correctly|properly|is set|are functioning|is correct|dogru (takil|baglan)\w*|richtig angeschlossen)\b/;
 const DOGRULAMA_ISTISNA = /\b(ground\w*|earth\w*|topraklam\w*|geerdet|erdung|guard\w*|shield\w*|koruyucu|schutz\w*|safety|emniyet|sicherheit)\b/;
+
+/**
+ * Yalnız veri/ayar kaybı notu (tam kılavuz denemesi 2026-12-10, JUKI): "(caution) If the power is turned OFF before carrying
+ * out this procedure, the changed content is not updated", "Do not turn OFF the power on the way of initializing operation".
+ * Gücü KAPATMAMAYI söyler, insana tehlike söylemez.
+ */
+const VERI_KAYBI =
+  /\b(not (be )?updated|(is|are|will be) (lost|erased|cleared)|program (may|can|will) be (broken|damaged|destroyed)|(do not|don'?t|never) (turn|switch) off (the )?power|(do not|don'?t|never) (turn|switch) (the )?power off|on the way of initializ\w*|veri\w* kaybol\w*|daten\w* (gehen )?verloren)\b/;
+/**
+ * Hareketli parça ya da el/parmak: veri kaybı kalıbına uysa da insana tehlikedir (A'nın emniyet incelemesi 2026-12-11:
+ * "Keep hands away during initialization, the needle bar moves.").
+ */
+const HAREKET =
+  /\b(hands?|fingers?|touch\w*|keep away|stay clear|moves?|moving|rotat\w*|needle|blade|belt|pulley|el(ler)?inizi|parmak\w*|dokunma\w*|hareket\w*|donen|hand(e|en)?|finger\w*|beweg\w*|drehend\w*)\b/;
+
+/** Cam/seramik kırılması ya da sıcak yüzey: "thermal shock" bu cümlelerde malzeme notu değil, kesilme/yanık riskidir. */
+const KIRILMA = /\b(glass|ceramic|shatter\w*|crack\w*|hot|glas|keramik|zerspring\w*|heiss\w*|cam|seramik|kirilabilir|catla\w*|sicak)\b/;
 
 /** Koruyucu donanım tavsiyesi kendi başına uyarıdır ("Wearing gloves is recommended - melted material may pour out"). */
 const KORUYUCU =
@@ -95,7 +112,10 @@ export function uyariCumleleri(metin: string): string[] {
     // "⚠ EK UYARI:" (denetimde eklenen uyarı) olduğu gibi kalır.
     if (etiket?.[1] && !c.startsWith("⚠") && /\p{Lu}/u.test(c[etiket[1].length] ?? "")) c = c.slice(etiket[1].length);
     if (c.length < 12) continue;
-    const n = ` ${normalize(c)} `;
+    // "thermal shock" malzeme gerilmesidir, elektrik çarpması değil ("The heated bed … reduce the thermal shock on the filament").
+    // Cam/seramik kırılması ya da sıcak yüzey söz konusuysa kesilme/yanık riskidir, değiştirilmez (emniyet incelemesi 2026-12-11).
+    const n0 = ` ${normalize(c)} `;
+    const n = KIRILMA.test(n0) ? n0 : n0.replace(/\b(thermal|thermischer?|termal) (shock|schock|sok)\b/g, "$1 stress");
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
     if (sozcuk.length < 2) continue;
@@ -108,6 +128,7 @@ export function uyariCumleleri(metin: string): string[] {
     const kesin = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n);
     if (!kesin && !SONUC.test(n)) {
       if (MAL_ZARARI.test(n) && !INSAN_TEHLIKESI.test(n) && !DOGRULAMA_ISTISNA.test(n)) continue;
+      if (VERI_KAYBI.test(n) && !INSAN_TEHLIKESI.test(n) && !HAREKET.test(n)) continue;
       if (DOGRULAMA.test(n) && !DOGRULAMA_ISTISNA.test(n) && !ETIKET.test(n)) continue;
     }
     const icerik = kesin || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
@@ -168,8 +189,10 @@ export function cumleler(metin: string): string[] {
 
 /** Talimat cümlesi mi: emir kipi (tr -In/-ın…, de "… Sie", en cümle ya da yan cümle başı fiil, "please check") ya da "you must". */
 const EN_FIIL =
-  "open|remove|disconnect|connect|replace|check|clean|adjust|loosen|tighten|insert|push|pull|heat|touch|lift|unscrew|screw|install|uninstall|detach|attach|reach|turn|switch|press|hold|drain|refill|fill|grease|oil|lubricate|cut|unload|load|place|put|take|release|bleed|reset|start|run|operate|power|plug|unplug|disassemble|assemble|wipe|spray|apply|use|set|move|slide|rotate|bend|change|repair|inspect|service|wait|let|keep|make|raise|lower|clamp|measure|mark|allow|align|secure|fasten|mount|dismount|unclamp|sharpen|grind|saw|drill|weld|tilt|feed|thread|wind|tension|cool|clear|flush|empty|refit|reinstall|reassemble|realign|shorten|trim|swap|stop";
-const EN_TALIMAT = new RegExp(`(^|[,;:]\\s*)(please\\s+)?(${EN_FIIL})\\b`);
+  "open|remove|disconnect|connect|replace|check|clean|adjust|loosen|tighten|insert|push|pull|heat|touch|lift|unscrew|screw|install|uninstall|detach|attach|reach|turn|switch|press|hold|drain|refill|fill|grease|oil|lubricate|cut|unload|load|place|put|take|release|bleed|reset|start|run|operate|power|plug|unplug|disassemble|assemble|wipe|spray|apply|use|set|move|slide|rotate|bend|change|repair|inspect|service|wait|let|keep|make|raise|lower|clamp|measure|mark|allow|align|secure|fasten|mount|dismount|unclamp|sharpen|grind|saw|drill|weld|tilt|feed|thread|wind|tension|cool|clear|flush|empty|refit|reinstall|reassemble|realign|shorten|trim|swap|stop|shut|close|relieve|vent|depressurize|discharge|isolate|lock|unlock|engage|disengage|block|support|chain|wash|hose|rinse|blow|dry|tip|carry|ground|earth";
+/** Fiilden önceki zarf ("Slightly open the drain valve", "Then close it", "First relieve the pressure"). */
+const EN_ZARF = "(?:(?:slightly|carefully|gently|firmly|slowly|then|first|now|always|next|finally|again|also)\\s+)?";
+const EN_TALIMAT = new RegExp(`(^|[,;:]\\s*)(please\\s+)?${EN_ZARF}(${EN_FIIL})\\b`);
 export function talimatMi(cumle: string, dil: "tr" | "en" | "de"): boolean {
   const n = normalize(cumle).replace(/^[\s\d.)•*\-–:]+/, "").trim();
   if (dil === "en") return EN_TALIMAT.test(n) || /\byou (must|should|need to|have to)\b/.test(n);

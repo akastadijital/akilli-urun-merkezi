@@ -941,6 +941,12 @@ describe("sayfa atfı uydurma sayı sayılmaz (JUKI canlı deneme: LLM cevabı a
     expect(sayilarDayanakli("Set function No. 96 (see page 40).", [c])).toBe(false);
     expect(sayilarDayanakli("Set the speed to 31.", [c])).toBe(false);
   });
+  it("kılavuzdaki 'p.46', 'No.96' bitişik yazımı kaynak sayılır; ondalığın parçası ('3.46'daki 46) sayılmaz (canlı tanı 2026-12-11)", async () => {
+    const { sayilarDayanakli } = await import("./answer");
+    const k = { ...c, content: 'Open the cover referring to "#-13. removing the rear cover" p.46. Use No.96. Fuse 3.46 A.' };
+    expect(sayilarDayanakli("Open the cover as described on p. 46 and set No. 96.", [k])).toBe(true);
+    expect(sayilarDayanakli("Wait 46 minutes.", [{ ...c, content: "Fuse 3.46 A." }])).toBe(false);
+  });
 });
 
 describe("cevap uyarısı: güç anahtarı, sigorta, sıcak parça (canlı deneme v0.1.32)", () => {
@@ -956,5 +962,18 @@ describe("cevap uyarısı: güç anahtarı, sigorta, sıcak parça (canlı denem
     const { cevapRiskli } = await import("./risk");
     expect(cevapRiskli("If you are confused, refuse the default and set function No. 96.")).toBe(false);
     expect(cevapRiskli("Adjust the thread tension and the stitch length.")).toBe(false);
+  });
+});
+
+describe("kılavuz alıntısı kısaltılırken sayı bölünmez", () => {
+  it("700 karakter sınırına düşen sayı yarım gösterilmez ('[38.25]' → '38.2…' değil)", async () => {
+    const dolgu = "Tablo ölçüleri milimetre ve inç olarak verilmiştir. ".repeat(14);
+    const metin = `${dolgu.slice(0, 694)} [38.25] [39.75] [46.50] [66.00] bant genişliği ölçüleri tabloda.`;
+    const a = await ask(req("bant genişliği ölçüleri tablosu"), {
+      store: store([{ id: "t1", pageStart: 14, sectionTitle: "Bant genişliği ölçüleri", partTag: null, isRisk: false, content: metin }]),
+    });
+    expect(a.handoff).toBe(false);
+    expect(a.answer).not.toMatch(/(?<![\d.])38\.2(?!\d)/);
+    expect(a.answer.endsWith("…")).toBe(true);
   });
 });

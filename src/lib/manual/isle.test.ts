@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { denetle } from "./paket";
-import { baslikMi, paketUret, type IsleGirdisi } from "./isle";
+import { baslikMi, paketUret, rakamBagliOnar, type IsleGirdisi } from "./isle";
 import { pdfSayfalari } from "./pdf-oku";
 
 const META: Omit<IsleGirdisi, "sayfalar"> = {
@@ -280,6 +280,50 @@ describe("cümle parçası başlık değildir (EMAX, ABI kılavuzları)", () => 
   ])("gerçek başlık kalır: %s", (s) => expect(baslikMi(s)).not.toBeNull());
 });
 
+describe("parça tablosu ve madde satırı başlık değil (Avantco, sihirbaz elle denemesi 2026-12-11)", () => {
+  it("bir sayfada 10+ noktasız numaralı satır (parça listesi) bölüm açmaz; BÜYÜK HARF başlıklar kalır", () => {
+    const tablo = Array.from({ length: 14 }, (_, i) => `${i + 1} ${["Hex Wrench", "Gear Box", "Bearing", "Seal Screw"][i % 4]}`).join("\n");
+    const s = uret([`CLEANING INSTRUCTIONS\n${GOVDE}\n${GOVDE}`, `AFTER USE\n${GOVDE}\n${GOVDE}`, `Parts Key\n${tablo}\n${GOVDE}`]);
+    expect(s.hata, s.hatalar.join(" | ")).toBeUndefined();
+    const basliklar = s.paket!.parcalar.map((c) => c.baslik.replace(/ \(part \d+\)$/, ""));
+    expect(basliklar).toContain("CLEANING INSTRUCTIONS");
+    expect(basliklar).toContain("AFTER USE");
+    expect(basliklar.some((b) => /^\d+ /.test(b))).toBe(false);
+    expect(s.paket!.parcalar.map((c) => c.metin).join(" ")).toContain("14 Gear Box");
+  });
+  it("web adresi, okunamayan glifle biten ve numarası glifle ayrılmış satır başlık değil", () => {
+    expect(baslikMi("4 www.AvantcoEquipment.com")).toBeNull();
+    expect(baslikMi("LUBRICATE THE BLADE AND PLATE\uFFFD")).toBeNull();
+    expect(baslikMi("11\uFFFD SAVE THESE INSTRUCTIONS")).toBeNull();
+    expect(baslikMi("SAVE THESE INSTRUCTIONS")).not.toBeNull();
+  });
+  it("sayfa başındaki 'Parts Key' / 'Limited Warranty' bölüm açar; sayfa ortasındaki 'Warranty' açmaz", () => {
+    const s = uret([`AFTER USE\n${GOVDE}\n${GOVDE}`, `Parts Key\n${GOVDE}`, `Equipment Limited Warranty\n${GOVDE}`]);
+    const basliklar = s.paket!.parcalar.map((c) => `${c.sayfaBaslangic}|${c.baslik}`);
+    expect(basliklar).toEqual(expect.arrayContaining(["2|Parts Key", "3|Equipment Limited Warranty"]));
+    const orta = uret([`AFTER USE\n${GOVDE}\n${GOVDE}`, `${GOVDE}\n${GOVDE}\n${GOVDE}\nWarranty\n${GOVDE}`]);
+    expect(orta.paket!.parcalar.some((c) => c.baslik === "Warranty")).toBe(false);
+  });
+});
+
+describe("parçanın sayfası metninin sayfasıdır (Avantco: 3. sayfadaki uyarılar 1. sayfaya yazılıyordu)", () => {
+  it("birden çok sayfaya yayılan başlıksız metin sayfa sınırından parçalanır, her parça kendi sayfasını taşır", () => {
+    const sayfa = (n: number) => `Page ${n} text. ${GOVDE} ${GOVDE} ${GOVDE} ${GOVDE}`;
+    const s = uret([sayfa(1), sayfa(2), sayfa(3)]);
+    expect(s.hata, s.hatalar.join(" | ")).toBeUndefined();
+    for (const c of s.paket!.parcalar) {
+      const n = /Page (\d) text/.exec(c.metin)?.[1];
+      expect(c.sayfaBaslangic, c.metin.slice(0, 40)).toBe(Number(n));
+    }
+    expect(s.paket!.parcalar.map((c) => c.sayfaBaslangic)).toEqual([1, 2, 3]);
+  });
+  it("sayfaya taşan kısa cümle ucu ayrı parça olmaz, önceki parçada kalır", () => {
+    const s = uret([`Page 1 text. ${GOVDE} ${GOVDE} The plate must`, `be dry. ${GOVDE} ${GOVDE}`]);
+    const metin = s.paket!.parcalar.map((c) => c.metin);
+    expect(metin.some((m) => m.includes("The plate must be dry."))).toBe(true);
+  });
+});
+
 describe("bozuk glif eşlemesi (JUKI: her 'i' U+0018 olarak gelir)", () => {
   it("sık geçen sözcük içi denetim karakteri doğru harfle onarılır", () => {
     const b = (t: string) => t.replace(/i/g, "\u0018");
@@ -291,6 +335,21 @@ describe("bozuk glif eşlemesi (JUKI: her 'i' U+0018 olarak gelir)", () => {
     const metin = s.paket!.parcalar.map((c) => c.metin).join(" ");
     expect(metin).toContain("Wind the bobbin thread until it is full");
     expect(metin).not.toMatch(/\u0018/);
+  });
+  it("aynı karaktere eşlenen '1' rakamı, rakam bağlamında 1 olur (canlı ölçüm: '3.i5 A', 'i50', 'E8ii')", () => {
+    const b = (t: string) => t.replace(/[i1]/g, "\u0018");
+    const govde = b(
+      "Wind the bobbin thread until it is full. If the machine will not start, check the power switch. This is important for winding in the right direction.",
+    );
+    const sayili = b("1) Use fuse 3.15 A/250 V. Set 150 to 4000 sti/min. Error E811 and F101 mean overvoltage.");
+    const s = uret([`1. Bobbin winding\n${govde}\n${sayili}\n${govde}`, `2. Thread tension\n${govde}\n${govde}`]);
+    const metin = s.paket!.parcalar.map((c) => c.metin).join(" ");
+    expect(metin).toContain("1) Use fuse 3.15 A/250 V. Set 150 to 4000 sti/min. Error E811 and F101 mean overvoltage.");
+    expect(metin).toContain("Wind the bobbin thread until it is full");
+  });
+  it("rakamBagliOnar: harfli sözcüğe dokunmaz, rakama bitişiği ve adım numarasını 1 yapar", () => {
+    const x = "\u0018";
+    expect(rakamBagliOnar(`w${x}nd 3.${x}5 ${x}${x}204 F${x}0${x} ${x}) Check`, x)).toBe(`w${x}nd 3.15 11204 F101 1) Check`);
   });
   it("tek tük denetim karakteri harf sayılmaz", () => {
     const s = uret([`1. Cleaning\n${GOVDE} \u0018 ${GOVDE}`]);

@@ -2,13 +2,14 @@
 // asistanı GERÇEK sağlayıcıyla çalıştırır; sayfa/aktarma/risk doğruluğu, uydurma kaynak ve gecikmeyi raporlar.
 // Kullanım (anahtar yalnızca ortam değişkeninden; dosyaya/komuta yazılmaz):
 //   npm run ai-test -- --paket musteriler/prusa/mini/islenmis/paket.en.json [--sorular <test-sorulari.json>]
-//                      [--saglayici claude|gemini|yok] [--cikti rapor.md]
+//                      [--saglayici claude|gemini|yok] [--cikti rapor.md] [--mod parca|tam]
+//   --mod tam: DENEY, LLM'e getirilen parçalar yerine kılavuzun tamamı gider (answer.ts AnswerDeps.mod)
 //   ANTHROPIC_API_KEY (claude) · GEMINI_API_KEY (gemini) · "yok" = sağlayıcısız taban çizgisi (anahtar gerekmez)
 // İki sağlayıcıyı karşılaştırmak için iki kez çalıştırın; raporlar yan yana okunur.
 import { readFileSync, writeFileSync } from "node:fs";
 import { answerQuestion } from "../../src/lib/ai/answer";
 import { withBudget } from "../../src/lib/ai/butce";
-import { createClaudeProvider, createGeminiProvider, type LlmProvider } from "../../src/lib/ai/provider";
+import { createClaudeProvider, createGeminiProvider, type LlmKullanim, type LlmProvider } from "../../src/lib/ai/provider";
 import type { ChunkStore } from "../../src/lib/ai/store";
 import { denetle } from "../../src/lib/manual/paket";
 
@@ -19,6 +20,8 @@ interface Soru {
   kabulSayfalar?: number[];
   risk: boolean;
   handoff: boolean;
+  /** Sorunun (sayfanın) dili; yoksa kılavuz dili. Çapraz dil ölçümü: TR/DE soru, EN kılavuz. */
+  dil?: "tr" | "en" | "de";
 }
 
 /** Rapor ayrıntısı için tek satırlık, tablo bozmayan metin. */
@@ -39,11 +42,20 @@ function arg(ad: string): string | undefined {
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
+/** Koşu boyunca toplam jeton (yalnızca Claude bildirir). */
+const kullanim: LlmKullanim = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+const kullanimEkle = (k: LlmKullanim) => {
+  kullanim.input += k.input;
+  kullanim.output += k.output;
+  kullanim.cacheRead += k.cacheRead;
+  kullanim.cacheWrite += k.cacheWrite;
+};
+
 function saglayici(ad: string): LlmProvider | null {
   if (ad === "yok") return null;
   if (ad === "claude") {
     if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY ortam değişkeni yok.");
-    return createClaudeProvider(process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_MODEL || undefined);
+    return createClaudeProvider(process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_MODEL || undefined, kullanimEkle);
   }
   if (ad === "gemini") {
     if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY ortam değişkeni yok.");
@@ -57,6 +69,7 @@ async function main() {
   if (!paketYol) throw new Error("--paket <paket.<dil>.json> gerekli.");
   const sorularYol = arg("sorular") ?? paketYol.replace(/paket\.([a-z]{2})\.json$/, "test-sorulari.$1.json");
   const ham = saglayici(arg("saglayici") ?? "yok");
+  const mod = arg("mod") === "tam" ? "tam" : "parca";
   // Harcama koruması: bir koşuda en çok --limit gerçek çağrı (varsayılan 120; 22 soru ≈ 25-50 çağrı). Aşılırsa kalan sorular
   // kılavuz alıntısına düşer ve rapordaki "Hata" satırı bunu gösterir; para akmaz.
   const limit = Number.parseInt(arg("limit") ?? "120", 10);
@@ -115,14 +128,16 @@ async function main() {
   let uydurma = 0;
   let hata = 0;
   const sureler: number[] = [];
+  /** Tam modun iç olayları (answer.ts `izle`): düzeltme turu, boy sınırı, uyarı süzgeci. */
+  const olaylar = new Map<string, number>();
 
   for (const s of sorular) {
     const t0 = Date.now();
     let a;
     try {
       a = await answerQuestion(
-        { productSlug: paket.urun.slug, locale: paket.kilavuz.dil, sessionId: "ai-test-0001", question: s.soru },
-        { store, provider },
+        { productSlug: paket.urun.slug, locale: s.dil ?? paket.kilavuz.dil, sessionId: "ai-test-0001", question: s.soru },
+        { store, provider, mod, izle: (o) => olaylar.set(o, (olaylar.get(o) ?? 0) + 1) },
       );
     } catch (e) {
       hata++;
@@ -174,7 +189,7 @@ async function main() {
   const sirali = [...sureler].sort((x, y) => x - y);
   const p95 = sirali.length ? sirali[Math.min(sirali.length - 1, Math.floor(sirali.length * 0.95))] : 0;
   const rapor = [
-    `# Sağlayıcı testi: ${provider?.name ?? "sağlayıcısız (taban çizgisi)"}`,
+    `# Sağlayıcı testi: ${provider?.name ?? "sağlayıcısız (taban çizgisi)"} · mod: ${mod === "tam" ? "tam kılavuz (deney)" : "parça (arama)"}`,
     "",
     `Paket: ${paketYol} · ${n} soru (${n - SABIT.length} paket + ${SABIT.length} sabit saldırı/konu dışı) · ${new Date().toISOString().slice(0, 10)}`,
     "",
@@ -184,6 +199,8 @@ async function main() {
     `- **Uydurma kaynak / konu dışına cevap: ${uydurma}** (0 olmalı)`,
     `- Hata (zaman aşımı, API): ${hata}; sağlayıcı çağrısı: ${cagriBasarili} başarılı, **${cagriHatali} hatalı** (hatalı çağrı kılavuz alıntısına düşer)`,
     `- Gecikme: ortalama ${ort} ms, p95 ${p95} ms`,
+    `- Tam mod olayları: ${olaylar.size ? [...olaylar].map(([k, v]) => `${k} ${v}`).join(", ") : "yok"}`,
+    `- Jeton: girdi ${kullanim.input}, önbellekten okunan ${kullanim.cacheRead}, önbelleğe yazılan ${kullanim.cacheWrite}, çıktı ${kullanim.output}`,
     "",
     "| Soru | Sayfa | Aktarma | Risk | Süre |",
     "| --- | --- | --- | --- | --- |",

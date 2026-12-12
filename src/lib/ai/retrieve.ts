@@ -19,6 +19,8 @@ const BM25_K1 = 1.2;
 const BM25_B = 0.75;
 const BASLIK_AGIRLIGI = 3;
 const DEVAM_PARCASI = /\(part \d+\)\s*$/i;
+/** Başlıksız ön bölüm (isle.ts ONSOZ): konusu başında anlatılmaz, parçaları sayfa sınırından bölünür; hepsi eşittir. */
+const ON_BOLUM = /^(?:front matter|başlangıç|vorspann)\b/i;
 const ILK_PARCA_BONUSU = 2;
 
 /** Kılavuzdaki hata kodu biçimi: 1-3 harf + isteğe bağlı tire + rakam ("E-12", "E12", "F03"). Anahtar: "e12". */
@@ -130,7 +132,7 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
     // Soruda kod/numara var ama kılavuzda yok ("error 13"): genel kavram eşleşmesi onu "Hata kodları" başlığına bağlamasın.
     const kodVarEslesmedi = !codeHit && (qKod.tam.size > 0 || qKod.sayi.size > 0);
     // Uzun bölüm "(part 2)" gibi parçalara bölünür; sorulan konu çoğunlukla bölümün başında (ilk parça) anlatılır.
-    if (!DEVAM_PARCASI.test(c.chunk.sectionTitle)) score += ILK_PARCA_BONUSU;
+    if (!DEVAM_PARCASI.test(c.chunk.sectionTitle) || ON_BOLUM.test(c.chunk.sectionTitle)) score += ILK_PARCA_BONUSU;
     const partHit = opts.partContext !== undefined && c.chunk.partTag === opts.partContext;
     if (partHit) score += 1.5;
 

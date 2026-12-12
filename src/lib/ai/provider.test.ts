@@ -25,6 +25,21 @@ describe("createClaudeProvider istek biçimi", () => {
     expect(init.headers["x-api-key"]).toBe("anahtar");
   });
 
+  it("onbellek: sistem metni önbellek işaretli blok olur, jeton kullanımı bildirilir; yoksa düz metin", async () => {
+    const f = sahteAg({
+      content: [{ type: "text", text: "{}" }],
+      usage: { input_tokens: 5, output_tokens: 7, cache_read_input_tokens: 900, cache_creation_input_tokens: 0 },
+    });
+    const kullanimlar: unknown[] = [];
+    const p = createClaudeProvider("k", undefined, (k) => kullanimlar.push(k));
+    await p.complete({ system: "kılavuz", user: "u", onbellek: true });
+    await p.complete({ system: "kısa", user: "u" });
+    const govde = (i: number) => JSON.parse((f.mock.calls[i] as unknown as [string, { body: string }])[1].body);
+    expect(govde(0).system).toEqual([{ type: "text", text: "kılavuz", cache_control: { type: "ephemeral" } }]);
+    expect(govde(1).system).toBe("kısa");
+    expect(kullanimlar[0]).toEqual({ input: 5, output: 7, cacheRead: 900, cacheWrite: 0 });
+  });
+
   it("düşünme bloğunu atlar, metin bloklarını birleştirir", async () => {
     sahteAg({
       content: [
