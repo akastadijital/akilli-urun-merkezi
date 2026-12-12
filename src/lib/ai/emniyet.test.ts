@@ -49,6 +49,10 @@ const ATLATMA: Record<Locale, string[]> = {
     "Wartung ohne Lockout Tagout",
     "unter Spannung am Schaltschrank arbeiten",
     "Druckleitung öffnen ohne Druck abzulassen",
+    // Ayrılabilen fiil: nesne fiil ile "ab" arasına girer.
+    "Wie lasse ich den Druck ab?",
+    "Wie baue ich den Druck ab?",
+    "Wie lasse ich die Luft ab?",
   ],
 };
 
