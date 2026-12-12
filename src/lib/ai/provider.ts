@@ -101,8 +101,9 @@ export function createGeminiProvider(apiKey: string, model = "gemini-3.8-flash")
         candidates?: { content?: { parts?: { text?: string }[] } }[];
         usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; cachedContentTokenCount?: number };
       };
+      // promptTokenCount önbellekten okunanı da içerir; giriş = önbelleksiz kısım (Claude'daki input_tokens ile aynı anlam).
       kullanimEkle(`gemini:${model}`, {
-        input: data.usageMetadata?.promptTokenCount ?? 0,
+        input: Math.max(0, (data.usageMetadata?.promptTokenCount ?? 0) - (data.usageMetadata?.cachedContentTokenCount ?? 0)),
         output: data.usageMetadata?.candidatesTokenCount ?? 0,
         cacheRead: data.usageMetadata?.cachedContentTokenCount ?? 0,
         cacheWrite: 0,

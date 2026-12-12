@@ -215,10 +215,13 @@ const SUBSTR = [
 
 /**
  * Almanca ayrılabilen fiil: "Wie lasse ich den Druck ab?", "Lassen Sie den Druck im Kessel vollständig ab."
- * Nesne fiil ile "ab" arasına girdiği için "druck ablassen" kalıbı tutmaz. "Druck"/"Luft" ile
- * ardından en çok 4 sözcük sonra gelen "ab" basınç boşaltma sayılır ("Luftfilter ab" tutmaz).
+ * Nesne fiil ile "ab" arasına girdiği için "druck ablassen" kalıbı tutmaz. "Druck"/"Luft" ile aynı cümlede
+ * (nokta/soru işareti aşılmaz, virgül aşılır) en çok 8 sözcük sonra gelen "ab" ya da mastar/geçmiş zaman
+ * ("ablassen", "abbauen", "abzulassen", "abgelassen", "abgebaut") basınç boşaltma sayılır. "Luftfilter ab" tutmaz.
+ * Ayraç ve sözcük sınıfları ayrık, tekrar sınırlı: geri izleme patlaması yok. Şüphede uyar ("Druck" = baskı da olabilir).
  */
-const DRUCK_AB = /\b(druck|luft)\b(\s+[a-z0-9]+){0,4}?\s+ab\b/;
+const DRUCK_AB =
+  /\b(druck|luft)\b(?:[\s,;:–-]+[a-z0-9]+){0,8}?[\s,;:–-]+ab(?:lass\w*|bau\w*|zulassen|zubauen|gelassen|gebaut)?\b/;
 
 /** Kelime sınırı gerektirenler (kısa/belirsiz alt dizeler). */
 const WORD = [
