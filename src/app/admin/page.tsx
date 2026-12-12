@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { llmMaliyetVerisi, type MaliyetSatiri } from "@/modules/olcum/llm-maliyet";
 import { ARALIKLAR, huniVerisi, type Aralik, type HuniSatiri, type Toplam } from "@/modules/olcum/huni";
 import { Bos, Uyari } from "./_panel/Parcalar";
 import { ACIKLAMA, AYRAC, BAGLANTI, BASLIK_YAZISI, CIZGI, H1, H2, MUREKKEP, ODAK, SAYFA, SOLUK, VURGU, YER_TUTUCU, YUZEY } from "./_panel/stil";
@@ -103,7 +104,97 @@ async function AdminIcerik({ searchParams }: { searchParams: Promise<Record<stri
           </p>
         </>
       )}
+      <LlmMaliyet gun={aralik} />
     </div>
+  );
+}
+
+const dolarBicim = (v: number) =>
+  new Intl.NumberFormat("tr-TR", { style: "currency", currency: "USD", minimumFractionDigits: v > 0 && v < 1 ? 4 : 2, maximumFractionDigits: v > 0 && v < 1 ? 4 : 2 }).format(v);
+
+/** Yapay zekâ maliyeti: chat_logs jeton sütunlarından tahmini dolar (A, migration 20261218090000_core_llm_kullanim). */
+async function LlmMaliyet({ gun }: { gun: number }) {
+  const v = await llmMaliyetVerisi(gun);
+  const kolonlar: [string, (s: MaliyetSatiri) => string][] = [
+    ["Cevap", (s) => sayi.format(s.cevap)],
+    ["Çağrı", (s) => sayi.format(s.cagri)],
+    ["Giriş jetonu", (s) => sayi.format(s.giris)],
+    ["Çıkış jetonu", (s) => sayi.format(s.cikis)],
+    ["Önbellekten", (s) => sayi.format(s.onbellekOkuma)],
+    ["Tahmini", (s) => (s.dolar === null ? "fiyat yok" : dolarBicim(s.dolar))],
+  ];
+  return (
+    <section aria-labelledby="llm-maliyet" className="flex flex-col gap-4">
+      <div>
+        <h2 id="llm-maliyet" className={H2}>
+          Yapay zekâ maliyeti
+        </h2>
+        <p className={`mt-1 max-w-prose text-sm ${SOLUK}`}>
+          Asistanın LLM çağrıları, son {gun} gün. Tahmindir; kesin fatura Anthropic Console → Usage&apos;ta.
+        </p>
+      </div>
+      {v.durum === "anahtar-yok" && <Bos>Sunucu anahtarı yok; maliyet okunamadı.</Bos>}
+      {v.durum === "hata" && (
+        <Bos>
+          Maliyet okunamadı ({v.mesaj}). Migration <code>20261218090000_core_llm_kullanim</code> uygulanmamış olabilir.
+        </Bos>
+      )}
+      {v.durum === "tamam" && v.satirlar.length === 0 && <Bos>Bu aralıkta LLM çağrısı yok.</Bos>}
+      {v.durum === "tamam" && v.satirlar.length > 0 && (
+        <>
+          <dl className={`grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl px-6 py-5 sm:grid-cols-3 ${YUZEY}`}>
+            <div>
+              <dt className={`text-xs ${SOLUK}`}>Tahmini toplam{v.ornek ? " (örnek)" : ""}</dt>
+              <dd className={`mt-1 text-xl font-semibold tabular-nums ${MUREKKEP}`}>{dolarBicim(v.dolar)}</dd>
+            </div>
+            <div>
+              <dt className={`text-xs ${SOLUK}`}>Cevap</dt>
+              <dd className={`mt-1 text-xl font-semibold tabular-nums ${MUREKKEP}`}>{sayi.format(v.cevap)}</dd>
+            </div>
+            <div>
+              <dt className={`text-xs ${SOLUK}`}>Cevap başına</dt>
+              <dd className={`mt-1 text-xl font-semibold tabular-nums ${MUREKKEP}`}>
+                {v.cevapBasina === null ? "–" : dolarBicim(v.cevapBasina)}
+              </dd>
+            </div>
+          </dl>
+          <div className="overflow-x-auto" role="region" aria-label="Model başına yapay zekâ kullanımı" tabIndex={0}>
+            <table className="w-full text-[15px] tabular-nums">
+              <caption className="sr-only">Model başına cevap, çağrı, jeton ve tahmini maliyet</caption>
+              <thead>
+                <tr className={`border-b text-left text-xs ${CIZGI} ${SOLUK}`}>
+                  <th scope="col" className="pr-4 pb-2.5 font-medium">
+                    Model
+                  </th>
+                  {kolonlar.map(([ad]) => (
+                    <th key={ad} scope="col" className="px-3 pb-2.5 text-right font-medium whitespace-nowrap last:pr-0">
+                      {ad}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className={`divide-y ${AYRAC} ${MUREKKEP}`}>
+                {v.satirlar.map((s) => (
+                  <tr key={s.model}>
+                    <th scope="row" className="py-3 pr-4 text-left font-medium whitespace-nowrap">
+                      {s.model}
+                    </th>
+                    {kolonlar.map(([ad, f]) => (
+                      <td key={ad} className="px-3 py-3 text-right whitespace-nowrap last:pr-0">
+                        {f(s)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {v.fiyatsizModel && (
+            <p className={`text-xs ${SOLUK}`}>Fiyatı tanımsız model toplama girmedi (<code>src/modules/olcum/llm-maliyet.ts</code>).</p>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

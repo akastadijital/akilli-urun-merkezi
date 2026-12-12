@@ -28,6 +28,10 @@ test.describe("/admin (ölçüm hunisi)", () => {
     await expect(page.getByRole("link", { name: "Son 30 gün" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Huni: QR açılışından teklife" })).toBeVisible();
     await expect(page.getByRole("rowheader", { name: "Paketleme Makinesi (PK-200)" })).toBeVisible();
+    // Yapay zekâ maliyeti (A): örnek veride Haiku 5.5 satırı ve dolar tahmini.
+    await expect(page.getByRole("heading", { name: "Yapay zekâ maliyeti" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "claude:claude-haiku-5-5" })).toBeVisible();
+    await expect(page.getByText("Tahmini toplam (örnek)")).toBeVisible();
 
     await page.getByRole("link", { name: "Son 7 gün" }).click();
     await expect(page).toHaveURL(/\/admin\?gun=7$/);
