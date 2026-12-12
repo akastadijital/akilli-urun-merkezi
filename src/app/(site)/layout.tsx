@@ -6,7 +6,8 @@ import { MARKA, SITE_URL } from "./site";
 
 const barlow = Barlow({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
+  // 700 kullanılmıyor (kalın başlıklar dar yazı tipinde); her kalınlık 2 dosya ön yükler (latin + latin-ext).
+  weight: ["400", "500", "600"],
   variable: "--font-govde",
   display: "swap",
 });
