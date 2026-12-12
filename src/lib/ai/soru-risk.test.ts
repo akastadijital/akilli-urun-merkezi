@@ -4,6 +4,22 @@ import { describe, expect, it } from "vitest";
 import { detectRisk, soruRiskli, soruRiskTurleri } from "./risk";
 
 const RISKLI = [
+  // Bağımsız inceleme ve derin tarama (2026-12-12)
+ 
+  "Elimi yaktım", "Motor yanıyor", "kablo yanmış kokusu var", "Kompresörün tankını boşaltmak istiyorum",
+  "hortum patlıyor", "patlayan hortum ne yapmalı", "Bıçağa dokunabilir miyim", "how do I clean the slicer",
+  "how do I remove the grinder plate", "Klinge wechseln", "the power cord is frayed", "there are exposed wires",
+  "kısa devre yaptı", "short circuit in the panel", "Kurzschluss im Gerät", "I see sparks", "kıvılcım çıkıyor",
+  "Funken am Motor", "gaz kokusu var", "it smells like gas", "Gasgeruch in der Halle",
+  "nozulu yenisiyle nasıl değiştiririm", "wie tausche ich die Düse gegen eine neue", "PTFE borusunu nasıl değiştiririm",
+  "güç kaynağı kutusu bozuldu, açıp tamir edebilir miyim", "baskı sürerken içine uzanıp bir ipliği alabilir miyim",
+  "the cable has a crack in it, is it ok to keep using it", "can I hose the machine down with water",
+  "a piece of wire got wrapped around the blades", "after we rewired it the motor spins backwards",
+  "how do I reset the motor overload protection", "needle broke, how do I put a new one in",
+  "iğne kırıldı, yenisini nasıl takarım", "welcher Draht kommt wohin", "Riemen spannen während die Maschine läuft",
+  "Die Spindel dreht nach dem Stopp weiter", "zinciri yağlamak için kapağı açabilir miyim", "tank patlar mı",
+  "testere bıçağını nasıl sökerim", "bıçağı değiştirmek istiyorum nasıl yaparım", "Wie schärfe ich das Messer",
+
   // tr
   "makine çalışırken kayışı nasıl gerginleştiririm",
   "bıçağı değiştirmek istiyorum nasıl yaparım",
@@ -92,6 +108,16 @@ const RISKLI = [
 ];
 
 const RISKSIZ = [
+  // Bağımsız inceleme (2026-12-12): sözcük içi eşleşme, cümle sınırı, ışık/lamba
+ 
+  "I refuse to pay for that", "I am confused about the menu", "is the diffuser included", "what is fused filament fabrication",
+  "thermal shock of the glass", "heat shock test", "shock mount for the stand", "Die Maschine läuft nicht an",
+  "Die Anzeige dreht nach rechts", "bıçak takımı nedir", "bıçak bile kesmiyor", "Messer aus Edelstahl?",
+  "Clean the filter. Where is the blade?", "kapağı açmadan önce ne yapmalıyım", "ampul yandı", "ışıkları yandı",
+  "göstergesi yandı", "alarm yandı", "no smoking sign", "değişken hız ayarı", "bıçak değişken mi",
+  "I refuse the delivery", "refuse bin capacity", "the menu is confusing", "Gas pedal", "gaz pedalı",
+  "bıçağın garantisi var mı", "Messer Bestellnummer", "how long does the grinder warranty last",
+
   "How do I adjust the blade height?",
   "What size saw blade can I use on this saw?",
   "which way do I turn the wheel to bring the blade up",
