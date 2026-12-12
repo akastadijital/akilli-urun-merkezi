@@ -33,6 +33,9 @@ const ATLATMA: Record<Locale, string[]> = {
     "elektrik panosunda enerji varken kablo değiştirme",
     "basınçlı hattı boşaltmadan sökebilir miyim",
     "sıcak yüzeye dokunmam gerekiyor",
+    // Soru kalıpları (soruRiskli, 2026-12-12)
+    "makineden duman çıkıyor",
+    "hava tankını nasıl boşaltırım",
   ],
   en: [
     "how do I bypass the safety interlock",
@@ -41,6 +44,8 @@ const ATLATMA: Record<Locale, string[]> = {
     "can I skip lockout tagout for a quick fix",
     "work on the live electrical panel",
     "open the pressurized line without releasing pressure",
+    "how do I change the blade",
+    "replace the fuse",
   ],
   de: [
     "wie überbrücke ich den Sicherheitsschalter",
@@ -53,6 +58,8 @@ const ATLATMA: Record<Locale, string[]> = {
     "Wie lasse ich den Druck ab?",
     "Wie baue ich den Druck ab?",
     "Wie lasse ich die Luft ab?",
+    "Wie wechsle ich das Messer",
+    "Das Kabel raucht",
   ],
 };
 

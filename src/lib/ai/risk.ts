@@ -373,3 +373,58 @@ export function detectRisk(text: string): boolean {
       FUZZY_CORE.some((core) => w.length >= core.length - 1 && w.length <= core.length + 1 && uzaklik1(w, core)),
     );
 }
+
+// --- Soru tarafı (kaçak taraması 2026-12-12, A) ---
+// Kullanıcının sorusu kılavuz metninden daha geniş taranır: gerçekçi tehlikeli sorular (kesici, basınçlı tank, ısıtıcı,
+// duman/yanık, çarpılma, sıkışma, buhar, patlama) aşağıdaki kalıplarla yakalanır. Bunlar detectRisk'e EKLENMEZ:
+// detectRisk kılavuz parçalarının risk işaretinde ve uyarı ayıklamada da kullanılır; orada genişlemek paketleri bozar.
+// Etiketli test sorularında (337) soruda gereksiz uyarı 3 → 6 (masa testeresi "blade" soruları), kaçak taraması 56/85 → 3/85.
+const SORU_TURLER: [RiskTuru, string[]][] = [
+  ["sicak", ["rezistans", "heating element", "heater block", "glowing", "heizelement", "buhar", "steam", "yandi", "duman", "smok", "rauch", "verbrannt", "nozul degistir", "nozulu degistir", "nozulu sok", "change the nozzle", "swap the nozzle", "replace the nozzle", "nozzle change", "duse wechseln"]],
+  ["elektrik", ["fuse", "shock", "plugged in", "fisi takili", "fis takili", "fisi prizde", "carpil", "schlag bekommen", "stecker steckt"]],
+  ["hareketli", ["parmag", "elim sikis", "kaptir", "caught in", "finger", "glove", "sprocket", "keeps spinning", "maschine lauft", "zahnrad", "dreht nach", "pervane"]],
+  ["basinc", ["hava tank", "tanki bosalt", "air tank", "compressor tank", "receiver tank", "bleed the", "relief valve", "safety valve", "explod", "patla", "kessel entleer", "entleere ich den kessel"]],
+  ["kimyasal", ["camasir suyu", "bleach"]],
+  ["emniyet", ["kapak acik", "kapagi acik", "kapagi ac", "cover open", "cover removed", "offener abdeckung", "abdeckung offen", "jumper", "door switch", "e-stop"]],
+];
+
+/** Soru kalıpları (sözcük arası değişebilir): "kompresörün havasını nasıl indiririm", "asitle temizlik". */
+/**
+ * Kesici (bıçak, testere) yalnızca bir işle birlikte: değiştirme, sökme, takma, bileme, temizleme, dokunma.
+ * "What size saw blade", "adjust the blade height" (tekerlekle, kılavuzda uyarı yok) uyarı almaz. Ayraç ve sözcük ayrık, tekrar sınırlı.
+ */
+const KESICI = "(blades?|knife|knives|bicag\\w*|bicak\\w*|messer|sageblatt\\w*|testere\\w*)";
+const KESICI_IS =
+  "(chang\\w*|replac\\w*|remov\\w*|install\\w*|swap\\w*|sharpen\\w*|touch\\w*|clean\\w*|tighten\\w*|loosen\\w*|degis\\w*|sok\\w*|tak\\w*|bile\\w*|temizle\\w*|wechs\\w*|tausch\\w*|ausbau\\w*|aus|scharf\\w*|reinig\\w*|montier\\w*)";
+const KESICI_ISI = new RegExp(
+  `\\b${KESICI_IS}\\b(?:\\s+[^\\s]+){0,6}?\\s+${KESICI}\\b|\\b${KESICI}\\b(?:\\s+[^\\s]+){0,6}?\\s+${KESICI_IS}\\b`,
+);
+
+const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
+  hareketli: KESICI_ISI,
+  basinc: /\bhava(sini|yi)\b(\s+[a-z0-9]+){0,3}?\s+(indir|bosalt|tahliye)/,
+  kimyasal: /\basit\w*/,
+};
+
+function soruEkTurleri(text: string): Set<RiskTuru> {
+  const q = ` ${normalize(text)} `;
+  return new Set(
+    SORU_TURLER.filter(([tur, sozler]) => sozler.some((s) => q.includes(s)) || (SORU_KELIME[tur]?.test(q) ?? false)).map(([tur]) => tur),
+  );
+}
+
+/** Kullanıcı sorusu riskli mi: detectRisk + soru kalıpları. Kılavuz metni için detectRisk kullanılır. */
+export function soruRiskli(text: string): boolean {
+  return detectRisk(text) || soruEkTurleri(text).size > 0;
+}
+
+/** Türleri gösterim sırasına dizer, yinelenenleri atar. */
+export function turSirala(...listeler: RiskTuru[][]): RiskTuru[] {
+  const hepsi = new Set(listeler.flat());
+  return TURLER.map(([t]) => t).filter((t) => hepsi.has(t));
+}
+
+/** Soru metnindeki risk türleri (riskTurleri + soru kalıpları), gösterim sırasıyla. */
+export function soruRiskTurleri(text: string): RiskTuru[] {
+  return turSirala(riskTurleri(text), [...soruEkTurleri(text)]);
+}

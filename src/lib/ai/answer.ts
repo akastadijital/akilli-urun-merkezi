@@ -10,7 +10,7 @@ import { retrieve, soruKodlari, type Scored } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { sohbetCumlesi } from "./sohbet";
-import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru } from "./risk";
+import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, turSirala, type RiskTuru } from "./risk";
 import {
   cumleler,
   enerjiKesmeUyarisi,
@@ -381,7 +381,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Son asistan cevabı: yalnızca tekrarı önlemek için LLM'e gider; enjeksiyon kalıbı taşıyorsa hiç gönderilmez.
   const sonAsistan = [...(req.history ?? [])].reverse().find((t) => t.role === "assistant")?.text;
   const oncekiCevap = sonAsistan && !talimatEnjeksiyonu(sonAsistan) ? sonAsistan : undefined;
-  const questionRisk = detectRisk(req.question) || earlier.some((t) => detectRisk(t));
+  // Kullanıcı metni soru kalıplarıyla geniş taranır (soruRiskli); kılavuz metni detectRisk ile.
+  const questionRisk = soruRiskli(req.question) || earlier.some((t) => soruRiskli(t));
+  const soruTurleri = soruRiskTurleri([req.question, ...earlier].join(" "));
+  const birlesik = turSirala;
   const opts = { partContext: req.partContext };
   // Talimat enjeksiyonu: aranmaz, sağlayıcıya gitmez, servise aktarılır (risk yine ayrıca değerlendirilir).
   const enjeksiyon = talimatEnjeksiyonu(req.question);
@@ -390,7 +393,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // chat_logs'a yazılmaz: soru değil, rapordaki "sık konular"ı kirletmesin.
   const sohbet = enjeksiyon ? null : sohbetCumlesi(req.question);
   if (sohbet) {
-    const turler = questionRisk ? riskTurleri([req.question, ...earlier].join(" ")) : [];
+    const turler = questionRisk ? soruTurleri : [];
     const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
     const cevap: ChatAnswer = {
       answer: questionRisk ? `${uyari}\n\n${msg.sohbet[sohbet]}` : msg.sohbet[sohbet],
@@ -600,7 +603,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Ağ çalıştı, LLM uyarı seçmedi: kullanılan parçaların uyarılarından, cevabın/sorunun risk türüyle örtüşenler. Süzgeç
   // ağ çalışınca hiçbir uyarıyı kaybettirmez: ilgili olan yoksa aynı türden olan gösterilir ("kılavuzda uyarı yok" demek
   // yerine, kılavuzda uyarı varken).
-  const agTurleri = ag ? riskTurleri([req.question, ...earlier, body].join(" ")) : [];
+  const agTurleri = ag ? birlesik(soruTurleri, riskTurleri(body)) : [];
   if (ag && grounded && gosterilen.length === 0 && agTurleri.length > 0) {
     const ayniTur = tekil(used.flatMap((c) => parcaUyarilari(c, loaded.chunks))).filter((u) =>
       u.turler.some((t) => agTurleri.includes(t)),
@@ -618,7 +621,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // 2026-12-10: "sessiz kaçak"): adımların risk türüyle örtüşen uyarı, yoksa enerji kesme/LOTO uyarısı (bakım adımlarının
   // genel önlemi). İlgisiz ilk uyarı gösterilmez: canlı ölçümde yağ sorusuna devrilme uyarısı çıkıyordu (ABI).
   if (llmYazdi && gosterilen.length === 0 && cevapTalimatlari.length > 0 && kullanilanUyarilar.length > 0) {
-    const turler = riskTurleri([req.question, ...cevapTalimatlari].join(" "));
+    const turler = birlesik(soruRiskTurleri(req.question), riskTurleri(cevapTalimatlari.join(" ")));
     const ortusen = kullanilanUyarilar.filter((u) => u.turler.some((t) => turler.includes(t)) && ilgili(u));
     const enerji = kullanilanUyarilar.filter((u) => enerjiKesmeUyarisi(u.metin) && ilgili(u));
     gosterilen = ortusen.length > 0 ? ortusen : enerji;
@@ -629,8 +632,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
 
   let uyari = "";
   if (risk) {
-    const metin = [req.question, ...earlier, body, ...gosterilen.map((u) => u.metin)].join(" ");
-    const turler = riskTurleri(metin);
+    const turler = birlesik(soruTurleri, riskTurleri([body, ...gosterilen.map((u) => u.metin)].join(" ")));
     const adlar = turler.map((t) => msg.riskAdi[t]);
     if (gosterilen.length > 0) {
       // Kılavuz başka dildeyse (TR soru, EN kılavuz) risk türü sayfa dilinde de yazılır.

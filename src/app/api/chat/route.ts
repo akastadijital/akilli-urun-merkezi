@@ -6,7 +6,7 @@ import { answerQuestion } from "@/lib/ai/answer";
 import { messages } from "@/lib/ai/messages";
 import { pickProvider } from "@/lib/ai/provider";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
-import { detectRisk, riskTurleri } from "@/lib/ai/risk";
+import { soruRiskli, soruRiskTurleri } from "@/lib/ai/risk";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
 import { dagitikIzin, istemciIp } from "@/lib/hiz-siniri";
 import { AZAMI_SOHBET_GOVDE, sinirliGovdeOku } from "@/lib/govde";
@@ -55,8 +55,8 @@ function aktarmaCevabi(req: ChatRequest): ChatAnswer {
     ...(req.partContext ? [req.partContext.split("_").join(" ")] : []),
   ];
   const metin = ULASILAMIYOR[req.locale];
-  if (!metinler.some((s) => detectRisk(s))) return { answer: metin, sources: [], risk: false, handoff: true };
-  const turler = riskTurleri(metinler.join(" "));
+  if (!metinler.some((s) => soruRiskli(s))) return { answer: metin, sources: [], risk: false, handoff: true };
+  const turler = soruRiskTurleri(metinler.join(" "));
   const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
   return { answer: `${uyari}\n\n${metin}`, sources: [], risk: true, handoff: true, warning: uyari };
 }
