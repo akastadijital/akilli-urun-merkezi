@@ -118,7 +118,19 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
     for (const q of ["placid mode", "acidity sensor calibration is in menu 3"]) expect(detectRisk(q), q).toBe(false);
   });
   it("Almanca ayrılabilen fiil: Druck/Luft ... ab riskli ve basınç türü", () => {
-    for (const q of ["Wie lasse ich den Druck ab?", "Wie baue ich den Druck ab?", "Wie lässt man die Luft ab?", "Lassen Sie zuerst den Druck im Kessel vollständig ab."]) {
+    for (const q of [
+      "Wie lasse ich den Druck ab?",
+      "Wie baue ich den Druck ab?",
+      "Wie lässt man die Luft ab?",
+      "Lassen Sie zuerst den Druck im Kessel vollständig ab.",
+      // İnceleme bulgusu: araya sözcük girince mastar/geçmiş zaman, uzun ara ve virgül
+      "Wie kann ich den Druck im Kessel ablassen?",
+      "Druck vollständig ablassen",
+      "Der Druck wurde noch nicht abgelassen.",
+      "Druck aus dem Kessel abbauen",
+      "Lassen Sie den Druck aus dem Kessel über das Sicherheitsventil ab.",
+      "Lassen Sie den Druck, bevor Sie öffnen, ab.",
+    ]) {
       expect(detectRisk(q), q).toBe(true);
       expect(riskTurleri(q), q).toContain("basinc");
     }

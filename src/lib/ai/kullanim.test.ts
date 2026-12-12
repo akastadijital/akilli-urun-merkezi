@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatRequest } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
 import { guncelKullanim, kullanimAlani, kullanimEkle } from "./kullanim";
-import { createClaudeProvider } from "./provider";
+import { createClaudeProvider, createGeminiProvider } from "./provider";
 import { createDemoStore, createSupabaseLogger, type ChatLogEntry } from "./store";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -66,6 +66,25 @@ describe("answerQuestion jeton kaydı", () => {
     expect(cagri).toBeGreaterThan(0);
     expect(logs[0].llm).toEqual({ model: "claude:claude-haiku-5-5", calls: cagri, input: 400 * cagri, output: 50 * cagri, cacheRead: 0, cacheWrite: 0 });
     expect(JSON.stringify(logs[0])).not.toContain("sıkıştı");
+  });
+
+  it("Gemini: önbellekten okunan giriş jetonu iki kez sayılmaz", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: "{}" }] } }],
+          usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 40, cachedContentTokenCount: 600 },
+        }),
+      })),
+    );
+    const k = await kullanimAlani(async () => {
+      await createGeminiProvider("anahtar", "m").complete({ system: "s", user: "u" });
+      return guncelKullanim();
+    });
+    expect(k).toEqual({ model: "gemini:m", calls: 1, input: 400, output: 40, cacheRead: 600, cacheWrite: 0 });
   });
 
   it("sağlayıcı yoksa jeton alanı yazılmaz", async () => {
