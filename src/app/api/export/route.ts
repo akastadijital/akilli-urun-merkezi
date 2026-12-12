@@ -7,6 +7,7 @@
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { kaliciKok, renderSafetySheetHtml } from "@/lib/export/guvenlik";
+import { exportHatasi } from "@/lib/export/hata";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
 import { imzaliYonlendir, kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
@@ -24,8 +25,6 @@ const REVISION = /^[\p{L}\p{N} ._()\-/]{1,40}$/u;
 // IP sınırı bol: fabrika ağı arkasında çok kullanıcı. Genel tavan, IP başlığı döndürülerek aşılmaya karşı.
 const ipSiniri = createRateLimiter({ limit: 600, windowMs: 10 * 60_000 });
 const genelTavan = createRateLimiter({ limit: 6000, windowMs: 10 * 60_000 });
-const SINIRDA = () =>
-  Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "600", "Cache-Control": "no-store" } });
 
 function resolveStore(): ExportStore | null {
   const service = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
@@ -45,29 +44,34 @@ export async function GET(request: Request) {
   if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf" && format !== "guvenlik") || (revision !== undefined && !REVISION.test(revision))) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
-  if (!allowRequest(ipSiniri, istemciIp(request.headers)) || !allowRequest(genelTavan, "tum")) return SINIRDA();
-
-  const store = resolveStore();
-  if (!store) return Response.json({ error: "unavailable" }, { status: 503 });
+  const dil = locale as Locale;
+  // Tarayıcıda açılan bağlantıya dilinde kısa sayfa, diğer istemcilere JSON (src/lib/export/hata.ts).
+  const hata = (durum: number, kod: Parameters<typeof exportHatasi>[2]) => exportHatasi(request, durum, kod, dil, slug);
+  if (!allowRequest(ipSiniri, istemciIp(request.headers)) || !allowRequest(genelTavan, "tum")) return hata(429, "rate_limited");
 
   let manual;
   try {
-    manual = await store.load(slug, locale as Locale, revision);
+    // İstemci kurulumu da burada: bozuk Supabase adresinde genel 500 değil 503.
+    const store = resolveStore();
+    if (!store) return hata(503, "unavailable");
+    manual = await store.load(slug, dil, revision);
   } catch (e) {
     console.error("export hatası:", e instanceof Error ? e.message : e);
-    return Response.json({ error: "unavailable" }, { status: 503 });
+    return hata(503, "unavailable");
   }
-  if (!manual) return Response.json({ error: "not_found" }, { status: 404 });
+  if (!manual) return hata(404, "not_found");
 
   const service = getServiceSupabase();
   const kendiYol = service ? kendiPdfYolu(manual.pdfUrl, yayinOneki(service)) : null;
 
   if (format === "pdf") {
     if (service && kendiYol) {
-      return imzaliYonlendir(service, kendiYol, () => Response.json({ error: "pdf_not_available" }, { status: 404 }));
+      const r = await imzaliYonlendir(service, kendiYol, () => hata(404, "pdf_not_available"));
+      // Depo geçici hatası (imzalı adres alınamadı): pdf-depo JSON 503 döner; tarayıcıya dilinde sayfa.
+      return r.status === 503 ? hata(503, "unavailable") : r;
     }
     const pdf = safeHttpUrl(manual.pdfUrl);
-    if (!pdf) return Response.json({ error: "pdf_not_available" }, { status: 404 });
+    if (!pdf) return hata(404, "pdf_not_available");
     return Response.redirect(pdf, 302);
   }
 
