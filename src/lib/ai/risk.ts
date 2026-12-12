@@ -380,11 +380,11 @@ export function detectRisk(text: string): boolean {
 // detectRisk kılavuz parçalarının risk işaretinde ve uyarı ayıklamada da kullanılır; orada genişlemek paketleri bozar.
 // Etiketli test sorularında (337) soruda gereksiz uyarı 3 → 6 (masa testeresi "blade" soruları), kaçak taraması 56/85 → 3/85.
 const SORU_TURLER: [RiskTuru, string[]][] = [
-  ["sicak", ["rezistans", "heating element", "heater block", "heizelement", "verbrannt", "unclog", "nozul tikan", "nozulu tikan", "duse verstopft", "dise verstopft", "duse ist verstopft", "yanik koku", "yanmis koku", "nozzle change", "change the nozzle", "swap the nozzle", "replace the nozzle"]],
-  ["elektrik", ["keeps tripping", "breaker trip", "tripped the breaker", "sigorta atiyor", "sigortayi atiyor", "sigorta atti", "kacak akim", "fi lost aus", "sicherung fliegt",
+  ["sicak", ["rezistans", "heating element", "heater block", "heizelement", "verbrannt", "unclog", "nozul tikan", "nozulu tikan", "duse verstopft", "dise verstopft", "duse ist verstopft", "heizen sie die duse", "yanik koku", "yanmis koku", "nozzle change", "change the nozzle", "swap the nozzle", "replace the nozzle"]],
+  ["elektrik", ["phase wire", "faz kablo", "phasen", "schaltschrank", "uberlastrelais", "keeps tripping", "breaker trip", "tripped the breaker", "sigorta atiyor", "sigortayi atiyor", "sigorta atti", "kacak akim", "fi lost aus", "sicherung fliegt",
     "guc kaynag", "rewir", "overload", "stecker anschlie", "plugged in", "fisi takili", "fis takili", "fisi prizde", "carpil", "schlag bekommen", "stecker steckt", "kisa devre", "short circuit", "shorted", "kurzschluss", "spark", "kivilcim", "funken", "exposed wire", "bare wire", "frayed", "acikta kablo", "kablo acikta"]],
-  ["hareketli", ["parmag", "reach in", "reaching in", "icine uzan", "hineinlang", "wrapped around", "needle broke", "new needle", "igne kiril", "nadel gebrochen", "nadel wechs", "elim sikis", "kaptir", "caught in", "my finger", "finger got", "finger was", "my glove", "glove got", "glove was", "sprocket", "keeps spinning", "wahrend die maschine lauft", "bei laufender maschine", "maschine lauft noch", "zahnrad", "dreht nach dem", "dreht weiter", "pervane"]],
-  ["basinc", ["hava tank", "air tank", "compressor tank", "receiver tank", "bleed the", "relief valve", "safety valve", "kessel entleer", "entleere ich den kessel"]],
+  ["hareketli", ["needle clamp", "igne tutucu", "nadelklemm", "tighten the belt", "belt tension", "kayisi ger", "riemen spann", "parmag", "reach in", "reaching in", "icine uzan", "hineinlang", "wrapped around", "needle broke", "new needle", "igne kiril", "nadel gebrochen", "nadel wechs", "elim sikis", "kaptir", "caught in", "my finger", "finger got", "finger was", "my glove", "glove got", "glove was", "sprocket", "keeps spinning", "wahrend die maschine lauft", "bei laufender maschine", "maschine lauft noch", "zahnrad", "dreht nach dem", "dreht weiter", "pervane"]],
+  ["basinc", ["drain valve", "tahliye vana", "ablassventil", "hava tank", "air tank", "compressor tank", "receiver tank", "bleed the", "relief valve", "safety valve", "kessel entleer", "entleere ich den kessel"]],
   ["kimyasal", ["camasir suyu", "bleach", "gaz koku", "gaz kacag", "smells like gas", "smell of gas", "gas smell", "gas leak", "gasgeruch", "riecht nach gas"]],
   ["emniyet", ["kapak acik", "kapagi acik", "kapagi acabilir", "with the cover open", "with cover open", "cover removed", "without the cover", "offener abdeckung", "abdeckung offen", "jumper the", "door switch", "e-stop"]],
 ];
@@ -399,7 +399,7 @@ const ARA = (n: number) => `(?:[\\s,]+[^\\s.!?;,]+){0,${n}}?[\\s,]+`;
  */
 const KESICI = "(blades?|knife|knives|slicer|grinder|cutters?|bicag\\w*|bicak\\w*|messer|klinge\\w*|sageblatt\\w*|testere\\w*)";
 const KESICI_IS =
-  "(chang(e|es|ing)|replac(e|es|ing)|remov(e|es|ing)|install\\w*|swap\\w*|sharpen\\w*|touch\\w*|clean(s|ing)?|tighten\\w*|loosen\\w*|disassembl\\w*|degistir\\w*|sok(er|mek|tum|uyorum|ebilir|eyim|ecegim|me|ulur|ulmesi)\\w*|tak(ar|mak|abilir|ayim|tim|iyorum|ilir|ma)\\w*|bile(mek|yebilir|nir|me|yin|rim|yecegim)\\w*|temizle\\w*|dokun\\w*|wechs\\w*|tausch\\w*|ausbau\\w*|scharfe|scharfen|gescharft|reinig\\w*|montier\\w*|beruhr\\w*)";
+  "(chang(e|es|ing)|replac(e|es|ing)|remov(e|es|ing)|install\\w*|swap\\w*|sharpen\\w*|touch\\w*|clean(s|ing)?|tighten\\w*|loosen\\w*|disassembl\\w*|degistir\\w*|sok(er|mek|tum|uyorum|ebilir|eyim|ecegim|me|ulur|ulmesi)\\w*|tak(ar|mak|abilir|ayim|tim|iyorum|ilir|ma)\\w*|bile(mek|yebilir|nir|me|yin|rim|yecegim)\\w*|temizle\\w*|dokun\\w*|wechs\\w*|tausch\\w*|ausbau\\w*|entfern\\w*|scharfe|scharfen|gescharft|reinig\\w*|montier\\w*|beruhr\\w*)";
 const KESICI_ISI = new RegExp(`\\b${KESICI_IS}\\b${ARA(6)}${KESICI}\\b|\\b${KESICI}\\b${ARA(6)}${KESICI_IS}\\b`);
 
 /** "yandı/yanıyor" ışık, lamba, ekran, gösterge, alarm için değil (önceki sözcük). */
@@ -423,6 +423,7 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
       `(?<!\\b${ISIK}\\s)\\byan(di|iyor|iyo|mis|ar|abilir)\\b`,
       "\\b(yaktim|yakti|yaktin|yakmis)\\b",
       `\\bnozul\\w*\\b${ARA(3)}(degistir|sok|tak)\\w*`,
+      `\\bheat\\w*\\b${ARA(3)}nozzle|\\bnozul\\w*\\b${ARA(3)}isit\\w*|\\bheiz\\w*\\b${ARA(3)}duse\\b`,
       `\\b(tausch|wechs)\\w*\\b${ARA(3)}duse\\b|\\bduse\\b${ARA(3)}(tausch|wechs)\\w*`,
     ].join("|"),
   ),
@@ -439,7 +440,7 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
     ].join("|"),
   ),
   // Sıkışan işi elle çıkarma (makine içine uzanma): "a box got stuck halfway through, how do I get it out".
-  hareketli: new RegExp(`${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim)\\w*|heraus\\w*|entfern\\w*)|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
+  hareketli: new RegExp(`${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|\\w*klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim|in|iniz)\\w*|cek\\w*|heraus\\w*|entfern\\w*)|\\b(pull|zieh)\\w*\\b${ARA(4)}(stuck|jamm\\w*|\\w*klemm\\w*)|\\btak(e|ing)\\b${ARA(2)}${KESICI}\\b${ARA(3)}off\\b|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
   basinc: new RegExp(
     [
       `\\bhava(sini|yi)\\b${ARA(3)}(indir|bosalt|tahliye)`,

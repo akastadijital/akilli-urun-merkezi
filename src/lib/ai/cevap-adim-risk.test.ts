@@ -1,0 +1,87 @@
+// LLM'in kullanıcıya yaptırdığı adım, kullanıcının yapacağı iştir: soru kalıplarıyla da taranır (A, 2026-12-12).
+// Cevap taraması: 31 tehlikeli adımın 23'ü ("Remove the blade…", "tankı boşaltın", "Entfernen Sie das Messer") uyarısızdı.
+// Kılavuzlardaki 1219 talimat cümlesinde yeni riskli sayılan 42 cümlenin 38'i zaten riskli bölümde.
+import { describe, expect, it } from "vitest";
+import type { Locale } from "@/lib/types";
+import { answerQuestion } from "./answer";
+import { cumleler, talimatMi } from "./kilavuz-uyarisi";
+import type { LlmProvider } from "./provider";
+import { cevapRiskli, detectRisk, soruRiskli } from "./risk";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ChunkRecord, ChunkStore } from "./store";
+
+/** Örnek makine paketi (tr/en/de): kaynak olarak riskli olmayan "Günlük temizlik" bölümü (c0) gösterilir. */
+function paket(dil: Locale): { store: ChunkStore; soru: string } {
+  const p = JSON.parse(readFileSync(join(process.cwd(), `musteriler/ornek-makine/pk-200/islenmis/paket.${dil}.json`), "utf8"));
+  const chunks: ChunkRecord[] = p.parcalar.map((c: { sayfaBaslangic: number; baslik: string; risk: boolean; metin: string }, i: number) => ({
+    id: `c${i}`, pageStart: c.sayfaBaslangic, sectionTitle: c.baslik, isRisk: c.risk, content: c.metin,
+  }));
+  if (chunks[0].isRisk) throw new Error("c0 riskli olmamalı");
+  return { store: { load: async () => ({ productId: null, manualLocale: dil, chunks }) }, soru: chunks[0].sectionTitle };
+}
+
+/** Her çağrıda aynı adımı yazan, kaynak olarak ilk parçayı gösteren sahte LLM. */
+const yazan = (adim: string): LlmProvider => ({
+  name: "sahte:adim",
+  complete: async () => JSON.stringify({ answer: adim, sourceIds: ["c0"] }),
+});
+
+const TEHLIKELI_ADIM: [string, Locale][] = [
+  ["Remove the blade and clean it with a soft cloth.", "en"],
+  ["Loosen the blade nut and take the blade off the shaft.", "en"],
+  ["Open the cover and pull the stuck carton out of the belts.", "en"],
+  ["Heat the nozzle and unscrew it with the wrench.", "en"],
+  ["Drain the air tank by opening the drain valve at the bottom.", "en"],
+  ["Swap two of the three phase wires to reverse the motor direction.", "en"],
+  ["Replace the needle: loosen the needle clamp screw and insert the new needle.", "en"],
+  ["Bıçağı sökün ve yumuşak bir bezle temizleyin.", "tr"],
+  ["Hava tankının altındaki tahliye vanasını açarak tankı boşaltın.", "tr"],
+  ["İğne tutucu vidasını gevşetin ve yeni iğneyi takın.", "tr"],
+  ["Entfernen Sie das Messer und reinigen Sie es.", "de"],
+  ["Lassen Sie den Kessel über das Ablassventil leer laufen.", "de"],
+  ["Öffnen Sie den Schaltschrank und setzen Sie das Überlastrelais zurück.", "de"],
+  ["Ziehen Sie den eingeklemmten Karton von Hand aus dem Band.", "de"],
+];
+const ZARARSIZ_ADIM: [string, Locale][] = [
+  ["Set the cutting thickness with the dial on the left.", "en"],
+  ["Select the language in Settings and press OK.", "en"],
+  ["Press the green button to start the cycle.", "en"],
+  ["Kesim kalınlığını soldaki düğmeyle ayarlayın.", "tr"],
+  ["Ayarlar menüsünden dili seçin.", "tr"],
+  ["Wählen Sie die Sprache im Menü Einstellungen.", "de"],
+];
+
+describe("LLM cevabındaki tehlikeli adım uyarı alır", () => {
+  it("adım eski sözlükle yakalanmıyordu, soru kalıbıyla yakalanır (test anlamlı)", () => {
+    for (const [adim, dil] of TEHLIKELI_ADIM) {
+      const talimat = cumleler(adim).filter((c) => talimatMi(c, dil));
+      expect(talimat.length, `talimat sayılmadı: ${adim}`).toBeGreaterThan(0);
+      expect(cevapRiskli(adim) || talimat.some((c) => detectRisk(c)), `zaten yakalanıyordu: ${adim}`).toBe(false);
+      expect(talimat.some((c) => soruRiskli(c)), adim).toBe(true);
+    }
+  });
+
+  it("zararsız soruya tehlikeli adım yazan LLM cevabı kırmızı uyarıyla başlar (answerQuestion)", async () => {
+    let denenen = 0;
+    for (const [adim, dil] of TEHLIKELI_ADIM) {
+      const { store, soru } = paket(dil);
+      const a = await answerQuestion(
+        { productSlug: "pk-200", locale: dil, sessionId: "cevap-adim-1", question: soru },
+        { store, provider: yazan(adim) },
+      );
+      if (!a || a.handoff || !a.answer.includes(adim)) continue; // LLM cevabı reddedildiyse bu yol denenmiş sayılmaz
+      denenen++;
+      expect(a.risk, adim).toBe(true);
+      expect(a.warning && a.answer.startsWith(a.warning), adim).toBeTruthy();
+    }
+    expect(denenen, "LLM cevabı yolu en az yarısında denenmeli").toBeGreaterThanOrEqual(TEHLIKELI_ADIM.length / 2);
+  });
+
+  it("zararsız adım uyarı almaz", async () => {
+    for (const [adim, dil] of ZARARSIZ_ADIM) {
+      const talimat = cumleler(adim).filter((c) => talimatMi(c, dil));
+      expect(talimat.some((c) => soruRiskli(c)) || cevapRiskli(adim), adim).toBe(false);
+    }
+  });
+});

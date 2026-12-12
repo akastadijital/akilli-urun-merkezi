@@ -495,6 +495,24 @@ describe("hız sınırı bellek tavanı", () => {
     for (let i = 0; i < 25_000; i++) allowRequest(rl, `k${i}`, 1000 + i);
     expect(rl.hits.size).toBeLessThanOrEqual(20_000);
   });
+
+  it("anahtar döndürme saldırısında her istek tabloyu taramaz (100 bin istek hızlı biter)", () => {
+    const rl = createRateLimiter({ limit: 5, windowMs: 60_000 });
+    const bas = performance.now();
+    for (let i = 0; i < 100_000; i++) allowRequest(rl, `k${i}`, 1000 + i);
+    expect(rl.hits.size).toBeLessThanOrEqual(20_000);
+    // Önceki kod 25 bin istekte ~8 sn sürüyordu (karesel); doğrusal kod burada 1 sn altında kalır. Bol pay: 5 sn.
+    expect(performance.now() - bas).toBeLessThan(5_000);
+  });
+
+  it("süresi dolmuş anahtarlar toplu temizlikte yine silinir", () => {
+    const rl = createRateLimiter({ limit: 5, windowMs: 60_000 });
+    for (let i = 0; i < 10_001; i++) allowRequest(rl, `eski${i}`, 0);
+    // Pencere geçti: sıradaki istek toplu temizliği çalıştırır, eski anahtarların hepsi gider.
+    allowRequest(rl, "yeni", 60_000);
+    expect(rl.hits.size).toBe(1);
+    expect(rl.hits.has("yeni")).toBe(true);
+  });
 });
 
 describe("cevap sertleştirme: kişisel veri maskesi ve sayı dayanağı", () => {
