@@ -380,37 +380,74 @@ export function detectRisk(text: string): boolean {
 // detectRisk kılavuz parçalarının risk işaretinde ve uyarı ayıklamada da kullanılır; orada genişlemek paketleri bozar.
 // Etiketli test sorularında (337) soruda gereksiz uyarı 3 → 6 (masa testeresi "blade" soruları), kaçak taraması 56/85 → 3/85.
 const SORU_TURLER: [RiskTuru, string[]][] = [
-  ["sicak", ["rezistans", "heating element", "heater block", "heizelement", "verbrannt", "nozul degistir", "nozulu degistir", "nozulu sok", "change the nozzle", "swap the nozzle", "replace the nozzle", "nozzle change", "duse wechseln"]],
-  ["elektrik", ["fuse", "plugged in", "fisi takili", "fis takili", "fisi prizde", "carpil", "schlag bekommen", "stecker steckt"]],
-  ["hareketli", ["parmag", "elim sikis", "kaptir", "caught in", "my finger", "finger got", "finger was", "my glove", "glove got", "glove was", "sprocket", "keeps spinning", "maschine lauft", "zahnrad", "dreht nach", "pervane"]],
-  ["basinc", ["hava tank", "tanki bosalt", "air tank", "compressor tank", "receiver tank", "bleed the", "relief valve", "safety valve", "kessel entleer", "entleere ich den kessel"]],
-  ["kimyasal", ["camasir suyu", "bleach"]],
-  ["emniyet", ["kapak acik", "kapagi acik", "kapagi ac", "with the cover open", "with cover open", "cover removed", "without the cover", "offener abdeckung", "abdeckung offen", "jumper the", "door switch", "e-stop"]],
+  ["sicak", ["rezistans", "heating element", "heater block", "heizelement", "verbrannt", "yanik koku", "yanmis koku", "nozzle change", "change the nozzle", "swap the nozzle", "replace the nozzle"]],
+  ["elektrik", ["guc kaynag", "rewir", "overload", "stecker anschlie", "plugged in", "fisi takili", "fis takili", "fisi prizde", "carpil", "schlag bekommen", "stecker steckt", "kisa devre", "short circuit", "shorted", "kurzschluss", "spark", "kivilcim", "funken", "exposed wire", "bare wire", "frayed", "acikta kablo", "kablo acikta"]],
+  ["hareketli", ["parmag", "reach in", "reaching in", "icine uzan", "hineinlang", "wrapped around", "needle broke", "new needle", "igne kiril", "nadel gebrochen", "nadel wechs", "elim sikis", "kaptir", "caught in", "my finger", "finger got", "finger was", "my glove", "glove got", "glove was", "sprocket", "keeps spinning", "wahrend die maschine lauft", "bei laufender maschine", "maschine lauft noch", "zahnrad", "dreht nach dem", "dreht weiter", "pervane"]],
+  ["basinc", ["hava tank", "air tank", "compressor tank", "receiver tank", "bleed the", "relief valve", "safety valve", "kessel entleer", "entleere ich den kessel"]],
+  ["kimyasal", ["camasir suyu", "bleach", "gaz koku", "gaz kacag", "smells like gas", "smell of gas", "gas smell", "gas leak", "gasgeruch", "riecht nach gas"]],
+  ["emniyet", ["kapak acik", "kapagi acik", "kapagi acabilir", "with the cover open", "with cover open", "cover removed", "without the cover", "offener abdeckung", "abdeckung offen", "jumper the", "door switch", "e-stop"]],
 ];
 
+/** Sözcük ayracı: aynı cümlede kalır (nokta, soru/ünlem işareti, noktalı virgül aşılmaz). */
+const ARA = (n: number) => `(?:\\s+[^\\s.!?;]+){0,${n}}?\\s+`;
+
 /**
- * Kesici (bıçak, testere) yalnızca bir işle birlikte: değiştirme, sökme, takma, bileme, temizleme, dokunma.
- * "What size saw blade", "adjust the blade height" (tekerlekle, kılavuzda uyarı yok), "replacement blade" (ad) uyarı almaz.
+ * Kesici (bıçak, testere, kıyma/dilimleme) yalnızca bir işle birlikte: değiştirme, sökme, takma, bileme, temizleme, dokunma.
+ * "What size saw blade", "adjust the blade height" (tekerlekle), "replacement blade" (ad), "bıçak takımı", "bıçak bile
+ * kesmiyor", "Messer aus Edelstahl" uyarı almaz.
  */
-const KESICI = "(blades?|knife|knives|bicag\\w*|bicak\\w*|messer|sageblatt\\w*|testere\\w*)";
+const KESICI = "(blades?|knife|knives|slicer|grinder|cutters?|bicag\\w*|bicak\\w*|messer|klinge\\w*|sageblatt\\w*|testere\\w*)";
 const KESICI_IS =
-  "(chang(e|es|ing)|replac(e|es|ing)|remov\\w*|install\\w*|swap\\w*|sharpen\\w*|touch\\w*|clean\\w*|tighten\\w*|loosen\\w*|degis\\w*|sok\\w*|tak\\w*|bile\\w*|temizle\\w*|wechs\\w*|tausch\\w*|ausbau\\w*|aus|scharf\\w*|reinig\\w*|montier\\w*)";
-const KESICI_ISI = new RegExp(
-  `\\b${KESICI_IS}\\b(?:\\s+[^\\s]+){0,6}?\\s+${KESICI}\\b|\\b${KESICI}\\b(?:\\s+[^\\s]+){0,6}?\\s+${KESICI_IS}\\b`,
-);
+  "(chang(e|es|ing)|replac(e|es|ing)|remov(e|es|ing)|install\\w*|swap\\w*|sharpen\\w*|touch\\w*|clean(s|ing)?|tighten\\w*|loosen\\w*|disassembl\\w*|degistir\\w*|sok(er|mek|tum|uyorum|ebilir|eyim|ecegim|me|ulur|ulmesi)\\w*|tak(ar|mak|abilir|ayim|tim|iyorum|ilir|ma)\\w*|bile(mek|yebilir|nir|me|yin|rim|yecegim)\\w*|temizle\\w*|dokun\\w*|wechs\\w*|tausch\\w*|ausbau\\w*|scharfe|scharfen|gescharft|reinig\\w*|montier\\w*|beruhr\\w*)";
+const KESICI_ISI = new RegExp(`\\b${KESICI_IS}\\b${ARA(6)}${KESICI}\\b|\\b${KESICI}\\b${ARA(6)}${KESICI_IS}\\b`);
+
+/** "yandı/yanıyor" ışık, lamba, ekran, gösterge, alarm için değil (önceki sözcük). */
+const ISIK = "(isik|isigi|isiklari|lamba|lambasi|lambalari|led|ledi|ekran|ekrani|gosterge|gostergesi|ampul|ampulu|alarm|alarmi|uyari)";
 
 /**
  * Soru kalıpları (sözcük sınırı ya da arada sözcük): "kompresörün havasını nasıl indiririm", "asitle temizlik".
- * Yanlış alarm taraması (2026-12-12): "exploded view", "shock absorber", "smoked salmon", "steam table", "lamba yandı",
- * "lastik patlak", "buharlı ütü", "Rauchgeschmack", "glowing LED" uyarı almaz.
+ * Yanlış alarm taraması (2026-12-12): "exploded view", "shock absorber", "thermal shock", "smoked salmon", "steam table",
+ * "lamba yandı", "buharlı ütü", "Rauchgeschmack", "glowing LED", "refuse", "fused filament", "Die Maschine läuft nicht an",
+ * "kapağı açmadan önce" uyarı almaz.
  */
 const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
-  sicak:
-    /\bsmok(e|es|ing|y)\b|\bsteam\b(?!\s+table)|\bbuhar(i|a|dan)?\b|\bduman\w*|\b(rauch|raucht|rauchen|qualm\w*)\b|(?<!\b(isik|isigi|lamba|lambasi|led|ledi|ekran|gosterge)\s)\byandi\b|\byanik koku/,
-  elektrik: /\bshock(ed|s)?\b(?!\s*absorb)/,
-  hareketli: KESICI_ISI,
-  basinc:
-    /\bhava(sini|yi)\b(\s+[a-z0-9]+){0,3}?\s+(indir|bosalt|tahliye)|\bexplo(de|des|ding|sion)\b|\bexploded\b(?!\s+(view|diagram|drawing|parts))|\bexplodier\w*|\bpatla(r|di|yabilir|yacak|ma|mas\w*)\b/,
+  sicak: new RegExp(
+    [
+      "(?<!\\bno\\s)\\bsmok(e|es|ing|y)\\b",
+      `\\bptfe\\b${ARA(3)}(degistir|sok|tak|replac|chang|swap|tausch|wechs)\\w*|\\b(degistir|replac|chang|swap|tausch|wechs)\\w*\\b${ARA(3)}ptfe\\b`,
+      "\\bsteam\\b(?!\\s+table)",
+      "\\bbuhar(i|a|dan)?\\b",
+      "\\bduman\\w*",
+      "\\b(rauch|raucht|rauchen|qualm\\w*)\\b",
+      `(?<!\\b${ISIK}\\s)\\byan(di|iyor|iyo|mis|ar|abilir)\\b`,
+      "\\b(yaktim|yakti|yaktin|yakmis)\\b",
+      `\\bnozul\\w*\\b${ARA(3)}(degistir|sok|tak)\\w*`,
+      `\\b(tausch|wechs)\\w*\\b${ARA(3)}duse\\b|\\bduse\\b${ARA(3)}(tausch|wechs)\\w*`,
+    ].join("|"),
+  ),
+  elektrik: new RegExp(
+    [
+      "\\bfuses?\\b",
+      "(?<!\\b(thermal|heat)\\s)\\bshock(ed|s)?\\b(?!\\s*(absorb|mount))",
+      "\\b(draht|drahte)\\b",
+      `\\b(cables?|cords?|kablo\\w*|kabel\\w*)\\b${ARA(4)}(crack\\w*|cut|damag\\w*|catla\\w*|kesik|kesil\\w*|hasar\\w*|soyul\\w*|beschadig\\w*|riss\\w*|gerissen)\\b`,
+      `\\b(hose|spray|wash)\\w*\\b${ARA(4)}(with\\s+)?water\\b`,
+      `\\bsu(yla|\\s+ile)\\b${ARA(2)}yika\\w*`,
+      "\\babspritz\\w*",
+      `\\bmit\\s+wasser\\b${ARA(3)}(reinig|abwasch|wasch)\\w*`,
+    ].join("|"),
+  ),
+  hareketli: new RegExp(`${KESICI_ISI.source}|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
+  basinc: new RegExp(
+    [
+      `\\bhava(sini|yi)\\b${ARA(3)}(indir|bosalt|tahliye)`,
+      `\\btank\\w*\\b${ARA(2)}bosalt\\w*`,
+      "\\bexplo(de|des|ding|sion)\\b",
+      "\\bexploded\\b(?!\\s+(view|diagram|drawing|parts))",
+      "\\bexplodier\\w*",
+      "\\bpatla(r|di|yabilir|yacak|yan|mak|ma|mas\\w*)\\b|\\bpatl(iyor|iyo)\\b",
+    ].join("|"),
+  ),
   kimyasal: /\basit\w*/,
 };
 
