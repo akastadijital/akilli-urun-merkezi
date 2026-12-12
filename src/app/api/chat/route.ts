@@ -1,11 +1,12 @@
 // Sahip: A. AI servis asistanı uç noktası. Sözleşme: ChatRequest -> ChatAnswer (src/lib/contracts.ts).
 // Akış: doğrula -> hız sınırı -> onaylı kılavuz parçalarını getir -> ara -> (varsa LLM) -> kaynak sayfayla cevap.
 // Bilmiyorsa uydurmaz (handoff), riskte uyarı verir; chat_logs'a yalnızca konu özeti yazılır.
-import type { ChatAnswer } from "@/lib/contracts";
+import type { ChatAnswer, ChatRequest } from "@/lib/contracts";
 import { answerQuestion } from "@/lib/ai/answer";
 import { messages } from "@/lib/ai/messages";
 import { pickProvider } from "@/lib/ai/provider";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
+import { detectRisk, riskTurleri } from "@/lib/ai/risk";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
 import { dagitikIzin, istemciIp } from "@/lib/hiz-siniri";
 import { AZAMI_SOHBET_GOVDE, sinirliGovdeOku } from "@/lib/govde";
@@ -30,6 +31,20 @@ function resolveBackend(): { store: ChunkStore; log?: ChatLogger } | null {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return { store: createDemoStore() };
   console.warn("SUPABASE_SERVICE_ROLE_KEY yok: /api/chat kılavuz parçalarını okuyamaz, her soruyu servise aktarır.");
   return null;
+}
+
+/**
+ * Kılavuza ulaşılamadığında (servis anahtarı yok, iç hata, veritabanı zaman aşımı) cevap: uydurmaz, servise aktarır.
+ * Riskli soruda kırmızı uyarı yine başta durur; normal yoldaki kural (src/lib/ai/answer.ts): risk konuşmanın HERHANGİ bir
+ * kullanıcı turunda sayılır, uyarı riskin türünü söyler. Kılavuz okunamadığı için 3D'de seçili parçanın risk bayrağı bilinmez.
+ */
+function aktarmaCevabi(req: ChatRequest): ChatAnswer {
+  const msg = messages[req.locale];
+  const sorular = [req.question, ...(req.history ?? []).filter((t) => t.role === "user").map((t) => t.text)];
+  if (!sorular.some((s) => detectRisk(s))) return { answer: msg.handoff, sources: [], risk: false, handoff: true };
+  const turler = riskTurleri(sorular.join(" "));
+  const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
+  return { answer: `${uyari}\n\n${msg.handoff}`, sources: [], risk: true, handoff: true, warning: uyari };
 }
 
 export async function POST(request: Request) {
@@ -61,10 +76,7 @@ export async function POST(request: Request) {
   if (!dagitik) return Response.json({ error: "rate_limited" }, { status: 429 });
 
   const backend = resolveBackend();
-  if (!backend) {
-    const fallback: ChatAnswer = { answer: messages[req.locale].handoff, sources: [], risk: false, handoff: true };
-    return Response.json(fallback);
-  }
+  if (!backend) return Response.json(aktarmaCevabi(req));
 
   try {
     // Demo sohbeti gerçek ürün istatistiğine (chat_logs, aylık rapor) karışmaz: kayıt yazılmaz.
@@ -73,8 +85,7 @@ export async function POST(request: Request) {
     return Response.json(answer);
   } catch (err) {
     console.error("/api/chat hatası:", err instanceof Error ? err.message : err);
-    // Hata durumunda da uydurmayız: servise aktar.
-    const fallback: ChatAnswer = { answer: messages[req.locale].handoff, sources: [], risk: false, handoff: true };
-    return Response.json(fallback, { status: 503 });
+    // Hata durumunda da uydurmayız: servise aktar (riskli soruda uyarıyla).
+    return Response.json(aktarmaCevabi(req), { status: 503 });
   }
 }
