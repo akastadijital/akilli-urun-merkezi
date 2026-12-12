@@ -35,3 +35,6 @@ urun-merkezi-yedek-*.zip
 
 # Üretilen CANLI kurulum SQL'i (npm run canli -- kurulum-sql --cikti …); depoya girmez
 canli-kurulum*.sql
+
+# Canlı LLM ölçüm raporları (npm run ai-test-toplu)
+olcum-cikti/
