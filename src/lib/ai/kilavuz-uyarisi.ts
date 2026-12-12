@@ -127,8 +127,12 @@ export function uyariCumleleri(metin: string): string[] {
     if (BILGI.test(n) && !SONUC.test(n) && !KORUYUCU.test(n) && !ENERJI_KES.test(n)) continue;
     const kesin = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n);
     if (!kesin && !SONUC.test(n)) {
-      if (MAL_ZARARI.test(n) && !INSAN_TEHLIKESI.test(n) && !DOGRULAMA_ISTISNA.test(n)) continue;
-      if (VERI_KAYBI.test(n) && !INSAN_TEHLIKESI.test(n) && !HAREKET.test(n)) continue;
+      // Basınç, kimyasal, hareketli parça ve emniyet iptali mala zarar cümlesinde de insana tehlikedir ("do not open while under
+      // pressure, the seal may be damaged"). Elektrik/sıcak türü burada sayılmaz: "voltage drop will overheat the motor" mal notudur.
+      const insanaRisk = riskTurleri(c).some((t) => t === "basinc" || t === "kimyasal" || t === "hareketli" || t === "emniyet");
+      if (MAL_ZARARI.test(n) && !INSAN_TEHLIKESI.test(n) && !DOGRULAMA_ISTISNA.test(n) && !insanaRisk) continue;
+      // Risk sözlüğü (basınç, gerilim, sıcak yüzey/buhar, kimyasal, beklenmedik çalışma…) da tutarsa veri notu değil uyarıdır.
+      if (VERI_KAYBI.test(n) && !INSAN_TEHLIKESI.test(n) && !HAREKET.test(n) && !detectRisk(c)) continue;
       if (DOGRULAMA.test(n) && !DOGRULAMA_ISTISNA.test(n) && !ETIKET.test(n)) continue;
     }
     const icerik = kesin || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
