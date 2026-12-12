@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 import { detectRisk, soruRiskli, soruRiskTurleri } from "./risk";
 
 const RISKLI = [
+  // Sıkışan işi çıkarma, sigorta atması, tıkalı nozul (2026-12-12)
+  "a box got stuck halfway through, how do I get it out", "it keeps tripping and the motor just stops",
+  "nozul tıkandı, iğneyle nasıl açarım", "how do I unclog the nozzle", "the paper jammed, how do I pull it out",
+  "kutu sıkıştı nasıl çıkarırım", "sigorta atıyor", "FI löst aus", "Die Düse ist verstopft", "der Karton klemmt, wie entferne ich ihn",
   // Bağımsız inceleme ve derin tarama (2026-12-12)
  
   "Elimi yaktım", "Motor yanıyor", "kablo yanmış kokusu var", "Kompresörün tankını boşaltmak istiyorum",
@@ -108,6 +112,8 @@ const RISKLI = [
 ];
 
 const RISKSIZ = [
+  "I am stuck on the menu settings", "where is the remove button in the app", "the screw is stuck", "fest installieren",
+  "takılıyorum ayarlarda, menüden nasıl çıkarım", "the trip counter resets",
   // Bağımsız inceleme (2026-12-12): sözcük içi eşleşme, cümle sınırı, ışık/lamba
  
   "I refuse to pay for that", "I am confused about the menu", "is the diffuser included", "what is fused filament fabrication",

@@ -380,16 +380,17 @@ export function detectRisk(text: string): boolean {
 // detectRisk kılavuz parçalarının risk işaretinde ve uyarı ayıklamada da kullanılır; orada genişlemek paketleri bozar.
 // Etiketli test sorularında (337) soruda gereksiz uyarı 3 → 6 (masa testeresi "blade" soruları), kaçak taraması 56/85 → 3/85.
 const SORU_TURLER: [RiskTuru, string[]][] = [
-  ["sicak", ["rezistans", "heating element", "heater block", "heizelement", "verbrannt", "yanik koku", "yanmis koku", "nozzle change", "change the nozzle", "swap the nozzle", "replace the nozzle"]],
-  ["elektrik", ["guc kaynag", "rewir", "overload", "stecker anschlie", "plugged in", "fisi takili", "fis takili", "fisi prizde", "carpil", "schlag bekommen", "stecker steckt", "kisa devre", "short circuit", "shorted", "kurzschluss", "spark", "kivilcim", "funken", "exposed wire", "bare wire", "frayed", "acikta kablo", "kablo acikta"]],
+  ["sicak", ["rezistans", "heating element", "heater block", "heizelement", "verbrannt", "unclog", "nozul tikan", "nozulu tikan", "duse verstopft", "dise verstopft", "duse ist verstopft", "yanik koku", "yanmis koku", "nozzle change", "change the nozzle", "swap the nozzle", "replace the nozzle"]],
+  ["elektrik", ["keeps tripping", "breaker trip", "tripped the breaker", "sigorta atiyor", "sigortayi atiyor", "sigorta atti", "kacak akim", "fi lost aus", "sicherung fliegt",
+    "guc kaynag", "rewir", "overload", "stecker anschlie", "plugged in", "fisi takili", "fis takili", "fisi prizde", "carpil", "schlag bekommen", "stecker steckt", "kisa devre", "short circuit", "shorted", "kurzschluss", "spark", "kivilcim", "funken", "exposed wire", "bare wire", "frayed", "acikta kablo", "kablo acikta"]],
   ["hareketli", ["parmag", "reach in", "reaching in", "icine uzan", "hineinlang", "wrapped around", "needle broke", "new needle", "igne kiril", "nadel gebrochen", "nadel wechs", "elim sikis", "kaptir", "caught in", "my finger", "finger got", "finger was", "my glove", "glove got", "glove was", "sprocket", "keeps spinning", "wahrend die maschine lauft", "bei laufender maschine", "maschine lauft noch", "zahnrad", "dreht nach dem", "dreht weiter", "pervane"]],
   ["basinc", ["hava tank", "air tank", "compressor tank", "receiver tank", "bleed the", "relief valve", "safety valve", "kessel entleer", "entleere ich den kessel"]],
   ["kimyasal", ["camasir suyu", "bleach", "gaz koku", "gaz kacag", "smells like gas", "smell of gas", "gas smell", "gas leak", "gasgeruch", "riecht nach gas"]],
   ["emniyet", ["kapak acik", "kapagi acik", "kapagi acabilir", "with the cover open", "with cover open", "cover removed", "without the cover", "offener abdeckung", "abdeckung offen", "jumper the", "door switch", "e-stop"]],
 ];
 
-/** Sözcük ayracı: aynı cümlede kalır (nokta, soru/ünlem işareti, noktalı virgül aşılmaz). */
-const ARA = (n: number) => `(?:\\s+[^\\s.!?;]+){0,${n}}?\\s+`;
+/** Sözcük ayracı: aynı cümlede kalır (nokta, soru/ünlem işareti, noktalı virgül aşılmaz; virgül aşılır). */
+const ARA = (n: number) => `(?:[\\s,]+[^\\s.!?;,]+){0,${n}}?[\\s,]+`;
 
 /**
  * Kesici (bıçak, testere, kıyma/dilimleme) yalnızca bir işle birlikte: değiştirme, sökme, takma, bileme, temizleme, dokunma.
@@ -437,7 +438,8 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
       `\\bmit\\s+wasser\\b${ARA(3)}(reinig|abwasch|wasch)\\w*`,
     ].join("|"),
   ),
-  hareketli: new RegExp(`${KESICI_ISI.source}|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
+  // Sıkışan işi elle çıkarma (makine içine uzanma): "a box got stuck halfway through, how do I get it out".
+  hareketli: new RegExp(`${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim)\\w*|heraus\\w*|entfern\\w*)|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
   basinc: new RegExp(
     [
       `\\bhava(sini|yi)\\b${ARA(3)}(indir|bosalt|tahliye)`,
