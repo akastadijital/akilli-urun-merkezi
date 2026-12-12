@@ -100,6 +100,24 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
     ])
       expect(uyariCumleleri(c), c).toEqual([]);
   });
+  it("veri kaybı kalıbına uyan ama basınç/gerilim/sıcaklık/kimyasal/beklenmedik çalışma söyleyen cümle uyarı kalır", () => {
+    for (const c of [
+      "Do not turn off the power while the tank is under pressure.",
+      "Do not switch off the power while the heater is at high voltage, the settings are lost.",
+      "Never turn off the power during sterilization, hot steam escapes from the valve.",
+      "Do not turn off the power while the pump is dosing acid, the program may be damaged.",
+      "Do not switch the power off during the cycle, the machine may start unexpectedly.",
+      "Schalten Sie den Strom nicht aus, solange der Kessel unter Druck steht, sonst gehen die Daten verloren.",
+      "Do not open the cover while the line is under pressure, the seal may be damaged.",
+      "Do not reach into the rotating drum, the drive may be damaged.",
+    ])
+      expect(uyariCumleleri(c).length, c).toBeGreaterThan(0);
+  });
+  it("İngilizce asit/kostik soruları riskli sayılır (kimyasal)", () => {
+    for (const q of ["how do I refill the acid tank", "caustic cleaner splashed", "lye concentration"]) expect(detectRisk(q), q).toBe(true);
+    for (const q of ["placid mode", "acidity sensor calibration is in menu 3"]) expect(detectRisk(q), q).toBe(false);
+  });
+
   it("veri/ayar kaybı notu, 'thermal shock' ve 'also, check' kurulum adımı uyarı değildir (tam kılavuz denemesi)", () => {
     for (const c of [
       "(caution) If the power is turned oFF before carrying out this procedure, the changed content is not updated.",
