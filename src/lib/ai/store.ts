@@ -4,6 +4,7 @@ import { bugunTr } from "@/lib/tarih";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoChunks, demoProducts } from "@/lib/demo-data";
 import type { Locale } from "@/lib/types";
+import type { LlmToplam } from "./kullanim";
 
 export interface ChunkRecord {
   id: string;
@@ -37,6 +38,8 @@ export interface ChatLogEntry {
   handoff: boolean;
   /** Uyarı verildi ama kılavuzda gösterilecek uyarı cümlesi yoktu (genel uyarı): panelde "kılavuzda eksik uyarı". */
   missingWarning?: boolean;
+  /** Bu cevap için yapılan LLM çağrılarının jeton toplamı (maliyet ölçümü); çağrı yoksa yok. Kişisel veri değildir. */
+  llm?: LlmToplam;
 }
 
 export type ChatLogger = (entry: ChatLogEntry) => Promise<void>;
@@ -125,11 +128,22 @@ export function createSupabaseLogger(db: SupabaseClient): ChatLogger {
       risk: e.risk,
       handoff: e.handoff,
     };
-    // missing_warning yalnızca true iken gönderilir: migration'ı (20261216090000) uygulanmamış ortamda normal kayıt bozulmasın.
-    let { error } = await db.from("chat_logs").insert(e.missingWarning ? { ...satir, missing_warning: true } : satir);
-    if (error && e.missingWarning && /missing_warning/.test(error.message)) {
-      ({ error } = await db.from("chat_logs").insert(satir));
-    }
+    // İsteğe bağlı sütunlar yalnızca doluyken gönderilir: migration'ı uygulanmamış ortamda (missing_warning 20261216090000,
+    // jeton sütunları 20261218090000) sütun hatası alınırsa o alanlar atılıp normal kayıt yine yazılır.
+    const uyari = e.missingWarning ? { missing_warning: true } : {};
+    const jeton = e.llm
+      ? {
+          llm_model: e.llm.model,
+          llm_calls: e.llm.calls,
+          input_tokens: e.llm.input,
+          output_tokens: e.llm.output,
+          cache_read_tokens: e.llm.cacheRead,
+          cache_write_tokens: e.llm.cacheWrite,
+        }
+      : {};
+    let { error } = await db.from("chat_logs").insert({ ...satir, ...uyari, ...jeton });
+    if (error && e.llm && /llm_|_tokens/.test(error.message)) ({ error } = await db.from("chat_logs").insert({ ...satir, ...uyari }));
+    if (error && e.missingWarning && /missing_warning/.test(error.message)) ({ error } = await db.from("chat_logs").insert(satir));
     if (error) console.error("chat_logs yazılamadı:", error.message);
   };
 }

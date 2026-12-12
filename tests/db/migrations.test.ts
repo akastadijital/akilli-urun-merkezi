@@ -140,6 +140,26 @@ describe("RLS (anon = tarayıcıdaki ziyaretçi)", () => {
     });
   });
 
+  it("chat_logs LLM jeton sütunları: negatif reddedilir, günlük özet toplar, anon çağıramaz (maliyet ölçümü)", async () => {
+    await db.exec(
+      `insert into chat_logs (session_id, grounded, topic, llm_model, llm_calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens)
+       values ('s-jeton-01', true, 'nozul', 'claude:claude-haiku-5-5', 2, 1500, 300, 0, 0),
+              ('s-jeton-02', false, null, 'claude:claude-haiku-5-5', 1, 800, 120, 20000, 0)`,
+    );
+    await expect(db.exec(`insert into chat_logs (session_id, grounded, input_tokens) values ('s-jeton-03', true, -1)`)).rejects.toThrow();
+    const r = (
+      await db.query<{ cevap: number; cagri: number; giris: number; cikis: number; onbellek_okuma: number }>(
+        "select cevap::int, cagri::int, giris::int, cikis::int, onbellek_okuma::int from llm_kullanim_gunluk(30) where llm_model = 'claude:claude-haiku-5-5'",
+      )
+    ).rows;
+    expect(r).toEqual([{ cevap: 2, cagri: 3, giris: 2300, cikis: 420, onbellek_okuma: 20000 }]);
+    // LLM'siz satırlar (llm_calls boş) özete girmez; v_chat_ozet sözleşmesi değişmez (jeton sütunu görünümde yok).
+    expect(await count("select count(*) n from llm_kullanim_gunluk(30) where llm_model is null")).toBe(0);
+    await asAnon(async () => {
+      await expect(db.query("select * from llm_kullanim_gunluk(30)")).rejects.toThrow(/permission denied/);
+    });
+  });
+
   it("v_chat_ozet metin ve kişisel veri alanı içermez", async () => {
     const cols = (
       await db.query<{ column_name: string }>(
