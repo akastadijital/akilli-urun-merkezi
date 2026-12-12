@@ -102,6 +102,23 @@ const RISKSIZ = [
   "how do I change the filament color",
   "Wie ändere ich die Sprache?",
   "ekran dilini nasıl değiştiririm",
+  // Yanlış alarm taraması (2026-12-12)
+  "show me the exploded view of the parts",
+  "is there an exploded drawing of the head",
+  "the shock absorber is worn",
+  "can I slice smoked salmon",
+  "where can I buy a replacement blade",
+  "can it be used with a steam table",
+  "what gloves do you recommend",
+  "what is the cover open sensor message",
+  "lastik patlak",
+  "ışık yandı ne demek",
+  "kırmızı lamba yandı",
+  "buharlı ütü uyumlu mu",
+  "Explosionszeichnung der Teile",
+  "Rauchgeschmack",
+  "glowing LED meaning",
+  "the display is glowing red",
 ];
 
 describe("soruRiskli", () => {
@@ -111,8 +128,11 @@ describe("soruRiskli", () => {
       expect(soruRiskTurleri(q).length, q).toBeGreaterThan(0);
     }
   });
-  it("kesici adı tek başına, nozul boyu, dil ayarı riskli değil", () => {
+  it("kesici adı tek başına, nozul boyu, dil ayarı, patlatılmış çizim, amortisör, lamba yandı riskli değil", () => {
     for (const q of RISKSIZ) expect(soruRiskli(q), q).toBe(false);
+  });
+  it("yanık el, duman, patlama, elektrik çarpması hâlâ riskli", () => {
+    for (const q of ["elim yandı", "kablo yandı", "the tank exploded", "I got shocked", "it is smoking", "Kann der Kessel explodieren", "tank patlar mı", "buhar çıkıyor"]) expect(soruRiskli(q), q).toBe(true);
   });
   it("kılavuz metni için detectRisk genişlemedi (paket risk işaretleri değişmez)", () => {
     for (const q of ["Replace the blade.", "Steam cleaning is not recommended.", "Wear gloves.", "Check the fuse."]) expect(detectRisk(q), q).toBe(false);
