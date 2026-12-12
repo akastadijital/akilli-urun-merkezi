@@ -559,7 +559,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // uyarısız TALİMAT cümlesi tehlike sözcüğü taşıyorsa ağ çalışır ("please check the wiring of the heaters" -> kılavuzda ayrı
   // uyarı yok). LLM'in yazdığı metin bütünüyle taranır.
   // LLM cevabı ayrıca adım adım okunur: tehlike sözcüklü talimat ("Turn the unit off and check the electrical connections")
-  // ağı çalıştırır; LLM'in numarasını seçmediği ama cevaba aynen yazdığı kılavuz uyarı cümlesi gösterilir.
+  // ağı çalıştırır; LLM'in numarasını seçmediği ama cevaba aynen yazdığı kılavuz uyarı cümlesi gösterilir. LLM'in kullanıcıya
+  // yaptırdığı adım, kullanıcının yapacağı iştir: soru kalıplarıyla da taranır ("Remove the blade", "tankı boşaltın"; cevap
+  // taraması 2026-12-12: 31 tehlikeli adımın 23'ü uyarısızdı).
   const cevapTalimatlari = llmYazdi ? cumleler(body).filter((c) => talimatMi(c, req.locale)) : [];
   const kullanilanUyarilar = tekil(used.flatMap((c) => parcaUyarilari(c, loaded.chunks)));
   // Karşılaştırma yalnızca harf/rakamla; "WARNING:" gibi baştaki işaret sözcüğü atılır (LLM genelde yazmaz).
@@ -578,7 +580,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const ag =
     questionRisk ||
     seciliParcaRiskli ||
-    (llmYazdi ? cevapRiskli(body) || cevapTalimatlari.some((c) => detectRisk(c)) : alintiUyarisizTehlike);
+    (llmYazdi ? cevapRiskli(body) || cevapTalimatlari.some((c) => detectRisk(c) || soruRiskli(c)) : alintiUyarisizTehlike);
   // Tam kılavuz modunda LLM cevabı için uyarı, soru/cevapla seyrek bir sözcük paylaşmalı (`uyariIlgili`). Alıntıda gösterilen
   // metnin kendi uyarısı, 3D'de seçilen parçanın uyarısı ve cevaba aynen yazılan uyarı her zaman gösterilir.
   // Süzgeç yalnızca kılavuz dili = cevap dili iken çalışır: kök örtüşmesi dil farkında anlamsızdır (TR soru + EN kılavuzda
@@ -621,7 +623,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // 2026-12-10: "sessiz kaçak"): adımların risk türüyle örtüşen uyarı, yoksa enerji kesme/LOTO uyarısı (bakım adımlarının
   // genel önlemi). İlgisiz ilk uyarı gösterilmez: canlı ölçümde yağ sorusuna devrilme uyarısı çıkıyordu (ABI).
   if (llmYazdi && gosterilen.length === 0 && cevapTalimatlari.length > 0 && kullanilanUyarilar.length > 0) {
-    const turler = birlesik(soruRiskTurleri(req.question), riskTurleri(cevapTalimatlari.join(" ")));
+    const turler = birlesik(soruRiskTurleri(req.question), soruRiskTurleri(cevapTalimatlari.join(" ")));
     const ortusen = kullanilanUyarilar.filter((u) => u.turler.some((t) => turler.includes(t)) && ilgili(u));
     const enerji = kullanilanUyarilar.filter((u) => enerjiKesmeUyarisi(u.metin) && ilgili(u));
     gosterilen = ortusen.length > 0 ? ortusen : enerji;
@@ -632,7 +634,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
 
   let uyari = "";
   if (risk) {
-    const turler = birlesik(soruTurleri, riskTurleri([body, ...gosterilen.map((u) => u.metin)].join(" ")));
+    const turler = birlesik(
+      soruTurleri,
+      riskTurleri([body, ...gosterilen.map((u) => u.metin)].join(" ")),
+      soruRiskTurleri(cevapTalimatlari.join(" ")),
+    );
     const adlar = turler.map((t) => msg.riskAdi[t]);
     if (gosterilen.length > 0) {
       // Kılavuz başka dildeyse (TR soru, EN kılavuz) risk türü sayfa dilinde de yazılır.
