@@ -213,6 +213,13 @@ const SUBSTR = [
   "von alleine an",
 ];
 
+/**
+ * Almanca ayrılabilen fiil: "Wie lasse ich den Druck ab?", "Lassen Sie den Druck im Kessel vollständig ab."
+ * Nesne fiil ile "ab" arasına girdiği için "druck ablassen" kalıbı tutmaz. "Druck"/"Luft" ile
+ * ardından en çok 4 sözcük sonra gelen "ab" basınç boşaltma sayılır ("Luftfilter ab" tutmaz).
+ */
+const DRUCK_AB = /\b(druck|luft)\b(\s+[a-z0-9]+){0,4}?\s+ab\b/;
+
 /** Kelime sınırı gerektirenler (kısa/belirsiz alt dizeler). */
 const WORD = [
   // Şebeke gerilimi: "220 volt", "230V", "plug it into the 220 outlet" (canlı ölçüm 2026-12-10, RIDGID)
@@ -226,6 +233,7 @@ const WORD = [
   /\bsaure\b/,
   /\b(acids?|acidic|caustic|lye|alkaline cleaner)\b/,
   /\bbyp?ass(ed|ing)?\b/,
+  DRUCK_AB,
 ];
 
 /** Boşluk/tire/aralıklı yazımı yakalayan sıkıştırılmış eşleşme: "by-pass", "b y p a s s", "e stop". */
@@ -291,7 +299,7 @@ const TURLER: [RiskTuru, string[]][] = [
 export function riskTurleri(text: string): RiskTuru[] {
   const q = ` ${normalize(text)} `;
   // Noktalamadan sonra da yakalansın ("it is hot."): kısa sözcükler kelime sınırıyla.
-  const kelime: Partial<Record<RiskTuru, RegExp>> = { sicak: /\bhot\b|\bfire\b/, elektrik: /\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/ };
+  const kelime: Partial<Record<RiskTuru, RegExp>> = { sicak: /\bhot\b|\bfire\b/, elektrik: /\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/, basinc: DRUCK_AB };
   return TURLER.filter(([tur, sozler]) => sozler.some((s) => q.includes(s)) || (kelime[tur]?.test(q) ?? false)).map(
     ([tur]) => tur,
   );
@@ -343,7 +351,8 @@ const CEVAP: string[] = [
 
 export function cevapRiskli(text: string): boolean {
   const q = ` ${normalize(text)} `;
-  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q)) return true;
+  // DRUCK_AB: Almanca basınç boşaltma talimatı ("Lassen Sie den Druck ab", "Druck ablassen"); İngilizcedeki "release the pressure" karşılığı.
+  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q) || DRUCK_AB.test(q) || /\bdruck (ablassen|abzulassen|abbauen)\b/.test(q)) return true;
   // Uzun cevapta sıkıştırma kısa kalıpları yanlış yakalar ("sheet. Stop" -> "estop", "kilitlendi"): yalnızca uzun kalıplar.
   const compact = q.replace(/[^a-z0-9]/g, "");
   return COMPACT.filter((t) => t !== "estop" && t !== "kilitle").some((t) => compact.includes(t));

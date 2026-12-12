@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatRequest } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
 import { enerjiKesmeUyarisi, parcaUyarilari, talimatMi, uyariCumleleri } from "./kilavuz-uyarisi";
-import { cevapRiskli, detectRisk } from "./risk";
+import { cevapRiskli, detectRisk, riskTurleri } from "./risk";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import type { ChatLogEntry, ChunkRecord, ChunkStore } from "./store";
@@ -116,6 +116,15 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
   it("İngilizce asit/kostik soruları riskli sayılır (kimyasal)", () => {
     for (const q of ["how do I refill the acid tank", "caustic cleaner splashed", "lye concentration"]) expect(detectRisk(q), q).toBe(true);
     for (const q of ["placid mode", "acidity sensor calibration is in menu 3"]) expect(detectRisk(q), q).toBe(false);
+  });
+  it("Almanca ayrılabilen fiil: Druck/Luft ... ab riskli ve basınç türü", () => {
+    for (const q of ["Wie lasse ich den Druck ab?", "Wie baue ich den Druck ab?", "Wie lässt man die Luft ab?", "Lassen Sie zuerst den Druck im Kessel vollständig ab."]) {
+      expect(detectRisk(q), q).toBe(true);
+      expect(riskTurleri(q), q).toContain("basinc");
+    }
+    for (const q of ["Wie baue ich den Luftfilter ab?", "Wie nehme ich die Abdeckung ab?", "Lieferung ab Werk"]) expect(detectRisk(q), q).toBe(false);
+    for (const a of ["1. Lassen Sie den Druck im Kessel vollständig ab.", "Vor dem Öffnen den Druck ablassen."]) expect(cevapRiskli(a), a).toBe(true);
+    expect(cevapRiskli("Nehmen Sie den Luftfilter ab und reinigen Sie ihn.")).toBe(false);
   });
 
   it("veri/ayar kaybı notu, 'thermal shock' ve 'also, check' kurulum adımı uyarı değildir (tam kılavuz denemesi)", () => {
