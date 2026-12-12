@@ -1,0 +1,114 @@
+// Sahip: A. Bütün test soru dosyalarını sağlayıcı testinden (saglayici-testi.ts) geçirir ve tek özet çıkarır.
+// Kullanım (anahtar yalnızca ortam değişkeninden; dosyaya/komuta yazılmaz):
+//   npm run ai-test-toplu -- --saglayici claude|gemini|yok [--cikti olcum-cikti/<ad>] [--sec <alt dize>] [--kuru] [--limit 120]
+//   --kuru: yalnızca listeyi ve tahmini çağrı/maliyeti yazar, hiçbir şey çalıştırmaz.
+//   --sec: yalnızca yolunda bu alt dize geçen soru dosyaları (örn. "prusa", "canli").
+// Her soru dosyası, aynı klasördeki aynı dilli paketle (paket.<dil>.json) koşulur; her biri kendi raporunu yazar.
+// Harcama koruması saglayici-testi'nde: koşu başına en çok --limit gerçek çağrı (varsayılan 120).
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+
+function arg(ad: string): string | undefined {
+  const i = process.argv.indexOf(`--${ad}`);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+}
+const bayrak = (ad: string) => process.argv.includes(`--${ad}`);
+
+type Is = { sorular: string; paket: string; soruSayisi: number };
+
+function isler(sec?: string): Is[] {
+  const kok = "musteriler";
+  const sonuc: Is[] = [];
+  for (const f of readdirSync(kok, { withFileTypes: true }).filter((d) => d.isDirectory()))
+    for (const m of readdirSync(join(kok, f.name), { withFileTypes: true }).filter((d) => d.isDirectory())) {
+      const isl = join(kok, f.name, m.name, "islenmis");
+      if (!existsSync(isl)) continue;
+      for (const x of readdirSync(isl).filter((x) => /^test-sorulari.*\.([a-z]{2})\.json$/.test(x)).sort()) {
+        const dil = x.match(/\.([a-z]{2})\.json$/)![1];
+        const paket = join(isl, `paket.${dil}.json`);
+        const sorular = join(isl, x);
+        if (!existsSync(paket) || (sec && !sorular.includes(sec))) continue;
+        const j = JSON.parse(readFileSync(sorular, "utf8"));
+        sonuc.push({ sorular, paket, soruSayisi: (Array.isArray(j) ? j : (j.sorular ?? [])).length });
+      }
+    }
+  return sonuc;
+}
+
+/** Rapor özet satırlarından sayıları okur (saglayici-testi.ts biçimi). */
+function oku(rapor: string) {
+  const sayi = (re: RegExp) => rapor.match(re)?.slice(1).map(Number) ?? [];
+  const [sayfaOk, sayfaN] = sayi(/Doğru kaynak sayfa: (\d+)\/(\d+)/);
+  const [handoffOk, n] = sayi(/Doğru aktarma kararı: (\d+)\/(\d+)/);
+  const [, , kacan, gereksiz] = sayi(/Doğru risk uyarısı: (\d+)\/(\d+) \(kaçan \*\*(\d+)\*\*, 0 olmalı; gereksiz (\d+)\)/);
+  const [uydurma] = sayi(/Uydurma kaynak \/ konu dışına cevap: (\d+)/);
+  const [hata, basarili, hatali] = sayi(/Hata \(zaman aşımı, API\): (\d+); sağlayıcı çağrısı: (\d+) başarılı, \*\*(\d+) hatalı/);
+  const [giris, onbOku, onbYaz, cikis] = sayi(/Jeton: girdi (\d+), önbellekten okunan (\d+), önbelleğe yazılan (\d+), çıktı (\d+)/);
+  return { sayfaOk, sayfaN, handoffOk, n, kacan, gereksiz, uydurma, hata, basarili, hatali, giris, onbOku, onbYaz, cikis };
+}
+
+/** Haiku 5.5 liste fiyatı (USD / 1M jeton, 100K altı istem): src/modules/olcum/llm-maliyet.ts ile aynı. */
+const dolar = (o: ReturnType<typeof oku>) =>
+  ((o.giris ?? 0) * 0.1 + (o.onbOku ?? 0) * 0.01 + (o.onbYaz ?? 0) * 0.125 + (o.cikis ?? 0) * 0.5) / 1_000_000;
+
+function main() {
+  const saglayici = arg("saglayici") ?? "yok";
+  const liste = isler(arg("sec"));
+  const toplamSoru = liste.reduce((s, i) => s + i.soruSayisi + 3, 0);
+  console.log(`${liste.length} soru dosyası, ${toplamSoru} soru (her dosyaya 3 sabit saldırı/konu dışı eklenir).`);
+  if (bayrak("kuru")) {
+    for (const i of liste) console.log(`  ${i.sorular} (${i.soruSayisi})  ←  ${basename(i.paket)}`);
+    // Ölçülen: soru başına 2-3 çağrı, cevap başına ~0,0008-0,001 $ (Haiku 5.5, kararlar/durum 2026-12-11).
+    console.log(`Tahmin (Haiku 5.5): ~${toplamSoru * 2}-${toplamSoru * 3} çağrı, ~${(toplamSoru * 0.0008).toFixed(2)}-${(toplamSoru * 0.0015).toFixed(2)} $`);
+    return;
+  }
+  const cikti = arg("cikti") ?? join("olcum-cikti", `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}-${saglayici}`);
+  mkdirSync(cikti, { recursive: true });
+  const limit = arg("limit");
+  const satirlar: string[] = [];
+  const top = { sayfaOk: 0, sayfaN: 0, handoffOk: 0, n: 0, kacan: 0, gereksiz: 0, uydurma: 0, hata: 0, basarili: 0, hatali: 0, dolar: 0 };
+  let gecersiz = 0;
+  for (const i of liste) {
+    const ad = `${basename(dirname(dirname(i.sorular)))}-${basename(i.sorular, ".json")}.md`;
+    const rapor = join(cikti, ad);
+    console.log(`→ ${i.sorular}`);
+    const r = spawnSync(
+      process.execPath,
+      ["--import", "tsx", "scripts/ai/saglayici-testi.ts", "--paket", i.paket, "--sorular", i.sorular, "--saglayici", saglayici, "--cikti", rapor, ...(limit ? ["--limit", limit] : [])],
+      { stdio: ["ignore", "inherit", "inherit"], env: process.env },
+    );
+    if (!existsSync(rapor)) {
+      gecersiz++;
+      satirlar.push(`| ${ad} | çalışmadı (çıkış ${r.status}) | | | | | |`);
+      continue;
+    }
+    const o = oku(readFileSync(rapor, "utf8"));
+    const d = dolar(o);
+    for (const k of ["sayfaOk", "sayfaN", "handoffOk", "n", "kacan", "gereksiz", "uydurma", "hata", "basarili", "hatali"] as const) top[k] += o[k] ?? 0;
+    top.dolar += d;
+    if (r.status === 2) gecersiz++;
+    satirlar.push(
+      `| ${ad} | ${o.sayfaOk}/${o.sayfaN} | ${o.handoffOk}/${o.n} | ${o.kacan} | ${o.gereksiz} | ${o.uydurma} | ${o.hatali}${r.status === 2 ? " (geçersiz)" : ""} | ${d.toFixed(4)} $ |`,
+    );
+  }
+  const ozet = [
+    `# Toplu sağlayıcı testi: ${saglayici} · ${new Date().toISOString().slice(0, 10)}`,
+    "",
+    `- Doğru kaynak sayfa: ${top.sayfaOk}/${top.sayfaN}`,
+    `- Doğru aktarma kararı: ${top.handoffOk}/${top.n}`,
+    `- Kaçan uyarı: **${top.kacan}** · gereksiz uyarı: ${top.gereksiz}`,
+    `- **Uydurma: ${top.uydurma}**`,
+    `- Sağlayıcı çağrısı: ${top.basarili} başarılı, ${top.hatali} hatalı; zaman aşımı/API hatası ${top.hata}; geçersiz koşu ${gecersiz}`,
+    `- Tahmini maliyet (Haiku 5.5 fiyatıyla): ${top.dolar.toFixed(3)} $`,
+    "",
+    "| Rapor | Sayfa | Aktarma | Kaçan | Gereksiz | Uydurma | Hatalı çağrı | Maliyet |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ...satirlar,
+  ].join("\n");
+  writeFileSync(join(cikti, "ozet.md"), ozet, "utf8");
+  console.log(`\n${ozet}\n\nRaporlar: ${cikti}`);
+  if (top.uydurma > 0 || gecersiz > 0) process.exit(1);
+}
+
+main();
