@@ -97,3 +97,31 @@ test("model dosyası yüklenemezse boş kutu yerine açıklama; parça listesi v
   await expect(page.getByRole("link", { name: "Bu parça için teklif iste" })).toBeVisible();
   await ctx.close();
 });
+
+// Sahip: A. 3D bölümü model bilgisi gelince sonradan eklenirse altındaki sohbet ekran dışına itiliyordu (CLS 0,21).
+// Yer tutucu aynı boyutta baştan durur; sayfa yüklenirken düzen kayması iyi sınırın (0,1) altında kalmalı.
+test("ürün sayfasında 3D bölümü sonradan eklenince sayfa kaymaz (CLS)", async ({ browser, request }) => {
+  // Kesin koşul: yer tutucu sunucunun HTML'inde (ilk boyamada) var; örnek veride model anında geldiği için
+  // kayma ölçümü tek başına yetmez.
+  const html = await (await request.get("/p/pk-200", { headers: { "accept-language": "tr-TR" } })).text();
+  expect(html).toContain('data-testid="3d-yer-tutucu"');
+
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR" });
+  const page = await ctx.newPage();
+  // Yavaş telefon: hidrasyon ilk boyamadan sonra biter, eski hatada kayma ölçülür.
+  await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.addInitScript(() => {
+    (window as unknown as { __cls: number }).__cls = 0;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[])
+        if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/p/pk-200");
+  await expect(page.locator("model-viewer")).toBeAttached();
+  await expect(page.getByTestId("3d-yer-tutucu")).toHaveCount(0);
+  await page.waitForTimeout(500);
+  const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+  expect(cls).toBeLessThan(0.1);
+  await ctx.close();
+});

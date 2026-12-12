@@ -66,6 +66,31 @@ const METIN: Record<
   },
 };
 
+/**
+ * Model bilgisi gelene kadar aynı yerde aynı boyutta duran yer tutucu: 3D bölümü sonradan eklenince sohbet ve
+ * alttaki her şey aşağı kaymasın (CLS). Başlık ve kutu gerçek bölümle aynı; parça listesi tek satır yer ayırır.
+ */
+export function Viewer3DIskelet({ locale }: { locale: Locale }) {
+  const t = METIN[locale];
+  return (
+    <section
+      aria-labelledby="viewer3d"
+      aria-busy="true"
+      data-testid="3d-yer-tutucu"
+      className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
+    >
+      <h2 id="viewer3d" className="text-lg font-semibold">
+        {t.baslik}
+      </h2>
+      <p className="mt-1 text-sm text-neutral-500">{t.ipucu}</p>
+      <div className="mt-3 aspect-square w-full animate-pulse rounded-md bg-neutral-100 motion-reduce:animate-none dark:bg-neutral-900" />
+      <p className="mt-3 min-h-6" />
+      <h3 className="mt-2 text-sm font-medium">{t.parcalar}</h3>
+      <div className="mt-2 min-h-11" />
+    </section>
+  );
+}
+
 const VURGU: [number, number, number] = [0.35, 0.3, 0];
 const SIFIR: [number, number, number] = [0, 0, 0];
 
