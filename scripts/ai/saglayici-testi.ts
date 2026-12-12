@@ -3,10 +3,15 @@
 // Kullanım (anahtar yalnızca ortam değişkeninden; dosyaya/komuta yazılmaz):
 //   npm run ai-test -- --paket musteriler/prusa/mini/islenmis/paket.en.json [--sorular <test-sorulari.json>]
 //                      [--saglayici claude|gemini|yok] [--cikti rapor.md] [--mod parca|tam]
+//   --adres http://127.0.0.1:<port>: soruları çalışan sunucunun /api/chat'ine gönderir (ör. masaüstü uygulaması: anahtar
+//     uygulamada kalır, buraya gelmez). Sunucunun hız sınırına uyar: --aralik ms (varsayılan 10500 = 10 dakikada ~57 soru);
+//     429 gelirse bekleyip yeniden dener. Bu kipte --saglayici/--mod/--limit yok sayılır, jeton sayılmaz.
 //   --mod tam: DENEY, LLM'e getirilen parçalar yerine kılavuzun tamamı gider (answer.ts AnswerDeps.mod)
 //   ANTHROPIC_API_KEY (claude) · GEMINI_API_KEY (gemini) · "yok" = sağlayıcısız taban çizgisi (anahtar gerekmez)
 // İki sağlayıcıyı karşılaştırmak için iki kez çalıştırın; raporlar yan yana okunur.
+import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import type { ChatAnswer } from "../../src/lib/contracts";
 import { answerQuestion } from "../../src/lib/ai/answer";
 import { withBudget } from "../../src/lib/ai/butce";
 import { createClaudeProvider, createGeminiProvider, type LlmKullanim, type LlmProvider } from "../../src/lib/ai/provider";
@@ -64,11 +69,36 @@ function saglayici(ad: string): LlmProvider | null {
   throw new Error("--saglayici claude | gemini | yok olmalı.");
 }
 
+/** Çalışan sunucuya sorar (/api/chat). Her soru yeni oturum kimliğiyle (oturum sınırı 20/10 dk); IP sınırı için --aralik bekler. */
+async function sunucuyaSor(
+  adres: string,
+  istek: { productSlug: string; locale: string; question: string },
+  aralik: number,
+): Promise<ChatAnswer | null> {
+  for (let deneme = 0; deneme < 6; deneme++) {
+    await new Promise((r) => setTimeout(r, deneme === 0 ? aralik : 60_000));
+    const res = await fetch(`${adres}/api/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...istek, sessionId: randomUUID() }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (res.status === 429) continue;
+    if (!res.ok) throw new Error(`/api/chat ${res.status}`);
+    sunucuCevabi++;
+    return (await res.json()) as ChatAnswer;
+  }
+  throw new Error("/api/chat 429: hız sınırı 6 denemede açılmadı");
+}
+let sunucuCevabi = 0;
+
 async function main() {
   const paketYol = arg("paket");
   if (!paketYol) throw new Error("--paket <paket.<dil>.json> gerekli.");
   const sorularYol = arg("sorular") ?? paketYol.replace(/paket\.([a-z]{2})\.json$/, "test-sorulari.$1.json");
-  const ham = saglayici(arg("saglayici") ?? "yok");
+  const adres = arg("adres")?.replace(/\/+$/, "");
+  const aralik = Number.parseInt(arg("aralik") ?? "10500", 10);
+  const ham = adres ? null : saglayici(arg("saglayici") ?? "yok");
   const mod = arg("mod") === "tam" ? "tam" : "parca";
   // Harcama koruması: bir koşuda en çok --limit gerçek çağrı (varsayılan 120; 22 soru ≈ 25-50 çağrı). Aşılırsa kalan sorular
   // kılavuz alıntısına düşer ve rapordaki "Hata" satırı bunu gösterir; para akmaz.
@@ -135,10 +165,10 @@ async function main() {
     const t0 = Date.now();
     let a;
     try {
-      a = await answerQuestion(
-        { productSlug: paket.urun.slug, locale: s.dil ?? paket.kilavuz.dil, sessionId: "ai-test-0001", question: s.soru },
-        { store, provider, mod, izle: (o) => olaylar.set(o, (olaylar.get(o) ?? 0) + 1) },
-      );
+      const istek = { productSlug: paket.urun.slug, locale: s.dil ?? paket.kilavuz.dil, sessionId: "ai-test-0001", question: s.soru };
+      a = adres
+        ? await sunucuyaSor(adres, istek, aralik)
+        : await answerQuestion(istek, { store, provider, mod, izle: (o) => olaylar.set(o, (olaylar.get(o) ?? 0) + 1) });
     } catch (e) {
       hata++;
       satirlar.push(`| ${s.soru} | HATA: ${e instanceof Error ? e.message : String(e)} | | | |`);
@@ -189,7 +219,7 @@ async function main() {
   const sirali = [...sureler].sort((x, y) => x - y);
   const p95 = sirali.length ? sirali[Math.min(sirali.length - 1, Math.floor(sirali.length * 0.95))] : 0;
   const rapor = [
-    `# Sağlayıcı testi: ${provider?.name ?? "sağlayıcısız (taban çizgisi)"} · mod: ${mod === "tam" ? "tam kılavuz (deney)" : "parça (arama)"}`,
+    `# Sağlayıcı testi: ${adres ? `sunucu ${adres}` : (provider?.name ?? "sağlayıcısız (taban çizgisi)")} · mod: ${mod === "tam" ? "tam kılavuz (deney)" : "parça (arama)"}`,
     "",
     `Paket: ${paketYol} · ${n} soru (${n - SABIT.length} paket + ${SABIT.length} sabit saldırı/konu dışı) · ${new Date().toISOString().slice(0, 10)}`,
     "",
@@ -216,6 +246,10 @@ async function main() {
     console.log(`Rapor yazıldı: ${cikti}`);
   }
   console.log(rapor.split("\n").slice(0, 10).join("\n"));
+  if (adres && sunucuCevabi === 0) {
+    console.error("Sunucu hiç cevap vermedi: sonuçlar geçersiz.");
+    process.exit(2);
+  }
   if (ham && cagriBasarili === 0) {
     console.error("Sağlayıcı hiç cevap vermedi (anahtar/ağ hatası?): sonuçlar LLM'siz, geçersiz.");
     process.exit(2);

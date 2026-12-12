@@ -2,6 +2,7 @@
 // Kullanım (anahtar yalnızca ortam değişkeninden; dosyaya/komuta yazılmaz):
 //   npm run ai-test-toplu -- --saglayici claude|gemini|yok [--cikti olcum-cikti/<ad>] [--sec <alt dize>] [--kuru] [--limit 120]
 //   --kuru: yalnızca listeyi ve tahmini çağrı/maliyeti yazar, hiçbir şey çalıştırmaz.
+//   --adres http://127.0.0.1:<port> [--aralik ms]: soruları çalışan sunucuya (masaüstü uygulaması) gönderir; anahtar uygulamada kalır.
 //   --sec: yalnızca yolunda bu alt dize geçen soru dosyaları (örn. "prusa", "canli").
 // Her soru dosyası, aynı klasördeki aynı dilli paketle (paket.<dil>.json) koşulur; her biri kendi raporunu yazar.
 // Harcama koruması saglayici-testi'nde: koşu başına en çok --limit gerçek çağrı (varsayılan 120).
@@ -60,12 +61,15 @@ function main() {
   if (bayrak("kuru")) {
     for (const i of liste) console.log(`  ${i.sorular} (${i.soruSayisi})  ←  ${basename(i.paket)}`);
     // Ölçülen: soru başına 2-3 çağrı, cevap başına ~0,0008-0,001 $ (Haiku 5.5, kararlar/durum 2026-12-11).
+    if (arg("adres")) console.log(`Sunucu kipi: ~${Math.ceil((toplamSoru * Number(arg("aralik") ?? 10500)) / 60_000)} dk (soru başına --aralik bekleme).`);
     console.log(`Tahmin (Haiku 5.5): ~${toplamSoru * 2}-${toplamSoru * 3} çağrı, ~${(toplamSoru * 0.0008).toFixed(2)}-${(toplamSoru * 0.0015).toFixed(2)} $`);
     return;
   }
-  const cikti = arg("cikti") ?? join("olcum-cikti", `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}-${saglayici}`);
+  const cikti = arg("cikti") ?? join("olcum-cikti", `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}-${arg("adres") ? "sunucu" : saglayici}`);
   mkdirSync(cikti, { recursive: true });
   const limit = arg("limit");
+  const adres = arg("adres");
+  const aralik = arg("aralik");
   const satirlar: string[] = [];
   const top = { sayfaOk: 0, sayfaN: 0, handoffOk: 0, n: 0, kacan: 0, gereksiz: 0, uydurma: 0, hata: 0, basarili: 0, hatali: 0, dolar: 0 };
   let gecersiz = 0;
@@ -75,7 +79,7 @@ function main() {
     console.log(`→ ${i.sorular}`);
     const r = spawnSync(
       process.execPath,
-      ["--import", "tsx", "scripts/ai/saglayici-testi.ts", "--paket", i.paket, "--sorular", i.sorular, "--saglayici", saglayici, "--cikti", rapor, ...(limit ? ["--limit", limit] : [])],
+      ["--import", "tsx", "scripts/ai/saglayici-testi.ts", "--paket", i.paket, "--sorular", i.sorular, "--saglayici", saglayici, "--cikti", rapor, ...(limit ? ["--limit", limit] : []), ...(adres ? ["--adres", adres] : []), ...(aralik ? ["--aralik", aralik] : [])],
       { stdio: ["ignore", "inherit", "inherit"], env: process.env },
     );
     if (!existsSync(rapor)) {
