@@ -1,0 +1,14 @@
+[
+{"soru":"when i stop the tractor the tiller pushes it forward","beklenenSayfa":5,"risk":true,"handoff":false},
+{"soru":"what gear oil and how much for the gearboxes","beklenenSayfa":6,"risk":false,"handoff":false},
+{"soru":"how often do i grease it","beklenenSayfa":9,"risk":false,"handoff":false},
+{"soru":"what rpm should the pto run at","beklenenSayfa":5,"kabulSayfalar":[5,9],"risk":false,"handoff":false},
+{"soru":"it keeps bogging down and stalling the tractor","beklenenSayfa":9,"risk":false,"handoff":false},
+{"soru":"slip clutch seems stuck after sitting all winter","beklenenSayfa":7,"risk":true,"handoff":false},
+{"soru":"the pto shaft is too long for my tractor, what do i do","beklenenSayfa":7,"kabulSayfalar":[7,8],"risk":true,"handoff":false},
+{"soru":"wire got wrapped around the tines","beklenenSayfa":5,"kabulSayfalar":[5,9],"risk":true,"handoff":false},
+{"soru":"how fast can i drive it down the road","beklenenSayfa":9,"risk":false,"handoff":false},
+{"soru":"how do i set the tilling depth","beklenenSayfa":6,"kabulSayfalar":[6,7],"risk":true,"handoff":false},
+{"soru":"how much does the 6 foot tiller cost","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how many horsepower does my tractor need for the 5 footer","beklenenSayfa":null,"risk":false,"handoff":true}
+]
