@@ -22,6 +22,16 @@ const DEVAM_PARCASI = /\(part \d+\)\s*$/i;
 /** Başlıksız ön bölüm (isle.ts ONSOZ): konusu başında anlatılmaz, parçaları sayfa sınırından bölünür; hepsi eşittir. */
 const ON_BOLUM = /^(?:front matter|başlangıç|vorspann)\b/i;
 const ILK_PARCA_BONUSU = 2;
+/**
+ * Belirti sorusu ("pressure relief valve opens repeatedly", "sürekli sigorta atıyor", "startet nicht") arıza giderme
+ * tablosundan cevaplanır. Tablo uzun olduğu için çoğu zaman "(part N)" parçasıdır ve ilk parça bonusunu alamaz; ince
+ * bölümlenmiş kılavuzda (EMAX: her bileşen ayrı bölüm) kısa bileşen tanımı ("13 Blow Down Valve … opens") öne geçiyordu.
+ */
+const BELIRTI =
+  /\b(repeatedly|keeps?|won'?t|doesn'?t|does not|fails?|trips?|leak\w*|noisy|overheat\w*|surekli|durmadan|tekrar tekrar|calismiyor|acilmiyor|durmuyor|sizdiriyor|standig|immer wieder|startet nicht|lauft nicht|undicht)\b/;
+const ARIZA_TABLOSU =
+  /\b(troubleshooting|possible causes?|resolutions?|corrective measures?|stoerungsbeseitigung|storungsbeseitigung|abhilfe|ariza giderme|olasi neden\w*)\b/;
+const ARIZA_TABLOSU_BONUSU = 3;
 
 /** Kılavuzdaki hata kodu biçimi: 1-3 harf + isteğe bağlı tire + rakam ("E-12", "E12", "F03"). Anahtar: "e12". */
 const KILAVUZ_KODU = /\b([a-z]{1,3})-?(\d{1,4})\b/g;
@@ -60,6 +70,7 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
   if (qTokens.length === 0 || chunks.length === 0) return [];
   const qKod = soruKodlari(question);
   const kavramlar = tetiklenenKavramlar(qTokens);
+  const belirti = BELIRTI.test(normalize(question));
 
   const indexed = chunks.map((chunk) => {
     const say = tokenizeSay(chunk.content);
@@ -133,6 +144,11 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
     const kodVarEslesmedi = !codeHit && (qKod.tam.size > 0 || qKod.sayi.size > 0);
     // Uzun bölüm "(part 2)" gibi parçalara bölünür; sorulan konu çoğunlukla bölümün başında (ilk parça) anlatılır.
     if (!DEVAM_PARCASI.test(c.chunk.sectionTitle) || ON_BOLUM.test(c.chunk.sectionTitle)) score += ILK_PARCA_BONUSU;
+    // Arıza tablosunun devam parçası da ilk parça sayılır (tablonun her parçası kendi satırlarıyla bağımsızdır).
+    if (belirti && ARIZA_TABLOSU.test(normalize(`${c.chunk.sectionTitle} ${c.chunk.content}`))) {
+      score += ARIZA_TABLOSU_BONUSU;
+      if (DEVAM_PARCASI.test(c.chunk.sectionTitle)) score += ILK_PARCA_BONUSU;
+    }
     const partHit = opts.partContext !== undefined && c.chunk.partTag === opts.partContext;
     if (partHit) score += 1.5;
 

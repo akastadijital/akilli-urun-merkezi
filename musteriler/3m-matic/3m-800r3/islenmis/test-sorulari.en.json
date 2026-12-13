@@ -1,6 +1,6 @@
 [
   {"soru":"if a box should jam, how do I remove the box","beklenenSayfa":23,"risk":true,"handoff":false},
-  {"soru":"circuit breaker trips, how do I reset it","beklenenSayfa":26,"risk":true,"handoff":false},
+  {"soru":"circuit breaker trips, how do I reset it","beklenenSayfa":27,"risk":true,"handoff":false},
   {"soru":"what does the E-Stop switch do","beklenenSayfa":20,"risk":true,"handoff":false},
   {"soru":"how do I raise and latch the upper frame","beklenenSayfa":21,"risk":true,"handoff":false},
   {"soru":"which oil do I use for frame lubrication","beklenenSayfa":24,"risk":true,"handoff":false},
