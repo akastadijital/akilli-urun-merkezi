@@ -423,15 +423,29 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const yaz = await sorguYenidenYaz(deps.provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
     // LLM'in seçtiği bölümler (kılavuzun gerçek başlıklarıyla birebir doğrulanmış) en öne: sözcük araması günlük dili
     // ("bardak yumurta gibi çıktı") kılavuzun terimine ("gevşek kayış") bağlayamazken bu anlamsal adımı sağlar.
-    const secilen: Scored[] = [];
+    // Seçilen bölümün "(part N)" devam parçaları da adaydır: uzun bölüm sayfa ve boy sınırından bölünür, sorulan şey çoğu zaman
+    // devam parçasındadır (JUKI: masura ipliği gerginliği "16. threading the machine head (part 2)" içinde; yalnızca ilk parça
+    // gidince LLM boş cevap verip servise aktarıyordu). Bölümün parçaları genişletilmiş sorguyla kendi aralarında sıralanır.
+    const sorgu = `${req.question} ${yaz.keywords.join(" ")}`;
+    const birincil: Scored[] = [];
+    const ikincil: Scored[] = [];
     yaz.titles.forEach((t, i) => {
-      const parcalar = loaded.chunks.filter((c) => c.sectionTitle.trim().slice(0, 120) === t).slice(0, 2);
-      for (const c of parcalar) secilen.push({ chunk: c, score: 100 - i });
+      const bolum = loaded.chunks.filter((c) => {
+        const b = c.sectionTitle.trim().slice(0, 120);
+        return b === t || b.replace(/\s*\(part \d+\)\s*$/i, "") === t.replace(/\s*\(part \d+\)\s*$/i, "");
+      });
+      const ayniAd = bolum.filter((c) => c.sectionTitle.trim().slice(0, 120) === t);
+      const sirali = [...retrieve(sorgu, bolum, opts).map((h) => h.chunk), ...ayniAd, ...bolum];
+      const tek = sirali.filter((c, k) => sirali.indexOf(c) === k).slice(0, 2);
+      tek.forEach((c, k) => (k === 0 ? birincil : ikincil).push({ chunk: c, score: 100 - i }));
     });
-    const genis = yaz.keywords.length > 0 ? retrieve(`${req.question} ${yaz.keywords.join(" ")}`, loaded.chunks, opts) : [];
-    // Birleşim: seçilen bölümler, genişletilmiş arama, özgün isabetler (yinelenmez); en çok 6 parça.
+    const genis = yaz.keywords.length > 0 ? retrieve(sorgu, loaded.chunks, opts) : [];
+    // Birleşim: her seçilen bölümün en uygun parçası, en iyi genişletilmiş isabet, bölümlerin ikinci parçası, kalan isabetler
+    // (yinelenmez); en çok 6 parça.
     const goruldu = new Set<string>();
-    hits = [...secilen, ...genis, ...hits].filter((h) => !goruldu.has(h.chunk.id) && goruldu.add(h.chunk.id)).slice(0, 6);
+    hits = [...birincil, ...genis.slice(0, 1), ...ikincil, ...genis, ...hits]
+      .filter((h) => !goruldu.has(h.chunk.id) && goruldu.add(h.chunk.id))
+      .slice(0, 6);
   }
 
   // Netleştirici soru: belirsiz, kısa ve kodsuz soruda birbirine yakın birkaç bölüm varsa kılavuzun KENDİ başlıklarını seçenek

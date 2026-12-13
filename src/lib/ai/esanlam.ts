@@ -48,6 +48,11 @@ export const KAVRAMLAR: Kavram[] = [
     ],
   },
   {
+    // "açtım ama panel karanlık" ~ kılavuz "backlight of the operation panel does not light up" (JUKI s.22).
+    ad: "ekran-karanlik",
+    uyeler: ["karanlik", "karardi", "kapkara", "dark", "blank", "unlit", "backlight", "dunkel", "hintergrundbeleuchtung"],
+  },
+  {
     ad: "sizinti",
     uyeler: ["sizdiriyor", "sizinti", "akitiyor", "sizma", "leak", "leaking", "leakage", "undicht", "leck", "tropft"],
   },
