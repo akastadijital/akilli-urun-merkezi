@@ -6,7 +6,7 @@
 import type { ChatAnswer, ChatRequest, ChatSource } from "@/lib/contracts";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
-import { retrieve, soruKodlari, type Scored } from "./retrieve";
+import { parcaKodIceriyor, retrieve, soruArizaKodlari, soruKodlari, type Scored } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { sohbetCumlesi } from "./sohbet";
@@ -577,9 +577,16 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         return parca.length >= 20 && govdeN.includes(parca);
       })
     : [];
+  // Arıza kodu sorusu ("what does error E-12 mean"): makine arızada durmuş, kullanıcının sıradaki işi kodun giderme adımı.
+  // Kodun geçtiği kullanılan bölüm riskli işaretliyse ağ çalışır ve tür o bölümün metninden gelir (canlı ölçüm v0.1.44: E-12
+  // cevabı yalnızca "bant sıkışması" deyip adım vermediği için uyarısızdı, bölüm "LOTO" adımını taşıyordu). Şüphede uyar.
+  const arizaKodlari = soruArizaKodlari(req.question);
+  const kodBolumleri = used.filter((c) => c.isRisk && parcaKodIceriyor(c, arizaKodlari));
+  const kodTurleri = riskTurleri(kodBolumleri.map((c) => c.content).join(" "));
   const ag =
     questionRisk ||
     seciliParcaRiskli ||
+    kodBolumleri.length > 0 ||
     (llmYazdi ? cevapRiskli(body) || cevapTalimatlari.some((c) => detectRisk(c) || soruRiskli(c)) : alintiUyarisizTehlike);
   // Tam kılavuz modunda LLM cevabı için uyarı, soru/cevapla seyrek bir sözcük paylaşmalı (`uyariIlgili`). Alıntıda gösterilen
   // metnin kendi uyarısı, 3D'de seçilen parçanın uyarısı ve cevaba aynen yazılan uyarı her zaman gösterilir.
@@ -605,7 +612,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Ağ çalıştı, LLM uyarı seçmedi: kullanılan parçaların uyarılarından, cevabın/sorunun risk türüyle örtüşenler. Süzgeç
   // ağ çalışınca hiçbir uyarıyı kaybettirmez: ilgili olan yoksa aynı türden olan gösterilir ("kılavuzda uyarı yok" demek
   // yerine, kılavuzda uyarı varken).
-  const agTurleri = ag ? birlesik(soruTurleri, riskTurleri(body)) : [];
+  const agTurleri = ag ? birlesik(soruTurleri, riskTurleri(body), kodTurleri) : [];
   if (ag && grounded && gosterilen.length === 0 && agTurleri.length > 0) {
     const ayniTur = tekil(used.flatMap((c) => parcaUyarilari(c, loaded.chunks))).filter((u) =>
       u.turler.some((t) => agTurleri.includes(t)),
@@ -638,6 +645,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       soruTurleri,
       riskTurleri([body, ...gosterilen.map((u) => u.metin)].join(" ")),
       soruRiskTurleri(cevapTalimatlari.join(" ")),
+      kodTurleri,
     );
     const adlar = turler.map((t) => msg.riskAdi[t]);
     if (gosterilen.length > 0) {
