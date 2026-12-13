@@ -1,5 +1,5 @@
 [
-{"soru":"grinder suddenly stopped while i was feeding meat","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"grinder suddenly stopped while i was feeding meat","beklenenSayfa":3,"risk":true,"handoff":false},
 {"soru":"how do i take the grinder apart to wash it","beklenenSayfa":4,"risk":true,"handoff":false},
 {"soru":"can i put the parts in the dishwasher","beklenenSayfa":4,"kabulSayfalar":[4,5],"risk":false,"handoff":false},
 {"soru":"what kind of outlet does it plug into","beklenenSayfa":3,"risk":false,"handoff":false},
