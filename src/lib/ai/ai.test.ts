@@ -779,6 +779,28 @@ describe("LLM bölüm seçimi (anlamsal adım)", () => {
     expect(a.sources.map((s) => s.pageStart)).toEqual([20]);
   });
 
+  it("seçilen bölümün devam parçası da gider (JUKI: masura gerginliği '16. threading … (part 2)' içinde)", async () => {
+    const dolgu = "Pass the thread through the guide and the take-up lever in the order shown in the figure. ".repeat(12);
+    const juki: ChunkRecord[] = [
+      { id: "c1", pageStart: 16, sectionTitle: "16. threading the machine head", partTag: null, isRisk: false, content: dolgu },
+      { id: "c2", pageStart: 17, sectionTitle: "16. threading the machine head (part 2)", partTag: null, isRisk: false, content: "Adjusting the bobbin thread tension: the bobbin thread tension is increased by turning tension regulating screw 3 clockwise." },
+      { id: "c3", pageStart: 30, sectionTitle: "7. Function setting list", partTag: null, isRisk: false, content: "Soft start function and number of stitches." },
+    ];
+    let gonderilen = "";
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system, user }) {
+        if (system.includes("search keywords")) return JSON.stringify({ titles: ["16. threading the machine head"], keywords: [] });
+        gonderilen = user;
+        return user.includes("id=c2") ? JSON.stringify({ answer: "Turn tension regulating screw 3 clockwise.", sourceIds: ["c2"] }) : JSON.stringify({ answer: "", sourceIds: [] });
+      },
+    };
+    const a = await ask({ productSlug: "pk-200", locale: "en", sessionId: "oturum-0001", question: "loose stitches underneath" }, { store: store(juki), provider });
+    expect(gonderilen).toContain("id=c1");
+    expect(a.handoff).toBe(false);
+    expect(a.sources.map((s) => s.pageStart)).toEqual([17]);
+  });
+
   it("seçilen bölüm olsa da sağlayıcı boş cevap verirse (konu dışı) yine servise aktarılır", async () => {
     const provider: LlmProvider = {
       name: "sahte",

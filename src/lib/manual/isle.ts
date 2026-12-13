@@ -30,6 +30,10 @@ export interface IsleSonucu {
   };
 }
 
+/** pdf-oku.ts'in büyük yazılı (başlık adayı) satırın başına koyduğu işaret (Unicode özel kullanım alanı). */
+export const BASLIK_ISARETI = "\uE000";
+const ISARET = /\uE000/g;
+
 const PARCA_ESIK = 1800; // parça bu uzunluğa doluncaya dek paragraf eklenir
 const PARCA_ALT = 40; // bundan kısa (ve riski olmayan) bölüm bir önceki parçaya katılır
 const PARCA_UST = 2600; // tek paragraf bu sınırı aşarsa cümle sınırından bölünür
@@ -71,7 +75,7 @@ function ortakSatirlar(sayfalar: string[]): Set<string> {
   for (const p of sayfalar) {
     const gor = new Set<string>();
     for (const h of p.split("\n")) {
-      const t = bosluk(h);
+      const t = bosluk(h.replace(ISARET, ""));
       if (t.length >= 3 && t.length <= 80) gor.add(t.replace(/\d+/g, "#"));
     }
     for (const t of gor) sayac.set(t, (sayac.get(t) ?? 0) + 1);
@@ -151,6 +155,22 @@ export function baslikMi(satir: string): { seviye: number; metin: string } | nul
     return { seviye: 2, metin: t };
   }
   return null;
+}
+
+/**
+ * Büyük yazılı satırın numarasız başlık olup olmadığı ("Forklift Safety", "Maintenance Schedule", EMAX). Yazı boyutu tek
+ * başına yetmez: uyarı etiketi, cümle, adres, sayı ve uzun satır başlık değildir.
+ */
+export function yaziBasligi(satir: string): { seviye: number; metin: string } | null {
+  const t = bosluk(satir);
+  if (t.length < 3 || t.length > 90) return null;
+  if (SINYAL.test(t)) return null;
+  if (/www\.|https?:\/\/|\S@\S|\.(?:com|net|org|eu|de|tr)\b/i.test(t) || /\uFFFD/.test(t)) return null;
+  if (/[.,;:!?]$/.test(t) || /\S[.!?;]\s+\S/.test(t)) return null;
+  if (!/^[\p{Lu}\d]/u.test(t) || (t.match(/\p{L}/gu)?.length ?? 0) < 3) return null;
+  const sozcuk = t.split(/\s+/).length;
+  if (sozcuk > 10 || (CUMLE_FIIL.test(t) && sozcuk > 4) || ASILI_SON.test(t)) return null;
+  return { seviye: 2, metin: t };
 }
 
 const MADDE = /^([•·▪◦●■]|[-–*]\s|\d+[.)]\s)/;
@@ -303,7 +323,15 @@ function bolumle(
     const temiz = metin
       .replace(/\u0000/g, "")
       .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
-    const ham = temiz.split("\n").map(bosluk);
+    const satirlar = temiz.split("\n");
+    // Büyük yazılı satır (pdf-oku.ts işareti): numarasız başlık adayı. İşaret metne girmez.
+    const buyuk = satirlar.map((l) => l.startsWith(BASLIK_ISARETI));
+    const ham = satirlar.map((l) => bosluk(l.replace(ISARET, "")));
+    // Aynı sayfada aynen tekrar eden (büyük yazılı olmayan) satır şekil/etiket yazısıdır ("JUKI MACHINE OIL #7" yağ şişesi,
+    // iki şekilde), başlık değil. Büyük yazılı tekrar başlık kalır (Avantco s.5: üst üste iki katmanda aynı başlık).
+    const satirSay = new Map<string, number>();
+    for (const h of ham) if (h) satirSay.set(h, (satirSay.get(h) ?? 0) + 1);
+    const tekrarli = (h: string) => (satirSay.get(h) ?? 0) > 1;
     const dolu = ham.filter(Boolean);
     if (dolu.join("").length < 20) {
       metinsiz.push(sayfa);
@@ -327,7 +355,12 @@ function bolumle(
       if (h.length <= 80 && ortak.has(h.replace(/\d+/g, "#"))) return;
       if (NOKTALI.test(h)) return;
       const sayfaBasi = doluIdx.indexOf(k) <= 2;
-      const b = baslikMi(h) ?? (sayfaBasi && ARKA_BOLUM.test(bosluk(h)) ? { seviye: 2, metin: bosluk(h) } : null);
+      const b =
+        tekrarli(h) && !buyuk[k]
+          ? null
+        : (baslikMi(h) ??
+          (sayfaBasi && ARKA_BOLUM.test(bosluk(h)) ? { seviye: 2, metin: bosluk(h) } : null) ??
+          (buyuk[k] ? yaziBasligi(h) : null));
       // Küçük harfli aday ("12 in.", "50 ft.") başlık seçilmezse metni değişmemeli: özgün satır kalır.
       const satir: HamSatir = { s: b && !/^[\d.]+\s+\p{Ll}/u.test(b.metin) ? b.metin : h, sayfa };
       if (b) {
