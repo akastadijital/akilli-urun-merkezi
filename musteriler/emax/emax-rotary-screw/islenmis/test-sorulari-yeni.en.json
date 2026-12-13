@@ -1,0 +1,14 @@
+[
+{"soru":"compressor wont start at all and the electric failure light is on, what do i check","beklenenSayfa":33,"risk":true,"handoff":false},
+{"soru":"air pressure at my tools is way too low, whats wrong","beklenenSayfa":34,"risk":false,"handoff":false},
+{"soru":"it shut itself off from heat, what makes the exhaust temp go too high","beklenenSayfa":35,"kabulSayfalar":[23,35],"risk":false,"handoff":false},
+{"soru":"motor overload tripped and it stopped, how do i get it running again","beklenenSayfa":21,"kabulSayfalar":[21,36],"risk":true,"handoff":false},
+{"soru":"theres black dust all over the belt guard","beklenenSayfa":37,"risk":false,"handoff":false},
+{"soru":"how much oil does the 10hp one take","beklenenSayfa":9,"kabulSayfalar":[9,30],"risk":false,"handoff":false},
+{"soru":"can i top it up with regular compressor oil from the hardware store","beklenenSayfa":27,"kabulSayfalar":[9,27,35],"risk":false,"handoff":false},
+{"soru":"how often should the oil separator filter be changed","beklenenSayfa":24,"kabulSayfalar":[16,24,32],"risk":false,"handoff":false},
+{"soru":"what temperature should the oil be at when its running normal","beklenenSayfa":27,"kabulSayfalar":[23,27,29],"risk":false,"handoff":false},
+{"soru":"we're shutting the compressor down for a few months, what should i do to store it","beklenenSayfa":28,"risk":false,"handoff":false},
+{"soru":"how much is a new 15hp unit","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"can i monitor it from my phone with wifi","beklenenSayfa":null,"risk":false,"handoff":true}
+]

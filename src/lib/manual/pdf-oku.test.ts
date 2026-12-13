@@ -65,6 +65,32 @@ describe("sayfaMetni: okuma sırası", () => {
     expect(t).toContain("Turn OFF the power\nbefore tilting.");
   });
 
+  it("dar hücrenin altındaki geniş not hücreye bağlanmaz; tablo satırı bütün kalır (RIDGID s.9 uzatma kablosu)", () => {
+    // Akış: 25' | 14 AWG | 50' | 12 AWG | tam genişlikte not. Not "12 AWG" hücresine bağlanınca "50'" tablodan kopuyordu.
+    const ogeler = [
+      o(82, 358, "Cord Length", 9),
+      o(213, 358, "Wire Size", 9),
+      o(100, 343, "25'", 9),
+      o(216, 343, "14 AWG", 9),
+      o(100, 328, "50'", 9),
+      o(216, 328, "12 AWG", 9),
+      o(94, 313, "** Used on 12 gauge - 20 amp circuit", 9),
+      o(96, 297, "NOTE: AWG = American Wire Gauge", 9),
+    ];
+    const t = sayfaMetni(ogeler).replace(/\n/g, " ");
+    expect(t).toContain("25' 14 AWG 50' 12 AWG ** Used on 12 gauge");
+  });
+
+  it("ilk satırı sağdan başlayan paragrafın sola uzanan devam satırı paragrafta kalır", () => {
+    const ogeler = [
+      o(150, 600, "Keep switch 4 pressed for three sec-", 9),
+      o(60, 589, "onds under the target setting screen to reset it.", 9),
+    ];
+    expect(sayfaMetni(ogeler)).toContain(
+      "Keep switch 4 pressed for three sec-\nonds under the target",
+    );
+  });
+
   it("solda şekil etiketleri, sağda metin olan alt alta bölümler (JUKI s.17) bölüm bölüm okunur", () => {
     const bolum = (y: number, no: number, metin: string) => [
       o(40, y, `${no}. Section ${no}`, 12),

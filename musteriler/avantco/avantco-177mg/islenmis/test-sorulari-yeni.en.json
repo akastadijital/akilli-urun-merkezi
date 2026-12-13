@@ -1,0 +1,10 @@
+[
+{"soru":"grinder suddenly stopped while i was feeding meat","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"how do i take the grinder apart to wash it","beklenenSayfa":4,"risk":true,"handoff":false},
+{"soru":"can i put the parts in the dishwasher","beklenenSayfa":4,"kabulSayfalar":[4,5],"risk":false,"handoff":false},
+{"soru":"what kind of outlet does it plug into","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"can i use bleach to sanitize the sausage parts","beklenenSayfa":5,"risk":false,"handoff":false},
+{"soru":"grind is too coarse, should i crank the ring tighter","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"how much does it cost","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how many pounds per hour can it grind","beklenenSayfa":null,"risk":false,"handoff":true}
+]

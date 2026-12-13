@@ -1,0 +1,14 @@
+[
+{"soru":"saw wont start at all, nothing happens when i hit the button","beklenenSayfa":37,"risk":false,"handoff":false},
+{"soru":"wood got thrown back at me, what causes that and how do i avoid it","beklenenSayfa":8,"risk":true,"handoff":false},
+{"soru":"how do i put a new blade on","beklenenSayfa":15,"risk":true,"handoff":false},
+{"soru":"cuts keep binding, i think the blade isnt lined up with the slot","beklenenSayfa":20,"kabulSayfalar":[20,21],"risk":true,"handoff":false},
+{"soru":"can i use a 50 foot extension cord, what gauge","beklenenSayfa":9,"risk":false,"handoff":false},
+{"soru":"blade reads 90 but cuts come out angled, how do i square it","beklenenSayfa":22,"risk":true,"handoff":false},
+{"soru":"what size vacuum hose fits the dust port","beklenenSayfa":28,"risk":false,"handoff":false},
+{"soru":"how do i lock the switch so nobody can turn it on","beklenenSayfa":28,"risk":false,"handoff":false},
+{"soru":"what do i use on the bevel gears","beklenenSayfa":36,"risk":true,"handoff":false},
+{"soru":"can i run this on 220 volts","beklenenSayfa":37,"kabulSayfalar":[9,37],"risk":false,"handoff":false},
+{"soru":"how much does the saw weigh","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"does it have an automatic flesh sensing brake","beklenenSayfa":null,"risk":false,"handoff":true}
+]

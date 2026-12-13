@@ -1,0 +1,14 @@
+[
+{"soru":"i tilted the machine back and now it beeps and wont run","beklenenSayfa":57,"kabulSayfalar":[57,59],"risk":false,"handoff":false},
+{"soru":"thread trimmer and reverse solenoid stopped working, hand lamp is off too","beklenenSayfa":57,"kabulSayfalar":[54,57],"risk":true,"handoff":false},
+{"soru":"swapped the pedal spring and now the machine acts weird at first press, how do i fix the neutral","beklenenSayfa":46,"kabulSayfalar":[46,57],"risk":false,"handoff":false},
+{"soru":"it doesnt cut the thread cleanly after trimming","beklenenSayfa":20,"risk":true,"handoff":false},
+{"soru":"thread tail left on the needle after trimming is too long, how to shorten it","beklenenSayfa":17,"risk":false,"handoff":false},
+{"soru":"which oil goes in the oil pan","beklenenSayfa":12,"kabulSayfalar":[4,12],"risk":false,"handoff":false},
+{"soru":"whats the top sewing speed on the medium one","beklenenSayfa":4,"risk":false,"handoff":false},
+{"soru":"how do i fill a bobbin","beklenenSayfa":10,"risk":false,"handoff":false},
+{"soru":"how do i get the back cover off","beklenenSayfa":49,"kabulSayfalar":[49,50],"risk":true,"handoff":false},
+{"soru":"bobbin thread winds lopsided, too much at the bottom","beklenenSayfa":10,"risk":false,"handoff":false},
+{"soru":"how much does this machine cost","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"can i use it for embroidery monograms","beklenenSayfa":null,"risk":false,"handoff":true}
+]
