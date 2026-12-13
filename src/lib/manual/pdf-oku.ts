@@ -56,22 +56,6 @@ function kutu(l: Oge[]): Kutu {
   };
 }
 
-/** Satırı geniş yatay boşluktan (sütun aralığı) parçalara ayırır. */
-function parcala(satir: Oge[]): Kutu[] {
-  const kutular: Kutu[] = [];
-  let cur: Oge[] = [];
-  for (const o of satir) {
-    const onceki = cur[cur.length - 1];
-    if (onceki && o.x - (onceki.x + onceki.w) > 1.8 * Math.max(o.h, onceki.h)) {
-      kutular.push(kutu(cur));
-      cur = [];
-    }
-    cur.push(o);
-  }
-  if (cur.length) kutular.push(kutu(cur));
-  return kutular;
-}
-
 function bosluklar(araliklar: [number, number][]): { bas: number; son: number }[] {
   const s = [...araliklar].sort((a, b) => a[0] - b[0]);
   const out: { bas: number; son: number }[] = [];
