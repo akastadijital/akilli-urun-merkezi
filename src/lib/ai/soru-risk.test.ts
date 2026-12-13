@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 import { detectRisk, soruRiskli, soruRiskTurleri } from "./risk";
 
 const RISKLI = [
+  // Canlı ölçüm v0.1.44 kalan kaçaklar (2026-12-13, şüphede uyar): PTO/kuyruk mili, kasnak, masura ayarı, açınca ekran karanlık.
+  "What is the minimum overlap required between the PTO shaft sections?", "At what PTO speed should the Rotary Tiller be operated?",
+  "die Maschine soll langsamer laufen, welche Riemenscheibe brauch ich", "stitches are loose underneath, how do I tighten the bobbin thread",
+  "I switched it on but the panel stays dark", "Anzeige bleibt dunkel", "ekran karanlık kaldı", "kuyruk milini nasıl bağlarım",
+  "masurayı nasıl değiştiririm", "Wie stelle ich die Spule ein",
   // Canlı ölçüm v0.1.44 (2026-12-13): sıkışan işi çıkarma ve kayış değiştirme sorusu uyarısız kalıyordu.
   "if a box should jam, how do I remove the box", "paper jammed, how do I clear it", "should drive belts be replaced in pairs",
   "how do I replace the drive belt", "Wie wechsle ich den Keilriemen", "kayışı nasıl değiştiririm",
@@ -115,6 +120,8 @@ const RISKLI = [
 ];
 
 const RISKSIZ = [
+  "what are the symptoms of a worn belt", "the display shows the wrong language", "dark mode on the screen", "the panel light is on",
+  "how do I turn on the light", "what bobbin size do I need",
   "how do I clear the error", "the jam light is on", "what belt size do I need", "belt is noisy", "remove the filament spool",
   "clear the print bed", "the belt clip is loose", "how do I change the language",
   "I am stuck on the menu settings", "where is the remove button in the app", "the screw is stuck", "fest installieren",

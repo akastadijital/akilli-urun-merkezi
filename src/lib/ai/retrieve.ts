@@ -143,3 +143,25 @@ export function retrieve(question: string, chunks: ChunkRecord[], opts: Retrieve
   results.sort((a, b) => b.score - a.score);
   return results.slice(0, opts.limit ?? 4);
 }
+
+/**
+ * Sorunun sorduğu arıza kodları ("e12"): yalnızca arıza sözcüğüyle ("error", "Fehler", "hata") ya da arıza kodu öneki
+ * (E, F, Err, AL) ile yazılmış kodlar. "M8 bolt", "A4 paper" gibi ölçü/biçim adları kod sayılmaz. Emniyet ağı içindir
+ * (answer.ts: arıza kodunun bölümü riskliyse uyarı).
+ */
+export function soruArizaKodlari(soru: string): Set<string> {
+  const n = normalize(soru);
+  const sozcuk = KOD_SOZCUGU.test(n);
+  const sonuc = new Set<string>();
+  for (const m of n.matchAll(SORU_KODU)) {
+    if (sozcuk || /^(e|f|er|err|al)$/.test(m[1])) sonuc.add(m[1] + Number(m[2]));
+  }
+  return sonuc;
+}
+
+/** Parçanın başlığında ya da metninde bu kodlardan biri geçiyor mu ("E-12" ~ "e12"). */
+export function parcaKodIceriyor(chunk: { sectionTitle: string; content: string }, kodlar: Set<string>): boolean {
+  if (kodlar.size === 0) return false;
+  for (const k of kilavuzKodlari(`${chunk.sectionTitle} ${chunk.content}`).tam) if (kodlar.has(k)) return true;
+  return false;
+}

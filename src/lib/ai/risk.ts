@@ -429,6 +429,8 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
   ),
   elektrik: new RegExp(
     [
+      // Açınca ekran karanlık: güç/sigorta arızası, sıradaki iş elektrik denetimi (canlı ölçüm v0.1.44).
+      `\\b(display|panel|screen|ekran\\w*|anzeige|bildschirm|gosterge\\w*)\\b${ARA(4)}(dark|blank|dunkel|schwarz|karanlik|kapkara|sonuk)\\b|\\b(switch\\w*|turn\\w*)\\b${ARA(2)}on\\b${ARA(6)}(dark|blank|dead)\\b`,
       "\\bfuses?\\b",
       "(?<!\\b(thermal|heat)\\s)\\bshock(ed|s)?\\b(?!\\s*(absorb|mount))",
       "\\b(draht|drahte)\\b",
@@ -440,7 +442,8 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
     ].join("|"),
   ),
   // Sıkışan işi elle çıkarma (makine içine uzanma): "a box got stuck halfway through, how do I get it out".
-  hareketli: new RegExp(`${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|\\w*klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim|in|iniz)\\w*|cek\\w*|heraus\\w*|entfern\\w*|remov\\w*|clear\\w*)|\\b(replac|chang|swap|wechs|tausch)\\w*\\b${ARA(4)}(\\w*belts?|\\w*riemen)\\b|\\b(\\w*belts?|\\w*riemen|kayis\\w*)\\b${ARA(3)}(replac\\w*|chang\\w*|wechs\\w*|tausch\\w*|degis\\w*)|\\b(pull|zieh)\\w*\\b${ARA(4)}(stuck|jamm\\w*|\\w*klemm\\w*)|\\btak(e|ing)\\b${ARA(2)}${KESICI}\\b${ARA(3)}off\\b|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
+  // PTO/kuyruk mili (traktör kuyruk mili: dolanma), kayış kasnağı, masura/bobin ayarı (iğne bölgesi): canlı ölçüm v0.1.44 kaçakları.
+  hareketli: new RegExp(`\\bpto\\b|\\bpower\\s+take[\\s-]?off\\b|zapfwelle|\\bkuyruk\\s+mil\\w*|\\b(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*\\b${ARA(4)}(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b|\\b(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b${ARA(4)}(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*|\\b(tight|adjust|chang|replac|remov|wechs|stell|einstell|ayarla|degis)\\w*\\b${ARA(3)}(bobbin|spule|masura)\\w*|\\b(bobbin|spule|masura)\\w*\\b${ARA(3)}(tension|tight|adjust|chang|replac|remov|wechs|einstell|ayar|degis|sik)\\w*|${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|\\w*klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim|in|iniz)\\w*|cek\\w*|heraus\\w*|entfern\\w*|remov\\w*|clear\\w*)|\\b(replac|chang|swap|wechs|tausch)\\w*\\b${ARA(4)}(\\w*belts?|\\w*riemen)\\b|\\b(\\w*belts?|\\w*riemen|kayis\\w*)\\b${ARA(3)}(replac\\w*|chang\\w*|wechs\\w*|tausch\\w*|degis\\w*)|\\b(pull|zieh)\\w*\\b${ARA(4)}(stuck|jamm\\w*|\\w*klemm\\w*)|\\btak(e|ing)\\b${ARA(2)}${KESICI}\\b${ARA(3)}off\\b|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
   basinc: new RegExp(
     [
       `\\bhava(sini|yi)\\b${ARA(3)}(indir|bosalt|tahliye)`,
