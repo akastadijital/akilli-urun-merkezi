@@ -75,6 +75,7 @@ export function raporDokumu(ad: string, md: string): string[] {
     ...ek(`Gereksiz uyarı (${gereksiz.length})`, gereksiz),
     ...ek("Kararsız sorular", liste("Kararsız sorular (sonuç koşudan koşuya değişti)", 40)),
     ...ek("Sorulan netleştirici sorular", liste("Sorulan netleştirici sorular (seçenek kılavuzdaki yerine uyuyor mu? gözden geçir)", 30)),
+    ...ek("Kılavuz alıntısına düşen cevaplar", liste("Kılavuz alıntısına düşen cevaplar (LLM cevabı reddedildi ya da düştü)", 40)),
   ];
 }
 

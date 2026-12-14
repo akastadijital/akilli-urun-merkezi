@@ -214,6 +214,8 @@ async function main() {
   /** Yayınlanan LLM cevabında kaynak parçalarla örtüşmeyen cümle (aynı dilde; gözden geçirme listesi). */
   let desteksiz = 0;
   const desteksizListe: string[] = [];
+  /** Kılavuz alıntısına düşen cevaplar (LLM cevabı reddedildi ya da LLM düştü): sayfa doğru mu? Yedeğin kuralı buna göre. */
+  const alintiListesi: string[] = [];
   /** Sorulan netleştirici sorular ve seçenekleri (seçeneğin dayandığı sayfa + parça başı): insan gözden geçirmesi. */
   const soruListesi: string[] = [];
   const sureler: number[] = [];
@@ -259,7 +261,9 @@ async function main() {
         // Seçenekli soru: en çok iki kez seçim yapılır (sunucu konuşmada bir kez sorar; fazlası hata sayılmaz, sonuç raporlanır).
         for (let secimNo = 0; a?.followUp && a.choices?.length && secimNo < 2; secimNo++) {
           if (secimNo === 0) teshisSorusu++;
-          const net = a.answer.startsWith(messages[dil].soruOnek);
+          // Seçeneklerin parçalarında uyarı varsa soru uyarıyla başlar (güvenlik incelemesi K1): uyarıdan sonrası denetlenir.
+          const soruGovdesi = a.warning && a.answer.startsWith(a.warning) ? a.answer.slice(a.warning.length).trim() : a.answer;
+          const net = soruGovdesi.startsWith(messages[dil].soruOnek);
           if (net && secimNo === 0) {
             netSoru = true;
             netlestirme++;
@@ -325,10 +329,15 @@ async function main() {
       );
       const govde = a.warning && a.answer.startsWith(a.warning) ? a.answer.slice(a.warning.length).trim() : a.answer;
       // Alıntı cevabı kılavuz metninin kendisidir; LLM cevabıysa cümleleri kaynak parçalarla karşılaştırılır.
-      const [onekBas, onekSon] = messages[dil].quote(0).split("0");
-      const sayfaSonrasi = govde.startsWith(onekBas) ? govde.slice(onekBas.length).replace(/^\d+/, "") : "";
-      const alintiMi = !a.handoff && govde.startsWith(onekBas) && sayfaSonrasi.startsWith(onekSon);
-      if (alintiMi) alintiyaDusen++;
+      // Alıntının başı ilk kaynağın sayfasıyla (aralıklı parçada "pages 59–60") yazılır.
+      const alintiMi =
+        !a.handoff && a.sources.length > 0 && govde.startsWith(messages[dil].quote(a.sources[0].pageStart, a.sources[0].pageEnd));
+      if (alintiMi) {
+        alintiyaDusen++;
+        alintiListesi.push(
+          `- ${onEk}${tek(s.soru, 120)} → s.${sayfalar.join(",") || "-"} ${s.beklenenSayfa === null ? "**cevabı olmayan soru**" : sayfaTamam ? "✓" : `✗ (beklenen ${kabul.join("/")})`}`,
+        );
+      }
       // Seçenekli soru (teşhis/netleştirme) sabit metindir, cevap değil: sayılmaz.
       if (!a.handoff && !a.followUp && !alintiMi && govde && dil === paket.kilavuz.dil) {
         const kaynaklar = a.sources.flatMap((k) =>
@@ -409,6 +418,10 @@ async function main() {
     "## Sorulan netleştirici sorular (seçenek kılavuzdaki yerine uyuyor mu? gözden geçir)",
     "",
     ...(soruListesi.length ? soruListesi : ["- yok"]),
+    "",
+    "## Kılavuz alıntısına düşen cevaplar (LLM cevabı reddedildi ya da düştü)",
+    "",
+    ...(alintiListesi.length ? alintiListesi : ["- yok"]),
     "",
     "## Desteksiz görünen cümleler (sözcük örtüşmesi < %50; gözden geçir)",
     "",

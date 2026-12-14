@@ -150,6 +150,7 @@ const SYSTEM = (language: string) =>
     "You are the service assistant of a machine manufacturer.",
     "Answer ONLY from the numbered PASSAGES in the user message. Never use outside knowledge and never guess.",
     "The user may describe a problem in everyday words, shop-floor slang or by its symptom instead of the manual's terms (\"it shakes\", \"it won't start\"): if a passage covers that problem, for example a troubleshooting entry, answer from it. In a table use only the row or entry for that same symptom, never a neighbouring row.",
+    "For a problem, answer with what the passages say to check or adjust to remove its cause (troubleshooting entry, adjustment, procedure). A general safety rule or description that only mentions the same symptom is not the answer; use it only for a precaution.",
     'If no passage covers the question, set "mode" to "none".',
     `Write the answer in ${language}. Keep it short; use numbered steps when the passage has steps.`,
     EVIDENCE_RULES,
@@ -178,7 +179,7 @@ const EVIDENCE_RULES = [
  */
 const MODE_RULES = [
   'Set "mode": "answer" when the passages answer the question, "none" when they do not (leave every other field empty), "ask" only as described next.',
-  'ASKING: only if the user message says "CLARIFYING QUESTION: allowed". Ask when the passages describe two or more DIFFERENT situations with DIFFERENT fixes for what the user describes, and the user\'s words do not tell which one applies. Then write "question": one short question in the answer language, in the plain words a machine operator uses; and 2 to 4 "options": each option\'s "text" names one situation in a few plain words in the answer language (no advice, no steps), its "quote" copies EXACTLY the passage words that name that situation (in the passage\'s language) and its "id" is that passage\'s id. Leave "parts" empty. Do not ask when one answer fits every case, when the user already said which situation it is, or only to confirm.',
+  'ASKING: only if the user message says "CLARIFYING QUESTION: allowed". Ask when the passages describe two or more DIFFERENT situations with DIFFERENT fixes for what the user describes, the user\'s words do not tell which one applies, and the user can tell them apart by what they see or hear (for example which stitches look wrong, when the noise starts, what the display shows). Possible causes that can only be found by checking them one after another are not different situations: answer with them as checks. Then write "question": one short question in the answer language, in the plain words a machine operator uses; and 2 to 4 "options": each option\'s "text" names one situation in a few plain words in the answer language (no advice, no steps), its "quote" copies EXACTLY the passage words that name that situation (in the passage\'s language) and its "id" is that passage\'s id. Leave "parts" empty. Do not ask when one answer fits every case, when the user already said which situation it is, or only to confirm.',
   'If the user message says "CLARIFYING QUESTION: not allowed", never use "ask": answer from the passages (briefly covering each situation if needed) or use "none".',
   'Set "kind" for an answer: "checks" when the passages give possible causes or checks to try one after another for a problem (a troubleshooting list or table): give each cause with its fix as parts numbered with "check" 1, 2, 3… in the manual\'s order (one check may take several parts with the same number); lead-in and precaution parts that belong to every check get "check" 0. Otherwise "steps" (a procedure) or "info" (facts), with every "check" 0.',
 ].join("\n");
@@ -842,6 +843,20 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     hits = [...birincil, ...genis.slice(0, 1), ...ikincil, ...genis, ...hits]
       .filter((h) => !goruldu.has(h.chunk.id) && goruldu.add(h.chunk.id))
       .slice(0, 6);
+  }
+
+  // Arıza kodu kesin eşleşti (bölüm seçimi atlandı): kodun parçası bir tablonun ortasıysa nedeni ve çözümü komşu parçada
+  // olabilir (EMAX: "AL02-Motor Overload Fault" sorun listesinde s.35-36, nedenleri ve çözümleri devam parçasında s.36-37;
+  // canlı ölçüm 2026-12-14'te LLM yalnızca listeyi görüp servise aktardı). Aynı bölümün sonraki ve önceki parçası koddan
+  // hemen sonra aday olur. Sağlayıcısız yol değişmez (alıntı yine kodun parçası).
+  if (!tam && !enjeksiyon && provider && hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question)) {
+    const i = loaded.chunks.findIndex((c) => c.id === hits[0].chunk.id);
+    const ad = bolumAdi(hits[0].chunk.sectionTitle);
+    const goruldu = new Set(hits.map((h) => h.chunk.id));
+    const komsular = [loaded.chunks[i + 1], loaded.chunks[i - 1]]
+      .filter((c): c is ChunkRecord => i >= 0 && !!c && bolumAdi(c.sectionTitle) === ad && !goruldu.has(c.id))
+      .map((c) => ({ chunk: c, score: hits[0].score }));
+    if (komsular.length > 0) hits = [hits[0], ...komsular, ...hits.slice(1)].slice(0, 6);
   }
 
   // Kullanıcının dokunduğu seçeneğin kılavuz parçası (yalnızca ipucu): bu ürünün parçalarından biriyse LLM'e ilk parça olarak

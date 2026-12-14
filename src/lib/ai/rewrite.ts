@@ -19,6 +19,7 @@ const SYSTEM = [
   "Add 2-3 plain synonyms a manual would use for the symptom (for example 'adhesion' for 'comes off the bed').",
   "Some titles end with ⟨topics: …⟩: the main terms of that section, to tell apart sections with the same or a generic title. When you pick such a title, copy only the title before ⟨.",
   "Also pick up to 3 SECTION TITLES, copied EXACTLY from the list, that most likely contain the answer to what the operator describes (the cause or the fix, not only the symptom). Pick none if no title fits.",
+  "For a malfunction or symptom (something happens that should not, or does not work), prefer sections that tell how to find or fix its cause: the troubleshooting section (troubleshooting, problem / cause / remedy, error codes) if the list has one, and the adjustment or procedure for the likely cause. A general safety section that only mentions the symptom is not the answer.",
   'Reply with JSON only: {"titles": string[], "keywords": string[]} with at most 3 titles and at most 12 short keywords in the language of the section titles.',
 ].join("\n");
 
