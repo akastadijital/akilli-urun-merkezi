@@ -140,6 +140,8 @@ export interface YenidenYazimi {
   keywords: string[];
   /** Kılavuzun kendi başlıkları (birebir doğrulanmış): LLM'in "cevap burada olmalı" dediği bölümler. */
   titles: string[];
+  /** Sağlayıcı çağrısı düştü (hata, zaman aşımı, günlük tavan): boş sonuç "kılavuzda yok" anlamına gelmez. */
+  hata?: true;
 }
 
 /** Arama sorgusu için ek sözcükler + seçilen bölüm başlıkları. Sağlayıcı yoksa ya da hata verirse boş. */
@@ -166,6 +168,6 @@ export async function sorguYenidenYaz(
     };
   } catch (err) {
     console.error("sorgu yeniden yazma hatası, atlandı:", err instanceof Error ? err.message : err);
-    return bos;
+    return { ...bos, hata: true };
   }
 }

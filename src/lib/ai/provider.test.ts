@@ -1,9 +1,12 @@
 // Sağlayıcı istek biçimi: canlı anahtar olmadan, ağı taklit ederek. Gerçek çağrıda 400 ya da kesik cevap çıkaracak
 // parametreleri (Haiku/Sonnet 5.5'te varsayılan dışı temperature, dar max_tokens) burada sabitliyoruz.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createClaudeProvider } from "./provider";
+import { createClaudeProvider, SEMA_ARA_MS } from "./provider";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 function sahteAg(govde: unknown, ok = true) {
   const fetchMock = vi.fn(async () => ({ ok, status: ok ? 200 : 400, json: async () => govde }));
@@ -67,7 +70,9 @@ describe("createClaudeProvider istek biçimi", () => {
     expect(govde(1)).not.toHaveProperty("output_config");
   });
 
-  it("sema reddedilirse (400) şemasız yeniden dener ve o sağlayıcıda bir daha göndermez", async () => {
+  it("sema reddedilirse (400) şemasız yeniden dener; 10 dakika göndermez, sonra yeniden dener", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-14T10:00:00Z"));
     let n = 0;
     const f = vi.fn(async (_u: string, init: { body: string }) => {
       n++;
@@ -88,7 +93,15 @@ describe("createClaudeProvider istek biçimi", () => {
     expect(n).toBe(2);
     expect(await p.complete({ system: "s", user: "u2", sema })).toBe('{"ok":1}');
     expect(n).toBe(3);
-    expect("output_config" in JSON.parse((f.mock.calls[2] as unknown as [string, { body: string }])[1].body)).toBe(false);
+    const semaliMi = (i: number) => "output_config" in JSON.parse((f.mock.calls[i] as unknown as [string, { body: string }])[1].body);
+    expect(semaliMi(2)).toBe(false);
+    // Süre dolmadan yine şemasız; dolunca şema yeniden denenir (geçici red süreç boyunca kapatmaz).
+    vi.setSystemTime(new Date(Date.now() + SEMA_ARA_MS - 1000));
+    await p.complete({ system: "s", user: "u3", sema });
+    expect(semaliMi(3)).toBe(false);
+    vi.setSystemTime(new Date(Date.now() + 2000));
+    await p.complete({ system: "s", user: "u4", sema });
+    expect(semaliMi(4)).toBe(true);
   });
 
   it("şemayla ilgisiz 400 şemayı kapatmaz: hata fırlatır, sonraki istek yine şemalı", async () => {

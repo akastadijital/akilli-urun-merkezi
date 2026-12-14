@@ -6,6 +6,9 @@
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
 import { cevapRiskli, detectRisk, riskTurleri, soruRiskli } from "./risk";
+import { talimatMi } from "./kilavuz-uyarisi";
+
+type Dil = "tr" | "en" | "de";
 
 /** LLM'in bir adımı/cümlesi ve dayandığı alıntı (alıntı kılavuzun dilinde, parçadan birebir). */
 export interface CevapParcasi {
@@ -47,9 +50,13 @@ const DURAK = new Set(
     "also only some more most very just than other such each been were does done sure should would could please using " +
     "used make made following follow steps step below above here first next finally again while until unless where " +
     "manual passage passages section page describes described says according " +
+    // Giriş cümlesinin genel sözcükleri ("Proceed as follows:", "Possible causes:"); içerik oranında da sayılmaz.
+    "proceed follows possible possibly cause causes reason reasons " +
     "lutfen olarak sekilde veya ile icin gibi daha sonra once bunu sunu eger kadar olan adimlari adimi izleyin asagidaki " +
+    "asagidakileri yapin olasi nedeni nedenler nedenleri sebep sebebi sebepler sebepleri " +
     "kilavuz kilavuza kilavuzda gore bolum sayfa " +
     "oder werden nicht eine einen einer kann muss bitte sind dies diese wenn dann auch noch beim schritte folgende " +
+    "gehen folgt folgendermassen vorgehen mogliche moglichen ursache ursachen grund grunde " +
     "anleitung betriebsanleitung laut abschnitt seite"
   ).split(" "),
 );
@@ -73,12 +80,28 @@ const riskli = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
 
 /**
  * Kısa giriş cümlesi ("Follow these steps:", "Lütfen şu adımları izleyin:") kılavuz iddiası taşımaz: denetlenmez. Yalnızca
- * iki nokta üst üsteyle biten, rakamsız, en çok 2 içerik köklü ve risk sözcüğü taşımayan cümle; "Bypass the sensor." gibi
- * kısa emir cümlesi giriş sayılmaz, alıntı ister (güvenlik incelemesi 2026-12-14).
+ * iki nokta üst üsteyle biten, rakamsız ve risk sözcüğü taşımayan cümle; ayrıca ya yalnızca genel sözcüklerden oluşur ya da
+ * en çok 2 içerik köklüdür ve emir değildir. "Bypass the sensor." gibi kısa emir cümlesi ve "Open the cabinet:" gibi iş yaptıran
+ * kısa giriş alıntı ister (güvenlik incelemesi 2026-12-14, Ü1).
  */
-function girisMi(metin: string): boolean {
+function girisMi(metin: string, dil?: Dil): boolean {
   const m = maddesiz(metin);
-  return /:\s*$/.test(m) && kokler(m).length < 3 && !/\d/.test(m) && !riskli(m);
+  if (!/:\s*$/.test(m) || /\d/.test(m) || riskli(m)) return false;
+  const k = kokler(m);
+  return k.length === 0 || k.every((w) => GIRIS_KOK.has(w)) || (k.length < 3 && !emirMi(m, dil));
+}
+
+/**
+ * Nesnesiz giriş emirlerinin sözcükleri ("Check these causes one by one:", "Sırayla kontrol edin:", "Prüfen Sie nacheinander:"):
+ * yalnızca bunlardan oluşan giriş bir iş yaptırmaz (neyin kontrol edileceği sonraki adımlarda, alıntıyla gelir).
+ */
+const GIRIS_KOK = new Set(
+  "check checks verify try kontrol edin deneyin sirayla sunlari prufen uberprufen nacheinander folgendes points items order".split(" ").map(stem),
+);
+
+/** Cümle bir iş yaptırıyor mu (cevap dili bilinmiyorsa üç dilde de bakılır: şüphede emir sayılır). */
+function emirMi(m: string, dil?: Dil): boolean {
+  return dil ? talimatMi(m, dil) : (["tr", "en", "de"] as const).some((d) => talimatMi(m, d));
 }
 
 /**
@@ -154,6 +177,8 @@ export function dayanakDenetle(
   ayniDil: boolean,
   /** true: LLM alıntılı biçimde cevap verdi; alıntısız cümle hiç kabul edilmez (sözcük örtüşmesi yedeği yalnızca eski biçimde). */
   alintiZorunlu = false,
+  /** Cevabın dili (giriş cümlesinin emir olup olmadığına bakılır); yoksa üç dilde de bakılır. */
+  dil?: Dil,
 ): DayanakSonucu {
   const byId = new Map(adaylar.map((c) => [c.id, c]));
   const duzCache = new Map<string, string>();
@@ -188,7 +213,7 @@ export function dayanakDenetle(
       sonuclar.push({ metin, tutuldu: false, giris: false });
       continue;
     }
-    if (girisMi(metin)) {
+    if (girisMi(metin, dil)) {
       tutulan.push(metin);
       sonuclar.push({ metin, tutuldu: true, giris: true });
       continue;
@@ -277,6 +302,12 @@ export function secenekDayanagi(
   const birebir = (c: ChunkRecord) => duz(`${c.sectionTitle} ${c.content}`).includes(d);
   const once = id ? adaylar.find((c) => c.id === id) : undefined;
   return once && birebir(once) ? once : adaylar.find(birebir);
+}
+
+/** Alıntının parçadaki yeri (sadeleştirilmiş metinde; adım adım kontrolün kılavuz sırası için). Birebir geçmiyorsa -1. */
+export function alintiKonumu(c: ChunkRecord, alinti: string): number {
+  const a = duz(alinti);
+  return a.trim() === "" ? -1 : duz(`${c.sectionTitle} ${c.content}`).indexOf(a);
 }
 
 /** Adım adım kontrol maddesinin görünen metni: baştaki madde numarası atılır (arayüz "Kontrol 2/3" yazar). */

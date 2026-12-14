@@ -175,6 +175,17 @@ export function soruArizaKodlari(soru: string): Set<string> {
   return sonuc;
 }
 
+/**
+ * Parça sorudaki hata kodunu taşıyor mu: "E-12" ~ "e12" ya da kod sözcüğüyle yazılmış numara ("error 12", "hata 12") kılavuzdaki
+ * bir kodun numarasıyla aynı. LLM yokken gösterilebilecek kesin eşleşme budur.
+ */
+export function parcaSoruKodunuTasiyor(chunk: { sectionTitle: string; content: string }, soru: string): boolean {
+  const k = soruKodlari(soru);
+  if (k.tam.size === 0 && k.sayi.size === 0) return false;
+  const p = kilavuzKodlari(`${chunk.sectionTitle} ${chunk.content}`);
+  return [...k.tam].some((x) => p.tam.has(x)) || [...k.sayi].some((x) => p.sayi.has(x));
+}
+
 /** Parçanın başlığında ya da metninde bu kodlardan biri geçiyor mu ("E-12" ~ "e12"). */
 export function parcaKodIceriyor(chunk: { sectionTitle: string; content: string }, kodlar: Set<string>): boolean {
   if (kodlar.size === 0) return false;

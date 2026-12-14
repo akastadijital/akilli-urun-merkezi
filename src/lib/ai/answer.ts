@@ -6,7 +6,7 @@
 import type { ChatAnswer, ChatCheck, ChatRequest, ChatSource } from "@/lib/contracts";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
-import { parcaKodIceriyor, retrieve, soruArizaKodlari, soruKodlari, type Scored } from "./retrieve";
+import { parcaKodIceriyor, parcaSoruKodunuTasiyor, retrieve, soruArizaKodlari, soruKodlari, type Scored } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { sohbetCumlesi } from "./sohbet";
@@ -23,6 +23,7 @@ import { maskPersonal, normalize, stem, tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
 import { guncelKullanim, kullanimAlani } from "./kullanim";
 import {
+  alintiKonumu,
   dayanakDenetle,
   kontrolMetni,
   metniParcala,
@@ -63,7 +64,9 @@ export type TamOlay =
   | "duzeltme_turu"
   | "cevap_duzeltildi"
   | "duzeltme_vazgecti"
-  | "kontrol_listesi";
+  | "kontrol_listesi"
+  | "kontrol_sira"
+  | "llm_hatasi";
 
 /**
  * Tam kılavuz modunun üst sınırı (tahmini jeton). Aşan kılavuzda parça moduna düşülür: yoksa her soru sağlayıcı hatası →
@@ -410,13 +413,15 @@ function parseProviderAnswer(
         if (typeof x !== "object" || x === null) return [];
         const { text, quote, id, check } = x as { text?: unknown; quote?: unknown; id?: unknown; check?: unknown };
         if (typeof text !== "string" || text.trim() === "") return [];
-        const kontrol = typeof check === "number" && Number.isInteger(check) && check > 0 && check <= MAX_KONTROL ? check : 0;
+        // Kontrol numarası olduğu gibi tutulur; geçersizi (kesirli, negatif, 12'den büyük) kontrol kartını kapatır, sıfıra
+        // çevrilmez: yoksa bir kontrolün içeriği "her kontrole ait giriş" sayılırdı (güvenlik incelemesi 2026-12-14, Ö1).
+        const kontrol = typeof check === "number" && Number.isFinite(check) ? check : 0;
         return [
           {
             metin: text.trim(),
             alinti: typeof quote === "string" ? quote : undefined,
             id: typeof id === "string" ? id : undefined,
-            ...(kontrol > 0 ? { kontrol } : {}),
+            ...(kontrol !== 0 ? { kontrol } : {}),
           },
         ];
       })
@@ -502,8 +507,16 @@ function netSoruDogrula(
   c: { soru: string; secenekler: HamSecenek[] },
   adaylar: ChunkRecord[],
   ayniDil: boolean,
+  dil: "tr" | "en" | "de",
 ): { soru: string; secenekler: { metin: string; kaynak: ChunkRecord }[] } | null {
   if (c.soru.length < 5 || c.soru.length > MAX_SORU_UZUNLUK) return null;
+  // Soru kılavuz iddiası ve talimat taşımaz (güvenlik incelemesi 2026-12-14, K1): tek cümle, soru işaretiyle biter, iş yaptırmaz
+  // ("Makineyi kapatıp kapağı açın, iplik nerede kopuyor?"), risk sözcüğü taşımaz. Seçenekler yalnızca bir durumu adlandırır:
+  // emir ya da risk sözcüğü taşıyan seçenek varsa soru gösterilmez (LLM'den doğrudan cevap istenir, uyarısıyla gelir).
+  if (!/\?\s*$/.test(c.soru) || /[.!?](?=\s+\S)/.test(c.soru) || riskliMetin(c.soru) || soruEmirIceriyor(c.soru, dil)) return null;
+  if (c.secenekler.some((s) => riskliMetin(s.metin) || talimatMi(s.metin, dil))) return null;
+  // Farklı dilde seçenek metni alıntısıyla karşılaştırılamaz: soru yalnızca kılavuz dili = cevap dili iken sorulur.
+  if (!ayniDil) return null;
   const metinler = new Set<string>();
   const alintilar = new Set<string>();
   const secenekler: { metin: string; kaynak: ChunkRecord }[] = [];
@@ -525,28 +538,40 @@ function netSoruDogrula(
   return { soru: c.soru, secenekler };
 }
 
+/** Kontrol kartı kurulamadıysa nedeni (ölçüm): sıra kılavuzla uyuşmuyor ya da numara geçersiz/eksik. */
+type KontrolSonucu = { ok: true; intro: string; items: ChatCheck[] } | { ok: false; neden: "sira" | "numara" | "az" };
+
 /**
- * Adım adım kontrol maddeleri: kabul edilen "checks" cevabının tutulan parçaları kontrol numarasına göre gruplanır, kılavuzdaki
- * sırayla. Numarasız (0) parça ilk maddeden önceyse girişe, maddeler arasındaysa SONRAKİ maddenin başına gider (önlem ait
- * olduğu adımdan önce okunur); sondakiler son maddeye eklenir. Her madde en az bir dayanak parçası taşımalı; en az 2 madde
- * yoksa undefined (cevap düz metin olarak gösterilir).
+ * Adım adım kontrol maddeleri: kabul edilen "checks" cevabının tutulan parçaları kontrol numarasına göre gruplanır. Numarasız
+ * (0) parça ilk maddeden önceyse girişe, maddeler arasındaysa SONRAKİ maddenin başına gider (önlem ait olduğu adımdan önce
+ * okunur); sondakiler son maddeye eklenir. Önlem (enerji kesme, risk sözcüğü) taşıyan numarasız parça her durumda girişte de
+ * gösterilir: kart girişi ilk kontrolden önce okunur, LLM önlemi yanlış yere koymuş olsa da önlem baştan görünür (güvenlik
+ * incelemesi 2026-12-14, Ö1). Maddeler kılavuzdaki sırada olmalı (her maddenin ilk dayanağı: parçanın kılavuzdaki yeri, sonra
+ * alıntının parçadaki yeri); kullanıcı ilk "düzeldi" dediği yerde durur, sırayı LLM belirlemesin. Her madde en az bir dayanak
+ * parçası taşımalı; en az 2 madde yoksa, sıra bozuksa ya da numara geçersizse kart kurulmaz (cevap düz metin gösterilir).
  */
-function kontrolleriKur(parcalar: CevapParcasi[], sonuclar: ParcaSonucu[]): { intro: string; items: ChatCheck[] } | undefined {
+function kontrolleriKur(
+  parcalar: CevapParcasi[],
+  sonuclar: ParcaSonucu[],
+  sira: Map<string, number>,
+): KontrolSonucu {
+  const tutulan = parcalar.map((p, i) => ({ p, s: sonuclar[i] })).filter((x) => x.s?.tutuldu);
+  if (tutulan.some(({ p }) => p.kontrol !== undefined && (!Number.isInteger(p.kontrol) || p.kontrol < 0 || p.kontrol > MAX_KONTROL)))
+    return { ok: false, neden: "numara" };
   const giris: string[] = [];
-  const maddeler: { no: number; metin: string[]; kaynak: ChunkRecord[] }[] = [];
+  const maddeler: { no: number; metin: string[]; kaynak: ChunkRecord[]; yer?: [number, number] }[] = [];
   let bekleyen: { metin: string; kaynak?: ChunkRecord }[] = [];
   const ekle = (m: (typeof maddeler)[number], metin: string, kaynak?: ChunkRecord) => {
     m.metin.push(metin);
     if (kaynak && !m.kaynak.includes(kaynak)) m.kaynak.push(kaynak);
   };
-  parcalar.forEach((p, i) => {
-    const s = sonuclar[i];
-    if (!s?.tutuldu) return;
+  for (const { p, s } of tutulan) {
     const no = p.kontrol ?? 0;
     if (no <= 0) {
-      if (maddeler.length === 0) giris.push(s.metin);
-      else bekleyen.push({ metin: s.metin, kaynak: s.kaynak });
-      return;
+      const onlem = !s.giris && onlemMi(s.metin);
+      if (maddeler.length === 0 || onlem) giris.push(s.metin);
+      if (maddeler.length > 0) bekleyen.push({ metin: s.metin, kaynak: s.kaynak });
+      continue;
     }
     let m = maddeler.find((x) => x.no === no);
     if (!m) {
@@ -555,14 +580,41 @@ function kontrolleriKur(parcalar: CevapParcasi[], sonuclar: ParcaSonucu[]): { in
     }
     for (const b of bekleyen) ekle(m, b.metin, b.kaynak);
     bekleyen = [];
+    // Maddenin kılavuzdaki yeri: numaralı ilk dayanaklı parçası (önlem/giriş değil).
+    if (!m.yer && s.kaynak) m.yer = [sira.get(s.kaynak.id) ?? -1, p.alinti ? alintiKonumu(s.kaynak, p.alinti) : -1];
     ekle(m, m.metin.length === 0 ? kontrolMetni(s.metin) : s.metin, s.kaynak);
-  });
-  if (maddeler.length > 0) for (const b of bekleyen) ekle(maddeler[maddeler.length - 1], b.metin, b.kaynak);
-  if (maddeler.length < 2 || maddeler.length > MAX_KONTROL || maddeler.some((m) => m.kaynak.length === 0)) return undefined;
+  }
+  // Sondaki numarasız parçalar son maddeye eklenir; önlem olanlar zaten girişte (adımdan sonra tekrar okunmasın).
+  if (maddeler.length > 0)
+    for (const b of bekleyen) if (!onlemMi(b.metin)) ekle(maddeler[maddeler.length - 1], b.metin, b.kaynak);
+  if (maddeler.length < 2 || maddeler.length > MAX_KONTROL || maddeler.some((m) => m.kaynak.length === 0 || !m.yer))
+    return { ok: false, neden: "az" };
+  for (let i = 1; i < maddeler.length; i++) {
+    const [oP, oA] = maddeler[i - 1].yer!;
+    const [bP, bA] = maddeler[i].yer!;
+    // Alıntının yeri bilinmiyorsa (yakın alıntı) yalnızca parçaların sırası karşılaştırılır.
+    if (oP > bP || (oP === bP && oA >= 0 && bA >= 0 && oA > bA)) return { ok: false, neden: "sira" };
+  }
   return {
-    intro: parcalariBirlestir(giris),
+    ok: true,
+    intro: parcalariBirlestir([...new Set(giris)]),
     items: maddeler.map((m) => ({ text: parcalariBirlestir(m.metin), sources: m.kaynak.map(toSource) })),
   };
+}
+
+/** Cümle bir önlem/risk ifadesi mi (enerji kesme, kılavuz risk sözlüğü, soru kalıbı, cevap önlem sözlüğü). */
+const riskliMetin = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
+const onlemMi = (t: string) => enerjiKesmeUyarisi(t) || riskliMetin(t);
+
+/**
+ * Netleştirici soru bir iş yaptırıyor mu: yan cümleleri ayrı ayrı emir mi diye bakılır ("Makineyi kapatın, iplik nerede
+ * kopuyor?"). Almancada soru işaretiyle biten "Haben Sie …?" soru kipidir, emir sayılmaz.
+ */
+function soruEmirIceriyor(soru: string, dil: "tr" | "en" | "de"): boolean {
+  return soru
+    .split(/(?<=[,;:])\s+/)
+    .map((y) => y.trim())
+    .some((y) => y !== "" && !(dil === "de" && /\?\s*$/.test(y)) && talimatMi(y, dil));
 }
 
 const CODE_TOKEN = /^(?=.*\d)[a-z0-9._-]{2,10}$/;
@@ -665,6 +717,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   /** LLM'in sorgu yeniden yazmada seçtiği (kılavuzda birebir doğrulanmış) bölüm başlıkları: teşhis seçenekleri bunlardan. */
   let llmBasliklar: string[] = [];
   let llmAnahtar: string[] = [];
+  /**
+   * LLM çağrısı düştü (hata, zaman aşımı, günlük tavan): tahmin yürütülmez, kesin eşleşme yoksa servise aktarılır ve kullanıcıya
+   * "kılavuzda bulamadım" değil teknik sorun söylenir (cevap kılavuzda olabilir).
+   */
+  let llmHatasi = false;
   let hits = enjeksiyon ? [] : retrieve(hicbiri ? earlier.slice(-2).join(" ") : req.question, loaded.chunks, opts);
   // Kısa takip mesajı ("evet", "hayır") tek başına bir şey bulmazsa son kullanıcı mesajıyla birlikte aranır.
   if (!enjeksiyon && hits.length === 0 && earlier.length > 0) {
@@ -684,6 +741,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const yaz = await sorguYenidenYaz(provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
     llmBasliklar = yaz.titles;
     llmAnahtar = yaz.keywords;
+    if (yaz.hata) {
+      // Bölüm seçimi yapılamadı: sözcük araması da bir şey bulmadıysa cevap çağrısı hiç yapılmaz, "kılavuzda yok" denemez.
+      deps.izle?.("llm_hatasi");
+      if (hits.length === 0) llmHatasi = true;
+    }
     // LLM'in seçtiği bölümler (kılavuzun gerçek başlıklarıyla birebir doğrulanmış) en öne: sözcük araması günlük dili
     // ("bardak yumurta gibi çıktı") kılavuzun terimine ("gevşek kayış") bağlayamazken bu anlamsal adımı sağlar.
     // Seçilen bölümün "(part N)" devam parçaları da adaydır: uzun bölüm sayfa ve boy sınırından bölünür, sorulan şey çoğu zaman
@@ -737,8 +799,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // (uyarı ve cevap hemen gelir; teşhis turuyla aynı kural); hata kodunda sorulmaz (kodun bölümü belli); seçenek seçilmişse ve
   // 3D'de riskli parça seçiliyse sorulmaz. Soru yine ancak seçenekleri doğrulanırsa kullanıcıya gider.
   const seciliRiskli = !!req.partContext && loaded.chunks.some((c) => c.partTag === req.partContext && c.isRisk);
+  // Kılavuz dili = cevap dili: farklı dilde seçenek metni alıntısıyla karşılaştırılamaz, soru sorulmaz (güvenlik incelemesi
+  // 2026-12-14, K1; cevap yine verilir, alıntı ve sayı denetimi her dilde yapılır).
+  const ayniDil = loaded.manualLocale === req.locale;
   const soruIzni =
-    !!provider && !questionRisk && !soruSoruldu && !hicbiri && !enjeksiyon && !secimParcasi && !kodVar && !seciliRiskli;
+    !!provider && ayniDil && !questionRisk && !soruSoruldu && !hicbiri && !enjeksiyon && !secimParcasi && !kodVar && !seciliRiskli;
 
   let body = "";
   let used: ChunkRecord[] = [];
@@ -756,7 +821,20 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   let netSoru: ReturnType<typeof netSoruDogrula> = null;
   /** Kabul edilen cevap "checks" türündeyse adım adım kontrol maddeleri. */
   let kontroller: { intro: string; items: ChatCheck[] } | undefined;
-  const ayniDil = loaded.manualLocale === req.locale;
+  /**
+   * LLM'siz gösterilebilecek kesin eşleşme (kararlar.md 2026-12-14): kullanıcının dokunduğu seçeneğin parçası (seçenek
+   * kılavuzdan alıntıyla doğrulanmıştı) ya da sorudaki hata kodunu taşıyan arama birincisi. Sözcük aramasının birincisi tek
+   * başına güvenilmez: LLM'siz ölçümde cevaplanabilir 412 sorunun 128'inde yanlış sayfa, cevabı olmayan 30 soruya cevap.
+   */
+  const guvenliParca = (): ChunkRecord | undefined =>
+    secimParcasi ?? (hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question) ? hits[0].chunk : undefined);
+  const llmDustu = (err: unknown) => {
+    console.error("LLM sağlayıcı hatası:", err instanceof Error ? err.message : err);
+    llmHatasi = true;
+    deps.izle?.("llm_hatasi");
+    const g = guvenliParca();
+    if (g) alinti(g);
+  };
   /** Ham LLM metnini taramaya ekler (düzeltme turunda iki cevap da taranır: ilk cevaptaki tehlikeli adım/önlem kaybolmasın). */
   const hamaEkle = (t: string) => {
     if (t && !llmHam.includes(t)) llmHam = llmHam ? `${llmHam}\n${t}` : t;
@@ -769,7 +847,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   type Kabul = { ok: true; d: DayanakSonucu } | { ok: false; atilan: string[]; sayilar: string[] };
   const dayanakliKabul = (parsed: CevapAyrik, adaylar: ChunkRecord[]): Kabul => {
     hamaEkle(parsed.answer);
-    const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili);
+    const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale);
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");
     if (d.red) return { ok: false, atilan: d.atilan, sayilar: [] };
     const kullanilan = [...new Set([...parsed.used, ...d.dayanak])];
@@ -782,10 +860,14 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     return { ok: true, d };
   };
   /** Kabul edilen cevap "checks" ise maddeleri kurar (en az 2 dayanaklı madde; yoksa düz metin kalır). */
+  const parcaSirasi = new Map(loaded.chunks.map((c, i) => [c.id, i]));
   const kontrolKur = (c: Extract<LlmCevabi, { mod: "answer" }>, k: Kabul) => {
     if (!k.ok || c.tur !== "checks") return;
-    kontroller = kontrolleriKur(c.parcalar, k.d.parcalar);
-    if (kontroller) deps.izle?.("kontrol_listesi");
+    const sonuc = kontrolleriKur(c.parcalar, k.d.parcalar, parcaSirasi);
+    if (sonuc.ok) {
+      kontroller = { intro: sonuc.intro, items: sonuc.items };
+      deps.izle?.("kontrol_listesi");
+    } else if (sonuc.neden !== "az") deps.izle?.("kontrol_sira");
   };
   // Düz alıntı: uyarı cümlesi taşıyan parça kesilmez (uyarı yarıda kalmasın); uyarı yalnızca gösterilen metindeki uyarı cümlesinden.
   const alinti = (top: ChunkRecord) => {
@@ -795,11 +877,17 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     body = `${msg.quote(top.pageStart)}\n${gosterilen}`;
     used = [top];
   };
-  /** LLM cevabı reddedildi: LLM'in atıf yaptığı, cevabına en yakın parçanın kendi alıntısı; LLM'in seçtiği uyarılar da gösterilir. */
+  /**
+   * LLM cevabı reddedildi: LLM'in atıf yaptığı, cevabına en yakın parçanın kendi alıntısı; LLM'in seçtiği uyarılar da gösterilir.
+   * Emniyet incelemesi 2026-12-14: LLM arama birincisini atlayıp uyarısız bir parçaya atıf yaparak uyarıyı düşüremesin. Atıf
+   * farklı parçaysa arama birincisinin kılavuz uyarıları da gösterilir (şüphede uyar; parça ve tam modda aynı, Ö2).
+   */
   const reddedildi = (parsed: CevapAyrik) => {
     hamaEkle(parsed.answer);
     alinti(enYakinParca(parsed.used, parsed.answer));
     llmUyarilari = parsed.warnings;
+    if (hits[0] && used[0]?.id !== hits[0].chunk.id)
+      alintiUyarilari = tekil([...alintiUyarilari, ...parcaUyarilari(hits[0].chunk, loaded.chunks)]);
   };
 
   if (hicbiri) {
@@ -818,7 +906,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       let c = llmCevabiOku(raw, tumu, uyarilar);
       let duzeltildi = false;
       if (c.mod === "ask") {
-        netSoru = soruIzni ? netSoruDogrula(c, loaded.chunks, ayniDil) : null;
+        netSoru = soruIzni ? netSoruDogrula(c, loaded.chunks, ayniDil, req.locale) : null;
         if (!netSoru) {
           // Soru izinsiz ya da seçenekleri doğrulanamadı: bir kez cevap istenir (soru izni yok).
           deps.izle?.("soru_red");
@@ -871,8 +959,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         else reddedildi(c);
       }
     } catch (err) {
-      console.error("LLM sağlayıcı hatası, kılavuz alıntısına düşüldü:", err instanceof Error ? err.message : err);
-      if (hits.length > 0) alinti(hits[0].chunk);
+      llmDustu(err);
     }
   } else if (hits.length > 0) {
     if (provider) {
@@ -901,7 +988,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
           }
         };
         if (c.mod === "ask") {
-          netSoru = soruIzni ? netSoruDogrula(c, adaylar, ayniDil) : null;
+          netSoru = soruIzni ? netSoruDogrula(c, adaylar, ayniDil, req.locale) : null;
           if (!netSoru) {
             deps.izle?.("soru_red");
             c = (await duzelt(soruNotu(raw))) ?? { mod: "none" };
@@ -933,41 +1020,58 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             // Uydurma riski: LLM'in atıf yaptığı (kimliği doğrulanmış) parçanın alıntısı, sözcük aramasının birincisi değil.
             // Canlı ölçüm v0.1.48: reddedilen 12 cevapta arama birincisi yanlış sayfaydı, LLM'in atfı doğru sayfaydı.
             reddedildi(c);
-            // Emniyet incelemesi 2026-12-14: LLM arama birincisini atlayıp uyarısız bir parçaya atıf yaparak uyarıyı düşüremesin.
-            // Atıf farklı parçaysa arama birincisinin kılavuz uyarıları da gösterilir (şüphede uyar).
-            if (used[0]?.id !== hits[0].chunk.id) alintiUyarilari = tekil([...alintiUyarilari, ...parcaUyarilari(hits[0].chunk, loaded.chunks)]);
           }
         }
         // c.mod === "none": sağlayıcı kaynak göstermedi/boş döndü -> cevap reddedilir, servise aktarılır (ya da teşhis turu)
       } catch (err) {
-        console.error("LLM sağlayıcı hatası, kılavuz alıntısına düşüldü:", err instanceof Error ? err.message : err);
-        alinti(hits[0].chunk);
+        llmDustu(err);
       }
     } else {
+      // Sağlayıcı yapılandırılmamış (geliştirme, CI, anahtarsız demo): sözcük aramasının birincisi alıntılanır. Canlıda LLM
+      // zorunludur (docs/oneriler/2026-12-11-canliya-cikis.md).
       alinti(hits[0].chunk);
     }
   }
 
   // Doğrulanmış netleştirici soru: kullanıcının dilinde soru + kılavuzdan alıntıyla doğrulanmış seçenekler + "Hiçbiri" (servise).
-  // Kaynak gösterilmez (kılavuz iddiası yok); seçeneklerin sayfaları `choiceSources`ta. Risk yok: soru yalnızca risksiz konuşmada.
+  // Kaynak gösterilmez (kılavuz iddiası yok); seçeneklerin sayfaları `choiceSources`ta. Soru yalnızca risksiz konuşmada sorulur;
+  // seçeneklerin kılavuz parçalarında uyarı cümlesi varsa (enerji kesme önce, en çok 2) soruyla birlikte gösterilir: kullanıcının
+  // sıradaki işi o bölümlerden gelir (güvenlik incelemesi 2026-12-14, K1).
   if (netSoru) {
     deps.izle?.("netlestirme_sorusu");
+    const secenekUyarilari = tekil(netSoru.secenekler.flatMap((x) => parcaUyarilari(x.kaynak, loaded.chunks)));
+    const soruUyarilari = [
+      ...secenekUyarilari.filter((u) => enerjiKesmeUyarisi(u.metin)),
+      ...secenekUyarilari.filter((u) => !enerjiKesmeUyarisi(u.metin)),
+    ].slice(0, MAX_SERIT_UYARI);
+    const soruRiski = soruUyarilari.length > 0;
+    let soruUyarisi = "";
+    if (soruRiski) {
+      const turler = birlesik(riskTurleri(soruUyarilari.map((u) => u.metin).join(" ")));
+      soruUyarisi = msg.kilavuzUyarisi(
+        soruUyarilari.map((u) => ({ sayfa: u.sayfa, metin: kisalt(u.metin) })),
+        [],
+        turler.some((t) => TEKNISYEN.includes(t)),
+      );
+    }
+    const soruMetni = `${msg.soruOnek}\n${netSoru.soru}`;
     const cevap: ChatAnswer = {
-      answer: `${msg.soruOnek}\n${netSoru.soru}`,
+      answer: soruRiski ? `${soruUyarisi}\n\n${soruMetni}` : soruMetni,
       followUp: netSoru.soru,
       choices: [...netSoru.secenekler.map((x) => x.metin), msg.teshisHicbiri],
       choiceSources: [...netSoru.secenekler.map((x) => toSource(x.kaynak)), null],
       sources: [],
-      risk: false,
+      risk: soruRiski,
       handoff: false,
     };
+    if (soruRiski) cevap.warning = soruUyarisi;
     await kaydet(deps, {
       productId: loaded.productId,
       sessionId: req.sessionId,
       locale: req.locale,
       topic: handoffTopic(req.question, loaded.chunks, hits, req.partContext),
       grounded: false,
-      risk: false,
+      risk: soruRiski,
       handoff: false,
     });
     return cevap;
@@ -1107,12 +1211,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const kanit = tokenize(llmAnahtar.join(" ")).some((t) => t.length >= 4 && bolumKok.has(stem(t)));
   const teshisSecenekleri =
     // Riskte teşhis yok (netleştirmeyle aynı kural): uyarı + servis bağlantısı hemen görünür, soru servise düşer.
-    grounded || risk || hicbiri || enjeksiyon || soruSoruldu || !provider || !kanit
+    grounded || risk || hicbiri || enjeksiyon || soruSoruldu || !provider || !kanit || llmHatasi
       ? []
       : [...new Set(llmBasliklar.map(baslikKoku).filter(Boolean))].slice(0, 3);
   const teshis = teshisSecenekleri.length > 0;
   const aktar = !grounded && !teshis;
-  const metin = grounded ? body : teshis ? msg.teshis : msg.handoff;
+  // LLM düştüyse "kılavuzda bulamadım" denmez (cevap kılavuzda olabilir): teknik sorun, tahmin yok, servis.
+  const metin = grounded ? body : teshis ? msg.teshis : llmHatasi ? msg.teknikSorun : msg.handoff;
   const answer: ChatAnswer = {
     answer: risk ? `${uyari}\n\n${metin}` : metin,
     sources: used.map(toSource),

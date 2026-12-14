@@ -33,6 +33,12 @@ interface Messages {
    * Konuşmada bir kez sorulur (bu metin geçmişte aranır).
    */
   soruOnek: string;
+  /**
+   * LLM çağrısı düştü (hata, zaman aşımı, günlük tavan): sözcük aramasının birincisi soruyu cevaplamayabilir (LLM'siz ölçüm
+   * 2026-12-14: cevaplanabilir 412 sorunun 128'inde yanlış sayfa), tahmin yürütülmez. Kesin eşleşme (hata kodu, seçilen seçenek)
+   * yine alıntılanır.
+   */
+  teknikSorun: string;
   /** Sohbet cümlesine (selam, teşekkür…) sabit cevap: LLM çağrılmaz, kılavuz iddiası yoktur. */
   sohbet: Record<SohbetTuru, string>;
 }
@@ -62,6 +68,8 @@ export const messages: Record<Locale, Messages> = {
       "Kılavuzda bu soruya doğrudan bir cevap bulamadım. Sorununuz aşağıdaki bölümlerden biriyle mi ilgili? Hiçbiri uymuyorsa sizi yetkili servise yönlendiririm.",
     teshisHicbiri: "Hiçbiri uymuyor, yetkili servis",
     soruOnek: "Doğru adımları verebilmem için bir şey sormam gerekiyor:",
+    teknikSorun:
+      "Asistan teknik bir sorun nedeniyle şu an cevap hazırlayamıyor. Yanlış yönlendirmemek için tahmin yürütmüyorum; biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
     sohbet: {
       selam:
         "Merhaba! Ben bu ürünün servis asistanıyım. Yaşadığınız sorunu, ekrandaki hata kodunu ya da merak ettiğiniz konuyu yazın; üreticinin kılavuzundan sayfa numarasıyla cevaplayayım.",
@@ -97,6 +105,8 @@ export const messages: Record<Locale, Messages> = {
       "I could not find a direct answer to this in the manual. Is your problem related to one of the sections below? If none of them fits, I will refer you to the authorized service.",
     teshisHicbiri: "None fit, authorized service",
     soruOnek: "To give you the right steps, I need to ask one thing:",
+    teknikSorun:
+      "The assistant cannot prepare an answer right now due to a technical problem. To avoid misleading you, I will not guess; please try again a little later or contact an authorized service.",
     sohbet: {
       selam:
         "Hello! I am the service assistant for this product. Describe your problem, the error code on the display or what you would like to know, and I will answer from the manufacturer's manual with the page number.",
@@ -132,6 +142,8 @@ export const messages: Record<Locale, Messages> = {
       "Ich habe in der Betriebsanleitung keine direkte Antwort darauf gefunden. Betrifft Ihr Problem einen der folgenden Abschnitte? Wenn keiner passt, verweise ich Sie an den autorisierten Service.",
     teshisHicbiri: "Keiner passt, autorisierter Service",
     soruOnek: "Damit ich Ihnen die richtigen Schritte nennen kann, muss ich kurz nachfragen:",
+    teknikSorun:
+      "Der Assistent kann wegen eines technischen Problems gerade keine Antwort erstellen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
     sohbet: {
       selam:
         "Hallo! Ich bin der Service-Assistent für dieses Produkt. Beschreiben Sie Ihr Problem, den Fehlercode im Display oder Ihre Frage; ich antworte aus der Betriebsanleitung des Herstellers mit Seitenangabe.",

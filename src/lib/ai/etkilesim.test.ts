@@ -337,6 +337,29 @@ describe("adım adım kontrol", () => {
     expect(a?.checks?.items[0].text).toBe("Thread the machine correctly.");
     expect(a?.checks?.items[1].text).toBe("Turn the power switch OFF before replacing the needle. Replace the bent needle with a new one.");
     expect(a?.checks?.items[1].sources.map((s) => s.pageStart)).toEqual([12, 41]);
+    // Önlem girişte de görünür: kart girişi ilk kontrolden önce okunur (güvenlik incelemesi 2026-12-14, Ö1).
+    expect(a?.checks?.intro).toBe("Turn the power switch OFF before replacing the needle.");
+  });
+
+  it("maddeler kılavuz sırasında değilse ya da numara geçersizse kart kurulmaz (düz cevap kalır)", async () => {
+    const ters = [
+      { text: "The needle may be too thin for the thread: use a thicker needle.", quote: "The needle is too thin for the thread. Use a thicker needle", id: "t3", check: 1 },
+      { text: "The needle may not be installed correctly: insert it fully with the long groove facing left.", quote: "Insert the needle fully with the long groove facing left", id: "t3", check: 2 },
+    ];
+    const buyuk = [
+      { text: "The needle may not be installed correctly: insert it fully with the long groove facing left.", quote: "Insert the needle fully with the long groove facing left", id: "t3", check: 1 },
+      { text: "The needle may be too thin for the thread: use a thicker needle.", quote: "The needle is too thin for the thread. Use a thicker needle", id: "t3", check: 13 },
+    ];
+    for (const parts of [ters, buyuk]) {
+      const olaylar: TamOlay[] = [];
+      const { provider } = sahte([cevap(parts, "checks")]);
+      const a = await answerQuestion(req("my stitches skip"), { store, provider, izle: (o) => olaylar.push(o) });
+      expect(a?.checks, parts[1].text).toBeUndefined();
+      expect(olaylar).toContain("kontrol_sira");
+      expect(a?.handoff).toBe(false);
+      expect(a?.answer).toContain("use a thicker needle");
+      expect(a?.answer).toContain("insert it fully");
+    }
   });
 
   it("tek dayanaklı madde kalırsa ya da tür 'steps' ise kontrol listesi yok (düz cevap)", async () => {
@@ -413,5 +436,121 @@ describe("tam kılavuz modunda da aynı kurallar", () => {
     expect(s2.cevapCagrilari).toHaveLength(2);
     expect(s2.cevapCagrilari[1].system).toBe(s2.cevapCagrilari[0].system); // önbellek tutar
     expect(b?.answer).toBe("Reduce the needle thread tension.");
+  });
+});
+
+describe("güvenlik incelemesi 2026-12-14", () => {
+  const uyariliParcalar: ChunkRecord[] = [
+    { id: "w1", pageStart: 20, sectionTitle: "Belt problems", partTag: null, isRisk: true, content: "Belt slipping: The belt is loose. Unplug the machine before adjusting the belt. Tighten the belt to the correct tension." },
+    { id: "w2", pageStart: 22, sectionTitle: "Motor problems", partTag: null, isRisk: true, content: "Motor noise: The bearing is worn. The motor housing can get very hot, do not touch it during operation. Replace the bearing." },
+  ];
+  const uyariliDepo: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks: uyariliParcalar }) };
+
+  it("K1: emir, risk sözcüğü, soru işaretsiz ya da çok cümleli soru ve emir/risk taşıyan seçenek gösterilmez", async () => {
+    const secenek = [
+      { text: "The thread breaks", quote: "Thread breakage", id: "t1" },
+      { text: "The needle breaks", quote: "Needle breakage", id: "t2" },
+    ];
+    for (const kotu of [
+      soru("Turn off the machine, then tell me: what happens when it stops?", secenek),
+      soru("What happens when it stops", secenek),
+      soru("The thread is the usual cause. What happens when it stops?", secenek),
+      soru("Does it stop when you touch the hot motor?", secenek),
+      soru("What happens?", [secenek[0], { text: "Remove the needle", quote: "Needle breakage", id: "t2" }]),
+      soru("What happens?", [secenek[0], { text: "The motor gets very hot", quote: "Needle breakage", id: "t2" }]),
+    ]) {
+      const olaylar: TamOlay[] = [];
+      const { provider } = sahte([kotu, JSON.stringify({ ...bos, mode: "none" })]);
+      const a = await answerQuestion(req("the machine keeps stopping while sewing"), { store, provider, izle: (o) => olaylar.push(o) });
+      expect(a?.answer.includes(messages.en.soruOnek), kotu).toBe(false);
+      expect(olaylar, kotu).toContain("soru_red");
+    }
+  });
+
+  it("K1: kılavuz başka dildeyse soru izni yok (seçenek metni alıntısıyla karşılaştırılamaz)", async () => {
+    const { provider, cevapCagrilari } = sahte([ipBirSoru, JSON.stringify({ ...bos, mode: "none" })]);
+    const a = await answerQuestion(req("makine dikerken sürekli duruyor", { locale: "tr" }), { store, provider });
+    expect(cevapCagrilari[0].user).toContain("CLARIFYING QUESTION: not allowed");
+    expect(a?.answer.includes(messages.tr.soruOnek)).toBe(false);
+  });
+
+  it("K1: seçeneklerin parçalarında kılavuz uyarısı varsa soru uyarıyla gelir, enerji kesme önce", async () => {
+    const { provider } = sahte(
+      [
+        soru("What do you notice?", [
+          { text: "The motor is noisy", quote: "Motor noise", id: "w2" },
+          { text: "The belt slips", quote: "Belt slipping", id: "w1" },
+        ]),
+      ],
+      ["Belt problems", "Motor problems"],
+      ["belt", "motor"],
+    );
+    const kayitlar: { risk: boolean }[] = [];
+    const a = await answerQuestion(req("the machine runs badly"), { store: uyariliDepo, provider, log: async (k) => void kayitlar.push(k) });
+    expect(a?.choices).toEqual(["The motor is noisy", "The belt slips", messages.en.teshisHicbiri]);
+    expect(a?.risk).toBe(true);
+    expect(a?.warning).toContain("Unplug the machine before adjusting the belt.");
+    expect(a?.warning).toContain("The motor housing can get very hot");
+    expect(a!.warning!.indexOf("Unplug")).toBeLessThan(a!.warning!.indexOf("motor housing"));
+    expect(a?.answer.startsWith(`${a?.warning}\n\n${messages.en.soruOnek}`)).toBe(true);
+    expect(a?.sources).toEqual([]);
+    expect(kayitlar).toEqual([expect.objectContaining({ risk: true, grounded: false, handoff: false })]);
+  });
+
+  it("Ö2: tam modda reddedilen cevap başka parçaya atıf yaptıysa arama birincisinin uyarısı da gösterilir", async () => {
+    const yanlis = cevap([{ text: "Replace the bearing after 500 hours.", quote: "Replace the bearing", id: "w2" }]);
+    const { provider } = sahte([yanlis]);
+    const a = await answerQuestion(req("how do I adjust the slipping belt"), { store: uyariliDepo, provider, mod: "tam" });
+    expect(a?.answer).not.toContain("500");
+    expect(a?.sources.map((s) => s.pageStart)).toEqual([22]);
+    expect(a?.risk).toBe(true);
+    expect(a?.warning).toContain("Unplug the machine before adjusting the belt.");
+  });
+});
+
+describe("LLM çağrısı düşerse tahmin yok", () => {
+  const hatali = (): LlmProvider => ({
+    name: "hatali",
+    async complete() {
+      throw new Error("ağ");
+    },
+  });
+
+  it("kesin eşleşme yoksa sözcük aramasının birincisi gösterilmez: teknik sorun + servis, teşhis sorusu yok", async () => {
+    for (const mod of ["parca", "tam"] as const) {
+      const olaylar: TamOlay[] = [];
+      const a = await answerQuestion(req("the thread keeps snapping"), { store, provider: hatali(), mod, izle: (o) => olaylar.push(o) });
+      expect(a?.answer, mod).toBe(messages.en.teknikSorun);
+      expect(a?.handoff).toBe(true);
+      expect(a?.sources).toEqual([]);
+      expect(a?.choices).toBeUndefined();
+      expect(olaylar).toContain("llm_hatasi");
+    }
+  });
+
+  it("hata kodunu taşıyan bölüm ve kullanıcının seçtiği seçeneğin bölümü alıntılanır", async () => {
+    const kod = await answerQuestion(req("what does E-07 mean"), { store, provider: hatali() });
+    expect(kod?.handoff).toBe(false);
+    expect(kod?.answer.startsWith(messages.en.quote(50))).toBe(true);
+    const secim = await answerQuestion(
+      req("The needle breaks", {
+        history: [
+          { role: "user", text: "the machine keeps stopping while sewing" },
+          { role: "assistant", text: `${messages.en.soruOnek}\nWhat happens when it stops?` },
+        ],
+        choiceChunkId: "t2",
+      }),
+      { store, provider: hatali() },
+    );
+    expect(secim?.answer.startsWith(messages.en.quote(41))).toBe(true);
+  });
+
+  it("riskli soruda uyarı yine başta", async () => {
+    const a = await answerQuestion(req("the needle broke and my finger got caught"), { store, provider: hatali() });
+    expect(a?.risk).toBe(true);
+    expect(a?.warning).toBeTruthy();
+    expect(a?.answer.startsWith(a!.warning!)).toBe(true);
+    expect(a?.answer).toContain(messages.en.teknikSorun);
+    expect(a?.handoff).toBe(true);
   });
 });

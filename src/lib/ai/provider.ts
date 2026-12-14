@@ -30,6 +30,9 @@ export interface LlmKullanim {
   cacheWrite: number;
 }
 
+/** Yapılandırılmış çıktı reddedilince şemasız geçen süre; sonra yeniden denenir. */
+export const SEMA_ARA_MS = 10 * 60_000;
+
 /** Anthropic Messages API (ham fetch; ek bağımlılık yok). Canlı anahtarla henüz denenmedi. */
 export function createClaudeProvider(
   apiKey: string,
@@ -37,9 +40,11 @@ export function createClaudeProvider(
   onKullanim?: (k: LlmKullanim) => void,
 ): LlmProvider {
   // Yapılandırılmış çıktı (output_config.format) reddedilirse (400 ve hata metni şemadan söz ediyor: model/hesap desteklemiyor)
-  // şemasız yeniden denenir ve bu sağlayıcı örneğinde bir daha gönderilmez: özellik yokken her soru alıntıya düşmesin. Başka
-  // nedenli 400 (örn. istek fazla uzun) şemayı kapatmaz.
-  let semaKapali = false;
+  // şemasız yeniden denenir ve SEMA_ARA süresince bu sağlayıcı örneğinde gönderilmez: özellik yokken her soru iki çağrı
+  // harcamasın. Süre dolunca yeniden denenir: geçici bir red şemayı süreç boyunca kapatmasın (güvenlik incelemesi 2026-12-14,
+  // Ü2; şemasız cevap da aynı denetimden geçer, yalnızca biçim hatası artar). Başka nedenli 400 (örn. istek fazla uzun) şemayı
+  // kapatmaz.
+  let semaKapaliBitis = 0;
   const istek = (system: string, user: string, onbellek: boolean | undefined, sema: Record<string, unknown> | undefined) =>
     fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -63,13 +68,13 @@ export function createClaudeProvider(
   return {
     name: `claude:${model}`,
     async complete({ system, user, onbellek, sema }) {
-      const semali = sema && !semaKapali ? sema : undefined;
+      const semali = sema && Date.now() >= semaKapaliBitis ? sema : undefined;
       let res = await istek(system, user, onbellek, semali);
       if (!res.ok && res.status === 400 && semali) {
         const hata = await res.text().catch(() => "");
         if (!/output_config|json_schema|schema|format/i.test(hata)) throw new Error("Anthropic API 400");
-        semaKapali = true;
-        console.warn("Anthropic API yapılandırılmış çıktıyı reddetti (400); şemasız devam ediliyor.");
+        semaKapaliBitis = Date.now() + SEMA_ARA_MS;
+        console.warn("Anthropic API yapılandırılmış çıktıyı reddetti (400); 10 dakika şemasız devam ediliyor.");
         res = await istek(system, user, onbellek, undefined);
       }
       if (!res.ok) throw new Error(`Anthropic API ${res.status}`);

@@ -208,6 +208,35 @@ describe("dayanakDenetle", () => {
     expect(d.metin).toBe("1) Wipe the belt with a damp cloth.\n2) Wipe the belt with a damp cloth again.\n3) Wipe the belt with a damp cloth a third time.");
   });
 
+  it("iş yaptıran kısa giriş alıntı ister; yalnızca genel sözcüklü ya da emir olmayan giriş denetlenmez (Ü1)", () => {
+    const adim = { metin: "Wipe the belt with a damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" };
+    const giris = (metin: string, dil: "tr" | "en" | "de") =>
+      dayanakDenetle([{ metin }, adim], [guard], [guard], true, true, dil).parcalar[0];
+    for (const [metin, dil] of [
+      ["Open the cabinet:", "en"],
+      ["Remove the cover:", "en"],
+      ["Disconnect the hose:", "en"],
+      ["Dolabı açın:", "tr"],
+      ["Öffnen Sie den Schrank:", "de"],
+    ] as const) {
+      expect(giris(metin, dil), metin).toMatchObject({ tutuldu: false, giris: false });
+    }
+    for (const [metin, dil] of [
+      ["Follow these steps:", "en"],
+      ["Possible causes:", "en"],
+      ["Check these causes one by one:", "en"],
+      ["Sırayla kontrol edin:", "tr"],
+      ["Prüfen Sie nacheinander:", "de"],
+      ["Lütfen şu adımları izleyin:", "tr"],
+      ["Aşağıdakileri yapın:", "tr"],
+      ["Olası nedenler:", "tr"],
+      ["Gehen Sie wie folgt vor:", "de"],
+      ["Mögliche Ursachen:", "de"],
+    ] as const) {
+      expect(giris(metin, dil), metin).toMatchObject({ tutuldu: true, giris: true });
+    }
+  });
+
   it("metniParcala satır içi madde numaralarını ayırır", () => {
     expect(metniParcala("1) Stop. 2) Clean it.\n3) Restart.").map((p) => p.metin)).toEqual(["1) Stop.", "2) Clean it.", "3) Restart."]);
   });
