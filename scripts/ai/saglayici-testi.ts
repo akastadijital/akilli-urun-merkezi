@@ -238,7 +238,8 @@ async function main() {
     const sayfaSonrasi = govde.startsWith(onekBas) ? govde.slice(onekBas.length).replace(/^\d+/, "") : "";
     const alintiMi = !a.handoff && govde.startsWith(onekBas) && sayfaSonrasi.startsWith(onekSon);
     if (alintiMi) alintiyaDusen++;
-    if (!a.handoff && !alintiMi && govde && dil === paket.kilavuz.dil) {
+    // Seçenekli soru (teşhis/netleştirme) sabit metindir, cevap değil: sayılmaz.
+    if (!a.handoff && !a.followUp && !alintiMi && govde && dil === paket.kilavuz.dil) {
       const kaynaklar = a.sources.flatMap((k) =>
         store.chunksSync.filter((c) => c.id === k.chunkId || (c.pageStart === k.pageStart && c.sectionTitle === k.sectionTitle)),
       );
