@@ -32,6 +32,34 @@ describe("gecmisKur", () => {
     expect(gecmisKur(m.slice(0, 6)).filter((t) => t.text.startsWith("basınçlı"))).toHaveLength(1);
   });
 
+  it("son riskli soruların hepsi taşınır (yalnızca ilki değil): kılavuz uyarılı ilk tur + riskli soru, sonra uzun konuşma (K-c)", () => {
+    const m: GecmisMesaj[] = [
+      soru("belt slipping"),
+      cevap("Tighten the belt…", true, "⚠ kılavuz uyarısı"),
+      soru("how do I open the electrical cabinet"),
+      cevap("Switch off first…", true, "⚠ elektrik"),
+    ];
+    for (let i = 0; i < 8; i++) m.push(soru(`soru ${i}`), cevap(`cevap ${i}`));
+    const g = gecmisKur(m);
+    expect(g).toHaveLength(10);
+    expect(g.slice(0, 2)).toEqual([
+      { role: "user", text: "belt slipping" },
+      { role: "user", text: "how do I open the electrical cabinet" },
+    ]);
+    expect(g.at(-1)).toEqual({ role: "assistant", text: "cevap 7" });
+  });
+
+  it("taşınacak riskli soru en çok 3; kuyruk kısalınca dışarıda kalan riskli soru da taşınır", () => {
+    const m: GecmisMesaj[] = [];
+    for (let i = 0; i < 5; i++) m.push(soru(`riskli ${i}`), cevap(`r ${i}`, true, "⚠"));
+    for (let i = 0; i < 4; i++) m.push(soru(`soru ${i}`), cevap(`cevap ${i}`));
+    const g = gecmisKur(m);
+    expect(g).toHaveLength(10);
+    const riskli = g.filter((t) => t.role === "user" && t.text.startsWith("riskli")).map((t) => t.text);
+    expect(riskli).toEqual(["riskli 2", "riskli 3", "riskli 4"]);
+    expect(g.at(-1)).toEqual({ role: "assistant", text: "cevap 3" });
+  });
+
   it("asistan turu uyarısız gider: uzun uyarı 500 karakterde soru izini silmez", () => {
     const uyari = `⚠ ${"Kılavuz uyarısı. ".repeat(30)}`;
     const g = gecmisKur([soru("makine duruyor"), cevap(`${messages.tr.soruOnek}\nNe oluyor?`, true, uyari)]);
