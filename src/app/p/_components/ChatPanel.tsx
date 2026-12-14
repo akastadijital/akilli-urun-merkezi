@@ -8,6 +8,7 @@ import { track } from "@/modules/olcum";
 import { chatStrings } from "./chat-strings";
 import { servisBaglantisi } from "./servis-mesaji";
 import { cevapGovdesi, uyariMetni } from "./uyari";
+import { denenenOzeti, KontrolKarti } from "./KontrolKarti";
 import { oturumKimligi } from "@/lib/oturum";
 
 export interface ChatPanelProps {
@@ -60,7 +61,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     void ask(question);
   }
 
-  async function ask(text: string) {
+  /** `choiceChunkId`: kullanıcı bir seçeneğe dokunduysa o seçeneğin kılavuz parçası (sunucuya ipucu, docs/sozlesmeler.md). */
+  async function ask(text: string, choiceChunkId?: string) {
     const q = text.trim();
     if (!q || busy) return;
     setQuestion("");
@@ -92,6 +94,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
           ...(history.length > 0 ? { history } : {}),
           ...(partContext ? { partContext } : {}),
           ...(demo ? { demo: true } : {}),
+          ...(choiceChunkId ? { choiceChunkId } : {}),
         }),
       });
       if (res.status === 429) {
@@ -116,17 +119,18 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     setBusy(false);
   }
 
-  // Servis bağlantısı: servise aktarılan cevapta WhatsApp mesajına o cevabın sorusu, arıza özeti ve ürün sayfası eklenir.
-  function service(i: number) {
+  // Servis bağlantısı: servise aktarılan cevapta (ve kılavuzdaki kontrollerin hepsi denenince) WhatsApp mesajına o cevabın
+  // sorusu, arıza özeti ve ürün sayfası eklenir. `kontrolOzeti`: denenen kontrollerin özeti (kaç kontrol, hangi sayfalar).
+  function service(i: number, kontrolOzeti?: string) {
     const m = messages[i];
     let href = serviceHref ?? null;
-    if (href && m.role === "assistant" && m.answer?.handoff) {
+    if (href && m.role === "assistant" && (m.answer?.handoff || kontrolOzeti)) {
       const soru = messages
         .slice(0, i)
         .reverse()
         .find((x) => x.role === "user")?.text;
       const adres = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : undefined;
-      href = servisBaglantisi(href, { soru, ozet: m.answer.serviceSummary, adres, etiket: t.serviceLines });
+      href = servisBaglantisi(href, { soru, ozet: kontrolOzeti ?? m.answer?.serviceSummary, adres, etiket: t.serviceLines });
     }
     if (!href) return null;
     return (
@@ -184,8 +188,18 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
               )}
               <div className={m.answer?.risk ? "px-3 py-2" : undefined}>
               <span className="sr-only">{t.assistant}: </span>
-              <p className="whitespace-pre-line break-words">{m.answer ? cevapGovdesi(m.answer, m.text) : m.text}</p>
-              {m.answer && m.answer.sources.length > 0 && (
+              {m.answer?.checks && !m.answer.handoff ? (
+                // Adım adım kontrol: maddeler tek tek açılır (her biri kendi sayfasıyla); genel kaynak listesi gösterilmez.
+                <KontrolKarti
+                  checks={m.answer.checks}
+                  t={t}
+                  onTukendi={() => track({ event: "chat_escalation", productSlug, locale })}
+                  servis={service(i, denenenOzeti(m.answer.checks, t))}
+                />
+              ) : (
+                <p className="whitespace-pre-line break-words">{m.answer ? cevapGovdesi(m.answer, m.text) : m.text}</p>
+              )}
+              {m.answer && !m.answer.checks && m.answer.sources.length > 0 && (
                 <ul className="mt-2 flex flex-col gap-1 text-xs opacity-80">
                   {m.answer.sources.map((s) => (
                     <li key={s.chunkId}>
@@ -197,17 +211,22 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
               )}
               {m.answer?.choices && m.answer.choices.length > 0 && i === messages.length - 1 && (
                 <div data-testid="sohbet-secenekler" className="mt-2 flex flex-col gap-2">
-                  {m.answer.choices.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void ask(c)}
-                      className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-left text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
-                    >
-                      {c}
-                    </button>
-                  ))}
+                  {m.answer.choices.map((c, k) => {
+                    // Seçeneğin dayandığı kılavuz sayfası (yoksa "Hiçbiri" gibi kılavuz dışı seçenek): seçilince parça sunucuya gider.
+                    const kaynak = m.answer?.choiceSources?.[k] ?? null;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void ask(c, kaynak?.chunkId)}
+                        className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-left text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
+                      >
+                        {c}
+                        {kaynak && <span className="ml-2 text-xs font-normal opacity-70">{t.choicePage(kaynak.pageStart)}</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
               {m.answer?.handoff && m.answer.serviceSummary && (

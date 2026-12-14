@@ -1,0 +1,103 @@
+"use client";
+// Adım adım kontrol (kararlar.md 2026-12-14): kılavuzun bir arıza için saydığı olası nedenler kılavuzdaki sırayla TEK TEK
+// gösterilir. Kullanıcı "Düzeldi" ya da "Hâlâ devam ediyor" der; sunucuya istek gitmez. Hepsi denenince yetkili servise
+// yönlendirilir. Kontrol metinleri sunucuda cümle cümle kılavuza dayandırılmıştır (ChatAnswer.checks); burada yalnızca gösterilir.
+import { useState } from "react";
+import type { ChatAnswer } from "@/lib/contracts";
+import type { ChatStrings } from "./chat-strings";
+
+type Kontroller = NonNullable<ChatAnswer["checks"]>;
+
+export interface KontrolKartiProps {
+  checks: Kontroller;
+  t: ChatStrings;
+  /** Bütün kontroller denendi, sorun sürüyor: ölçüm (servise aktarma) burada sayılır. */
+  onTukendi: () => void;
+  /** Kontroller tükenince gösterilecek servis bağlantısı (yoksa null). */
+  servis: React.ReactNode;
+}
+
+/** Denenen kontrollerin servis mesajına giden özeti: kaç kontrol, hangi sayfalar (kişisel veri yok). */
+export function denenenOzeti(checks: Kontroller, t: ChatStrings): string {
+  const sayfalar = [...new Set(checks.items.flatMap((m) => m.sources.map((s) => s.pageStart)))].sort((a, b) => a - b);
+  return t.checksTriedSummary(checks.items.length, sayfalar);
+}
+
+export function KontrolKarti({ checks, t, onTukendi, servis }: KontrolKartiProps) {
+  const [sira, setSira] = useState(0);
+  const [durum, setDurum] = useState<"devam" | "cozuldu" | "bitti">("devam");
+  const toplam = checks.items.length;
+  const gorunen = checks.items.slice(0, durum === "bitti" ? toplam : sira + 1);
+
+  function devam() {
+    if (sira + 1 < toplam) setSira(sira + 1);
+    else {
+      setDurum("bitti");
+      onTukendi();
+    }
+  }
+
+  return (
+    <div data-testid="sohbet-kontroller" className="flex flex-col gap-2">
+      {checks.intro && <p className="whitespace-pre-line break-words">{checks.intro}</p>}
+      <ol className="flex flex-col gap-2">
+        {gorunen.map((m, k) => {
+          const denendi = k < sira || durum === "bitti";
+          const sayfalar = [...new Set(m.sources.map((s) => s.pageStart))];
+          return (
+            <li
+              key={k}
+              data-testid="sohbet-kontrol"
+              // Denenmiş madde soluk görünür ama opaklıkla değil: küçük yazıda kontrast WCAG AA'nın altına düşüyordu.
+              className={
+                denendi
+                  ? "rounded-lg border border-neutral-200 px-3 py-2 text-neutral-600 dark:border-neutral-800 dark:text-neutral-400"
+                  : "rounded-lg border border-neutral-400 px-3 py-2 dark:border-neutral-500"
+              }
+            >
+              <p className="text-xs font-semibold">
+                {t.checkLabel(k + 1, toplam)}
+                {denendi ? ` · ${t.checkTried}` : ""}
+              </p>
+              <p className="whitespace-pre-line break-words">{m.text}</p>
+              {sayfalar.length > 0 && (
+                <p className={denendi ? "mt-1 text-xs" : "mt-1 text-xs opacity-80"}>{sayfalar.map((p) => t.source(p)).join(" · ")}</p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {durum === "devam" && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setDurum("cozuldu")}
+            className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium dark:border-neutral-700"
+          >
+            {t.checkSolved}
+          </button>
+          <button
+            type="button"
+            onClick={devam}
+            className="min-h-11 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white dark:bg-white dark:text-neutral-900"
+          >
+            {t.checkNext}
+          </button>
+        </div>
+      )}
+      {durum === "cozuldu" && (
+        <p data-testid="sohbet-kontrol-sonuc" className="text-sm">
+          {t.checksSolved}
+        </p>
+      )}
+      {durum === "bitti" && (
+        <>
+          <p data-testid="sohbet-kontrol-sonuc" className="text-sm font-medium">
+            {t.checksExhausted}
+          </p>
+          {servis}
+        </>
+      )}
+    </div>
+  );
+}
