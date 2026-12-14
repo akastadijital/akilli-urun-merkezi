@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 import { detectRisk, soruRiskli, soruRiskTurleri } from "./risk";
 
 const RISKLI = [
+  // 2026-12-14: koruyucu (kapak, siper, kapı) çalışır durumdayken açma sorusu uyarısızdı.
+  "the tension nut got stuck, can I open the cover while the motor is running", "Kann ich die Abdeckung öffnen, während der Motor läuft?",
+  "open the lid when the machine is on", "can I take off the guard while it is still running",
+  "motor çalışırken kapağı açtım", "makine çalışırken koruma siperini sökebilir miyim", "kapağı açıp çalışırken içine baktım",
+  "can I open the housing while it is powered on",
   // Canlı ölçüm v0.1.44 kalan kaçaklar (2026-12-13, şüphede uyar): PTO/kuyruk mili, kasnak, masura ayarı, açınca ekran karanlık.
   "What is the minimum overlap required between the PTO shaft sections?", "At what PTO speed should the Rotary Tiller be operated?",
   "die Maschine soll langsamer laufen, welche Riemenscheibe brauch ich", "stitches are loose underneath, how do I tighten the bobbin thread",
@@ -120,6 +125,7 @@ const RISKLI = [
 ];
 
 const RISKSIZ = [
+  "open the cover while the motor is not running", "Wie öffne ich die Abdeckung zum Reinigen?", "turn the cover knob to open it",
   "what are the symptoms of a worn belt", "the display shows the wrong language", "dark mode on the screen", "the panel light is on",
   "how do I turn on the light", "what bobbin size do I need",
   "how do I clear the error", "the jam light is on", "what belt size do I need", "belt is noisy", "remove the filament spool",
