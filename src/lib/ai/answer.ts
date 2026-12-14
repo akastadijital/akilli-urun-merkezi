@@ -6,7 +6,15 @@
 import type { ChatAnswer, ChatCheck, ChatRequest, ChatSource } from "@/lib/contracts";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
-import { parcaKodIceriyor, parcaSoruKodunuTasiyor, retrieve, soruArizaKodlari, soruKodlari, type Scored } from "./retrieve";
+import {
+  parcaKodIceriyor,
+  parcaSoruKodunuTasiyor,
+  retrieve,
+  soruArizaKodlari,
+  soruKesinKodlari,
+  soruKodlari,
+  type Scored,
+} from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { sohbetCumlesi } from "./sohbet";
@@ -47,6 +55,11 @@ export interface AnswerDeps {
   mod?: "parca" | "tam";
   /** Ölçüm için iç olaylar (ai-test sayar): tam modun düzeltme turu, boy sınırı, uyarı süzgeci. Sunucuda verilmez. */
   izle?: (olay: TamOlay) => void;
+  /**
+   * Sağlayıcı yoksa sözcük araması alıntılanmaz, LLM düşmüş gibi davranılır (yalnızca kesin eşleşme; yoksa teknik sorun +
+   * servis). Verilmezse canlıda (`UYGULAMA_ORTAMI=canli`) açık: canlıda LLM zorunlu, anahtar eksikse asistan tahmin yürütmez.
+   */
+  llmZorunlu?: boolean;
 }
 
 export type TamOlay =
@@ -580,6 +593,9 @@ function kontrolleriKur(
     }
     for (const b of bekleyen) ekle(m, b.metin, b.kaynak);
     bekleyen = [];
+    // Önlem cümlesi numaralı bir maddede olsa da girişe de yazılır: maddelere başlamadan okunur, kılavuzda adımdan sonra
+    // dursa bile (güvenlik incelemesi 2026-12-14, K-b).
+    if (!s.giris && onlemMi(s.metin)) giris.push(s.metin);
     // Maddenin kılavuzdaki yeri: numaralı ilk dayanaklı parçası (önlem/giriş değil).
     if (!m.yer && s.kaynak) m.yer = [sira.get(s.kaynak.id) ?? -1, p.alinti ? alintiKonumu(s.kaynak, p.alinti) : -1];
     ekle(m, m.metin.length === 0 ? kontrolMetni(s.metin) : s.metin, s.kaynak);
@@ -606,15 +622,26 @@ function kontrolleriKur(
 const riskliMetin = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
 const onlemMi = (t: string) => enerjiKesmeUyarisi(t) || riskliMetin(t);
 
+/** Almanca soru kipinde "Verb + Sie …?" ile başlayabilen algı/durum fiilleri ("Sehen Sie Öl …?"); iş fiili değildir. */
+const DE_SORU_FIILI = /^(haben|sehen|horen|hoeren|riechen|spuren|spueren|bemerken|merken|wissen|konnen|koennen|erkennen|verwenden|benutzen|nutzen) sie\b/;
+
 /**
  * Netleştirici soru bir iş yaptırıyor mu: yan cümleleri ayrı ayrı emir mi diye bakılır ("Makineyi kapatın, iplik nerede
- * kopuyor?"). Almancada soru işaretiyle biten "Haben Sie …?" soru kipidir, emir sayılmaz.
+ * kopuyor?"). Almancada soru işaretiyle biten yan cümle soru kipidir ("Ist der Riemen gerissen?", "Haben Sie …?"); ama iş
+ * fiiliyle başlayan Sie-cümlesi ("Drehen Sie das Handrad …?") soru işaretine rağmen emirdir (güvenlik incelemesi 2026-12-14, K-a).
  */
-function soruEmirIceriyor(soru: string, dil: "tr" | "en" | "de"): boolean {
+export function soruEmirIceriyor(soru: string, dil: "tr" | "en" | "de"): boolean {
   return soru
     .split(/(?<=[,;:])\s+/)
     .map((y) => y.trim())
-    .some((y) => y !== "" && !(dil === "de" && /\?\s*$/.test(y)) && talimatMi(y, dil));
+    .some((y) => {
+      if (y === "") return false;
+      if (dil === "de" && /\?\s*$/.test(y)) {
+        const n = normalize(y).replace(/^[\s\d.)•*\-–:]+/, "").trim();
+        return /^\p{L}+(en|n) sie\b/u.test(n) && !DE_SORU_FIILI.test(n);
+      }
+      return talimatMi(y, dil);
+    });
 }
 
 const CODE_TOKEN = /^(?=.*\d)[a-z0-9._-]{2,10}$/;
@@ -730,14 +757,17 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Sağlayıcı varsa: günlük dil (ve kılavuzdan farklı dildeki soru), kılavuzun kendi başlıklarındaki sözcüklere çevrilip aranır
   // (yalnızca arama sorgusu). Canlı denemede ("usta dili" soruları) zayıf ama boş olmayan eşleşme yanlış bölümü getirdi ve yeniden
   // yazma hiç çalışmadı; bu yüzden yalnızca boş değil, kodla kesin eşleşmeyen her soruda çalışır. Özgün soru sözcükleri korunur.
-  const kodluEslesme = soruKodlari(req.question);
-  const kodVar = kodluEslesme.tam.size > 0 || kodluEslesme.sayi.size > 0;
+  // Kod kararı sıkı (güvenlik incelemesi 2026-12-14, B1): "at 3000 rpm", "M8", "PK-200" kod değildir; gevşek tanımla bu
+  // sorularda LLM bölüm seçimi atlanıyor, ustanın dili kılavuz terimine bağlanamıyordu.
+  const kesinKod = soruKesinKodlari(req.question);
+  const kodVar = kesinKod.tam.size > 0 || kesinKod.sayi.size > 0;
   // Tam kılavuz (deney): LLM kılavuzun tamamını okur; sorgu yeniden yazma/bölüm seçimi gerekmez (çağrı da harcanmaz).
   // Sözcük araması yine yapılır: yalnızca LLM düşerse alıntı ve aktarmada servis özeti için.
   const tamSigar = deps.mod === "tam" && kilavuzJetonu(loaded.chunks) <= TAM_SINIR_JETON;
   if (deps.mod === "tam" && !tamSigar) deps.izle?.("tam_sinir_asildi");
   const tam = tamSigar && !!provider && !enjeksiyon;
-  if (!tam && !enjeksiyon && provider && !(kodVar && hits.length > 0)) {
+  // Bölüm seçimi yalnızca arama birincisi sorulan arıza kodunu taşıyorsa atlanır (kesin eşleşme; kod kılavuzda yoksa LLM sorar).
+  if (!tam && !enjeksiyon && provider && !(hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question))) {
     const yaz = await sorguYenidenYaz(provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
     llmBasliklar = yaz.titles;
     llmAnahtar = yaz.keywords;
@@ -1026,9 +1056,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       } catch (err) {
         llmDustu(err);
       }
+    } else if (deps.llmZorunlu ?? process.env.UYGULAMA_ORTAMI === "canli") {
+      // Canlıda sağlayıcı yok (anahtar eksik ya da yanlış yapılandırma): LLM düşmüş gibi, tahmin yok (kararlar.md 2026-12-14).
+      // LLM'siz ölçüm, görülmemiş ustanın dili soruları (8 kılavuz): cevaplı 112 sorunun 36'sında doğru sayfa, 38 yanlış cevap.
+      llmDustu(new Error("LLM sağlayıcı yapılandırılmamış (canlıda LLM zorunlu)"));
     } else {
       // Sağlayıcı yapılandırılmamış (geliştirme, CI, anahtarsız demo): sözcük aramasının birincisi alıntılanır. Canlıda LLM
-      // zorunludur (docs/oneriler/2026-12-11-canliya-cikis.md).
+      // zorunludur (docs/oneriler/2026-12-11-canliya-cikis.md); orada yukarıdaki dal çalışır.
       alinti(hits[0].chunk);
     }
   }

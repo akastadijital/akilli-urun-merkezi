@@ -1,9 +1,9 @@
 // Etkileşimli asistan (kararlar.md 2026-12-14): LLM'in netleştirici sorusu (seçenekler kılavuzdan alıntıyla doğrulanır),
 // reddedilen cevaba tek düzeltme turu, arıza listesinde adım adım kontrol maddeleri ve yapılandırılmış çıktı şeması.
 // Sahte LLM'lerle: anahtar ve para gerekmez.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ChatRequest } from "@/lib/contracts";
-import { answerQuestion, CEVAP_SEMA, type TamOlay } from "./answer";
+import { answerQuestion, CEVAP_SEMA, soruEmirIceriyor, type TamOlay } from "./answer";
 import { messages } from "./messages";
 import type { LlmIstek, LlmProvider } from "./provider";
 import type { ChunkRecord, ChunkStore } from "./store";
@@ -341,6 +341,22 @@ describe("adım adım kontrol", () => {
     expect(a?.checks?.intro).toBe("Turn the power switch OFF before replacing the needle.");
   });
 
+  it("numaralı maddedeki önlem cümlesi de girişe yazılır (güvenlik incelemesi 2026-12-14, K-b)", async () => {
+    const { provider } = sahte([
+      cevap(
+        [
+          { text: "Thread the machine correctly.", quote: "Thread the machine correctly", id: "t1", check: 1 },
+          { text: "Turn the power switch OFF before replacing the needle.", quote: "Turn the power switch OFF before replacing the needle", id: "t4", check: 2 },
+          { text: "Replace the bent needle with a new one.", quote: "The needle is bent. Replace the needle with a new one", id: "t2", check: 2 },
+        ],
+        "checks",
+      ),
+    ], ["Troubleshooting (part 1)", "Troubleshooting (part 2)", "Replacing the needle"]);
+    const a = await answerQuestion(req("the thread keeps snapping and the needle is bent"), { store, provider });
+    expect(a?.checks?.intro).toBe("Turn the power switch OFF before replacing the needle.");
+    expect(a?.checks?.items[1].text).toContain("Turn the power switch OFF before replacing the needle.");
+  });
+
   it("maddeler kılavuz sırasında değilse ya da numara geçersizse kart kurulmaz (düz cevap kalır)", async () => {
     const ters = [
       { text: "The needle may be too thin for the thread: use a thicker needle.", quote: "The needle is too thin for the thread. Use a thicker needle", id: "t3", check: 1 },
@@ -552,5 +568,75 @@ describe("LLM çağrısı düşerse tahmin yok", () => {
     expect(a?.answer.startsWith(a!.warning!)).toBe(true);
     expect(a?.answer).toContain(messages.en.teknikSorun);
     expect(a?.handoff).toBe(true);
+  });
+
+  it("ölçü dizgisi arıza kodu sayılmaz: 'M8', 'A4', 'error 8' + M8'li parça alıntılanmaz (güvenlik incelemesi 2026-12-14, B1)", async () => {
+    const olcu: ChunkRecord[] = [
+      ...chunks,
+      { id: "m1", pageStart: 30, sectionTitle: "Pump cover", partTag: null, isRisk: false, content: "Fasten the pump cover with four M8 bolts. Cut an A4 sheet as a template for the pump cover gasket." },
+    ];
+    const s: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks: olcu }) };
+    for (const q of ["what size is the M8 bolt on the pump cover", "pump cover gasket template A4 sheet", "error 8 on the pump cover"]) {
+      const a = await answerQuestion(req(q), { store: s, provider: hatali() });
+      expect(a?.sources, q).toEqual([]);
+      expect(a?.answer, q).toBe(messages.en.teknikSorun);
+    }
+    // Gerçek arıza kodu ve arıza sözcüğüyle yazılmış numarası yine kesin eşleşmedir.
+    for (const q of ["what does E-07 mean", "E07 motor overload", "error 7 on the display"]) {
+      const a = await answerQuestion(req(q), { store: s, provider: hatali() });
+      expect(a?.sources.map((x) => x.pageStart), q).toEqual([50]);
+      expect(a?.answer, q).toContain(`${messages.en.quote(50)}\nE-07 Motor overload`);
+    }
+  });
+});
+
+describe("kod kararı sıkı (güvenlik incelemesi 2026-12-14, B1)", () => {
+  it("'at 3000 rpm' kod değildir: LLM bölüm seçimi atlanmaz", async () => {
+    const { provider, yenidenYazma } = sahte([cevap([{ text: "Reduce the needle thread tension.", quote: "Reduce the needle thread tension", id: "t1" }])]);
+    await answerQuestion(req("thread tension too high at 3000 rpm"), { store, provider });
+    expect(yenidenYazma).toHaveLength(1);
+  });
+
+  it("arama birincisi sorulan arıza kodunu taşıyorsa bölüm seçimi atlanır", async () => {
+    const { provider, yenidenYazma } = sahte([cevap([{ text: "Remove the fabric.", quote: "Remove the fabric", id: "t5" }])]);
+    await answerQuestion(req("what does E-07 mean"), { store, provider });
+    expect(yenidenYazma).toHaveLength(0);
+  });
+});
+
+describe("netleştirici soru iş yaptırmaz (güvenlik incelemesi 2026-12-14, K-a)", () => {
+  it("Almanca soru işaretli iş fiili emirdir; soru kipi ve algı fiilleri değildir", () => {
+    expect(soruEmirIceriyor("Drehen Sie das Handrad bis die Nadel oben steht?", "de")).toBe(true);
+    expect(soruEmirIceriyor("Öffnen Sie die Abdeckung?", "de")).toBe(true);
+    expect(soruEmirIceriyor("Sehen Sie Öl unter der Maschine?", "de")).toBe(false);
+    expect(soruEmirIceriyor("Haben Sie die Nadel gewechselt?", "de")).toBe(false);
+    expect(soruEmirIceriyor("Wo reißt der Faden?", "de")).toBe(false);
+    expect(soruEmirIceriyor("Ist der Riemen gerissen?", "de")).toBe(false);
+    expect(soruEmirIceriyor("Turn the handwheel, does the needle go up?", "en")).toBe(true);
+    expect(soruEmirIceriyor("Where does the thread break?", "en")).toBe(false);
+  });
+});
+
+describe("canlıda LLM zorunlu: sağlayıcı yoksa tahmin yok", () => {
+  it("llmZorunlu: kesin eşleşme yoksa teknik sorun + servis; arıza kodu yine alıntılanır", async () => {
+    const a = await answerQuestion(req("the needle thread tension is too high"), { store, llmZorunlu: true });
+    expect(a?.answer).toBe(messages.en.teknikSorun);
+    expect(a?.handoff).toBe(true);
+    expect(a?.sources).toEqual([]);
+    const kod = await answerQuestion(req("what does E-07 mean"), { store, llmZorunlu: true });
+    expect(kod?.answer.startsWith(messages.en.quote(50))).toBe(true);
+  });
+
+  it("verilmezse ortamdan: UYGULAMA_ORTAMI=canli açık; test/geliştirmede sözcük aramasının birincisi alıntılanır", async () => {
+    try {
+      vi.stubEnv("UYGULAMA_ORTAMI", "canli");
+      const canli = await answerQuestion(req("the needle thread tension is too high"), { store });
+      expect(canli?.answer).toBe(messages.en.teknikSorun);
+      vi.stubEnv("UYGULAMA_ORTAMI", "test");
+      const test = await answerQuestion(req("the needle thread tension is too high"), { store });
+      expect(test?.answer.startsWith(messages.en.quote(40))).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

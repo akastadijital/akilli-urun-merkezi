@@ -176,13 +176,41 @@ export function soruArizaKodlari(soru: string): Set<string> {
 }
 
 /**
- * Parça sorudaki hata kodunu taşıyor mu: "E-12" ~ "e12" ya da kod sözcüğüyle yazılmış numara ("error 12", "hata 12") kılavuzdaki
- * bir kodun numarasıyla aynı. LLM yokken gösterilebilecek kesin eşleşme budur.
+ * Arıza kodu öneki (kılavuzlarda görülen: E-12, E071, F03, Err 5, AL02). Sıkı eşleşme yalnızca bunları kod sayar: "M8 bolt",
+ * "A4", "PK-200", "at 80 °C", "to 30" kod değildir (güvenlik incelemesi 2026-12-14, B1).
+ */
+const ARIZA_ONEKI = /^(e|f|er|err|al)$/;
+
+/**
+ * Sorudaki kesin arıza kodları: arıza önekli kod ("E-12", "err 5") ve kod sözcüğüyle yazılmış numara ("error 12", "hata 12").
+ * Arama sıralaması gevşek `soruKodlari`yla puanlar; "kod var mı" kararları (LLM bölüm seçimini atlama, netleştirici soru
+ * yasağı, LLM yokken alıntı) bununla verilir.
+ */
+export function soruKesinKodlari(soru: string): { tam: Set<string>; sayi: Set<string> } {
+  const k = soruKodlari(soru);
+  return { tam: new Set([...k.tam].filter((x) => ARIZA_ONEKI.test(x.replace(/\d+$/, "")))), sayi: k.sayi };
+}
+
+/** Kılavuz metnindeki arıza önekli kodlar (boşluklu yazım dahil: "Err 5", "AL 02") ve numaraları. */
+function kilavuzArizaKodlari(metin: string): { tam: Set<string>; sayi: Set<string> } {
+  const tam = new Set<string>();
+  const sayi = new Set<string>();
+  for (const m of normalize(metin).matchAll(SORU_KODU)) {
+    if (!ARIZA_ONEKI.test(m[1])) continue;
+    tam.add(m[1] + Number(m[2]));
+    sayi.add(String(Number(m[2])));
+  }
+  return { tam, sayi };
+}
+
+/**
+ * Parça sorudaki arıza kodunu taşıyor mu (sıkı): "E-12" ~ "e12", ya da kod sözcüğüyle yazılmış numara ("error 12") kılavuzdaki
+ * arıza önekli bir kodun numarasıyla aynı. LLM yokken gösterilebilecek kesin eşleşme budur; şüphede eşleşmez (servise aktarılır).
  */
 export function parcaSoruKodunuTasiyor(chunk: { sectionTitle: string; content: string }, soru: string): boolean {
-  const k = soruKodlari(soru);
+  const k = soruKesinKodlari(soru);
   if (k.tam.size === 0 && k.sayi.size === 0) return false;
-  const p = kilavuzKodlari(`${chunk.sectionTitle} ${chunk.content}`);
+  const p = kilavuzArizaKodlari(`${chunk.sectionTitle} ${chunk.content}`);
   return [...k.tam].some((x) => p.tam.has(x)) || [...k.sayi].some((x) => p.sayi.has(x));
 }
 
