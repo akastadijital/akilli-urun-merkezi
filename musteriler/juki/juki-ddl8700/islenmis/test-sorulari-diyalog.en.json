@@ -1,5 +1,5 @@
 [
-  { "soru": "machine keeps running even after I take my foot off the pedal", "secim": "error codes", "beklenenSayfa": 57, "risk": false, "handoff": false },
+  { "soru": "machine keeps running even after I take my foot off the pedal", "secim": "neutral point", "beklenenSayfa": 57, "kabulSayfalar": [46], "risk": false, "handoff": false },
   { "soru": "my fabric puckers on thin shirting", "secim": "feed", "beklenenSayfa": 19, "risk": true, "handoff": false },
   { "soru": "I switched it on but the panel stays dark", "secim": "operating procedure", "beklenenSayfa": 22, "risk": true, "handoff": false }
 ]

@@ -79,7 +79,8 @@ const SYSTEM = (language: string) =>
   [
     "You are the service assistant of a machine manufacturer.",
     "Answer ONLY from the numbered PASSAGES in the user message. Never use outside knowledge and never guess.",
-    'If the passages do not contain the answer, reply {"parts":[],"sourceIds":[],"warnings":[]}.',
+    "The user may describe a problem in everyday words or by its symptom instead of the manual's terms (\"it shakes\", \"it won't start\"): if a passage covers that problem, for example a troubleshooting entry, answer from it. In a table use only the row or entry for that same symptom, never a neighbouring row.",
+    'If no passage covers the question, reply {"parts":[],"sourceIds":[],"warnings":[]}.',
     `Write the answer in ${language}. Keep it short; use numbered steps when the passage has steps.`,
     EVIDENCE_RULES,
     "Never advise bypassing, disabling or overriding safety devices or lockout procedures.",
@@ -618,7 +619,12 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
           // Cevapta kaynak parçada olmayan sayı ya da çoğu dayanaksız cümle var: uydurma riski. En iyi parçanın kendi
           // alıntısına düşülür.
           hamaEkle(parsed.answer);
-          alinti(hits[0].chunk);
+          // LLM'in atıf yaptığı (kimliği doğrulanmış) parça gösterilir, sözcük aramasının birincisi değil (tam modla aynı).
+          // Canlı ölçüm v0.1.48: reddedilen 12 cevapta arama birincisi yanlış sayfaydı, LLM'in atfı doğru sayfaydı.
+          alinti(enYakinParca(parsed.used, parsed.answer));
+          // Emniyet incelemesi 2026-12-14: LLM arama birincisini atlayıp uyarısız bir parçaya atıf yaparak uyarıyı düşüremesin.
+          // Atıf farklı parçaysa arama birincisinin kılavuz uyarıları da gösterilir (şüphede uyar).
+          if (used[0]?.id !== hits[0].chunk.id) alintiUyarilari = tekil([...alintiUyarilari, ...parcaUyarilari(hits[0].chunk, loaded.chunks)]);
           // LLM'in seçtiği (numarası doğrulanmış) uyarılar alıntıda da gösterilir (tam modla aynı).
           llmUyarilari = parsed.warnings;
         }
