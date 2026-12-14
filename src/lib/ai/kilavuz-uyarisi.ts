@@ -12,6 +12,8 @@ export interface KilavuzUyarisi {
   /** Kılavuzdaki cümle (özgün dilinde, olduğu gibi). */
   metin: string;
   sayfa: number;
+  /** Parça birden çok sayfaya yayılıyorsa son sayfası: cümle hangi sayfada bilinmez, aralık gösterilir. */
+  sayfaBitis?: number;
   /** Cümlenin geldiği parça. */
   parcaId: string;
   turler: RiskTuru[];
@@ -171,7 +173,13 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
       const k = normalize(metin);
       if (goruldu.has(k)) continue;
       goruldu.add(k);
-      sonuc.push({ metin, sayfa: c.pageStart, parcaId: c.id, turler: riskTurleri(metin) });
+      sonuc.push({
+        metin,
+        sayfa: c.pageStart,
+        ...(c.pageEnd !== undefined && c.pageEnd > c.pageStart ? { sayfaBitis: c.pageEnd } : {}),
+        parcaId: c.id,
+        turler: riskTurleri(metin),
+      });
     }
   }
   return sonuc;

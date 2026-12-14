@@ -50,6 +50,8 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 **Ek (2026-12-14, `sozlesme`, alan değişmedi; güvenlik incelemesi):** Netleştirici soru cevabı (`followUp` + `choices`) seçeneklerin kılavuz parçalarında uyarı cümlesi varsa `risk: true` + `warning` taşır (`answer` uyarıyla başlar; en çok 2 uyarı, enerji kesme önce); istemci şeridi sorunun üstünde gösterir. `checks.intro` kılavuzun önlem cümlelerini de taşır (kontrol numaralı maddedekiler dahil). LLM çağrısı düşerse ya da canlıda (`UYGULAMA_ORTAMI=canli`) sağlayıcı yoksa: kesin eşleşme (dokunulan seçeneğin parçası, sorudaki arıza kodunu taşıyan parça) dışında `handoff: true`, `sources: []`, `answer` = teknik sorun metni (riskte uyarı başta). İstemcinin `history`'si: başarısız asistan turu gitmez; son 10 tur + pencere dışında kalan son 3 riskli cevabın sorusu, toplam en çok 10 (`src/app/p/_components/gecmis.ts`).
 
+**Ek (2026-12-14, `sozlesme`; isteğe bağlı, geriye uyumlu):** `ChatSource.pageEnd?: number`: kaynak parça birden çok sayfaya yayılıyorsa son sayfası (yalnızca `pageStart`'tan büyükse gelir; veri `manual_chunks.page_end`). Parçanın içinde sayfa sınırı işaretli olmadığından bilgi aralığın herhangi bir sayfasında olabilir; istemci aralığı gösterir ("Kaynak: sayfa 59–60"), alanı tanımayan istemci ilk sayfayı gösterir. Düz alıntının başı ve kılavuz uyarısının sayfası da aralıkla yazılır.
+
 ## 4. Veri (gerçek şema: `supabase/migrations/`)
 
 | Tablo / görünüm | Sahip | Diğer taraf |

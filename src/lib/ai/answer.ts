@@ -95,7 +95,22 @@ export function kilavuzJetonu(parcalar: ChunkRecord[]): number {
 const MAX_EXCERPT = 700;
 
 function toSource(c: ChunkRecord): ChatSource {
-  return { chunkId: c.id, pageStart: c.pageStart, sectionTitle: c.sectionTitle };
+  return {
+    chunkId: c.id,
+    pageStart: c.pageStart,
+    ...(c.pageEnd !== undefined && c.pageEnd > c.pageStart ? { pageEnd: c.pageEnd } : {}),
+    sectionTitle: c.sectionTitle,
+  };
+}
+
+/** LLM'e giden parça başlığındaki sayfa: "page 59" ya da birden çok sayfaya yayılan parçada "page 59-60". */
+const sayfaEtiketi = (c: ChunkRecord) => (c.pageEnd !== undefined && c.pageEnd > c.pageStart ? `${c.pageStart}-${c.pageEnd}` : String(c.pageStart));
+/** Parçanın kapsadığı bütün sayfalar (tek sayfalık parçada yalnızca ilk sayfa). */
+function parcaSayfalari(c: ChunkRecord): number[] {
+  const son = c.pageEnd !== undefined && c.pageEnd > c.pageStart ? Math.min(c.pageEnd, c.pageStart + 20) : c.pageStart;
+  const s: number[] = [];
+  for (let p = c.pageStart; p <= son; p++) s.push(p);
+  return s;
 }
 
 function excerpt(text: string, full = false): string {
@@ -205,9 +220,9 @@ const SYSTEM_TAM = (parcalar: ChunkRecord[], uyarilar: NumaraliUyari[]) =>
     JSON_RULE,
     "",
     "MANUAL:",
-    parcalar.map((c) => `[id=${c.id} | page ${c.pageStart} | ${c.sectionTitle}]\n${c.content}`).join("\n\n"),
+    parcalar.map((c) => `[id=${c.id} | page ${sayfaEtiketi(c)} | ${c.sectionTitle}]\n${c.content}`).join("\n\n"),
     ...(uyarilar.length > 0
-      ? ["", "MANUAL WARNINGS:", uyarilar.map((u) => `[${u.no} | page ${u.sayfa}] ${u.metin}`).join("\n")]
+      ? ["", "MANUAL WARNINGS:", uyarilar.map((u) => `[${u.no} | page ${u.sayfaBitis ? `${u.sayfa}-${u.sayfaBitis}` : u.sayfa}] ${u.metin}`).join("\n")]
       : []),
   ].join("\n");
 
@@ -263,11 +278,11 @@ function buildUser(
   secimId?: string,
 ): string {
   const passages = hits
-    .map((h) => `[id=${h.chunk.id} | page ${h.chunk.pageStart} | ${h.chunk.sectionTitle}]\n${h.chunk.content}`)
+    .map((h) => `[id=${h.chunk.id} | page ${sayfaEtiketi(h.chunk)} | ${h.chunk.sectionTitle}]\n${h.chunk.content}`)
     .join("\n\n");
   const uyariBolumu =
     uyarilar.length > 0
-      ? `\n\nMANUAL WARNINGS (sentences from the passages above):\n${uyarilar.map((u) => `[${u.no} | page ${u.sayfa}] ${u.metin}`).join("\n")}`
+      ? `\n\nMANUAL WARNINGS (sentences from the passages above):\n${uyarilar.map((u) => `[${u.no} | page ${u.sayfaBitis ? `${u.sayfa}-${u.sayfaBitis}` : u.sayfa}] ${u.metin}`).join("\n")}`
       : "";
   const before =
     earlier.length > 0
@@ -305,7 +320,7 @@ export function dayanaksizSayilar(answer: string, used: ChunkRecord[]): string[]
   // Kullanılan parçanın sayfasına atıf ("see page 31", "Seite 31", "sayfa 31") değer değildir: parçalar LLM'e "page N"
   // etiketiyle gider, model bunu yazınca cevap reddedilip alıntıya düşüyordu (JUKI canlı deneme). Yalnızca gerçek
   // kaynak sayfası kabul edilir; başka sayfa ya da sayfa sözcüğü olmadan yazılan sayı yine denetlenir.
-  const sayfalar = new Set(used.map((c) => String(c.pageStart)));
+  const sayfalar = new Set(used.flatMap((c) => parcaSayfalari(c).map(String)));
   const govde = answer
     .replace(/^[ \t]*(?:[-*•][ \t]+)?\d{1,2}[.)][ \t]+(?=\S)/gm, "")
     .replace(/\b(pages?|pp?\.|seiten?|s\.|sayfa(?:da|lar)?)\s*(\d{1,4})\b/giu, (m, _k, n: string) => (sayfalar.has(n) ? "" : m));
@@ -904,7 +919,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     alintiUyarilari = parcaUyarilari(top, loaded.chunks);
     const gosterilen = excerpt(top.content, top.isRisk || alintiUyarilari.length > 0);
     alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(gosterilen, loaded.manualLocale).length > 0;
-    body = `${msg.quote(top.pageStart)}\n${gosterilen}`;
+    body = `${msg.quote(top.pageStart, top.pageEnd)}\n${gosterilen}`;
     used = [top];
   };
   /**
@@ -1083,7 +1098,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (soruRiski) {
       const turler = birlesik(riskTurleri(soruUyarilari.map((u) => u.metin).join(" ")));
       soruUyarisi = msg.kilavuzUyarisi(
-        soruUyarilari.map((u) => ({ sayfa: u.sayfa, metin: kisalt(u.metin) })),
+        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin) })),
         [],
         turler.some((t) => TEKNISYEN.includes(t)),
       );
@@ -1224,7 +1239,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       // Kılavuz başka dildeyse (TR soru, EN kılavuz) risk türü sayfa dilinde de yazılır.
       const ceviri = loaded.manualLocale !== req.locale ? adlar : [];
       uyari = msg.kilavuzUyarisi(
-        gosterilen.map((u) => ({ sayfa: u.sayfa, metin: kisalt(u.metin) })),
+        gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin) })),
         ceviri,
         turler.some((t) => TEKNISYEN.includes(t)) || questionRisk,
       );

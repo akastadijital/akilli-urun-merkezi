@@ -9,6 +9,8 @@ import type { LlmToplam } from "./kullanim";
 export interface ChunkRecord {
   id: string;
   pageStart: number;
+  /** Parça birden çok sayfaya yayılıyorsa son sayfası (pageStart'tan büyükse); kaynak "sayfa 59–60" diye gösterilir. */
+  pageEnd?: number;
   sectionTitle: string;
   partTag: string | null;
   isRisk: boolean;
@@ -43,6 +45,11 @@ export interface ChatLogEntry {
 }
 
 export type ChatLogger = (entry: ChatLogEntry) => Promise<void>;
+
+/** Son sayfa yalnızca ilk sayfadan büyükse taşınır (tek sayfalık parçada alan yok; eski kayıtlarda page_end boş olabilir). */
+export function sayfaSonu(bas: number | null | undefined, son: number | null | undefined): { pageEnd?: number } {
+  return typeof bas === "number" && typeof son === "number" && son > bas ? { pageEnd: son } : {};
+}
 
 /** Örnek veri modu (Supabase hiç ayarlı değilken): src/lib/demo-data.ts. */
 export function createDemoStore(): ChunkStore {
@@ -91,7 +98,7 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
       for (let from = 0; ; from += 1000) {
         const { data, error: chunkError } = await db
           .from("manual_chunks")
-          .select("id, page_start, section_title, part_tag, is_risk, content")
+          .select("id, page_start, page_end, section_title, part_tag, is_risk, content")
           .eq("manual_id", manual.id)
           .order("page_start", { ascending: true })
           .order("ord", { ascending: true })
@@ -106,6 +113,7 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
         .map((c) => ({
           id: c.id as string,
           pageStart: (c.page_start as number | null) ?? 0,
+          ...sayfaSonu(c.page_start as number | null, c.page_end as number | null),
           sectionTitle: (c.section_title as string | null) ?? "",
           partTag: (c.part_tag as string | null) ?? null,
           isRisk: Boolean(c.is_risk),

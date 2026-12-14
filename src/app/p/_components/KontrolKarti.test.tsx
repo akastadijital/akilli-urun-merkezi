@@ -71,4 +71,34 @@ describe("denenenOzeti (servis mesajı)", () => {
     const sayfasiz = { intro: "", items: [{ text: "a", sources: [] }, { text: "b", sources: [] }] };
     expect(denenenOzeti(sayfasiz, chatStrings.tr)).toBe("kullanıcı kılavuzdaki 2 kontrolün hepsini denediğini bildirdi; sorun sürüyor");
   });
+
+  it("birden çok sayfaya yayılan kaynak: kartta aralık, özette aralığın bütün sayfaları", () => {
+    const aralikli = {
+      intro: "",
+      items: [
+        { text: "a", sources: [{ chunkId: "k59", pageStart: 59, pageEnd: 60, sectionTitle: "Hata kodları" }] },
+        { text: "b", sources: [kaynak(12)] },
+      ],
+    };
+    const html = renderToStaticMarkup(createElement(KontrolKarti, { checks: aralikli, t: chatStrings.en, onTukendi: () => {}, servis: null }));
+    expect(html).toContain("Source: pages 59–60");
+    expect(denenenOzeti(aralikli, chatStrings.en)).toBe("user reports trying all 2 checks from the manual (pages 12, 59, 60); problem continues");
+  });
+});
+
+describe("kaynak satırı metinleri (sayfa aralığı)", () => {
+  it("tr/en/de: tek sayfa ve aralık", () => {
+    expect(chatStrings.tr.source(59, 60)).toBe("Kaynak: sayfa 59–60");
+    expect(chatStrings.tr.source(59)).toBe("Kaynak: sayfa 59");
+    expect(chatStrings.en.source(59, 60)).toBe("Source: pages 59–60");
+    expect(chatStrings.en.source(59)).toBe("Source: page 59");
+    expect(chatStrings.de.source(59, 60)).toBe("Quelle: Seiten 59–60");
+    expect(chatStrings.de.source(59)).toBe("Quelle: Seite 59");
+    expect(chatStrings.tr.choicePage(59, 60)).toBe("s. 59–60");
+    expect(chatStrings.en.choicePage(59, 60)).toBe("pp. 59–60");
+    expect(chatStrings.en.choicePage(59)).toBe("p. 59");
+    expect(chatStrings.de.choicePage(59, 60)).toBe("S. 59–60");
+    // Bozuk aralık (son sayfa ilk sayfadan büyük değil) tek sayfa yazılır.
+    expect(chatStrings.en.source(59, 59)).toBe("Source: page 59");
+  });
 });

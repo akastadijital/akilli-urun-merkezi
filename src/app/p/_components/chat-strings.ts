@@ -6,7 +6,8 @@ export interface ChatStrings {
   placeholder: string;
   send: string;
   sending: string;
-  source: (page: number) => string;
+  /** Kaynak satırı; parça birden çok sayfaya yayılıyorsa `end` son sayfa ("sayfa 59–60"). */
+  source: (page: number, end?: number) => string;
   selectedPart: string;
   clearPart: string;
   privacy: string;
@@ -23,7 +24,7 @@ export interface ChatStrings {
   /** WhatsApp servis mesajına eklenen satır etiketleri (servis baştan sormasın) */
   serviceLines: { soru: string; ozet: string; adres: string };
   /** Netleştirici sorunun seçeneğinde kılavuz sayfası ipucu */
-  choicePage: (page: number) => string;
+  choicePage: (page: number, end?: number) => string;
   /** Adım adım kontrol: "Kontrol 2/3" */
   checkLabel: (n: number, total: number) => string;
   /** Daha önce gösterilmiş (denenmiş) kontrolün etiketi */
@@ -43,6 +44,10 @@ export interface ChatStrings {
 }
 
 /** Sayfa listesi: boşsa hiç, tek sayfa tekil, çoksa çoğul ad ("sayfa 3", "pages 3, 5"). */
+/** "59" ya da birden çok sayfaya yayılan parçada "59–60". */
+const aralik = (p: number, end?: number) => (end !== undefined && end > p ? `${p}–${end}` : String(p));
+const cok = (p: number, end?: number) => end !== undefined && end > p;
+
 const sayfaListesi = (pages: number[], tekil: string, cogul: string) =>
   pages.length === 0 ? "" : ` (${pages.length === 1 ? tekil : cogul} ${pages.join(", ")})`;
 
@@ -52,7 +57,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     placeholder: "Örn. E-12 hatası ne demek?",
     send: "Gönder",
     sending: "Kılavuz taranıyor…",
-    source: (p) => `Kaynak: sayfa ${p}`,
+    source: (p, end) => `Kaynak: sayfa ${aralik(p, end)}`,
     selectedPart: "Seçili parça",
     clearPart: "Parça seçimini kaldır",
     privacy: "Ad, telefon veya e-posta yazmayın. Cevaplar yalnızca üreticinin onaylı kılavuzundan gelir.",
@@ -65,7 +70,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     assistant: "Asistan",
     summary: "Servise iletilecek özet",
     serviceLines: { soru: "Sorun", ozet: "Özet", adres: "Ürün sayfası" },
-    choicePage: (p) => `s. ${p}`,
+    choicePage: (p, end) => `s. ${aralik(p, end)}`,
     checkLabel: (n, total) => `Kontrol ${n}/${total}`,
     checkTried: "denendi",
     checkSolved: "Düzeldi",
@@ -81,7 +86,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     placeholder: "e.g. What does error E-12 mean?",
     send: "Send",
     sending: "Searching the manual…",
-    source: (p) => `Source: page ${p}`,
+    source: (p, end) => `Source: ${cok(p, end) ? "pages" : "page"} ${aralik(p, end)}`,
     selectedPart: "Selected part",
     clearPart: "Clear part selection",
     privacy: "Do not enter your name, phone or email. Answers come only from the manufacturer's approved manual.",
@@ -94,7 +99,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     assistant: "Assistant",
     summary: "Summary for the service",
     serviceLines: { soru: "Problem", ozet: "Summary", adres: "Product page" },
-    choicePage: (p) => `p. ${p}`,
+    choicePage: (p, end) => `${cok(p, end) ? "pp." : "p."} ${aralik(p, end)}`,
     checkLabel: (n, total) => `Check ${n} of ${total}`,
     checkTried: "tried",
     checkSolved: "That fixed it",
@@ -111,7 +116,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     placeholder: "z. B. Was bedeutet Fehler E-12?",
     send: "Senden",
     sending: "Betriebsanleitung wird durchsucht…",
-    source: (p) => `Quelle: Seite ${p}`,
+    source: (p, end) => `Quelle: ${cok(p, end) ? "Seiten" : "Seite"} ${aralik(p, end)}`,
     selectedPart: "Ausgewähltes Teil",
     clearPart: "Teileauswahl entfernen",
     privacy: "Geben Sie keinen Namen, keine Telefonnummer und keine E-Mail ein. Antworten stammen nur aus der freigegebenen Betriebsanleitung des Herstellers.",
@@ -124,7 +129,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     assistant: "Assistent",
     summary: "Zusammenfassung für den Service",
     serviceLines: { soru: "Problem", ozet: "Zusammenfassung", adres: "Produktseite" },
-    choicePage: (p) => `S. ${p}`,
+    choicePage: (p, end) => `S. ${aralik(p, end)}`,
     checkLabel: (n, total) => `Prüfschritt ${n}/${total}`,
     checkTried: "durchgeführt",
     checkSolved: "Behoben",

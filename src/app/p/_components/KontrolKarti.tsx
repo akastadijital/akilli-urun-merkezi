@@ -21,7 +21,17 @@ export interface KontrolKartiProps {
 
 /** Denenen kontrollerin servis mesajına giden özeti: kaç kontrol, hangi sayfalar (kişisel veri yok). */
 export function denenenOzeti(checks: Kontroller, t: ChatStrings): string {
-  const sayfalar = [...new Set(checks.items.flatMap((m) => m.sources.map((s) => s.pageStart)))].sort((a, b) => a - b);
+  // Birden çok sayfaya yayılan kaynak parçanın bütün sayfaları sayılır ("sayfa 59, 60").
+  const sayfalar = [
+    ...new Set(
+      checks.items.flatMap((m) =>
+        m.sources.flatMap((s) => {
+          const son = s.pageEnd !== undefined && s.pageEnd > s.pageStart ? Math.min(s.pageEnd, s.pageStart + 20) : s.pageStart;
+          return Array.from({ length: son - s.pageStart + 1 }, (_, i) => s.pageStart + i);
+        }),
+      ),
+    ),
+  ].sort((a, b) => a - b);
   return t.checksTriedSummary(checks.items.length, sayfalar);
 }
 
@@ -45,7 +55,8 @@ export function KontrolKarti({ checks, t, onTukendi, servis, risk }: KontrolKart
       <ol className="flex flex-col gap-2">
         {gorunen.map((m, k) => {
           const denendi = k < sira || durum === "bitti";
-          const sayfalar = [...new Set(m.sources.map((s) => s.pageStart))];
+          // Aynı sayfa aralığı bir kez yazılır ("Kaynak: sayfa 59–60").
+          const sayfalar = [...new Map(m.sources.map((s) => [`${s.pageStart}-${s.pageEnd ?? ""}`, s])).values()];
           return (
             <li
               key={k}
@@ -63,7 +74,7 @@ export function KontrolKarti({ checks, t, onTukendi, servis, risk }: KontrolKart
               </p>
               <p className="whitespace-pre-line break-words">{m.text}</p>
               {sayfalar.length > 0 && (
-                <p className={denendi ? "mt-1 text-xs" : "mt-1 text-xs opacity-80"}>{sayfalar.map((p) => t.source(p)).join(" · ")}</p>
+                <p className={denendi ? "mt-1 text-xs" : "mt-1 text-xs opacity-80"}>{sayfalar.map((s) => t.source(s.pageStart, s.pageEnd)).join(" · ")}</p>
               )}
             </li>
           );

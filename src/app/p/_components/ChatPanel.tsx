@@ -202,7 +202,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                 <ul className="mt-2 flex flex-col gap-1 text-xs opacity-80">
                   {m.answer.sources.map((s) => (
                     <li key={s.chunkId}>
-                      {t.source(s.pageStart)}
+                      {t.source(s.pageStart, s.pageEnd)}
                       {s.sectionTitle ? ` · ${s.sectionTitle}` : ""}
                     </li>
                   ))}
@@ -222,7 +222,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                         className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-left text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
                       >
                         {c}
-                        {kaynak && <span className="ml-2 text-xs font-normal opacity-70">{t.choicePage(kaynak.pageStart)}</span>}
+                        {kaynak && <span className="ml-2 text-xs font-normal opacity-70">{t.choicePage(kaynak.pageStart, kaynak.pageEnd)}</span>}
                       </button>
                     );
                   })}

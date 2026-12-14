@@ -43,6 +43,11 @@ export interface Viewer3DProps {
 export interface ChatSource {
   chunkId: string;
   pageStart: number;
+  /**
+   * Parça birden çok sayfaya yayılıyorsa son sayfası (yalnızca pageStart'tan büyükse gelir). Gösterim "sayfa 59–60":
+   * parçanın içinde sayfa sınırı işaretli değil, bilgi ikinci sayfada olabilir (canlı ölçüm 2026-12-14, JUKI E811).
+   */
+  pageEnd?: number;
   sectionTitle: string;
 }
 

@@ -22,9 +22,9 @@ import { desteksizCumleler } from "../../src/lib/ai/dayanak";
 import { messages } from "../../src/lib/ai/messages";
 import { withBudget } from "../../src/lib/ai/butce";
 import { createClaudeProvider, createGeminiProvider, type LlmKullanim, type LlmProvider } from "../../src/lib/ai/provider";
-import type { ChunkStore } from "../../src/lib/ai/store";
+import { sayfaSonu, type ChunkStore } from "../../src/lib/ai/store";
 import { denetle } from "../../src/lib/manual/paket";
-import { secimYap } from "./secim";
+import { kapsar, sayfaYazisi, secimYap } from "./secim";
 
 interface Soru {
   soru: string;
@@ -168,6 +168,7 @@ async function main() {
   const parcalarRec = paket.parcalar.map((c, i) => ({
     id: `c${i}`,
     pageStart: c.sayfaBaslangic,
+    ...sayfaSonu(c.sayfaBaslangic, c.sayfaBitis),
     sectionTitle: c.baslik,
     partTag: c.parcaEtiketi,
     isRisk: c.risk,
@@ -257,7 +258,7 @@ async function main() {
               ...a.choices.map((c, k) => {
                 const k0 = a!.choiceSources?.[k];
                 const parca = k0 ? store.chunksSync.find((x) => x.id === k0.chunkId) : undefined;
-                return `  - ${tek(c, 120)}${k0 ? ` · s.${k0.pageStart}${kabul.includes(k0.pageStart) ? " ✓" : ""}${parca ? ` · “${tek(parca.content, 160)}”` : ""}` : ""}`;
+                return `  - ${tek(c, 120)}${k0 ? ` · s.${sayfaYazisi(k0)}${kabul.some((p) => kapsar(k0, p)) ? " ✓" : ""}${parca ? ` · “${tek(parca.content, 160)}”` : ""}` : ""}`;
               }),
             );
           }
@@ -284,8 +285,8 @@ async function main() {
         hata++;
         continue;
       }
-      const sayfalar = a.sources.map((x) => x.pageStart);
-      const sayfaTamam = s.beklenenSayfa === null ? sayfalar.length === 0 : kabul.some((p) => sayfalar.includes(p));
+      const sayfalar = a.sources.map(sayfaYazisi);
+      const sayfaTamam = s.beklenenSayfa === null ? sayfalar.length === 0 : kabul.some((p) => a.sources.some((x) => kapsar(x, p)));
       let yanlis = "";
       if (s.beklenenSayfa !== null) {
         sayfaToplam++;
@@ -349,7 +350,7 @@ async function main() {
         ...(a.checks
           ? [
               `- Kontroller: ${tek(a.checks.intro, 200)}`,
-              ...a.checks.items.map((m, k) => `  ${k + 1}. ${tek(m.text, 300)} (s.${m.sources.map((x) => x.pageStart).join(",")})`),
+              ...a.checks.items.map((m, k) => `  ${k + 1}. ${tek(m.text, 300)} (s.${m.sources.map(sayfaYazisi).join(",")})`),
             ]
           : [`- Cevap: ${tek(govde)}`]),
         "",
