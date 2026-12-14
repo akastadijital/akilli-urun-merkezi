@@ -156,6 +156,9 @@ function bloklar(ogeler: Oge[]): Oge[][] {
         L.y - o.y <= 2.2 * h &&
         o.x < x1 + 0.5 * h &&
         o.x + o.w > x0 - 0.5 * h &&
+        // Dar tablo hücresinin altında çok solundan başlayan, çok daha geniş satır yeni bloktur (RIDGID s.9: "12 AWG" hücresinin
+        // altındaki "** Used on 12 gauge - 20 amp circuit" notu hücreye bağlanınca "50'" satırı tablodan kopuyordu).
+        !(o.x < x0 - 4 * h && o.w > 2 * (x1 - x0)) &&
         Math.abs(o.h - L.h) <= 0.12 * h; // başka boyuttaki satır (başlığın altındaki alt başlık) yeni bloktur
       devam = ayniSatir || altSatir;
     }

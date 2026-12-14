@@ -11,7 +11,7 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "TEST r4 (agac-ridgid-r4540)",
+    "revizyon": "TEST r5 (agac-ridgid-r4540)",
     "yayinTarihi": "2026-12-13",
     "pdfUrl": "https://ornek.test/ridgid-r4540-en.pdf"
   },
@@ -244,7 +244,7 @@
       "baslik": "EXTENSION CORDS",
       "sayfaBaslangic": 9,
       "sayfaBitis": 9,
-      "metin": "EXTENSION CORDS NEVER use a damaged extension cord. Check extension cords before each use. If damaged, replace immediately. Touching the damaged area could cause electrical shock resulting in serious injury. KEEP the extension cord clear of the work area. Position the cord so it will not get caught on lumber, tools or other obstructions\n• Use proper extension cords. Make sure your extension cord is a 3-wire extension cord which has a 3-prong grounding type plug and matching receptacle which will accept the machine’s plug. When using an extension cord, be sure to use one heavy enough to carry the current of the machine. An undersized cord will cause a drop in line voltage, resulting in loss of power and overheating. The table below shows the maximum gauge to use depending on the cord length. If in doubt, use the next heavier gauge. The smaller the gauge number, the heavier the cord. ONLY round, jacketed cords listed by Underwriter’s Laboratories (UL) should be used. ** Ampere rating (on tool data label) 12A- 16A Cord Length Wire Size 25' 14 AWG 12 AWG ** Used on 12 gauge - 20 amp circuit NOTE: AWG = American Wire Gauge 50'",
+      "metin": "EXTENSION CORDS NEVER use a damaged extension cord. Check extension cords before each use. If damaged, replace immediately. Touching the damaged area could cause electrical shock resulting in serious injury. KEEP the extension cord clear of the work area. Position the cord so it will not get caught on lumber, tools or other obstructions\n• Use proper extension cords. Make sure your extension cord is a 3-wire extension cord which has a 3-prong grounding type plug and matching receptacle which will accept the machine’s plug. When using an extension cord, be sure to use one heavy enough to carry the current of the machine. An undersized cord will cause a drop in line voltage, resulting in loss of power and overheating. The table below shows the maximum gauge to use depending on the cord length. If in doubt, use the next heavier gauge. The smaller the gauge number, the heavier the cord. ONLY round, jacketed cords listed by Underwriter’s Laboratories (UL) should be used. ** Ampere rating (on tool data label) 12A- 16A Cord Length Wire Size 25' 14 AWG 50' 12 AWG ** Used on 12 gauge - 20 amp circuit NOTE: AWG = American Wire Gauge",
       "parcaEtiketi": null,
       "risk": true
     },

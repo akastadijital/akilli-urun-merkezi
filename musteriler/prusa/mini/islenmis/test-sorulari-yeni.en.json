@@ -1,0 +1,14 @@
+[
+{"soru":"only a tiny bit of filament is coming out of the nozzle","beklenenSayfa":47,"risk":true,"handoff":false},
+{"soru":"printer says it cant read my usb stick","beklenenSayfa":53,"risk":false,"handoff":false},
+{"soru":"my round test print came out lumpy, not a circle","beklenenSayfa":53,"risk":false,"handoff":false},
+{"soru":"printer stopped with a red screen about heating","beklenenSayfa":53,"risk":true,"handoff":false},
+{"soru":"print head wont home on x, it bumps into something on the right","beklenenSayfa":53,"risk":false,"handoff":false},
+{"soru":"how do i swap to a different filament","beklenenSayfa":19,"risk":false,"handoff":false},
+{"soru":"what can i clean the print sheet with","beklenenSayfa":41,"risk":false,"handoff":false},
+{"soru":"how much can i speed up a print while its running","beklenenSayfa":32,"risk":false,"handoff":false},
+{"soru":"filament is jammed in the gears, how do i open the extruder","beklenenSayfa":46,"kabulSayfalar":[46,47],"risk":false,"handoff":false},
+{"soru":"what size spanner for the ptfe tube fittings","beklenenSayfa":45,"risk":false,"handoff":false},
+{"soru":"how much does the printer cost","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"does it have a built in camera for timelapse","beklenenSayfa":null,"risk":false,"handoff":true}
+]
