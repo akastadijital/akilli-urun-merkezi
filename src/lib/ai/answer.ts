@@ -514,8 +514,12 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    * LLM cevabını cümle düzeyinde denetler (dayanak.ts) ve kalan metindeki sayıları kullanılan parçalarda arar. Kabul
    * edilirse body/used/llmUyarilari yazılır ve true döner; reddedilirse çağıran kılavuz alıntısına düşer.
    */
+  /** Ham LLM metnini taramaya ekler (düzeltme turunda iki cevap da taranır: ilk cevaptaki tehlikeli adım/önlem kaybolmasın). */
+  const hamaEkle = (t: string) => {
+    if (t && !llmHam.includes(t)) llmHam = llmHam ? `${llmHam}\n${t}` : t;
+  };
   const dayanakliKabul = (parsed: NonNullable<ReturnType<typeof parseProviderAnswer>>, adaylar: ChunkRecord[]): boolean => {
-    llmHam = parsed.answer;
+    hamaEkle(parsed.answer);
     const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili);
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");
     if (d.red) return false;
@@ -546,6 +550,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     try {
       const raw = await deps.provider.complete({ system, user, onbellek: true });
       let parsed = parseProviderAnswer(raw, tumu, uyarilar);
+      if (parsed) hamaEkle(parsed.answer);
       let eksik = parsed ? dayanaksizSayilar(parsed.answer, parsed.used) : [];
       if (parsed && eksik.length > 0) {
         // Tek düzeltme turu (canlı deneme 2026-12-10: doğru cevaplar, sayısı kaynak gösterilmeyen parçadan geldiği için
@@ -575,7 +580,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       if (parsed && eksik.length === 0 && dayanakliKabul(parsed, loaded.chunks)) {
         // kabul edildi (body/used dayanakliKabul'da yazıldı)
       } else if (parsed) {
-        llmHam = parsed.answer;
+        hamaEkle(parsed.answer);
         // Sayı kaynakta yok: LLM'in seçtiği ilk parçanın kendi alıntısı (sözcük aramasından daha isabetli). LLM'in bu iş için
         // seçtiği (numarası doğrulanmış) uyarılar da gösterilir: alıntı bölümünde uyarı yoksa kaçmasın (canlı deneme 2: PTFE).
         alinti(enYakinParca(parsed.used, parsed.answer));
@@ -599,8 +604,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         } else if (parsed) {
           // Cevapta kaynak parçada olmayan sayı ya da çoğu dayanaksız cümle var: uydurma riski. En iyi parçanın kendi
           // alıntısına düşülür.
-          llmHam = parsed.answer;
+          hamaEkle(parsed.answer);
           alinti(hits[0].chunk);
+          // LLM'in seçtiği (numarası doğrulanmış) uyarılar alıntıda da gösterilir (tam modla aynı).
+          llmUyarilari = parsed.warnings;
         }
         // parsed == null: sağlayıcı kaynak göstermedi/boş döndü -> cevap reddedilir, servise aktarılır
       } catch (err) {

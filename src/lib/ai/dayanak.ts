@@ -5,6 +5,7 @@
 // ("3) Restart and test the result.", "Make small adjustments and test-seal a half-empty box.").
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
+import { cevapRiskli, detectRisk, riskTurleri, soruRiskli } from "./risk";
 
 /** LLM'in bir adımı/cümlesi ve dayandığı alıntı (alıntı kılavuzun dilinde, parçadan birebir). */
 export interface CevapParcasi {
@@ -52,10 +53,48 @@ const duz = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").tri
 /** Baştaki madde işareti/numarası ("1)", "2.", "-", "•") içerik değildir. */
 const maddesiz = (t: string) => t.replace(/^[\s>*•\-–]*(?:\d{1,2}[.)]\s+)?/, "").trim();
 
-/** Kısa giriş cümlesi ("Follow these steps:", "Lütfen şu adımları izleyin:") kılavuz iddiası taşımaz: denetlenmez. */
+/** Cümle bir risk/önlem ifadesi taşıyor mu (kılavuz sözlüğü, soru kalıbı ya da cevap önlem sözlüğü; dilden bağımsız). */
+const riskli = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
+
+/**
+ * Kısa giriş cümlesi ("Follow these steps:", "Lütfen şu adımları izleyin:") kılavuz iddiası taşımaz: denetlenmez. Yalnızca
+ * iki nokta üst üsteyle biten, rakamsız, en çok 2 içerik köklü ve risk sözcüğü taşımayan cümle; "Bypass the sensor." gibi
+ * kısa emir cümlesi giriş sayılmaz, alıntı ister (güvenlik incelemesi 2026-12-14).
+ */
 function girisMi(metin: string): boolean {
-  return kokler(maddesiz(metin)).length < 3 && !/\d/.test(maddesiz(metin));
+  const m = maddesiz(metin);
+  return /:\s*$/.test(m) && kokler(m).length < 3 && !/\d/.test(m) && !riskli(m);
 }
+
+/**
+ * Riskli cümlenin riski alıntıda ya da alıntının geçtiği parçada da olmalı: cümlenin risk türleri (sözlükler çok dilli)
+ * oradakilerin alt kümesi. Tür bulunamazsa alıntı ya da parça risk söylemeli. "Sensörü devre dışı bırakın" ilgisiz bir
+ * temizlik cümlesinin alıntısıyla geçmez; "ana şalteri kapatıp kilitleyin" kılavuzun "switch off … lock it" cümlesiyle geçer.
+ */
+function riskDayanakli(metin: string, alinti: string, kaynak: ChunkRecord | undefined): boolean {
+  // Emniyet donanımını atlatma/devre dışı bırakma: alıntı da aynı eylemi söylemeli (kılavuz bunu neredeyse hiç yaptırmaz;
+  // yasaklıyorsa olumsuzlama kuralı cümlenin de yasaklamasını ister).
+  if (ATLATMA.test(normalize(metin)) && !ATLATMA.test(normalize(alinti))) return false;
+  if (riskli(alinti)) return true;
+  if (!kaynak) return false;
+  const baglam = `${alinti} ${kaynak.sectionTitle} ${kaynak.content}`;
+  const var_ = riskTurleri(baglam);
+  // Parçanın risk türü sözlükle okunamıyorsa (sözlükler dil başına farklı genişlikte) parçanın risk işareti yeterli.
+  if (var_.length === 0) return kaynak.isRisk || riskli(baglam);
+  return riskTurleri(metin).every((t) => var_.includes(t));
+}
+
+/** Emniyet donanımını atlatma/devre dışı bırakma eylemi (tr/en/de, sadeleştirilmiş metin üzerinde). */
+const ATLATMA =
+  /\b(?:bypass\w*|by-pass\w*|override|defeat|disabl\w*|deactivat\w*|jumper\w*|bridg\w*|kopru\w*|devre ?dis\w*|iptal|etkisiz|uberbruck\w*|deaktivier\w*|ausser betrieb|uberbrueck\w*|umgeh\w*)\b/;
+
+/**
+ * Olumsuzlama/yasak (tr/en/de). Kökler ≥4 harfli sözcüklere baktığı için "Do not open" ile "Open" aynı görünür; alıntı
+ * yasaklıyorsa cümle de yasaklamalı. Türkçe olumsuz emir/ulaç ekleri (-mayın, -meyin, -madan, -maz, -mamalı) dahil.
+ */
+const OLUMSUZ =
+  /\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|without|avoid|nicht|kein\w*|nie|niemals|ohne|verboten|degil|asla|hicbir|yasak\w*)\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z|mal[ıi]|mel[ıi]|y[ıi]n[ıi]z)\b/u;
+const olumsuz = (t: string) => OLUMSUZ.test(normalize(t).replace(/[’]/g, "'"));
 
 /** Cümlenin içerik köklerinin kaçta kaçı referansta geçiyor (0-1). */
 function ortusme(metin: string, referans: Set<string>): number {
@@ -67,7 +106,9 @@ function ortusme(metin: string, referans: Set<string>): number {
 /** Alıntı en az bu kadar içerik kökü taşımalı (tek sözcüklük "alıntı" her parçada bulunur). */
 const MIN_ALINTI_KOK = 3;
 /** Cümle, alıntısının köklerinin en az bu oranını paylaşmalı (aynı dil). */
-const ALINTI_ESIK = 0.5;
+const ALINTI_ESIK = 0.6;
+/** Birebir olmayan (yakın) alıntı en az bu kadar kök taşımalı ve gösterilen parçada olmalı. */
+const MIN_YAKIN_KOK = 6;
 /** Alıntısız (eski biçim) cümle, kullanılan parçaların köklerinin en az bu oranını paylaşmalı (aynı dil). */
 const ALINTISIZ_ESIK = 0.8;
 /** Alıntı parçada birebir yoksa: köklerinin en az bu oranı aynı parçada geçmeli (LLM noktalama/tek sözcük değiştirmiş). */
@@ -109,13 +150,21 @@ export function dayanakDenetle(
     }
     return d;
   };
-  const kullanilanKok = new Set(kokler(kullanilan.map((c) => `${c.sectionTitle} ${c.content}`).join(" ")));
+  const kokCache = new Map<string, Set<string>>();
+  const parcaKok = (c: ChunkRecord) => {
+    let k = kokCache.get(c.id);
+    if (!k) {
+      k = new Set(kokler(`${c.sectionTitle} ${c.content}`));
+      kokCache.set(c.id, k);
+    }
+    return k;
+  };
 
   const tutulan: string[] = [];
   const atilan: string[] = [];
   const dayanak: ChunkRecord[] = [];
   let icerikTutulan = 0;
-  let sayiliAtildi = false;
+  let kritikAtildi = false;
 
   for (const p of parcalar) {
     const metin = p.metin.trim();
@@ -132,41 +181,65 @@ export function dayanakDenetle(
       const once = p.id ? byId.get(p.id) : undefined;
       const birebir = (c: ChunkRecord) => parcaDuz(c).includes(a);
       const aKok = kokler(alinti);
-      const yakin = (c: ChunkRecord) => {
-        const ck = new Set(kokler(`${c.sectionTitle} ${c.content}`));
-        return aKok.filter((w) => ck.has(w)).length / aKok.length >= YAKIN_ALINTI_ESIK;
-      };
+      const yakin = (c: ChunkRecord) => aKok.filter((w) => parcaKok(c).has(w)).length / aKok.length >= YAKIN_ALINTI_ESIK;
+      // Yakın (birebir olmayan) eşleşme yalnızca LLM'in gösterdiği parçada ve uzun alıntıda: kök torbası kılavuzun herhangi
+      // bir yerinde aranırsa uydurma cümlenin köklerinden "alıntı" kurulabilir.
       const kaynak =
         (once && birebir(once) ? once : undefined) ??
         adaylar.find(birebir) ??
-        (once && yakin(once) ? once : undefined) ??
-        adaylar.find(yakin);
-      if (kaynak && (!ayniDil || ortusme(metin, new Set(kokler(alinti))) >= ALINTI_ESIK)) {
+        (once && aKok.length >= MIN_YAKIN_KOK && yakin(once) ? once : undefined);
+      // İçerik: aynı dilde kök örtüşmesi; her dilde risk sözcüğü ve yasak alıntıda da olmalı (farklı dilde cümle içeriği
+      // köklerle ölçülemez, ama "sensörü devre dışı bırakın" gibi riskli iddia ilgisiz alıntıyla geçmesin).
+      const icerikTamam =
+        (!ayniDil || ortusme(metin, new Set(aKok)) >= ALINTI_ESIK) &&
+        (!riskli(metin) || riskDayanakli(metin, alinti, kaynak)) &&
+        (!olumsuz(alinti) || olumsuz(metin));
+      if (kaynak && icerikTamam) {
         tamam = true;
         if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
       }
     }
     // Alıntısız ya da alıntısı tutmayan cümle: aynı dilde, gösterilen parçalarla güçlü sözcük örtüşmesi yeterli (eski biçim
     // ve LLM'in alıntıyı biraz değiştirdiği durum). Farklı dilde ölçülemez: atılır.
-    if (!tamam && !alintiZorunlu && ayniDil && kullanilan.length > 0 && ortusme(metin, kullanilanKok) >= ALINTISIZ_ESIK) tamam = true;
+    // Eski biçimde cümle TEK bir parçayla örtüşmeli (parçaların birleşik sözcük torbası değil) ve riskli cümle alıntı ister.
+    if (
+      !tamam &&
+      !alintiZorunlu &&
+      ayniDil &&
+      !riskli(metin) &&
+      kullanilan.some((c) => ortusme(metin, parcaKok(c)) >= ALINTISIZ_ESIK)
+    )
+      tamam = true;
     if (tamam) {
       tutulan.push(metin);
       icerikTutulan++;
     } else {
       atilan.push(metin);
-      if (/\d/.test(maddesiz(metin))) sayiliAtildi = true;
+      // Değer taşıyan ya da önlem/risk söyleyen cümle atılırsa kalan cevap yanıltır ("önce gücü kesin" düşüp tehlikeli adım
+      // kalır): cevabın tamamı reddedilir, kılavuz alıntısı kendi uyarısıyla gelir.
+      if (/\d/.test(maddesiz(metin)) || riskli(metin)) kritikAtildi = true;
     }
   }
 
   // Red: hiç içerik kalmadı, atılan cümle bir değer/ölçü taşıyordu (yarım talimat yanıltır) ya da cevabın çoğu dayanaksız.
-  const red = icerikTutulan === 0 || sayiliAtildi || atilan.length > icerikTutulan;
-  return { metin: red ? "" : birlestir(tutulan), atilan, dayanak, red };
+  const red = icerikTutulan === 0 || kritikAtildi || atilan.length > icerikTutulan;
+  // Madde numaraları yalnızca LLM'in kendi 1..n listesinden madde atıldıysa yeniden sıralanır; kılavuzun bölüm numarası
+  // ("16. FADENANZUGSFEDER") gibi başka numaralara dokunulmaz.
+  const no = (t: string) => /^\s*(\d{1,2})[.)]\s/.exec(t)?.[1];
+  const tumNo = parcalar.map((p) => no(p.metin.trim())).filter((x): x is string => !!x).map(Number);
+  const yenidenSirala = atilan.some((t) => no(t)) && tumNo.length > 1 && tumNo.every((n, i) => n === i + 1);
+  return { metin: red ? "" : birlestir(tutulan, yenidenSirala), atilan, dayanak, red };
 }
 
-/** Tutulan parçaları birleştirir: madde numaralı parça yeni satıra, öbürleri aynı satıra. */
-function birlestir(parcalar: string[]): string {
+/**
+ * Tutulan parçaları birleştirir: madde numaralı parça yeni satıra, öbürleri aynı satıra. Madde numaraları yeniden sıralanır
+ * (atılan madde "1) … 3)" boşluğu bırakıp eksik adım izlenimi vermesin).
+ */
+function birlestir(parcalar: string[], yenidenSirala: boolean): string {
   let out = "";
-  for (const p of parcalar) {
+  let no = 0;
+  for (const ham of parcalar) {
+    const p = !yenidenSirala ? ham : ham.replace(/^(\s*)\d{1,2}([.)]\s)/, (_m, bas: string, ek: string) => `${bas}${++no}${ek}`);
     if (!out) out = p;
     else if (/^\s*(?:[-*•–]|\d{1,2}[.)])\s/.test(p) || /:$/.test(out)) out += `\n${p}`;
     else out += ` ${p}`;

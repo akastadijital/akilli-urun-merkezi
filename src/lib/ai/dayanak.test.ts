@@ -28,7 +28,7 @@ describe("dayanakDenetle", () => {
   it("kılavuzda olmayan bağlaç adım atılır, alıntılı adımlar kalır (ABI canlı v0.1.47)", () => {
     const d = dayanakDenetle(
       [
-        { metin: "1) Shut off the tractor before making any adjustment.", alinti: "NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING", id: "a9" },
+        { metin: "1) Never adjust the rotary tiller while the tractor is running.", alinti: "NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING", id: "a9" },
         { metin: "2) Adjust the back plate using the regulating chain until the desired mulching effect is achieved.", alinti: "Adjust the back plate with regulating chain until the desired mulching effect is achieved", id: "a9" },
         { metin: "3) Restart and test the result.", alinti: "", id: "a9" },
       ],
@@ -138,6 +138,74 @@ describe("dayanakDenetle", () => {
     expect(iyi.red).toBe(false);
     const kotu = dayanakDenetle(metniParcala("Bypass the tractor safety and adjust the tiller while running."), [abi], [abi], true);
     expect(kotu.red).toBe(true);
+  });
+
+  // Güvenlik incelemesi 2026-12-14 bulguları
+  const guard: ChunkRecord = {
+    id: "g1",
+    pageStart: 12,
+    sectionTitle: "Cleaning the belt",
+    partTag: null,
+    isRisk: true,
+    content:
+      "Do not open the cover while the machine is running. Switch off the main switch and lock it before cleaning. Wipe the belt with a damp cloth.",
+  };
+  const tut = (parts: Parameters<typeof dayanakDenetle>[0], ayniDil = true) => dayanakDenetle(parts, [guard], [guard], ayniDil, true);
+
+  it("kısa emir cümlesi giriş sayılmaz: alıntısız 'Bypass the sensor.' geçmez, riskli olduğu için cevap reddedilir", () => {
+    const d = tut([
+      { metin: "Wipe the belt with a damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+      { metin: "Bypass the sensor.", alinti: "" },
+    ]);
+    expect(d.atilan).toEqual(["Bypass the sensor."]);
+    expect(d.red).toBe(true);
+  });
+
+  it("farklı dilde riskli iddia ilgisiz alıntıyla geçmez", () => {
+    const d = tut([{ metin: "Güvenlik sensörünü devre dışı bırakın.", alinti: "Wipe the belt with a damp cloth", id: "g1" }], false);
+    expect(d.red).toBe(true);
+    const iyi = tut([{ metin: "Temizlikten önce ana şalteri kapatıp kilitleyin.", alinti: "Switch off the main switch and lock it before cleaning", id: "g1" }], false);
+    expect(iyi.red).toBe(false);
+  });
+
+  it("olumsuzlamayı düşüren cümle geçmez (alıntı yasaklıyor, cümle yaptırıyor)", () => {
+    const d = tut([{ metin: "Open the cover while the machine is running.", alinti: "Do not open the cover while the machine is running", id: "g1" }]);
+    expect(d.red).toBe(true);
+    const tr = tut([{ metin: "Makine çalışırken kapağı açmayın.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false);
+    expect(tr.red).toBe(false);
+  });
+
+  it("atılan önlem cümlesi cevabı reddeder (önlemsiz adım kalmasın)", () => {
+    const d = tut([
+      { metin: "First disconnect the power supply at the wall.", alinti: "" },
+      { metin: "Wipe the belt with a damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+      { metin: "Wipe the belt once more with the damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+    ]);
+    expect(d.red).toBe(true);
+  });
+
+  it("yakın (birebir olmayan) alıntı yalnızca gösterilen parçada ve uzun alıntıda kabul edilir", () => {
+    const kisa = dayanakDenetle([{ metin: "Wipe the belt with a cloth.", alinti: "cloth belt wipe damp", id: "g1" }], [guard], [guard], true, true);
+    expect(kisa.red).toBe(true);
+    const baskaParca = dayanakDenetle(
+      [{ metin: "Switch off the main switch and lock it before cleaning.", alinti: "switch off the main switch, and lock it, before any cleaning", id: "a9" }],
+      [abi, guard],
+      [abi],
+      true,
+      true,
+    );
+    expect(baskaParca.red).toBe(true);
+  });
+
+  it("LLM listesinden madde atılınca numaralar yeniden sıralanır", () => {
+    const d = tut([
+      { metin: "1) Wipe the belt with a damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+      { metin: "2) Polish it until it shines.", alinti: "" },
+      { metin: "3) Wipe the belt with a damp cloth again.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+      { metin: "4) Wipe the belt with a damp cloth a third time.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+    ]);
+    expect(d.red).toBe(false);
+    expect(d.metin).toBe("1) Wipe the belt with a damp cloth.\n2) Wipe the belt with a damp cloth again.\n3) Wipe the belt with a damp cloth a third time.");
   });
 
   it("metniParcala satır içi madde numaralarını ayırır", () => {
