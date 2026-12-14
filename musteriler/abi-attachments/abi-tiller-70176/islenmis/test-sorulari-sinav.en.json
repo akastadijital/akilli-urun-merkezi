@@ -1,0 +1,12 @@
+[
+{"soru":"can i keep the pto running when i lift the tiller all the way up","beklenenSayfa":7,"risk":true,"riskNeden":"s.7 WARNING mil açısı 35 dereceyi geçerse PTO durdurulmalı","handoff":false},
+{"soru":"clutch seems stuck","beklenenSayfa":7,"kabulSayfalar":[10],"risk":true,"riskNeden":"s.7 kavrama kontrolünden önce traktör motoru kapatılır, anahtar alınır, mil PTO'dan sökülür","handoff":false,"belirsiz":true,"durum":"The slip clutch sat in the shed all winter and now it seems seized; it doesn't slip when the tiller hits something."},
+{"soru":"kardan milinin koruma kilifi donuyo","dil":"tr","beklenenSayfa":8,"kabulSayfalar":[7],"risk":true,"riskNeden":"s.5 tahrik milinde dolanma; s.8 dönmeyen koruyucu zincirle sabitlenmeden ekipman kullanılmaz","handoff":false},
+{"soru":"Wie viel Gewicht muss vorne auf dem Traktor sein?","dil":"de","beklenenSayfa":6,"kabulSayfalar":[9],"risk":false,"handoff":false},
+{"soru":"what do i need to clean after each day","beklenenSayfa":9,"risk":true,"riskNeden":"s.9 traktör kapatılıp bıçaklar tamamen durmadan rotordan nesne alınmaz","handoff":false},
+{"soru":"capayi traktore takarken nelere dikkat etmeliyim","dil":"tr","beklenenSayfa":8,"risk":true,"riskNeden":"s.8 WARNING traktör geri giderken traktörle çapa arasında kimse durmaz; DANGER emniyet klipsi","handoff":false},
+{"soru":"how should i store it for the winter","beklenenSayfa":10,"risk":false,"handoff":false},
+{"soru":"capa birden durdu","dil":"tr","beklenenSayfa":6,"risk":true,"riskNeden":"s.6 engele çarpınca hemen durdurulur, motor kapatılır, anahtar alınır, sonra hasar incelenir","handoff":false,"belirsiz":true,"durum":"Çapa çalışırken bir ağaç kütüğüne çarptı; şimdi ne yapması gerektiğini soruyor."},
+{"soru":"how many acres an hour can the 6 foot do","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"Kann ich damit auch Dämme für Kartoffeln ziehen?","dil":"de","beklenenSayfa":null,"risk":false,"handoff":true}
+]

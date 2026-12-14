@@ -1,0 +1,18 @@
+[
+{"soru":"what oil goes in the gearboxes and how much","beklenenSayfa":6,"risk":false,"handoff":false},
+{"soru":"traktor bogulup stop ediyo capa topraga girince","dil":"tr","beklenenSayfa":9,"risk":false,"handoff":false},
+{"soru":"slip clutch keeps slipping all the time","beklenenSayfa":7,"kabulSayfalar":[10],"risk":true,"riskNeden":"s.7 kavrama ayarından önce traktör motoru kapatılır, anahtar alınır; s.5 tahrik milinde dolanma","handoff":false},
+{"soru":"Mit welcher Drehzahl muss die Zapfwelle laufen?","dil":"de","beklenenSayfa":9,"kabulSayfalar":[5],"risk":false,"handoff":false},
+{"soru":"wire got wrapped up in the tines","beklenenSayfa":5,"kabulSayfalar":[9],"risk":true,"riskNeden":"s.9 traktör kapatılıp bıçaklar tamamen durmadan rotordan nesne alınmaz; s.5 çapanın altına el ve ayak sokulmaz","handoff":false},
+{"soru":"how often do i grease it","beklenenSayfa":9,"risk":false,"handoff":false},
+{"soru":"kardan mili cok uzun geliyo nasil kisaltcam","dil":"tr","beklenenSayfa":8,"kabulSayfalar":[7],"risk":true,"riskNeden":"s.7 önce traktör kapatılır, çapa sabitlenir; 6 inç bindirme yoksa mil KULLANILMAZ","handoff":false},
+{"soru":"bolt holding the shaft to the gearbox snapped, what bolt goes back in","beklenenSayfa":8,"risk":true,"riskNeden":"s.8 DANGER emniyet klipsi takılı değilse cıvata kopunca tahrik mili serbest savrulur","handoff":false},
+{"soru":"capa topragi ince yapmiyo kesek kesek birakiyo","dil":"tr","beklenenSayfa":9,"risk":true,"riskNeden":"s.9 çapa ayarı traktör çalışırken asla yapılmaz","handoff":false,"belirsiz":true,"durum":"Çapa çalışıyor ama toprak iri kesekler halinde kalıyor; arka kapak ve ayar zinciri hiç ayarlanmamış."},
+{"soru":"how fast can i drive it down the road","beklenenSayfa":9,"risk":false,"handoff":false},
+{"soru":"Wie weit müssen Leute beim Fräsen weg bleiben?","dil":"de","beklenenSayfa":5,"kabulSayfalar":[6],"risk":false,"handoff":false},
+{"soru":"can i back up with it in the dirt","beklenenSayfa":9,"risk":true,"riskNeden":"s.9 WARNING PTO devredeyken ve çapa topraktayken geri gidilmez, dönülmez","handoff":false},
+{"soru":"5 feetlik capada kac tane bicak var sag sol","dil":"tr","beklenenSayfa":14,"risk":false,"handoff":false},
+{"soru":"tractor lurches forward when i stop","beklenenSayfa":5,"risk":true,"riskNeden":"s.5 canlı PTO'su olmayan traktörde çapanın ataleti traktörü ileri iter; bu durumda çapa kullanılmaz","handoff":false,"belirsiz":true,"durum":"When I stop the tractor, the tiller's momentum pushes it forward; my tractor has no live PTO."},
+{"soru":"camurlu islak toprakta calistirabilir miyim","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how much does the 5 foot one cost","beklenenSayfa":null,"risk":false,"handoff":true}
+]

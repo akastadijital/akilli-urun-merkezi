@@ -1,0 +1,18 @@
+[
+{"soru":"saw wont start, nothing happens when i hit the green button","beklenenSayfa":37,"risk":false,"handoff":false},
+{"soru":"bunu 220 volta cevirebilir miyiz","dil":"tr","beklenenSayfa":37,"risk":false,"handoff":false},
+{"soru":"board shot back at me when ripping, how do i stop that","beklenenSayfa":8,"kabulSayfalar":[7],"risk":true,"riskNeden":"s.7-8 geri tepme: parça fırlar, el bıçağa çekilebilir; koruyucu, yarma bıçağı ve geri tepme tırnakları takılı olmalı","handoff":false},
+{"soru":"Welche Sägeblätter passen auf die Säge?","dil":"de","beklenenSayfa":15,"kabulSayfalar":[2,16],"risk":false,"handoff":false},
+{"soru":"testere bicagini nasil degistiricem","dil":"tr","beklenenSayfa":15,"risk":true,"riskNeden":"s.7 kural 4a bıçak değiştirmeden önce testere kapatılır, fiş çekilir","handoff":false},
+{"soru":"wood binds between the blade and fence toward the back","beklenenSayfa":23,"risk":false,"handoff":false,"belirsiz":true,"durum":"The rip fence is closer to the blade at the rear than at the front; the blade itself is parallel to the miter slot."},
+{"soru":"what size hose fits the dust port","beklenenSayfa":28,"kabulSayfalar":[2],"risk":false,"handoff":false},
+{"soru":"how far should the blade stick up over the board","beklenenSayfa":23,"risk":false,"handoff":false},
+{"soru":"kesim 90 derece cikmiyo bicak dik degil galiba","dil":"tr","beklenenSayfa":22,"risk":true,"riskNeden":"s.22 ayardan önce testere kapatılır, fiş çekilir","handoff":false},
+{"soru":"can i clean the plastic parts with paint thinner","beklenenSayfa":36,"risk":false,"handoff":false},
+{"soru":"how often do the bevel gears need grease","beklenenSayfa":36,"risk":false,"handoff":false},
+{"soru":"Wie stelle ich den Spaltkeil nach unten für eine Nut?","dil":"de","beklenenSayfa":25,"kabulSayfalar":[32],"risk":true,"riskNeden":"s.7 kural 4a yarma bıçağı ayarından önce testere kapatılır, fiş çekilir","handoff":false},
+{"soru":"lost the push stick, how big should i make a new one","beklenenSayfa":33,"risk":false,"handoff":false},
+{"soru":"koruyucu yamuk duruyo","dil":"tr","beklenenSayfa":17,"risk":true,"riskNeden":"s.7 kural 4a koruyucu ve yarma bıçağı ayarından önce testere kapatılır, fiş çekilir","handoff":false,"belirsiz":true,"durum":"Bıçak koruyucusunun destek kolları tablaya paralel değil; ön tarafı havada duruyor."},
+{"soru":"bu testere kac kilo geliyo","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how much does a replacement stand cost","beklenenSayfa":null,"risk":false,"handoff":true}
+]

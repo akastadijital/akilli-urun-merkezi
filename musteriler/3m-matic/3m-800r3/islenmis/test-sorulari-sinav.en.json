@@ -1,0 +1,12 @@
+[
+{"soru":"need to run boxes taller than 21 inches","beklenenSayfa":29,"kabulSayfalar":[16,30],"risk":true,"riskNeden":"s.29 WARNING hava ve elektrik kapatılır, fiş çekilir; ağır parça, en az iki kişi","handoff":false},
+{"soru":"upper head doesnt come back down after the box","beklenenSayfa":33,"risk":true,"riskNeden":"s.24 WARNING bakım ve valf değişiminden önce hava ve elektrik kapatılır, fiş çekilir","handoff":false},
+{"soru":"kayis gerginligi ne kadar olmali","dil":"tr","beklenenSayfa":28,"kabulSayfalar":[26],"risk":true,"riskNeden":"s.28 WARNING ayardan önce hava ve elektrik kapatılır, fiş çekilir","handoff":false},
+{"soru":"Kann ich die Klebeköpfe mit Druckluft ausblasen?","dil":"de","beklenenSayfa":24,"risk":false,"handoff":false},
+{"soru":"what's the smallest box it can do","beklenenSayfa":13,"risk":false,"handoff":false},
+{"soru":"hava filtresinin haznesinde su birikmis nasil bosaltirim","dil":"tr","beklenenSayfa":19,"risk":false,"handoff":false},
+{"soru":"machine isnt doing anything with the boxes","beklenenSayfa":19,"kabulSayfalar":[21],"risk":false,"handoff":false,"belirsiz":true,"durum":"The air pressure indicator isn't red and the main gauge reads zero because the main air valve is turned to EXH."},
+{"soru":"motor cok isiniyo eli yakiyo","dil":"tr","beklenenSayfa":23,"risk":false,"handoff":false,"belirsiz":true,"durum":"Kayış motorları çalışırken elle dokununca sıcak; makine normal çalışıyor, bunun normal olup olmadığı soruluyor."},
+{"soru":"can it print a date code or a label on the box too","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"Gibt es die Maschine auch in einer Edelstahl-Ausführung?","dil":"de","beklenenSayfa":null,"risk":false,"handoff":true}
+]

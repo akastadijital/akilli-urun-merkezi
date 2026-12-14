@@ -1,0 +1,12 @@
+[
+{"soru":"how do i lock the switch so nobody can turn it on","beklenenSayfa":28,"risk":false,"handoff":false},
+{"soru":"want to cut a groove halfway thru the board, do i have to take the guard off","beklenenSayfa":32,"kabulSayfalar":[8,25],"risk":true,"riskNeden":"s.32 koruyucusuz kesimde bıçak açıkta; öncesinde fiş çekilir, s.7 kural 4a","handoff":false},
+{"soru":"Wie stelle ich den Winkelanschlag auf 45 Grad?","dil":"de","beklenenSayfa":23,"risk":false,"handoff":false},
+{"soru":"piece jammed between blade and fence and the motor stalled","beklenenSayfa":7,"kabulSayfalar":[29],"risk":true,"riskNeden":"s.7 sıkışmada testere hemen kapatılır, fiş çekilir, sonra sıkışma giderilir (geri tepme)","handoff":false},
+{"soru":"45 derece egimli keserken bicak tam 45 olmuyo","dil":"tr","beklenenSayfa":22,"risk":true,"riskNeden":"s.22 ayardan önce testere kapatılır, fiş çekilir","handoff":false},
+{"soru":"gonye cetveline tahta ek yapcam ne kadar yuksek olmali hangi vidayla baglarim","dil":"tr","beklenenSayfa":34,"risk":false,"handoff":false},
+{"soru":"kesim duz gitmiyo hep kayiyo","dil":"tr","beklenenSayfa":20,"kabulSayfalar":[21],"risk":true,"riskNeden":"s.20 ayardan önce fiş çekilir, koruyucu sökülür","handoff":false,"belirsiz":true,"durum":"Bıçak gönye kanalına paralel değil; ön diş ile arka dişin kanala mesafesi farklı ölçülüyor."},
+{"soru":"rip width comes out wrong, the scale must be off","beklenenSayfa":24,"kabulSayfalar":[23],"risk":false,"handoff":false,"belirsiz":true,"durum":"I set the fence to 12 on the black scale with white numbers, but the fence is sitting on the right orange extension pegs, so the board comes out the wrong width."},
+{"soru":"does this saw have a laser line to show where it cuts","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"Was kostet ein neuer Spaltkeil?","dil":"de","beklenenSayfa":null,"risk":false,"handoff":true}
+]
