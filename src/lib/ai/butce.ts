@@ -47,7 +47,7 @@ export function withBudget(inner: LlmProvider, opt: ButceSecenek): LlmProvider &
     name: inner.name,
     durum: () => ({ ...durum }),
     async complete(input) {
-      const anahtar = `${input.system}\u0000${input.user}`;
+      const anahtar = `${input.system}\u0000${input.user}\u0000${input.sema ? JSON.stringify(input.sema) : ""}`;
       if (onbellekAcik) {
         const hit = onbellek.get(anahtar);
         if (hit && now() - hit.t < ONBELLEK_OMUR_MS) return hit.cevap;

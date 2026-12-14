@@ -27,6 +27,12 @@ interface Messages {
    */
   teshis: string;
   teshisHicbiri: string;
+  /**
+   * LLM'in netleştirici sorusunun sabit başı (kararlar.md 2026-12-14): kılavuz aynı belirti için farklı çözümlü birkaç durum
+   * anlatıyorsa önce hangisi olduğu sorulur. Soru ve seçenekler LLM'den gelir, seçenekler kılavuzdan alıntıyla doğrulanır.
+   * Konuşmada bir kez sorulur (bu metin geçmişte aranır).
+   */
+  soruOnek: string;
   /** Sohbet cümlesine (selam, teşekkür…) sabit cevap: LLM çağrılmaz, kılavuz iddiası yoktur. */
   sohbet: Record<SohbetTuru, string>;
 }
@@ -55,6 +61,7 @@ export const messages: Record<Locale, Messages> = {
     teshis:
       "Kılavuzda bu soruya doğrudan bir cevap bulamadım. Sorununuz aşağıdaki bölümlerden biriyle mi ilgili? Hiçbiri uymuyorsa sizi yetkili servise yönlendiririm.",
     teshisHicbiri: "Hiçbiri uymuyor, yetkili servis",
+    soruOnek: "Doğru adımları verebilmem için bir şey sormam gerekiyor:",
     sohbet: {
       selam:
         "Merhaba! Ben bu ürünün servis asistanıyım. Yaşadığınız sorunu, ekrandaki hata kodunu ya da merak ettiğiniz konuyu yazın; üreticinin kılavuzundan sayfa numarasıyla cevaplayayım.",
@@ -89,6 +96,7 @@ export const messages: Record<Locale, Messages> = {
     teshis:
       "I could not find a direct answer to this in the manual. Is your problem related to one of the sections below? If none of them fits, I will refer you to the authorized service.",
     teshisHicbiri: "None fit, authorized service",
+    soruOnek: "To give you the right steps, I need to ask one thing:",
     sohbet: {
       selam:
         "Hello! I am the service assistant for this product. Describe your problem, the error code on the display or what you would like to know, and I will answer from the manufacturer's manual with the page number.",
@@ -123,6 +131,7 @@ export const messages: Record<Locale, Messages> = {
     teshis:
       "Ich habe in der Betriebsanleitung keine direkte Antwort darauf gefunden. Betrifft Ihr Problem einen der folgenden Abschnitte? Wenn keiner passt, verweise ich Sie an den autorisierten Service.",
     teshisHicbiri: "Keiner passt, autorisierter Service",
+    soruOnek: "Damit ich Ihnen die richtigen Schritte nennen kann, muss ich kurz nachfragen:",
     sohbet: {
       selam:
         "Hallo! Ich bin der Service-Assistent für dieses Produkt. Beschreiben Sie Ihr Problem, den Fehlercode im Display oder Ihre Frage; ich antworte aus der Betriebsanleitung des Herstellers mit Seitenangabe.",

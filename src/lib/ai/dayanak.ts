@@ -12,6 +12,19 @@ export interface CevapParcasi {
   metin: string;
   alinti?: string;
   id?: string;
+  /** Adım adım kontrolde kontrol numarası (1, 2, 3…); giriş/önlem ve kontrol dışı cevapta 0 ya da yok. */
+  kontrol?: number;
+}
+
+/** Bir parçanın denetim sonucu (girdiyle aynı sırada): adım adım kontrol maddeleri bunlardan kurulur. */
+export interface ParcaSonucu {
+  metin: string;
+  /** Yayınlanan cevapta kaldı mı (giriş cümlesi dahil). */
+  tutuldu: boolean;
+  /** Kılavuz iddiası taşımayan kısa giriş cümlesi ("Şu adımları izleyin:"). */
+  giris: boolean;
+  /** Cümlenin dayandığı parça (alıntının geçtiği ya da eski biçimde en çok örtüştüğü). */
+  kaynak?: ChunkRecord;
 }
 
 export interface DayanakSonucu {
@@ -23,6 +36,8 @@ export interface DayanakSonucu {
   dayanak: ChunkRecord[];
   /** true: cevap bütünüyle reddedildi (çağıran alıntıya düşer). */
   red: boolean;
+  /** Girdideki her parçanın sonucu, aynı sırada. */
+  parcalar: ParcaSonucu[];
 }
 
 // ≥4 harfli ama anlam taşımayan sözcükler (tr/en/de; sadeleştirilmiş). İçerik oranından düşülür.
@@ -163,17 +178,23 @@ export function dayanakDenetle(
   const tutulan: string[] = [];
   const atilan: string[] = [];
   const dayanak: ChunkRecord[] = [];
+  const sonuclar: ParcaSonucu[] = [];
   let icerikTutulan = 0;
   let kritikAtildi = false;
 
   for (const p of parcalar) {
     const metin = p.metin.trim();
-    if (!metin) continue;
+    if (!metin) {
+      sonuclar.push({ metin, tutuldu: false, giris: false });
+      continue;
+    }
     if (girisMi(metin)) {
       tutulan.push(metin);
+      sonuclar.push({ metin, tutuldu: true, giris: true });
       continue;
     }
     let tamam = false;
+    let dayandigi: ChunkRecord | undefined;
     const alinti = p.alinti?.trim() ?? "";
     if (alinti && kokler(alinti).length >= MIN_ALINTI_KOK) {
       const a = duz(alinti);
@@ -196,20 +217,18 @@ export function dayanakDenetle(
         (!olumsuz(alinti) || olumsuz(metin));
       if (kaynak && icerikTamam) {
         tamam = true;
+        dayandigi = kaynak;
         if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
       }
     }
     // Alıntısız ya da alıntısı tutmayan cümle: aynı dilde, gösterilen parçalarla güçlü sözcük örtüşmesi yeterli (eski biçim
     // ve LLM'in alıntıyı biraz değiştirdiği durum). Farklı dilde ölçülemez: atılır.
     // Eski biçimde cümle TEK bir parçayla örtüşmeli (parçaların birleşik sözcük torbası değil) ve riskli cümle alıntı ister.
-    if (
-      !tamam &&
-      !alintiZorunlu &&
-      ayniDil &&
-      !riskli(metin) &&
-      kullanilan.some((c) => ortusme(metin, parcaKok(c)) >= ALINTISIZ_ESIK)
-    )
-      tamam = true;
+    if (!tamam && !alintiZorunlu && ayniDil && !riskli(metin)) {
+      dayandigi = kullanilan.find((c) => ortusme(metin, parcaKok(c)) >= ALINTISIZ_ESIK);
+      tamam = dayandigi !== undefined;
+    }
+    sonuclar.push({ metin, tutuldu: tamam, giris: false, ...(tamam && dayandigi ? { kaynak: dayandigi } : {}) });
     if (tamam) {
       tutulan.push(metin);
       icerikTutulan++;
@@ -228,8 +247,43 @@ export function dayanakDenetle(
   const no = (t: string) => /^\s*(\d{1,2})[.)]\s/.exec(t)?.[1];
   const tumNo = parcalar.map((p) => no(p.metin.trim())).filter((x): x is string => !!x).map(Number);
   const yenidenSirala = atilan.some((t) => no(t)) && tumNo.length > 1 && tumNo.every((n, i) => n === i + 1);
-  return { metin: red ? "" : birlestir(tutulan, yenidenSirala), atilan, dayanak, red };
+  return { metin: red ? "" : birlestir(tutulan, yenidenSirala), atilan, dayanak, red, parcalar: sonuclar };
 }
+
+/** Seçenek alıntısı en az bu kadar içerik kökü taşımalı ("thread breaks" = 2). */
+const MIN_SECENEK_KOK = 2;
+/** Aynı dilde seçenek metninin içerik köklerinin en az bu oranı alıntısında geçmeli. */
+const SECENEK_ESIK = 0.5;
+
+/**
+ * Netleştirici sorunun bir seçeneği ("İplik kopuyor") kılavuza dayanıyor mu: alıntı LLM'e verilen bir parçada BİREBİR geçmeli
+ * (önce gösterilen parça), en az 2 içerik köklü olmalı; aynı dilde seçenek metni alıntısını anlatmalı; emniyet atlatma eylemi
+ * olmamalı; alıntı olumsuzsa ("does not start") seçenek de olumsuz olmalı. Dayandığı parça ya da undefined.
+ */
+export function secenekDayanagi(
+  metin: string,
+  alinti: string,
+  adaylar: ChunkRecord[],
+  id: string | undefined,
+  ayniDil: boolean,
+): ChunkRecord | undefined {
+  const a = alinti.trim();
+  const aKok = kokler(a);
+  if (aKok.length < MIN_SECENEK_KOK) return undefined;
+  if (ATLATMA.test(normalize(metin))) return undefined;
+  if (olumsuz(a) && !olumsuz(metin)) return undefined;
+  if (ayniDil && ortusme(metin, new Set(aKok)) < SECENEK_ESIK) return undefined;
+  const d = duz(a);
+  const birebir = (c: ChunkRecord) => duz(`${c.sectionTitle} ${c.content}`).includes(d);
+  const once = id ? adaylar.find((c) => c.id === id) : undefined;
+  return once && birebir(once) ? once : adaylar.find(birebir);
+}
+
+/** Adım adım kontrol maddesinin görünen metni: baştaki madde numarası atılır (arayüz "Kontrol 2/3" yazar). */
+export const kontrolMetni = (t: string) => maddesiz(t);
+
+/** Parçaları birleştirir (madde numaralı parça yeni satıra); adım adım kontrol maddeleri için. */
+export const parcalariBirlestir = (parcalar: string[]) => birlestir(parcalar, false);
 
 /**
  * Tutulan parçaları birleştirir: madde numaralı parça yeni satıra, öbürleri aynı satıra. Madde numaraları yeniden sıralanır

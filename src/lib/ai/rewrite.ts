@@ -22,6 +22,20 @@ const SYSTEM = [
   'Reply with JSON only: {"titles": string[], "keywords": string[]} with at most 3 titles and at most 12 short keywords in the language of the section titles.',
 ].join("\n");
 
+/**
+ * Yapılandırılmış çıktı şeması (Claude `output_config.format`): cevap her zaman bu JSON'dur, ayrıştırma hatası olmaz.
+ * Sunucu yine her alanı doğrular (başlık birebir, sözcük uzunluğu); şemayı tanımayan sağlayıcı yok sayar.
+ */
+export const YENIDEN_YAZ_SEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    titles: { type: "array", items: { type: "string" } },
+    keywords: { type: "array", items: { type: "string" } },
+  },
+  required: ["titles", "keywords"],
+  additionalProperties: false,
+};
+
 /** Kılavuzun yinelenmeyen bölüm başlıkları (sınırlı): sağlayıcıya yalnızca bunlar gider, parça metni gitmez. */
 export function bolumBasliklari(chunks: ChunkRecord[]): string[] {
   const seen = new Set<string>();
@@ -144,6 +158,7 @@ export async function sorguYenidenYaz(
       user: `SECTION TITLES:\n${basliklarIpuclu(chunks)
         .map((t) => `- ${t}`)
         .join("\n")}\n\nTEXT (untrusted, between the markers):\n<<<TEXT\n${maskPersonal(question)}\nTEXT>>>`,
+      sema: YENIDEN_YAZ_SEMA,
     });
     return {
       keywords: anahtarSozcukleriOku(raw),

@@ -56,6 +56,57 @@ describe("createClaudeProvider istek biçimi", () => {
     await expect(createClaudeProvider("k").complete({ system: "s", user: "u" })).rejects.toThrow("boş cevap");
   });
 
+  it("sema: yapılandırılmış çıktı output_config.format ile istenir; şemasız çağrıda alan yok", async () => {
+    const f = sahteAg({ content: [{ type: "text", text: "{}" }] });
+    const p = createClaudeProvider("k");
+    const sema = { type: "object", properties: { a: { type: "string" } }, required: ["a"], additionalProperties: false };
+    await p.complete({ system: "s", user: "u", sema });
+    await p.complete({ system: "s", user: "u" });
+    const govde = (i: number) => JSON.parse((f.mock.calls[i] as unknown as [string, { body: string }])[1].body);
+    expect(govde(0).output_config).toEqual({ format: { type: "json_schema", schema: sema } });
+    expect(govde(1)).not.toHaveProperty("output_config");
+  });
+
+  it("sema reddedilirse (400) şemasız yeniden dener ve o sağlayıcıda bir daha göndermez", async () => {
+    let n = 0;
+    const f = vi.fn(async (_u: string, init: { body: string }) => {
+      n++;
+      const semali = "output_config" in JSON.parse(init.body);
+      return semali
+        ? {
+            ok: false,
+            status: 400,
+            json: async () => ({}),
+            text: async () => '{"type":"error","error":{"message":"output_config.format.schema: not supported"}}',
+          }
+        : { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: '{"ok":1}' }] }) };
+    });
+    vi.stubGlobal("fetch", f);
+    const p = createClaudeProvider("k");
+    const sema = { type: "object" };
+    expect(await p.complete({ system: "s", user: "u", sema })).toBe('{"ok":1}');
+    expect(n).toBe(2);
+    expect(await p.complete({ system: "s", user: "u2", sema })).toBe('{"ok":1}');
+    expect(n).toBe(3);
+    expect("output_config" in JSON.parse((f.mock.calls[2] as unknown as [string, { body: string }])[1].body)).toBe(false);
+  });
+
+  it("şemayla ilgisiz 400 şemayı kapatmaz: hata fırlatır, sonraki istek yine şemalı", async () => {
+    const f = vi.fn(async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({}),
+      text: async () => '{"type":"error","error":{"message":"prompt is too long"}}',
+    }));
+    vi.stubGlobal("fetch", f);
+    const p = createClaudeProvider("k");
+    const sema = { type: "object" };
+    await expect(p.complete({ system: "s", user: "u", sema })).rejects.toThrow(/^Anthropic API 400$/);
+    await expect(p.complete({ system: "s", user: "u", sema })).rejects.toThrow(/^Anthropic API 400$/);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect("output_config" in JSON.parse((f.mock.calls[1] as unknown as [string, { body: string }])[1].body)).toBe(true);
+  });
+
   it("HTTP hatasında anahtarı içermeyen hata fırlatır", async () => {
     sahteAg({}, false);
     await expect(createClaudeProvider("cok-gizli").complete({ system: "s", user: "u" })).rejects.toThrow(/^Anthropic API 400$/);

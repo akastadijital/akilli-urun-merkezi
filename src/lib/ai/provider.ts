@@ -4,13 +4,22 @@
 import { gunlukLimitOku, withBudget } from "./butce";
 import { kullanimEkle } from "./kullanim";
 
+export interface LlmIstek {
+  system: string;
+  user: string;
+  /** Sistem metni uzun ve istekler arasında aynıysa (tam kılavuz) sağlayıcı önbelleğe alır (Claude prompt caching). */
+  onbellek?: boolean;
+  /**
+   * JSON şeması (yapılandırılmış çıktı): sağlayıcı destekliyorsa cevap bu şemaya uyan JSON olur, bozuk/eksik JSON yüzünden
+   * cevap kaybolmaz. Desteklemeyen sağlayıcı yok sayar; ayrıştırıcılar yine hoşgörülüdür (şemasız cevap da okunur).
+   */
+  sema?: Record<string, unknown>;
+}
+
 export interface LlmProvider {
   name: string;
-  /**
-   * Sistem + kullanıcı metni ver, ham metin cevabı al. Hata fırlatabilir.
-   * onbellek: sistem metni uzun ve istekler arasında aynıysa (tam kılavuz) sağlayıcı önbelleğe alır (Claude prompt caching).
-   */
-  complete(input: { system: string; user: string; onbellek?: boolean }): Promise<string>;
+  /** Sistem + kullanıcı metni ver, ham metin cevabı al. Hata fırlatabilir. */
+  complete(input: LlmIstek): Promise<string>;
 }
 
 /** Bir çağrının jeton kullanımı (maliyet ölçümü için; ai-test toplar). */
@@ -27,27 +36,42 @@ export function createClaudeProvider(
   model = "claude-haiku-5-5",
   onKullanim?: (k: LlmKullanim) => void,
 ): LlmProvider {
+  // Yapılandırılmış çıktı (output_config.format) reddedilirse (400 ve hata metni şemadan söz ediyor: model/hesap desteklemiyor)
+  // şemasız yeniden denenir ve bu sağlayıcı örneğinde bir daha gönderilmez: özellik yokken her soru alıntıya düşmesin. Başka
+  // nedenli 400 (örn. istek fazla uzun) şemayı kapatmaz.
+  let semaKapali = false;
+  const istek = (system: string, user: string, onbellek: boolean | undefined, sema: Record<string, unknown> | undefined) =>
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      // Haiku 5.5 / Sonnet 5.5: varsayılan dışı temperature/top_p/top_k 400 verir (gönderilmez). Düşünme varsayılan açıktır ve
+      // max_tokens'tan harcar; 700 düşünmeyle bitip cevap metnini kesebilirdi, bu yüzden pay geniş tutulur (cevap kısa kalır).
+      body: JSON.stringify({
+        model,
+        max_tokens: 4000,
+        // Tam kılavuz: kılavuz sistem metnindedir ve her soruda aynıdır; önbellekten okunur (~%10 fiyat, daha hızlı).
+        system: onbellek ? [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] : system,
+        messages: [{ role: "user", content: user }],
+        ...(sema ? { output_config: { format: { type: "json_schema", schema: sema } } } : {}),
+      }),
+      signal: AbortSignal.timeout(onbellek ? 90_000 : 30_000),
+    });
   return {
     name: `claude:${model}`,
-    async complete({ system, user, onbellek }) {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-        },
-        // Haiku 5.5 / Sonnet 5.5: varsayılan dışı temperature/top_p/top_k 400 verir (gönderilmez). Düşünme varsayılan açıktır ve
-        // max_tokens'tan harcar; 700 düşünmeyle bitip cevap metnini kesebilirdi, bu yüzden pay geniş tutulur (cevap kısa kalır).
-        body: JSON.stringify({
-          model,
-          max_tokens: 4000,
-          // Tam kılavuz: kılavuz sistem metnindedir ve her soruda aynıdır; önbellekten okunur (~%10 fiyat, daha hızlı).
-          system: onbellek ? [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] : system,
-          messages: [{ role: "user", content: user }],
-        }),
-        signal: AbortSignal.timeout(onbellek ? 90_000 : 30_000),
-      });
+    async complete({ system, user, onbellek, sema }) {
+      const semali = sema && !semaKapali ? sema : undefined;
+      let res = await istek(system, user, onbellek, semali);
+      if (!res.ok && res.status === 400 && semali) {
+        const hata = await res.text().catch(() => "");
+        if (!/output_config|json_schema|schema|format/i.test(hata)) throw new Error("Anthropic API 400");
+        semaKapali = true;
+        console.warn("Anthropic API yapılandırılmış çıktıyı reddetti (400); şemasız devam ediliyor.");
+        res = await istek(system, user, onbellek, undefined);
+      }
       if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
       const data = (await res.json()) as {
         content?: { type: string; text?: string }[];
