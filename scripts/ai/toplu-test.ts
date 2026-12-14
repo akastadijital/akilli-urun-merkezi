@@ -6,6 +6,7 @@
 //   --sec: yalnızca yolunda bu alt dize geçen soru dosyaları (örn. "prusa", "canli"; virgülle birden çok). --haric: yolunda bu alt dize geçenler
 //     atlanır (örn. "sinav": ayrılmış sınav setleri yalnızca son ölçümde koşulur).
 //   --tekrar N: her soru dosyası N kez koşulur (kararsız sorular raporlanır).
+//   --ayrinti: raporlarda soru başına tanı satırları (arama, bölüm seçimi, ham LLM cevabı, ret nedeni; saglayici-testi).
 // Her soru dosyası, aynı klasördeki aynı dilli paketle (paket.<dil>.json) koşulur; her biri kendi raporunu yazar.
 // Harcama koruması saglayici-testi'nde: koşu başına en çok --limit gerçek çağrı (varsayılan 120).
 import { spawnSync } from "node:child_process";
@@ -100,7 +101,7 @@ function main() {
     console.log(`→ ${i.sorular}`);
     const r = spawnSync(
       process.execPath,
-      ["--import", "tsx", "scripts/ai/saglayici-testi.ts", "--paket", i.paket, "--sorular", i.sorular, "--saglayici", saglayici, "--cikti", rapor, ...(limit ? ["--limit", limit] : []), ...(adres ? ["--adres", adres] : []), ...(aralik ? ["--aralik", aralik] : []), ...(tekrar > 1 ? ["--tekrar", String(tekrar)] : [])],
+      ["--import", "tsx", "scripts/ai/saglayici-testi.ts", "--paket", i.paket, "--sorular", i.sorular, "--saglayici", saglayici, "--cikti", rapor, ...(limit ? ["--limit", limit] : []), ...(adres ? ["--adres", adres] : []), ...(aralik ? ["--aralik", aralik] : []), ...(tekrar > 1 ? ["--tekrar", String(tekrar)] : []), ...(bayrak("ayrinti") ? ["--ayrinti"] : [])],
       { stdio: ["ignore", "inherit", "inherit"], env: process.env },
     );
     if (!existsSync(rapor)) {

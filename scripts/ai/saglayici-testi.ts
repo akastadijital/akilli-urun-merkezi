@@ -9,6 +9,8 @@
 //   --mod tam: DENEY, LLM'e getirilen parçalar yerine kılavuzun tamamı gider (answer.ts AnswerDeps.mod)
 //   --tekrar N: soru listesini N kez koşar (LLM her koşuda yeniden çağrılır); sonucu koşudan koşuya değişen soruları listeler.
 //     --limit verilmezse çağrı sınırı N × 120.
+//   --ayrinti: her sorunun ayrıntısına tanı satırları ("- Tanı …"): arama isabetleri, LLM'in bölüm seçimi, LLM'e giden adaylar,
+//     ham LLM cevabı, ret nedeni, alıntılanan parça (answer.ts AnswerDeps.tani). Cevabı değiştirmez; sunucu kipinde yok.
 //   Asistan seçenekli soru sorarsa (netleştirme/teşhis): `secim` verilmişse o seçenek, yoksa kaynağı beklenen sayfada olan
 //     seçenek tıklanır (parçası choiceChunkId ile gider); hiçbiri beklenen sayfada değilse "Hiçbiri" (servise aktarır).
 //   Ana ölçüt "Yanlış cevap" = yanlış sayfalı cevap + cevabı olmayan soruya cevap (uydurma); 0 olmalı.
@@ -138,6 +140,7 @@ async function main() {
   // Harcama koruması: bir koşuda en çok --limit gerçek çağrı (varsayılan 120; 22 soru ≈ 25-50 çağrı). Aşılırsa kalan sorular
   // kılavuz alıntısına düşer ve rapordaki "Hata" satırı bunu gösterir; para akmaz.
   const tekrar = Math.max(1, Math.min(10, Number.parseInt(arg("tekrar") ?? "1", 10) || 1));
+  const ayrintili = process.argv.includes("--ayrinti");
   const limit = Number.parseInt(arg("limit") ?? String(120 * tekrar), 10);
   // Sağlayıcı hataları answer.ts içinde alıntıya düşülerek yutulur; burada sayılır ki rapor "kusursuz" görünmesin
   // (ör. yanlış anahtar: her çağrı hata verir, sonuçlar LLM'siz olur).
@@ -224,6 +227,8 @@ async function main() {
       const t0 = Date.now();
       /** Çok turlu sorularda ara turlar (rapor ayrıntısı). */
       const turlar: string[] = [];
+      /** --ayrinti: bu sorunun tanı satırları (çok turlu soruda her tur). */
+      const tanilar: string[] = [];
       const kabul = s.beklenenSayfa === null ? [] : [s.beklenenSayfa, ...(s.kabulSayfalar ?? [])];
       const dil = s.dil ?? paket.kilavuz.dil;
       let a: ChatAnswer | null | undefined;
@@ -240,7 +245,13 @@ async function main() {
           };
           return adres
             ? sunucuyaSor(adres, istek, aralik)
-            : answerQuestion(istek, { store, provider, mod, izle: (o) => olaylar.set(o, (olaylar.get(o) ?? 0) + 1) });
+            : answerQuestion(istek, {
+                store,
+                provider,
+                mod,
+                izle: (o) => olaylar.set(o, (olaylar.get(o) ?? 0) + 1),
+                ...(ayrintili ? { tani: (ad: string, veri: string) => void tanilar.push(`- Tanı ${ad}: ${tek(veri, 2500)}`) } : {}),
+              });
         };
         let gecmis = s.gecmis ?? [];
         let soru = s.soru;
@@ -353,6 +364,7 @@ async function main() {
               ...a.checks.items.map((m, k) => `  ${k + 1}. ${tek(m.text, 300)} (s.${m.sources.map(sayfaYazisi).join(",")})`),
             ]
           : [`- Cevap: ${tek(govde)}`]),
+        ...tanilar,
         "",
       );
     }

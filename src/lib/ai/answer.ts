@@ -60,6 +60,30 @@ export interface AnswerDeps {
    * servis). Verilmezse canlıda (`UYGULAMA_ORTAMI=canli`) açık: canlıda LLM zorunlu, anahtar eksikse asistan tahmin yürütmez.
    */
   llmZorunlu?: boolean;
+  /**
+   * Ölçüm aracının ayrıntı kaydı (`ai-test --ayrinti`): arama isabetleri, LLM'in bölüm seçimi, LLM'e giden adaylar, ham LLM
+   * cevabı, ret nedeni, alıntılanan parça. Yalnızca gözlem: cevabı değiştirmez; sunucuda (/api/chat) verilmez, kayda geçmez.
+   */
+  tani?: (ad: TaniAdi, veri: string) => void;
+}
+
+export type TaniAdi = "arama" | "bolum_secimi" | "llm_adaylari" | "llm_cevabi" | "llm_hatasi" | "red" | "atilan" | "alinti";
+
+/** Tanı kaydı için isabet listesi: "c12 s.36 Soft start (part 1)". */
+const isabetYazisi = (hs: { chunk: ChunkRecord }[]) =>
+  hs.map((h) => `${h.chunk.id} s.${sayfaEtiketi(h.chunk)} ${h.chunk.sectionTitle.slice(0, 60)}`).join(" | ") || "-";
+
+/** Tanı kaydı varsa sağlayıcının her ham cevabını (bölüm seçimi ve cevap çağrıları) kaydeden sarmalayıcı; davranış aynı. */
+function taniliSaglayici(p: LlmProvider, tani: NonNullable<AnswerDeps["tani"]>): LlmProvider {
+  return {
+    ...p,
+    name: p.name,
+    async complete(i) {
+      const r = await p.complete(i);
+      tani(i.system.includes("search keywords") ? "bolum_secimi" : "llm_cevabi", r);
+      return r;
+    },
+  };
 }
 
 export type TamOlay =
@@ -755,7 +779,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Konuşmada asistan zaten soru sorduysa (teşhis turu ya da LLM'in netleştirici sorusu) bir daha sorulmaz (döngü yok; ikinci
   // kez cevap yoksa servise).
   const soruSoruldu = (req.history ?? []).some((t) => t.role === "assistant" && SORU_IZI.some((iz) => t.text.includes(iz)));
-  const provider = hicbiri ? undefined : deps.provider;
+  const provider = hicbiri ? undefined : deps.provider && deps.tani ? taniliSaglayici(deps.provider, deps.tani) : deps.provider;
   /** LLM'in sorgu yeniden yazmada seçtiği (kılavuzda birebir doğrulanmış) bölüm başlıkları: teşhis seçenekleri bunlardan. */
   let llmBasliklar: string[] = [];
   let llmAnahtar: string[] = [];
@@ -769,6 +793,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   if (!enjeksiyon && hits.length === 0 && earlier.length > 0) {
     hits = retrieve(`${earlier.slice(-2).join(" ")} ${req.question}`, loaded.chunks, opts);
   }
+  deps.tani?.("arama", isabetYazisi(hits));
   // Sağlayıcı varsa: günlük dil (ve kılavuzdan farklı dildeki soru), kılavuzun kendi başlıklarındaki sözcüklere çevrilip aranır
   // (yalnızca arama sorgusu). Canlı denemede ("usta dili" soruları) zayıf ama boş olmayan eşleşme yanlış bölümü getirdi ve yeniden
   // yazma hiç çalışmadı; bu yüzden yalnızca boş değil, kodla kesin eşleşmeyen her soruda çalışır. Özgün soru sözcükleri korunur.
@@ -789,6 +814,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (yaz.hata) {
       // Bölüm seçimi yapılamadı: sözcük araması da bir şey bulmadıysa cevap çağrısı hiç yapılmaz, "kılavuzda yok" denemez.
       deps.izle?.("llm_hatasi");
+      deps.tani?.("llm_hatasi", "bölüm seçimi çağrısı düştü");
       if (hits.length === 0) llmHatasi = true;
     }
     // LLM'in seçtiği bölümler (kılavuzun gerçek başlıklarıyla birebir doğrulanmış) en öne: sözcük araması günlük dili
@@ -823,6 +849,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const secimParcasi =
     enjeksiyon || hicbiri || !req.choiceChunkId ? undefined : loaded.chunks.find((c) => c.id === req.choiceChunkId);
   if (secimParcasi) hits = [{ chunk: secimParcasi, score: 1000 }, ...hits.filter((h) => h.chunk.id !== secimParcasi.id)].slice(0, 6);
+  if (provider && !tam) deps.tani?.("llm_adaylari", isabetYazisi(hits));
 
   // Netleştirici soru (sağlayıcısız yol): belirsiz, kısa ve kodsuz soruda birbirine yakın birkaç bölüm varsa kılavuzun KENDİ
   // başlıklarını seçenek olarak sun (kılavuzda olmayan soru/adım yok). Riskte sorulmaz; konuşmada bir kez sorulur. Sağlayıcı
@@ -875,6 +902,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     secimParcasi ?? (hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question) ? hits[0].chunk : undefined);
   const llmDustu = (err: unknown) => {
     console.error("LLM sağlayıcı hatası:", err instanceof Error ? err.message : err);
+    deps.tani?.("llm_hatasi", err instanceof Error ? err.message : String(err));
     llmHatasi = true;
     deps.izle?.("llm_hatasi");
     const g = guvenliParca();
@@ -894,10 +922,17 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     hamaEkle(parsed.answer);
     const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale);
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");
-    if (d.red) return { ok: false, atilan: d.atilan, sayilar: [] };
+    if (d.red) {
+      deps.tani?.("red", `dayanaksız cümle: ${JSON.stringify(d.atilan)}`);
+      return { ok: false, atilan: d.atilan, sayilar: [] };
+    }
     const kullanilan = [...new Set([...parsed.used, ...d.dayanak])];
     const sayilar = dayanaksizSayilar(d.metin, kullanilan);
-    if (sayilar.length > 0) return { ok: false, atilan: d.atilan, sayilar };
+    if (sayilar.length > 0) {
+      deps.tani?.("red", `kaynakta olmayan sayı: ${sayilar.join(", ")}${d.atilan.length ? `; atılan: ${JSON.stringify(d.atilan)}` : ""}`);
+      return { ok: false, atilan: d.atilan, sayilar };
+    }
+    if (d.atilan.length > 0) deps.tani?.("atilan", JSON.stringify(d.atilan));
     body = d.metin;
     used = kullanilan;
     llmUyarilari = parsed.warnings;
@@ -921,6 +956,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(gosterilen, loaded.manualLocale).length > 0;
     body = `${msg.quote(top.pageStart, top.pageEnd)}\n${gosterilen}`;
     used = [top];
+    deps.tani?.("alinti", isabetYazisi([{ chunk: top }]));
   };
   /**
    * LLM cevabı reddedildi: LLM'in atıf yaptığı, cevabına en yakın parçanın kendi alıntısı; LLM'in seçtiği uyarılar da gösterilir.

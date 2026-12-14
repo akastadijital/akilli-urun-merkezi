@@ -53,6 +53,8 @@ export function raporDokumu(ad: string, md: string): string[] {
             ? kisalt(x, 700)
             : x.startsWith("- Tur:")
               ? kisalt(x, 400)
+              : x.startsWith("- Tanı")
+                ? kisalt(x, x.startsWith("- Tanı llm_cevabi") || x.startsWith("- Tanı bolum_secimi") ? 1600 : 900)
               : x.startsWith("- Uyarı:")
                 ? kisalt(x, 250)
                 : kisalt(x, 300),
