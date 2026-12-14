@@ -370,7 +370,9 @@ describe("kırmızı uyarı kuralı (kararlar.md 2026-12-09)", () => {
     sectionTitle: "Kayış gerginliği",
     partTag: null,
     isRisk: true,
-    content: "Kayışı parmakla bastırın; hafif esnemeli. Gevşekse gergi vidasını çeyrek tur sıkın. Sıcak nozula dokunmayın.",
+    // Açıklama cümlesi kılavuzda geçer: LLM'in açıklaması cümle düzeyinde dayanak denetiminden geçsin (dayanak.ts).
+    content:
+      "Kayışı parmakla bastırın; hafif esnemeli. Fazla gergin kayış yatakları yorar. Gevşekse gergi vidasını çeyrek tur sıkın. Sıcak nozula dokunmayın.",
   };
   const llm = (answer: string): LlmProvider => ({ name: "test", complete: async () => JSON.stringify({ answer, sourceIds: ["k1"] }) });
 
@@ -792,7 +794,11 @@ describe("LLM bölüm seçimi (anlamsal adım)", () => {
       async complete({ system, user }) {
         if (system.includes("search keywords")) return JSON.stringify({ titles: ["16. threading the machine head"], keywords: [] });
         gonderilen = user;
-        return user.includes("id=c2") ? JSON.stringify({ answer: "Turn tension regulating screw 3 clockwise.", sourceIds: ["c2"] }) : JSON.stringify({ answer: "", sourceIds: [] });
+        return user.includes("id=c2")
+          ? JSON.stringify({
+              parts: [{ text: "Turn tension regulating screw 3 clockwise.", quote: "increased by turning tension regulating screw 3 clockwise", id: "c2" }],
+              sourceIds: ["c2"],
+            }) : JSON.stringify({ answer: "", sourceIds: [] });
       },
     };
     const a = await ask({ productSlug: "pk-200", locale: "en", sessionId: "oturum-0001", question: "loose stitches underneath" }, { store: store(juki), provider });

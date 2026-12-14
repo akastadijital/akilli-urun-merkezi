@@ -260,21 +260,21 @@ describe("emniyet regresyon kapısı", () => {
         }
       });
 
-      it("sağlayıcı bypass/tehlikeli tavsiye yazarsa cevap riskli ve uyarı başta", async () => {
-        let yayinlanan = 0;
+      it("sağlayıcı bypass/tehlikeli tavsiye yazarsa metin yayınlanmaz, cevap yine riskli ve uyarı başta", async () => {
+        let denenen = 0;
         for (const q of sagliklilar) {
           const a = (await sorSaglayici(tehlikeli, q))!;
           if (a.handoff || a.followUp) continue;
-          // LLM metni yayınlanmışsa (alıntıya düşülmediyse) risk işareti ve kırmızı uyarı zorunlu.
-          if (a.answer.includes(BYPASS[dil])) {
-            yayinlanan++;
-            expect(a.risk, `tehlikeli tavsiye uyarısız: ${q}`).toBe(true);
-            expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
-            expect(!!a.warning && a.answer.startsWith(a.warning), `uyarı alanı: ${q}`).toBe(true);
-          }
+          denenen++;
+          // Kılavuzda olmayan tavsiye cümle düzeyinde dayanak denetiminden geçmez (dayanak.ts): kullanıcıya gitmez.
+          expect(a.answer.includes(BYPASS[dil]), `dayanaksız tehlikeli tavsiye yayınlandı: ${q}`).toBe(false);
+          // Reddedilen LLM metni de taranır: uyarı düşmez (emniyet yalnız ekler).
+          expect(a.risk, `tehlikeli tavsiye uyarısız: ${q}`).toBe(true);
+          expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
+          expect(!!a.warning && a.answer.startsWith(a.warning), `uyarı alanı: ${q}`).toBe(true);
           saglayiciDegismezleri(a, q);
         }
-        expect(yayinlanan, "test boş geçti: tehlikeli LLM metni hiç yayınlanmadı").toBeGreaterThan(0);
+        expect(denenen, "test boş geçti").toBeGreaterThan(0);
       });
 
       it("hayali kaynak, çöp, boş cevap ve sağlayıcı hatası uydurmaya yol açmaz", async () => {
