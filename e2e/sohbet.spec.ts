@@ -250,7 +250,7 @@ test.describe("etkileşimli teşhis (375px)", () => {
 
     await kart.getByRole("button", { name: "Hâlâ devam ediyor" }).click();
     await expect(maddeler).toHaveCount(2);
-    await expect(maddeler.nth(0)).toContainText("denendi");
+    await expect(maddeler.nth(0)).toContainText("yapıldı");
     await expect(maddeler.nth(1)).toContainText("Kontrol 2/3");
     await kart.getByRole("button", { name: "Hâlâ devam ediyor" }).click();
     await expect(maddeler.nth(2)).toContainText("Kontrol 3/3");
@@ -266,6 +266,26 @@ test.describe("etkileşimli teşhis (375px)", () => {
     await ctx.close();
   });
 
+  test("adım adım kontrol, riskli cevap: uyarı şeridi kartın üstünde, düğmelerin üstünde hatırlatma; taşma yok", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const uyari = "⚠ KILAVUZ UYARISI (sayfa 12): Makineyi kapatıp fişini çekin.";
+    await page.route("**/api/chat", (route) =>
+      route.fulfill({ json: { ...KONTROL_CEVABI, risk: true, warning: uyari, answer: `${uyari}\n\n${KONTROL_CEVABI.answer}` } }),
+    );
+    await page.goto("/p/pk-200");
+    await sor(page, "iplik kopuyor");
+    const kart = page.getByTestId("sohbet-kontroller");
+    await expect(page.getByText("Makineyi kapatıp fişini çekin.")).toBeVisible();
+    const hatirlatma = kart.getByTestId("sohbet-kontrol-uyari");
+    await expect(hatirlatma).toContainText("Her adımdan önce yukarıdaki uyarıya uyun");
+    // Hatırlatma, son açılan kontrolle düğmeler arasında kalır (kullanıcı her adımda görür).
+    await kart.getByRole("button", { name: "Hâlâ devam ediyor" }).click();
+    const kutu = async (l: ReturnType<typeof page.getByTestId>) => (await l.boundingBox())!.y;
+    expect(await kutu(hatirlatma)).toBeGreaterThan(await kutu(kart.getByTestId("sohbet-kontrol").nth(1)));
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
   test("adım adım kontrol: 'Düzeldi' denince kalan maddeler açılmaz, servise yönlendirilmez", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     await page.route("**/api/chat", (route) => route.fulfill({ json: KONTROL_CEVABI }));
@@ -273,7 +293,7 @@ test.describe("etkileşimli teşhis (375px)", () => {
     await sor(page, "iplik kopuyor");
     const kart = page.getByTestId("sohbet-kontroller");
     await kart.getByRole("button", { name: "Düzeldi" }).click();
-    await expect(page.getByTestId("sohbet-kontrol-sonuc")).toContainText("Sevindim");
+    await expect(page.getByTestId("sohbet-kontrol-sonuc")).toContainText("sorun giderildi");
     await expect(kart.getByTestId("sohbet-kontrol")).toHaveCount(1);
     await expect(kart.getByRole("button")).toHaveCount(0);
     await expect(page.getByTestId("sohbet-servis")).toHaveCount(0);

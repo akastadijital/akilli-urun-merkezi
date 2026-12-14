@@ -9,6 +9,7 @@ import { chatStrings } from "./chat-strings";
 import { servisBaglantisi } from "./servis-mesaji";
 import { cevapGovdesi, uyariMetni } from "./uyari";
 import { denenenOzeti, KontrolKarti } from "./KontrolKarti";
+import { gecmisKur } from "./gecmis";
 import { oturumKimligi } from "@/lib/oturum";
 
 export interface ChatPanelProps {
@@ -67,11 +68,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     if (!q || busy) return;
     setQuestion("");
     if (inputRef.current) inputRef.current.value = "";
-    // Geçmiş yalnızca tarayıcıda tutulur, her istekte gönderilir (sunucu saklamaz). Başarısız mesajlar girmez.
-    const history = messages
-      .filter((m) => !(m.role === "assistant" && m.failed))
-      .slice(-10)
-      .map((m) => ({ role: m.role, text: m.text.slice(0, 500) }));
+    // Geçmiş yalnızca tarayıcıda tutulur, her istekte gönderilir (sunucu saklamaz). Kuralları: gecmis.ts.
+    const history = gecmisKur(messages);
     setMessages((m) => [...m, { role: "user", text: q }]);
     setBusy(true);
     track({ event: "chat_question", productSlug, locale });
@@ -195,6 +193,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                   t={t}
                   onTukendi={() => track({ event: "chat_escalation", productSlug, locale })}
                   servis={service(i, denenenOzeti(m.answer.checks, t))}
+                  risk={m.answer.risk}
                 />
               ) : (
                 <p className="whitespace-pre-line break-words">{m.answer ? cevapGovdesi(m.answer, m.text) : m.text}</p>

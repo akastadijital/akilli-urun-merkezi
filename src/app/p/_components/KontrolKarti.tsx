@@ -15,6 +15,8 @@ export interface KontrolKartiProps {
   onTukendi: () => void;
   /** Kontroller tükenince gösterilecek servis bağlantısı (yoksa null). */
   servis: React.ReactNode;
+  /** Riskli cevap: düğmelerin üstünde, her adımdan önce şeritteki kılavuz uyarısına uyulması hatırlatılır. */
+  risk?: boolean;
 }
 
 /** Denenen kontrollerin servis mesajına giden özeti: kaç kontrol, hangi sayfalar (kişisel veri yok). */
@@ -23,7 +25,7 @@ export function denenenOzeti(checks: Kontroller, t: ChatStrings): string {
   return t.checksTriedSummary(checks.items.length, sayfalar);
 }
 
-export function KontrolKarti({ checks, t, onTukendi, servis }: KontrolKartiProps) {
+export function KontrolKarti({ checks, t, onTukendi, servis, risk }: KontrolKartiProps) {
   const [sira, setSira] = useState(0);
   const [durum, setDurum] = useState<"devam" | "cozuldu" | "bitti">("devam");
   const toplam = checks.items.length;
@@ -67,6 +69,11 @@ export function KontrolKarti({ checks, t, onTukendi, servis }: KontrolKartiProps
           );
         })}
       </ol>
+      {durum === "devam" && risk && (
+        <p data-testid="sohbet-kontrol-uyari" className="text-sm font-semibold text-red-700 dark:text-red-300">
+          {t.checkRiskReminder}
+        </p>
+      )}
       {durum === "devam" && (
         <div className="flex flex-wrap gap-2">
           <button

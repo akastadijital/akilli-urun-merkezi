@@ -36,9 +36,15 @@ export interface ChatStrings {
   checksSolved: string;
   /** Kontrollerin hepsi denendi, sorun sürüyor: servise yönlendirme */
   checksExhausted: string;
-  /** Servis mesajına giden özet: kaç kontrol denendi, kılavuzun hangi sayfaları */
+  /** Servis mesajına giden özet: kaç kontrol denendi, kılavuzun hangi sayfaları (kullanıcının bildirdiği) */
   checksTriedSummary: (n: number, pages: number[]) => string;
+  /** Riskli cevapta kontrol düğmelerinin üstünde: her adımdan önce şeritteki kılavuz uyarısına uyulsun */
+  checkRiskReminder: string;
 }
+
+/** Sayfa listesi: boşsa hiç, tek sayfa tekil, çoksa çoğul ad ("sayfa 3", "pages 3, 5"). */
+const sayfaListesi = (pages: number[], tekil: string, cogul: string) =>
+  pages.length === 0 ? "" : ` (${pages.length === 1 ? tekil : cogul} ${pages.join(", ")})`;
 
 export const chatStrings: Record<Locale, ChatStrings> = {
   tr: {
@@ -61,12 +67,14 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     serviceLines: { soru: "Sorun", ozet: "Özet", adres: "Ürün sayfası" },
     choicePage: (p) => `s. ${p}`,
     checkLabel: (n, total) => `Kontrol ${n}/${total}`,
-    checkTried: "denendi",
+    checkTried: "yapıldı",
     checkSolved: "Düzeldi",
     checkNext: "Hâlâ devam ediyor",
-    checksSolved: "Sevindim. Başka bir sorun olursa yazabilirsiniz.",
-    checksExhausted: "Kılavuzdaki kontrollerin hepsini denediniz. Sorun sürüyorsa yetkili servise başvurun.",
-    checksTriedSummary: (n, pages) => `kılavuzdaki ${n} kontrol denendi (sayfa ${pages.join(", ")}), sorun sürüyor`,
+    checksSolved: "Güzel, sorun giderildi. Başka bir sorun olursa yazabilirsiniz.",
+    checksExhausted: "Kılavuzdaki kontrollerin hepsini denediniz ve sorun sürüyor. Makineye kendiniz müdahale etmeyin; yetkili servise başvurun.",
+    checksTriedSummary: (n, pages) =>
+      `kullanıcı kılavuzdaki ${n} kontrolün hepsini denediğini bildirdi${sayfaListesi(pages, "sayfa", "sayfa")}; sorun sürüyor`,
+    checkRiskReminder: "⚠ Her adımdan önce yukarıdaki uyarıya uyun.",
   },
   en: {
     label: "Your question",
@@ -91,9 +99,12 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     checkTried: "tried",
     checkSolved: "That fixed it",
     checkNext: "Still not fixed",
-    checksSolved: "Glad to hear it. If anything else comes up, just write.",
-    checksExhausted: "You have tried all the checks in the manual. If the problem continues, contact an authorized service.",
-    checksTriedSummary: (n, pages) => `tried all ${n} checks in the manual (page ${pages.join(", ")}), problem continues`,
+    checksSolved: "Good, the problem is fixed. If anything else comes up, just ask.",
+    checksExhausted:
+      "You have tried all the checks in the manual and the problem continues. Do not try to repair the machine yourself; contact an authorized service.",
+    checksTriedSummary: (n, pages) =>
+      `user reports trying all ${n} ${n === 1 ? "check" : "checks"} from the manual${sayfaListesi(pages, "page", "pages")}; problem continues`,
+    checkRiskReminder: "⚠ Follow the warning above before each step.",
   },
   de: {
     label: "Ihre Frage",
@@ -114,12 +125,15 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     summary: "Zusammenfassung für den Service",
     serviceLines: { soru: "Problem", ozet: "Zusammenfassung", adres: "Produktseite" },
     choicePage: (p) => `S. ${p}`,
-    checkLabel: (n, total) => `Prüfung ${n}/${total}`,
+    checkLabel: (n, total) => `Prüfschritt ${n}/${total}`,
     checkTried: "geprüft",
     checkSolved: "Behoben",
     checkNext: "Besteht weiterhin",
-    checksSolved: "Das freut mich. Wenn noch etwas ist, schreiben Sie einfach.",
-    checksExhausted: "Sie haben alle Prüfungen aus der Betriebsanleitung durchgeführt. Besteht das Problem weiterhin, wenden Sie sich an den autorisierten Service.",
-    checksTriedSummary: (n, pages) => `alle ${n} Prüfungen aus der Betriebsanleitung durchgeführt (Seite ${pages.join(", ")}), Problem besteht weiterhin`,
+    checksSolved: "Gut, das Problem ist behoben. Wenn noch etwas ist, schreiben Sie einfach.",
+    checksExhausted:
+      "Sie haben alle Prüfschritte aus der Betriebsanleitung durchgeführt, das Problem besteht weiterhin. Versuchen Sie nicht, die Maschine selbst zu reparieren; wenden Sie sich an den autorisierten Service.",
+    checksTriedSummary: (n, pages) =>
+      `Nutzer meldet, ${n === 1 ? "den Prüfschritt" : `alle ${n} Prüfschritte`} aus der Betriebsanleitung durchgeführt zu haben${sayfaListesi(pages, "Seite", "Seiten")}; Problem besteht weiterhin`,
+    checkRiskReminder: "⚠ Beachten Sie vor jedem Schritt den Warnhinweis oben.",
   },
 };

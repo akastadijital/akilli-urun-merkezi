@@ -26,6 +26,15 @@ describe("KontrolKarti", () => {
     expect(html).not.toContain("Masurayı");
     expect(html).toContain("Düzeldi");
     expect(html).toContain("Hâlâ devam ediyor");
+    expect(html).not.toContain(chatStrings.tr.checkRiskReminder);
+  });
+
+  it("riskli cevapta düğmelerin üstünde uyarı hatırlatması", () => {
+    const html = renderToStaticMarkup(
+      createElement(KontrolKarti, { checks: CHECKS, t: chatStrings.tr, onTukendi: () => {}, servis: null, risk: true }),
+    );
+    expect(html).toContain(chatStrings.tr.checkRiskReminder);
+    expect(html.indexOf(chatStrings.tr.checkRiskReminder)).toBeLessThan(html.indexOf("Düzeldi"));
   });
 
   it("metni kaçışlar (kontrol metni HTML olarak çizilmez)", () => {
@@ -44,10 +53,22 @@ describe("KontrolKarti", () => {
 
 describe("denenenOzeti (servis mesajı)", () => {
   it("kontrol sayısını ve kılavuz sayfalarını sıralı, tekrarsız verir; kişisel veri yok", () => {
-    expect(denenenOzeti(CHECKS, chatStrings.tr)).toBe("kılavuzdaki 3 kontrol denendi (sayfa 12, 40, 41), sorun sürüyor");
-    expect(denenenOzeti(CHECKS, chatStrings.en)).toBe("tried all 3 checks in the manual (page 12, 40, 41), problem continues");
-    expect(denenenOzeti(CHECKS, chatStrings.de)).toBe(
-      "alle 3 Prüfungen aus der Betriebsanleitung durchgeführt (Seite 12, 40, 41), Problem besteht weiterhin",
+    expect(denenenOzeti(CHECKS, chatStrings.tr)).toBe(
+      "kullanıcı kılavuzdaki 3 kontrolün hepsini denediğini bildirdi (sayfa 12, 40, 41); sorun sürüyor",
     );
+    expect(denenenOzeti(CHECKS, chatStrings.en)).toBe(
+      "user reports trying all 3 checks from the manual (pages 12, 40, 41); problem continues",
+    );
+    expect(denenenOzeti(CHECKS, chatStrings.de)).toBe(
+      "Nutzer meldet, alle 3 Prüfschritte aus der Betriebsanleitung durchgeführt zu haben (Seiten 12, 40, 41); Problem besteht weiterhin",
+    );
+  });
+
+  it("tek sayfa tekil, sayfasız özet parantezsiz", () => {
+    const tek = { intro: "", items: [{ text: "a", sources: [kaynak(7)] }, { text: "b", sources: [kaynak(7)] }] };
+    expect(denenenOzeti(tek, chatStrings.en)).toBe("user reports trying all 2 checks from the manual (page 7); problem continues");
+    expect(denenenOzeti(tek, chatStrings.de)).toContain("(Seite 7)");
+    const sayfasiz = { intro: "", items: [{ text: "a", sources: [] }, { text: "b", sources: [] }] };
+    expect(denenenOzeti(sayfasiz, chatStrings.tr)).toBe("kullanıcı kılavuzdaki 2 kontrolün hepsini denediğini bildirdi; sorun sürüyor");
   });
 });
