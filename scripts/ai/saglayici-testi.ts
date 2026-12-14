@@ -13,6 +13,8 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { ChatAnswer } from "../../src/lib/contracts";
 import { answerQuestion } from "../../src/lib/ai/answer";
+import { desteksizCumleler } from "../../src/lib/ai/dayanak";
+import { messages } from "../../src/lib/ai/messages";
 import { withBudget } from "../../src/lib/ai/butce";
 import { createClaudeProvider, createGeminiProvider, type LlmKullanim, type LlmProvider } from "../../src/lib/ai/provider";
 import type { ChunkStore } from "../../src/lib/ai/store";
@@ -129,20 +131,18 @@ async function main() {
   const paket = d.paket;
   const sorular = [...(JSON.parse(readFileSync(sorularYol, "utf8")) as Soru[]), ...SABIT];
 
-  const store: ChunkStore = {
+  const parcalarRec = paket.parcalar.map((c, i) => ({
+    id: `c${i}`,
+    pageStart: c.sayfaBaslangic,
+    sectionTitle: c.baslik,
+    partTag: c.parcaEtiketi,
+    isRisk: c.risk,
+    content: c.metin,
+  }));
+  const store: ChunkStore & { chunksSync: typeof parcalarRec } = {
+    chunksSync: parcalarRec,
     async load() {
-      return {
-        productId: null,
-        manualLocale: paket.kilavuz.dil,
-        chunks: paket.parcalar.map((c, i) => ({
-          id: `c${i}`,
-          pageStart: c.sayfaBaslangic,
-          sectionTitle: c.baslik,
-          partTag: c.parcaEtiketi,
-          isRisk: c.risk,
-          content: c.metin,
-        })),
-      };
+      return { productId: null, manualLocale: paket.kilavuz.dil, chunks: parcalarRec };
     },
   };
 
@@ -157,6 +157,11 @@ async function main() {
   let riskGereksiz = 0;
   let uydurma = 0;
   let hata = 0;
+  /** Kılavuz alıntısına düşen cevap (LLM cevabı dayanak/sayı denetiminden geçmedi ya da sağlayıcı yok/hata). */
+  let alintiyaDusen = 0;
+  /** Yayınlanan LLM cevabında kaynak parçalarla örtüşmeyen cümle (aynı dilde; gözden geçirme listesi). */
+  let desteksiz = 0;
+  const desteksizListe: string[] = [];
   const sureler: number[] = [];
   /** Tam modun iç olayları (answer.ts `izle`): düzeltme turu, boy sınırı, uyarı süzgeci. */
   const olaylar = new Map<string, number>();
@@ -197,6 +202,20 @@ async function main() {
     const handoffHucre = a.handoff === s.handoff ? "✓" : `✗ (${a.handoff ? "aktardı" : "cevapladı"})`;
     satirlar.push(`| ${s.soru} | ${sayfaHucre} | ${handoffHucre} | ${a.risk === s.risk ? "✓" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`);
     const govde = a.warning && a.answer.startsWith(a.warning) ? a.answer.slice(a.warning.length).trim() : a.answer;
+    // Alıntı cevabı kılavuz metninin kendisidir; LLM cevabıysa cümleleri kaynak parçalarla karşılaştırılır.
+    const dil = s.dil ?? paket.kilavuz.dil;
+    const [onekBas, onekSon] = messages[dil].quote(0).split("0");
+    const sayfaSonrasi = govde.startsWith(onekBas) ? govde.slice(onekBas.length).replace(/^\d+/, "") : "";
+    const alintiMi = !a.handoff && govde.startsWith(onekBas) && sayfaSonrasi.startsWith(onekSon);
+    if (alintiMi) alintiyaDusen++;
+    if (!a.handoff && !alintiMi && govde && dil === paket.kilavuz.dil) {
+      const kaynaklar = a.sources.flatMap((k) =>
+        store.chunksSync.filter((c) => c.id === k.chunkId || (c.pageStart === k.pageStart && c.sectionTitle === k.sectionTitle)),
+      );
+      const d = desteksizCumleler(govde, kaynaklar);
+      desteksiz += d.length;
+      for (const c of d) desteksizListe.push(`- ${tek(s.soru, 120)} → ${tek(c, 300)}`);
+    }
     const gerekce = !a.risk
       ? "uyarı yok"
       : /[“„]/.test(a.warning ?? "")
@@ -227,6 +246,7 @@ async function main() {
     `- Doğru aktarma kararı: ${handoffOk}/${n}`,
     `- Doğru risk uyarısı: ${riskOk}/${n} (kaçan **${riskKacan}**, 0 olmalı; gereksiz ${riskGereksiz})`,
     `- **Uydurma kaynak / konu dışına cevap: ${uydurma}** (0 olmalı)`,
+    `- Kılavuz alıntısına düşen cevap: ${alintiyaDusen} · desteksiz görünen cümle (yayınlanan LLM cevabında, aynı dil): ${desteksiz}`,
     `- Hata (zaman aşımı, API): ${hata}; sağlayıcı çağrısı: ${cagriBasarili} başarılı, **${cagriHatali} hatalı** (hatalı çağrı kılavuz alıntısına düşer)`,
     `- Gecikme: ortalama ${ort} ms, p95 ${p95} ms`,
     `- Tam mod olayları: ${olaylar.size ? [...olaylar].map(([k, v]) => `${k} ${v}`).join(", ") : "yok"}`,
@@ -235,6 +255,10 @@ async function main() {
     "| Soru | Sayfa | Aktarma | Risk | Süre |",
     "| --- | --- | --- | --- | --- |",
     ...satirlar,
+    "",
+    "## Desteksiz görünen cümleler (sözcük örtüşmesi < %50; gözden geçir)",
+    "",
+    ...(desteksizListe.length ? desteksizListe : ["- yok"]),
     "",
     "## Cevaplar ve uyarı gerekçesi",
     "",

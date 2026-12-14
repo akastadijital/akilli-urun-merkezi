@@ -246,3 +246,14 @@ function birlestir(parcalar: string[], yenidenSirala: boolean): string {
   }
   return out;
 }
+
+/**
+ * Ölçüm için (ai-test raporu): yayınlanan cevaptaki, gösterilen kaynak parçaların hiçbiriyle yeterince örtüşmeyen cümleler.
+ * Sözcük düzeyinde kaba bir işarettir (yalnızca aynı dilde anlamlı); kesin karar değil, gözden geçirme listesi.
+ */
+export function desteksizCumleler(metin: string, kaynaklar: ChunkRecord[], esik = 0.5): string[] {
+  const kumeler = kaynaklar.map((c) => new Set(kokler(`${c.sectionTitle} ${c.content}`)));
+  return metniParcala(metin)
+    .map((p) => p.metin)
+    .filter((c) => kokler(maddesiz(c)).length >= 3 && !kumeler.some((k) => ortusme(c, k) >= esik));
+}

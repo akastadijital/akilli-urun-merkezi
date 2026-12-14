@@ -46,7 +46,8 @@ function oku(rapor: string) {
   const [uydurma] = sayi(/Uydurma kaynak \/ konu dışına cevap: (\d+)/);
   const [hata, basarili, hatali] = sayi(/Hata \(zaman aşımı, API\): (\d+); sağlayıcı çağrısı: (\d+) başarılı, \*\*(\d+) hatalı/);
   const [giris, onbOku, onbYaz, cikis] = sayi(/Jeton: girdi (\d+), önbellekten okunan (\d+), önbelleğe yazılan (\d+), çıktı (\d+)/);
-  return { sayfaOk, sayfaN, handoffOk, n, kacan, gereksiz, uydurma, hata, basarili, hatali, giris, onbOku, onbYaz, cikis };
+  const [alinti, desteksiz] = sayi(/Kılavuz alıntısına düşen cevap: (\d+) · desteksiz görünen cümle \([^)]*\): (\d+)/);
+  return { sayfaOk, sayfaN, handoffOk, n, kacan, gereksiz, uydurma, hata, basarili, hatali, giris, onbOku, onbYaz, cikis, alinti, desteksiz };
 }
 
 /** Haiku 5.5 liste fiyatı (USD / 1M jeton, 100K altı istem): src/modules/olcum/llm-maliyet.ts ile aynı. */
@@ -73,7 +74,7 @@ function main() {
   const adres = arg("adres");
   const aralik = arg("aralik");
   const satirlar: string[] = [];
-  const top = { sayfaOk: 0, sayfaN: 0, handoffOk: 0, n: 0, kacan: 0, gereksiz: 0, uydurma: 0, hata: 0, basarili: 0, hatali: 0, dolar: 0 };
+  const top = { sayfaOk: 0, sayfaN: 0, handoffOk: 0, n: 0, kacan: 0, gereksiz: 0, uydurma: 0, hata: 0, basarili: 0, hatali: 0, alinti: 0, desteksiz: 0, dolar: 0 };
   let gecersiz = 0;
   for (const i of liste) {
     const ad = `${basename(dirname(dirname(i.sorular)))}-${basename(i.sorular, ".json")}.md`;
@@ -91,11 +92,11 @@ function main() {
     }
     const o = oku(readFileSync(rapor, "utf8"));
     const d = dolar(o);
-    for (const k of ["sayfaOk", "sayfaN", "handoffOk", "n", "kacan", "gereksiz", "uydurma", "hata", "basarili", "hatali"] as const) top[k] += o[k] ?? 0;
+    for (const k of ["sayfaOk", "sayfaN", "handoffOk", "n", "kacan", "gereksiz", "uydurma", "hata", "basarili", "hatali", "alinti", "desteksiz"] as const) top[k] += o[k] ?? 0;
     top.dolar += d;
     if (r.status === 2) gecersiz++;
     satirlar.push(
-      `| ${ad} | ${o.sayfaOk}/${o.sayfaN} | ${o.handoffOk}/${o.n} | ${o.kacan} | ${o.gereksiz} | ${o.uydurma} | ${o.hatali}${r.status === 2 ? " (geçersiz)" : ""} | ${d.toFixed(4)} $ |`,
+      `| ${ad} | ${o.sayfaOk}/${o.sayfaN} | ${o.handoffOk}/${o.n} | ${o.kacan} | ${o.gereksiz} | ${o.uydurma} | ${o.alinti ?? "-"} | ${o.desteksiz ?? "-"} | ${o.hatali}${r.status === 2 ? " (geçersiz)" : ""} | ${d.toFixed(4)} $ |`,
     );
   }
   const ozet = [
@@ -105,11 +106,12 @@ function main() {
     `- Doğru aktarma kararı: ${top.handoffOk}/${top.n}`,
     `- Kaçan uyarı: **${top.kacan}** · gereksiz uyarı: ${top.gereksiz}`,
     `- **Uydurma: ${top.uydurma}**`,
+    `- Kılavuz alıntısına düşen cevap: ${top.alinti} · desteksiz görünen cümle: ${top.desteksiz} (raporlarda listeli, gözden geçir)`,
     `- Sağlayıcı çağrısı: ${top.basarili} başarılı, ${top.hatali} hatalı; zaman aşımı/API hatası ${top.hata}; geçersiz koşu ${gecersiz}`,
     `- Tahmini maliyet (Haiku 5.5 fiyatıyla): ${top.dolar.toFixed(3)} $`,
     "",
-    "| Rapor | Sayfa | Aktarma | Kaçan | Gereksiz | Uydurma | Hatalı çağrı | Maliyet |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Rapor | Sayfa | Aktarma | Kaçan | Gereksiz | Uydurma | Alıntı | Desteksiz | Hatalı çağrı | Maliyet |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...satirlar,
   ].join("\n");
   writeFileSync(join(cikti, "ozet.md"), ozet, "utf8");
