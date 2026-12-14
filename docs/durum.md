@@ -22,6 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
+| B (pucrix) | Asistan: usta dili + etkileşimli teşhis (seçenekli soru, adım adım kontrol), yapılandırılmış LLM çıktısı, sıfır yanlış cevap hedefiyle ölçüm | `claude/affectionate-pasteur-y3gaj5` | `src/lib/ai/` (answer, rewrite, provider), `src/lib/contracts.ts`, `src/app/p/_components/ChatPanel.tsx`, `scripts/ai/`, `musteriler/*/*/islenmis/test-sorulari-*` | 2026-12-14 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
