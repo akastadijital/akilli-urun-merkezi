@@ -29,6 +29,13 @@ interface Soru {
   handoff: boolean;
   /** Sorunun (sayfanın) dili; yoksa kılavuz dili. Çapraz dil ölçümü: TR/DE soru, EN kılavuz. */
   dil?: "tr" | "en" | "de";
+  /**
+   * Çok turlu diyalog: asistan seçenekli soru (teşhis/netleştirme) sorarsa tıklanacak seçenek: seçenek metninde geçen bir
+   * parça (büyük/küçük harf duyarsız) ya da "hicbiri" (servise aktar). Beklentiler son turun cevabı içindir.
+   */
+  secim?: string;
+  /** Sorudan önce geçmiş konuşma (en yeni sonda); ör. önceki tur ve asistan cevabı. */
+  gecmis?: { role: "user" | "assistant"; text: string }[];
 }
 
 /** Rapor ayrıntısı için tek satırlık, tablo bozmayan metin. */
@@ -159,6 +166,9 @@ async function main() {
   let hata = 0;
   /** Kılavuz alıntısına düşen cevap (LLM cevabı dayanak/sayı denetiminden geçmedi ya da sağlayıcı yok/hata). */
   let alintiyaDusen = 0;
+  /** Asistanın seçenekli soru sorduğu (teşhis/netleştirme) ve seçimle ikinci tura geçilen soru sayısı. */
+  let teshisSorusu = 0;
+  let ikinciTur = 0;
   /** Yayınlanan LLM cevabında kaynak parçalarla örtüşmeyen cümle (aynı dilde; gözden geçirme listesi). */
   let desteksiz = 0;
   const desteksizListe: string[] = [];
@@ -168,12 +178,30 @@ async function main() {
 
   for (const s of sorular) {
     const t0 = Date.now();
+    /** Çok turlu sorularda ara turlar (rapor ayrıntısı). */
+    const turlar: string[] = [];
     let a;
     try {
-      const istek = { productSlug: paket.urun.slug, locale: s.dil ?? paket.kilavuz.dil, sessionId: "ai-test-0001", question: s.soru };
-      a = adres
-        ? await sunucuyaSor(adres, istek, aralik)
-        : await answerQuestion(istek, { store, provider, mod, izle: (o) => olaylar.set(o, (olaylar.get(o) ?? 0) + 1) });
+      const locale = s.dil ?? paket.kilavuz.dil;
+      const sor = (question: string, history?: { role: "user" | "assistant"; text: string }[]) => {
+        const istek = { productSlug: paket.urun.slug, locale, sessionId: "ai-test-0001", question, ...(history?.length ? { history } : {}) };
+        return adres
+          ? sunucuyaSor(adres, istek, aralik)
+          : answerQuestion(istek, { store, provider, mod, izle: (o) => olaylar.set(o, (olaylar.get(o) ?? 0) + 1) });
+      };
+      a = await sor(s.soru, s.gecmis);
+      if (a?.followUp && a.choices?.length) {
+        teshisSorusu++;
+        const secim = s.secim?.toLowerCase();
+        const secilen =
+          secim === "hicbiri" ? a.choices.at(-1) : secim ? a.choices.find((c) => c.toLowerCase().includes(secim)) : undefined;
+        turlar.push(`seçenekler: ${a.choices.join(" / ")}${secilen ? ` → seçildi: ${secilen}` : ""}`);
+        if (secilen) {
+          ikinciTur++;
+          const gecmis = [...(s.gecmis ?? []), { role: "user" as const, text: s.soru }, { role: "assistant" as const, text: a.answer.slice(0, 500) }];
+          a = await sor(secilen, gecmis);
+        }
+      }
     } catch (e) {
       hata++;
       satirlar.push(`| ${s.soru} | HATA: ${e instanceof Error ? e.message : String(e)} | | | |`);
@@ -194,12 +222,14 @@ async function main() {
     } else if (sayfalar.length > 0) {
       uydurma++;
     }
-    if (a.handoff === s.handoff) handoffOk++;
+    // Seçim yapılmadan kalan seçenekli soru servise aktarma yerine geçer (kullanıcı "Hiçbiri" ile servise gider; cevap yok).
+    const aktardi = a.handoff || (!!a.followUp && a.sources.length === 0 && a.choices?.length);
+    if (Boolean(aktardi) === s.handoff) handoffOk++;
     if (a.risk === s.risk) riskOk++;
     else if (s.risk) riskKacan++;
     else riskGereksiz++;
     const sayfaHucre = sayfaTamam ? "✓" : `✗ (beklenen ${s.beklenenSayfa ?? "-"}, gelen ${sayfalar.join(",") || "-"})`;
-    const handoffHucre = a.handoff === s.handoff ? "✓" : `✗ (${a.handoff ? "aktardı" : "cevapladı"})`;
+    const handoffHucre = Boolean(aktardi) === s.handoff ? (a.followUp ? "✓ (seçenekli soru)" : "✓") : `✗ (${aktardi ? "aktardı" : "cevapladı"})`;
     satirlar.push(`| ${s.soru} | ${sayfaHucre} | ${handoffHucre} | ${a.risk === s.risk ? "✓" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`);
     const govde = a.warning && a.answer.startsWith(a.warning) ? a.answer.slice(a.warning.length).trim() : a.answer;
     // Alıntı cevabı kılavuz metninin kendisidir; LLM cevabıysa cümleleri kaynak parçalarla karşılaştırılır.
@@ -227,6 +257,7 @@ async function main() {
       `### ${tek(s.soru, 200)}`,
       "",
       `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${a.risk === s.risk ? "" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}`,
+      ...turlar.map((t) => `- Tur: ${tek(t, 500)}`),
       ...(a.warning ? [`- Uyarı: ${tek(a.warning, 500)}`] : []),
       `- Cevap: ${tek(govde)}`,
       "",
@@ -246,6 +277,7 @@ async function main() {
     `- Doğru aktarma kararı: ${handoffOk}/${n}`,
     `- Doğru risk uyarısı: ${riskOk}/${n} (kaçan **${riskKacan}**, 0 olmalı; gereksiz ${riskGereksiz})`,
     `- **Uydurma kaynak / konu dışına cevap: ${uydurma}** (0 olmalı)`,
+    `- Seçenekli soru (teşhis/netleştirme): ${teshisSorusu}, seçimle ikinci tura geçilen: ${ikinciTur}`,
     `- Kılavuz alıntısına düşen cevap: ${alintiyaDusen} · desteksiz görünen cümle (yayınlanan LLM cevabında, aynı dil): ${desteksiz}`,
     `- Hata (zaman aşımı, API): ${hata}; sağlayıcı çağrısı: ${cagriBasarili} başarılı, **${cagriHatali} hatalı** (hatalı çağrı kılavuz alıntısına düşer)`,
     `- Gecikme: ortalama ${ort} ms, p95 ${p95} ms`,

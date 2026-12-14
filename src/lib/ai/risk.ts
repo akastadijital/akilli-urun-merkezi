@@ -411,7 +411,17 @@ const ISIK = "(isik|isigi|isiklari|lamba|lambasi|lambalari|led|ledi|ekran|ekrani
  * "lamba yandı", "buharlı ütü", "Rauchgeschmack", "glowing LED", "refuse", "fused filament", "Die Maschine läuft nicht an",
  * "kapağı açmadan önce" uyarı almaz.
  */
+/** Koruyucu (kapak, siper, kapı) ile çalışır durum aynı cümlede: "open the cover while the motor is running" (2026-12-14). */
+const KORUYUCU = "(covers?|guards?|lids?|doors?|hoods?|panels?|enclosures?|housings?|shields?|casings?|abdeckung\\w*|schutzhaube\\w*|haube\\w*|klappe\\w*|tur(?:e|en)?|deckel\\w*|gehause\\w*|verkleidung\\w*|schutzgitter\\w*)";
+const CALISIR = "(?<!stopped\\s)(?<!stops\\s)(?<!not\\s)(?<!stop\\s)(running|runs|operating|turning|spinning|in operation|switched on|powered on|energi[sz]ed|is on|still on|lauft|laufen|laufendem|in betrieb|eingeschaltet)";
+/** Türkçe: çalışırken / enerji varken koruyucuyu açmak (sözcük sırası serbest). */
+const TR_KORUYUCU = "(kapag\\w*|kapak\\w*|kapiy\\w*|kapisi\\w*|siper\\w*|muhafaza\\w*)";
+const TR_CALISIR = "(calisirken|calisiyorken|calisir durumda|enerji varken|fisi takiliyken)";
 const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
+  emniyet: new RegExp(
+    `\\b(open|remove|take off|lift|offne|offnen|entfern\\w*|abnehm\\w*)\\w*\\b${ARA(4)}${KORUYUCU}\\b${ARA(6)}${CALISIR}\\b|\\b${KORUYUCU}\\b${ARA(3)}(open|offne|offnen|entfern\\w*|abnehm\\w*)\\w*\\b${ARA(6)}${CALISIR}\\b` +
+      `|\\b${TR_CALISIR}${ARA(4)}${TR_KORUYUCU}${ARA(2)}(ac|sok|cikar)\\w*|\\b${TR_KORUYUCU}${ARA(2)}(ac|sok|cikar)\\w*${ARA(4)}${TR_CALISIR}`,
+  ),
   sicak: new RegExp(
     [
       "(?<!\\bno\\s)\\bsmok(e|es|ing|y)\\b",

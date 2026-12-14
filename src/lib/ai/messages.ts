@@ -21,6 +21,12 @@ interface Messages {
   handoff: string;
   quote: (page: number) => string;
   clarify: string;
+  /**
+   * Teşhis turu: kılavuzda doğrudan cevap yok ama LLM kılavuzun ilgili bölümlerini seçti. Seçenekler kılavuzun kendi bölüm
+   * başlıkları + `teshisHicbiri` (servise aktarır). Konuşmada bir kez sorulur.
+   */
+  teshis: string;
+  teshisHicbiri: string;
   /** Sohbet cümlesine (selam, teşekkür…) sabit cevap: LLM çağrılmaz, kılavuz iddiası yoktur. */
   sohbet: Record<SohbetTuru, string>;
 }
@@ -46,6 +52,9 @@ export const messages: Record<Locale, Messages> = {
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
     quote: (page) => `Kılavuzdan (sayfa ${page}):`,
     clarify: "Kılavuzda buna benzeyen birkaç bölüm var. Hangisi durumunuza en yakın?",
+    teshis:
+      "Kılavuzda bu soruya doğrudan bir cevap bulamadım. Sorununuz aşağıdaki bölümlerden biriyle mi ilgili? Hiçbiri uymuyorsa sizi yetkili servise yönlendiririm.",
+    teshisHicbiri: "Hiçbiri uymuyor, yetkili servis",
     sohbet: {
       selam:
         "Merhaba! Ben bu ürünün servis asistanıyım. Yaşadığınız sorunu, ekrandaki hata kodunu ya da merak ettiğiniz konuyu yazın; üreticinin kılavuzundan sayfa numarasıyla cevaplayayım.",
@@ -77,6 +86,9 @@ export const messages: Record<Locale, Messages> = {
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
     quote: (page) => `From the manual (page ${page}):`,
     clarify: "The manual has a few sections that could fit. Which one is closest to your situation?",
+    teshis:
+      "I could not find a direct answer to this in the manual. Is your problem related to one of the sections below? If none of them fits, I will refer you to the authorized service.",
+    teshisHicbiri: "None fit, authorized service",
     sohbet: {
       selam:
         "Hello! I am the service assistant for this product. Describe your problem, the error code on the display or what you would like to know, and I will answer from the manufacturer's manual with the page number.",
@@ -108,6 +120,9 @@ export const messages: Record<Locale, Messages> = {
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
     quote: (page) => `Aus der Betriebsanleitung (Seite ${page}):`,
     clarify: "In der Betriebsanleitung gibt es mehrere passende Abschnitte. Welcher trifft Ihre Situation am besten?",
+    teshis:
+      "Ich habe in der Betriebsanleitung keine direkte Antwort darauf gefunden. Betrifft Ihr Problem einen der folgenden Abschnitte? Wenn keiner passt, verweise ich Sie an den autorisierten Service.",
+    teshisHicbiri: "Keiner passt, autorisierter Service",
     sohbet: {
       selam:
         "Hallo! Ich bin der Service-Assistent für dieses Produkt. Beschreiben Sie Ihr Problem, den Fehlercode im Display oder Ihre Frage; ich antworte aus der Betriebsanleitung des Herstellers mit Seitenangabe.",
