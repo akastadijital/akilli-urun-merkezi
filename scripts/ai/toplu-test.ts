@@ -3,7 +3,7 @@
 //   npm run ai-test-toplu -- --saglayici claude|gemini|yok [--cikti olcum-cikti/<ad>] [--sec <alt dize>] [--kuru] [--limit 120]
 //   --kuru: yalnızca listeyi ve tahmini çağrı/maliyeti yazar, hiçbir şey çalıştırmaz.
 //   --adres http://127.0.0.1:<port> [--aralik ms]: soruları çalışan sunucuya (masaüstü uygulaması) gönderir; anahtar uygulamada kalır.
-//   --sec: yalnızca yolunda bu alt dize geçen soru dosyaları (örn. "prusa", "canli"). --haric: yolunda bu alt dize geçenler
+//   --sec: yalnızca yolunda bu alt dize geçen soru dosyaları (örn. "prusa", "canli"; virgülle birden çok). --haric: yolunda bu alt dize geçenler
 //     atlanır (örn. "sinav": ayrılmış sınav setleri yalnızca son ölçümde koşulur).
 //   --tekrar N: her soru dosyası N kez koşulur (kararsız sorular raporlanır).
 // Her soru dosyası, aynı klasördeki aynı dilli paketle (paket.<dil>.json) koşulur; her biri kendi raporunu yazar.
@@ -31,7 +31,10 @@ function isler(sec?: string, haric?: string): Is[] {
         const dil = x.match(/\.([a-z]{2})\.json$/)![1];
         const paket = join(isl, `paket.${dil}.json`);
         const sorular = join(isl, x);
-        if (!existsSync(paket) || (sec && !sorular.includes(sec)) || (haric && sorular.includes(haric))) continue;
+        // Virgülle birden çok değer: --sec usta2,yeni (biri geçmeli) · --haric sinav,usta2 (hiçbiri geçmemeli).
+        const parca = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
+        if (!existsSync(paket) || (sec && !parca(sec).some((x) => sorular.includes(x))) || (haric && parca(haric).some((x) => sorular.includes(x))))
+          continue;
         const j = JSON.parse(readFileSync(sorular, "utf8"));
         sonuc.push({ sorular, paket, soruSayisi: (Array.isArray(j) ? j : (j.sorular ?? [])).length });
       }

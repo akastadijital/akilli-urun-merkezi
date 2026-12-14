@@ -343,7 +343,7 @@ async function main() {
         `### ${onEk}${tek(s.soru, 200)}${s.belirsiz ? " (belirsiz)" : ""}`,
         "",
         ...(s.durum ? [`- Durum: ${tek(s.durum, 300)}`] : []),
-        `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${a.risk === s.risk ? "" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}${yanlis ? ` **${yanlis}**` : ""}`,
+        `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${a.risk === s.risk ? "" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}${yanlis ? ` **${yanlis}**` : ""}${aktardi === s.handoff ? "" : aktardi ? " **AKTARDI**" : " **CEVAPLADI**"}`,
         ...turlar.map((t) => `- Tur: ${tek(t, 500)}`),
         ...(a.warning ? [`- Uyarı: ${tek(a.warning, 500)}`] : []),
         ...(a.checks
