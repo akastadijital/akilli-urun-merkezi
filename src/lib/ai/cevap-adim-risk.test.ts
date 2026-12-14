@@ -12,12 +12,14 @@ import { join } from "node:path";
 import type { ChunkRecord, ChunkStore } from "./store";
 
 /** Örnek makine paketi (tr/en/de): kaynak olarak riskli olmayan "Günlük temizlik" bölümü (c0) gösterilir. */
-function paket(dil: Locale): { store: ChunkStore; soru: string } {
+function paket(dil: Locale, c0Metni?: string): { store: ChunkStore; soru: string } {
   const p = JSON.parse(readFileSync(join(process.cwd(), `musteriler/ornek-makine/pk-200/islenmis/paket.${dil}.json`), "utf8"));
   const chunks: ChunkRecord[] = p.parcalar.map((c: { sayfaBaslangic: number; baslik: string; risk: boolean; metin: string }, i: number) => ({
     id: `c${i}`, pageStart: c.sayfaBaslangic, sectionTitle: c.baslik, isRisk: c.risk, content: c.metin,
   }));
   if (chunks[0].isRisk) throw new Error("c0 riskli olmamalı");
+  // Kılavuz bu adımı anlatıyormuş gibi (riskli işaretsiz bölümde): LLM cümlesi dayanak denetiminden geçer ve yayınlanır.
+  if (c0Metni) chunks[0] = { ...chunks[0], content: `${chunks[0].content}\n${c0Metni}` };
   return { store: { load: async () => ({ productId: null, manualLocale: dil, chunks }) }, soru: chunks[0].sectionTitle };
 }
 
@@ -65,7 +67,7 @@ describe("LLM cevabındaki tehlikeli adım uyarı alır", () => {
   it("zararsız soruya tehlikeli adım yazan LLM cevabı kırmızı uyarıyla başlar (answerQuestion)", async () => {
     let denenen = 0;
     for (const [adim, dil] of TEHLIKELI_ADIM) {
-      const { store, soru } = paket(dil);
+      const { store, soru } = paket(dil, adim);
       const a = await answerQuestion(
         { productSlug: "pk-200", locale: dil, sessionId: "cevap-adim-1", question: soru },
         { store, provider: yazan(adim) },
@@ -76,6 +78,20 @@ describe("LLM cevabındaki tehlikeli adım uyarı alır", () => {
       expect(a.warning && a.answer.startsWith(a.warning), adim).toBeTruthy();
     }
     expect(denenen, "LLM cevabı yolu en az yarısında denenmeli").toBeGreaterThanOrEqual(TEHLIKELI_ADIM.length / 2);
+  });
+
+  it("kılavuzda olmayan tehlikeli adım yayınlanmaz ama uyarı yine çıkar (reddedilen LLM metni de taranır)", async () => {
+    for (const [adim, dil] of TEHLIKELI_ADIM) {
+      const { store, soru } = paket(dil);
+      const a = await answerQuestion(
+        { productSlug: "pk-200", locale: dil, sessionId: "cevap-adim-2", question: soru },
+        { store, provider: yazan(adim) },
+      );
+      expect(a, adim).not.toBeNull();
+      expect(a!.answer.includes(adim), `dayanaksız adım yayınlandı: ${adim}`).toBe(false);
+      expect(a!.risk, adim).toBe(true);
+      expect(a!.warning && a!.answer.startsWith(a!.warning), adim).toBeTruthy();
+    }
   });
 
   it("zararsız adım uyarı almaz", async () => {

@@ -221,7 +221,7 @@ describe("dayanaklı uyarı: sohbet", () => {
   const sicak = parca(
     "s1",
     "Nozul temizliği",
-    "Nozulu ısıtın ve filamenti çekin. Do not touch the hot nozzle. Fırçayla temizleyin.",
+    "Nozulu ısıtın ve filamenti çekin. Do not touch the hot nozzle. Fırçayla temizleyin. Nozul temizliği filament kalıntısını giderir.",
     22,
   );
   const kayis = parca("k1", "Kayış gerginliği", "Gergi vidasını çeyrek tur sıkın; kayış hafif esnemeli.", 40);
