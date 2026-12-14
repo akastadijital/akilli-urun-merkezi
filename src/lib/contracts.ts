@@ -74,7 +74,7 @@ export interface ChatAnswer {
   choiceSources?: (ChatSource | null)[];
   /**
    * Adım adım kontrol: kılavuzun bir arıza için saydığı olası nedenler, kılavuzdaki sırayla (en az 2). Arayüz kontrolleri tek
-   * tek gösterir ("Düzeldi" / "Hâlâ devam ediyor"); hepsi denenince servise yönlendirir. `answer` yine cevabın tam metnidir
+   * tek gösterir ("Düzeldi" / "Sorun sürüyor"); hepsi denenince servise yönlendirir. `answer` yine cevabın tam metnidir
    * (alanı tanımayan istemci onu gösterir). `intro`: her zaman gösterilecek giriş/önlem cümleleri (boş olabilir).
    */
   checks?: { intro: string; items: ChatCheck[] };

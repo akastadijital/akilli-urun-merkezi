@@ -248,16 +248,16 @@ test.describe("etkileşimli teşhis (375px)", () => {
     await expect(page.getByText("Kaynak: sayfa 41")).toHaveCount(0);
     expect(await taşma(page)).toBeLessThanOrEqual(0);
 
-    await kart.getByRole("button", { name: "Hâlâ devam ediyor" }).click();
+    await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
     await expect(maddeler).toHaveCount(2);
-    await expect(maddeler.nth(0)).toContainText("yapıldı");
+    await expect(maddeler.nth(0)).toContainText("denendi");
     await expect(maddeler.nth(1)).toContainText("Kontrol 2/3");
-    await kart.getByRole("button", { name: "Hâlâ devam ediyor" }).click();
+    await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
     await expect(maddeler.nth(2)).toContainText("Kontrol 3/3");
     await expect(maddeler.nth(2)).toContainText("Kaynak: sayfa 41");
 
     const olay = page.waitForRequest((r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"chat_escalation"'));
-    await kart.getByRole("button", { name: "Hâlâ devam ediyor" }).click();
+    await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
     await expect(page.getByTestId("sohbet-kontrol-sonuc")).toContainText("yetkili servise");
     await expect(kart.getByRole("button")).toHaveCount(0);
     await expect(maddeler).toHaveCount(3);
@@ -277,9 +277,9 @@ test.describe("etkileşimli teşhis (375px)", () => {
     const kart = page.getByTestId("sohbet-kontroller");
     await expect(page.getByText("Makineyi kapatıp fişini çekin.")).toBeVisible();
     const hatirlatma = kart.getByTestId("sohbet-kontrol-uyari");
-    await expect(hatirlatma).toContainText("Her adımdan önce yukarıdaki uyarıya uyun");
+    await expect(hatirlatma).toContainText("Her adımdan önce yukarıdaki güvenlik uyarısını okuyun ve uyun");
     // Hatırlatma, son açılan kontrolle düğmeler arasında kalır (kullanıcı her adımda görür).
-    await kart.getByRole("button", { name: "Hâlâ devam ediyor" }).click();
+    await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
     const kutu = async (l: ReturnType<typeof page.getByTestId>) => (await l.boundingBox())!.y;
     expect(await kutu(hatirlatma)).toBeGreaterThan(await kutu(kart.getByTestId("sohbet-kontrol").nth(1)));
     expect(await taşma(page)).toBeLessThanOrEqual(0);

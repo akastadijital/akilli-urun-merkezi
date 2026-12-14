@@ -84,7 +84,7 @@ test("sohbet: netleştirici soru (sayfalı seçenekler) ve adım adım kontrol k
   await expect(page.getByTestId("sohbet-secenekler")).toBeVisible();
   await denetle(page, "sohbet: netleştirici soru");
   await page.getByTestId("sohbet-secenekler").getByRole("button", { name: /İğne deliğinde/ }).click();
-  await page.getByRole("button", { name: "Hâlâ devam ediyor" }).click();
+  await page.getByRole("button", { name: "Sorun sürüyor" }).click();
   await expect(page.getByTestId("sohbet-kontrol")).toHaveCount(2);
   await denetle(page, "sohbet: adım adım kontrol");
 });

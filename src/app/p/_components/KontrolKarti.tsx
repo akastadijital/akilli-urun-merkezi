@@ -1,6 +1,6 @@
 "use client";
 // Adım adım kontrol (kararlar.md 2026-12-14): kılavuzun bir arıza için saydığı olası nedenler kılavuzdaki sırayla TEK TEK
-// gösterilir. Kullanıcı "Düzeldi" ya da "Hâlâ devam ediyor" der; sunucuya istek gitmez. Hepsi denenince yetkili servise
+// gösterilir. Kullanıcı "Düzeldi" ya da "Sorun sürüyor" der; sunucuya istek gitmez. Hepsi denenince yetkili servise
 // yönlendirilir. Kontrol metinleri sunucuda cümle cümle kılavuza dayandırılmıştır (ChatAnswer.checks); burada yalnızca gösterilir.
 import { useState } from "react";
 import type { ChatAnswer } from "@/lib/contracts";

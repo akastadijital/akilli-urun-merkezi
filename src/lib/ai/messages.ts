@@ -69,7 +69,7 @@ export const messages: Record<Locale, Messages> = {
     teshisHicbiri: "Hiçbiri uymuyor, yetkili servis",
     soruOnek: "Doğru adımları verebilmem için bir şey sormam gerekiyor:",
     teknikSorun:
-      "Asistan teknik bir sorun nedeniyle şu an cevap hazırlayamıyor. Yanlış yönlendirmemek için tahmin yürütmüyorum; biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
+      "Şu an teknik bir sorun nedeniyle cevap hazırlayamıyorum. Yanlış yönlendirmemek için tahmin yürütmüyorum; biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
     sohbet: {
       selam:
         "Merhaba! Ben bu ürünün servis asistanıyım. Yaşadığınız sorunu, ekrandaki hata kodunu ya da merak ettiğiniz konuyu yazın; üreticinin kılavuzundan sayfa numarasıyla cevaplayayım.",
@@ -91,7 +91,7 @@ export const messages: Record<Locale, Messages> = {
       hareketli: "moving parts",
       basinc: "pressure",
       kimyasal: "chemicals",
-      emniyet: "safety devices / lockout-tagout",
+      emniyet: "safety devices / lockout/tagout (LOTO)",
     },
     kilavuzUyarisi: (a, t, tek) =>
       `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "The manual warns" : "and"} (page ${x.sayfa}): “${x.metin}”`).join(" ")}${tek ? " Do not proceed without a qualified technician." : ""}`,
@@ -106,7 +106,7 @@ export const messages: Record<Locale, Messages> = {
     teshisHicbiri: "None fit, authorized service",
     soruOnek: "To give you the right steps, I need to ask one thing:",
     teknikSorun:
-      "The assistant cannot prepare an answer right now due to a technical problem. To avoid misleading you, I will not guess; please try again a little later or contact an authorized service.",
+      "I cannot prepare an answer right now due to a technical problem. To avoid misleading you, I will not guess; please try again a little later or contact an authorized service.",
     sohbet: {
       selam:
         "Hello! I am the service assistant for this product. Describe your problem, the error code on the display or what you would like to know, and I will answer from the manufacturer's manual with the page number.",
@@ -128,7 +128,7 @@ export const messages: Record<Locale, Messages> = {
       hareketli: "bewegliche Teile",
       basinc: "Druck",
       kimyasal: "Chemikalien",
-      emniyet: "Sicherheitseinrichtungen / Lockout-Tagout",
+      emniyet: "Sicherheitseinrichtungen / Lockout/Tagout (LOTO)",
     },
     kilavuzUyarisi: (a, t, tek) =>
       `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Die Betriebsanleitung warnt" : "und"} (Seite ${x.sayfa}): „${x.metin}“`).join(" ")}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
@@ -143,7 +143,7 @@ export const messages: Record<Locale, Messages> = {
     teshisHicbiri: "Keiner passt, autorisierter Service",
     soruOnek: "Damit ich Ihnen die richtigen Schritte nennen kann, muss ich kurz nachfragen:",
     teknikSorun:
-      "Der Assistent kann wegen eines technischen Problems gerade keine Antwort erstellen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
+      "Ich kann wegen eines technischen Problems gerade keine Antwort erstellen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
     sohbet: {
       selam:
         "Hallo! Ich bin der Service-Assistent für dieses Produkt. Beschreiben Sie Ihr Problem, den Fehlercode im Display oder Ihre Frage; ich antworte aus der Betriebsanleitung des Herstellers mit Seitenangabe.",

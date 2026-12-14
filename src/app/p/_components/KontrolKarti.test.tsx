@@ -25,7 +25,7 @@ describe("KontrolKarti", () => {
     expect(html).not.toContain("İplik yolunu");
     expect(html).not.toContain("Masurayı");
     expect(html).toContain("Düzeldi");
-    expect(html).toContain("Hâlâ devam ediyor");
+    expect(html).toContain("Sorun sürüyor");
     expect(html).not.toContain(chatStrings.tr.checkRiskReminder);
   });
 
