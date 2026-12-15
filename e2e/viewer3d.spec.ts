@@ -191,3 +191,38 @@ test("model yüklenmeden seçilen parça, model gelince vurgulanır", async ({ b
   for (const [, deger] of digerleri) expect(deger).toBe(0);
   await ctx.close();
 });
+
+// Sahip: A. Araç zincirinin çıktısı (flatten + join + quantize) tarayıcıda gerçekten açılmalı ve parça seçimi çalışmalı.
+test("hazırlanmış model (npm run 3d -- hazirla çıktısı) açılır; malzemeler parça etiketleriyle aynı, seçim vurgular", async ({ browser }) => {
+  // CLI'nin kendisi koşulur (meshoptimizer ESM; Playwright'ın test derleyicisi içe aktaramıyor).
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const cikti = join(mkdtempSync(join(tmpdir(), "3d-")), "hazir.glb");
+  execFileSync(process.execPath, ["--import", "tsx", "scripts/3d/hazirla.ts", "hazirla", "public/3d/ornek-pk-200.glb", cikti], { stdio: "pipe" });
+  const glb = readFileSync(cikti);
+
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
+  const page = await ctx.newPage();
+  await page.route("**/ornek-pk-200.glb", (r) => r.fulfill({ status: 200, contentType: "model/gltf-binary", body: glb }));
+  await page.goto("/demo/ornek-makine/pk-200");
+  await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, {
+    timeout: 20_000,
+  });
+  const adlar = await page.evaluate(() =>
+    (document.querySelector("model-viewer") as unknown as { model: { materials: { name: string }[] } }).model.materials.map((m) => m.name).sort(),
+  );
+  expect(adlar).toEqual(["acil_stop", "basinc_sensoru", "govde", "kontrol_paneli", "konveyor"]);
+  await page.getByRole("button", { name: "Basınç sensörü" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (document.querySelector("model-viewer") as unknown as { model: { materials: { name: string; emissiveFactor: number[] }[] } }).model.materials
+          .filter((m) => m.emissiveFactor.some((v) => v > 0))
+          .map((m) => m.name),
+      ),
+    )
+    .toEqual(["basinc_sensoru"]);
+  await ctx.close();
+});

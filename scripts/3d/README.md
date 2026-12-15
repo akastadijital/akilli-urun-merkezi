@@ -6,15 +6,21 @@ Müşteri CAD'i → GLB → **denetle** → **hazırla** (5 MB altı) → R2/`pu
 - Her tıklanabilir parça **ayrı malzeme**; malzeme adı = `parts.tag` (küçük harf, rakam, alt çizgi: `basinc_sensoru`). Viewer3D dokunulan noktadaki malzeme adından parçayı bulur (`docs/sozlesmeler.md` bölüm 2).
 - Aynı görünen iki parça da ayrı malzeme olmalı (aynı ad iki malzemede = hata).
 - Malzemesiz yüzey bırakmayın (dokununca hiçbir şey seçilmez).
+- **Birim metre** (1 birim = 1 m): AR modeli gerçek boyutta gösterir. Milimetre ile dışa aktarıldıysa `--olcek 0.001`.
+- Kenar/eskiz çizgilerini kapatın (çizgi geometrisi dokunarak seçilemez); saydam kapak arkasındaki parçanın seçimini engeller.
+- Dokular en çok 2048 piksel (CAD modelinde genelde doku gerekmez).
 - GLB (tek dosya) olarak, Draco sıkıştırmasız dışa aktarın. Kaynak CAD/STEP commit edilmez (`musteriler/*/*/kaynak/`).
 
 ## Komutlar
 ```
 npm run 3d -- denetle <model.glb> [--etiketler basinc_sensoru,acil_stop,...]
-npm run 3d -- hazirla <model.glb> <cikti.glb> [--etiketler ...] [--sadelestir 0.5] [--hata 0.001]
+npm run 3d -- hazirla <model.glb> <cikti.glb> [--etiketler ...] [--sadelestir 0.5] [--hata 0.001] [--olcek 0.001]
 ```
 - `--etiketler`: ürünün `parts.tag` listesi. Modelde olmayan etiket işlemi **durdurur**; modelde olup listede olmayan malzeme uyarıdır.
-- `hazirla`: dedup (malzemeler hariç) → prune → weld → [sadeleştirme] → reorder → quantize (`KHR_mesh_quantization`). Parça listesi değişirse durur; çıktı 5 MB'ı aşarsa hata verir. Sonunda `assets_3d.size_bytes` değerini yazar.
+- `hazirla`: dedup (malzemeler hariç) → prune → flatten → join (aynı malzemeli yüzey grupları tek çizim; malzemeler birleşmez) → weld → [sadeleştirme] → reorder → quantize (`KHR_mesh_quantization`). Parça listesi değişirse durur. Sonunda `assets_3d.size_bytes` değerini yazar.
+- Denetim **hata** (durdurur): adsız/kurala uymayan/tekrar eden malzeme, malzemesiz yüzey, eksik etiket, birim yanlış (en uzun kenar 50 m üstü ya da 1 cm altı). **Uyarı**: 20 m üstü / 5 cm altı, 200 bin üçgen üstü, 150 üstü yüzey grubu, 2048 px üstü doku, saydam ya da kendi ışığı olan malzeme, çizgi/nokta geometrisi, sahneye bağlı olmayan mesh, KTX2 doku, GPU örnekleme, `--etiketler` verilmemesi.
+- Çıktı denetimi (hata): 5 MB üstü, 500 bin üçgen üstü, dış çözücü isteyen uzantı (Draco, meshopt, KTX2). meshopt sıkıştırmalı girdi okunur, çıktıda kaldırılır.
+- `--olcek`: modeli katsayıyla ölçekler (mm → m için `0.001`); denetimden önce uygulanır.
 - `--sadelestir 0.5`: üçgenlerin yaklaşık yarısını tutar (`--hata` göreli hata sınırı). CAD'den gelen yoğun ağlarda önce 0.5, gerekirse 0.25 deneyin; sonra telefonda bakın.
 
 Neden meshopt/Draco değil: model-viewer bunlar için harici çözücü betiği (CDN) yükletir. `KHR_mesh_quantization` three.js'te yerleşik; ek istek, KVKK veya çevrimdışı riski yok.
