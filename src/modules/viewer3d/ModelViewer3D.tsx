@@ -113,6 +113,7 @@ export function ModelViewer3D({
   const [hazir, setHazir] = useState(false);
   // Kütüphane ya da model dosyası yüklenemezse (ağ, 404) boş kutu yerine kısa açıklama; parça listesi çalışır.
   const [yuklenemedi, setYuklenemedi] = useState(false);
+  const [modelYuklendi, setModelYuklendi] = useState(false);
   const [iceSecili, setSecili] = useState<PartTag | null>(null);
   // Denetimli kullanım: selectedPart verilirse seçim odur (ör. sohbette "kaldır" -> null, vurgu ve teklif kalkar).
   const secili = selectedPart !== undefined ? selectedPart : iceSecili;
@@ -134,7 +135,12 @@ export function ModelViewer3D({
     const el = ref.current;
     if (!hazir || !el) return;
     let arGitti = false;
-    const yuklendi = () => track({ event: "view_3d", productSlug, locale });
+    const yuklendi = () => {
+      setModelYuklendi(true);
+      track({ event: "view_3d", productSlug, locale });
+    };
+    // Model, dinleyici bağlanmadan önce yüklenmişse olay bir daha gelmez.
+    if ((el as MvElement & { loaded?: boolean }).loaded) setModelYuklendi(true);
     const ar = (e: Event) => {
       if (!arGitti && (e as CustomEvent<{ status: string }>).detail?.status === "session-started") {
         arGitti = true;
@@ -152,11 +158,12 @@ export function ModelViewer3D({
     };
   }, [hazir, productSlug, locale]);
 
-  // Seçili parçanın malzemesini vurgula.
+  // Seçili parçanın malzemesini vurgula. Model yüklenince de uygulanır: model gelmeden (listeden ya da sohbetten)
+  // seçilen parça aksi halde vurgusuz kalırdı.
   useEffect(() => {
     const mats = ref.current?.model?.materials ?? [];
     for (const m of mats) m.setEmissiveFactor(m.name === secili ? VURGU : SIFIR);
-  }, [secili]);
+  }, [secili, modelYuklendi]);
 
   const teklifHref = secili ? teklifBaglantisi(model.iletisim, locale, model.urun, etiketler.get(secili) ?? secili) : null;
 
