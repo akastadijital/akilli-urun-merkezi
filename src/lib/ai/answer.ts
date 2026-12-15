@@ -186,12 +186,16 @@ const EVIDENCE_RULES = [
 /**
  * Cevap kipi (kararlar.md 2026-12-14): cevap, netleştirici soru ya da "kılavuzda yok". Soru yalnızca sunucu izin verirse
  * (kullanıcı mesajında "CLARIFYING QUESTION: allowed") ve seçenekleri kılavuzdan birebir alıntıyla doğrulanırsa kullanıcıya
- * gider. Arıza listesi/tablosu "checks" türüyle olası nedenleri sırayla verir; arayüz onları tek tek denetletir.
+ * gider. Arıza listesi/tablosu "checks" türüyle olası nedenleri sırayla verir; arayüz onları tek tek denetletir. Cevap verirken
+ * kullanıcının sözlerine uyan birden çok durum varsa (soru izni olsa da) hiçbiri seçilmez, her biri kısaca anlatılır (canlı t4a,
+ * JUKI DE "Naht sieht schlecht aus": LLM soru sormadan yalnızca iplik gerginliğini anlattı; kalın kumaşta iplik kolu ayarı ve
+ * onun güç kesme uyarısı cevaba girmedi).
  */
 const MODE_RULES = [
   'Set "mode": "answer" when the passages answer the question, "none" when they do not (leave every other field empty), "ask" only as described next.',
   'ASKING: only if the user message says "CLARIFYING QUESTION: allowed". Ask when the passages describe two or more DIFFERENT situations with DIFFERENT fixes for what the user describes, the user\'s words do not tell which one applies, and the user can tell them apart by what they see or hear (for example which stitches look wrong, when the noise starts, what the display shows). Possible causes that can only be found by checking them one after another are not different situations: answer with them as checks. Then write "question": one short question in the answer language, in the plain words a machine operator uses; and 2 to 4 "options": each option\'s "text" names one situation in a few plain words in the answer language (no advice, no steps), its "quote" copies EXACTLY the passage words that name that situation (in the passage\'s language) and its "id" is that passage\'s id. Leave "parts" empty. Do not ask when one answer fits every case, when the user already said which situation it is, or only to confirm.',
-  'If the user message says "CLARIFYING QUESTION: not allowed", never use "ask": answer from the passages or use "none". When the passages describe two or more DIFFERENT situations that fit the user\'s words (as described under ASKING), do not pick one of them: cover each fitting situation briefly, naming it with the passage words, then its checks or fix.',
+  'If the user message says "CLARIFYING QUESTION: not allowed", never use "ask": answer from the passages or use "none".',
+  'Whenever you answer (whether asking was allowed or not) and the passages describe two or more DIFFERENT situations that fit the user\'s words (as described under ASKING), do not pick one of them: cover each fitting situation briefly, naming it with the passage words, then its checks or fix.',
   'Set "kind" for an answer: "checks" when the passages give possible causes or checks to try one after another for a problem (a troubleshooting list or table): give each cause with its fix as parts numbered with "check" 1, 2, 3… in the manual\'s order (one check may take several parts with the same number); lead-in and precaution parts that belong to every check get "check" 0. Otherwise "steps" (a procedure) or "info" (facts), with every "check" 0.',
 ].join("\n");
 
@@ -710,6 +714,33 @@ function kontrolleriKur(
 const riskliMetin = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
 const onlemMi = (t: string) => enerjiKesmeUyarisi(t) || riskliMetin(t);
 
+/**
+ * Kabul edilen cevabın yayınlanan (tutulan) önlem cümlelerinin türleri: enerji kesme ("enerji"), risk türleri ya da türü
+ * bulunamayan önlem ("genel").
+ */
+function tutulanOnlemTurleri(parcalar: ParcaSonucu[]): Set<string> {
+  const turler = new Set<string>();
+  for (const s of parcalar) {
+    if (!s.tutuldu || !onlemMi(s.metin)) continue;
+    const t = [...riskTurleri(s.metin), ...soruRiskTurleri(s.metin)];
+    if (enerjiKesmeUyarisi(s.metin)) turler.add("enerji");
+    else if (t.length === 0) turler.add("genel");
+    for (const x of t) turler.add(x);
+  }
+  return turler;
+}
+
+/**
+ * Düzeltilmiş cevap ilk cevabın önlemlerini taşıyor mu: ilkinin her önlem türü yenisinde de olmalı ("genel" için yenisinde
+ * herhangi bir önlem yeter). Güvenlik incelemesi 2026-12-15, D1: madde atan ilk cevap kabul edilmişken düzeltme "önce gücü
+ * kesin" cümlesini bırakırsa kırmızı şerit (ham metinden) kalır ama gövdedeki önlem kaybolurdu.
+ */
+export function onlemlerKorunur(ilk: ParcaSonucu[], yeni: ParcaSonucu[]): boolean {
+  const once = tutulanOnlemTurleri(ilk);
+  const sonra = tutulanOnlemTurleri(yeni);
+  return [...once].every((t) => (t === "genel" ? sonra.size > 0 : sonra.has(t)));
+}
+
 /** Almanca soru kipinde "Verb + Sie …?" ile başlayabilen algı/durum fiilleri ("Sehen Sie Öl …?"); iş fiili değildir. */
 const DE_SORU_FIILI = /^(haben|sehen|horen|hoeren|riechen|spuren|spueren|bemerken|merken|wissen|konnen|koennen|erkennen|verwenden|benutzen|nutzen) sie\b/;
 
@@ -1181,13 +1212,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             // Cevapta dayanaksız cümle, kaynakta olmayan sayı ya da atılmış kontrol maddesi: LLM'e nedeniyle bir kez geri
             // bildirilir. Düzeltilmiş cevap da aynı denetimden geçer. İlk cevap reddedildiyse geçen düzeltme alınır, geçmezse ilk
             // cevabın atıf yaptığı parçanın alıntısı gösterilir; ilk cevap madde atarak kabul edildiyse düzeltme ancak madde
-            // atmadan geçerse alınır, yoksa ilk cevap kalır.
+            // atmadan ve ilk cevabın önlemlerini düşürmeden geçerse alınır, yoksa ilk cevap kalır.
             deps.izle?.("duzeltme_turu");
-            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi } : null;
+            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi, parcalar: k.d.parcalar } : null;
             const c2 = await duzelt(duzeltNotu(sonHam, k.ok ? { atilan: k.d.atilan, sayilar: [] } : k));
             if (c2?.mod === "answer") {
               const k2 = dayanakliKabul(c2, adaylar);
-              if (k2.ok && (!ilkKabul || !eksikMadde(c2, k2))) {
+              if (k2.ok && (!ilkKabul || (!eksikMadde(c2, k2) && onlemlerKorunur(ilkKabul.parcalar, k2.d.parcalar)))) {
                 deps.izle?.("cevap_duzeltildi");
                 c = c2;
                 k = k2;
@@ -1446,11 +1477,23 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const bolumKok = new Set(tokenize(secilenBolumler.map((c) => `${c.sectionTitle} ${c.content}`).join(" ")).map(stem));
   // Yalnızca LLM'in anahtar sözcükleri sayılır: sorudaki "machine", "motor" gibi genel sözcükler her bölümde geçer.
   const kanit = tokenize(llmAnahtar.join(" ")).some((t) => t.length >= 4 && bolumKok.has(stem(t)));
-  const teshisSecenekleri =
+  const teshisBasliklari =
     // Riskte teşhis yok (netleştirmeyle aynı kural): uyarı + servis bağlantısı hemen görünür, soru servise düşer.
     grounded || risk || hicbiri || enjeksiyon || soruSoruldu || !provider || !kanit || llmHatasi
       ? []
       : [...new Set(llmBasliklar.map(baslikKoku).filter(Boolean))].slice(0, 3);
+  // Teşhis açıksa LLM'in nadir teriminin geçtiği parçanın bölümü de seçenek olur (toplam en çok MAX_SECENEK); seçilince o
+  // parçanın kendisi LLM'e ilk parça olarak gider. Ölçüm t4a, JUKI DE "Nadel bricht dauernd ab": "…sonst zu einem Nadelbruch
+  // kommen kann" (s.12/13, Transportzeitpunkt) aday listesindeydi ama LLM başlık olarak seçmedi; seçenekler yalnızca iğneyi
+  // takma ve iğne-çağanoz bölümleriydi, kullanıcı "Hiçbiri" deyip servise gitti.
+  const nadirSecenek = new Map<string, ChunkRecord>();
+  if (teshisBasliklari.length > 0)
+    for (const c of nadirIfadeParcalari(llmAnahtar, loaded.chunks)) {
+      const t = baslikKoku(c.sectionTitle);
+      if (t && !teshisBasliklari.includes(t) && !nadirSecenek.has(t) && teshisBasliklari.length + nadirSecenek.size < MAX_SECENEK)
+        nadirSecenek.set(t, c);
+    }
+  const teshisSecenekleri = [...teshisBasliklari, ...nadirSecenek.keys()];
   const teshis = teshisSecenekleri.length > 0;
   const aktar = !grounded && !teshis;
   // LLM düştüyse "kılavuzda bulamadım" denmez (cevap kılavuzda olabilir): teknik sorun, tahmin yok, servis.
@@ -1466,10 +1509,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   if (teshis) {
     answer.followUp = msg.teshis;
     answer.choices = [...teshisSecenekleri, msg.teshisHicbiri];
-    // Her başlığın ilk parçası: seçilince LLM'e ilk parça olarak gider (choiceChunkId).
+    // Her başlığın ilk parçası (nadir terimden gelen seçenekte terimin geçtiği parça): seçilince LLM'e ilk parça olarak gider
+    // (choiceChunkId).
     answer.choiceSources = [
       ...teshisSecenekleri.map((t) => {
-        const c = loaded.chunks.find((x) => baslikKoku(x.sectionTitle) === t);
+        const c = nadirSecenek.get(t) ?? loaded.chunks.find((x) => baslikKoku(x.sectionTitle) === t);
         return c ? toSource(c) : null;
       }),
       null,

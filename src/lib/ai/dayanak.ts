@@ -87,13 +87,13 @@ const duz = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").tri
 const MADDE_ETIKETI =
   /^(?:(?:possible\s+)?(?:check|cause|step)|kontrolle|prüfung|(?:mögliche\s+)?ursache|schritt|kontrol|(?:olası\s+)?neden|adım)\s*\d{1,2}\s*[:.)–-](?!\s*\d)\s*/iu;
 
-/** Baştaki madde işareti/numarası ("1)", "2.", "-", "•") ve madde etiketi ("Check 1:") içerik değildir. */
-const maddesiz = (t: string) =>
-  t
-    .replace(/^[\s>*•\-–]*(?:\d{1,2}[.)]\s+)?/, "")
-    .trim()
-    .replace(MADDE_ETIKETI, "")
-    .trim();
+/**
+ * Baştaki madde işareti/numarası ("1)", "2.", "-", "•"; tek başına "2." de); tire ardından rakam geliyorsa eksi işaretidir
+ * ("-5 °C"), atılmaz. Numaradan sonra boşluk ya da metin sonu gelmeli: "2.5 mm" ölçüdür.
+ */
+const MADDE_BASI = /^(?:[\s>*•]|[-–](?!\s*\d))*(?:\d{1,2}[.)](?:\s+|$))?/;
+/** Baştaki madde işareti/numarası ve madde etiketi ("Check 1:") içerik değildir. */
+const maddesiz = (t: string) => t.replace(MADDE_BASI, "").trim().replace(MADDE_ETIKETI, "").trim();
 
 /** Cümle bir risk/önlem ifadesi taşıyor mu (kılavuz sözlüğü, soru kalıbı ya da cevap önlem sözlüğü; dilden bağımsız). */
 const riskli = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
@@ -148,12 +148,12 @@ const ATLATMA =
 
 /**
  * Olumsuzlama/yasak (tr/en/de). Kökler ≥4 harfli sözcüklere baktığı için "Do not open" ile "Open" aynı görünür; alıntı
- * yasaklıyorsa cümle de yasaklamalı. Türkçe olumsuz emir/ulaç ekleri (-mayın, -meyin, -madan, -maz, -mamalı) dahil.
+ * yasaklıyorsa cümle de yasaklamalı. Türkçe olumsuz emir/ulaç ekleri (-mayın, -meyin, -madan, -maz, -mamalı, -mamalıdır) dahil.
  * "Keep hands away", "stay clear", "vermeiden", "fernhalten", "kaçının", "uzak durun" da yasaktır (güvenlik incelemesi
  * 2026-12-15, madde 8: "Stay clear of the blade while it is moving" alıntısıyla "Touch the blade while it is moving" geçiyordu).
  */
 const OLUMSUZ =
-  /\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|without|avoid|refrain|prohibited|forbidden|stay (?:clear|away)|keep (?:(?:your|hands?|fingers?|hair|body|clothing|feet|face|children|bystanders|people|others|yourself|loose|long|all)\s+){0,3}(?:away|clear|out)|nicht|kein\w*|nie|niemals|ohne|verboten|untersagt|vermeid\w*|unterlass\w*|fernhalten|fernzuhalten|fern halten|degil|asla|hicbir|yasak\w*|kacinin\w*|sakinin\w*|uzak (?:durun|durunuz|tutun|tutunuz))\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z|mal[ıi]|mel[ıi]|y[ıi]n[ıi]z)\b/u;
+  /\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|without|avoid|refrain|prohibited|forbidden|stay (?:clear|away)|keep (?:(?:your|hands?|fingers?|hair|body|clothing|feet|face|children|bystanders|people|others|yourself|loose|long|all)\s+){0,3}(?:away|clear|out)|nicht|kein\w*|nie|niemals|ohne|verboten|untersagt|vermeid\w*|unterlass\w*|fernhalten|fernzuhalten|fern halten|degil|asla|hicbir|yasak\w*|kacinin\w*|sakinin\w*|uzak (?:durun|durunuz|tutun|tutunuz))\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z|mal[ıi](?:d[ıiu]r)?|mel[ıi](?:d[ıiu]r)?|y[ıi]n[ıi]z)\b/u;
 /**
  * Amaç yan cümlesi ("To avoid serious personal injury, be sure to relieve all system pressure …") yasak değildir: önlemi
  * anlatan cümle olumsuzlama taşımak zorunda kalmaz (canlı t2a, EMAX kayış: doğru önlem cümlesi reddedilip cevap yanlış sayfaya
@@ -221,7 +221,7 @@ export function alintiBaglamiOlumsuz(alinti: string, c: ChunkRecord): boolean {
 const ONLEM_IZI = new RegExp(
   [
     // Kip ve önlem sözcükleri.
-    String.raw`\b(?:must|should|always|never|before|make sure|be sure|ensure|do not|don'?t|don’t|first|only|warn\w*|caution\w*|danger\w*|hazard\w*|prevent\w*|avoid\w*|protect\w*|qualified|authori[sz]ed|muss\w*|soll\w*|immer|niemals|nie|nur|vorher|zuerst|achtung|vorsicht|gefahr\w*|verhinder\w*|vermeid\w*|schutz\w*|qualifiziert\w*|mutlaka|once|asla|sakin\w*|dikkat|uyari\w*|tehlike\w*|onle\w*|kacin\w*|yalnizca|sadece|yetkili)\b`,
+    String.raw`\b(?:must|should|always|never|before|make sure|be sure|ensure|do not|don'?t|don’t|first|only|warn\w*|caution\w*|danger\w*|hazard\w*|prevent\w*|avoid\w*|protect\w*|qualified|authori[sz]ed|muss\w*|soll\w*|immer|niemals|nie|nur|vorher|zuerst|achtung|vorsicht|gefahr\w*|verhinder\w*|vermeid\w*|schutz\w*|qualifiziert\w*|darf\w*|durf\w*|ausschliesslich|lediglich|exclusively|solely|mutlaka|once|asla|sakin\w*|dikkat|uyari\w*|tehlike\w*|onle\w*|kacin\w*|yalnizca|sadece|yetkili)\b`,
     // Tehlike sonucu ("can snap", "may cause", "injury", "bursts").
     String.raw`\b(?:can|could|may|might|kann|konnen|konnte)\s+(?:\w+\s+)?(?:cause|result|lead|snap|break|burst|explode|injure|burn|crush|cut|kill|shock|verursach\w*|fuhren|reissen|platzen|explodieren|verletzen)\b`,
     String.raw`\b(?:snap\w*|burst\w*|explo\w*|injur\w*|crush\w*|sever\w*|amputat\w*|fatal\w*|death|kill\w*|verletz\w*|platz\w*|reiss\w*|quetsch\w*|todlich\w*|patla\w*|yarala\w*|ezil\w*|kopar\w*|olum\w*)\b`,
@@ -242,7 +242,8 @@ function soruSozcukleriCikar(metin: string, soru: string): string {
 /**
  * Atılan alıntısız cümle yalnızca sorunun adını tekrarlıyor mu ("Black residue on belt guards is listed with these possible
  * causes and fixes."): risk sözcüğü sorunun kendisinden gelir, önlem değildir. Kritik sayılmaması (atılır, cevabı
- * reddettirmez) için hepsi gerekir: alıntı yok; rakam, emir, önlem/tehlike ifadesi, önlem ya da kip izi yok; cümlenin risk
+ * reddettirmez) için hepsi gerekir: alıntı yok; rakam, emir, olumsuzlama/yasak ("cannot be opened while…", "açılmamalıdır"),
+ * emniyet atlatma ("can be disabled"), önlem/tehlike ifadesi, önlem ya da kip izi yok (güvenlik incelemesi 2026-12-15, Ö1); cümlenin risk
  * türleri var ve hepsi sorunun risk türleri; cümleden sorunun sözcükleri çıkarılınca kalan metin riskli değil (risk yalnızca
  * sorunun sözcüklerinden geliyor). Alıntılı cümle, kılavuzdan gelen önlem olabileceği için bu istisnaya girmez. Uyarı kararı
  * ham LLM metninden verildiği için atılan cümle kırmızı uyarıyı düşürmez (canlı t4a, EMAX "black dust all over the belt
@@ -250,7 +251,9 @@ function soruSozcukleriCikar(metin: string, soru: string): string {
  */
 function soruTekrari(metin: string, alinti: string, soru: string, soruTurleri: Set<RiskTuru>, dil?: Dil): boolean {
   if (alinti || soruTurleri.size === 0) return false;
-  if (/\d/.test(maddesiz(metin)) || emirMi(metin, dil) || cevapRiskli(metin) || ONLEM_IZI.test(normalize(metin))) return false;
+  const n = normalize(metin);
+  if (/\d/.test(maddesiz(metin)) || emirMi(metin, dil) || cevapRiskli(metin) || olumsuz(metin) || ATLATMA.test(n) || ONLEM_IZI.test(n))
+    return false;
   const turler = new Set([...riskTurleri(metin), ...soruRiskTurleri(metin)]);
   if (turler.size === 0 || ![...turler].every((t) => soruTurleri.has(t))) return false;
   return !riskli(soruSozcukleriCikar(metin, soru));
@@ -339,8 +342,9 @@ export function dayanakDenetle(
 
   for (const p of parcalar) {
     const metin = p.metin.trim();
-    if (!metin) {
-      sonuclar.push({ metin, tutuldu: false, giris: false });
+    // Yalnızca madde işareti ya da etiketten oluşan parça ("Check 1:", "2.") içerik değildir: boş sayılır, atılan sayılmaz.
+    if (!metin || !maddesiz(metin)) {
+      sonuclar.push({ metin: "", tutuldu: false, giris: false });
       continue;
     }
     if (girisMi(metin, dil)) {
@@ -446,13 +450,15 @@ export function alintiKonumu(c: ChunkRecord, alinti: string): number {
 }
 
 /**
- * Adım adım kontrol maddesinin görünen metni: baştaki madde numarası ve etiketi atılır (arayüz "Kontrol 2/3" yazar), ilk harf
- * büyütülür ("Cause 2: the pedal…" → "The pedal…"). "i" büyütülmez: Türkçede "İ", İngilizcede "I" olur, burada dil bilinmez.
+ * Adım adım kontrol maddesinin görünen metni: baştaki madde numarası ve etiketi atılır (arayüz "Kontrol 2/3" yazar). Etiket
+ * atıldıysa ve ilk sözcük tümüyle küçük harfse ilk harf büyütülür ("Cause 2: the pedal…" → "The pedal…"); "pH", "kW" gibi
+ * karışık yazılışa dokunulmaz. "i" ile başlayan sözcük büyütülmez: Türkçede "İ", İngilizcede "I" olur, burada dil bilinmez.
  */
 export function kontrolMetni(t: string): string {
   const m = maddesiz(t);
-  const ilk = m.charAt(0);
-  return ilk !== "i" && ilk !== ilk.toUpperCase() && ilk.toUpperCase().length === 1 ? ilk.toUpperCase() + m.slice(1) : m;
+  if (m === t.replace(MADDE_BASI, "").trim()) return m;
+  const ilk = /^\p{Ll}+(?=[\s,.;:!?]|$)/u.exec(m)?.[0];
+  return ilk && !ilk.startsWith("i") ? m.charAt(0).toUpperCase() + m.slice(1) : m;
 }
 
 /** Parçaları birleştirir (madde numaralı parça yeni satıra); adım adım kontrol maddeleri için. */

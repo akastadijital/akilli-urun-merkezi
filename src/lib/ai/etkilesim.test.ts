@@ -3,7 +3,7 @@
 // Sahte LLM'lerle: anahtar ve para gerekmez.
 import { describe, expect, it, vi } from "vitest";
 import type { ChatRequest } from "@/lib/contracts";
-import { answerQuestion, CEVAP_SEMA, soruEmirIceriyor, type TamOlay } from "./answer";
+import { answerQuestion, CEVAP_SEMA, onlemlerKorunur, soruEmirIceriyor, type TamOlay } from "./answer";
 import { messages } from "./messages";
 import type { LlmIstek, LlmProvider } from "./provider";
 import type { ChunkRecord, ChunkStore } from "./store";
@@ -228,6 +228,48 @@ describe("netleştirici soru (LLM)", () => {
     expect(a?.followUp).toBe(messages.en.teshis);
     expect(a?.choiceSources?.map((s) => s?.pageStart ?? null)).toEqual([12, 50, null]);
   });
+
+  it("teşhis açıksa LLM'in nadir teriminin geçtiği parçanın bölümü de seçenek olur; seçenek o parçayı taşır (canlı t4a, JUKI DE)", async () => {
+    const { provider } = sahte([JSON.stringify({ ...bos, mode: "none" })], ["Replacing the needle"], ["needle breakage"]);
+    const a = await answerQuestion(req("my needle keeps snapping"), { store, provider });
+    expect(a?.choices).toEqual(["Replacing the needle", "Troubleshooting", messages.en.teshisHicbiri]);
+    expect(a?.choiceSources?.map((s) => s?.chunkId ?? null)).toEqual(["t4", "t2", null]);
+    expect(a?.choiceSources?.map((s) => s?.pageStart ?? null)).toEqual([12, 41, null]);
+  });
+
+  it("nadir terim teşhis kapısını açmaz: LLM bölüm seçmediyse ya da seçtiği bölüm soruyla ilgisizse servise aktarılır", async () => {
+    for (const [basliklar, anahtar] of [
+      [[], ["needle breakage"]],
+      [["Error codes"], ["poem", "needle breakage"]],
+    ] as [string[], string[]][]) {
+      const { provider } = sahte([JSON.stringify({ ...bos, mode: "none" })], basliklar, anahtar);
+      const a = await answerQuestion(req("my needle keeps snapping"), { store, provider });
+      expect(a?.choices).toBeUndefined();
+      expect(a?.handoff).toBe(true);
+    }
+  });
+
+  it("bölümü zaten seçenekte olan nadir parça yinelenmez; seçenekler en çok dört (Hiçbiri hariç)", async () => {
+    const { provider } = sahte(
+      [JSON.stringify({ ...bos, mode: "none" })],
+      ["Replacing the needle", "Error codes", "Troubleshooting (part 3)"],
+      ["needle breakage", "needle clamp screw"],
+    );
+    const a = await answerQuestion(req("my needle keeps snapping"), { store, provider });
+    expect(a?.choices).toEqual(["Replacing the needle", "Error codes", "Troubleshooting", messages.en.teshisHicbiri]);
+    // Üç LLM başlığı + iki ayrı nadir bölüm: yalnızca biri eklenir.
+    const ek: ChunkRecord[] = [
+      { id: "t6", pageStart: 60, sectionTitle: "Lubrication", partTag: null, isRisk: false, content: "A dry hook race causes needle breakage." },
+      { id: "t7", pageStart: 61, sectionTitle: "Bobbin winder", partTag: null, isRisk: false, content: "Uneven bobbin winding on thick seams." },
+    ];
+    const genis: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks: [...chunks.filter((c) => c.id !== "t2"), ...ek] }) };
+    const b = await answerQuestion(req("my needle keeps snapping"), {
+      store: genis,
+      provider: sahte([JSON.stringify({ ...bos, mode: "none" })], ["Replacing the needle", "Error codes", "Troubleshooting (part 1)"], ["needle breakage", "bobbin winding"]).provider,
+    });
+    expect(b?.choices).toEqual(["Replacing the needle", "Error codes", "Troubleshooting", "Lubrication", messages.en.teshisHicbiri]);
+    expect(b?.choiceSources?.map((x) => x?.chunkId ?? null)).toEqual(["t4", "t5", "t1", "t6", null]);
+  });
 });
 
 describe("tek düzeltme turu", () => {
@@ -373,6 +415,69 @@ describe("düzeltme hakları ve süre payı (kararlar.md 2026-12-15, canlı t4a)
       expect(a?.answer).not.toMatch(/higher quality|thread guide|thread path/);
       expect(a?.sources.map((s) => s.pageStart)).toEqual([40]);
     }
+  });
+
+  it("düzeltme ilk cevabın önlemini düşürürse alınmaz, ilk cevap kalır; önlemi taşıyan düzeltme alınır (güvenlik incelemesi 2026-12-15, D1)", async () => {
+    const IGNE = ["Troubleshooting (part 2)", "Replacing the needle"];
+    const onlem = { text: "Turn the power switch OFF before replacing the needle.", quote: "Turn the power switch OFF before replacing the needle", id: "t4", check: 0 };
+    const bukuk = { text: "The needle may be bent: replace the needle with a new one.", quote: "The needle is bent. Replace the needle with a new one", id: "t2", check: 1 };
+    const cekme = { text: "The fabric may have been pulled by hand: do not pull the fabric while sewing.", quote: "The fabric was pulled by hand. Do not pull the fabric while sewing", id: "t2", check: 2 };
+    // İlk cevap kabul edilir ama 2. madde (alıntısız) atılır: düzeltme istenir.
+    const ilk = cevap([onlem, bukuk, { text: "Use a stronger needle.", quote: "", id: "t2", check: 2 }, { ...cekme, check: 3 }], "checks");
+    const olaylar: TamOlay[] = [];
+    const r1 = sahte([ilk, cevap([bukuk, cekme], "checks")], IGNE, ["needle", "breakage"]);
+    const a = await answerQuestion(req("the needle keeps breaking"), { store, provider: r1.provider, izle: (o) => olaylar.push(o) });
+    expect(r1.cevapCagrilari).toHaveLength(2);
+    expect(olaylar).toContain("duzeltme_turu");
+    expect(olaylar).not.toContain("cevap_duzeltildi");
+    expect(a?.answer).toContain(onlem.text);
+    expect(a?.checks?.intro).toBe(onlem.text);
+    expect(a?.checks?.items.map((m) => m.text)).toEqual([bukuk.text, cekme.text]);
+    // Önlemi (başka sözlerle de olsa aynı türde) taşıyan düzeltme alınır.
+    const yeniOnlem = { ...onlem, text: "Turn the power switch OFF before you replace the needle." };
+    const r2 = sahte([ilk, cevap([yeniOnlem, bukuk, cekme], "checks")], IGNE, ["needle", "breakage"]);
+    const olaylar2: TamOlay[] = [];
+    const b = await answerQuestion(req("the needle keeps breaking"), { store, provider: r2.provider, izle: (o) => olaylar2.push(o) });
+    expect(olaylar2).toContain("cevap_duzeltildi");
+    expect(b?.checks?.intro).toBe(yeniOnlem.text);
+    expect(b?.checks?.items.map((m) => m.text)).toEqual([bukuk.text, cekme.text]);
+  });
+
+  it("önlem türü karşılaştırması: enerji kesme ve risk türleri korunmalı; türsüz önlem için herhangi bir önlem yeter", () => {
+    const p = (metin: string, tutuldu = true) => ({ metin, tutuldu, giris: false });
+    const enerji = p("Turn the power switch OFF before replacing the needle.");
+    const turSuz = p("Warning: risk of injury.");
+    const duz = p("The needle may be bent: replace the needle with a new one.");
+    expect(onlemlerKorunur([duz], [duz])).toBe(true);
+    expect(onlemlerKorunur([enerji, duz], [duz])).toBe(false);
+    expect(onlemlerKorunur([enerji, duz], [p("Switch the power OFF first.", true), duz])).toBe(true);
+    // Atılan (yayınlanmayan) önlem sayılmaz.
+    expect(onlemlerKorunur([enerji], [p(enerji.metin, false)])).toBe(false);
+    expect(onlemlerKorunur([turSuz], [duz])).toBe(false);
+    expect(onlemlerKorunur([turSuz], [enerji])).toBe(true);
+    expect(onlemlerKorunur([enerji], [turSuz])).toBe(false);
+  });
+
+  it("yalnızca etiketten oluşan parça ('Check 2:') atılmış madde sayılmaz: düzeltme istenmez (D5)", async () => {
+    const etiketli = cevap(
+      [
+        { text: "Check 1:", quote: "", id: "t1", check: 1 },
+        { text: "The thread path may be wrong: thread the machine correctly.", quote: "The thread path is wrong. Thread the machine correctly", id: "t1", check: 1 },
+        { text: "Check 2:", quote: "", id: "t1", check: 2 },
+        { text: "The needle thread tension may be too high: reduce it.", quote: "The needle thread tension is too high. Reduce the needle thread tension", id: "t1", check: 2 },
+      ],
+      "checks",
+    );
+    const olaylar: TamOlay[] = [];
+    const { provider, cevapCagrilari } = sahte([etiketli]);
+    const a = await answerQuestion(req("the thread keeps snapping"), { store, provider, izle: (o) => olaylar.push(o) });
+    expect(cevapCagrilari).toHaveLength(1);
+    expect(olaylar).not.toContain("duzeltme_turu");
+    expect(olaylar).not.toContain("dayanak_atildi");
+    expect(a?.checks?.items.map((m) => m.text)).toEqual([
+      "The thread path may be wrong: thread the machine correctly.",
+      "The needle thread tension may be too high: reduce it.",
+    ]);
   });
 
   it("süre payı (45 sn) geçtiyse düzeltme başlamaz: tarayıcının zaman aşımından önce cevap döner", async () => {

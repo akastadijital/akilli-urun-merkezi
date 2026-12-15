@@ -460,6 +460,58 @@ describe("madde etiketi, çoğul eki ve soruyu tekrarlayan cümle (canlı t4a)",
     expect(d.red).toBe(true);
   });
 
+  it.each([
+    // [soru, alıntısız cümle, dil]: yasak, emniyet atlatma ve "yalnızca" kipi soruyu tekrarlamaz (güvenlik incelemesi
+    // 2026-12-15, Ö1). İlk beşi bu kurallar olmadan istisnaya giriyordu (atılır, cevap kalırdı).
+    ["how do I take off the belt guard", "The belt guard cannot be opened while the belt moves.", "en"],
+    ["how do I disable the guard switch", "The guard switch can be disabled in the service menu.", "en"],
+    ["kayış koruyucusunu nasıl sökerim", "Kayış koruyucusu kayış dönerken açılmamalıdır.", "tr"],
+    ["kayış koruyucusunu nasıl sökerim", "Kayış koruyucusu kayış dönerken açılmamalı.", "tr"],
+    ["Wie nehme ich den Riemenschutz ab", "Der Riemenschutz darf nicht geöffnet werden, solange der Riemen läuft.", "de"],
+    ["Wie nehme ich den Riemenschutz ab", "Der Riemenschutz wird lediglich zur Wartung geöffnet.", "de"],
+    ["Wie nehme ich den Riemenschutz ab", "Der Riemenschutz wird ausschließlich zur Wartung geöffnet.", "de"],
+    ["how do I take off the belt guard", "The belt guard is opened exclusively for maintenance.", "en"],
+    ["how do I take off the belt guard", "The belt guard is opened solely for maintenance.", "en"],
+    // "darf"/"dürfte" kipi: izin ya da tahmin, sorunun adını tekrarlamak değildir.
+    ["Wie nehme ich den Riemenschutz ab", "Am Riemenschutz darf schwarzer Abrieb sein.", "de"],
+    ["Wie nehme ich den Riemenschutz ab", "Der Riemenschutz dürfte verbogen sein.", "de"],
+  ] as const)("Ö1: soru '%s': '%s' atılırsa cevap reddedilir", (soru, cumle, dil) => {
+    const d = dayanakDenetle([{ metin: cumle, alinti: "", id: "e71" }, ...parcalar.slice(1)], [emax], [emax], dil === "en", true, dil, soru);
+    expect(d.atilan).toContain(cumle);
+    expect(d.red).toBe(true);
+  });
+
+  it("Almanca soruda da yalnızca sorunun adını tekrarlayan cümle atılır, cevap kalır (Riemenschutz emniyet sayılır)", () => {
+    const cumle = "Schwarzer Abrieb am Riemenschutz wird mit diesen Ursachen aufgeführt.";
+    const d = dayanakDenetle([{ metin: cumle, alinti: "", id: "e71" }, ...parcalar.slice(1)], [emax], [emax], false, true, "de", "überall schwarzer Staub am Riemenschutz");
+    expect(d.atilan).toEqual([cumle]);
+    expect(d.red).toBe(false);
+  });
+
+  it("yalnızca madde işareti ya da etiketten oluşan parça içerik değildir: atılan sayılmaz, cevabı reddettirmez", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Check 1:", alinti: "", id: "e71", kontrol: 1 },
+        { metin: "Adjust the belt tension.", alinti: "1. Adjusted belt tension 2. Align sheaves", id: "e71", kontrol: 1 },
+        { metin: "2.", alinti: "", id: "e71", kontrol: 2 },
+        { metin: "Align the sheaves.", alinti: "2. Align sheaves 3. Replace belts", id: "e71", kontrol: 2 },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+    expect(d.parcalar.map((s) => [s.metin, s.tutuldu])).toEqual([
+      ["", false],
+      ["Adjust the belt tension.", true],
+      ["", false],
+      ["Align the sheaves.", true],
+    ]);
+  });
+
   it("alıntılı cümle istisnaya girmez (kılavuzdan gelen önlem olabilir)", () => {
     const d = dayanakDenetle(
       [{ metin: GIRIS, alinti: "Black residue on belt guards", id: "e71" }, ...parcalar.slice(1)],
@@ -483,6 +535,18 @@ describe("madde etiketi, çoğul eki ve soruyu tekrarlayan cümle (canlı t4a)",
     expect(kontrolMetni("Check 10-15 mm belt deflection.")).toBe("Check 10-15 mm belt deflection.");
     expect(kontrolMetni("Check 1.5 mm gap.")).toBe("Check 1.5 mm gap.");
     expect(kontrolMetni("Check 2 belts.")).toBe("Check 2 belts.");
+  });
+
+  it("eksi işareti madde işareti değildir; etiket yoksa ya da ilk sözcük karışık yazılışsa büyük harf yapılmaz (D4)", () => {
+    expect(kontrolMetni("-5 °C is the lowest operating temperature.")).toBe("-5 °C is the lowest operating temperature.");
+    expect(kontrolMetni("– 10 °C ile çalışmayın.")).toBe("– 10 °C ile çalışmayın.");
+    expect(kontrolMetni("- the belt may be loose.")).toBe("the belt may be loose.");
+    expect(kontrolMetni("Cause 1: pH 7 is required.")).toBe("pH 7 is required.");
+    expect(kontrolMetni("Cause 2: kW rating too low.")).toBe("kW rating too low.");
+    expect(kontrolMetni("the pedal stroke is too long.")).toBe("the pedal stroke is too long.");
+    expect(kontrolMetni("Cause 3: the pedal stroke is too long.")).toBe("The pedal stroke is too long.");
+    expect(kontrolMetni("2.5 mm gap is required.")).toBe("2.5 mm gap is required.");
+    expect(kontrolMetni("2.")).toBe("");
   });
 
   it("etiketin numarası değer sayılmaz: atılan 'Cause 1: …' maddesi tek başına cevabı reddettirmez", () => {

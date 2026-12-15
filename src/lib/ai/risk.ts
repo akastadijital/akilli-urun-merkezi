@@ -485,7 +485,10 @@ const SORU_TURLER: [RiskTuru, string[]][] = [
   ["hareketli", ["needle clamp", "igne tutucu", "nadelklemm", "tighten the belt", "belt tension", "kayisi ger", "riemen spann", "parmag", "reach in", "reaching in", "icine uzan", "hineinlang", "wrapped around", "needle broke", "new needle", "igne kiril", "nadel gebrochen", "nadel wechs", "elim sikis", "kaptir", "caught in", "my finger", "finger got", "finger was", "my glove", "glove got", "glove was", "sprocket", "keeps spinning", "wahrend die maschine lauft", "bei laufender maschine", "maschine lauft noch", "zahnrad", "dreht nach dem", "dreht weiter", "pervane"]],
   ["basinc", ["drain valve", "tahliye vana", "ablassventil", "hava tank", "air tank", "compressor tank", "receiver tank", "bleed the", "relief valve", "safety valve", "kessel entleer", "entleere ich den kessel"]],
   ["kimyasal", ["camasir suyu", "bleach", "gaz koku", "gaz kacag", "smells like gas", "smell of gas", "gas smell", "gas leak", "gasgeruch", "riecht nach gas"]],
-  ["emniyet", ["kapak acik", "kapagi acik", "kapagi acabilir", "with the cover open", "with cover open", "cover removed", "without the cover", "offener abdeckung", "abdeckung offen", "jumper the", "door switch", "e-stop"]],
+  ["emniyet", ["kapak acik", "kapagi acik", "kapagi acabilir", "with the cover open", "with cover open", "cover removed", "without the cover", "offener abdeckung", "abdeckung offen", "jumper the", "door switch", "e-stop",
+    // Almanca koruyucu bileşikleri (İngilizce "guard" kılavuz sözlüğünde; güvenlik incelemesi 2026-12-15: "Wie nehme ich den
+    // Riemenschutz ab" uyarısızdı). Yalnızca soru tarafında: detectRisk kılavuz risk işaretlerini de belirler.
+    "riemenschutz", "fingerschutz", "schutzvorrichtung", "schutzblech", "schutzgitter", "schutzklappe", "schutzdeckel", "schutzverkleidung"]],
 ];
 
 /** Sözcük ayracı: aynı cümlede kalır (nokta, soru/ünlem işareti, noktalı virgül aşılmaz; virgül aşılır). */

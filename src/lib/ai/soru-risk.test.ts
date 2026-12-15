@@ -187,6 +187,13 @@ describe("soruRiskli", () => {
   it("kılavuz metni için detectRisk genişlemedi (paket risk işaretleri değişmez)", () => {
     for (const q of ["Replace the blade.", "Steam cleaning is not recommended.", "Wear gloves.", "Check the fuse."]) expect(detectRisk(q), q).toBe(false);
   });
+  it("Almanca koruyucu bileşikleri emniyet donanımı; Datenschutz, Sonnenschutz, Schutzbrille değil (güvenlik incelemesi 2026-12-15)", () => {
+    for (const q of ["Wie nehme ich den Riemenschutz ab?", "Wo ist der Keilriemenschutz?", "Schutzgitter abnehmen", "Darf ich die Schutzvorrichtung entfernen?", "Fingerschutz fehlt", "Wie reinige ich das Schutzblech?", "Schutzklappe klemmt", "Schutzdeckel öffnen", "Schutzverkleidung abschrauben"])
+      expect(soruRiskTurleri(q), q).toEqual(["emniyet"]);
+    for (const q of ["Wo finde ich die Datenschutzerklärung?", "Sonnenschutz", "Schutzbrille tragen?"]) expect(soruRiskli(q), q).toBe(false);
+    // Yalnızca soru tarafı: kılavuz parçasının risk işareti değişmez.
+    expect(detectRisk("Den Riemenschutz montieren.")).toBe(false);
+  });
   it("türler gösterim sırasında: bıçak değişimi hareketli, sigorta elektrik, hava tankı basınç", () => {
     expect(soruRiskTurleri("how do I change the blade")).toEqual(["hareketli"]);
     expect(soruRiskTurleri("replace the fuse")).toEqual(["elektrik"]);
