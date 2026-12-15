@@ -117,28 +117,40 @@ export async function getProductPage(slug: string): Promise<{ product: Product; 
  * Taslak ürün anon'a kapalı olduğundan servis rolü gerekir; yoksa null (demo açılmaz). /p ve /c bunu KULLANMAZ.
  */
 export async function getDemoProduct(slug: string): Promise<Product | null> {
-  const yayinda = await getProduct(slug);
+  return (await getDemoPage(slug))?.product ?? null;
+}
+
+/**
+ * Demo sayfası (/demo/<firma>/<model>): ürün + firması. Satış demosu taslak üründür; aday firmanın yayında ürünü
+ * olmadığından firması anon'a görünmez (RLS). Bu yüzden demo ürünün firması da servis rolüyle, aynı sorguda okunur
+ * (yalnızca süresi dolmamış demo ürün için; anon'a açık firma sütunlarıyla aynı alanlar).
+ */
+export async function getDemoPage(slug: string): Promise<{ product: Product; company: Company | null } | null> {
+  const yayinda = await getProductPage(slug);
   if (yayinda) return yayinda;
   const db = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (!db) return null;
   const { data, error } = await db
     .from("products")
-    .select("slug, name, model, serial_range, image_url, model_3d_url, demo_until, status, companies(slug)")
+    .select(`slug, name, model, serial_range, image_url, model_3d_url, demo_until, status, companies(${FIRMA_ALANLARI})`)
     .eq("slug", slug)
     .maybeSingle();
   check(error, "products");
   if (!data || data.status === "published") return null;
   if (typeof data.demo_until !== "string" || data.demo_until < bugunTr()) return null;
-  const company = data.companies as unknown as { slug: string } | null;
+  const firma = data.companies as unknown as FirmaSatiri | null;
   return {
-    slug: data.slug,
-    companySlug: company?.slug ?? "",
-    name: data.name,
-    model: data.model,
-    serialRange: data.serial_range,
-    imageUrl: data.image_url,
-    model3dUrl: data.model_3d_url,
-    manuals: [],
+    product: {
+      slug: data.slug,
+      companySlug: firma?.slug ?? "",
+      name: data.name,
+      model: data.model,
+      serialRange: data.serial_range,
+      imageUrl: data.image_url,
+      model3dUrl: data.model_3d_url,
+      manuals: [],
+    },
+    company: firma?.name ? firmaEsle(firma) : null,
   };
 }
 
