@@ -1,7 +1,7 @@
 // Soru tarafı risk taraması (A, 2026-12-12): gerçekçi tehlikeli sorular kırmızı uyarı almalı.
 // Soru kalıpları detectRisk'e eklenmez (kılavuz parçasının risk işaretini bozar); yalnız soruRiskli'de.
 import { describe, expect, it } from "vitest";
-import { detectRisk, soruRiskli, soruRiskTurleri } from "./risk";
+import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri } from "./risk";
 
 const RISKLI = [
   // 2026-12-14: koruyucu (kapak, siper, kapı) çalışır durumdayken açma sorusu uyarısızdı.
@@ -261,5 +261,44 @@ describe("mekanik gerginlik elektrik sayılmaz", () => {
     expect(soruRiskli("Stellen Sie die Spannung des oberen Fadens ein.")).toBe(false);
     expect(soruRiskli("Oberfadenspannung erhöhen. Danach Probe nähen.")).toBe(false);
     expect(soruRiskTurleri("kayış gerilimini ayarlamadan önce fişi çekin")).toEqual(["elektrik", "hareketli"]);
+  });
+
+  it("Almanca 'heißt' sıcak değildir; 'the machine stops' acil stop değildir; tam duruşu bekleme önlemi hareketli parçadır (2026-12-15)", () => {
+    for (const t of ["Display zeigt E811, was heißt das?", "Wie heißt das Teil, das den Faden hält?", "Was heisst Fehler E-12?"]) {
+      expect(riskTurleri(t), t).not.toContain("sicak");
+      expect(soruRiskli(t), t).toBe(false);
+    }
+    for (const t of ["Vorsicht, die Nadelstange ist heiß.", "Nicht an heißen Teilen arbeiten.", "Die Heizung wird heiss."])
+      expect(riskTurleri(t), t).toContain("sicak");
+    // Acil stop kısaltması her yazımla; sözcük sonundaki "e" + "stop" değil.
+    for (const t of ["Where is the E-Stop?", "Press the E Stop button.", "estop pressed, machine dead", "Can I bridge the e.s.t.o.p?", "Check the E-stops."]) {
+      expect(detectRisk(t), t).toBe(true);
+      expect(cevapRiskli(t), t).toBe(true);
+    }
+    for (const t of [
+      "The machine stops after every seam.",
+      "Why does the needle stop in the up position?",
+      "Die Maschine stoppt.",
+      "Where is the stop button?",
+      "Then hand rotate compressor several times to prevent equipment damage.",
+      "For safest operation, use recommended accessories.",
+    ]) {
+      expect(detectRisk(t), t).toBe(false);
+      expect(cevapRiskli(t), t).toBe(false);
+    }
+    // Tam duruşu bekleme önlemi (önceden yalnızca rastlantıyla, "complet[e stop]" içinden yakalanıyordu).
+    for (const t of [
+      "Wait for blade to come to a complete stop before removing workpiece.",
+      "Turn it off and don't leave the tool until it comes to a complete stop.",
+      "Turn the saw off and wait until the saw blade stops.",
+      "Stellen Sie vor der Reinigung sicher, dass die Maschine vollständig stillsteht.",
+      "Warten Sie, bis die Maschine zum Stillstand gekommen ist.",
+      "Temizlikten önce makinenin tamamen durduğundan emin olun.",
+      "Bıçak durana kadar bekleyin.",
+    ]) {
+      expect(detectRisk(t), t).toBe(true);
+      expect(cevapRiskli(t), t).toBe(true);
+      expect(riskTurleri(t), t).toContain("hareketli");
+    }
   });
 });

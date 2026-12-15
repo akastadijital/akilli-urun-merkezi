@@ -11,8 +11,8 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "TEST r4 (tarim-abi-capa)",
-    "yayinTarihi": "2026-12-13",
+    "revizyon": "TEST r5 (tarim-abi-capa)",
+    "yayinTarihi": "2026-12-15",
     "pdfUrl": "https://ornek.test/abi-tiller-70176-en.pdf"
   },
   "parcalar": [
@@ -206,7 +206,7 @@
       "sayfaBitis": 9,
       "metin": "Operating Instructions Start the tractor and set at idle RPM. With the Tiller lifted off the ground, engage PTO and slowly advance throttle to 540 RPM. NOTE: Rotary Tiller is designed to run at 540 RPM ONLY. Select a low gear on the tractor and begin to move forward. Tractor ground speed is to be controlled by gear selection ONLY and not engine speed. Travelling at a fast ground speed while using the Tiller could damage the unit. As the tractor moves forward, slowly lower the Tiller down. Allow the tiller tines to gradually engage the ground. The Tiller is designed to be operated in a forward direction ONLY. Running in reverse could damage the Tiller and the tractor and void the Tiller warranty. Adjust the back plate with regulating chain until the desired mulching effect is achieved. NOTE: NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING. Do NOT allow the tractor to engine or Tiller to bog down or stall. This causes undue wear and tear on the Tiller and the tractor. If this continues to happen, reduce ground speed and raise tilling depth of Tiller. Never attempt to remove objects from the rotary bar until the tractor has been shut down and the Tiller tines have completely stopped. WARNING Never attempt to turn the tractor or travel in reverse with the PTO engaged and the Tiller in the ground. Always raise the Tiller out of the ground when backing up or attempting to turn. Failure to do so may cause damage to the Tiller. Never attempt to operate the Tiller on sudden steep inclines or declines with the PTO engaged. ALWAYS raise the Tiller out of the ground when traveling over sudden inclines or declines. Failure to do so may cause damage to the Tiller.",
       "parcaEtiketi": null,
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "Transport Safety",

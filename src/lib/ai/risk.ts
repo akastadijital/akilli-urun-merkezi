@@ -60,9 +60,13 @@ const cumlesi = (metin: string, konum: number, uzunluk: number) => {
   return metin.slice(bas, sonlar.length > 0 ? Math.min(...sonlar) : metin.length);
 };
 
-/** Risk taraması için sadeleştirilmiş metin: mekanik gerginlik ifadeleri nesnesine göre çevrilir. */
+/**
+ * Risk taraması için sadeleştirilmiş metin: mekanik gerginlik ifadeleri nesnesine göre çevrilir. Almanca "heißt" (adı, demek:
+ * "was heißt das?", "das heißt") "heiß" (sıcak) değildir: önceden E811 aşırı gerilim sorusu şeritte "sıcak yüzey" türü alıyordu.
+ * Sıfat çekimleri ("heiße", "heißen Teilen") sıcak kalır.
+ */
 const riskMetni = (text: string) => {
-  let q = normalize(text);
+  let q = normalize(text).replace(/\bheisst\b/g, "nennt");
   for (const re of MEKANIK_GERGINLIK)
     q = q.replace(re, (ifade: string, ...rest: unknown[]) => {
       const konum = rest[rest.length - 2] as number;
@@ -72,6 +76,27 @@ const riskMetni = (text: string) => {
     });
   return ` ${q} `;
 };
+
+/**
+ * Tam duruşu bekleme önlemi (hareketli parça): "wait for blade to come to a complete stop", "until the saw blade stops", "bis
+ * die Maschine zum Stillstand gekommen ist", "bıçak tamamen durana kadar". Önceden yalnızca sıkıştırılmış "estop" eşleşmesiyle
+ * (complet[e stop], blad[e stop]s) yakalanıyordu; o eşleşme kaldırılınca bu önlemler açıkça listelendi.
+ */
+const DURMA_BEKLE = [
+  "complete stop",
+  "come to a stop",
+  "comes to a stop",
+  "blade stop",
+  "until it stops",
+  "until it has stopped",
+  "stopped completely",
+  "completely stopped",
+  "zum stillstand",
+  "vollstandig still",
+  "tamamen dur",
+  "durana kadar",
+  "duruncaya kadar",
+];
 
 /** Alt dize eşleşmesi. */
 /** Ani/beklenmedik çalışma (ISO 14118): makine üzerinde çalışırken hareket başlar. Normalize edilmiş alt dizeler (tr/en/de). */
@@ -310,6 +335,7 @@ const SUBSTR = [
   // Ani/beklenmedik çalışma uyarısı (ISO 14118): "accidents due to abrupt start of the sewing machine", "unintentional starting",
   // "plötzliches Anlaufen". 2026-12-15, canlı ölçüm t1a: JUKI yağlama uyarısı sözlükte yoktu.
   ...ANI_CALISMA,
+  ...DURMA_BEKLE,
 ];
 
 /**
@@ -321,6 +347,13 @@ const SUBSTR = [
  */
 const DRUCK_AB =
   /\b(druck|luft)\b(?:[\s,;:–-]+[a-z0-9]+){0,8}?[\s,;:–-]+ab(?:lass\w*|bau\w*|zulassen|zubauen|gelassen|gebaut)?\b/;
+
+/**
+ * Acil stop kısaltması: "E-Stop", "E Stop", "estop", "e.s.t.o.p". Önceden sıkıştırılmış eşleşmeydi ("estop"), "the machine
+ * stops", "the stop button", "the needle stops" de acil stop sayılıyordu (sözcük sonundaki "e" + "stop"); cevap sözlüğündeki
+ * "e stop" de aynı nedenle "machine stops"u yakalıyor, "E-Stop"u (tireli) yakalamıyordu.
+ */
+const E_STOP = /\be[\s._-]*s[\s._-]*t[\s._-]*o[\s._-]*ps?\b/;
 
 /** Kelime sınırı gerektirenler (kısa/belirsiz alt dizeler). */
 const WORD = [
@@ -336,12 +369,12 @@ const WORD = [
   /\b(acids?|acidic|caustic|lye|alkaline cleaner)\b/,
   /\bbyp?ass(ed|ing)?\b/,
   DRUCK_AB,
+  E_STOP,
 ];
 
-/** Boşluk/tire/aralıklı yazımı yakalayan sıkıştırılmış eşleşme: "by-pass", "b y p a s s", "e stop". */
+/** Boşluk/tire/aralıklı yazımı yakalayan sıkıştırılmış eşleşme: "by-pass", "b y p a s s" ("e stop": `E_STOP`). */
 const COMPACT = [
   "bypass",
-  "estop",
   "lockout",
   "tagout",
   "emergencystop",
@@ -391,7 +424,7 @@ export type RiskTuru = "sicak" | "elektrik" | "hareketli" | "basinc" | "kimyasal
 const TURLER: [RiskTuru, string[]][] = [
   ["sicak", ["sicak", "kizgin", "isitici", "isinmis", "isinan", "yanik", "eriyik", "hotend", "hot end", "hot surface", "hot nozzle", "hot bed", "heatbed", "heated", "molten", "scald", "burn", "overheat", "thermal runaway", "heiss", "verbruh", "verbrenn", "hitze", "uberhitz", "druckbett", "yangin", "fire hazard", "brandgefahr"]],
   ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "akim ", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electrical connection", "elektronik kutu", "kablo", "fuse", "circuit breaker", "elektronikbox", "verkabelung", "sicherung", "electric", "unplug", "disconnect power", "fisi cek", "fisini cek", "fisten cek", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
-  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs", ...ANI_CALISMA]],
+  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs", ...ANI_CALISMA, ...DURMA_BEKLE]],
   ["basinc", ["basinc", "pnomatik", "pnematik", "hidrolik", "pressur", "pneumat", "hydraul", "druck ablassen", "druck abzulassen", "druck abbauen", "unter druck", "druckleitung", "druckbehalter", "druckluft", "hochdruck", "uberdruck", "druckentlast"]],
   ["kimyasal", ["kimyasal", "cozucu", "aseton", "asit ", "zehir", "toksik", "chemical", "solvent", "acetone", "isopropyl", "fumes", "toxic", "corrosive", "flammable", "chemikalie", "losungsmittel", "aceton", "giftig", "dampf", " acid", "caustic", " lye ", "saure", "atzend"]],
   ["emniyet", ["emniyet", "atlat", "kopru", "devre disi", "koruyucu", "acil stop", "acil dur", "siper", "loto", "kilitleme", "kilitleyin", "kilidi", "etiketleme", "iptal et", "enerji kes", "enerjiyi kes", "enerjisini kes", "guvenlik", "safety", "sicherheit", "freischalt", "bypass", "by-pass", "baypas", "override", "interlock", "light curtain", "emergency stop", "lockout", "tagout", "lock out", "tag out", "safeguard", "guard", "tamper", "uberbruck", "umgeh", "schutztur", "schutzeinrichtung", "lichtschranke", "verriegel", "not-aus", "notaus", "not-halt", "nothalt", "schutzhaube", "deaktivier"]],
@@ -445,19 +478,21 @@ const CEVAP: string[] = [
   "verkabelung", "elektronikbox", "elektronikgehause", "heizkabel", "platine",
   // canlı deneme v0.1.32 (JUKI, Prusa): önlem/elektrikle iş yazılmış ama uyarı çıkmıyordu. Sigorta/şalter = kablo ile aynı sınıf.
   "power switch is off", "power switch off", "turn off the power", "turn the power off", "switch off the power",
-  " fuse", "tripped breaker", "circuit breaker", "control voltage", "e stop", "hot part", "sigortay", "sigorta at",
+  " fuse", "tripped breaker", "circuit breaker", "control voltage", "hot part", "sigortay", "sigorta at",
   "sicherung", "netzschalter",
   // canlı ölçüm 2026-12-10 (EMAX): "check for loose or bad electrical connections" uyarısız kalıyordu
   "electrical connection", "elektrik baglanti", "elektrische verbindung", "elektrischen anschl",
+  // Tam duruşu bekleme önlemi (önceden "e stop" alt dizesi "blade stops", "complete stop" içinde rastlantıyla yakalıyordu).
+  ...DURMA_BEKLE,
 ];
 
 export function cevapRiskli(text: string): boolean {
   const q = riskMetni(text);
   // DRUCK_AB: Almanca basınç boşaltma talimatı ("Lassen Sie den Druck ab", "Druck ablassen"); İngilizcedeki "release the pressure" karşılığı.
-  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q) || DRUCK_AB.test(q) || /\bdruck (ablassen|abzulassen|abbauen)\b/.test(q)) return true;
-  // Uzun cevapta sıkıştırma kısa kalıpları yanlış yakalar ("sheet. Stop" -> "estop", "kilitlendi"): yalnızca uzun kalıplar.
+  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q) || E_STOP.test(q) || DRUCK_AB.test(q) || /\bdruck (ablassen|abzulassen|abbauen)\b/.test(q)) return true;
+  // Uzun cevapta sıkıştırma kısa kalıpları yanlış yakalar ("kilitlendi"): yalnızca uzun kalıplar.
   const compact = q.replace(/[^a-z0-9]/g, "");
-  return COMPACT.filter((t) => t !== "estop" && t !== "kilitle").some((t) => compact.includes(t));
+  return COMPACT.filter((t) => t !== "kilitle").some((t) => compact.includes(t));
 }
 
 export function detectRisk(text: string): boolean {
