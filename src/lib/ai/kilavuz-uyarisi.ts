@@ -172,6 +172,25 @@ function etiketKapsamliCumleler(metin: string): { ham: string; etiketli: boolean
   return sonuc;
 }
 
+/**
+ * Düzleşmiş tablo (arıza tablosu, menü ağacı, parça/etiket listesi, kapasite tablosu): PDF okumasında hücreler noktalamasız tek
+ * "cümle" olur ve başka hücrelerden tehlike + önlem sözcüğü toplar (3M s.32 "Troubleshooting Guide Problem Drive belts do not
+ * convey boxes … Electrical disconnect …", Prusa menü ağacı, JUKI işlev tablosu, EMAX yağ kapasiteleri, 3M etiket takımı).
+ * Kırmızı şeritte anlamsızdır, uyarı değildir. Yalnız şeritte zaten kesilecek uzunlukta (> 240 karakter): 100 sözcükte 3'ten az
+ * noktalama ya da sözcüklerin dörtte biri sayı. Uyarı etiketiyle başlayan, eklenmiş uyarı ("⚠ …") ya da ilk 150 karakterinde
+ * yaralanma/ölüm söyleyen metin tablo sayılmaz (şüphede uyar). Tablodaki tehlikeli adım uyarısız talimat olarak kalır: emniyet
+ * ağı ve yayın öncesi eksik uyarı denetimi onu yine görür.
+ */
+export function tabloBlogu(cumle: string): boolean {
+  const c = cumle.replace(/\s+/g, " ").trim();
+  if (c.length <= 240 || c.startsWith("⚠")) return false;
+  if (ETIKET.test(normalize(c)) || SONUC.test(normalize(c.slice(0, 150)))) return false;
+  const tok = c.split(" ");
+  const noktalama = (c.match(/[.!?;:,]/g) ?? []).length;
+  const sayi = tok.filter((t) => /^\d/.test(t)).length;
+  return noktalama / tok.length < 0.03 || sayi / tok.length >= 0.25;
+}
+
 /** Bir metnin uyarı cümleleri (özgün biçimiyle, sırayla, yinelenmeden). */
 export function uyariCumleleri(metin: string): string[] {
   const goruldu = new Set<string>();
@@ -184,7 +203,7 @@ export function uyariCumleleri(metin: string): string[] {
     // Yalnızca büyük harfle başlayan etiket ("WARNING –", "WarNING :"); düz yazıdaki "must exercise caution - consult" değil.
     // "⚠ EK UYARI:" (denetimde eklenen uyarı) olduğu gibi kalır.
     if (etiket?.[1] && !c.startsWith("⚠") && /\p{Lu}/u.test(c[etiket[1].length] ?? "")) c = c.slice(etiket[1].length);
-    if (c.length < 12) continue;
+    if (c.length < 12 || tabloBlogu(c)) continue;
     // "thermal shock" malzeme gerilmesidir, elektrik çarpması değil ("The heated bed … reduce the thermal shock on the filament").
     // Cam/seramik kırılması ya da sıcak yüzey söz konusuysa kesilme/yanık riskidir, değiştirilmez (emniyet incelemesi 2026-12-11).
     const n0 = ` ${normalize(c)} `;
@@ -225,6 +244,46 @@ export function uyariCumleleri(metin: string): string[] {
   return sonuc;
 }
 
+/**
+ * Baştaki başlık atılırken korunan sözcükler: uyarı işareti, yasak ve kip ("NEVER Operate …" başlık değil, yasaktır) ve tehlikenin
+ * adı ("SHARP BLADE Keep fingers away", "QUETSCHGEFAHR …"). Risk sözlüğünün tuttuğu başlık da korunur ("HOT SURFACE Do not touch."
+ * başlıksız "Do not touch." olur: tehlikenin adı kaybolur).
+ */
+const KORUNAN_BAS =
+  /\b(warning|caution|danger|notice|note|important|attention|uyari|dikkat|tehlike|onemli|not|warnung|warnhinweis|vorsicht|gefahr|achtung|hinweis|wichtig|never|no|do|don'?t|always|must|only|keep|stop|nie|niemals|nicht|kein\w*|immer|nur|asla|mutlaka|sakin\w*|yalnizca|sadece|hicbir)\b|hazard|gefahr|tehlik|danger|sharp|scharf|keskin/;
+/** Kesik sözcükten sonra atılan bağlaç/dolgu sözcükleri ("… ausgeschaltet und sich vergewis-" → "… ausgeschaltet …"). */
+const SON_DOLGU = /(?:[\s,;:–—-]+(?:und|oder|sich|die|der|das|den|dem|and|or|the|a|an|to|ve|veya|ile))+[\s,;:–—-]*$/iu;
+
+/**
+ * Uyarının şeritte gösterilen biçimi (yalnız gösterim: ayıklama, eşleştirme ve kayıt özgün metinle yapılır). PDF okumasının
+ * cümleye kattığı başlık ve şekil artığı atılır (canlı ölçüm 2026-12-15: JUKI DE'nin her uyarısı şeritte "NADEL-GREIFER-BEZIEHUNG
+ * Um durch … und sich vergewis- 1 4 3 5 A B 2 C D A B 0.04 -…" görünüyordu; 647 uyarının 22'si). (1) Baştaki BÜYÜK HARF bölüm
+ * başlığı ("KICKBACKS Kickbacks can …"): yalnız ardından büyük harfle başlayan olağan bir sözcük geliyorsa; uyarı işareti, yasak
+ * ve kip sözcükleri (NEVER, DO NOT, ALWAYS, NICHT …) ya da tehlikenin adını taşıyan baş atılmaz. (2) Satır sonunda bölünmüş
+ * sözcüğün devamı küçük harfle başlamıyorsa (devamı PDF'te kaybolmuş, ardından şekil etiketleri gelmiş) metin bölünmüş sözcükten
+ * önce kesilir ve "…" eklenir (metin bölünmüş sözcükle bitiyorsa da; ardından olağan bir sözcük, örn. "Sicherheits- Hinweise",
+ * geliyorsa kesilmez). Kalan metin çok kısalırsa ya da atılan kısımda olumsuzlama
+ * ya da tehlike varsa özgün metin gösterilir: gösterim hiçbir zaman bir yasağı ya da tehlikeyi gizlemez.
+ */
+export function uyariGosterimi(metin: string): string {
+  let s = metin.replace(/\s+/g, " ").trim();
+  const bas = /^(?:\d{1,3}[.)]\s*)?((?:[\p{Lu}\d(][\p{Lu}\d()/&'’.-]*\s+){1,6})(?=\p{Lu}\p{Ll})/u.exec(s);
+  if (bas) {
+    const sozcukler = bas[1].trim().split(" ");
+    const buyuk = sozcukler.every((w) => (w.match(/\p{Lu}/gu) ?? []).length >= 2 || /^[\d()/.-]+$/.test(w));
+    const harf = (bas[1].match(/\p{Lu}/gu) ?? []).length;
+    if (buyuk && harf >= 4 && !KORUNAN_BAS.test(normalize(bas[1])) && !detectRisk(bas[1])) s = s.slice(bas[0].length);
+  }
+  const kesik = /(?<=\s)\p{L}*\p{Ll}\p{Ll}-(?:\s+(?=[^\p{Ll}\s])(?!\p{Lu}\p{Ll})|\s*$)/u.exec(s);
+  if (kesik) {
+    const kalan = s.slice(0, kesik.index).replace(SON_DOLGU, "").trimEnd();
+    const atilan = s.slice(kalan.length);
+    const olumsuz = /\b(not|no|never|nicht|kein\w*|nie|niemals|asla|degil)\b/.test(normalize(atilan));
+    if (kalan.length >= 40 && kalan.length >= s.length * 0.4 && !olumsuz && !detectRisk(atilan)) s = `${kalan}…`;
+  }
+  return s;
+}
+
 /** "(part 2)" gibi devam ekini atar: aynı bölümün parçaları aynı ada iner. */
 export function bolumAdi(baslik: string): string {
   return baslik
@@ -261,7 +320,10 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
   return sonuc;
 }
 
-/** Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. */
+/**
+ * Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. Bilinen uyarı cümlesinin türü içindir; "-ing"
+ * biçimi de sayılır (JUKI EN s.49 "remove the cover after turning OFF the power switch and a lapse of 5 minutes").
+ */
 export function enerjiKesmeUyarisi(metin: string): boolean {
   const n = ` ${normalize(metin)} `;
   if (OLUMSUZ_KESME.test(n)) return false;
@@ -269,7 +331,7 @@ export function enerjiKesmeUyarisi(metin: string): boolean {
     ENERJI_KES.test(n) ||
     ENERJI_KES_GENIS.test(n) ||
     KILITLEME.test(n) ||
-    /\bpower off\b|\bswitch(ed)? off\b|\bturn(ed)? off\b/.test(n)
+    /\bpower off\b|\b(switch(ed|ing)?|turn(ed|ing)?|shut(ting)?) off\b/.test(n)
   );
 }
 

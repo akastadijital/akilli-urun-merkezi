@@ -30,6 +30,7 @@ import {
   parcaUyarilari,
   talimatMi,
   tehlikeliTalimatlar,
+  uyariGosterimi,
   type KilavuzUyarisi,
 } from "./kilavuz-uyarisi";
 import { maskPersonal, normalize, stem, tokenize } from "./text";
@@ -1500,12 +1501,20 @@ const MAX_UYARI_UZUNLUK = 240;
 /** CLAUDE.md değişmez kuralı: bu türlerde "yetkili teknisyen" cümlesi her zaman. */
 const TEKNISYEN: RiskTuru[] = ["elektrik", "basinc", "emniyet"];
 
+/** Yinelenen uyarıyı atar: şeritte aynı görünecek iki kılavuz cümlesi (başlığı ya da şekil artığı farklı) tek sayılır. */
 function tekil<T extends KilavuzUyarisi>(liste: T[]): T[] {
   const goruldu = new Set<string>();
-  return liste.filter((u) => !goruldu.has(u.metin) && goruldu.add(u.metin));
+  return liste.filter((u) => {
+    const k = normalize(uyariGosterimi(u.metin));
+    return !goruldu.has(k) && goruldu.add(k);
+  });
 }
 
+/** Şeritteki biçim: başlık/şekil artığı atılır, uzun cümle sözcük sınırında kesilir. */
 function kisalt(t: string): string {
-  const s = t.replace(/^[\s•*\-–]+/, "").trim();
-  return s.length <= MAX_UYARI_UZUNLUK ? s : `${s.slice(0, MAX_UYARI_UZUNLUK).trimEnd()}…`;
+  const s = uyariGosterimi(t.replace(/^[\s•*\-–]+/, "")).trim();
+  if (s.length <= MAX_UYARI_UZUNLUK) return s;
+  const kes = s.slice(0, MAX_UYARI_UZUNLUK);
+  const bosluk = kes.lastIndexOf(" ");
+  return `${(bosluk > MAX_UYARI_UZUNLUK * 0.6 ? kes.slice(0, bosluk) : kes).replace(/[\s,;:–—-]+$/, "")}…`;
 }

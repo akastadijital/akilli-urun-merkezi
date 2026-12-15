@@ -2,7 +2,15 @@
 import { describe, expect, it } from "vitest";
 import type { ChatRequest } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
-import { enerjiKesmeUyarisi, parcaUyarilari, talimatMi, uyariCumleleri } from "./kilavuz-uyarisi";
+import {
+  enerjiKesmeUyarisi,
+  parcaUyarilari,
+  tabloBlogu,
+  talimatMi,
+  tehlikeliTalimatlar,
+  uyariCumleleri,
+  uyariGosterimi,
+} from "./kilavuz-uyarisi";
 import { cevapRiskli, detectRisk, riskTurleri } from "./risk";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
@@ -379,5 +387,150 @@ describe("dayanaklı uyarı: sohbet", () => {
     expect(a?.risk).toBe(true);
     expect(a?.warning?.startsWith(messages.tr.riskOnek)).toBe(true);
     expect(a?.warning).not.toContain("“");
+  });
+});
+
+describe("düzleşmiş tablo uyarı değildir (2026-12-15)", () => {
+  // 3M 800r3 s.32 arıza tablosu, PDF'ten okunduğu gibi: hücreler noktalamasız tek "cümle".
+  const SORUN_TABLOSU =
+    "Troubleshooting The Troubleshooting Guide lists some possible machine problems, causes and corrections. Troubleshooting Guide Problem Drive belts do not convey boxes Drive belts do not turn Drive belts break Squeaking noise as boxes pass through machine Tape not centered on box seam Cause Narrow boxes Worn drive belts Top taping head does not apply enough pressure Taping head applying spring holder missing Drive belt tension too low Electrical disconnect Circuit breaker not at correct setting Motor not turning Worn belt Dry compression rollers Dry column bearings Defective column bearings Correction Check machine specifications. Boxes are narrower than recommended, causing slippage and premature belt wear. WARNING – Turn air supply and electrical power off before servicing the machine.";
+  it("arıza tablosu kırmızı uyarı olmaz; aynı metindeki gerçek uyarı cümlesi kalır", () => {
+    const u = uyariCumleleri(SORUN_TABLOSU);
+    expect(u.some((x) => x.includes("Electrical disconnect"))).toBe(false);
+    expect(u).toContain("WARNING – Turn air supply and electrical power off before servicing the machine.");
+  });
+  it("sayı tablosu (kapasite, parça listesi) tablodur; noktalamalı uzun uyarı, etiketli ya da yaralanma söyleyen metin değildir", () => {
+    expect(
+      tabloBlogu(
+        "Oil Capacities: 7.5 – 10 HP – 5 liters (1-1/3 gal) 15 – 20 HP – 6 liters (1-1/2 gal) 25 – 30 HP – 11 liters (3 gal) 40 – 60 HP – 20 liters (5-1/2 gal) 75 – 100 HP – 30 liters (8 gal) 125 – 150 HP – 70 liters (18 gal) 175 – 200 HP – 80 liters (21 gal) Never mix oils",
+      ),
+    ).toBe(true);
+    // 3M s.72 etiket takımı listesi: noktalama var ama sözcüklerin çoğu parça numarası.
+    expect(
+      tabloBlogu(
+        "Ref. No. 3M Part No. Description Qty. 78-8113-6778-4 Label Kit (Includes items 1-18) 1 78-8098-8916-1 Label – Air Control 1 2 78-8070-1339-2 Label – 3M Logo 2 3 78-8070-1331-9 Label – Warning, Moving Belts 1 4 78-8068-3859-1 Label – Service and Spares 1 5 78-8070-1330-1 Label – Warning, Moving Belts 1 6 78-8070-1329-3 Label – Warning, Hazardous Voltage 1",
+      ),
+    ).toBe(true);
+    // ABI s.4: madde işaretleri PDF'te özel glif, cümleler noktalı: uzun ama tablo değil.
+    expect(
+      tabloBlogu(
+        "Unauthorized modifications could result in serious injury or death and may impair the function and shorten the life of the equipment and void any warranty coverage. In addition to the design of this implement, including safety signs and safety equipment, safety also depends on proper training of the operator.",
+      ),
+    ).toBe(false);
+    // Noktalamasız ama etiketle başlayan ya da başta yaralanma söyleyen uzun uyarı: şüphede uyar.
+    const buyuk =
+      "DANGER ONLY TRAINED AND AUTHORIZED PERSONNEL SHOULD INSTALL AND MAINTAIN THIS COMPRESSOR IN ACCORDANCE WITH ALL APPLICABLE FEDERAL STATE AND LOCAL CODES STANDARDS AND REGULATIONS AND NEVER OPERATE THE COMPRESSOR WITH THE GUARDS REMOVED OR THE SAFETY VALVE DISABLED";
+    expect(tabloBlogu(buyuk)).toBe(false);
+    expect(uyariCumleleri(buyuk)).toHaveLength(1);
+    expect(tabloBlogu(`Serious injury can result from ${buyuk.slice(7).toLowerCase()}`)).toBe(false);
+    expect(tabloBlogu(`⚠ ADDED WARNING ${buyuk.slice(7)}`)).toBe(false);
+    // Tablodaki tehlikeli adım uyarı sayılmasa da uyarısız talimat olarak emniyet ağına girer.
+    const adimTablosu = `Replace the electrical plug and power cord Remove the blade guard Replace column bearings Reposition tape drum Adjust centering guides ${buyuk.slice(7).toLowerCase()}`;
+    expect(tabloBlogu(adimTablosu)).toBe(true);
+    expect(tehlikeliTalimatlar(adimTablosu, "en")).toHaveLength(1);
+    // Kısa satır tablo denetimine girmez.
+    expect(tabloBlogu("Drive belts do not turn Electrical disconnect Circuit breaker not at correct setting")).toBe(false);
+  });
+  it("'-ing' biçimli enerji kesme de enerji kesme uyarısıdır (JUKI EN s.49)", () => {
+    expect(
+      enerjiKesmeUyarisi(
+        "WarNING : to prevent personal injuries caused by electric shock hazards or abrupt start of the sewing machine, remove the cover after turning oFF the power switch and a lapse of 5 minutes or more.",
+      ),
+    ).toBe(true);
+    expect(enerjiKesmeUyarisi("Be sure to replace the fuse after switching off the main power.")).toBe(true);
+    expect(enerjiKesmeUyarisi("Do not turn OFF the power on the way of initializing operation.")).toBe(false);
+  });
+});
+
+describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)", () => {
+  // JUKI DDL-8700 DE: her ayar bölümünün uyarısı PDF'te başlıkla birleşik, "vergewis-[sern]" satırın devamı kaybolmuş.
+  const UYARI =
+    "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet";
+  const ham = (baslik: string, artik: string) => `${baslik} ${UYARI} und sich vergewis- ${artik}`.trim();
+
+  it("baştaki bölüm başlığı ve bölünmüş sözcükten sonraki şekil etiketleri atılır", () => {
+    expect(uyariGosterimi(ham("NADEL-GREIFER-BEZIEHUNG", "1 4 3 5 A B 2 C D A B 0.04 - 0.1 mm a (1) Die Synchronisierung zwischen Nadel und Greifer folgendermaßen einstellen :"))).toBe(
+      `${UYARI}…`,
+    );
+    expect(uyariGosterimi(ham("6. SCHMIERUNG", "A B 2 1 (1) Information zur Schmierung"))).toBe(`${UYARI}…`);
+    expect(uyariGosterimi(ham("EINFÄDELN DES MASCHINENKOPFES", "DDL-8700 DDL-8700A DDL-8700H [DDL-8700L]"))).toBe(`${UYARI}…`);
+    // metin bölünmüş sözcükle bitiyor (devamı hiç yok)
+    expect(uyariGosterimi(ham("ANBRINGEN DER NADEL", ""))).toBe(`${UYARI}…`);
+    expect(uyariGosterimi("KICKBACKS Kickbacks can cause serious injury.")).toBe("Kickbacks can cause serious injury.");
+  });
+
+  it("işaret sözcüğü, yasak ya da tehlikenin adı olan baş atılmaz; kısa kod başlık sayılmaz", () => {
+    for (const t of [
+      "NEVER Operate the saw without the blade guard.",
+      "WARNING Use only the supplied power cord.",
+      "DO NOT Remove the guard while the motor is running.",
+      "HOT SURFACE Do not touch.",
+      "HIGH VOLTAGE Disconnect power before servicing.",
+      "SHARP BLADE Keep fingers away.",
+      "QUETSCHGEFAHR Hände von den Walzen fernhalten.",
+      "HOCHSPANNUNG Vor Wartung Netzstecker ziehen.",
+      "SICAK YÜZEY Dokunmayın.",
+      "PK-200 Basınç sensörüne dokunmadan önce makineyi kilitleyin.",
+    ])
+      expect(uyariGosterimi(t), t).toBe(t);
+  });
+
+  it("atılacak kuyrukta yasak ya da tehlike varsa, kalan çok kısaysa ya da devam olağan bir sözcükse kesilmez", () => {
+    for (const t of [
+      `${UYARI} und sich vergewis- 1 2 Nicht in die Nähe der Nadel greifen.`,
+      `${UYARI} und sich vergewis- 1 2 Hochspannung im Schaltkasten.`,
+      "Stop the motor befo- 1 2 A B",
+      "Lesen Sie vor der Inbetriebnahme der Maschine sorgfältig alle Sicherheits- Hinweise in dieser Anleitung.",
+      "Bewahren Sie diese Anleitung zusammen mit der Maschine auf und geben Sie sie bei einem Besitzer- Wechsel weiter.",
+      "Den Ein- und Ausschalter vor allen Wartungsarbeiten betätigen und den Netzstecker ziehen.",
+      "Wear protective gloves (heat- resistant) when you remove the nozzle.",
+    ])
+      expect(uyariGosterimi(t), t).toBe(t);
+  });
+
+  it("şeritte aynı kılavuz uyarısı bir kez ve temiz gösterilir (başlıkları farklı iki parça)", async () => {
+    const yag = parca("j5", "6. SCHMIERUNG", `${ham("6. SCHMIERUNG", "A B 2 1 (1) Information zur Schmierung")}\n1) Die Ölwanne 1 bis zur Markierung HIGH A mit Öl füllen.`, 5);
+    const knie = parca("j4", "4. EINSTELLEN DER KNIELIFTERHÖHE", `${ham("4. EINSTELLEN DER KNIELIFTERHÖHE", "1 2 3")}\n1) Die Normalhöhe des Nähfußes ist 10 mm.`, 4);
+    let user = "";
+    const provider: LlmProvider = {
+      name: "test",
+      complete: async (r) => {
+        if (r.system.includes("MANUAL WARNINGS")) user = r.user;
+        return JSON.stringify({
+          answer: "Die Ölwanne 1 bis zur Markierung HIGH A mit Öl füllen. Die Normalhöhe des Nähfußes ist 10 mm.",
+          sourceIds: ["j5", "j4"],
+          warnings: ["U1", "U2"],
+        });
+      },
+    };
+    const a = await answerQuestion(req("ölwanne füllen und normalhöhe des nähfußes", { locale: "de" }), {
+      store: store([yag, knie], "de"),
+      provider,
+    });
+    expect(user).toContain("[U2 |");
+    expect(a?.risk).toBe(true);
+    expect(a?.warning?.split("Um durch plötzliches Anlaufen")).toHaveLength(2);
+    expect(a?.warning).toContain("Netzschalter ausgeschaltet…");
+    for (const artik of ["vergewis", "SCHMIERUNG", "KNIELIFTER", "Information zur", "A B 2"]) expect(a?.warning, artik).not.toContain(artik);
+  });
+
+  it("çok uzun uyarı sözcük sınırında kesilir", async () => {
+    const uzun = parca(
+      "u1",
+      "Wartung",
+      `WARNUNG: ${"Vor jeder Wartung den Netzstecker ziehen und warten, bis alle beweglichen Teile vollständig stillstehen ".repeat(3).trim()}. Die Abdeckung abnehmen.`,
+      9,
+    );
+    const provider: LlmProvider = {
+      name: "test",
+      complete: async () => JSON.stringify({ answer: "Die Abdeckung abnehmen.", sourceIds: ["u1"], warnings: ["U1"] }),
+    };
+    const a = await answerQuestion(req("wartung abdeckung abnehmen", { locale: "de" }), { store: store([uzun], "de"), provider });
+    const alinti = /„([^“]*)“/.exec(a?.warning ?? "")?.[1] ?? "";
+    expect(alinti.endsWith("…")).toBe(true);
+    expect(alinti.length).toBeLessThanOrEqual(241);
+    // kesilen son sözcük tam bir sözcüktür
+    const son = alinti.slice(0, -1).split(" ").pop() ?? "";
+    expect(`WARNUNG: ${"Vor jeder Wartung den Netzstecker ziehen und warten, bis alle beweglichen Teile vollständig stillstehen ".repeat(3)}`.split(/\s+/)).toContain(son);
   });
 });
