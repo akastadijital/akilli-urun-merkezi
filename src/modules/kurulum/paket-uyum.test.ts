@@ -37,6 +37,26 @@ describe("paketUyumu", () => {
       "Revizyon farklı: pakette Rev. 4, sihirbazda Rev. 3",
     ]);
   });
+  it("firma adı, ürün adı, model, seri aralığı ve yayın tarihi de karşılaştırılır", () => {
+    const p = paket();
+    const farkli: Paket = {
+      ...p,
+      firma: { ...p.firma, ad: "Başka Firma" },
+      urun: { ...p.urun, ad: "Dolum", model: "PK-300", seriAraligi: "2026-0001…" },
+      kilavuz: { ...p.kilavuz, yayinTarihi: "2026-12-01" },
+    };
+    expect(paketUyumu(farkli, firma, urun)).toEqual([
+      "Firma adı farklı: pakette Başka Firma, sihirbazda Örnek Makine",
+      "Ürün adı farklı: pakette Dolum, sihirbazda Paketleme",
+      "Model farklı: pakette PK-300, sihirbazda PK-200",
+      "Seri aralığı farklı: pakette 2026-0001…, sihirbazda (yok)",
+      "Yayın tarihi farklı: pakette 2026-12-01, sihirbazda 2026-11-01",
+    ]);
+  });
+  it("seri aralığı ikisinde de aynıysa uyumlu", () => {
+    const p = paket();
+    expect(paketUyumu({ ...p, urun: { ...p.urun, seriAraligi: "A-1" } }, firma, { ...urun, seri: "A-1" })).toEqual([]);
+  });
   it("3. adım eksikse söyler", () => {
     expect(paketUyumu(paket(), firma, { ...urun, kilavuz: undefined })).toEqual([
       "Kılavuz bilgisi yok: önce 3. adımı tamamlayın.",

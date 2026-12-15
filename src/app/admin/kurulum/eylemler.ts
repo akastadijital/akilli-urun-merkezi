@@ -16,6 +16,7 @@ import { denetle, type Paket } from "@/lib/manual/paket";
 import { pdfSayfalari } from "@/lib/manual/pdf-oku";
 import {
   adresDegisimi,
+  kimlikDegisimi,
   aktarimEki,
   aktarimSonrasi,
   firmaCekirdekGuncellemesi,
@@ -284,6 +285,10 @@ export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise
   satirlar.forEach((s, i) => {
     const h = s.eski && adresDegisimi(s.eski.slug, s.slug, kilitliler.has(s.eski.slug));
     if (h) adresHatalari[`urunler.${i}.slug`] = h;
+    if (s.eski) {
+      const kimlik = kimlikDegisimi(s.eski, s, kilitliler.has(s.eski.slug));
+      for (const [alan, neden] of Object.entries(kimlik)) adresHatalari[`urunler.${i}.${alan}`] = neden;
+    }
   });
   if (hataVar(adresHatalari)) return { hatalar: adresHatalari };
 
@@ -493,10 +498,13 @@ export async function onayBaglantisiOlustur(_onceki: FormDurumu, fd: FormData): 
   if (!servisVar()) return { hatalar: {}, genel: ANAHTAR_YOK };
   const g = await taslakGetir(metin(fd, "firma"));
   if ("hata" in g) return g.hata;
-  const u = g.t.veri.urunler.find((x) => x.slug === metin(fd, "urun"));
-  if (!u?.kilavuz || !u.kilitli) return { hatalar: {}, genel: "Önce paketi aktarın (4. adım)." };
+  // Yayınla ile aynı ön koşullar: kontrol (5. adım) bitmeden ya da eski sayfadan üreticiye onay bağlantısı gitmez.
+  const damga = formDamgasi(metin(fd, "guncelleme"), g.t.guncelleme);
+  if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
+  const once = yayinOncesi(g.t, metin(fd, "urun"));
+  if ("neden" in once) return { hatalar: {}, genel: once.neden };
   const { jeton, ozet } = jetonUret();
-  const r = await istekOlustur({ urun: u.slug, dil: u.kilavuz.dil, revizyon: u.kilavuz.revizyon, ozet });
+  const r = await istekOlustur({ urun: once.u.slug, dil: once.kilavuz.dil, revizyon: once.kilavuz.revizyon, ozet });
   if (!r.tamam) return { hatalar: {}, genel: r.neden };
   return { hatalar: {}, baglanti: onayAdresi(SITE_URL, jeton), baglantiBitis: r.veri.bitis };
 }
