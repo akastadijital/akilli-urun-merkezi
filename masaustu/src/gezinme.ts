@@ -3,6 +3,19 @@
 
 export const PANELE_DON_ID = "aum-panele-don";
 
+/**
+ * true: adres panelin yerel sunucusunda (aynı köken). Panel penceresi yalnızca bunları yükler; başka her adres (bağlantı,
+ * yeni pencere ya da sunucu yönlendirmesi, ör. /api/export?format=pdf → üreticinin sitesi) sistem tarayıcısında açılır:
+ * dış sayfa yetki başlığı eklenen panel penceresinde çalışmasın.
+ */
+export function yerelAdres(url: string, adres: string): boolean {
+  try {
+    return new URL(url).origin === new URL(adres).origin;
+  } catch {
+    return false;
+  }
+}
+
 /** true: adres yerel sunucuda ve /admin dışında (ör. /p/<ürün>, /c/<firma>, /demo/...). */
 export function panelDisiSayfa(url: string, adres: string): boolean {
   let u: URL;
