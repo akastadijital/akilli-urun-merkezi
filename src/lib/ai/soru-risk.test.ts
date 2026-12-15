@@ -301,4 +301,69 @@ describe("mekanik gerginlik elektrik sayılmaz", () => {
       expect(riskTurleri(t), t).toContain("hareketli");
     }
   });
+
+  it("tam duruşu bekleme önlemi bağlamla tanınır; dayanağa kadar çevirme, belirti ve işlev tanımı önlem değildir (2026-12-15)", () => {
+    // Sıkıştırılmış "estop" kaldırılınca "Wait until the machine stops before cleaning" uyarısız kalıyordu.
+    for (const t of [
+      "Wait until the machine stops before cleaning.",
+      "Turn off the machine and wait until the motor stops.",
+      "Allow the engine to stop before refueling.",
+      "Release the trigger and allow the saw to come to rest.",
+      "Wait until the machine stops running.",
+      "Do not open the cover until the machine has stopped.",
+      "Never attempt to remove objects until the tines have completely stopped.",
+      "Only open the cover after the machine has stopped.",
+      "Do not open the lid before the drum is stopped.",
+      "Make sure the blade has stopped before removing debris.",
+      "Ensure the machine is not running before cleaning.",
+      "Warten Sie, bis die Maschine stillsteht.",
+      "Öffnen Sie die Abdeckung erst, wenn die Maschine stillsteht.",
+      "Warten Sie, bis der Motor stoppt.",
+      "Den Stillstand der Maschine abwarten.",
+      "Makine durduktan sonra temizleyin.",
+      "Bıçağın durmasını bekleyin.",
+      "Motor durmadan kapağı açmayın.",
+      "Makinenin durduğundan emin olun.",
+    ]) {
+      expect(detectRisk(t), t).toBe(true);
+      expect(cevapRiskli(t), t).toBe(true);
+      expect(riskTurleri(t), t).toContain("hareketli");
+    }
+    for (const t of [
+      "Turn the adjusting screw clockwise until it stops.",
+      "Insert the bobbin case until it stops with a click.",
+      "Wait until the LED stops flashing.",
+      "Wait 5 seconds, then press stop.",
+      "Wait, then press the stop button.",
+      "The number of stitches to be sewn until the sewing machine stops after the material end sensor has detected.",
+      "Do not let the smaller print bed stop you.",
+      "To avoid overfilling, check for correct oil level after machine has been stopped for at least 10 minutes.",
+      "After the machine stops, the display shows E-12.",
+      "Die Maschine näht, bis sie stoppt.",
+      "Die Maschine steht still, was tun?",
+      "Makine tamamen durdu, neden?",
+      "Makine durmadan ötüyor.",
+      "Makine durduktan sonra E-12 hatası veriyor.",
+    ]) {
+      expect(detectRisk(t), t).toBe(false);
+      expect(cevapRiskli(t), t).toBe(false);
+    }
+    // Acil stop kısaltması emniyet donanımıdır (tür).
+    for (const t of ["Press the E-Stop button.", "The e-stop must be tested daily."]) expect(riskTurleri(t), t).toContain("emniyet");
+  });
+
+  it("parmak kesilmesi/yaralanması soruda hareketli parça riskidir; ipliği elle kesmek değildir (t4b, 2026-12-15)", () => {
+    for (const t of [
+      "my guys keep nicking their fingers where the tape gets cut off",
+      "I cut myself on the blade",
+      "my finger got cut by the knife",
+      "elimi kestim bıçakta",
+      "Ich habe mich in den Finger geschnitten",
+    ]) {
+      expect(soruRiskli(t), t).toBe(true);
+      expect(soruRiskTurleri(t), t).toContain("hareketli");
+    }
+    for (const t of ["Can I cut the thread by hand?", "how do I cut the tape", "the cut-off knife does not cut the tape"])
+      expect(soruRiskli(t), t).toBe(false);
+  });
 });

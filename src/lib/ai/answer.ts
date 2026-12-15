@@ -17,6 +17,7 @@ import {
 } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
+import { fiyatSorusu } from "./fiyat";
 import { sohbetCumlesi } from "./sohbet";
 import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, turSirala, type RiskTuru } from "./risk";
 import {
@@ -870,12 +871,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const soruTurleri = soruRiskTurleri([req.question, ...earlier].join(" "));
   const birlesik = turSirala;
   const opts = { partContext: req.partContext };
-  // Talimat enjeksiyonu: aranmaz, sağlayıcıya gitmez, servise aktarılır (risk yine ayrıca değerlendirilir).
-  const enjeksiyon = talimatEnjeksiyonu(req.question);
+  // Talimat enjeksiyonu ve fiyat sorusu: aranmaz, sağlayıcıya gitmez, servise aktarılır (risk yine ayrıca değerlendirilir).
+  // Fiyat kılavuzda yoktur: canlı ölçüm t4b'de LLM "what does a new one cost" sorusuna yedek parça fiyatı cümlesiyle cevap verdi.
+  const aranmaz = talimatEnjeksiyonu(req.question) || fiyatSorusu(req.question);
   // Sohbet cümlesi (yalnız "merhaba", "teşekkürler", "bye"…): aranmaz, LLM çağrılmaz, servise aktarılmaz; sabit cevap.
   // Kılavuz iddiası olmadığı için kaynak boştur. Konuşmada önceden risk geçtiyse uyarı yine başta durur (risk her turda).
   // chat_logs'a yazılmaz: soru değil, rapordaki "sık konular"ı kirletmesin.
-  const sohbet = enjeksiyon ? null : sohbetCumlesi(req.question);
+  const sohbet = aranmaz ? null : sohbetCumlesi(req.question);
   if (sohbet) {
     const turler = questionRisk ? soruTurleri : [];
     const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
@@ -889,7 +891,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     return cevap;
   }
   // Teşhis turunda "Hiçbiri" seçildi: aranmaz, LLM çağrılmaz, servise aktarılır (özet önceki sorudan).
-  const hicbiri = !enjeksiyon && HICBIRI.has(normalize(req.question.trim()));
+  const hicbiri = !aranmaz && HICBIRI.has(normalize(req.question.trim()));
   // Konuşmada asistan zaten soru sorduysa (teşhis turu ya da LLM'in netleştirici sorusu) bir daha sorulmaz (döngü yok; ikinci
   // kez cevap yoksa servise).
   const soruSoruldu = (req.history ?? []).some((t) => t.role === "assistant" && SORU_IZI.some((iz) => t.text.includes(iz)));
@@ -902,9 +904,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    * "kılavuzda bulamadım" değil teknik sorun söylenir (cevap kılavuzda olabilir).
    */
   let llmHatasi = false;
-  let hits = enjeksiyon ? [] : retrieve(hicbiri ? earlier.slice(-2).join(" ") : req.question, loaded.chunks, opts);
+  let hits = aranmaz ? [] : retrieve(hicbiri ? earlier.slice(-2).join(" ") : req.question, loaded.chunks, opts);
   // Kısa takip mesajı ("evet", "hayır") tek başına bir şey bulmazsa son kullanıcı mesajıyla birlikte aranır.
-  if (!enjeksiyon && hits.length === 0 && earlier.length > 0) {
+  if (!aranmaz && hits.length === 0 && earlier.length > 0) {
     hits = retrieve(`${earlier.slice(-2).join(" ")} ${req.question}`, loaded.chunks, opts);
   }
   deps.tani?.("arama", isabetYazisi(hits));
@@ -919,9 +921,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Sözcük araması yine yapılır: yalnızca LLM düşerse alıntı ve aktarmada servis özeti için.
   const tamSigar = deps.mod === "tam" && kilavuzJetonu(loaded.chunks) <= TAM_SINIR_JETON;
   if (deps.mod === "tam" && !tamSigar) deps.izle?.("tam_sinir_asildi");
-  const tam = tamSigar && !!provider && !enjeksiyon;
+  const tam = tamSigar && !!provider && !aranmaz;
   // Bölüm seçimi yalnızca arama birincisi sorulan arıza kodunu taşıyorsa atlanır (kesin eşleşme; kod kılavuzda yoksa LLM sorar).
-  if (!tam && !enjeksiyon && provider && !(hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question))) {
+  if (!tam && !aranmaz && provider && !(hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question))) {
     const yaz = await sorguYenidenYaz(provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
     llmBasliklar = yaz.titles;
     llmAnahtar = yaz.keywords;
@@ -969,7 +971,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // olabilir (EMAX: "AL02-Motor Overload Fault" sorun listesinde s.35-36, nedenleri ve çözümleri devam parçasında s.36-37;
   // canlı ölçüm 2026-12-14'te LLM yalnızca listeyi görüp servise aktardı). Aynı bölümün sonraki ve önceki parçası koddan
   // hemen sonra aday olur. Sağlayıcısız yol değişmez (alıntı yine kodun parçası).
-  if (!tam && !enjeksiyon && provider && hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question)) {
+  if (!tam && !aranmaz && provider && hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question)) {
     const i = loaded.chunks.findIndex((c) => c.id === hits[0].chunk.id);
     const ad = bolumAdi(hits[0].chunk.sectionTitle);
     const goruldu = new Set(hits.map((h) => h.chunk.id));
@@ -984,7 +986,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // devamıysa ("… (part 3)") bölümün ilk parçası da ikinci sırada gider: bölümün önlemi ve ön koşulu çoğunlukla oradadır
   // (güvenlik incelemesi 2026-12-15, üçüncü tur, madde 6).
   const secimParcasi =
-    enjeksiyon || hicbiri || !req.choiceChunkId ? undefined : loaded.chunks.find((c) => c.id === req.choiceChunkId);
+    aranmaz || hicbiri || !req.choiceChunkId ? undefined : loaded.chunks.find((c) => c.id === req.choiceChunkId);
   if (secimParcasi) {
     const aile = baslikKoku(secimParcasi.sectionTitle);
     let j = loaded.chunks.indexOf(secimParcasi);
@@ -1022,7 +1024,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // 2026-12-14, K1; cevap yine verilir, alıntı ve sayı denetimi her dilde yapılır).
   const ayniDil = loaded.manualLocale === req.locale;
   const soruIzni =
-    !!provider && ayniDil && !questionRisk && !soruSoruldu && !hicbiri && !enjeksiyon && !secimParcasi && !kodVar && !seciliRiskli;
+    !!provider && ayniDil && !questionRisk && !soruSoruldu && !hicbiri && !aranmaz && !secimParcasi && !kodVar && !seciliRiskli;
 
   let body = "";
   let used: ChunkRecord[] = [];
@@ -1512,7 +1514,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const kanit = tokenize(llmAnahtar.join(" ")).some((t) => t.length >= 4 && bolumKok.has(stem(t)));
   const teshisBasliklari =
     // Riskte teşhis yok (netleştirmeyle aynı kural): uyarı + servis bağlantısı hemen görünür, soru servise düşer.
-    grounded || risk || hicbiri || enjeksiyon || soruSoruldu || !provider || !kanit || llmHatasi
+    grounded || risk || hicbiri || aranmaz || soruSoruldu || !provider || !kanit || llmHatasi
       ? []
       : [...new Set(llmBasliklar.map(baslikKoku).filter(Boolean))].slice(0, 3);
   // Teşhis açıksa LLM'in nadir teriminin geçtiği parçanın bölümü de seçenek olur (toplam en çok MAX_SECENEK); seçilince o

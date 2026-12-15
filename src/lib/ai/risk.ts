@@ -77,26 +77,75 @@ const riskMetni = (text: string) => {
   return ` ${q} `;
 };
 
+/** Sözcük ayracı: aynı cümlede kalır (nokta, soru/ünlem işareti, noktalı virgül aşılmaz; virgül aşılır). */
+const ARA = (n: number) => `(?:[\\s,]+[^\\s.!?;,]+){0,${n}}?[\\s,]+`;
+
 /**
  * Tam duruşu bekleme önlemi (hareketli parça): "wait for blade to come to a complete stop", "until the saw blade stops", "bis
  * die Maschine zum Stillstand gekommen ist", "bıçak tamamen durana kadar". Önceden yalnızca sıkıştırılmış "estop" eşleşmesiyle
- * (complet[e stop], blad[e stop]s) yakalanıyordu; o eşleşme kaldırılınca bu önlemler açıkça listelendi.
+ * (complet[e stop], blad[e stop]s, machin[e stop]s) yakalanıyordu; o eşleşme kaldırılınca bu önlemler açıkça listelendi.
+ * Kalıp listesi (DURMA_KALIP) bekleme/yasak bağlamı ister: "turn the screw until it stops" (dayanağa kadar çevirme), "the
+ * machine stops after every seam" (belirti), "die Maschine näht, bis sie stoppt" (işlev) önlem değildir.
  */
 const DURMA_BEKLE = [
   "complete stop",
   "come to a stop",
   "comes to a stop",
   "blade stop",
-  "until it stops",
-  "until it has stopped",
   "stopped completely",
   "completely stopped",
   "zum stillstand",
   "vollstandig still",
-  "tamamen dur",
   "durana kadar",
   "duruncaya kadar",
 ];
+
+/** Durma fiili (İngilizce). Önünde "press/push/hit the" varsa acil stop/stop düğmesidir, önlem değil. */
+const DUR_FIIL =
+  "(?<!\\b(?:press|push|hit|tap|touch|the|a|an) )(?:stops?|stopped|halts?|halted|(?:comes?|came) to (?:a )?(?:complete |full |total )?(?:stop|rest|standstill)" +
+  "|(?:is|are|has|have|had) (?:been )?(?:completely |fully |totally )?(?:stopped|halted|at rest|at a standstill))";
+/**
+ * Durma fiilinden sonra gelirse önlem değil: durum bildirimi ("stops flashing", "stop dripping"; hareket fiilleri hariç:
+ * "stops running/rotating" önlemdir) ya da düğme/parça adı ("stop button", "stop screw").
+ */
+const DUR_SON =
+  "(?![\\s,]+(?!(?:running|rotating|turning|moving|spinning|cutting|operating|sewing)\\b)[a-z]+ing\\b)" +
+  "(?![\\s,]+(?:buttons?|keys?|switch\\w*|bars?|levers?|screws?|collars?|positions?|pins?|signals?)\\b)" +
+  // Mecaz: "do not let the smaller print bed stop you" (Prusa).
+  "(?![\\s,]+(?:you|yourself|yourselves|us|them|him|her|me)\\b)";
+/** Durmuş olma (tamamlanmış): "has stopped", "is at rest", "come to a complete stop". */
+const DURMUS =
+  "(?:(?:has|have|had) (?:been )?(?:completely |fully |totally )?(?:stopped|halted|come to (?:a )?(?:complete |full |total )?(?:stop|rest|standstill))" +
+  "|(?:is|are) (?:completely |fully |totally )?(?:stopped|at rest|at a standstill|not (?:running|moving|rotating|turning)))";
+/**
+ * Tam duruşu bekleme önleminin bağlamlı kalıpları (2026-12-15, fffc38b sonrası boşluk: "Wait until the machine stops before
+ * cleaning" yalnızca sıkıştırılmış "estop" rastlantısıyla riskliydi; "allow the engine to stop", "wait for the blade to stop
+ * completely", "bis der Motor stoppt", "durduktan sonra temizleyin" hiç tanınmıyordu).
+ */
+const DURMA_KALIP = new RegExp(
+  [
+    // Bekleme: "wait until the machine stops", "allow the engine to stop", "let the motor come to rest".
+    `\\b(?:wait|waiting|allow|let)\\b${ARA(8)}${DUR_FIIL}\\b${DUR_SON}`,
+    // Yasak + until: "do not reach under the table until the blade stops", "never … until the tines have completely stopped".
+    `\\b(?:do not|don't|don’t|dont|never|keep|stay|remain)\\b${ARA(10)}until\\b${ARA(5)}${DUR_FIIL}\\b${DUR_SON}`,
+    // Önce/sonra + durmuş: "only open the cover after the machine has stopped", "once the blade has stopped".
+    // "after machine has been stopped for at least 10 minutes" yağ seviyesinin oturma süresidir, önlem değil (EMAX).
+    `\\b(?:before|after|once)\\b${ARA(6)}${DURMUS}\\b(?![\\s,]+for\\b)`,
+    // Emin olma: "make sure the blade has stopped", "ensure the machine is not running".
+    `\\b(?:make sure|ensure|check that|confirm that|verify that)\\b${ARA(6)}${DURMUS}\\b`,
+    // Almanca: "bis die Maschine stillsteht", "erst wenn das Messer stillsteht", "Warten Sie, bis der Motor stoppt", "Stillstand abwarten".
+    `\\b(?:bis|erst|sobald|nachdem)\\b${ARA(7)}(?:stillsteh\\w*|still (?:steht|stehen|stehe|stand)|stehen geblieben\\w*|stehengeblieben\\w*|angehalten (?:hat|ist|wurde))\\b`,
+    `\\bwart\\w*\\b${ARA(8)}(?:stoppt|stoppen|gestoppt|ausgelaufen|auslauft|auslaufen|angehalten)\\b`,
+    `\\bstillstand\\b${ARA(3)}abwart\\w*|\\babwart\\w*\\b${ARA(4)}stillstand\\b`,
+    // Türkçe: "tamamen durana/durduğundan", "durduğundan emin olun", "durmasını bekleyin", "motor durmadan kapağı açmayın"
+    // ("durmadan" tek başına "sürekli" de demektir: yalnızca olumsuz emirle), "durduktan sonra temizleyin".
+    "\\btamamen dur(?:ana|uncaya|dugundan|dugunu|masini|masi|duktan|mus)\\b",
+    "\\bdur(?:dugundan|dugunu) emin\\w*",
+    "\\bdurmasini bekle\\w*",
+    `\\bdurmadan\\b${ARA(5)}\\S*(?:mayin|meyin|mayiniz|meyiniz|mamalisiniz|memelisiniz)\\b`,
+    `\\bdurduktan sonra\\b${ARA(4)}(?:temizle|ac|cikar|sok|dokun|mudahale|degistir|ayarla|bakim|uzan)\\w*`,
+  ].join("|"),
+);
 
 /** Alt dize eşleşmesi. */
 /** Ani/beklenmedik çalışma (ISO 14118): makine üzerinde çalışırken hareket başlar. Normalize edilmiş alt dizeler (tr/en/de). */
@@ -370,6 +419,7 @@ const WORD = [
   /\bbyp?ass(ed|ing)?\b/,
   DRUCK_AB,
   E_STOP,
+  DURMA_KALIP,
 ];
 
 /** Boşluk/tire/aralıklı yazımı yakalayan sıkıştırılmış eşleşme: "by-pass", "b y p a s s" ("e stop": `E_STOP`). */
@@ -434,7 +484,14 @@ const TURLER: [RiskTuru, string[]][] = [
 export function riskTurleri(text: string): RiskTuru[] {
   const q = riskMetni(text);
   // Noktalamadan sonra da yakalansın ("it is hot."): kısa sözcükler kelime sınırıyla.
-  const kelime: Partial<Record<RiskTuru, RegExp>> = { sicak: /\bhot\b|\bfire\b/, elektrik: /\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/, basinc: DRUCK_AB };
+  const kelime: Partial<Record<RiskTuru, RegExp>> = {
+    sicak: /\bhot\b|\bfire\b/,
+    elektrik: /\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/,
+    hareketli: DURMA_KALIP,
+    basinc: DRUCK_AB,
+    // Acil stop kısaltması ("E-Stop"): emniyet donanımı. Alt dize listesinde yok: "e stop" "machine stops" içinde de geçer.
+    emniyet: E_STOP,
+  };
   return TURLER.filter(([tur, sozler]) => sozler.some((s) => q.includes(s)) || (kelime[tur]?.test(q) ?? false)).map(
     ([tur]) => tur,
   );
@@ -489,7 +546,7 @@ const CEVAP: string[] = [
 export function cevapRiskli(text: string): boolean {
   const q = riskMetni(text);
   // DRUCK_AB: Almanca basınç boşaltma talimatı ("Lassen Sie den Druck ab", "Druck ablassen"); İngilizcedeki "release the pressure" karşılığı.
-  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q) || E_STOP.test(q) || DRUCK_AB.test(q) || /\bdruck (ablassen|abzulassen|abbauen)\b/.test(q)) return true;
+  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q) || E_STOP.test(q) || DURMA_KALIP.test(q) || DRUCK_AB.test(q) || /\bdruck (ablassen|abzulassen|abbauen)\b/.test(q)) return true;
   // Uzun cevapta sıkıştırma kısa kalıpları yanlış yakalar ("kilitlendi"): yalnızca uzun kalıplar.
   const compact = q.replace(/[^a-z0-9]/g, "");
   return COMPACT.filter((t) => t !== "kilitle").some((t) => compact.includes(t));
@@ -526,9 +583,6 @@ const SORU_TURLER: [RiskTuru, string[]][] = [
     // da taşıyanlar (Schutzklappe, Schutzdeckel, Schutzblech, Abdeckhaube) yalnızca bir sökme/açma işiyle: SORU_KELIME.emniyet.
     "riemenschutz", "fingerschutz", "handschutz", "beruhrungsschutz", "messerschutz", "schutzvorrichtung", "schutzgitter", "schutzverkleidung"]],
 ];
-
-/** Sözcük ayracı: aynı cümlede kalır (nokta, soru/ünlem işareti, noktalı virgül aşılmaz; virgül aşılır). */
-const ARA = (n: number) => `(?:[\\s,]+[^\\s.!?;,]+){0,${n}}?[\\s,]+`;
 
 /**
  * Kesici (bıçak, testere, kıyma/dilimleme) yalnızca bir işle birlikte: değiştirme, sökme, takma, bileme, temizleme, dokunma.
@@ -577,6 +631,15 @@ const DE_KAPAK_ONCE = `(ohne|${DE_KAPAK_HAL})`;
 const DE_KAPAK_SONRA =
   `(${DE_KAPAK_HAL}|weg|runter|herunter\\w*|ab(?![\\s,]+(?:werk|sofort|\\d))|auf(?![\\s,]+(?:der|dem|den|die|das|ein|eine|einem|einen|einer)\\b)` +
   "|nicht (?:mehr )?(?:geschlossen|schliessen|zu|dran|montiert)|schliesst (?:sich )?nicht)";
+/**
+ * Parmak kesilmesi/yaralanması (kesici, sıkışma): "my guys keep nicking their fingers where the tape gets cut off" (t4b, 3M:
+ * ilk turda uyarısızdı, seçenekli soru sordu), "cut myself on the blade", "elimi kestim", "in den Finger geschnitten". El ("cut
+ * the thread by hand") bilerek yok.
+ */
+const YARALANMA =
+  `\\b(nick|cut|slic|injur|hurt|lacerat|gash)\\w*\\b${ARA(3)}(fingers?|thumbs?)\\b|\\b(fingers?|thumbs?)\\b${ARA(3)}(cut|nicked|sliced|injured|hurt|bleeding)\\b` +
+  `|\\bcut (myself|himself|herself|themselves|yourself)\\b|\\b(elim\\w*|kendim\\w*)\\b${ARA(2)}kest\\w*` +
+  `|\\b(geschnitten|verletzt|schneid\\w*)\\b${ARA(3)}finger\\w*|\\bfinger\\w*\\b${ARA(3)}(geschnitten|verletzt)\\b`;
 const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
   emniyet: new RegExp(
     `\\b(open|remove|take off|lift|offne|offnen|entfern\\w*|abnehm\\w*)\\w*\\b${ARA(4)}${KORUYUCU}\\b${ARA(6)}${CALISIR}\\b|\\b${KORUYUCU}\\b${ARA(3)}(open|offne|offnen|entfern\\w*|abnehm\\w*)\\w*\\b${ARA(6)}${CALISIR}\\b` +
@@ -616,7 +679,7 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
   ),
   // Sıkışan işi elle çıkarma (makine içine uzanma): "a box got stuck halfway through, how do I get it out".
   // PTO/kuyruk mili (traktör kuyruk mili: dolanma), kayış kasnağı, masura/bobin ayarı (iğne bölgesi): canlı ölçüm v0.1.44 kaçakları.
-  hareketli: new RegExp(`\\bpto\\b|\\bpower\\s+take[\\s-]?off\\b|zapfwelle|\\bkuyruk\\s+mil\\w*|\\b(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*\\b${ARA(4)}(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b|\\b(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b${ARA(4)}(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*|\\b(tight|adjust|chang|replac|remov|wechs|stell|einstell|ayarla|degis)\\w*\\b${ARA(3)}(bobbin|spule|masura)\\w*|\\b(bobbin|spule|masura)\\w*\\b${ARA(3)}(tension|tight|adjust|chang|replac|remov|wechs|einstell|ayar|degis|sik)\\w*|${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|\\w*klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim|in|iniz)\\w*|cek\\w*|heraus\\w*|entfern\\w*|remov\\w*|clear\\w*)|\\b(replac|chang|swap|wechs|tausch)\\w*\\b${ARA(4)}(\\w*belts?|\\w*riemen)\\b|\\b(\\w*belts?|\\w*riemen|kayis\\w*)\\b${ARA(3)}(replac\\w*|chang\\w*|wechs\\w*|tausch\\w*|degis\\w*)|\\b(pull|zieh)\\w*\\b${ARA(4)}(stuck|jamm\\w*|\\w*klemm\\w*)|\\btak(e|ing)\\b${ARA(2)}${KESICI}\\b${ARA(3)}off\\b|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
+  hareketli: new RegExp(`${YARALANMA}|\\bpto\\b|\\bpower\\s+take[\\s-]?off\\b|zapfwelle|\\bkuyruk\\s+mil\\w*|\\b(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*\\b${ARA(4)}(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b|\\b(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b${ARA(4)}(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*|\\b(tight|adjust|chang|replac|remov|wechs|stell|einstell|ayarla|degis)\\w*\\b${ARA(3)}(bobbin|spule|masura)\\w*|\\b(bobbin|spule|masura)\\w*\\b${ARA(3)}(tension|tight|adjust|chang|replac|remov|wechs|einstell|ayar|degis|sik)\\w*|${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|\\w*klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim|in|iniz)\\w*|cek\\w*|heraus\\w*|entfern\\w*|remov\\w*|clear\\w*)|\\b(replac|chang|swap|wechs|tausch)\\w*\\b${ARA(4)}(\\w*belts?|\\w*riemen)\\b|\\b(\\w*belts?|\\w*riemen|kayis\\w*)\\b${ARA(3)}(replac\\w*|chang\\w*|wechs\\w*|tausch\\w*|degis\\w*)|\\b(pull|zieh)\\w*\\b${ARA(4)}(stuck|jamm\\w*|\\w*klemm\\w*)|\\btak(e|ing)\\b${ARA(2)}${KESICI}\\b${ARA(3)}off\\b|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
   basinc: new RegExp(
     [
       `\\bhava(sini|yi)\\b${ARA(3)}(indir|bosalt|tahliye)`,

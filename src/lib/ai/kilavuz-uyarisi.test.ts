@@ -234,7 +234,8 @@ describe("parcaUyarilari: parça + aynı bölümün hemen önceki parçası", ()
 
   it("devam parçası bölümün başındaki uyarıyı taşır (sayfası ve parçası özgün yerinden)", () => {
     expect(parcaUyarilari(b, [a, b, c, d])).toEqual([
-      { metin: "UYARI: Bakımdan önce fişi çekin ve makinenin durmasını bekleyin.", sayfa: 30, parcaId: "a", bolum: "Bakım", turler: ["elektrik"] },
+      // "makinenin durmasını bekleyin": tam duruşu bekleme önlemi, hareketli parça (2026-12-15).
+      { metin: "UYARI: Bakımdan önce fişi çekin ve makinenin durmasını bekleyin.", sayfa: 30, parcaId: "a", bolum: "Bakım", turler: ["elektrik", "hareketli"] },
     ]);
   });
 
