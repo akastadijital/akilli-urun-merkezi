@@ -18,9 +18,20 @@ describe("gizlilik metni", () => {
     // Kod: anahtar HMAC özetidir, IP açık yazılmaz (src/lib/hiz-siniri.ts).
     const anahtar = dagitikAnahtar("sohbet:ip", "203.0.113.5", "gizli");
     expect(anahtar).not.toContain("203.0.113.5");
-    expect(tumMetin("tr")).toMatch(/geri çevrilemez özeti veritabanında/);
-    expect(tumMetin("en")).toMatch(/irreversible hash .* kept in the database/);
-    expect(tumMetin("de")).toMatch(/nicht umkehrbarer Hashwert .* in der Datenbank/);
+    expect(tumMetin("tr")).toMatch(/geri çevrilemez özetleri .*veritabanında/);
+    expect(tumMetin("en")).toMatch(/irreversible hashes .* kept in the database/);
+    expect(tumMetin("de")).toMatch(/nicht umkehrbare, .*Hashwerte .* in der Datenbank/);
     for (const l of locales) expect(tumMetin(l)).not.toMatch(/bellekte kullanılır, kaydedilmez|used briefly in memory|im Arbeitsspeicher/);
+  });
+
+  it("yapay zekâ: soru hizmet etkinse (bölüm bulma adımında da) gider, AB dışı olabilir; oturum numarası veritabanında da durur", () => {
+    // Kod: sorguYenidenYaz (src/lib/ai/rewrite.ts) sağlayıcı varsa cevap kılavuz alıntısı olsa da soruyu gönderir.
+    for (const l of locales) expect(tumMetin(l)).not.toMatch(/Cevap bir yapay zekâ hizmetiyle yazılıyorsa|If the answer is written by an AI service|Wird die Antwort von einem KI-Dienst formuliert/);
+    expect(tumMetin("tr")).toMatch(/Avrupa Birliği dışındaki sunucularda/);
+    expect(tumMetin("en")).toMatch(/outside the European Union/);
+    expect(tumMetin("de")).toMatch(/außerhalb der Europäischen Union/);
+    expect(tumMetin("tr")).toMatch(/veritabanında da saklanır/);
+    expect(tumMetin("en")).toMatch(/also stored in the database/);
+    expect(tumMetin("de")).toMatch(/auch in der Datenbank gespeichert/);
   });
 });

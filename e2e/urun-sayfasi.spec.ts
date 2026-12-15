@@ -162,7 +162,7 @@ test("AB uygunluk beyanı ve gizlilik bağlantısı 375px'te görünür; gizlili
   await page.getByTestId("gizlilik-baglantisi").click();
   await expect(page).toHaveURL(/\/gizlilik$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy");
-  await expect(page.getByTestId("gizlilik")).toContainText("Your IP address is not stored.");
+  await expect(page.getByTestId("gizlilik")).toContainText("Your IP address is not stored as such");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await ctx.close();
 });
