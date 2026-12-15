@@ -210,6 +210,52 @@ describe("sayfaMetni: okuma sırası", () => {
     expect(t.indexOf("PC10 Push Stick")).toBeLessThan(t.indexOf("PC11 Stand Part 1"));
   });
 
+  it("hata kodu tablosunda yalnız koddan oluşan sütun (E070) liste sayılmaz; kod açıklamasıyla aynı satırda okunur (JUKI s.58)", () => {
+    // Akış sütun sütun: önce bütün kodlar, sonra açıklamalar, nedenler, denetimler. Kod hücresi tek başına "E070": eskiden
+    // numaralı liste sanılıyor, bütün kodlar alt alta okunup açıklamalarından kopuyordu (asistan E070'i bulamıyordu).
+    const satir = [
+      { y: 283, kod: "E070", ad: ["Slip of belt"], neden: ["• When the machine head is locked.", "• When sewing extra-heavy material."], bak: ["• Check whether the belt is too loose."] },
+      { y: 246, kod: "E071", ad: ["Disconnection of motor", "output connector"], neden: ["• When the motor connector is loose."], bak: ["• Check the connector for looseness."] },
+      { y: 215, kod: "E072", ad: ["Overload of motor at", "the time of turning ON"], neden: ["• When the pulley does not turn."], bak: ["• Check that the pulley turns by hand."] },
+      { y: 185, kod: "E079", ad: ["Overload during sewing"], neden: ["• When the load is too heavy."], bak: ["• Turn OFF the power and check the load."] },
+    ];
+    const ogeler = [
+      o(66, 310, "Code", 8),
+      ...satir.map((r) => o(66, r.y, r.kod, 8)),
+      o(110, 310, "Description", 8),
+      ...satir.flatMap((r) => paragraf(110, r.y, r.ad, 8)),
+      o(230, 310, "Cause", 8),
+      ...satir.flatMap((r) => paragraf(230, r.y, r.neden, 8)),
+      o(420, 310, "Items to be checked", 8),
+      ...satir.flatMap((r) => paragraf(420, r.y, r.bak, 8)),
+    ];
+    const t = sayfaMetni(ogeler);
+    const sira = satir.flatMap((r) => [r.kod, r.ad[0], r.neden[0], r.bak[0]]).map((s) => t.indexOf(s));
+    expect(sira.every((i) => i >= 0)).toBe(true);
+    expect(sira).toEqual([...sira].sort((a, b) => a - b));
+    expect(t).toContain("E070\nSlip of belt");
+  });
+
+  it("tablo satırında üst çizgideki ondalık kayma hücre sırasını bozmaz (3M arıza tablosu: çözüm sorundan önce okunmaz)", () => {
+    const satir = [
+      { y: 300, sorun: "Drive belts break", neden: "Worn belt", cozum: "Replace belt" },
+      { y: 277, sorun: "Belt slips", neden: "Low tension", cozum: "Adjust tension" },
+      { y: 254, sorun: "Motor stops", neden: "Overload", cozum: "Reset breaker" },
+    ];
+    const ogeler = [
+      o(54, 330, "Problem"),
+      ...satir.map((r) => o(54, r.y, r.sorun)),
+      o(229, 330, "Cause"),
+      ...satir.map((r) => o(229, r.y, r.neden)),
+      o(404, 330, "Correction"),
+      ...satir.map((r) => o(404, r.y + 0.4, r.cozum)),
+    ];
+    const t = sayfaMetni(ogeler);
+    const sira = satir.flatMap((r) => [r.sorun, r.neden, r.cozum]).map((s) => t.indexOf(s));
+    expect(sira.every((i) => i >= 0)).toBe(true);
+    expect(sira).toEqual([...sira].sort((a, b) => a - b));
+  });
+
   it("satır sonu tirelemesi bloğu bölmez", () => {
     const t = sayfaMetni([
       o(100, 300, "nachdem Sie sich vergewis"),
