@@ -4,6 +4,7 @@
 import { unzipSync } from "fflate";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { icerikDenetle } from "@/modules/kurulum/dosya";
+import { testOnayiMi } from "@/lib/test-onayi";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { denetle } from "@/lib/manual/paket";
 import { yayinOnegi } from "./disa-aktar";
@@ -134,15 +135,16 @@ async function urunEkle(
   firmaId: string,
   u: YedekUrun,
   r: Rapor,
-): Promise<{ id: string; yeni: boolean } | null> {
+): Promise<{ id: string; yeni: boolean; durum: string | null } | null> {
   const var_ = await sb
     .from("products")
-    .select("id, company_id, image_url, model_3d_url")
+    .select("id, company_id, image_url, model_3d_url, status")
     .eq("slug", u.slug)
     .maybeSingle();
   if (var_.error) throw var_.error;
   let urunId: string;
   let yeni = false;
+  let durum: string | null = null;
   if (!var_.data) {
     const e = await sb
       .from("products")
@@ -170,6 +172,7 @@ async function urunEkle(
       return null;
     }
     urunId = m.id as string;
+    durum = (m.status as string | null) ?? null;
     const bos: Satir = {};
     if (!m.image_url && u.gorsel) bos.image_url = u.gorsel;
     if (!m.model_3d_url && u.model3d) bos.model_3d_url = u.model3d;
@@ -186,6 +189,11 @@ async function urunEkle(
   if (u.beyan) {
     const b = await sb.from("products").update({ declaration_url: u.beyan }).eq("id", urunId).is("declaration_url", null);
     if (b.error) sorun(r, `${u.slug}: uygunluk beyanı yazılamadı (${b.error.message}).`);
+  }
+  // GTIN: aynı kural. Hedefte başka ürün aynı GTIN'i taşıyorsa (tekil indeks) yazılmaz, ürün yine aktarılır.
+  if (u.gtin) {
+    const g = await sb.from("products").update({ gtin: u.gtin }).eq("id", urunId).is("gtin", null);
+    if (g.error) sorun(r, `${u.slug}: GTIN yazılamadı (${g.error.message}); basılı GS1 etiketleri bu ürüne yönlenmez.`);
   }
 
   if (u.parcalar.length) {
@@ -204,7 +212,7 @@ async function urunEkle(
       if (a.error) sorun(r, `${u.slug}: 3D varlıklar yazılamadı: ${a.error.message}`);
     }
   }
-  return { id: urunId, yeni };
+  return { id: urunId, yeni, durum };
 }
 
 async function hedefYayinlilar(sb: SupabaseClient, urunId: string): Promise<Map<string, HedefYayinli>> {
@@ -223,11 +231,14 @@ async function hedefYayinlilar(sb: SupabaseClient, urunId: string): Promise<Map<
   return harita;
 }
 
-/** TEST onayıyla (üretici onayı değildir) alınmış kılavuz CANLI ortama yayın/eski olarak girmez; taslak kalır. */
-const TEST_ONAYI = /^\s*test\b/i;
+/**
+ * TEST onayıyla (üretici onayı değildir) alınmış kılavuz yalnızca açıkça TEST ortamına (UYGULAMA_ORTAMI=test) yayın/eski
+ * olarak girer; başka her ortamda (CANLI, değişken tanımsız) taslak kalır. Değişkeni unutulmuş bir üretim sunucusu
+ * TEST onayını son kullanıcıya yayınlamasın.
+ */
 
 async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: string, u: YedekUrun, r: Rapor) {
-  const canli = ortamBilgisi().ortam === "CANLI";
+  const testOrtami = ortamBilgisi().ortam === "TEST";
   const adimlar = kilavuzSirasi(u.kilavuzlar, await hedefYayinlilar(sb, urunId));
   for (const { kilavuz: k, yol } of adimlar) {
     const dil = k.paket.kilavuz.dil;
@@ -245,6 +256,11 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
       const durum = (mevcut.data as Satir | null)?.status;
       if (durum) {
         r.kilavuzVar++; // hedefte var olana (taslak dahil) dokunulmaz: birleştirme yalnızca ekler
+        // Yedekte onaylı ama hedefte taslak (ör. önceki yüklemede yayınlama adımı düştü): sessizce "vardı" sayılmaz.
+        // Taslağın içeriği yedektekinden farklı olabilir; kendiliğinden onaylanmaz.
+        if (durum === "draft" && yol !== "taslak") {
+          sorun(r, `${etiket}: hedefte taslak olarak var, yayınlanmadı; panelden kontrol edip onaylayın.`);
+        }
         continue;
       }
       if (k.paket.parcalar.length === 0) throw new Error("kılavuzda bölüm yok (boş kılavuz içeri alınmaz)");
@@ -256,12 +272,12 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
       let yol2 = yol;
       if (
         yol !== "taslak" &&
-        canli &&
+        !testOrtami &&
         k.onay &&
-        (TEST_ONAYI.test(k.onay.onaylayan) || TEST_ONAYI.test(k.onay.not ?? ""))
+        testOnayiMi(k.onay.onaylayan, k.onay.not)
       ) {
         yol2 = "taslak";
-        sorun(r, `${etiket}: TEST onaylı kılavuz CANLI ortama yayınlanmaz; taslak olarak eklendi.`);
+        sorun(r, `${etiket}: TEST onaylı kılavuz yalnızca TEST ortamında yayınlanır; taslak olarak eklendi.`);
       }
       const a = await sb.rpc("kilavuz_aktar", { paket: k.paket, ek: {} });
       if (a.error) throw a.error;
@@ -341,7 +357,14 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
             if (!urun) continue;
             await kilavuzlariEkle(sb, urun.id, f.slug, u, r);
             // Var olan ürünün durumuna dokunulmaz (arşivlenmiş ürün yeniden açılmaz, yayındaki arşivlenmez).
-            if (urun.yeni && u.durum !== "draft") await urunDurumu(sb, urun.id, u.durum, r, u.slug);
+            // kilavuz_yayinla ürünü her zaman yayına alır: hedefte arşivli/taslak ürün ya da yedekte taslak yeni ürün
+            // böyle yayına çıkmasın diye durum geri yazılır.
+            if (urun.yeni) {
+              if (u.durum === "draft") await durumuGeriYaz(sb, urun.id, "draft", r, u.slug);
+              else await urunDurumu(sb, urun.id, u.durum, r, u.slug);
+            } else if (urun.durum === "archived" || urun.durum === "draft") {
+              await durumuGeriYaz(sb, urun.id, urun.durum, r, u.slug);
+            }
           } catch (e) {
             sorun(r, `${u.slug}: ${hataMetni(e)}`);
           }
@@ -355,6 +378,12 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
     return { tamam: false, neden: `Yükleme yarıda kaldı: ${hataMetni(e)}` };
   }
   return { tamam: true, rapor: r };
+}
+
+/** Kılavuz yayını ürünü yayına aldıysa ürünü önceki (ya da yedekteki) taslak/arşiv durumuna geri yazar. */
+async function durumuGeriYaz(sb: SupabaseClient, urunId: string, durum: "draft" | "archived", r: Rapor, slug: string) {
+  const g = await sb.from("products").update({ status: durum }).eq("id", urunId).eq("status", "published");
+  if (g.error) sorun(r, `${slug}: ürün durumu geri yazılamadı (${g.error.message}); ürün yayında olabilir, panelden kontrol edin.`);
 }
 
 /** Ürün durumu: yedekte "archived" ise arşivler; "published" ise yalnızca yayında kılavuzu olan ürünü yayına alır. */

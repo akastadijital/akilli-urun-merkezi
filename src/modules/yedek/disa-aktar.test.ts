@@ -77,7 +77,7 @@ const temel = (): Kurulum => ({
   tablolar: {
     companies: [{ id: "f1", slug: "firma", name: "Firma A.Ş.", logo_url: null, service_whatsapp: "905000000000", service_email: null, custom_domain: null }],
     products: [
-      { id: "p1", company_id: "f1", slug: "urun-1", name: "Ürün", model: "U-1", serial_range: null, image_url: null, model_3d_url: null, status: "published", demo_until: null, target_locales: ["tr", "en"], declaration_url: `${YAYIN}firma/0123456789ab-beyan.pdf` },
+      { id: "p1", company_id: "f1", slug: "urun-1", name: "Ürün", model: "U-1", serial_range: null, image_url: null, model_3d_url: null, status: "published", demo_until: null, target_locales: ["tr", "en"], declaration_url: `${YAYIN}firma/0123456789ab-beyan.pdf`, gtin: "00012345678905" },
       { id: "p2", company_id: "f1", slug: "demo-1", name: "Demo", model: "D-1", serial_range: null, image_url: null, model_3d_url: null, status: "draft", demo_until: "2999-01-01", target_locales: [], declaration_url: null },
     ],
     parts: [{ product_id: "p1", tag: "filtre", label: "Filtre", sku: null }],
@@ -104,6 +104,7 @@ describe("yedekOlustur", () => {
     expect(urunler.map((u) => u.slug)).toEqual(["urun-1"]);
     expect(urunler[0].hedefDiller).toEqual(["tr", "en"]);
     expect(urunler[0].beyan).toMatch(/beyan\.pdf$/);
+    expect(urunler[0].gtin).toBe("00012345678905");
     expect(urunler[0].kilavuzlar[0].onay?.onaylayan).toBe("Üretici A.Ş.");
     expect(urunler[0].kilavuzlar[0].paket.hataKodlari[0]).toMatchObject({ kod: "E-1", cozumAdimlari: "Filtreyi temizleyin." });
     expect(yedek.taslaklar).toEqual([{ firma_slug: "firma", adim: 3, veri: { a: 1 } }]);
@@ -120,9 +121,10 @@ describe("yedekOlustur", () => {
   });
 
   it("hedef dil ve beyan sütunu yoksa (migration uygulanmamış) yedek yine alınır, alanlar boş kalır", async () => {
-    const { sb } = sahteDb({ ...temel(), eksikSutunlar: ["target_locales", "declaration_url"] });
+    const { sb } = sahteDb({ ...temel(), eksikSutunlar: ["target_locales", "declaration_url", "gtin"] });
     const { yedek } = await yedekOlustur(sb, false);
     const u = yedek.firmalar[0].urunler[0];
+    expect(u.gtin).toBeUndefined();
     expect(u.hedefDiller).toBeUndefined();
     expect(u.beyan).toBeUndefined();
     expect(yedekDenetle(JSON.parse(JSON.stringify(yedek))).hatalar).toEqual([]);
