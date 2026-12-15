@@ -72,32 +72,43 @@ const METIN: Record<Locale, { yok: Metin; sinir: Metin; gecici: Metin; acil: str
 const tur = (kod: ExportHataKodu) => (kod === "rate_limited" ? "sinir" : kod === "unavailable" ? "gecici" : "yok");
 
 /** Tarayıcıda gezinme mi (adres çubuğu/bağlantı)? Accept başlığında text/html yoksa (fetch varsayılanı) JSON. */
-const tarayicidan = (request: Request) => (request.headers.get("accept") ?? "").includes("text/html");
+export const tarayicidan = (request: Request) => (request.headers.get("accept") ?? "").includes("text/html");
+
+/** Hata durumuna göre başlıklar: hiçbir hata önbelleğe alınmaz; 503 ve 429'da Retry-After. */
+export function hataBasliklari(durum: number): Record<string, string> {
+  const ek: Record<string, string> = { "Cache-Control": "no-store" };
+  if (durum === 503) ek["Retry-After"] = "30";
+  if (durum === 429) ek["Retry-After"] = "600";
+  return ek;
+}
+
+/**
+ * Betiksiz, dizinlenmeyen tek dosyalık kısa hata sayfası. Metinler güvenilir sabitlerdir (kullanıcı girdisi değil);
+ * `paragraflar` HTML olarak yazılır.
+ */
+export function hataSayfasi(durum: number, lang: string, baslik: string, paragraflar: string[]): Response {
+  const html =
+    `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>${baslik}</title></head>` +
+    `<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5;overflow-wrap:anywhere">` +
+    `<h1 style="font-size:1.4rem">${baslik}</h1>${paragraflar.map((x) => `<p>${x}</p>`).join("")}</body></html>`;
+  return new Response(html, {
+    status: durum,
+    headers: {
+      ...hataBasliklari(durum),
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    },
+  });
+}
 
 /**
  * Hata cevabı: tarayıcıya dilinde HTML, diğerlerine JSON. `slug` doğrulanmış olmalı (yalnızca [a-z0-9-]).
  * 503 ve 429'da Retry-After; hiçbir hata önbelleğe alınmaz.
  */
 export function exportHatasi(request: Request, durum: number, kod: ExportHataKodu, locale: Locale, slug: string): Response {
-  const ek: Record<string, string> = { "Cache-Control": "no-store" };
-  if (durum === 503) ek["Retry-After"] = "30";
-  if (durum === 429) ek["Retry-After"] = "600";
-  if (!tarayicidan(request)) return Response.json({ error: kod }, { status: durum, headers: ek });
+  if (!tarayicidan(request)) return Response.json({ error: kod }, { status: durum, headers: hataBasliklari(durum) });
   const m = METIN[locale][tur(kod)];
-  const acil = METIN[locale].acil;
-  const html =
-    `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<meta name="robots" content="noindex"><title>${m.baslik}</title></head>` +
-    `<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5">` +
-    `<h1 style="font-size:1.4rem">${m.baslik}</h1><p>${m.metin}</p><p><strong>${acil}</strong></p>` +
-    `<p><a href="/p/${slug}">${m.geri}</a></p></body></html>`;
-  return new Response(html, {
-    status: durum,
-    headers: {
-      ...ek,
-      "Content-Type": "text/html; charset=utf-8",
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
-    },
-  });
+  return hataSayfasi(durum, locale, m.baslik, [m.metin, `<strong>${METIN[locale].acil}</strong>`, `<a href="/p/${slug}">${m.geri}</a>`]);
 }

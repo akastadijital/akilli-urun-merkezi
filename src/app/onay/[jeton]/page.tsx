@@ -196,7 +196,7 @@ function Icindekiler({ o, jeton }: { o: OnayIcerigi; jeton: string }) {
                   <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-medium">
                     {p.baslik} <span className="font-normal">{sayfa(p.bas, p.bit)}</span>
                   </summary>
-                  <p className="pb-2 text-sm leading-relaxed whitespace-pre-line">{p.metin}</p>
+                  <p lang={o.kilavuz.dil} className="pb-2 text-sm leading-relaxed break-words whitespace-pre-line">{p.metin}</p>
                 </details>
               </li>
             ))}
@@ -236,7 +236,7 @@ function Icindekiler({ o, jeton }: { o: OnayIcerigi; jeton: string }) {
                   {p.baslik} <span className="text-[#5a6672] dark:text-[#9aa6b2]">{sayfa(p.bas, p.bit)}</span>
                   {p.risk && <span className="ml-2 text-xs font-medium text-[#b3261e] dark:text-[#f2b8b5]">riskli</span>}
                 </summary>
-                <p className="pb-3 text-sm leading-relaxed break-words whitespace-pre-line">{p.metin}</p>
+                <p lang={o.kilavuz.dil} className="pb-3 text-sm leading-relaxed break-words whitespace-pre-line">{p.metin}</p>
               </details>
             </li>
           ))}

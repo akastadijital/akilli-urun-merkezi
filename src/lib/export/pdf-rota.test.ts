@@ -166,4 +166,48 @@ describe("/onay/<jeton>/pdf (üretici onay bağlantısı)", () => {
     durum.onay = icerik("open", "http://uretici.example/k.pdf");
     expect((await cagir()).status).toBe(404);
   });
+
+  // Bağlantı onay sayfasında yeni sekmede açılır: tarayıcı ham JSON görmemeli.
+  const tarayici = (j = JETON) =>
+    onayGet(new Request(`http://t/onay/${j}/pdf`, { headers: { accept: "text/html,application/xhtml+xml" } }), {
+      params: Promise.resolve({ jeton: j }),
+    });
+
+  it("hata tarayıcıda Türkçe kısa sayfa (jetonsuz, dizinlenmez); fetch istemcisine JSON", async () => {
+    durum.istemci = sahteDb("");
+    durum.onay = { tamam: false, neden: "x" };
+    const r = await tarayici();
+    expect(r.status).toBe(503);
+    expect(r.headers.get("content-type")).toContain("text/html");
+    expect(r.headers.get("retry-after")).toBe("30");
+    const html = await r.text();
+    expect(html).toContain("Kaynak PDF şu an açılamıyor");
+    expect(html).toContain('name="robots" content="noindex"');
+    expect(html).not.toContain(JETON);
+    expect(html).not.toContain('"error"');
+    expect(await (await cagir()).json()).toEqual({ error: "unavailable" });
+
+    durum.onay = { tamam: true, veri: "yok" };
+    const y = await tarayici();
+    expect(y.status).toBe(404);
+    expect(await y.text()).toContain("Kaynak PDF bulunamadı");
+  });
+
+  it("imzalı adres alınamazsa (zaman aşımı) tarayıcıya sayfa, 503", async () => {
+    const zamanAsimi = sahteDb("");
+    zamanAsimi.storage.from = () =>
+      ({ getPublicUrl: (y: string) => ({ data: { publicUrl: `${ONEK}${y}` } }), createSignedUrl: () => new Promise(() => {}) }) as never;
+    durum.istemci = zamanAsimi;
+    durum.onay = icerik("open");
+    vi.useFakeTimers();
+    try {
+      const s = tarayici();
+      await vi.advanceTimersByTimeAsync(15_000);
+      const r = await s;
+      expect(r.status).toBe(503);
+      expect(await r.text()).toContain("Kaynak PDF şu an açılamıyor");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
