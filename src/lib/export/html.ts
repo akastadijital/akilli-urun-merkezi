@@ -122,7 +122,7 @@ export function renderManualHtml(m: ExportManual): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(m.productName)} ${esc(m.model)} — ${esc(t.manual)} (${esc(m.revision)})</title>
 <style>
-body{font:16px/1.55 system-ui,sans-serif;max-width:48rem;margin:0 auto;padding:1rem;color:#111}
+body{font:16px/1.55 system-ui,sans-serif;max-width:48rem;margin:0 auto;padding:1rem;color:#111;overflow-wrap:anywhere}
 h1{font-size:1.6rem;margin:.2rem 0}h2{font-size:1.15rem;margin:1.6rem 0 .4rem}h2 small{font-weight:400;color:#555;font-size:.8rem}
 .meta{color:#444;font-size:.9rem;border-bottom:1px solid #ccc;padding-bottom:.8rem}
 section.risk{border-left:4px solid #b00020;padding-left:.8rem;background:#fff5f5}

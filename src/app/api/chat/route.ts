@@ -41,20 +41,29 @@ const ULASILAMIYOR: Record<ChatRequest["locale"], string> = {
   de: "Der Assistent kann wegen eines technischen Problems gerade nicht auf die Betriebsanleitung zugreifen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
 };
 
+// Hız sınırı: soru işlenmedi. Riskli soruda uyarı yine başta durur (aktarmaCevabi): kullanıcı tehlikeli işe uyarısız kalmaz.
+const HIZ_SINIRI: Record<ChatRequest["locale"], string> = {
+  tr: "Çok fazla soru sordunuz. Biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
+  en: "You have asked too many questions. Please try again a little later or contact an authorized service.",
+  de: "Sie haben zu viele Fragen gestellt. Bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
+};
+
+const hizSiniriCevabi = (req: ChatRequest) =>
+  Response.json({ error: "rate_limited", ...aktarmaCevabi(req, HIZ_SINIRI[req.locale]) }, { status: 429 });
+
 /**
  * Kılavuza ulaşılamadığında (servis anahtarı yok, iç hata, veritabanı zaman aşımı) cevap: uydurmaz, servise aktarır.
  * Riskli soruda kırmızı uyarı yine başta durur; normal yoldaki kural (src/lib/ai/answer.ts): risk konuşmanın HERHANGİ bir
  * kullanıcı turunda sayılır, uyarı riskin türünü söyler. Kılavuz okunamadığı için 3D'de seçili parçanın risk bayrağı bilinmez:
  * şüphede uyar, parça etiketinin kendisi de taranır (örn. basinc_sensoru, isitici, elektrik_panosu).
  */
-function aktarmaCevabi(req: ChatRequest): ChatAnswer {
+function aktarmaCevabi(req: ChatRequest, metin: string = ULASILAMIYOR[req.locale]): ChatAnswer {
   const msg = messages[req.locale];
   const metinler = [
     req.question,
     ...(req.history ?? []).filter((t) => t.role === "user").map((t) => t.text),
     ...(req.partContext ? [req.partContext.split("_").join(" ")] : []),
   ];
-  const metin = ULASILAMIYOR[req.locale];
   if (!metinler.some((s) => soruRiskli(s))) return { answer: metin, sources: [], risk: false, handoff: true };
   const turler = soruRiskTurleri(metinler.join(" "));
   const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
@@ -75,7 +84,7 @@ export async function POST(request: Request) {
   if (!req) return Response.json({ error: "invalid_request" }, { status: 400 });
 
   if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request)) || !allowRequest(globalCeiling, "tum")) {
-    return Response.json({ error: "rate_limited" }, { status: 429 });
+    return hizSiniriCevabi(req);
   }
   // Buradan sonraki her beklenmeyen hata (örn. bozuk Supabase adresinde istemci kurulumu) da 503 aktarma yoluna düşer:
   // riskli soruda uyarı kaybolmaz, istemci genel hata göstermez.
@@ -90,7 +99,7 @@ export async function POST(request: Request) {
       ],
       perIp.windowMs / 1000,
     );
-    if (!dagitik) return Response.json({ error: "rate_limited" }, { status: 429 });
+    if (!dagitik) return hizSiniriCevabi(req);
 
     const backend = resolveBackend();
     if (!backend) return Response.json(aktarmaCevabi(req));

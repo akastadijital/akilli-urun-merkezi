@@ -28,8 +28,23 @@ function adminYolu(yol: string): boolean {
   return yol === "/admin" || yol.startsWith("/admin/");
 }
 
+/**
+ * Next'in olası sunucu eylemi saydığı istek (server-action-request-meta): `Next-Action` başlıklı POST ya da başlıksız
+ * multipart/urlencoded POST (betiksiz form). Başlıksız multipart gövde, eylem kimliği denetlenmeden önce 60 MB'a kadar
+ * belleğe okunur; yalnızca başlığa bakılsaydı sınır başlık gönderilmeden atlatılırdı. Rota işleyicileri (/api) eylem
+ * değildir, kendi sınırları vardır.
+ */
+function olasiEylem(request: NextRequest): boolean {
+  if (request.method !== "POST") return false;
+  const yol = request.nextUrl.pathname;
+  if (adminYolu(yol) || yol === "/api" || yol.startsWith("/api/")) return false;
+  if (request.headers.has("next-action")) return true;
+  const tur = (request.headers.get("content-type") ?? "").toLowerCase();
+  return tur.startsWith("multipart/form-data") || tur.startsWith("application/x-www-form-urlencoded");
+}
+
 export function proxy(request: NextRequest) {
-  if (request.headers.has("next-action") && !adminYolu(request.nextUrl.pathname)) {
+  if (olasiEylem(request)) {
     const ham = request.headers.get("content-length");
     const n = ham === null ? Number.NaN : Number(ham);
     if (!Number.isFinite(n)) return new NextResponse(null, { status: 411, headers: { "Cache-Control": "no-store" } });
@@ -74,5 +89,11 @@ export const config = {
     "/admin/:path*",
     // Herkese açık sunucu eylemi istekleri (gövde sınırı); sayfa ve statik dosya istekleri proxy'den geçmez.
     { source: "/((?!admin|_next/static|_next/image).*)", has: [{ type: "header", key: "next-action" }] },
+    // Başlıksız form gövdesi de Next'te olası eylemdir (olasiEylem): aynı sınır. Next de türü küçük harfle
+    // karşılaştırır (startsWith), büyük harfli tür eylem sayılmaz.
+    {
+      source: "/((?!admin|api/|_next/static|_next/image).*)",
+      has: [{ type: "header", key: "content-type", value: "(multipart/form-data|application/x-www-form-urlencoded).*" }],
+    },
   ],
 };

@@ -96,7 +96,12 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
         }),
       });
       if (res.status === 429) {
-        reply = { role: "assistant", text: t.rateLimited, failed: true };
+        // Riskli soruda sunucu uyarıyı hız sınırı cevabında da gönderir: şeritle gösterilir (geçmişe girmez).
+        const data = (await res.json().catch(() => null)) as ChatAnswer | null;
+        reply =
+          data?.risk === true && typeof data.answer === "string" && Array.isArray(data.sources)
+            ? { role: "assistant", text: data.answer, answer: data, failed: true }
+            : { role: "assistant", text: t.rateLimited, failed: true };
       } else {
         const data = (await res.json().catch(() => null)) as ChatAnswer | null;
         if (data && typeof data.answer === "string" && Array.isArray(data.sources)) {

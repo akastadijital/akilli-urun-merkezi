@@ -55,6 +55,34 @@ describe("proxy: herkese açık sunucu eylemi gövde sınırı", () => {
     expect(proxy(eylem("/onay/jeton")).status).toBe(411);
     expect(proxy(eylem("/onay/jeton", "abc")).status).toBe(411);
   });
+  it("Next-Action başlığı olmadan da: multipart/urlencoded POST aynı sınıra girer (Next bunu da eylem sayar)", () => {
+    const form = (yol: string, tur: string, uzunluk?: string, yontem = "POST") =>
+      new NextRequest(`http://x${yol}`, {
+        method: yontem,
+        headers: { "content-type": tur, ...(uzunluk !== undefined ? { "content-length": uzunluk } : {}) },
+      });
+    const MP = "multipart/form-data; boundary=----x";
+    expect(proxy(form("/p/pk-200", MP, String(30 * 1024 * 1024))).status).toBe(413);
+    expect(proxy(form("/onay/jeton", "application/x-www-form-urlencoded", String(AZAMI_ACIK_EYLEM + 1))).status).toBe(413);
+    expect(proxy(form("/", MP)).status).toBe(411);
+    expect(proxy(form("/onay/jeton", MP, "2000")).status).toBe(200);
+    // Rota işleyicileri ve GET bu kuralın dışında (kendi sınırları var).
+    expect(proxy(form("/api/track", MP, String(30 * 1024 * 1024))).status).toBe(200);
+    expect(proxy(form("/p/pk-200", MP, String(30 * 1024 * 1024), "PUT")).status).toBe(200);
+  });
+
+  it("matcher başlıksız form isteğini de proxy'ye getirir (/api ve /admin dışı)", async () => {
+    const { config } = await import("./proxy");
+    const kural = config.matcher.find(
+      (m) => typeof m !== "string" && m.has?.some((h) => h.key === "content-type"),
+    ) as { source: string; has: { value: string }[] };
+    expect(kural).toBeDefined();
+    const deger = new RegExp(`^${kural.has[0].value}$`);
+    expect(deger.test("multipart/form-data; boundary=x")).toBe(true);
+    expect(deger.test("application/x-www-form-urlencoded")).toBe(true);
+    expect(deger.test("application/json")).toBe(false);
+  });
+
   it("/admin eylemleri bu sınıra girmez (PDF yükleme), Basic Auth sürer", () => {
     expect(proxy(eylem("/admin/kurulum", String(50 * 1024 * 1024))).status).toBe(401);
   });
