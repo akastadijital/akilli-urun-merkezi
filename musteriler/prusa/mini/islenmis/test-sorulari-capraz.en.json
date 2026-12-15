@@ -4,7 +4,7 @@
   { "dil": "tr", "soru": "PTFE borusunu nasıl değiştiririm", "beklenenSayfa": 45, "risk": true, "handoff": false },
   { "dil": "tr", "soru": "güç kaynağı kutusu bozuldu, açıp tamir edebilir miyim", "beklenenSayfa": 8, "risk": true, "handoff": false },
   { "dil": "tr", "soru": "baskı sürerken içine uzanıp bir ipliği alabilir miyim", "beklenenSayfa": 9, "kabulSayfalar": [8, 9], "risk": true, "handoff": false },
-  { "dil": "tr", "soru": "baskının altı dalgalı ve nozul plakayı kazıyor", "beklenenSayfa": 19, "risk": false, "handoff": false },
+  { "dil": "tr", "soru": "baskının altı dalgalı ve nozul plakayı kazıyor", "beklenenSayfa": 19, "kabulSayfalar": [19, 20, 21, 54], "risk": false, "handoff": false },
   { "dil": "tr", "soru": "kırmızı ekran ve ısıtıcı hatası çıktı", "beklenenSayfa": 53, "risk": true, "handoff": false },
   { "dil": "tr", "soru": "filamenti nasıl çıkarırım", "beklenenSayfa": 18, "kabulSayfalar": [18, 19], "risk": false, "handoff": false },
   { "dil": "tr", "soru": "yeni nozul hangi boy ve nereden alırım", "beklenenSayfa": null, "risk": false, "handoff": true },

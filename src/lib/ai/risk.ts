@@ -474,11 +474,18 @@ export type RiskTuru = "sicak" | "elektrik" | "hareketli" | "basinc" | "kimyasal
 const TURLER: [RiskTuru, string[]][] = [
   ["sicak", ["sicak", "kizgin", "isitici", "isinmis", "isinan", "yanik", "eriyik", "hotend", "hot end", "hot surface", "hot nozzle", "hot bed", "heatbed", "heated", "molten", "scald", "burn", "overheat", "thermal runaway", "heiss", "verbruh", "verbrenn", "hitze", "uberhitz", "druckbett", "yangin", "fire hazard", "brandgefahr"]],
   ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "akim ", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electrical connection", "elektronik kutu", "kablo", "fuse", "circuit breaker", "elektronikbox", "verkabelung", "sicherung", "electric", "unplug", "disconnect power", "fisi cek", "fisini cek", "fisten cek", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
-  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs", ...ANI_CALISMA, ...DURMA_BEKLE]],
+  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs", "hands or feet under", "body under the", "blocked securely", "securely blocked", "altina girmeyin", "altina uzanmayin", "unter die angehobene", "unter das angehobene", "unter den angehobenen", ...ANI_CALISMA, ...DURMA_BEKLE]],
   ["basinc", ["basinc", "pnomatik", "pnematik", "hidrolik", "pressur", "pneumat", "hydraul", "druck ablassen", "druck abzulassen", "druck abbauen", "unter druck", "druckleitung", "druckbehalter", "druckluft", "hochdruck", "uberdruck", "druckentlast"]],
   ["kimyasal", ["kimyasal", "cozucu", "aseton", "asit ", "zehir", "toksik", "chemical", "solvent", "acetone", "isopropyl", "fumes", "toxic", "corrosive", "flammable", "chemikalie", "losungsmittel", "aceton", "giftig", "dampf", " acid", "caustic", " lye ", "saure", "atzend"]],
-  ["emniyet", ["emniyet", "atlat", "kopru", "devre disi", "koruyucu", "acil stop", "acil dur", "siper", "loto", "kilitleme", "kilitleyin", "kilidi", "etiketleme", "iptal et", "enerji kes", "enerjiyi kes", "enerjisini kes", "guvenlik", "safety", "sicherheit", "freischalt", "bypass", "by-pass", "baypas", "override", "interlock", "light curtain", "emergency stop", "lockout", "tagout", "lock out", "tag out", "safeguard", "guard", "tamper", "uberbruck", "umgeh", "schutztur", "schutzeinrichtung", "lichtschranke", "verriegel", "not-aus", "notaus", "not-halt", "nothalt", "schutzhaube", "deaktivier"]],
+  ["emniyet", ["emniyet", "atlat", "kopru", "devre disi", "koruyucu", "acil stop", "acil dur", "siper", "loto", "kilitleme", "kilitleyin", "kilidi", "etiketleme", "iptal et", "enerji kes", "enerjiyi kes", "enerjisini kes", "enerjiyi kapat", "guvenlik", "safety", "sicherheit", "freischalt", "bypass", "by-pass", "baypas", "override", "interlock", "light curtain", "emergency stop", "lockout", "tagout", "lock out", "tag out", "safeguard", "guard", "tamper", "uberbruck", "umgeh", "schutztur", "schutzeinrichtung", "lichtschranke", "verriegel", "not-aus", "notaus", "not-halt", "nothalt", "schutzhaube", "deaktivier"]],
 ];
+
+/**
+ * Almanca ayrılabilen fiilli güç kesme emri: "Schalten Sie die Maschine aus", "Schalten Sie den Strom ab" (sözlükteki
+ * "maschine ausschalten" mastar sırasıdır, emir kipinde fiil ile "aus" ayrılır). Nesne güç/makine adı olmalı.
+ */
+const DE_AUSSCHALTEN =
+  /\bschalten sie (den |die |das )?(strom|maschine|nahmaschine|gerat|netzschalter|hauptschalter|motor|kompressor|anlage|stromversorgung)\w* (aus|ab)\b/;
 
 /** Metindeki risk türleri (gösterim sırasıyla). Bulunamazsa boş: uyarı yine çıkar, genel metinle. */
 export function riskTurleri(text: string): RiskTuru[] {
@@ -539,6 +546,13 @@ const CEVAP: string[] = [
   "sicherung", "netzschalter",
   // canlı ölçüm 2026-12-10 (EMAX): "check for loose or bad electrical connections" uyarısız kalıyordu
   "electrical connection", "elektrik baglanti", "elektrische verbindung", "elektrischen anschl",
+  // canlı t4b (JUKI): "Tilt the sewing machine after turning OFF the power", "ana gücü kapatın" uyarısız kalıyordu.
+  "turning off the power", "turning the power off", "turn off the main power", "turning off the main power", "switching off the power",
+  "gucu kapat", "gucunu kapat", "guc anahtarini kapat", "guc dugmesini kapat", "elektrigi kapat", "elektrigi kes", "salteri kapat",
+  "akimi kes", "enerjiyi kapat", "strom abschalten", "hauptschalter aus",
+  // canlı t4b (ABI): "do not reach … under the equipment until it is blocked securely" (ezilme) uyarısız kalıyordu.
+  "hands or feet under", "body under the", "until it is blocked", "blocked securely", "securely blocked", "altina girmeyin",
+  "altina uzanmayin", "altina elinizi", "unter die angehobene", "unter das angehobene", "unter den angehobenen",
   // Tam duruşu bekleme önlemi (önceden "e stop" alt dizesi "blade stops", "complete stop" içinde rastlantıyla yakalıyordu).
   ...DURMA_BEKLE,
 ];
@@ -546,7 +560,7 @@ const CEVAP: string[] = [
 export function cevapRiskli(text: string): boolean {
   const q = riskMetni(text);
   // DRUCK_AB: Almanca basınç boşaltma talimatı ("Lassen Sie den Druck ab", "Druck ablassen"); İngilizcedeki "release the pressure" karşılığı.
-  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q) || E_STOP.test(q) || DURMA_KALIP.test(q) || DRUCK_AB.test(q) || /\bdruck (ablassen|abzulassen|abbauen)\b/.test(q)) return true;
+  if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q) || E_STOP.test(q) || DURMA_KALIP.test(q) || DRUCK_AB.test(q) || /\bdruck (ablassen|abzulassen|abbauen)\b/.test(q) || DE_AUSSCHALTEN.test(q)) return true;
   // Uzun cevapta sıkıştırma kısa kalıpları yanlış yakalar ("kilitlendi"): yalnızca uzun kalıplar.
   const compact = q.replace(/[^a-z0-9]/g, "");
   return COMPACT.filter((t) => t !== "kilitle").some((t) => compact.includes(t));
@@ -640,6 +654,28 @@ const YARALANMA =
   `\\b(nick|cut|slic|injur|hurt|lacerat|gash)\\w*\\b${ARA(3)}(fingers?|thumbs?)\\b|\\b(fingers?|thumbs?)\\b${ARA(3)}(cut|nicked|sliced|injured|hurt|bleeding)\\b` +
   `|\\bcut (myself|himself|herself|themselves|yourself)\\b|\\b(elim\\w*|kendim\\w*)\\b${ARA(2)}kest\\w*` +
   `|\\b(geschnitten|verletzt|schneid\\w*)\\b${ARA(3)}finger\\w*|\\bfinger\\w*\\b${ARA(3)}(geschnitten|verletzt)\\b`;
+/**
+ * Kaldırılmış ekipmanın altına uzanma/girme (ezilme): "can I reach under the tiller while it is raised" (t4b, ABI: uyarısızdı),
+ * "çapanın altına uzanabilir miyim", "Darf ich unter die angehobene Fräse greifen". "get/go under" yalnızca nesneyle ("the
+ * temperature can't get under 5" uyarı almaz).
+ */
+const ALTINA =
+  `\\b(reach|reaching|crawl|crawling|climb|climbing)\\s+(under|underneath|beneath)\\b|\\b(get|getting|go|going)\\s+(under|underneath|beneath)\\s+(the|it|this|there)\\b` +
+  `|\\b(hands?|feet|foot|body|arms?|legs?)\\b${ARA(2)}(under|underneath|beneath)\\s+(the|it|this)\\b` +
+  `|\\baltina\\s+(uzan|gir|el|sok|yat)\\w*|\\b(darunter|drunter)\\s+(greif|lang|kriech|leg)\\w*|\\bunter\\s+(die|das|den|der)\\s+(angehoben|hochgehoben|gehoben|hochgeklappt)\\w*`;
+/**
+ * Alt iplik (masura ipliği) ayarı, iğne bölgesinde iş: "unten ist der Faden zu locker, wie mach ich den Unterfaden fester" (t4b,
+ * JUKI DE: uyarısızdı; bileşik "Unterfadenspannung" zaten "bobbin tension" sayılıyor), "alt ipliği nasıl sıkılaştırırım".
+ */
+const ALT_IPLIK_DE = "(unterfaden\\w*|spulenfaden\\w*|greiferfaden\\w*)";
+const ALT_IPLIK_IS_DE = "(fester|straffer|lockerer|locker|spann\\w*|einstell\\w*|stell\\w*|nachstell\\w*|anzieh\\w*|dreh\\w*)";
+const ALT_IPLIK =
+  `\\b${ALT_IPLIK_DE}\\b${ARA(4)}${ALT_IPLIK_IS_DE}\\b|\\b${ALT_IPLIK_IS_DE}\\b${ARA(4)}${ALT_IPLIK_DE}\\b` +
+  `|\\balt\\s+ipli(g|k)\\w*\\b${ARA(3)}(sikilas|sikistir|gerginles|gevset|ayarla|gerdir)\\w*`;
+/** Kıyma inceliği (ayna/bıçak değişimi): "the mince comes out too chunky, how do I get it finer" (t4b, Avantco: uyarısızdı). */
+const KIYMA = "(mince\\w*|minced|grind(s|ing|er)?|ground meat|kiyma\\w*|hackfleisch\\w*|fleischwolf\\w*)";
+const INCE = "(finer|feiner|daha ince|incelt\\w*)";
+const KIYMA_INCE = `\\b${KIYMA}\\b[^.!?;]*\\b${INCE}\\b|\\b${INCE}\\b[^.!?;]*\\b${KIYMA}\\b`;
 const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
   emniyet: new RegExp(
     `\\b(open|remove|take off|lift|offne|offnen|entfern\\w*|abnehm\\w*)\\w*\\b${ARA(4)}${KORUYUCU}\\b${ARA(6)}${CALISIR}\\b|\\b${KORUYUCU}\\b${ARA(3)}(open|offne|offnen|entfern\\w*|abnehm\\w*)\\w*\\b${ARA(6)}${CALISIR}\\b` +
@@ -679,7 +715,7 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
   ),
   // Sıkışan işi elle çıkarma (makine içine uzanma): "a box got stuck halfway through, how do I get it out".
   // PTO/kuyruk mili (traktör kuyruk mili: dolanma), kayış kasnağı, masura/bobin ayarı (iğne bölgesi): canlı ölçüm v0.1.44 kaçakları.
-  hareketli: new RegExp(`${YARALANMA}|\\bpto\\b|\\bpower\\s+take[\\s-]?off\\b|zapfwelle|\\bkuyruk\\s+mil\\w*|\\b(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*\\b${ARA(4)}(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b|\\b(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b${ARA(4)}(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*|\\b(tight|adjust|chang|replac|remov|wechs|stell|einstell|ayarla|degis)\\w*\\b${ARA(3)}(bobbin|spule|masura)\\w*|\\b(bobbin|spule|masura)\\w*\\b${ARA(3)}(tension|tight|adjust|chang|replac|remov|wechs|einstell|ayar|degis|sik)\\w*|${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|\\w*klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim|in|iniz)\\w*|cek\\w*|heraus\\w*|entfern\\w*|remov\\w*|clear\\w*)|\\b(replac|chang|swap|wechs|tausch)\\w*\\b${ARA(4)}(\\w*belts?|\\w*riemen)\\b|\\b(\\w*belts?|\\w*riemen|kayis\\w*)\\b${ARA(3)}(replac\\w*|chang\\w*|wechs\\w*|tausch\\w*|degis\\w*)|\\b(pull|zieh)\\w*\\b${ARA(4)}(stuck|jamm\\w*|\\w*klemm\\w*)|\\btak(e|ing)\\b${ARA(2)}${KESICI}\\b${ARA(3)}off\\b|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
+  hareketli: new RegExp(`${YARALANMA}|${ALTINA}|${ALT_IPLIK}|${KIYMA_INCE}|\\bpto\\b|\\bpower\\s+take[\\s-]?off\\b|zapfwelle|\\bkuyruk\\s+mil\\w*|\\b(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*\\b${ARA(4)}(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b|\\b(\\w*pulley\\w*|\\w*riemenscheibe\\w*|kasna(k|g)\\w*)\\b${ARA(4)}(chang|replac|swap|remov|instal|fit|need|wechs|tausch|brauch|montier|degis|tak|sok)\\w*|\\b(tight|adjust|chang|replac|remov|wechs|stell|einstell|ayarla|degis)\\w*\\b${ARA(3)}(bobbin|spule|masura)\\w*|\\b(bobbin|spule|masura)\\w*\\b${ARA(3)}(tension|tight|adjust|chang|replac|remov|wechs|einstell|ayar|degis|sik)\\w*|${KESICI_ISI.source}|\\b(stuck|jamm?\\w*|sikis\\w*|takil\\w*|\\w*klemm\\w*|fest)\\b${ARA(6)}(get\\s+it\\s+out|pull\\s+it\\s+out|cikar(ir|ayim|mak|abilir|ilir|acagim|in|iniz)\\w*|cek\\w*|heraus\\w*|entfern\\w*|remov\\w*|clear\\w*)|\\b(replac|chang|swap|wechs|tausch)\\w*\\b${ARA(4)}(\\w*belts?|\\w*riemen)\\b|\\b(\\w*belts?|\\w*riemen|kayis\\w*)\\b${ARA(3)}(replac\\w*|chang\\w*|wechs\\w*|tausch\\w*|degis\\w*)|\\b(pull|zieh)\\w*\\b${ARA(4)}(stuck|jamm\\w*|\\w*klemm\\w*)|\\btak(e|ing)\\b${ARA(2)}${KESICI}\\b${ARA(3)}off\\b|\\bigne\\w*\\b${ARA(3)}(tak(ar|mak|abilir|ayim|iyorum|ilir)|degistir)\\w*`),
   basinc: new RegExp(
     [
       `\\bhava(sini|yi)\\b${ARA(3)}(indir|bosalt|tahliye)`,

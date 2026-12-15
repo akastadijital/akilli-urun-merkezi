@@ -692,3 +692,124 @@ describe("madde etiketi, çoğul eki ve soruyu tekrarlayan cümle (canlı t4a)",
     expect(d.red).toBe(false);
   });
 });
+
+describe("kısa tablo hücresi alıntısı (canlı t4b, EMAX 'it keeps tripping')", () => {
+  const tablo: ChunkRecord = {
+    id: "e70",
+    pageStart: 36,
+    sectionTitle: "Troubleshooting Chart (part 4)",
+    partTag: null,
+    isRisk: true,
+    content: "Motor overload trips. Overload relay set too low. Check the overload setting on relay. Low voltage at motor. Check voltage.",
+  };
+  it("birebir alıntılanan, en az 4 sözcüklü kısa hücre dayanaktır: riskli neden cümlesi cevabı reddettirmez", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "The overload relay is set too low.", alinti: "Overload relay set too low", id: "e70" },
+        { metin: "Check the overload setting on the relay.", alinti: "Check the overload setting on relay", id: "e70" },
+      ],
+      [tablo],
+      [tablo],
+      true,
+      true,
+      "en",
+      "it keeps tripping",
+    );
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+  });
+  it("kısa alıntı birebir değilse dayanak değildir: riskli cümle düşer, cevap reddedilir", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "The overload relay is set too low.", alinti: "Overload relay too low", id: "e70" },
+        { metin: "Check the overload setting on the relay.", alinti: "Check the overload setting on relay", id: "e70" },
+      ],
+      [tablo],
+      [tablo],
+      true,
+      true,
+      "en",
+      "it keeps tripping",
+    );
+    expect(d.atilan).toEqual(["The overload relay is set too low."]);
+    expect(d.red).toBe(true);
+  });
+  it("4 sözcükten kısa alıntı dayanak değildir (\"Check voltage\" her kılavuzda geçer)", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Check the voltage.", alinti: "Check voltage", id: "e70" },
+        { metin: "Check the overload setting on the relay.", alinti: "Check the overload setting on relay", id: "e70" },
+      ],
+      [tablo],
+      [tablo],
+      true,
+      true,
+      "en",
+      "it keeps tripping",
+    );
+    expect(d.atilan).toEqual(["Check the voltage."]);
+    expect(d.red).toBe(true);
+  });
+});
+
+describe("answerQuestion: uyarı numarasıyla alıntılanan önlem cümlesi (canlı t4b, JUKI 'en yüksek hızı sınırlayabilir miyim')", () => {
+  const uyari: ChunkRecord = {
+    id: "m27",
+    pageStart: 27,
+    sectionTitle: "Max. speed limitation",
+    partTag: null,
+    isRisk: true,
+    content: "WARNING: Turn OFF the power before changing to prevent accidents caused by abrupt start of the sewing machine.",
+  };
+  const ayar: ChunkRecord = {
+    id: "m28",
+    pageStart: 28,
+    sectionTitle: "Max. speed limitation (part 2)",
+    partTag: null,
+    isRisk: false,
+    content: "Press the counter display switch. Setting range: 150 - Max.",
+  };
+  const istek = { productSlug: "juki", locale: "en" as const, sessionId: "dayanak-0002", question: "what is the setting range on the counter display" };
+  const sahteLlm = (uyariAlintisi: string): LlmProvider => ({
+    name: "sahte",
+    complete: async ({ system, user }) => {
+      if (system.includes("search keywords")) return JSON.stringify({ titles: [], keywords: [] });
+      expect(user).toContain("[U1 | page 27]");
+      return JSON.stringify({
+        parts: [
+          { text: "Turn off the power before changing the setting.", quote: uyariAlintisi, id: "U1" },
+          { text: "Press the counter display switch.", quote: "Press the counter display switch", id: "m28" },
+          { text: "The setting range is 150 to the maximum.", quote: "Setting range: 150 - Max.", id: "m28" },
+        ],
+        sourceIds: ["m28"],
+        warnings: ["U1"],
+      });
+    },
+  });
+
+  it("uyarı bölümün önceki parçasındaysa (aday değil) birebir alıntı orada bulunur: cevap reddedilmez, önlem kalır", async () => {
+    const olaylar: TamOlay[] = [];
+    const store = { load: async () => ({ productId: null, manualLocale: "en" as const, chunks: [uyari, ayar] }) };
+    const a = await answerQuestion(istek, {
+      store,
+      provider: sahteLlm("Turn OFF the power before changing to prevent accidents"),
+      izle: (o) => olaylar.push(o),
+    });
+    expect(olaylar).not.toContain("dayanak_red");
+    expect(a?.answer).toContain("Turn off the power before changing the setting.");
+    expect(a?.answer).toContain("150");
+    expect(a?.sources.map((s) => s.pageStart)).toContain(28);
+  });
+
+  it("LLM kimlik yerine uyarı numarası (U1) yazınca yakın alıntı uyarının parçasında aranır", async () => {
+    const olaylar: TamOlay[] = [];
+    const store = { load: async () => ({ productId: null, manualLocale: "en" as const, chunks: [uyari, ayar] }) };
+    const a = await answerQuestion(istek, {
+      store,
+      provider: sahteLlm("Turn the power OFF before changing it, to prevent accidents caused by an abrupt start of the sewing machine"),
+      izle: (o) => olaylar.push(o),
+    });
+    expect(olaylar).not.toContain("dayanak_red");
+    expect(a?.answer).toContain("Turn off the power before changing the setting.");
+  });
+});

@@ -139,3 +139,45 @@ describe("teşhis turu", () => {
     expect(a?.choices).toBeUndefined();
   });
 });
+
+describe("teşhis seçimi: asıl soru LLM'e gider (canlı t4b, EMAX 'squealing noise coming from the belts')", () => {
+  const tablo: ChunkRecord[] = [
+    { id: "t1", pageStart: 35, sectionTitle: "Troubleshooting Chart", partTag: null, isRisk: false, content: "Compressor will not start. No power at the motor: check the fuse and the supply voltage." },
+    { id: "t2", pageStart: 36, sectionTitle: "Troubleshooting Chart (part 2)", partTag: null, isRisk: false, content: "Belts squeal. Belt tension too loose: adjust the belt tension. Belts worn: replace the belts." },
+    { id: "t3", pageStart: 40, sectionTitle: "Lubrication", partTag: null, isRisk: false, content: "Check the oil level daily at the sight glass." },
+  ];
+  const tabloStore: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks: tablo }) };
+  const ilk = "there's a squealing noise coming from the belts";
+  const secimIstegi = (oncekiAsistan: string): ChatRequest => ({
+    ...req("Troubleshooting Chart", [
+      { role: "user", text: ilk },
+      { role: "assistant", text: oncekiAsistan },
+    ]),
+    choiceChunkId: "t1",
+  });
+  const sorulan = (user: string) => user.slice(user.indexOf("<<<QUESTION"));
+
+  it("soru olarak asıl soru, ayrı satırda seçilen bölüm gider; bölümün asıl soruya uyan parçası öne alınır", async () => {
+    const { provider, cagrilar } = sahte(["Troubleshooting Chart"], (user) =>
+      JSON.stringify({ parts: [{ text: "Adjust the belt tension.", quote: "Belt tension too loose: adjust the belt tension", id: "t2" }], sourceIds: ["t2"] }),
+    );
+    const a = await answerQuestion(secimIstegi(messages.en.teshis), { store: tabloStore, provider });
+    const user = cagrilar.at(-1)!;
+    expect(sorulan(user)).toContain("squealing noise");
+    expect(sorulan(user)).not.toContain("Troubleshooting Chart");
+    expect(user).toContain('SELECTED SECTION: the user said the problem in the QUESTION matches the manual section "Troubleshooting Chart"');
+    expect(user).not.toContain("EARLIER USER MESSAGES");
+    expect(user.indexOf("[id=t2 |")).toBeGreaterThan(-1);
+    expect(user.indexOf("[id=t2 |")).toBeLessThan(user.indexOf("[id=t1 |"));
+    expect(a?.sources.map((s) => s.pageStart)).toEqual([36]);
+  });
+
+  it("önceki asistan turu teşhis sorusu değilse (LLM'in netleştirici sorusu) seçenek satırı eskisi gibidir", async () => {
+    const { provider, cagrilar } = sahte(["Troubleshooting Chart"]);
+    await answerQuestion(secimIstegi(`${messages.en.soruOnek} Which noise?`), { store: tabloStore, provider });
+    const user = cagrilar.at(-1)!;
+    expect(user).toContain("SELECTED OPTION: the user picked the option based on passage id=t1");
+    expect(user).not.toContain("SELECTED SECTION");
+    expect(sorulan(user)).toContain("Troubleshooting Chart");
+  });
+});

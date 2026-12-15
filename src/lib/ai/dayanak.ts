@@ -341,6 +341,9 @@ function ortusme(metin: string, referans: Set<string>): number {
 
 /** Alıntı en az bu kadar içerik kökü taşımalı (tek sözcüklük "alıntı" her parçada bulunur). */
 const MIN_ALINTI_KOK = 3;
+/** Bir kök eksik kısa alıntı (tablo hücresi) yalnızca birebir eşleşir ve en az bu kadar sözcük taşırsa kabul edilir. */
+const KISA_ALINTI_SOZCUK = 4;
+const sozcukSayisi = (t: string) => (normalize(t).match(/[\p{L}\p{N}]+/gu) ?? []).length;
 /** Cümle, alıntısının köklerinin en az bu oranını paylaşmalı (aynı dil). */
 const ALINTI_ESIK = 0.6;
 /** Birebir olmayan (yakın) alıntı en az bu kadar kök taşımalı ve gösterilen parçada olmalı. */
@@ -424,7 +427,12 @@ export function dayanakDenetle(
     let dayandigi: ChunkRecord | undefined;
     let dogrulananAlinti: string | undefined;
     const alinti = p.alinti?.trim() ?? "";
-    if (alinti && kokler(alinti).length >= MIN_ALINTI_KOK) {
+    const aKok0 = alinti ? kokler(alinti) : [];
+    // Kısa tablo hücresi ("Overload relay set too low": 3 harfli "set/too/low" kök sayılmaz, 2 içerik kökü) yalnızca birebir
+    // alıntıysa ve en az 4 sözcükse dayanaktır (canlı t4b, EMAX "it keeps tripping": hücreyi anlatan madde atıldı, risk sözcüğü
+    // taşıdığı için bütün cevap reddedildi ve yanlış sayfanın alıntısına düşüldü). Yakın eşleşme zaten en az 6 kök ister.
+    const kisaAlinti = aKok0.length === MIN_ALINTI_KOK - 1 && sozcukSayisi(alinti) >= KISA_ALINTI_SOZCUK;
+    if (alinti && (aKok0.length >= MIN_ALINTI_KOK || kisaAlinti)) {
       const a = duz(alinti);
       // Önce gösterilen parça, yoksa LLM'e verilen herhangi bir parça (LLM kimliği karıştırmış olabilir).
       const once = p.id ? byId.get(p.id) : undefined;

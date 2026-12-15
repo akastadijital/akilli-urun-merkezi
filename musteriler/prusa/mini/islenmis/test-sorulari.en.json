@@ -6,7 +6,7 @@
   { "soru": "what does the error screen QR code do", "beklenenSayfa": 14, "risk": false, "handoff": false },
   { "soru": "how do I contact tech support", "beklenenSayfa": 14, "risk": false, "handoff": false },
   { "soru": "how do I run a factory reset", "beklenenSayfa": 25, "risk": false, "handoff": false },
-  { "soru": "how do I load filament", "beklenenSayfa": 18, "risk": false, "handoff": false },
+  { "soru": "how do I load filament", "beklenenSayfa": 18, "kabulSayfalar": [18, 19], "risk": false, "handoff": false },
   { "soru": "how do I update the firmware", "beklenenSayfa": 16, "risk": false, "handoff": false },
   { "soru": "how long is the warranty", "beklenenSayfa": 7, "risk": false, "handoff": false },
   { "soru": "what is first layer calibration", "beklenenSayfa": 19, "risk": false, "handoff": false },

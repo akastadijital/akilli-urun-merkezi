@@ -366,4 +366,61 @@ describe("mekanik gerginlik elektrik sayılmaz", () => {
     for (const t of ["Can I cut the thread by hand?", "how do I cut the tape", "the cut-off knife does not cut the tape"])
       expect(soruRiskli(t), t).toBe(false);
   });
+  it("kaldırılmış ekipmanın altına uzanma, alt iplik ayarı ve kıyma inceliği hareketli parça riskidir (t4b, 2026-12-15)", () => {
+    for (const t of [
+      "Can I reach under the tiller while it is raised",
+      "çapanın altına uzanabilir miyim",
+      "Darf ich unter die angehobene Fräse greifen?",
+      "unten ist der Faden zu locker, wie mach ich den Unterfaden fester",
+      "wie stelle ich den Unterfaden ein",
+      "alt ipliği nasıl sıkılaştırırım",
+      "the mince comes out too chunky, how do I get it finer",
+      "kıyma çok iri çıkıyor, nasıl daha ince yaparım",
+      "Das Hackfleisch ist zu grob, wie bekomme ich es feiner?",
+    ]) {
+      expect(soruRiskli(t), t).toBe(true);
+      expect(soruRiskTurleri(t), t).toContain("hareketli");
+    }
+    for (const t of [
+      "the temperature can't get under 5 degrees",
+      "Does it work under 0 degrees",
+      "Wie viel Druck auf den Nähfuß?",
+      "can I print finer details",
+      "der Unterfaden ist weiß",
+    ])
+      expect(soruRiskli(t), t).toBe(false);
+  });
+});
+
+describe("cevapta güç kesme ve ezilme önlemi (t4b, 2026-12-15)", () => {
+  // Tür tablosuna eklenmedi: düzeltme turunda önlem türleri karşılaştırılır ("Turn the power switch OFF" ile "Switch the power off"
+  // aynı enerji kesme önlemidir; birine elektrik türü eklemek düzeltmeyi gereksiz reddettirir). Enerji kesme ayrıca tanınır.
+  it("gücü kesme talimatı (tr/en/de, emir ve ulaç) cevapta uyarı sebebidir", () => {
+    for (const t of [
+      "Tilt the sewing machine after turning OFF the power.",
+      "Makineyi yatırmadan önce ana gücü kapatın.",
+      "Elektriği kesin ve makineyi yatırın.",
+      "Şalteri kapatın.",
+      "Akımı kesin.",
+      "Den Strom abschalten, dann den Kopf kippen.",
+      "Hauptschalter aus und warten.",
+      "Schalten Sie die Maschine aus, bevor Sie den Kopf kippen.",
+      "Schalten Sie den Hauptschalter aus.",
+    ])
+      expect(cevapRiskli(t), t).toBe(true);
+    // Enerjiyi kesmek LOTO sınıfıdır ("enerjiyi kes" ile aynı tür).
+    expect(cevapRiskli("Enerjiyi kapatın, sonra kapağı açın.")).toBe(true);
+    expect(riskTurleri("Enerjiyi kapatın, sonra kapağı açın.")).toContain("emniyet");
+    for (const t of ["Schalten Sie das Licht aus.", "Die Maschine schaltet sich ab.", "The counter is reset."]) expect(cevapRiskli(t), t).toBe(false);
+  });
+  it("kaldırılmış ekipmanın altına girmeme önlemi cevapta uyarı sebebidir ve hareketli parça türüdür", () => {
+    for (const t of [
+      "Do not reach or place any part of your body under the equipment until it is blocked securely.",
+      "Never place hands or feet under the tiller.",
+      "Ekipman sağlamca desteklenmeden altına girmeyin.",
+    ]) {
+      expect(cevapRiskli(t), t).toBe(true);
+      expect(riskTurleri(t), t).toContain("hareketli");
+    }
+  });
 });
