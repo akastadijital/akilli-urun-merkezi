@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const sw = createRequire(import.meta.url)("../../../public/sw.js") as {
   olustur: (o: { fetch: (a: unknown, b?: unknown) => Promise<Response>; caches: FakeCaches; kok: string }) => {
     yanitla: (istek: { url: string }, tur: string) => Promise<Response>;
-    onbellegeAl: (adresler: string[], sayfa?: string) => Promise<{ sayfa: boolean; sayi: number }>;
+    onbellegeAl: (adresler: string[], sayfa?: string) => Promise<{ sayfa: boolean; kilavuz: boolean; sayi: number }>;
     eskiyiTemizle: () => Promise<void>;
   };
   sinif: (i: Record<string, unknown>, kok: string) => string | null;
@@ -237,7 +237,34 @@ describe("onbellegeAl: sayfanın istediği adresler doğrulanır", () => {
       caches,
       kok: KOK,
     });
-    expect(await k.onbellegeAl(["/p/pk-200"], "/p/pk-200")).toEqual({ sayfa: false, sayi: 0 });
+    expect(await k.onbellegeAl(["/p/pk-200"], "/p/pk-200")).toEqual({ sayfa: false, kilavuz: true, sayi: 0 });
+  });
+  it("kılavuz/föy kaydedilemezse kilavuz=false: 'kaydedildi' notu çıkmaz (sahada açılmazdı)", async () => {
+    const k = sw.olustur({
+      fetch: async (a) => (String(a).includes("format=guvenlik") ? yanit('{"error":"unavailable"}', 503) : yanit("icerik")),
+      caches,
+      kok: KOK,
+    });
+    const s = await k.onbellegeAl(
+      ["/p/pk-200", "/api/export?slug=pk-200&locale=tr&format=html", "/api/export?slug=pk-200&locale=tr&format=guvenlik"],
+      "/p/pk-200",
+    );
+    expect(s).toMatchObject({ sayfa: true, kilavuz: false });
+    const tam = sw.olustur({ fetch: async () => yanit("icerik"), caches, kok: KOK });
+    expect(await tam.onbellegeAl(["/p/pk-200", "/api/export?slug=pk-200&locale=tr&format=html"], "/p/pk-200")).toMatchObject({
+      sayfa: true,
+      kilavuz: true,
+    });
+  });
+  it("kırpma hâlâ kullanılan derleme dosyalarını silmez (kullanılan en yeniye taşınır)", async () => {
+    const k = sw.olustur({ fetch: async () => yanit("js"), caches, kok: KOK });
+    const sabit = ["/_next/static/css/ana.css", "/_next/static/chunks/cati.js"];
+    await k.onbellegeAl(sabit);
+    // 13 dağıtım: her birinde 20 yeni parça + aynı sabit dosyalar (toplam > 250)
+    for (let d = 0; d < 13; d++) await k.onbellegeAl([...Array.from({ length: 20 }, (_, i) => `/_next/static/chunks/d${d}-${i}.js`), ...sabit]);
+    const c = await caches.open(sw.VARLIK_ONBELLEK);
+    expect(c.m.size).toBe(250);
+    for (const s of sabit) expect(c.m.has(KOK + s)).toBe(true);
   });
   it("200 olmayan cevap (404/500) yazılmaz", async () => {
     const k = sw.olustur({ fetch: async () => yanit("hata", 500), caches, kok: KOK });
@@ -263,6 +290,46 @@ describe("onbellegeAl: sayfanın istediği adresler doğrulanır", () => {
     const k = sw.olustur({ fetch: f, caches, kok: KOK });
     await k.onbellegeAl(Array.from({ length: 300 }, (_, i) => `/_next/static/c${i}.js`));
     expect(f).toHaveBeenCalledTimes(120);
+  });
+});
+
+describe("kayıttan verilen kılavuz/föy işaretlenir", () => {
+  const foy = (dil: string) =>
+    new Response(`<!doctype html><html lang="${dil}"><head><title>F</title></head><body class="x"><h1>Föy</h1><p>Kılavuz revizyonu: Rev. 1.0</p></body></html>`, {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8", "content-length": "999" },
+    });
+  const ADRES = "/api/export?slug=pk-200&locale=tr&format=guvenlik";
+
+  it("5xx'te ve ağ yokken kayıtlı föyün başında belgenin dilinde 'güncel olmayabilir' notu; içerik korunur", async () => {
+    for (const [dil, beklenen] of [
+      ["tr", "güncel revizyon olmayabilir"],
+      ["en", "may not be the current revision"],
+      ["de", "möglicherweise nicht die aktuelle Revision"],
+    ]) {
+      const caches = new FakeCaches();
+      await (await caches.open(sw.SAYFA_ONBELLEK)).put(KOK + ADRES, foy(dil));
+      for (const k of [
+        sw.olustur({ fetch: async () => yanit('{"error":"unavailable"}', 503), caches, kok: KOK }),
+        sw.olustur({ fetch: async () => { throw new TypeError("offline"); }, caches, kok: KOK }),
+      ]) {
+        const r = await k.yanitla(nav(ADRES), "export");
+        expect(r.status).toBe(200);
+        expect(r.headers.get("content-length")).toBeNull();
+        const g = await r.text();
+        expect(g).toMatch(new RegExp(`<body class="x"><p role="note" data-cihaz-kaydi lang="${dil}"[^>]*>[^<]*${beklenen}`));
+        expect(g).toContain("Kılavuz revizyonu: Rev. 1.0</p></body>");
+      }
+    }
+  });
+
+  it("çevrimiçi taze cevap ve kayıtlı ürün sayfası işaretlenmez (sayfanın kendi çubuğu var)", async () => {
+    const caches = new FakeCaches();
+    await (await caches.open(sw.SAYFA_ONBELLEK)).put(KOK + "/p/pk-200", foy("tr"));
+    const taze = sw.olustur({ fetch: async () => foy("tr"), caches, kok: KOK });
+    expect(await (await taze.yanitla(nav(ADRES), "export")).text()).not.toContain("data-cihaz-kaydi");
+    const yok = sw.olustur({ fetch: async () => { throw new TypeError("offline"); }, caches, kok: KOK });
+    expect(await (await yok.yanitla(nav("/p/pk-200"), "sayfa")).text()).not.toContain("data-cihaz-kaydi");
   });
 });
 

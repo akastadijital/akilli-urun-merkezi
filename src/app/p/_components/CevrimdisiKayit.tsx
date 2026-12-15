@@ -77,8 +77,9 @@ export function CevrimdisiKayit({ locale, adresler }: { locale: Locale; adresler
     if (/Electron/i.test(navigator.userAgent)) return; // masaüstü paneli: sitenin sayfaları orada önbelleğe alınmaz
     let iptal = false;
     const mesaj = (e: MessageEvent) => {
-      const d = e.data as { tip?: string; sayfa?: boolean } | null;
-      if (d?.tip === "onbellek-tamam" && d.sayfa === true) setHazir(true);
+      const d = e.data as { tip?: string; sayfa?: boolean; kilavuz?: boolean } | null;
+      // "Kaydedildi" yalnızca sayfa ve bu sayfanın kılavuz/föy dosyaları kaydedildiyse (biri düştüyse sahada açılmaz).
+      if (d?.tip === "onbellek-tamam" && d.sayfa === true && d.kilavuz === true) setHazir(true);
     };
     navigator.serviceWorker.addEventListener("message", mesaj);
     navigator.serviceWorker.startMessages?.();
