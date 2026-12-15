@@ -40,6 +40,10 @@ describe("renderManualHtml", () => {
   it("dış kaynak ve betik yok", () => {
     expect(html).not.toMatch(/<script|<link |<img |@import/);
   });
+  it("uzun kesintisiz dizi (içindekiler noktaları, adres) 375px'te taşmaz: kılavuz ve föy kırılır", () => {
+    expect(html).toMatch(/body\{[^}]*overflow-wrap:anywhere/);
+    expect(renderSafetySheetHtml(base, "")).toMatch(/body\{[^}]*overflow-wrap:anywhere/);
+  });
   it("yalnızca http(s) PDF bağlantısı", () => {
     expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
     expect(safeHttpUrl("#")).toBeNull();

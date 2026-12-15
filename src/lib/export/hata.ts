@@ -112,3 +112,13 @@ export function exportHatasi(request: Request, durum: number, kod: ExportHataKod
   const m = METIN[locale][tur(kod)];
   return hataSayfasi(durum, locale, m.baslik, [m.metin, `<strong>${METIN[locale].acil}</strong>`, `<a href="/p/${slug}">${m.geri}</a>`]);
 }
+
+/**
+ * Ürün sayfasına yönlendiren uçlar (GS1 Digital Link) veritabanına ulaşamayınca: gövdesiz 500 yerine 503 ve kılavuz
+ * metniyle aynı "şu an açılamıyor" sayfası (ürün bilinmediği için geri bağlantısız). Tarayıcı dışındakine JSON.
+ */
+export function geciciHata(request: Request, locale: Locale): Response {
+  if (!tarayicidan(request)) return Response.json({ error: "unavailable" }, { status: 503, headers: hataBasliklari(503) });
+  const m = METIN[locale].gecici;
+  return hataSayfasi(503, locale, m.baslik, [m.metin, `<strong>${METIN[locale].acil}</strong>`]);
+}
