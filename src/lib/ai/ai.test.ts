@@ -819,6 +819,38 @@ describe("LLM bölüm seçimi (anlamsal adım)", () => {
     expect(a.sources.map((s) => s.pageStart)).toEqual([17]);
   });
 
+  it("seçilen bölümün kılavuzdaki '(Continued)' devamı da aday; teşhis seçeneği bölümü bir kez gösterir (3M s.33, ölçüm t3a)", async () => {
+    const dolgu = "Check machine specifications and the tape drum brake before each shift. ".repeat(12);
+    const m3: ChunkRecord[] = [
+      { id: "a1", pageStart: 28, sectionTitle: "Adjustments", partTag: null, isRisk: false, content: "Adjust the box width with the centering guides." },
+      { id: "t1", pageStart: 31, sectionTitle: "Troubleshooting", partTag: null, isRisk: false, content: dolgu },
+      { id: "t3", pageStart: 33, sectionTitle: "Troubleshooting (Continued)", partTag: null, isRisk: false, content: "Top head slams down on boxes: Air pressure too high, reduce the head lift air pressure to 0.4 bar." },
+    ];
+    const { bolumAilesi } = await import("./answer");
+    expect(bolumAilesi("Troubleshooting (Continued)")).toBe("Troubleshooting");
+    expect(bolumAilesi("Operation (Continued) (part 2)")).toBe("Operation");
+    expect(bolumAilesi("Wartung (Fortsetzung)")).toBe("Wartung");
+    let gonderilen = "";
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system, user }) {
+        // Anahtar sözcük yok ve soru devam parçasıyla sözcük paylaşmıyor: devam parçası yalnızca bölüm ailesi yoluyla aday olur.
+        if (system.includes("search keywords")) return JSON.stringify({ titles: ["Troubleshooting"], keywords: [] });
+        gonderilen = user;
+        return user.includes("id=t3")
+          ? JSON.stringify({
+              parts: [{ text: "Reduce the head lift air pressure.", quote: "reduce the head lift air pressure", id: "t3" }],
+              sourceIds: ["t3"],
+            })
+          : JSON.stringify({ answer: "", sourceIds: [] });
+      },
+    };
+    const a = await ask({ productSlug: "pk-200", locale: "en", sessionId: "oturum-0001", question: "the lid crashes onto my cartons" }, { store: store(m3), provider });
+    expect(gonderilen).toContain("id=t3");
+    expect(a.handoff).toBe(false);
+    expect(a.sources.map((s) => s.pageStart)).toEqual([33]);
+  });
+
   it("seçilen bölüm olsa da sağlayıcı boş cevap verirse (konu dışı) yine servise aktarılır", async () => {
     const provider: LlmProvider = {
       name: "sahte",

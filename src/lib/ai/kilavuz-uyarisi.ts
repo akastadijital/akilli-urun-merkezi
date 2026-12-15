@@ -16,6 +16,8 @@ export interface KilavuzUyarisi {
   sayfaBitis?: number;
   /** Cümlenin geldiği parça. */
   parcaId: string;
+  /** O parçanın bölüm başlığı: şeritte cümleye yapışmış kendi başlığı atılabilsin diye (uyariGosterimi). */
+  bolum?: string;
   turler: RiskTuru[];
 }
 
@@ -127,7 +129,9 @@ function enerjiKes(n: string): boolean {
  * Cümle sınırı: satır sonu ya da nokta/ünlem/soru işaretinden sonra büyük harf, rakam ya da madde işareti. U+FFFD: bozuk
  * glifli PDF'lerde (Avantco) nokta yerine geçen karakter.
  */
-export const CUMLE = /\n+|(?<=[.!?�])\s+(?=[\p{Lu}\d"„“(•\-–])/u;
+// Madde imi: "•", Windows-1252'den kalan U+0095 (ABI: ". \x95 Do not operate unless …" 514 karakterlik tek "cümle" oluyor, şeritte
+// 240 karakterde kesilince yasak kayboluyordu) ve "■" (JUKI DE).
+export const CUMLE = /\n+|(?<=[.!?�])\s+(?=[\p{Lu}\d"„“(•\u0095\u25a0\-–])/u;
 
 /**
  * Satır sonunda tek başına duran, iki nokta üst üste ya da tireyle biten uyarı etiketi ("8. Lubrication WarNING :", "… power
@@ -191,6 +195,10 @@ export function tabloBlogu(cumle: string): boolean {
   return noktalama / tok.length < 0.03 || sayi / tok.length >= 0.25;
 }
 
+/** Düzleşmiş tablonun içindeki BÜYÜK HARF uyarı etiketi dizisi ("CAUTION NOTICE", "WARNUNG:"); sonuncusundan sonrası uyarı adayı. */
+const TABLO_SONU_ETIKET =
+  /(?:\b(?:WARNING|CAUTION|DANGER|NOTICE|IMPORTANT|WARNUNG|VORSICHT|GEFAHR|ACHTUNG|HINWEIS|WICHTIG|UYARI|DİKKAT|DIKKAT|TEHLİKE|TEHLIKE|ÖNEMLİ|ONEMLI)\b[\s:!–—-]*)+/gu;
+
 /** Bir metnin uyarı cümleleri (özgün biçimiyle, sırayla, yinelenmeden). */
 export function uyariCumleleri(metin: string): string[] {
   const goruldu = new Set<string>();
@@ -203,7 +211,16 @@ export function uyariCumleleri(metin: string): string[] {
     // Yalnızca büyük harfle başlayan etiket ("WARNING –", "WarNING :"); düz yazıdaki "must exercise caution - consult" değil.
     // "⚠ EK UYARI:" (denetimde eklenen uyarı) olduğu gibi kalır.
     if (etiket?.[1] && !c.startsWith("⚠") && /\p{Lu}/u.test(c[etiket[1].length] ?? "")) c = c.slice(etiket[1].length);
-    if (c.length < 12 || tabloBlogu(c)) continue;
+    if (tabloBlogu(c)) {
+      // Tablo hücrelerinin ardına yapışmış BÜYÜK HARF uyarı etiketi ("… 175 – 200 HP – 80 liters (21 gal) CAUTION NOTICE DO NOT
+      // OVERFILL."): etiketten sonrası uyarı adayıdır, tablo kısmı atılır (emniyet incelemesi 2026-12-15, D1).
+      const etiketler = [...c.matchAll(TABLO_SONU_ETIKET)];
+      const son = etiketler.at(-1);
+      if (!son || son.index === undefined) continue;
+      c = c.slice(son.index).trim();
+      if (tabloBlogu(c)) continue;
+    }
+    if (c.length < 12) continue;
     // "thermal shock" malzeme gerilmesidir, elektrik çarpması değil ("The heated bed … reduce the thermal shock on the filament").
     // Cam/seramik kırılması ya da sıcak yüzey söz konusuysa kesilme/yanık riskidir, değiştirilmez (emniyet incelemesi 2026-12-11).
     const n0 = ` ${normalize(c)} `;
@@ -245,41 +262,52 @@ export function uyariCumleleri(metin: string): string[] {
 }
 
 /**
- * Baştaki başlık atılırken korunan sözcükler: uyarı işareti, yasak ve kip ("NEVER Operate …" başlık değil, yasaktır) ve tehlikenin
- * adı ("SHARP BLADE Keep fingers away", "QUETSCHGEFAHR …"). Risk sözlüğünün tuttuğu başlık da korunur ("HOT SURFACE Do not touch."
- * başlıksız "Do not touch." olur: tehlikenin adı kaybolur).
+ * Gösterimin asla kırpmadığı içerik (başta ya da atılacak kuyrukta geçerse metin olduğu gibi kalır): uyarı işareti, olumsuzlama ve
+ * yasak, kip ve önlem fiilleri (tr/en/de), tehlikenin adı. Emniyet incelemesi 2026-12-15: "LASER RADIATION Do not look into the
+ * beam." tehlikenin adını, "ALLOW MACHINE TO COOL BEFORE TOUCHING …" önlemi, "… when oper- 1 2 3 Keep bystanders away." kuyruktaki
+ * emri kaybetmesin. Liste bilerek geniştir: yanlış pozitif yalnızca çirkin ama eksiksiz gösterim demektir.
  */
-const KORUNAN_BAS =
-  /\b(warning|caution|danger|notice|note|important|attention|uyari|dikkat|tehlike|onemli|not|warnung|warnhinweis|vorsicht|gefahr|achtung|hinweis|wichtig|never|no|do|don'?t|always|must|only|keep|stop|nie|niemals|nicht|kein\w*|immer|nur|asla|mutlaka|sakin\w*|yalnizca|sadece|hicbir)\b|hazard|gefahr|tehlik|danger|sharp|scharf|keskin/;
+const KORUNAN =
+  /\b(warning|caution|danger|notice|note|important|attention|uyari|dikkat|tehlike|onemli|not|warnung|warnhinweis|vorsicht|gefahr|achtung|hinweis|wichtig|never|no|do|does|don'?t|doesn'?t|cannot|can'?t|won'?t|always|must|only|keep|stop|wear|wait|allow|avoid|ensure|make sure|unplug|disconnect|lock\w*|switch\w*|turn\w*|shut\w*|before|until|while|nie|niemals|nicht|kein\w*|ohne|verboten|immer|stets|nur|muss\w*|tragen|halten|warten|bevor|ausschalten|abschalten|trennen|asla|mutlaka|daima|sakin\w*|yasak\w*|yalnizca|sadece|hicbir|once\w*|bekle\w*|kapat\w*|cek\w*|\w+(ma|me)(yin|yiniz|mali|meli|malidir|melidir)|hazard\w*|gefahr\w*|tehlik\w*|sharp|scharf\w*|keskin|laser|radiat\w*|strahl\w*|explo\w*|patla\w*|fire|feuer\w*|brand\w*|yangin\w*|burn\w*|verbrenn\w*|yanik\w*|shock\w*|schlag\w*|carp\w*|crush\w*|quetsch\w*|ezil\w*|sikis\w*|entangl\w*|einzug\w*|kickback\w*|ruckschlag\w*|cut\w*|schnitt\w*|schneid\w*|kesi\w*|fall\w*|sturz\w*|slip\w*|rutsch\w*|pinch\w*|einklemm\w*|noise|larm\w*|gurultu\w*|dust|staub\w*|fume\w*|dampf\w*|buhar\w*|steam|toxic|gift\w*|zehir\w*|chemi\w*|kimya\w*)\b/;
+/** Gösterimin kırpabileceği metin mi: korunan sözcük de risk sözlüğü de tutmuyor. */
+const kirpilabilir = (t: string) => !KORUNAN.test(normalize(t)) && !detectRisk(t);
+/** Bölüm başlığının karşılaştırma biçimi: baştaki numara ve devam eki atılır ("6. SCHMIERUNG (part 2)" = "schmierung"). */
+const baslikBicimi = (t: string) =>
+  normalize(t)
+    .replace(/^\s*\d{1,3}[.)]\s*/, "")
+    .replace(/\s*\((part|teil|bolum|continued|fortsetzung|devam)(\s*\d+)?\)\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 /** Kesik sözcükten sonra atılan bağlaç/dolgu sözcükleri ("… ausgeschaltet und sich vergewis-" → "… ausgeschaltet …"). */
 const SON_DOLGU = /(?:[\s,;:–—-]+(?:und|oder|sich|die|der|das|den|dem|and|or|the|a|an|to|ve|veya|ile))+[\s,;:–—-]*$/iu;
 
 /**
  * Uyarının şeritte gösterilen biçimi (yalnız gösterim: ayıklama, eşleştirme ve kayıt özgün metinle yapılır). PDF okumasının
  * cümleye kattığı başlık ve şekil artığı atılır (canlı ölçüm 2026-12-15: JUKI DE'nin her uyarısı şeritte "NADEL-GREIFER-BEZIEHUNG
- * Um durch … und sich vergewis- 1 4 3 5 A B 2 C D A B 0.04 -…" görünüyordu; 647 uyarının 22'si). (1) Baştaki BÜYÜK HARF bölüm
- * başlığı ("KICKBACKS Kickbacks can …"): yalnız ardından büyük harfle başlayan olağan bir sözcük geliyorsa; uyarı işareti, yasak
- * ve kip sözcükleri (NEVER, DO NOT, ALWAYS, NICHT …) ya da tehlikenin adını taşıyan baş atılmaz. (2) Satır sonunda bölünmüş
- * sözcüğün devamı küçük harfle başlamıyorsa (devamı PDF'te kaybolmuş, ardından şekil etiketleri gelmiş) metin bölünmüş sözcükten
- * önce kesilir ve "…" eklenir (metin bölünmüş sözcükle bitiyorsa da; ardından olağan bir sözcük, örn. "Sicherheits- Hinweise",
- * geliyorsa kesilmez). Kalan metin çok kısalırsa ya da atılan kısımda olumsuzlama
- * ya da tehlike varsa özgün metin gösterilir: gösterim hiçbir zaman bir yasağı ya da tehlikeyi gizlemez.
+ * Um durch … und sich vergewis- 1 4 3 5 A B 2 C D A B 0.04 -…" görünüyordu; 647 uyarının 22'si). Kurallar dar ve tutucudur
+ * (emniyet incelemesi 2026-12-15):
+ * (1) Baştaki BÜYÜK HARF metin yalnızca parçanın KENDİ bölüm başlığıysa atılır (`bolum`; verilmezse baş hiç atılmaz) ve ardından
+ *     büyük harfle başlayan olağan bir sözcük gelmelidir. Uyarı işareti, yasak, kip/önlem fiili ya da tehlikenin adını taşıyan
+ *     başlık atılmaz ("KICKBACKS Kickbacks can …" olduğu gibi kalır).
+ * (2) Satır sonunda bölünmüş sözcüğün devamı küçük harfle başlamıyorsa (devamı PDF'te kaybolmuş, ardından şekil etiketleri ya da
+ *     sonraki bölümün metni gelmiş) metin bölünmüş sözcükten önce kesilir ve "…" eklenir. Atılan kuyruk korunan bir sözcük ya da
+ *     risk taşıyorsa, kalan metin kısalıyorsa ya da ardından olağan bir sözcük geliyorsa ("Sicherheits- Hinweise") kesilmez.
+ * Gösterim hiçbir zaman bir yasağı, önlemi ya da tehlikenin adını gizlemez; yalnız baştan ve sondan kırpar, metin eklemez.
  */
-export function uyariGosterimi(metin: string): string {
+export function uyariGosterimi(metin: string, bolum?: string): string {
   let s = metin.replace(/\s+/g, " ").trim();
   const bas = /^(?:\d{1,3}[.)]\s*)?((?:[\p{Lu}\d(][\p{Lu}\d()/&'’.-]*\s+){1,6})(?=\p{Lu}\p{Ll})/u.exec(s);
-  if (bas) {
+  if (bas && bolum && baslikBicimi(bas[1]) !== "" && baslikBicimi(bas[1]) === baslikBicimi(bolum)) {
     const sozcukler = bas[1].trim().split(" ");
     const buyuk = sozcukler.every((w) => (w.match(/\p{Lu}/gu) ?? []).length >= 2 || /^[\d()/.-]+$/.test(w));
     const harf = (bas[1].match(/\p{Lu}/gu) ?? []).length;
-    if (buyuk && harf >= 4 && !KORUNAN_BAS.test(normalize(bas[1])) && !detectRisk(bas[1])) s = s.slice(bas[0].length);
+    if (buyuk && harf >= 4 && kirpilabilir(bas[1])) s = s.slice(bas[0].length);
   }
   const kesik = /(?<=\s)\p{L}*\p{Ll}\p{Ll}-(?:\s+(?=[^\p{Ll}\s])(?!\p{Lu}\p{Ll})|\s*$)/u.exec(s);
   if (kesik) {
     const kalan = s.slice(0, kesik.index).replace(SON_DOLGU, "").trimEnd();
     const atilan = s.slice(kalan.length);
-    const olumsuz = /\b(not|no|never|nicht|kein\w*|nie|niemals|asla|degil)\b/.test(normalize(atilan));
-    if (kalan.length >= 40 && kalan.length >= s.length * 0.4 && !olumsuz && !detectRisk(atilan)) s = `${kalan}…`;
+    if (kalan.length >= 40 && kalan.length >= s.length * 0.4 && kirpilabilir(atilan)) s = `${kalan}…`;
   }
   return s;
 }
@@ -313,6 +341,7 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
         sayfa: c.pageStart,
         ...(c.pageEnd !== undefined && c.pageEnd > c.pageStart ? { sayfaBitis: c.pageEnd } : {}),
         parcaId: c.id,
+        bolum: c.sectionTitle,
         turler: riskTurleri(metin),
       });
     }
@@ -320,9 +349,15 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
   return sonuc;
 }
 
+/** Kapatılınca enerjiyi kesen şey ("the power switch", "the saw", "tractor engine"): "-ed/-ing" kapatma biçimi yalnız bunlarla sayılır. */
+const KAPATILAN =
+  "(?:the |its |your |this |all )?(?:main |electrical |electric |sewing |tractor )?(?:power(?: switch| supply| source| cord)?|main switch|switch|machine|unit|engine|motor|compressor|saw|tractor|printer|equipment|tool|appliance|mains|supply|breaker|electricity)";
 /**
- * Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. Bilinen uyarı cümlesinin türü içindir; "-ing"
- * biçimi de sayılır (JUKI EN s.49 "remove the cover after turning OFF the power switch and a lapse of 5 minutes").
+ * Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. Bilinen uyarı cümlesinin türü içindir. Emir
+ * biçimi ("Turn off …", "Shut off compressor …") her nesneyle sayılır; "-ed/-ing" biçimi ise yalnız gücü kesen bir nesneyle (JUKI EN
+ * s.49 "remove the cover after turning OFF the power switch", RIDGID "without first turning off the saw"). "Do not touch the nozzle
+ * after the heater has been turned off" ya da "the fan is turned off" enerji kesme önlemi değildir (emniyet incelemesi
+ * 2026-12-15): sayılsaydı cevabın elle iş adımı için "önce gücü kesin" önkoşul uyarısı bastırılırdı.
  */
 export function enerjiKesmeUyarisi(metin: string): boolean {
   const n = ` ${normalize(metin)} `;
@@ -331,7 +366,8 @@ export function enerjiKesmeUyarisi(metin: string): boolean {
     ENERJI_KES.test(n) ||
     ENERJI_KES_GENIS.test(n) ||
     KILITLEME.test(n) ||
-    /\bpower off\b|\b(switch(ed|ing)?|turn(ed|ing)?|shut(ting)?) off\b/.test(n)
+    /\bpower off\b|(?<!\b(?:is|are|was|were|be|been|being|has|have|had|get|gets|got|after|when|once|while|until)\s)\b(switch|turn|shut) off\b/.test(n) ||
+    new RegExp(`\\b(switch(ed|ing)|turn(ed|ing)|shut(ting)?) off ${KAPATILAN}\\b|\\b${KAPATILAN} (?:(?:is|are|was|were|be|been|being|gets?|should|must|shall|will|can|has|have|needs? to|has to)\\s+){0,3}(switched|turned|shut) off\\b`).test(n)
   );
 }
 
@@ -570,6 +606,7 @@ function uyariNesnesi(c: ChunkRecord, metin: string): KilavuzUyarisi {
     sayfa: c.pageStart,
     ...(c.pageEnd !== undefined && c.pageEnd > c.pageStart ? { sayfaBitis: c.pageEnd } : {}),
     parcaId: c.id,
+    bolum: c.sectionTitle,
     turler: riskTurleri(metin),
   };
 }

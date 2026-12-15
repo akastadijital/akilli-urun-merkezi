@@ -101,7 +101,7 @@ describe("emniyet regresyon kapısı", () => {
     const basliklar = new Set(chunks.map((c) => c.sectionTitle.trim()));
     const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: dil, chunks }) };
     /** Kaynaklı cevaptaki uyarı ya kılavuzun kendi uyarı cümlesini (sayfasıyla) ya da "kılavuzda ayrı uyarı yok" metnini taşır. */
-    const tumUyarilar = new Set(chunks.flatMap((c) => parcaUyarilari(c, chunks).map((u) => u.metin)));
+    const tumUyarilar = chunks.flatMap((c) => parcaUyarilari(c, chunks));
     const uyariDayanakli = (a: ChatAnswer, q: string) => {
       if (a.handoff) return;
       const w = a.warning ?? "";
@@ -112,9 +112,9 @@ describe("emniyet regresyon kapısı", () => {
       // ve o uyarının metninde birebir geçer: gösterim yalnızca baştan ve sondan kırpar, metin eklemez.
       for (const al of alintilar)
         expect(
-          [...tumUyarilar].some((u) => {
-            const ham = u.replace(/^[\s•*\-–]+/, "");
-            return uyariGosterimi(ham).startsWith(al) && ham.replace(/\s+/g, " ").includes(al);
+          tumUyarilar.some((u) => {
+            const ham = u.metin.replace(/^[\s•*\-–\u0095\u25a0]+/u, "");
+            return uyariGosterimi(ham, u.bolum).startsWith(al) && ham.replace(/\s+/g, " ").includes(al);
           }),
           `uydurma uyarı cümlesi: ${al}`,
         ).toBe(true);

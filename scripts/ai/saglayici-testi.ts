@@ -26,7 +26,7 @@ import { withBudget } from "../../src/lib/ai/butce";
 import { createClaudeProvider, createGeminiProvider, type LlmKullanim, type LlmProvider } from "../../src/lib/ai/provider";
 import { sayfaSonu, type ChunkStore } from "../../src/lib/ai/store";
 import { denetle } from "../../src/lib/manual/paket";
-import { kapsar, sayfaYazisi, secimYap } from "./secim";
+import { bolumParcalari, kapsar, sayfaYazisi, secimYap } from "./secim";
 
 interface Soru {
   soru: string;
@@ -285,7 +285,8 @@ async function main() {
               }),
             );
           }
-          const secim = secimYap(s, a, kabul);
+          // Teşhis turunda seçenekler bölüm başlığıdır: seçeneğin bölümünün (devam başlıkları dahil) bütün sayfaları sayılır.
+          const secim = secimYap(s, a, kabul, net ? undefined : (id) => bolumParcalari(store.chunksSync, id));
           if (!secim) {
             turlar.push(`seçenekler: ${a.choices.join(" / ")} → seçim yok`);
             break;

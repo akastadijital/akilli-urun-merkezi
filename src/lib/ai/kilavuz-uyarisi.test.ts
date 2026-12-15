@@ -1,4 +1,6 @@
 // Dayanaklı uyarı (kararlar.md 2026-12-10): uyarı kılavuzun kendi uyarı cümlesine bağlanır.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ChatRequest } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
@@ -15,6 +17,22 @@ import { cevapRiskli, detectRisk, riskTurleri } from "./risk";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import type { ChatLogEntry, ChunkRecord, ChunkStore } from "./store";
+import { normalize } from "./text";
+
+/** Depodaki işlenmiş kılavuz paketleri (gerçek metinler üzerinde koşan özellik testleri için). */
+function paketler(): { yol: string; paket: { parcalar: { baslik: string; metin: string; sayfaBaslangic: number; parcaEtiketi?: string; risk: boolean }[] } }[] {
+  const kok = join(process.cwd(), "musteriler");
+  const sonuc: ReturnType<typeof paketler> = [];
+  if (!existsSync(kok)) return sonuc;
+  for (const firma of readdirSync(kok, { withFileTypes: true }).filter((d) => d.isDirectory()))
+    for (const model of readdirSync(join(kok, firma.name), { withFileTypes: true }).filter((d) => d.isDirectory())) {
+      const isl = join(kok, firma.name, model.name, "islenmis");
+      if (!existsSync(isl)) continue;
+      for (const f of readdirSync(isl).filter((x) => /^paket\.[a-z]{2}\.json$/.test(x)))
+        sonuc.push({ yol: `${firma.name}/${model.name}/${f}`, paket: JSON.parse(readFileSync(join(isl, f), "utf8")) });
+    }
+  return sonuc;
+}
 
 const parca = (id: string, sectionTitle: string, content: string, pageStart = 10, isRisk = true): ChunkRecord => ({
   id,
@@ -215,7 +233,7 @@ describe("parcaUyarilari: parça + aynı bölümün hemen önceki parçası", ()
 
   it("devam parçası bölümün başındaki uyarıyı taşır (sayfası ve parçası özgün yerinden)", () => {
     expect(parcaUyarilari(b, [a, b, c, d])).toEqual([
-      { metin: "UYARI: Bakımdan önce fişi çekin ve makinenin durmasını bekleyin.", sayfa: 30, parcaId: "a", turler: ["elektrik"] },
+      { metin: "UYARI: Bakımdan önce fişi çekin ve makinenin durmasını bekleyin.", sayfa: 30, parcaId: "a", bolum: "Bakım", turler: ["elektrik"] },
     ]);
   });
 
@@ -440,6 +458,41 @@ describe("düzleşmiş tablo uyarı değildir (2026-12-15)", () => {
     expect(enerjiKesmeUyarisi("Be sure to replace the fuse after switching off the main power.")).toBe(true);
     expect(enerjiKesmeUyarisi("Do not turn OFF the power on the way of initializing operation.")).toBe(false);
   });
+
+  it("'-ed/-ing' kapatma yalnız gücü kesen nesneyle enerji kesmedir; emir biçimi her nesneyle (emniyet incelemesi Ö3)", () => {
+    for (const t of [
+      "DO NOT REMOVE A WORKPIECE that is damaged or jammed without first turning off the saw and unplugging it from the power source.",
+      "When not in use, the saw should be turned off and the power switch locked out to prevent unauthorized use.",
+      "Make sure the machine is turned off before cleaning.",
+      "Before changing the needle, make sure the power is switched off.",
+      "Shut off compressor and allow it to cool before checking or adding lubricant.",
+      "Turn off the heater before cleaning the nozzle.",
+    ])
+      expect(enerjiKesmeUyarisi(t), t).toBe(true);
+    for (const t of [
+      "Do not touch the nozzle after the heater has been turned off, it stays hot for several minutes.",
+      "Wait until the fan is turned off.",
+      "The display is shut off automatically.",
+      "E332 Tape cutter device sensors are turned off simultaneously.",
+    ])
+      expect(enerjiKesmeUyarisi(t), t).toBe(false);
+  });
+
+  it("Windows-1252 madde imi (U+0095) cümle sınırıdır: birleşik uyarılar ayrı ayrı ayıklanır (ABI)", () => {
+    const abi =
+      "Ensure that all safety guards and safety decals are properly installed and in good condition. \u0095 Do not operate unless all personnel, livestock, and pets are at least 100’ away to prevent injury by thrown objects. \u0095 Never operate tractor and Tiller under trees with low hanging limbs.";
+    const u = uyariCumleleri(abi);
+    expect(u.some((x) => x.includes("Do not operate unless all personnel") && !x.includes("decals"))).toBe(true);
+    expect(u.every((x) => x.length < 200)).toBe(true);
+  });
+
+  it("tablonun sonuna yapışmış BÜYÜK HARF etiketli uyarı kaybolmaz; tablo kısmı atılır (emniyet incelemesi D1)", () => {
+    const yag =
+      "Oil Capacities: 7.5 – 10 HP – 5 liters (1-1/3 gal) 15 – 20 HP – 6 liters (1-1/2 gal) 25 – 30 HP – 11 liters (3 gal) 40 – 60 HP – 20 liters (5-1/2 gal) 75 – 100 HP – 30 liters (8 gal) 125 – 150 HP – 70 liters (18 gal) 175 – 200 HP – 80 liters (21 gal) CAUTION NOTICE DO NOT OVERFILL.";
+    expect(uyariCumleleri(yag)).toEqual(["CAUTION NOTICE DO NOT OVERFILL."]);
+    // Etiketsiz tablo yine atılır.
+    expect(uyariCumleleri(yag.replace(" CAUTION NOTICE DO NOT OVERFILL.", " Never mix oils"))).toEqual([]);
+  });
 });
 
 describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)", () => {
@@ -448,18 +501,30 @@ describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)",
     "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet";
   const ham = (baslik: string, artik: string) => `${baslik} ${UYARI} und sich vergewis- ${artik}`.trim();
 
-  it("baştaki bölüm başlığı ve bölünmüş sözcükten sonraki şekil etiketleri atılır", () => {
-    expect(uyariGosterimi(ham("NADEL-GREIFER-BEZIEHUNG", "1 4 3 5 A B 2 C D A B 0.04 - 0.1 mm a (1) Die Synchronisierung zwischen Nadel und Greifer folgendermaßen einstellen :"))).toBe(
-      `${UYARI}…`,
-    );
-    expect(uyariGosterimi(ham("6. SCHMIERUNG", "A B 2 1 (1) Information zur Schmierung"))).toBe(`${UYARI}…`);
-    expect(uyariGosterimi(ham("EINFÄDELN DES MASCHINENKOPFES", "DDL-8700 DDL-8700A DDL-8700H [DDL-8700L]"))).toBe(`${UYARI}…`);
+  it("baştaki bölüm başlığı (parçanın kendi başlığıysa) ve bölünmüş sözcükten sonraki şekil etiketleri atılır", () => {
+    expect(
+      uyariGosterimi(
+        ham("NADEL-GREIFER-BEZIEHUNG", "1 4 3 5 A B 2 C D A B 0.04 - 0.1 mm a (1) Die Synchronisierung zwischen Nadel und Greifer folgendermaßen einstellen :"),
+        "18. NADEL-GREIFER-BEZIEHUNG",
+      ),
+    ).toBe(`${UYARI}…`);
+    expect(uyariGosterimi(ham("6. SCHMIERUNG", "A B 2 1 (1) Information zur Schmierung"), "6. SCHMIERUNG")).toBe(`${UYARI}…`);
+    expect(uyariGosterimi(ham("EINFÄDELN DES MASCHINENKOPFES", "DDL-8700 DDL-8700A DDL-8700H [DDL-8700L]"), "14. EINFÄDELN DES MASCHINENKOPFES (part 2)")).toBe(`${UYARI}…`);
     // metin bölünmüş sözcükle bitiyor (devamı hiç yok)
-    expect(uyariGosterimi(ham("ANBRINGEN DER NADEL", ""))).toBe(`${UYARI}…`);
-    expect(uyariGosterimi("KICKBACKS Kickbacks can cause serious injury.")).toBe("Kickbacks can cause serious injury.");
+    expect(uyariGosterimi(ham("ANBRINGEN DER NADEL", ""), "8. ANBRINGEN DER NADEL")).toBe(`${UYARI}…`);
+    expect(uyariGosterimi("MAINTENANCE REMINDERS Unplug the saw before servicing.", "MAINTENANCE REMINDERS")).toBe("Unplug the saw before servicing.");
   });
 
-  it("işaret sözcüğü, yasak ya da tehlikenin adı olan baş atılmaz; kısa kod başlık sayılmaz", () => {
+  it("baş yalnızca parçanın kendi bölüm başlığıysa atılır (başlık verilmezse ya da farklıysa olduğu gibi kalır)", () => {
+    const t = ham("6. SCHMIERUNG", "");
+    expect(uyariGosterimi(t)).toBe(`6. SCHMIERUNG ${UYARI}…`);
+    expect(uyariGosterimi(t, "7. NÄHFUSSDRUCK")).toBe(`6. SCHMIERUNG ${UYARI}…`);
+    expect(uyariGosterimi("MAINTENANCE REMINDERS Unplug the saw before servicing.", "OPERATION")).toBe(
+      "MAINTENANCE REMINDERS Unplug the saw before servicing.",
+    );
+  });
+
+  it("işaret sözcüğü, yasak, önlem fiili ya da tehlikenin adı olan başlık (kendi bölüm başlığı olsa da) atılmaz", () => {
     for (const t of [
       "NEVER Operate the saw without the blade guard.",
       "WARNING Use only the supplied power cord.",
@@ -471,11 +536,19 @@ describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)",
       "HOCHSPANNUNG Vor Wartung Netzstecker ziehen.",
       "SICAK YÜZEY Dokunmayın.",
       "PK-200 Basınç sensörüne dokunmadan önce makineyi kilitleyin.",
-    ])
-      expect(uyariGosterimi(t), t).toBe(t);
+      // emniyet incelemesi 2026-12-15 (Ö1): risk sözlüğünde olmayan tehlike adı ve başlık biçimindeki önlem emri
+      "LASER RADIATION Do not look into the beam.",
+      "EXPLOSION HAZARD Keep sparks away from the tank.",
+      "ALLOW MACHINE TO COOL BEFORE TOUCHING Hot parts can cause burns.",
+      "KICKBACKS Kickbacks can cause serious injury.",
+      "FALLING OBJECTS Keep out of the area.",
+    ]) {
+      const baslik = t.split(/\s(?=\p{Lu}\p{Ll})/u)[0];
+      expect(uyariGosterimi(t, baslik), t).toBe(t);
+    }
   });
 
-  it("atılacak kuyrukta yasak ya da tehlike varsa, kalan çok kısaysa ya da devam olağan bir sözcükse kesilmez", () => {
+  it("atılacak kuyrukta yasak, emir, önlem ya da tehlike varsa, kalan çok kısaysa ya da devam olağan bir sözcükse kesilmez", () => {
     for (const t of [
       `${UYARI} und sich vergewis- 1 2 Nicht in die Nähe der Nadel greifen.`,
       `${UYARI} und sich vergewis- 1 2 Hochspannung im Schaltkasten.`,
@@ -484,8 +557,43 @@ describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)",
       "Bewahren Sie diese Anleitung zusammen mit der Maschine auf und geben Sie sie bei einem Besitzer- Wechsel weiter.",
       "Den Ein- und Ausschalter vor allen Wartungsarbeiten betätigen und den Netzstecker ziehen.",
       "Wear protective gloves (heat- resistant) when you remove the nozzle.",
+      // emniyet incelemesi 2026-12-15 (Ö2): kuyrukta olumlu emir, Türkçe yasak, kısaltmalı olumsuzlama, "ohne", tehlike adı
+      "Always wear safety glasses while the machine is in operation. Hearing protection is required when oper- 1 2 3 4 Keep bystanders at least 10 m away.",
+      "Kapağı açmadan önce döner parçaların tamamen durmasını bek- 1 2 3 Kapağı elle zorlamayın.",
+      "Make sure the guard is installed correctly before you start the cut- 1 2 3 You can't operate the saw with the guard open.",
+      "Die Maschine nur mit montierter Schutzhaube betreiben und die Haube regelmä- 1 2 3 Niemals ohne Schutzhaube arbeiten.",
+      "Before cleaning the slicer, set the thickness dial to zero and remove the blade cov- 1 2 3 Laser pointer in use.",
     ])
       expect(uyariGosterimi(t), t).toBe(t);
+  });
+
+  it("gerçek paketlerde gösterim yalnız kırpar: yasak, olumsuzlama, işaret ve tehlike sözcükleri ve risk korunur", () => {
+    // Bağımsız denetim listesi (gösterimin kendi korunan listesinden ayrı tutulur).
+    const KONTROL =
+      /\b(not|no|never|nicht|kein\w*|nie|niemals|asla|yasak\w*|verboten|ohne|don'?t|cannot|can'?t|keep|always|must|wear|immer|stets|mutlaka|daima|warning|caution|danger|vorsicht|warnung|gefahr|dikkat|uyari|tehlike|laser|explo\w*|burn\w*|shock\w*|kickback\w*|\w+(ma|me)yin)\b/g;
+    const say = (t: string) => {
+      const m = new Map<string, number>();
+      for (const k of normalize(t).match(KONTROL) ?? []) m.set(k, (m.get(k) ?? 0) + 1);
+      return m;
+    };
+    let kirpilan = 0;
+    for (const d of paketler()) {
+      const chunks: ChunkRecord[] = d.paket.parcalar.map((c, i) => ({ id: `c${i}`, pageStart: c.sayfaBaslangic, sectionTitle: c.baslik, partTag: c.parcaEtiketi ?? null, isRisk: c.risk, content: c.metin }));
+      for (const c of chunks)
+        for (const u of parcaUyarilari(c, chunks)) {
+          const ham = u.metin.replace(/\s+/g, " ").trim();
+          const g = uyariGosterimi(u.metin, u.bolum);
+          if (g === ham) continue;
+          kirpilan++;
+          const govde = g.replace(/…$/, "");
+          expect(ham.includes(govde), `${d.yol}: ${g}`).toBe(true);
+          const once = say(ham);
+          const sonra = say(govde);
+          for (const [k, n] of once) expect(sonra.get(k) ?? 0, `${d.yol}: "${k}" kayboldu: ${ham}`).toBe(n);
+          if (detectRisk(ham)) expect(detectRisk(govde), `${d.yol}: risk kayboldu: ${ham}`).toBe(true);
+        }
+    }
+    expect(kirpilan).toBeGreaterThan(5);
   });
 
   it("şeritte aynı kılavuz uyarısı bir kez ve temiz gösterilir (başlıkları farklı iki parça)", async () => {
@@ -512,6 +620,21 @@ describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)",
     expect(a?.warning?.split("Um durch plötzliches Anlaufen")).toHaveLength(2);
     expect(a?.warning).toContain("Netzschalter ausgeschaltet…");
     for (const artik of ["vergewis", "SCHMIERUNG", "KNIELIFTER", "Information zur", "A B 2"]) expect(a?.warning, artik).not.toContain(artik);
+  });
+
+  it("tehlike adı farklı iki uyarı aynı cümleyi taşısa da ikisi de gösterilir (emniyet incelemesi Ö4)", async () => {
+    const cumle = "Keep out of the area while the unit is running, serious injury can result.";
+    const lazer = parca("l1", "LASER", `LASER ${cumle}\nCheck the lens.`, 7);
+    const dusen = parca("f1", "FALLING OBJECTS", `FALLING OBJECTS ${cumle}\nCheck the lift.`, 8);
+    expect(uyariCumleleri(lazer.content)).toHaveLength(1);
+    const provider: LlmProvider = {
+      name: "test",
+      complete: async () =>
+        JSON.stringify({ answer: "Check the lens. Check the lift.", sourceIds: ["l1", "f1"], warnings: ["U1", "U2"] }),
+    };
+    const a = await answerQuestion(req("check the lens and check the lift", { locale: "en" }), { store: store([lazer, dusen], "en"), provider });
+    expect(a?.warning).toContain("LASER Keep out");
+    expect(a?.warning).toContain("FALLING OBJECTS Keep out");
   });
 
   it("çok uzun uyarı sözcük sınırında kesilir", async () => {

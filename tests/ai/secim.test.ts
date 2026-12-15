@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatAnswer } from "../../src/lib/contracts";
-import { kapsar, sayfaYazisi, secimYap } from "../../scripts/ai/secim";
+import { bolumParcalari, kapsar, sayfaYazisi, secimYap } from "../../scripts/ai/secim";
 
 const kaynak = (chunkId: string, pageStart: number) => ({ chunkId, pageStart, sectionTitle: "Troubleshooting" });
 const SORU: ChatAnswer = {
@@ -55,6 +55,31 @@ describe("ölçüm aracı seçim kuralı", () => {
     expect(secimYap({}, eski, [40])).toMatchObject({ metin: "None fit, authorized service", sayfaYok: true });
     expect(secimYap({}, eski, [40])).not.toHaveProperty("chunkId");
   });
+  it("teşhis turu: beklenen sayfa seçeneğin bölümünün devamındaysa (tek seçenek) o seçilir; ilk parça yine gönderilir", () => {
+    const parcalar = [
+      { id: "a1", sectionTitle: "Adjustments", pageStart: 27 },
+      { id: "t1", sectionTitle: "Troubleshooting", pageStart: 31 },
+      { id: "t2", sectionTitle: "Troubleshooting (part 2)", pageStart: 32 },
+      { id: "t3", sectionTitle: "Troubleshooting (Continued)", pageStart: 33 },
+      { id: "m1", sectionTitle: "Maintenance", pageStart: 35 },
+    ];
+    const teshis: ChatAnswer = {
+      ...SORU,
+      choices: ["Adjustments", "Troubleshooting", "None fit, authorized service"],
+      choiceSources: [kaynak("a1", 27), { chunkId: "t1", pageStart: 31, sectionTitle: "Troubleshooting" }, null],
+    };
+    const aile = (id: string) => bolumParcalari(parcalar, id);
+    expect(bolumParcalari(parcalar, "t1").map((x) => x.id)).toEqual(["t1", "t2", "t3"]);
+    expect(secimYap({}, teshis, [33], aile)).toMatchObject({ metin: "Troubleshooting", chunkId: "t1" });
+    // Bölüm bilgisi verilmezse (netleştirici soru) eski kural: "Hiçbiri".
+    expect(secimYap({}, teshis, [33])).toMatchObject({ metin: "None fit, authorized service", sayfaYok: true });
+    // Beklenen sayfa hiçbir seçeneğin bölümünde değilse yine "Hiçbiri".
+    expect(secimYap({}, teshis, [35], aile)).toMatchObject({ metin: "None fit, authorized service", sayfaYok: true });
+    // İki seçeneğin bölümü de kapsıyorsa (belirsiz) seçim yapılmaz, "Hiçbiri".
+    const ikisi = { ...teshis, choiceSources: [kaynak("t2", 32), { chunkId: "t1", pageStart: 31, sectionTitle: "Troubleshooting" }, null] };
+    expect(secimYap({}, ikisi, [33], aile)).toMatchObject({ metin: "None fit, authorized service" });
+  });
+
   it("kaynaksız seçenek yoksa ve sayfa uymuyorsa seçim yapılmaz (cevapsız sayılır)", () => {
     const hepsiKaynakli = { ...SORU, choices: ["A", "B"], choiceSources: [kaynak("a", 1), kaynak("b", 2)] };
     expect(secimYap({}, hepsiKaynakli, [3])).toBeUndefined();

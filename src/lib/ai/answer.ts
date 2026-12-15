@@ -872,13 +872,15 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const birincil: Scored[] = [];
     const ikincil: Scored[] = [];
     yaz.titles.forEach((t, i) => {
-      const bolum = loaded.chunks.filter((c) => {
-        const b = c.sectionTitle.trim().slice(0, 120);
-        return b === t || b.replace(/\s*\(part \d+\)\s*$/i, "") === t.replace(/\s*\(part \d+\)\s*$/i, "");
-      });
+      // Bölüm ailesi: "(part N)" ve "(Continued)" devamları da aday (bolumAilesi).
+      const aile = bolumAilesi(t);
+      const bolum = loaded.chunks.filter((c) => c.sectionTitle.trim().slice(0, 120) === t || (aile !== "" && bolumAilesi(c.sectionTitle) === aile));
       const ayniAd = bolum.filter((c) => c.sectionTitle.trim().slice(0, 120) === t);
       const sirali = [...retrieve(sorgu, bolum, opts).map((h) => h.chunk), ...ayniAd, ...bolum];
-      const tek = sirali.filter((c, k) => sirali.indexOf(c) === k).slice(0, 2);
+      let tek = sirali.filter((c, k) => sirali.indexOf(c) === k).slice(0, 2);
+      // LLM bir devam başlığını açıkça seçtiyse ("Troubleshooting (Continued)") o başlığın en uygun parçası iki adaydan biridir.
+      const seciliAd = t !== aile ? sirali.find((c) => ayniAd.includes(c)) : undefined;
+      if (seciliAd && !tek.includes(seciliAd)) tek = [tek[0], seciliAd];
       tek.forEach((c, k) => (k === 0 ? birincil : ikincil).push({ chunk: c, score: 100 - i }));
     });
     const genis = yaz.keywords.length > 0 ? retrieve(sorgu, loaded.chunks, opts) : [];
@@ -1203,7 +1205,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (soruRiski) {
       const turler = birlesik(riskTurleri(soruUyarilari.map((u) => u.metin).join(" ")));
       soruUyarisi = msg.kilavuzUyarisi(
-        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin) })),
+        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin, u.bolum) })),
         [],
         turler.some((t) => TEKNISYEN.includes(t)),
       );
@@ -1386,7 +1388,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       // Kılavuz başka dildeyse (TR soru, EN kılavuz) risk türü sayfa dilinde de yazılır.
       const ceviri = loaded.manualLocale !== req.locale ? adlar : [];
       uyari = msg.kilavuzUyarisi(
-        gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin) })),
+        gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin, u.bolum) })),
         ceviri,
         turler.some((t) => TEKNISYEN.includes(t)) || questionRisk,
       );
@@ -1455,8 +1457,25 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   return answer;
 }
 
-/** Bölüm başlığı, "(part N)" devam eki olmadan (teşhis seçeneği bölümü bir kez gösterir). */
-const baslikKoku = (t: string) => t.trim().slice(0, 120).replace(/\s*\(part \d+\)\s*$/i, "").trim();
+/**
+ * Bölüm ailesi: aynı bölümün devam başlıkları tek ada iner. Otomatik bölmenin "(part N)" eki ve kılavuzun kendi devam başlığı
+ * ("Troubleshooting (Continued)", "(Fortsetzung)", "(devam)") atılır: "Operation (Continued) (part 2)" → "Operation". Teşhis
+ * seçeneği bölümü bir kez gösterir; LLM bir bölümü seçince devam sayfaları da aday olur (ölçüm t3a: 3M "top head slams down"
+ * cevabı "Troubleshooting (Continued)" s.33'te, LLM "Troubleshooting"i seçiyordu, devamı adaya hiç girmiyordu).
+ */
+export function bolumAilesi(t: string): string {
+  let s = t.trim().slice(0, 120);
+  for (let onceki = ""; onceki !== s; ) {
+    onceki = s;
+    s = s
+      .replace(/\s*\((?:part|teil|bölüm|bolum)\s*\d+\)\s*$/iu, "")
+      .replace(/\s*\((?:continued|cont(?:'d|\.)?|fortsetzung|forts\.|devam(?:ı|i)?)\)\s*$/iu, "")
+      .trim();
+  }
+  return s;
+}
+/** Teşhis seçeneğindeki bölüm adı: bölüm ailesinin kökü. */
+const baslikKoku = bolumAilesi;
 
 /** Teşhis turundaki "Hiçbiri" seçeneği (her dilde; kullanıcı dili değiştirmiş olabilir). */
 const HICBIRI = new Set(Object.values(messages).map((m) => normalize(m.teshisHicbiri)));
@@ -1505,14 +1524,14 @@ const TEKNISYEN: RiskTuru[] = ["elektrik", "basinc", "emniyet"];
 function tekil<T extends KilavuzUyarisi>(liste: T[]): T[] {
   const goruldu = new Set<string>();
   return liste.filter((u) => {
-    const k = normalize(uyariGosterimi(u.metin));
+    const k = normalize(uyariGosterimi(u.metin, u.bolum));
     return !goruldu.has(k) && goruldu.add(k);
   });
 }
 
 /** Şeritteki biçim: başlık/şekil artığı atılır, uzun cümle sözcük sınırında kesilir. */
-function kisalt(t: string): string {
-  const s = uyariGosterimi(t.replace(/^[\s•*\-–]+/, "")).trim();
+function kisalt(t: string, bolum?: string): string {
+  const s = uyariGosterimi(t.replace(/^[\s•*\-–\u0095\u25a0]+/u, ""), bolum).trim();
   if (s.length <= MAX_UYARI_UZUNLUK) return s;
   const kes = s.slice(0, MAX_UYARI_UZUNLUK);
   const bosluk = kes.lastIndexOf(" ");
