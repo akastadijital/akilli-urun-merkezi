@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   adresDegisimi,
+  kimlikDegisimi,
   aktarimEki,
   firmaCekirdekGuncellemesi,
   firmaKilitliMi,
@@ -219,6 +220,22 @@ describe("adresDegisimi", () => {
     expect(adresDegisimi("a", "b", true)).toMatch(/değişmez/);
     expect(adresDegisimi("a", "a", true)).toBeNull();
     expect(adresDegisimi("a", "b", false)).toBeNull();
+  });
+});
+
+describe("kimlikDegisimi", () => {
+  const e = { ad: "Paketleme", model: "PK-200", seri: "A-1" };
+  it("kilitli üründe değişen ad, model ve seri reddedilir", () => {
+    expect(kimlikDegisimi(e, { ad: "Dolum", model: "PK-300", seri: "" }, true)).toEqual({
+      ad: expect.stringMatching(/değişmez/),
+      model: expect.stringMatching(/değişmez/),
+      seri: expect.stringMatching(/değişmez/),
+    });
+  });
+  it("aynı kalırsa ya da kilitsizse sorun yok; boş seri ile tanımsız seri aynı", () => {
+    expect(kimlikDegisimi(e, { ...e }, true)).toEqual({});
+    expect(kimlikDegisimi(e, { ad: "Dolum", model: "X" }, false)).toEqual({});
+    expect(kimlikDegisimi({ ad: "a", model: "b" }, { ad: "a", model: "b", seri: "" }, true)).toEqual({});
   });
 });
 
