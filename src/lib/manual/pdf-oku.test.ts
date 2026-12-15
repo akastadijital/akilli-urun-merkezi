@@ -114,6 +114,102 @@ describe("sayfaMetni: okuma sırası", () => {
     expect(i18).toBeLessThan(iSpring);
   });
 
+  it("satır hizalı arıza tablosu (sorun | nedenler | çözümler) satır satır okunur (EMAX s.37)", () => {
+    // Akış sütun sütun: önce bütün sorun adları, sonra nedenler, sonra çözümler. Sütun aralığı satır aralığından geniş;
+    // eskiden sütun sütun okunuyor, sorun adı nedeninden ve çözümünden kopuyordu.
+    const ogeler = [
+      o(80, 716, "Problem", 12),
+      o(36, 685, "Excessive noise level"),
+      o(36, 609, "Black residue on belt guards"),
+      ...paragraf(36, 545, ["Low air pressure in storage", "tank while compressor runs"]),
+      o(230, 716, "Possible Causes", 12),
+      ...paragraf(200, 685, ["1. V-belts slipping", "2. Compressor defective (Bearing", "failure or rotor contact)"]),
+      o(200, 637, "3. Enclosure panels not in place"),
+      ...paragraf(200, 609, ["1. V-belts loose", "2. Sheave misaligned"]),
+      o(200, 573, "3. Excessive belt wear"),
+      ...paragraf(200, 545, ["1. Check valve installed between", "compressor & storage tank"]),
+      o(440, 716, "Resolutions", 12),
+      ...paragraf(390, 685, ["1. Adjust belt tension or replace belts", "2. Replace bearing; Contact EMAX", "Compressor"]),
+      o(390, 637, "3. Install enclosure panels"),
+      ...paragraf(390, 609, ["1. Adjusted belt tension", "2. Align sheaves"]),
+      o(390, 573, "3. Replace belts"),
+      o(390, 545, "1. Remove check valve"),
+    ];
+    const t = sayfaMetni(ogeler);
+    const sira = [
+      "Excessive noise level",
+      "1. V-belts slipping",
+      "1. Adjust belt tension or replace belts",
+      "3. Install enclosure panels",
+      "Black residue on belt guards",
+      "1. V-belts loose",
+      "3. Replace belts",
+      "Low air pressure in storage",
+      "1. Check valve installed between",
+      "1. Remove check valve",
+    ].map((s) => t.indexOf(s));
+    expect(sira.every((i) => i >= 0)).toBe(true);
+    expect(sira).toEqual([...sira].sort((a, b) => a - b));
+  });
+
+  it("eşit genişlikte iki sütunlu düzyazı, paragraf başları hizalı olsa da sütun sütun okunur (3M teknik özellikler)", () => {
+    const ogeler = [
+      o(54, 708, "1. Power Requirements:"),
+      ...paragraf(72, 684, [
+        "Electrical – 115 VAC, 60 Hz, 3.8 A (440 watts)",
+        "Pneumatic – 6.5 bar gauge pressure [95 PSIG]",
+        "110 litre/min at 15 boxes per minute",
+      ]),
+      o(54, 636, "2. Operating Rate:"),
+      ...paragraf(72, 612, ["Up to 15 boxes per minute. Actual production", "rate is dependent on box size."]),
+      o(324, 708, "4. Tape:"),
+      ...paragraf(342, 684, ["Scotch brand pressure-sensitive film", "box sealing tapes."]),
+      o(324, 636, "5. Tape Width:"),
+      ...paragraf(342, 612, ["48 mm minimum to", "72 mm maximum"]),
+    ];
+    const t = sayfaMetni(ogeler);
+    expect(t.indexOf("rate is dependent on box size.")).toBeLessThan(t.indexOf("4. Tape:"));
+    expect(t).toContain("1. Power Requirements:\nElectrical");
+  });
+
+  it("üç sütunlu düzyazıda paragraf başları hizalı değilse tablo sayılmaz, sütun sütun okunur", () => {
+    // Satır bantları arasında her sütunu kesen boşluk var ama paragraf başları 6 pt kaymış: tablo satırı değil.
+    const sutun = (x: number, ad: string, kayma: number) => [
+      ...paragraf(x, 706 - kayma, [1, 2, 3, 4].map((i) => `${ad} first paragraph line ${i}`)),
+      ...paragraf(x, 630 - kayma, [1, 2, 3].map((i) => `${ad} second paragraph line ${i}`)),
+      ...paragraf(x, 560 - kayma, [1, 2].map((i) => `${ad} third paragraph line ${i}`)),
+    ];
+    const ogeler = [...sutun(40, "Alpha", 0), ...sutun(240, "Bravo", 6), ...sutun(440, "Charl", 12)];
+    const t = sayfaMetni(ogeler);
+    expect(t.indexOf("Alpha third paragraph line 2")).toBeLessThan(t.indexOf("Bravo first paragraph line 1"));
+    expect(t.indexOf("Bravo third paragraph line 2")).toBeLessThan(t.indexOf("Charl first paragraph line 1"));
+  });
+
+  it("tek satır ayırıcı (iki satır) tablo kanıtı sayılmaz; önceki okuma sırası korunur", () => {
+    // İki satırlık hizalanma rastlantı olabilir: en az üç satır (iki ayırıcı) gerekir.
+    const ogeler = [
+      o(36, 700, "Air filter check"),
+      o(36, 640, "Oil level check"),
+      ...paragraf(200, 700, ["Remove the cover and inspect the element.", "Clean it with low pressure air.", "Refit the cover."]),
+      ...paragraf(200, 640, ["Read the level at the sight glass.", "Top up with the specified oil."]),
+    ];
+    const t = sayfaMetni(ogeler);
+    expect(t.indexOf("Oil level check")).toBeLessThan(t.indexOf("Remove the cover"));
+  });
+
+  it("sütunlara dökülmüş numaralı parça listesi tablo sayılmaz, sütun sütun okunur (RIDGID PC1…PC13)", () => {
+    const sutun = (x: number, ilk: number, adlar: string[]) =>
+      adlar.map((ad, i) => o(x, 245 - i * 25, `PC${ilk + i} ${ad}`, 9));
+    const ogeler = [
+      ...sutun(76, 1, ["Saw Body", "Fence", "10 inch Carbide Tipped Blade", "Miter Gauge", "Blade Guard Assembly"]),
+      ...sutun(259, 6, ["Anti-Kickback Pawls", "Throat Plate", "Open End Blade Wrench", "Closed End Blade Wrench", "Push Stick"]),
+      ...sutun(398, 11, ["Stand Part 1", "Stand Part 2", "Stand Legs"]),
+    ];
+    const t = sayfaMetni(ogeler);
+    expect(t.indexOf("PC5 Blade Guard Assembly")).toBeLessThan(t.indexOf("PC6 Anti-Kickback Pawls"));
+    expect(t.indexOf("PC10 Push Stick")).toBeLessThan(t.indexOf("PC11 Stand Part 1"));
+  });
+
   it("satır sonu tirelemesi bloğu bölmez", () => {
     const t = sayfaMetni([
       o(100, 300, "nachdem Sie sich vergewis"),

@@ -11,8 +11,8 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "TEST r5 (agac-ridgid-r4540)",
-    "yayinTarihi": "2026-12-13",
+    "revizyon": "TEST r6 (agac-ridgid-r4540)",
+    "yayinTarihi": "2026-12-15",
     "pdfUrl": "https://ornek.test/ridgid-r4540-en.pdf"
   },
   "parcalar": [
@@ -76,7 +76,7 @@
       "baslik": "DESIGNATION/EXPLANATION",
       "sayfaBaslangic": 4,
       "sayfaBitis": 4,
-      "metin": "DESIGNATION/EXPLANATION Safety Alert Indicates a potential personal injury hazard. To reduce the risk of injury, user must read and understand operator's manual before using this product. Read Operator's Manual Eye Protection Always wear eye protection with side shields marked to comply with ANSI Z87.1. No Hands Symbol Failure to keep your hands away from the blade will result in serious personal injury. Wet Conditions Alert Do not expose to rain or use in damp locations. Always watch for movement paying extra attention to potential areas where pinching could occur. Pinch Warning V Volts A Amperes Hz Hertz min Minutes ~/AC ⁿ₀ .../min Alternating Current No Load Speed Per Minute Lbs Pounds Kg Kilograms Voltage Current Frequency (cycles per second) Time Type of current Rotational speed, at no load Revolutions, strokes, surface speed, orbits, etc., per minute Unit of weight Unit of weight RPM Revolutions Per Minute Speed of rotation of machine PH:1 Phase 1 Double Insulation This is a 1 phase motor To reduce the risk of electric shock, this equipment has a polarized plug (one blade is wider than the other). This plug will fit in a polarized outlet only one way. If the plug does not fit fully in the outlet, reverse the plug. If it still does not fit, contact a qualified electrician to install the proper outlet. DO NOT change the plug in any way.",
+      "metin": "DESIGNATION/EXPLANATION Safety Alert Indicates a potential personal injury hazard. To reduce the risk of injury, user must read and understand operator's manual before using this product. Read Operator's Manual Eye Protection Always wear eye protection with side shields marked to comply with ANSI Z87.1. No Hands Symbol Failure to keep your hands away from the blade will result in serious personal injury. Wet Conditions Alert Do not expose to rain or use in damp locations. Always watch for movement paying extra attention to potential areas where pinching could occur. Pinch Warning V Volts Voltage A Amperes Current Hz Hertz Frequency (cycles per second) min Minutes Time ~/AC ⁿ₀ Alternating Current No Load Speed Type of current Rotational speed, at no load .../min Per Minute Revolutions, strokes, surface speed, orbits, etc., per minute Lbs Pounds Unit of weight Kg Kilograms Unit of weight RPM Revolutions Per Minute Speed of rotation of machine PH:1 Phase 1 Double Insulation This is a 1 phase motor To reduce the risk of electric shock, this equipment has a polarized plug (one blade is wider than the other). This plug will fit in a polarized outlet only one way. If the plug does not fit fully in the outlet, reverse the plug. If it still does not fit, contact a qualified electrician to install the proper outlet. DO NOT change the plug in any way.",
       "parcaEtiketi": null,
       "risk": true
     },

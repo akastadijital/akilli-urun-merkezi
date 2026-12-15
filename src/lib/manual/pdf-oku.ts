@@ -7,6 +7,10 @@
 // aşağıya, soldan sağa okunur (XY kesimi). Tablo hücreleri sütun sütun değil satır satır okunur. pdftotext'e göre ölçüm
 // (sözcük ikili sırası, 6 test kılavuzu): akış sırası 0,83–0,98 → bu okuma 0,90–1,00 (2026-12-13).
 //
+// Satır hizalı tablo (arıza tablosu: sorun | olası nedenler | çözümler) uzun hücreli olduğu için düzyazı sanılıp sütun sütun
+// okunuyordu: bütün sorun adları bir yerde, nedenleri ve çözümleri sayfanın başka yerinde kalıyordu (EMAX s.33-37, 3M s.27-28).
+// Böyle bölge önce satır bantlarına bölünür; her satır kendi içinde soldan sağa okunur (tabloBolgesi, 2026-12-15).
+//
 // Başlık işareti: sayfanın gövde yazısından belirgin büyük (≥ 1,3 kat) kısa satırın başına BASLIK_ISARETI konur; isle.ts
 // numarasız başlığı ("Forklift Safety", "Maintenance Schedule") buradan tanır. EMAX'ta gövdenin tamamı tek başlık altında
 // kalıyordu ("CALIFORNIA PROPOSITION 65 (part 1…40)") çünkü başlıklar numarasız ve büyük harfli değildi.
@@ -67,6 +71,44 @@ function bosluklar(araliklar: [number, number][]): { bas: number; son: number }[
   return out;
 }
 
+type Aralik = { bas: number; son: number };
+/** Numaralı liste maddesi ya da parça çağrısı ("PC11 Stand Part 1", "F9 …", "26 Hex Wrench", "3. …"). */
+const NUMARA = /^(?:[A-Z]{1,3} ?\d{1,3}[a-z]?|\d{1,3}[.)]?)(?:\s|$)/;
+
+/**
+ * Satır hizalı tablo mu: sütunlara bölünen bölgede en az blok taşıyan sütunun (sorun adları) bloklarının çoğunun üstü öbür
+ * her sütunda bir bloğun üstüyle aynı çizgide ve satırları ayıran, her sütunu kesen en az iki yatay boşluk var. Öyleyse bölge
+ * sütun sütun değil satır satır okunur (sorun → nedenleri → çözümleri). Yanlış tablo sanılmasın diye:
+ * - İki sütunda biri öbürünün en çok yarısı genişlikte olmalı (yan başlık, kısa soru sütunu). Eşit genişlikte iki sütunlu düzyazı
+ *   aynı satır ızgarasına oturduğu için paragraf başları rastlantıyla hizalanır (3M teknik özellikler sayfası).
+ * - Etiket sütunu numaralı madde ise tablo değil, sütunlara dökülmüş listedir (RIDGID parça listesi "PC1 … PC13"): sütun sütun.
+ */
+function tabloBolgesi(kutular: Kutu[], xb: Aralik[], yb: Aralik[], hm: number): boolean {
+  const sinir = [...xb].sort((a, b) => a.bas - b.bas);
+  const sutunlar: Kutu[][] = [...sinir.map(() => []), []];
+  for (const k of kutular) {
+    let i = 0;
+    while (i < sinir.length && k.x0 >= sinir[i].son - 0.01) i++;
+    sutunlar[i].push(k);
+  }
+  if (sutunlar.length < 2 || sutunlar.some((s) => s.length < 2)) return false;
+  const gen = (l: Kutu[]) => Math.max(...l.map((k) => k.x1)) - Math.min(...l.map((k) => k.x0));
+  if (sutunlar.length === 2) {
+    const [a, b] = sutunlar.map(gen);
+    if (Math.min(a, b) > 0.5 * Math.max(a, b)) return false;
+  }
+  const etiket = sutunlar.reduce((m, s) => (s.length < m.length ? s : m));
+  if (etiket.filter((k) => NUMARA.test(k.s)).length >= 0.6 * etiket.length) return false;
+  const digerleri = sutunlar.filter((s) => s !== etiket);
+  const hizali = etiket.filter((k) => digerleri.every((s) => s.some((q) => Math.abs(q.y1 - k.y1) <= 0.35 * hm))).length;
+  if (hizali < 0.75 * etiket.length) return false;
+  // Satır ayırıcı: her sütunu kesen yatay boşluk (boyu önemsiz: sıkışık tabloda satır arası 1-2 pt; JUKI hata kodu tablosu).
+  const kesen = yb.filter((g) =>
+    sutunlar.every((l) => l.some((k) => k.y0 >= g.son - 0.01) && l.some((k) => k.y1 <= g.bas + 0.01)),
+  );
+  return kesen.length >= 2;
+}
+
 /** XY kesimi: en geniş boşluktan böl (sütun ya da bant), parçaları sırayla oku. */
 function kes(kutular: Kutu[], hm: number): Kutu[] {
   if (kutular.length <= 1) return kutular;
@@ -80,12 +122,14 @@ function kes(kutular: Kutu[], hm: number): Kutu[] {
     const g = xb.find((x) => x.son - x.bas === enDikey)!;
     const sol = kutular.filter((k) => k.x1 <= g.bas + 0.01);
     const sag = kutular.filter((k) => k.x0 >= g.son - 0.01);
-    const iki = duzyazi(sol) && duzyazi(sag);
+    // Satır hizalı tablo: önce yatay bant (satır), sonra satır içinde sütunlar.
+    const tablo = yb.length > 0 && tabloBolgesi(kutular, xb, yb, hm);
+    const iki = duzyazi(sol) && duzyazi(sag) && !tablo;
     // Bir yanı şekil etiketi olan bölgede (JUKI: şekil solda, metni sağda; bölümler alt alta) önce yatay bant aranır.
     // Şekil etiketi yanı: kutuların çoğu 1-3 karakterlik çağrı harfi/numarası ("A", "B 1"), arada bir başlık olabilir.
     const etiket = (l: Kutu[]) => l.length > 0 && l.filter((k) => k.s.length <= 3).length >= 0.6 * l.length;
     const sekilYani = (duzyazi(sol) && etiket(sag)) || (duzyazi(sag) && etiket(sol));
-    const yatayVar = sekilYani && enYatay >= 0.8 * hm;
+    const yatayVar = (sekilYani && enYatay >= 0.8 * hm) || tablo;
     if (iki || ((duzyazi(sol) || duzyazi(sag)) && !yatayVar)) return [...kes(sol, hm), ...kes(sag, hm)];
   }
   if (yb.length) {
