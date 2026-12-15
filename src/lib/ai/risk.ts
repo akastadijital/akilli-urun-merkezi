@@ -5,6 +5,33 @@
 import { normalize } from "./text";
 
 /** Alt dize eşleşmesi. */
+/** Ani/beklenmedik çalışma (ISO 14118): makine üzerinde çalışırken hareket başlar. Normalize edilmiş alt dizeler (tr/en/de). */
+const ANI_CALISMA = [
+  "abrupt start",
+  "sudden start",
+  "unintentional start",
+  "unintended start",
+  "unexpected start",
+  "accidental start",
+  "start unexpectedly",
+  "starts unexpectedly",
+  "starting unexpectedly",
+  "plotzliches anlauf",
+  "plotzlichem anlauf",
+  "plotzlich anlauf",
+  "unbeabsichtigtes anlauf",
+  "unbeabsichtigtem anlauf",
+  "unbeabsichtigt anlauf",
+  "unerwartetes anlauf",
+  "unerwartetem anlauf",
+  "unerwartet anlauf",
+  "aniden calis",
+  "beklenmedik calis",
+  "beklenmedik sekilde calis",
+  "istemeden calis",
+  "kazara calis",
+];
+
 const SUBSTR = [
   // tr: elektrik / enerji
   "voltaj",
@@ -211,6 +238,9 @@ const SUBSTR = [
   "kendi kendine calis",
   "von selbst an",
   "von alleine an",
+  // Ani/beklenmedik çalışma uyarısı (ISO 14118): "accidents due to abrupt start of the sewing machine", "unintentional starting",
+  // "plötzliches Anlaufen". 2026-12-15, canlı ölçüm t1a: JUKI yağlama uyarısı sözlükte yoktu.
+  ...ANI_CALISMA,
 ];
 
 /**
@@ -292,7 +322,7 @@ export type RiskTuru = "sicak" | "elektrik" | "hareketli" | "basinc" | "kimyasal
 const TURLER: [RiskTuru, string[]][] = [
   ["sicak", ["sicak", "kizgin", "isitici", "isinmis", "isinan", "yanik", "eriyik", "hotend", "hot end", "hot surface", "hot nozzle", "hot bed", "heatbed", "heated", "molten", "scald", "burn", "overheat", "thermal runaway", "heiss", "verbruh", "verbrenn", "hitze", "uberhitz", "druckbett", "yangin", "fire hazard", "brandgefahr"]],
   ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "akim ", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electrical connection", "elektronik kutu", "kablo", "fuse", "circuit breaker", "elektronikbox", "verkabelung", "sicherung", "electric", "unplug", "disconnect power", "fisi cek", "fisini cek", "fisten cek", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
-  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs"]],
+  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs", ...ANI_CALISMA]],
   ["basinc", ["basinc", "pnomatik", "pnematik", "hidrolik", "pressur", "pneumat", "hydraul", "druck ablassen", "druck abzulassen", "druck abbauen", "unter druck", "druckleitung", "druckbehalter", "druckluft", "hochdruck", "uberdruck", "druckentlast"]],
   ["kimyasal", ["kimyasal", "cozucu", "aseton", "asit ", "zehir", "toksik", "chemical", "solvent", "acetone", "isopropyl", "fumes", "toxic", "corrosive", "flammable", "chemikalie", "losungsmittel", "aceton", "giftig", "dampf", " acid", "caustic", " lye ", "saure", "atzend"]],
   ["emniyet", ["emniyet", "atlat", "kopru", "devre disi", "koruyucu", "acil stop", "acil dur", "siper", "loto", "kilitleme", "kilitleyin", "kilidi", "etiketleme", "iptal et", "enerji kes", "enerjiyi kes", "enerjisini kes", "guvenlik", "safety", "sicherheit", "freischalt", "bypass", "by-pass", "baypas", "override", "interlock", "light curtain", "emergency stop", "lockout", "tagout", "lock out", "tag out", "safeguard", "guard", "tamper", "uberbruck", "umgeh", "schutztur", "schutzeinrichtung", "lichtschranke", "verriegel", "not-aus", "notaus", "not-halt", "nothalt", "schutzhaube", "deaktivier"]],

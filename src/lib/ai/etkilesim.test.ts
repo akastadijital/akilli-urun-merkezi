@@ -558,7 +558,11 @@ describe("LLM çağrısı düşerse tahmin yok", () => {
       }),
       { store, provider: hatali() },
     );
-    expect(secim?.answer.startsWith(messages.en.quote(41))).toBe(true);
+    // Seçilen bölüm iğne değiştirtiyor ("Replace the needle with a new one"): kılavuzun iğne değiştirme önkoşulu (s.12) başta
+    // (önkoşul uyarısı, 2026-12-15), ardından seçilen bölümün alıntısı.
+    expect(secim?.warning).toContain("Turn the power switch OFF before replacing the needle.");
+    expect(secim?.answer.startsWith(secim!.warning!)).toBe(true);
+    expect(secim?.answer.slice(secim!.warning!.length).trimStart().startsWith(messages.en.quote(41))).toBe(true);
   });
 
   it("riskli soruda uyarı yine başta", async () => {

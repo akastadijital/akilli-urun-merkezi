@@ -21,7 +21,10 @@ import { sohbetCumlesi } from "./sohbet";
 import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, turSirala, type RiskTuru } from "./risk";
 import {
   cumleler,
+  elTemasUyarisi,
   enerjiKesmeUyarisi,
+  isTurleri,
+  onkosulUyarisi,
   parcaUyarilari,
   talimatMi,
   tehlikeliTalimatlar,
@@ -103,7 +106,9 @@ export type TamOlay =
   | "duzeltme_vazgecti"
   | "kontrol_listesi"
   | "kontrol_sira"
-  | "llm_hatasi";
+  | "llm_hatasi"
+  | "onkosul_uyarisi"
+  | "el_temas_uyarisi";
 
 /**
  * Tam kılavuz modunun üst sınırı (tahmini jeton). Aşan kılavuzda parça moduna düşülür: yoksa her soru sağlayıcı hatası →
@@ -1272,6 +1277,28 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const ortusen = kullanilanUyarilar.filter((u) => u.turler.some((t) => turler.includes(t)) && ilgili(u));
     const enerji = kullanilanUyarilar.filter((u) => enerjiKesmeUyarisi(u.metin) && ilgili(u));
     gosterilen = ortusen.length > 0 ? ortusen : enerji;
+  }
+  // Önkoşul uyarısı (kilavuz-uyarisi.ts `onkosulUyarisi`, 2026-12-15; canlı ölçüm t1a: 10 kaçan uyarının 5'i): cevap ya da
+  // gösterilen alıntı makine üzerinde elle iş yaptırıyorsa (ayar, yağlama, temizlik, sökme/değiştirme) ve gösterilen uyarılar
+  // arasında enerji kesme yoksa, kılavuzun bu işe koyduğu enerji kesme önkoşulu başa eklenir (bölümün kendi uyarısı, yoksa
+  // kapsamı bu işi adlandıran uyarı: "… before beginning adjustments"). O da yoksa ve hiç uyarı yoksa, aynı prosedürün
+  // el/hareketli parça uyarısı ("take extreme caution not to allow your fingers to come in contact with the hook"). Yalnız ekler.
+  if (grounded) {
+    const alintiTalimatlari = llmYazdi ? [] : cumleler(body).filter((c) => talimatMi(c, loaded.manualLocale));
+    const talimatlar = [...cevapTalimatlari, ...alintiTalimatlari];
+    if (isTurleri(talimatlar).size > 0 && !gosterilen.some((u) => enerjiKesmeUyarisi(u.metin))) {
+      const onkosul = onkosulUyarisi(used, loaded.chunks, talimatlar);
+      if (onkosul) {
+        gosterilen = tekil([onkosul, ...gosterilen]);
+        deps.izle?.("onkosul_uyarisi");
+      } else if (gosterilen.length === 0) {
+        const el = kullanilanUyarilar.filter((u) => elTemasUyarisi(u) && ilgili(u));
+        if (el.length > 0) {
+          gosterilen = el;
+          deps.izle?.("el_temas_uyarisi");
+        }
+      }
+    }
   }
   gosterilen = gosterilen.slice(0, MAX_SERIT_UYARI);
   const risk = gosterilen.length > 0 || ag;
