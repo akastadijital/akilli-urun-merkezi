@@ -99,4 +99,43 @@ describe("supabaseUyumGirdileri", () => {
     expect(s.cagrilar[0].filtreler).toContainEqual(["slug", "b-urun"]);
     expect(s.cagrilar.filter((c) => c.tablo === "manual_chunks")).toHaveLength(0);
   });
+
+  it("isteğe bağlı üç sütunun hiçbiri yoksa (eski veritabanı) her birini ayrı denemede çıkarıp veriyi yine okur", async () => {
+    const eksikler = ["target_locales", "declaration_url", "gtin"];
+    let deneme = 0;
+    const db = {
+      from: () => {
+        let secim = "";
+        const b = {
+          select: (sutunlar: string) => ((secim = sutunlar), b),
+          is: () => b,
+          eq: () => b,
+          order: () => b,
+          then: (coz: (s: unknown) => unknown) => {
+            deneme++;
+            const eksik = eksikler.find((a) => secim.includes(a));
+            const sonuc = eksik
+              ? { data: null, error: { message: `column products.${eksik} does not exist` } }
+              : { data: [URUNLER[1]], error: null };
+            return Promise.resolve(sonuc).then(coz);
+          },
+        };
+        return b;
+      },
+    } as unknown as SupabaseClient;
+    const g = await supabaseUyumGirdileri(db);
+    expect(g.map((x) => x.urun.slug)).toEqual(["b-urun"]);
+    expect(deneme).toBe(4);
+  });
+
+  it("onay notu kılavuza taşınır (TEST onayı notta yazılmış olabilir)", async () => {
+    const s = sahteIstemci();
+    URUNLER[0].manuals[0].approvals = [{ approved_by: "X", note: "test onayı" } as { approved_by: string }];
+    try {
+      const g = await supabaseUyumGirdileri(s.db);
+      expect(g[0].kilavuzlar.find((x) => x.revizyon === "r2")?.onayNotu).toBe("test onayı");
+    } finally {
+      URUNLER[0].manuals[0].approvals = [{ approved_by: "X" }];
+    }
+  });
 });

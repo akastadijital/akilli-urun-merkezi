@@ -52,6 +52,16 @@ describe("uyumDenetle (2023/1230)", () => {
     expect(t.aciklama).toContain("Türkçe");
   });
 
+  it("küçük harfli ya da yalnızca notta yazılmış TEST onayı da üretici onayı sayılmaz", () => {
+    expect(madde({ ...tam, kilavuzlar: [kilavuz({ onaylayan: "Test onayı" })] }, "onay").durum).toBe("uyari");
+    expect(madde({ ...tam, kilavuzlar: [kilavuz({ onaylayan: "Ali Veli", onayNotu: "test — üretici onayı değildir" })] }, "onay").durum).toBe(
+      "uyari",
+    );
+    expect(madde({ ...tam, kilavuzlar: [kilavuz({ onaylayan: "Ali Veli", onayNotu: "Revizyon 2 kontrol edildi" })] }, "onay").durum).toBe(
+      "tamam",
+    );
+  });
+
   it("üreticinin PDF'i yoksa ya da https değilse uyarı (HTML yine indirilebilir)", () => {
     for (const pdfUrl of [null, "#", "http://ornek.test/k.pdf", "javascript:alert(1)"]) {
       expect(madde({ ...tam, kilavuzlar: [kilavuz({ pdfUrl })] }, "indirme").durum, String(pdfUrl)).toBe("uyari");
