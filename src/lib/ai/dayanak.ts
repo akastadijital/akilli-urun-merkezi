@@ -164,9 +164,11 @@ const ATLATMA =
  * "-madır" (yağlamadır) bilerek yok: ad + ek fiil olumlu cümlede de geçer.
  * "Keep hands away", "stay clear", "vermeiden", "fernhalten", "kaçının", "uzak durun" da yasaktır (güvenlik incelemesi
  * 2026-12-15, madde 8: "Stay clear of the blade while it is moving" alıntısıyla "Touch the blade while it is moving" geçiyordu).
+ * Numara kısaltması "No. 1", "No.2", "No. i 1" (PDF kırıntısı) olumsuzluk değildir: JUKI'nin "nut No. 2" alıntısı yasak sayılıp
+ * "Turn nut 2 clockwise" cümlesi reddediliyordu. Noktasız "no 2" olumsuz kalır (şüphede yasak).
  */
 const OLUMSUZ =
-  /\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|(?:is|are|was|were|did|wo|would|should|could|need|has|have|had)n'?t|without|avoid|refrain|prohibited|forbidden|stay (?:clear|away)|keep (?:(?:your|hands?|fingers?|hair|body|clothing|feet|face|children|bystanders|people|others|yourself|loose|long|all)\s+){0,3}(?:away|clear|out)|nicht|kein\w*|nie|niemals|ohne|verboten|untersagt|vermeid\w*|unterlass\w*|fernhalten|fernzuhalten|fern halten|degil|asla|hicbir|yasak\w*|kacinin\w*|sakinin\w*|uzak (?:durun|durunuz|tutun|tutunuz))\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z(?:s[ae](?:n[ıi]z)?)?|mal[ıi](?:d[ıiu]r)?|mel[ıi](?:d[ıiu]r)?|y[ıi]n[ıi]z|s[ıi]n|m[ae]s[ıi](?:n(?:[ıi]|[ae]|d[ae]n?))?|m[ae]k(?:t[ae]n?|l[ae])?|y[ae]c[ae]k\p{L}*|m[ıiuü][sş]\p{L}*)\b|\p{L}{2,}m[ıiuü]yor\p{L}*/u;
+  /\b(?:not|no(?!\.\s*(?:[a-z]\s+)?\d)|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|(?:is|are|was|were|did|wo|would|should|could|need|has|have|had)n'?t|without|avoid|refrain|prohibited|forbidden|stay (?:clear|away)|keep (?:(?:your|hands?|fingers?|hair|body|clothing|feet|face|children|bystanders|people|others|yourself|loose|long|all)\s+){0,3}(?:away|clear|out)|nicht|kein\w*|nie|niemals|ohne|verboten|untersagt|vermeid\w*|unterlass\w*|fernhalten|fernzuhalten|fern halten|degil|asla|hicbir|yasak\w*|kacinin\w*|sakinin\w*|uzak (?:durun|durunuz|tutun|tutunuz))\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z(?:s[ae](?:n[ıi]z)?)?|mal[ıi](?:d[ıiu]r)?|mel[ıi](?:d[ıiu]r)?|y[ıi]n[ıi]z|s[ıi]n|m[ae]s[ıi](?:n(?:[ıi]|[ae]|d[ae]n?))?|m[ae]k(?:t[ae]n?|l[ae])?|y[ae]c[ae]k\p{L}*|m[ıiuü][sş]\p{L}*)\b|\p{L}{2,}m[ıiuü]yor\p{L}*/u;
 /**
  * Amaç yan cümlesi ("To avoid serious personal injury, be sure to relieve all system pressure …") yasak değildir: önlemi
  * anlatan cümle olumsuzlama taşımak zorunda kalmaz (canlı t2a, EMAX kayış: doğru önlem cümlesi reddedilip cevap yanlış sayfaya
@@ -346,6 +348,58 @@ const KISA_ALINTI_SOZCUK = 4;
 const sozcukSayisi = (t: string) => (normalize(t).match(/[\p{L}\p{N}]+/gu) ?? []).length;
 /** Cümle, alıntısının köklerinin en az bu oranını paylaşmalı (aynı dil). */
 const ALINTI_ESIK = 0.6;
+/**
+ * Öncülle ölçülen cümlenin içerik köklerinin en az bu oranı alıntı + öncülde geçmeli: yeni kabul yolu olduğu için olağan
+ * eşikten (0.6) sıkı; canlı JUKI cümlelerinde 0.91 ve 0.92.
+ */
+const ZAMIR_ORTUSME_ESIK = 0.75;
+/** Öncül cümle en çok bu uzunlukta (sınırsız tablo artığı öncül sayılmaz). */
+const ONCUL_SINIR = 300;
+/** Göndermesi önceki cümlede olan zamir (alıntının ilk sözcüğü; tr/en/de, sadeleştirilmiş). */
+const ZAMIR = new Set(["it", "this", "these", "they", "those", "that", "es", "dies", "diese", "dieser", "dieses", "bu", "bunlar", "onlar"]);
+
+/**
+ * Zamirle başlayan birebir alıntının parçadaki her geçişinin öncülü: alıntıdan hemen önceki cümle (öncesinde cümle yoksa "";
+ * bölüm başlığı öncül sayılmaz). Kılavuz "1) The length of thread remaining at the needle tip … is shortened by turning nut
+ * No. 1 clockwise. 2) It is lengthened by turning the nut counterclockwise." der; doğru cevap "To lengthen the thread left at
+ * the needle tip, turn nut No. 1 counterclockwise" zamiri açar, köklerinin çoğu alıntıda değil öncüldedir (canlı, JUKI EN iplik
+ * ucu: doğru cevap reddedilip yanlış sayfanın alıntısına düşülüyordu). Alıntı zamirle başlamıyorsa [].
+ */
+function zamirOnculleri(alinti: string, c: ChunkRecord): string[] {
+  const q = duz(alinti).trim().split(" ").filter(Boolean);
+  if (!ZAMIR.has(q[0] ?? "")) return [];
+  const metin = c.content.replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, "");
+  const toklar = [...metin.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => ({ bas: m.index, n: normalize(m[0]).replace(/[^\p{L}\p{N}]+/gu, "") }));
+  const yerler: number[] = [];
+  for (let i = 0; i + q.length <= toklar.length; i++) {
+    let k = 0;
+    while (k < q.length && toklar[i + k].n === q[k]) k++;
+    if (k === q.length) yerler.push(toklar[i].bas);
+  }
+  return yerler.map((yer) => {
+    // Alıntının satırındaki madde numarası/işareti ve önceki cümlenin bitiş noktası atılır; öncül son cümle sınırından başlar.
+    const once = metin.slice(0, yer).replace(/[\s•*\-–]*(?:\(?\d{1,2}[.)])?[\s•*\-–]*$/u, "");
+    const govde = once.replace(/[.!?]+\s*$/u, "");
+    let bas = 0;
+    // Cümle sınırı: noktanın ardından büyük harf ya da madde numarası ("2)", "(2)"; "No. 1", "Nr. 2" kısaltmadır), ya da
+    // madde satırı başı.
+    for (const m of govde.matchAll(/[.!?](?=\s+(?:\p{Lu}|\(?\d{1,2}[.)]\s|[•*\-–]\s))|\n(?=\s*(?:\(?\d{1,2}[.)]|[•*\-–])\s)/gu))
+      bas = m.index + 1;
+    // Öncülün kendi madde numarası ("1)", "(1)") içerik değildir: sayı olarak referansa girip cümledeki başka bir sayıyı
+    // desteklemesin.
+    return once.slice(bas).trim().replace(/^[•*\-–]*\s*\(?\d{1,2}[.)]\s+/u, "");
+  });
+}
+
+/**
+ * İçerik ölçümünde kullanılacak öncül: alıntı parça metninde bir kez geçmeli (iki kez geçerse hangisini anlattığı belirsiz),
+ * öncesinde bir cümle olmalı ve öncül en çok ONCUL_SINIR uzunlukta olmalı; yoksa "".
+ */
+export function zamirOnculu(alinti: string, c: ChunkRecord): string {
+  const o = zamirOnculleri(alinti, c);
+  return o.length === 1 && o[0].length <= ONCUL_SINIR ? o[0] : "";
+}
+
 /** Birebir olmayan (yakın) alıntı en az bu kadar kök taşımalı ve gösterilen parçada olmalı. */
 const MIN_YAKIN_KOK = 6;
 /** Alıntısız (eski biçim) cümle, kullanılan parçaların köklerinin en az bu oranını paylaşmalı (aynı dil). */
@@ -449,9 +503,26 @@ export function dayanakDenetle(
       // köklerle ölçülemez, ama "sensörü devre dışı bırakın" gibi riskli iddia ilgisiz alıntıyla geçmesin).
       // Yasak: alıntının parçadaki yan cümlesindeki olumsuzluk cümlede aynı yerde (yüklem, koşul, "without") olmalı; yüklem yasağı
       // her yeri karşılar (yalnızca birebir alıntıda bağlam bilinir).
-      const alintiSinifi = kaynak && birebir(kaynak) ? alintiBaglamiSinif(alinti, kaynak) : olumsuzSinif(alinti);
+      let alintiSinifi = kaynak && birebir(kaynak) ? alintiBaglamiSinif(alinti, kaynak) : olumsuzSinif(alinti);
+      let referans = new Set(aKok);
+      let esik = ALINTI_ESIK;
+      // Zamirle başlayan alıntı ("It causes uneven tension.", "It is lengthened by …"): göndermesi öncül cümlededir. Öncülün yasağı
+      // her dilde ve her durumda korunmalı ("Do not wind … beyond 80 %. It causes …" alıntısıyla "Wind … beyond 80 %; it
+      // causes …" geçmesin); alıntı birden çok yerde geçiyorsa hepsinin öncülü (şüphede yasak). Aynı dilde cümle alıntıyla
+      // tutmuyorsa içerik tek öncülle birlikte ölçülür: cümle alıntının köklerinin hepsini taşımalı (alıntının söylediğini
+      // söylemeli; iki cümlenin sözcüklerinden yeni iddia kurulmasın: "counterclockwise" yerine öncüldeki "clockwise") ve eşik
+      // sıkıdır.
+      if (kaynak && birebir(kaynak)) {
+        for (const o of zamirOnculleri(alinti, kaynak)) alintiSinifi = new Set([...alintiSinifi, ...olumsuzSinif(o)]);
+        const oncul = ayniDil && ortusme(metin, referans) < ALINTI_ESIK ? zamirOnculu(alinti, kaynak) : "";
+        const metinKok = new Set(kokler(maddesiz(metin)));
+        if (oncul && aKok.every((w) => metinKok.has(w))) {
+          referans = new Set([...aKok, ...kokler(oncul)]);
+          esik = ZAMIR_ORTUSME_ESIK;
+        }
+      }
       const icerikTamam =
-        (!ayniDil || ortusme(metin, new Set(aKok)) >= ALINTI_ESIK) &&
+        (!ayniDil || ortusme(metin, referans) >= esik) &&
         (!riskli(metin) || riskDayanakli(metin, alinti, kaynak)) &&
         yasakKorunur(alintiSinifi, olumsuzSinif(metin));
       if (kaynak && icerikTamam) {

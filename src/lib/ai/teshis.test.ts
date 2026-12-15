@@ -158,7 +158,7 @@ describe("teşhis seçimi: asıl soru LLM'e gider (canlı t4b, EMAX 'squealing n
   const sorulan = (user: string) => user.slice(user.indexOf("<<<QUESTION"));
 
   it("soru olarak asıl soru, ayrı satırda seçilen bölüm gider; bölümün asıl soruya uyan parçası öne alınır", async () => {
-    const { provider, cagrilar } = sahte(["Troubleshooting Chart"], (user) =>
+    const { provider, cagrilar } = sahte(["Troubleshooting Chart"], () =>
       JSON.stringify({ parts: [{ text: "Adjust the belt tension.", quote: "Belt tension too loose: adjust the belt tension", id: "t2" }], sourceIds: ["t2"] }),
     );
     const a = await answerQuestion(secimIstegi(messages.en.teshis), { store: tabloStore, provider });
