@@ -341,13 +341,17 @@ const IS_FIILLERI: [IsTuru, RegExp][] = [
   ["temizlik", /\b(clean\w*|wipe\w*|wash\w*|flush\w*|blow (out|off)|rinse\w*|temizle\w*|yikay\w*|yikayin|reinig\w*|abwisch\w*|sauber\w*|ausblas\w*)\b/],
   [
     "degistirme",
-    /\b(replac\w*|install\w*|remov\w*|disassembl\w*|reassembl\w*|dismantl\w*|repair\w*|swap\w*|take (it |them )?(off|apart|out)|degistir\w*|sokun\w*|sokup|takin|takiniz|onar\w*|monte edin\w*|ersetz\w*|austausch\w*|tauschen|wechseln|gewechselt|ausbau\w*|einbau\w*|demontier\w*|montier\w*|reparier\w*|abnehmen|entfern\w*)\b/,
+    /\b(replac\w*|install\w*|remov\w*|disassembl\w*|reassembl\w*|dismantl\w*|repair\w*|swap\w*|take (it |them )?(off|apart|out)|degistir\w*|sokun\w*|sokup|takin|takiniz|cikarin|cikariniz|cikartin|cikartiniz|onar\w*|monte edin\w*|ersetz\w*|austausch\w*|tauschen|wechseln|gewechselt|ausbau\w*|einbau\w*|demontier\w*|montier\w*|reparier\w*|abnehmen|entfern\w*)\b/,
   ],
 ];
 
-/** Menü/ekran/parametre işi: makine üzerinde elle iş değildir ("Adjust Live Z", "set function setting No. 37"). */
+/**
+ * Menü/ekran/parametre işi: makine üzerinde elle iş değildir ("Adjust Live Z", "set function setting No. 37"). Ekran yalnızca
+ * gösterge bağlamında ("on the screen", "the display shows", "ekranda", "auf dem Bildschirm"): "Clean the intake screen",
+ * "Replace the display panel" elle iştir (güvenlik incelemesi 2026-12-15, madde 6).
+ */
 const YAZILIM_ISI =
-  /\b(menu\w*|settings|parameter\w*|function setting|display|screen|lcd|plc|firmware|software|app|password|g-?code|live z|calibrat\w*|wizard|ekran\w*|parametre\w*|menude|menuden|menusu\w*|einstellungen|anzeige|bildschirm|parameter)\b/;
+  /\b(menu\w*|settings|parameter\w*|function setting|lcd|plc|firmware|software|app|password|g-?code|live z|calibrat\w*|wizard|touch ?screen|on-?screen|(on|from|in) the (screen|display)|(screen|display) (shows|displays|reads|indicates)|ekranda\w*|ekrandan|ekranin\w*|parametre\w*|menude|menuden|menusu\w*|einstellungen|(auf|in) (der anzeige|dem bildschirm|dem display)|im display|parameter)\b/;
 /**
  * Sarf malzemesi/ürünle yapılan iş: fiil + (en çok birkaç belirleyici) + nesne öbeği çıkarılır, cümlenin kalanı yine taranır
  * ("Remove the filament" ısıtılmış makinede yapılır, "fişi çekin" demek çelişki olur; "Adjust the oil … on three sheets of
@@ -358,11 +362,12 @@ const SARF_NESNE =
 
 /**
  * İngilizce kılavuz alıntısında işin kendisi emirle başlamalı ("Adjust the blade height …", "If …, adjust its height …"):
- * anlatı içindeki amaç yan cümlesi ("Use the cleaning wipe … to clean it before you start") iş saymaz. Diğer dillerde ve LLM
- * cevabında bu süzgeç yok (şüphede uyar).
+ * anlatı içindeki amaç yan cümlesi ("Use the cleaning wipe … to clean it before you start") iş saymaz. Emrin önündeki "Always",
+ * "Never", "Be sure to", "You must", "Remember to", "Every 50 hours" de emir başıdır (güvenlik incelemesi 2026-12-15, madde 4:
+ * "Always lubricate the pivot points …" iş sayılmıyordu). Diğer dillerde ve LLM cevabında bu süzgeç yok (şüphede uyar).
  */
 const EN_IS_EMRI =
-  /(^|[,;:]\s*|\b(?:and|then|first|next|now|finally|also)\s+)(?:\d{1,2}[.)]\s*|[•▪●*\-–]\s*)?(?:please\s+)?(?:[a-z]+ly\s+)?(adjust|readjust|re-adjust|realign|align|re-tension|tension|retighten|tighten|loosen|reposition|lubricate|grease|oil|add|refill|top up|fill|clean|wipe|wash|flush|blow|rinse|replace|install|remove|disassemble|reassemble|dismantle|repair|swap|take)\b/;
+  /(^|[,;:]\s*|\b(?:and|then|first|next|now|finally|also|always|never|you must|you should|you need to|you have to|be sure to|make sure to|make sure you|remember to|do not forget to|it is necessary to|(?:every|each)\s+(?:\d+\s+)?[a-z]+)\s+)(?:\d{1,2}[.)]\s*|[•▪●*\-–]\s*)?(?:please\s+)?(?:[a-z]+ly\s+)?(adjust|readjust|re-adjust|realign|align|re-tension|tension|retighten|tighten|loosen|reposition|lubricate|grease|oil|add|refill|top up|fill|clean|wipe|wash|flush|blow|rinse|replace|install|remove|disassemble|reassemble|dismantle|repair|swap|take)\b/;
 export function isEmriBasta(cumle: string, dil: "tr" | "en" | "de"): boolean {
   return dil !== "en" || EN_IS_EMRI.test(normalize(cumle).trim());
 }
@@ -413,7 +418,7 @@ function tekilAd(w: string): string {
  * adjustments to the riving knife … or saw blade guard" → değiştirme: insert · değiştirme: blade · ayar: knife, guard (bıçak
  * yüksekliği ayarı bu uyarıyı almaz: ayar ile bıçak ayrı öğelerde). Fiil biçimi nesneyi doğrudan alır ("before replacing the
  * needle"), ad biçimi yalnız edatla ("adjustments to the riving knife"; "until the lubrication has been completed" nesnesiz).
- * Bağlı fiil sonrakinin nesnesini paylaşır ("removing or adjusting the guard"). Makinenin kendisi, aleti, aksesuarı ve
+ * Bağlı fiil sonrakinin nesnesini paylaşmaz ("removing or adjusting the guard": sökme nesnesiz). Makinenin kendisi, aleti, aksesuarı ve
  * belirleyici nesne değildir ("changing accessories, or storing power tools" nesnesiz); nesnesiz öğe türle eşleşir (şüphede uyar).
  * Türkçe/Almanca metinde nesne fiilden önce gelir: öğeler yalnız türdür.
  */
@@ -461,18 +466,18 @@ export function onkosulOgeleri(metin: string): "hepsi" | KapsamOgesi[] | null {
   if (t) {
     const kuyruk = n.slice(t.index);
     const fiiller = [...kuyruk.matchAll(EN_KAPSAM_FIILI)];
-    let sonraki: string[] | undefined;
     for (let i = fiiller.length - 1; i >= 0; i--) {
       const f = fiiller[i];
       const oge = kuyruk.slice(f.index + f[0].length, i + 1 < fiiller.length ? fiiller[i + 1].index : undefined);
       let nesneler: string[] | undefined;
-      if (/^\s+(or|and)\s+$/.test(oge)) nesneler = sonraki;
+      // Bağlı fiil ("removing or adjusting the guard") sonrakinin nesnesini paylaşmaz: nesnesiz kalır (şüphede uyar; virgüllü
+      // listede ilk fiil de nesnesizdi, güvenlik incelemesi 2026-12-15, madde 7).
+      if (/^[\s,]+(or|and)?\s*$/.test(oge)) nesneler = undefined;
       else if (AD_BICIMI.test(f[0])) {
         const edat = /^\s+(to|of|on)\s/.exec(oge);
         nesneler = edat ? basAdlar(oge.slice(edat[0].length)) : undefined;
       } else nesneler = basAdlar(oge);
       ogeler.unshift({ tur: enKapsamTuru(f[0]), ...(nesneler ? { nesneler } : {}) });
-      sonraki = nesneler;
     }
   }
   for (const tur of kapsam) if (!ogeler.some((o) => o.tur === tur)) ogeler.push({ tur });
@@ -518,10 +523,13 @@ const BOLUM_GERI = 6;
  * bakım kapsamı; eşitlikte kullanılan parçaya sayfaca en yakın. Talimatlar elle iş yaptırmıyorsa ya da uyan önkoşul yoksa
  * undefined.
  */
-export function onkosulUyarisi(used: ChunkRecord[], tum: ChunkRecord[], talimatlar: string[]): KilavuzUyarisi | undefined {
-  const isler = talimatlar
-    .map((t) => ({ n: ` ${normalize(t)} `, turler: isTurleri([t]) }))
-    .filter((x) => x.turler.size > 0);
+export function onkosulUyarisi(
+  used: ChunkRecord[],
+  tum: ChunkRecord[],
+  talimatlar: string[],
+  nesne: NesneKaynagi = {},
+): KilavuzUyarisi | undefined {
+  const isler = isListesi(talimatlar, nesne);
   if (isler.length === 0 || used.length === 0) return undefined;
   for (const u of used) {
     const i = tum.findIndex((c) => c.id === u.id);
@@ -541,6 +549,35 @@ export function onkosulUyarisi(used: ChunkRecord[], tum: ChunkRecord[], talimatl
   return adaylar[0].uyari;
 }
 
+/**
+ * Önkoşulun nesnesi nerede aranır (güvenlik incelemesi 2026-12-15, madde 2). Talimat cevap dilindedir, kapsam nesnesi kılavuz
+ * dilinde ("needle"): TR/DE cevapta nesne, talimatın dayandığı kılavuz alıntısında (`metinler[i]`, kılavuz dilinde) aranır;
+ * alıntı yoksa ve dil farklıysa (`joker[i]`) nesne şartı aranmaz (şüphede uyar).
+ */
+export type NesneKaynagi = { metinler?: string[]; joker?: boolean[] };
+type Is = { n: string; turler: Set<IsTuru>; joker: boolean };
+function isListesi(talimatlar: string[], nesne: NesneKaynagi): Is[] {
+  return talimatlar
+    .map((t, i) => ({
+      n: ` ${normalize(t)} ${normalize(nesne.metinler?.[i] ?? "")} `,
+      turler: isTurleri([t]),
+      joker: nesne.joker?.[i] === true,
+    }))
+    .filter((x) => x.turler.size > 0);
+}
+
+/**
+ * Gösterilen bir uyarı bu işlerin enerji kesme önkoşulunu zaten karşılıyor mu (önkoşul eklenmez): enerji kesme ya da kilitleme
+ * cümlesi, veri kaybı notu değil ve kapsamı bu işlerden birine uyuyor (kapsamsız "Turn off the power switch" uyar; "… before
+ * replacing the nozzle" kayış ayarını karşılamaz). Güvenlik incelemesi 2026-12-15, madde 3: herhangi bir enerji kesme uyarısı
+ * önkoşulu bastırıyordu.
+ */
+export function onkosulKarsilaniyor(metin: string, talimatlar: string[], nesne: NesneKaynagi = {}): boolean {
+  if (!enerjiKesmeUyarisi(metin) || VERI_KAYBI.test(` ${normalize(metin)} `)) return false;
+  const isler = isListesi(talimatlar, nesne);
+  return isler.length === 0 || onkosulIseUyar(metin, isler, true);
+}
+
 /** "before beginning adjustments" gibi hafif fiil: asıl iş nesnede, kapsam `KAPSAM`'la okunur. */
 const HAFIF_FIIL = /^(beginning|starting|performing|doing|carrying|attempting|working|making|conducting|undertaking)$/;
 /**
@@ -548,19 +585,21 @@ const HAFIF_FIIL = /^(beginning|starting|performing|doing|carrying|attempting|wo
  * aynı nesneyle). Bölüm içinde (`yerel`) kapsamsız önkoşul da uygulanır ("Turn off tractor engine and remove key", "before
  * the following work"), yeter ki açıkça başka bir nesneye bağlı olmasın ("… before checking the wiring" kayış ayarına değil).
  */
-function onkosulIseUyar(metin: string, isler: { n: string; turler: Set<IsTuru> }[], yerel: boolean): boolean {
+function onkosulIseUyar(metin: string, isler: Is[], yerel: boolean): boolean {
   const ogeler = onkosulOgeleri(metin);
   if (ogeler === "hepsi") return true;
   if (ogeler) {
     return ogeler.some((o) =>
-      isler.some((x) => x.turler.has(o.tur) && (!o.nesneler || o.nesneler.some((ad) => new RegExp(`\\b${ad}`).test(x.n)))),
+      isler.some(
+        (x) => x.turler.has(o.tur) && (x.joker || !o.nesneler || o.nesneler.some((ad) => new RegExp(`\\b${ad}`).test(x.n))),
+      ),
     );
   }
   if (!yerel) return false;
   const m = /\bbefore ([a-z]+ing) ((the|a|an|any|your|all)\s+)?([a-z]{3,})\b/.exec(` ${normalize(metin)} `);
   if (!m || HAFIF_FIIL.test(m[1]) || GENEL_NESNE.has(m[4])) return true;
   const kok = tekilAd(m[4]);
-  return isler.some((x) => new RegExp(`\\b${kok}`).test(x.n));
+  return isler.some((x) => x.joker || new RegExp(`\\b${kok}`).test(x.n));
 }
 
 /** El/parmak ya da hareketli parçayla temas uyarısı ("take extreme caution not to allow your fingers to come in contact with the hook"). */

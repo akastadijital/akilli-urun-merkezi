@@ -2,7 +2,7 @@
 // uydurmalardan: LLM kılavuz adımlarının arasına kılavuzda olmayan "bağlaç adım" ekliyordu.
 import { describe, expect, it } from "vitest";
 import { answerQuestion, type TamOlay } from "./answer";
-import { dayanakDenetle, metniParcala } from "./dayanak";
+import { alintiBaglamiOlumsuz, dayanakDenetle, metniParcala, secenekDayanagi } from "./dayanak";
 import type { LlmProvider } from "./provider";
 import type { ChunkRecord } from "./store";
 
@@ -278,6 +278,87 @@ describe("dayanakDenetle", () => {
 
   it("metniParcala satır içi madde numaralarını ayırır", () => {
     expect(metniParcala("1) Stop. 2) Clean it.\n3) Restart.").map((p) => p.metin)).toEqual(["1) Stop.", "2) Clean it.", "3) Restart."]);
+  });
+});
+
+describe("yasak ifadesi (güvenlik incelemesi 2026-12-15)", () => {
+  const hazne: ChunkRecord = {
+    id: "h1",
+    pageStart: 5,
+    sectionTitle: "Feed hopper safety",
+    partTag: null,
+    isRisk: true,
+    content:
+      "Always try to avoid reaching into the feed hopper while the conveyor is running. Be careful to avoid touching the blade during operation. To avoid touching the blade, wear cut-resistant gloves. Stay clear of the blade while it is moving. Keep your hands away from the pinch rollers when the motor runs.",
+  };
+  const kontrol = (metin: string, alinti: string, c: ChunkRecord = hazne) =>
+    dayanakDenetle([{ metin, alinti, id: c.id }], [c], [c], true, true);
+
+  it("kritik: 'try to avoid', 'be careful to avoid' ve eylemli amaç öbeği ('To avoid touching …,') yasaktır, silinmez", () => {
+    expect(
+      kontrol("Reach into the feed hopper while the conveyor is running.", "Always try to avoid reaching into the feed hopper while the conveyor is running").red,
+    ).toBe(true);
+    expect(kontrol("Touch the blade during operation.", "Be careful to avoid touching the blade during operation").red).toBe(true);
+    expect(kontrol("Touch the blade and wear cut-resistant gloves.", "To avoid touching the blade, wear cut-resistant gloves").red).toBe(true);
+    // Doğru yönde: yasak cümle yasak olarak anlatılırsa geçer.
+    expect(
+      kontrol("Do not reach into the feed hopper while the conveyor is running.", "Always try to avoid reaching into the feed hopper while the conveyor is running").red,
+    ).toBe(false);
+  });
+
+  it("'stay clear', 'keep … away', 'vermeiden', 'uzak durun' da yasaktır (madde 8)", () => {
+    expect(kontrol("Touch the blade while it is moving.", "Stay clear of the blade while it is moving").red).toBe(true);
+    expect(kontrol("Stay away from the blade while it is moving.", "Stay clear of the blade while it is moving").red).toBe(false);
+    expect(kontrol("Hold the pinch rollers when the motor runs.", "Keep your hands away from the pinch rollers when the motor runs").red).toBe(true);
+    const de: ChunkRecord = { ...hazne, id: "d1", content: "Berührung mit dem rotierenden Messer unbedingt vermeiden." };
+    expect(kontrol("Berühren Sie das rotierende Messer.", "Berührung mit dem rotierenden Messer unbedingt vermeiden", de).red).toBe(true);
+    const tr: ChunkRecord = { ...hazne, id: "r1", content: "Bıçak dönerken bıçaktan uzak durun." };
+    expect(kontrol("Bıçak dönerken bıçağa yakın durun.", "Bıçak dönerken bıçaktan uzak durun", tr).red).toBe(true);
+    expect(kontrol("Bıçak dönerken bıçaktan uzak durun.", "Bıçak dönerken bıçaktan uzak durun", tr).red).toBe(false);
+  });
+
+  it("alıntı yasağın yan cümlesinden kesilmiş parça olsa da yasak aranır (önce, ardından; tr/en)", () => {
+    const yasak: ChunkRecord = {
+      ...hazne,
+      id: "y1",
+      content:
+        "Never reach into the hopper while the conveyor belt is still moving.\nReaching into the rollers while the motor is running is not permitted.\nKonveyör bant hareket halindeyken hazneye elinizi sokmayın.",
+    };
+    expect(kontrol("Reach into the hopper while the conveyor belt is still moving.", "the conveyor belt is still moving", yasak).red).toBe(true);
+    expect(
+      kontrol("Reach into the rollers while the motor is running.", "Reaching into the rollers while the motor is running", yasak).red,
+    ).toBe(true);
+    expect(
+      kontrol("Konveyör bant hareket halindeyken hazneye elinizi sokun.", "Konveyör bant hareket halindeyken hazneye elinizi", yasak).red,
+    ).toBe(true);
+    expect(alintiBaglamiOlumsuz("the conveyor belt is still moving", yasak)).toBe(true);
+  });
+
+  it("başka yan cümledeki olumsuzluk alıntıyı olumsuzlamaz (koşul, bağlaçla gelen ikinci iş)", () => {
+    const tablo: ChunkRecord = {
+      ...hazne,
+      id: "t1",
+      isRisk: false,
+      content:
+        "If the motor does not start, check the fuse and the power cable.\nCheck the oil level daily and never overfill the tank.\nCheck the fuse if the machine does not start after cleaning.",
+    };
+    expect(kontrol("Check the fuse and the power cable.", "check the fuse and the power cable", tablo).red).toBe(false);
+    expect(kontrol("Check the oil level daily.", "Check the oil level daily", tablo).red).toBe(false);
+    expect(alintiBaglamiOlumsuz("Check the fuse", tablo)).toBe(false);
+    // Satır kayması (sonraki satır küçük harfle başlıyor) yan cümle sınırı değildir.
+    const kayik: ChunkRecord = { ...hazne, id: "k1", content: "Never reach into the hopper while\nthe conveyor belt is still moving." };
+    expect(alintiBaglamiOlumsuz("the conveyor belt is still moving", kayik)).toBe(true);
+  });
+
+  it("seçenek: alıntının yan cümlesi olumsuzsa ('does not light up') olumlu seçenek dayanak bulamaz", () => {
+    const panel: ChunkRecord = {
+      ...hazne,
+      id: "p1",
+      isRisk: false,
+      content: "The red lamp does not light up after the power switch is turned on.",
+    };
+    expect(secenekDayanagi("The red lamp lights up", "light up after the power switch is turned on", [panel], "p1", true)).toBeUndefined();
+    expect(secenekDayanagi("The red lamp does not light up", "light up after the power switch is turned on", [panel], "p1", true)).toBe(panel);
   });
 });
 

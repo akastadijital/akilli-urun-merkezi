@@ -25,6 +25,7 @@ import {
   enerjiKesmeUyarisi,
   isEmriBasta,
   isTurleri,
+  onkosulKarsilaniyor,
   onkosulUyarisi,
   parcaUyarilari,
   talimatMi,
@@ -375,6 +376,7 @@ const SINYAL_SOZCUGU = /^(?:warning|caution|danger|notice|note|important|uyari|d
  * alt başlığın adı ("Air pressure is too low") önceki parçanın sonunda kalır, satırları bu parçadadır (canlı t2a, EMAX "basınç
  * düşük": LLM satırların hangi soruna ait olduğunu göremedi, başka sorunun satırından cevap verdi). Eklenen metin kılavuzun
  * kendi metnidir; dayanak ve sayı denetimi bu metinle yapılır, kayıt değişmez. Önceki parça noktayla bitiyorsa eklenmez.
+ * Cevap reddedilip alıntıya düşülürse gösterilen, parçanın özgün metnidir (önek önceki sayfada olabilir).
  */
 export function kuyrukluParca(c: ChunkRecord, tum: ChunkRecord[]): ChunkRecord {
   const i = tum.findIndex((x) => x.id === c.id);
@@ -390,6 +392,10 @@ export function kuyrukluParca(c: ChunkRecord, tum: ChunkRecord[]): ChunkRecord {
   const harfli = sozcukler.filter((w) => /^\p{L}{3,}/u.test(w)).length;
   if (sozcukler.length < 2 || sozcukler.length > 12 || kuyruk.length > 100 || harfli < 2 || harfli < 0.6 * sozcukler.length) return c;
   if (SINYAL_SOZCUGU.test(normalize(kuyruk)) || /^(?:figure|fig|abb|abbildung|sekil)\b/.test(normalize(kuyruk))) return c;
+  // Yalnızca büyük harfle başlayan satır (başlık/tablo satırı adı): küçük harfle başlayan, sayfa düzeninde kaymış cümle
+  // parçasıdır ("…Never reach into the hopper while\nthe conveyor belt is still moving"), yasak sözcüğünü taşımaz
+  // (güvenlik incelemesi 2026-12-15, madde 5).
+  if (!/^\p{Lu}/u.test(kuyruk)) return c;
   if (normalize(c.content).startsWith(normalize(kuyruk))) return c;
   return { ...c, content: `${kuyruk}\n${c.content}` };
 }
@@ -945,6 +951,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   let alintiUyarisizTehlike = false;
   /** LLM'in ham cevabı (dayanak süzgecinden önce): emniyet taraması bunun üzerinden yapılır, atılan cümle uyarıyı düşürmesin. */
   let llmHam = "";
+  /** LLM cevaplarının cümle + kılavuz alıntısı parçaları (önkoşulun nesnesi kılavuz dilindeki alıntıda da aranır). */
+  let llmParcalari: CevapParcasi[] = [];
   /** Doğrulanmış netleştirici soru: varsa cevap budur (kılavuz iddiası yok, seçenekler kılavuzdan alıntılı). */
   let netSoru: ReturnType<typeof netSoruDogrula> = null;
   /** Kabul edilen cevap "checks" türündeyse adım adım kontrol maddeleri. */
@@ -976,6 +984,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   type Kabul = { ok: true; d: DayanakSonucu } | { ok: false; atilan: string[]; sayilar: string[] };
   const dayanakliKabul = (parsed: CevapAyrik, adaylar: ChunkRecord[]): Kabul => {
     hamaEkle(parsed.answer);
+    llmParcalari = [...llmParcalari, ...parsed.parcalar];
     const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale);
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");
     if (d.red) {
@@ -1006,7 +1015,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     } else if (sonuc.neden !== "az") deps.izle?.("kontrol_sira");
   };
   // Düz alıntı: uyarı cümlesi taşıyan parça kesilmez (uyarı yarıda kalmasın); uyarı yalnızca gösterilen metindeki uyarı cümlesinden.
-  const alinti = (top: ChunkRecord) => {
+  const alinti = (aday: ChunkRecord) => {
+    // LLM aşamasındaki önekli kopya değil, parçanın özgün metni ve sayfası (`kuyrukluParca`).
+    const top = loaded.chunks.find((c) => c.id === aday.id) ?? aday;
     alintiUyarilari = parcaUyarilari(top, loaded.chunks);
     const gosterilen = excerpt(top.content, top.isRisk || alintiUyarilari.length > 0);
     alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(gosterilen, loaded.manualLocale).length > 0;
@@ -1021,6 +1032,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    */
   const reddedildi = (parsed: CevapAyrik) => {
     hamaEkle(parsed.answer);
+    llmParcalari = [...llmParcalari, ...parsed.parcalar];
     alinti(enYakinParca(parsed.used, parsed.answer, parsed.parcalar.map((p) => p.alinti ?? "")));
     llmUyarilari = parsed.warnings;
     if (hits[0] && used[0]?.id !== hits[0].chunk.id)
@@ -1319,15 +1331,33 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // arasında enerji kesme yoksa, kılavuzun bu işe koyduğu enerji kesme önkoşulu başa eklenir (bölümün kendi uyarısı, yoksa
   // kapsamı bu işi adlandıran uyarı: "… before beginning adjustments"). O da yoksa ve hiç uyarı yoksa, aynı prosedürün
   // el/hareketli parça uyarısı ("take extreme caution not to allow your fingers to come in contact with the hook"). Yalnız ekler.
+  let serit = MAX_SERIT_UYARI;
   if (grounded) {
     const alintiTalimatlari = llmYazdi
       ? []
       : cumleler(body).filter((c) => talimatMi(c, loaded.manualLocale) && isEmriBasta(c, loaded.manualLocale));
     const talimatlar = [...cevapTalimatlari, ...alintiTalimatlari];
-    if (isTurleri(talimatlar).size > 0 && !gosterilen.some((u) => enerjiKesmeUyarisi(u.metin))) {
-      const onkosul = onkosulUyarisi(used, loaded.chunks, talimatlar);
+    // Talimatın nesnesi kılavuz dilindeki alıntısında da aranır (TR/DE cevap, EN kılavuz: "İğneyi değiştirin" ↔ "needle");
+    // alıntısı olmayan farklı dildeki talimatta nesne şartı aranmaz (güvenlik incelemesi 2026-12-15, madde 2).
+    const yalinT = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const talimatAlintisi = (t: string) => {
+      const tn = yalinT(t);
+      return llmParcalari
+        .filter((p) => p.alinti && (yalinT(p.metin).includes(tn) || tn.includes(yalinT(p.metin))))
+        .map((p) => p.alinti)
+        .join(" ");
+    };
+    const nesneMetinleri = [...cevapTalimatlari.map(talimatAlintisi), ...alintiTalimatlari.map(() => "")];
+    const nesne = {
+      metinler: nesneMetinleri,
+      joker: talimatlar.map((_, i) => i < cevapTalimatlari.length && !ayniDil && nesneMetinleri[i] === ""),
+    };
+    if (isTurleri(talimatlar).size > 0 && !gosterilen.some((u) => onkosulKarsilaniyor(u.metin, talimatlar, nesne))) {
+      const onkosul = onkosulUyarisi(used, loaded.chunks, talimatlar, nesne);
       if (onkosul) {
         gosterilen = tekil([onkosul, ...gosterilen]);
+        // Önkoşul, gösterilen kılavuz uyarılarından birini şeritten düşürmesin (güvenlik incelemesi 2026-12-15, madde 3).
+        serit = MAX_SERIT_UYARI + 1;
         deps.izle?.("onkosul_uyarisi");
       } else if (gosterilen.length === 0) {
         const el = kullanilanUyarilar.filter((u) => elTemasUyarisi(u) && ilgili(u));
@@ -1338,7 +1368,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       }
     }
   }
-  gosterilen = gosterilen.slice(0, MAX_SERIT_UYARI);
+  gosterilen = gosterilen.slice(0, serit);
   const risk = gosterilen.length > 0 || ag;
   const eksikUyari = risk && grounded && gosterilen.length === 0;
 

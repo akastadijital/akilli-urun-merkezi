@@ -129,16 +129,75 @@ const ATLATMA =
 /**
  * Olumsuzlama/yasak (tr/en/de). Kökler ≥4 harfli sözcüklere baktığı için "Do not open" ile "Open" aynı görünür; alıntı
  * yasaklıyorsa cümle de yasaklamalı. Türkçe olumsuz emir/ulaç ekleri (-mayın, -meyin, -madan, -maz, -mamalı) dahil.
+ * "Keep hands away", "stay clear", "vermeiden", "fernhalten", "kaçının", "uzak durun" da yasaktır (güvenlik incelemesi
+ * 2026-12-15, madde 8: "Stay clear of the blade while it is moving" alıntısıyla "Touch the blade while it is moving" geçiyordu).
  */
 const OLUMSUZ =
-  /\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|without|avoid|nicht|kein\w*|nie|niemals|ohne|verboten|degil|asla|hicbir|yasak\w*)\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z|mal[ıi]|mel[ıi]|y[ıi]n[ıi]z)\b/u;
+  /\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|without|avoid|refrain|prohibited|forbidden|stay (?:clear|away)|keep (?:(?:your|hands?|fingers?|hair|body|clothing|feet|face|children|bystanders|people|others|yourself|loose|long|all)\s+){0,3}(?:away|clear|out)|nicht|kein\w*|nie|niemals|ohne|verboten|untersagt|vermeid\w*|unterlass\w*|fernhalten|fernzuhalten|fern halten|degil|asla|hicbir|yasak\w*|kacinin\w*|sakinin\w*|uzak (?:durun|durunuz|tutun|tutunuz))\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z|mal[ıi]|mel[ıi]|y[ıi]n[ıi]z)\b/u;
 /**
  * Amaç yan cümlesi ("To avoid serious personal injury, be sure to relieve all system pressure …") yasak değildir: önlemi
  * anlatan cümle olumsuzlama taşımak zorunda kalmaz (canlı t2a, EMAX kayış: doğru önlem cümlesi reddedilip cevap yanlış sayfaya
- * düşüyordu). Emir olarak "Avoid …" ve amaç cümlesindeki "not/never" yine olumsuzdur.
+ * düşüyordu). Yalnızca yan cümle başındaki ve virgülle biten "To avoid <sonuç>," silinir. Eylem taşıyan amaç öbeği ("To avoid
+ * touching the blade," "To avoid contact with …,") eylem yasağıdır, silinmez; "try to avoid", "be careful to avoid", "you must
+ * avoid" yan cümle başında olmadığından yasak kalır (güvenlik incelemesi 2026-12-15, kritik: "Always try to avoid reaching into
+ * the feed hopper …" alıntısıyla "Reach into the feed hopper …" geçiyordu). Emir olarak "Avoid …" ve amaç cümlesindeki
+ * "not/never" yine olumsuzdur.
  */
-const AMAC_KACIN = /\b(?:in order to|so as to|to) avoid\b/g;
-const olumsuz = (t: string) => OLUMSUZ.test(normalize(t).replace(/[’]/g, "'").replace(AMAC_KACIN, " "));
+const AMAC_KACIN =
+  /(^|[.!?:;\n]\s*|\b(?:notice|note|caution|warning|important|danger|attention)\b\s*[:\-–—]?\s*)(?:in order to|so as to|to) avoid\b([^,.;:!?\n]{1,80}),/g;
+/** Amaç öbeğinde sonuç bildiren -ing sözcükleri ("To avoid overheating,", "To avoid injury from moving parts,"). */
+const SONUC_ING = new Set(["overheating", "hearing", "moving", "rotating", "flying", "falling", "clogging", "jamming", "freezing", "rusting", "tipping", "slipping"]);
+function amacSil(n: string): string {
+  return n.replace(AMAC_KACIN, (tam: string, bas: string, obek: string) => {
+    const eylem = (obek.match(/\p{L}+/gu) ?? []).some(
+      (w) => /^(?:contact\w*|touch\w*|reach\w*)$/.test(w) || (/ing$/.test(w) && !SONUC_ING.has(w)),
+    );
+    return eylem ? tam : `${bas} `;
+  });
+}
+const olumsuz = (t: string) => OLUMSUZ.test(amacSil(normalize(t).replace(/[’]/g, "'")));
+
+/**
+ * Alıntının parçadaki yan cümlesi olumsuz mu: alıntının kendisi, aynı yan cümlede ondan önceki sözcükler ve hemen ardındaki
+ * en çok 2 sözcük (bağlaçta durur). Kılavuzun "Never reach into the hopper while the conveyor belt is still moving" cümlesinden
+ * "the conveyor belt is still moving" parçası alıntılanıp "Reach into the hopper while the conveyor belt is still moving"
+ * yazılırsa alıntı tek başına olumsuz değildir (güvenlik incelemesi 2026-12-15, madde 5); "… is not permitted", Türkçe
+ * "… sokmayın" ve Almanca "… nicht öffnen" ardından gelir. Yan cümle sınırı: . ! ? ; : , ve sert satır sonu (sonraki satır
+ * küçük harfle başlıyorsa sayfa düzeni kaynaklı satır kaymasıdır, sınır değildir). Alıntı parçada birden çok yerde geçiyorsa
+ * herhangi biri olumsuzsa olumsuz (şüphede yasak). Alıntı parçada sözcük sözcük bulunamazsa yalnızca alıntıya bakılır.
+ */
+export function alintiBaglamiOlumsuz(alinti: string, c: ChunkRecord): boolean {
+  if (olumsuz(alinti)) return true;
+  const q = duz(alinti).trim().split(" ").filter(Boolean);
+  if (q.length === 0) return false;
+  const metin = `${c.sectionTitle}\n${c.content}`.replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, "");
+  const toklar = [...metin.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => ({
+    bas: m.index,
+    son: m.index + m[0].length,
+    ham: m[0],
+    n: normalize(m[0]).replace(/[^\p{L}\p{N}]+/gu, ""),
+  }));
+  // j-1 ile j arasında yan cümle sınırı var mı
+  const sinir = (j: number) => {
+    const ara = metin.slice(toklar[j - 1].son, toklar[j].bas);
+    return /[.!?;:,]/.test(ara) || (/\n/.test(ara) && !/^\p{Ll}/u.test(toklar[j].ham));
+  };
+  for (let i = 0; i + q.length <= toklar.length; i++) {
+    let tutar = true;
+    for (let k = 0; k < q.length && tutar; k++) tutar = toklar[i + k].n === q[k];
+    if (!tutar) continue;
+    let bas = i;
+    while (bas > 0 && i - bas < 40 && !sinir(bas)) bas--;
+    let son = i + q.length - 1;
+    for (let k = 0; k < 2 && son + 1 < toklar.length && !sinir(son + 1) && !BAGLAC.has(toklar[son + 1].n); k++) son++;
+    if (olumsuz(metin.slice(toklar[bas].bas, toklar[son].son))) return true;
+  }
+  return false;
+}
+/** Alıntının ardındaki bağlamı kesen bağlaçlar ("Check the fuse if the machine does not start": koşul alıntıyı olumsuzlamaz). */
+const BAGLAC = new Set(
+  "and or but then if when unless while until before after because so und oder aber dann wenn falls bevor nachdem weil ve veya ama ancak eger sonra once".split(" "),
+);
 
 /** Cümlenin içerik köklerinin kaçta kaçı referansta geçiyor (0-1). */
 function ortusme(metin: string, referans: Set<string>): number {
@@ -242,10 +301,12 @@ export function dayanakDenetle(
         (once && aKok.length >= MIN_YAKIN_KOK && yakin(once) ? once : undefined);
       // İçerik: aynı dilde kök örtüşmesi; her dilde risk sözcüğü ve yasak alıntıda da olmalı (farklı dilde cümle içeriği
       // köklerle ölçülemez, ama "sensörü devre dışı bırakın" gibi riskli iddia ilgisiz alıntıyla geçmesin).
+      // Yasak: alıntının parçadaki yan cümlesi olumsuzsa cümle de olumsuz olmalı (yalnızca birebir alıntıda yeri bilinir).
+      const alintiOlumsuz = kaynak && birebir(kaynak) ? alintiBaglamiOlumsuz(alinti, kaynak) : olumsuz(alinti);
       const icerikTamam =
         (!ayniDil || ortusme(metin, new Set(aKok)) >= ALINTI_ESIK) &&
         (!riskli(metin) || riskDayanakli(metin, alinti, kaynak)) &&
-        (!olumsuz(alinti) || olumsuz(metin));
+        (!alintiOlumsuz || olumsuz(metin));
       if (kaynak && icerikTamam) {
         tamam = true;
         dayandigi = kaynak;
@@ -302,12 +363,14 @@ export function secenekDayanagi(
   const aKok = kokler(a);
   if (aKok.length < MIN_SECENEK_KOK) return undefined;
   if (ATLATMA.test(normalize(metin))) return undefined;
-  if (olumsuz(a) && !olumsuz(metin)) return undefined;
   if (ayniDil && ortusme(metin, new Set(aKok)) < SECENEK_ESIK) return undefined;
   const d = duz(a);
   const birebir = (c: ChunkRecord) => duz(`${c.sectionTitle} ${c.content}`).includes(d);
   const once = id ? adaylar.find((c) => c.id === id) : undefined;
-  return once && birebir(once) ? once : adaylar.find(birebir);
+  const kaynak = once && birebir(once) ? once : adaylar.find(birebir);
+  // Alıntının yan cümlesi olumsuzsa ("does not start") seçenek de olumsuz olmalı.
+  if (!kaynak || (alintiBaglamiOlumsuz(a, kaynak) && !olumsuz(metin))) return undefined;
+  return kaynak;
 }
 
 /** Alıntının parçadaki yeri (sadeleştirilmiş metinde; adım adım kontrolün kılavuz sırası için). Birebir geçmiyorsa -1. */

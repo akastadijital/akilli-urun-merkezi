@@ -11,6 +11,7 @@ import {
   isEmriBasta,
   isTurleri,
   onkosulKapsami,
+  onkosulKarsilaniyor,
   onkosulOgeleri,
   onkosulUyarisi,
   uyariCumleleri,
@@ -89,8 +90,17 @@ describe("iş türü (cevabın yaptırdığı elle iş)", () => {
       "Remove the filament and cut its tip.",
       "Insert the USB flash drive and select the file.",
       "Check box specifications.",
+      "Adjust the value shown on the screen.",
+      "Ekrandaki değeri ayarlayın.",
     ])
       expect(isTurleri([t]).size, t).toBe(0);
+  });
+
+  it("ekran/gösterge yalnız gösterge bağlamında yazılım işidir: elek, filtre, panel elle iştir (güvenlik incelemesi 2026-12-15, madde 6)", () => {
+    expect([...isTurleri(["Clean the intake screen."])]).toEqual(["temizlik"]);
+    expect([...isTurleri(["Remove the screen filter and wash it."])].sort()).toEqual(["degistirme", "temizlik"]);
+    expect([...isTurleri(["Replace the display panel."])]).toEqual(["degistirme"]);
+    expect([...isTurleri(["Kapağı çıkarın."])]).toEqual(["degistirme"]);
   });
 });
 
@@ -103,6 +113,19 @@ describe("kılavuz alıntısında iş emri (İngilizce)", () => {
     expect(isEmriBasta("Make sure the steel sheet is clean and there's no grease on it.", "en")).toBe(false);
     expect(isEmriBasta("Kompresyon makaralarını yağlayın.", "tr")).toBe(true);
   });
+
+  it("emrin önündeki 'Always', 'Never', 'Be sure to', 'You must', 'Remember to', 'Every 50 hours' emir başıdır (madde 4)", () => {
+    for (const t of [
+      "Always lubricate the pivot points with light oil.",
+      "Be sure to clean the intake screen daily.",
+      "You must grease the fitting every 50 hours.",
+      "Every 50 hours grease the fitting.",
+      "Remember to adjust the belt tension monthly.",
+      "Never adjust the tiller while the tractor is running.",
+    ])
+      expect(isEmriBasta(t, "en"), t).toBe(true);
+    expect(isEmriBasta("The cleaning wipe is used to clean the sheet.", "en")).toBe(false);
+  });
 });
 
 describe("önkoşul kapsamı", () => {
@@ -114,14 +137,20 @@ describe("önkoşul kapsamı", () => {
     expect(onkosulKapsami("Turn off tractor engine and remove key")).toBeNull();
   });
 
-  it("kapsam öğeleri: tür ve nesne aynı yan cümleden; fiil nesneyi doğrudan, ad biçimi edatla alır; bağlı fiil nesneyi paylaşır", () => {
+  it("kapsam öğeleri: tür ve nesne aynı yan cümleden; fiil nesneyi doğrudan, ad biçimi edatla alır; bağlı fiil nesnesiz kalır", () => {
     expect(onkosulOgeleri("Turn the power switch OFF before replacing the needle.")).toEqual([{ tur: "degistirme", nesneler: ["needle"] }]);
     expect(onkosulOgeleri("Unplug the saw before changing the blades.")).toEqual([{ tur: "degistirme", nesneler: ["blade"] }]);
     expect(
       onkosulOgeleri("⚠ ADDED WARNING: Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; reinstall them before cutting."),
     ).toEqual([
-      { tur: "degistirme", nesneler: ["guard", "pawl", "knife"] },
+      // "removing or adjusting the …": bağlı fiil sonrakinin nesnesini paylaşmaz, şüphede uyar (güvenlik incelemesi 2026-12-15, madde 7).
+      { tur: "degistirme" },
       { tur: "ayar", nesneler: ["guard", "pawl", "knife"] },
+    ]);
+    expect(onkosulOgeleri("Disconnect power before cleaning, lubricating or adjusting the blade guard.")).toEqual([
+      { tur: "temizlik" },
+      { tur: "yaglama" },
+      { tur: "ayar", nesneler: ["guard"] },
     ]);
     expect(onkosulOgeleri("Turn the power off before adjusting the belt tension to prevent injury.")).toEqual([{ tur: "ayar", nesneler: ["tension"] }]);
     // RIDGID s.7: ayar yalnız rıza bıçağı/koruyucuya; bıçak değiştirme ayrı öğe.
@@ -226,6 +255,25 @@ describe("onkosulUyarisi", () => {
     const tum = [BAKIM, ...SORUN];
     expect(onkosulUyarisi([SORUN[1]], tum, ["Check that both belts are properly tightened."])?.sayfa).toBe(24);
     expect(onkosulUyarisi([SORUN[1]], tum, ["Replace the wiring harness."])?.sayfa).toBe(53);
+  });
+
+  it("farklı dilde talimat: nesne kılavuz dilindeki alıntısında aranır; alıntı yoksa nesne şartı aranmaz (madde 2)", () => {
+    const tum = [IGNE, HATA];
+    // TR talimatta "needle" geçmez: alıntı verilmezse işe özgü önkoşul bulunamıyordu.
+    expect(onkosulUyarisi([HATA], tum, ["İğneyi yenisiyle değiştirin."])).toBeUndefined();
+    expect(onkosulUyarisi([HATA], tum, ["İğneyi yenisiyle değiştirin."], { metinler: ["Replace the needle with a new one"] })?.sayfa).toBe(12);
+    expect(onkosulUyarisi([HATA], tum, ["Nadel durch eine neue ersetzen."], { joker: [true] })?.sayfa).toBe(12);
+    // Alıntı başka nesne söylüyorsa yine eşleşmez.
+    expect(onkosulUyarisi([HATA], tum, ["Kumaşı çıkarın."], { metinler: ["Remove the fabric"] })).toBeUndefined();
+  });
+
+  it("gösterilen enerji kesme uyarısı önkoşulu yalnız bu işi kapsıyorsa karşılar; veri kaybı notu karşılamaz (madde 3)", () => {
+    expect(onkosulKarsilaniyor("Turn off the printer before replacing the nozzle.", ["Adjust the belt tension."])).toBe(false);
+    expect(onkosulKarsilaniyor("Turn off the printer before replacing the nozzle.", ["Replace the nozzle."])).toBe(true);
+    expect(onkosulKarsilaniyor("Turn the power switch off.", ["Adjust the belt tension."])).toBe(true);
+    expect(onkosulKarsilaniyor("Turn air supply and electrical power off before beginning maintenance.", ["Adjust the belt tension."])).toBe(true);
+    expect(onkosulKarsilaniyor("If the power is turned off while the needle moves, the setting data will be lost.", ["Adjust the needle bar."])).toBe(false);
+    expect(onkosulKarsilaniyor("The hook area may be hot after operation.", ["Clean the hook."])).toBe(false);
   });
 
   it("veri kaybı notu önkoşul değildir; iş yoksa önkoşul yoktur", () => {
@@ -348,5 +396,90 @@ describe("answerQuestion: el/parmak teması uyarısı (JUKI kanca yağı, t1a 'g
     expect(a?.risk).toBe(true);
     expect(a?.warning).toContain("fingers to come in contact with the hook");
     expect(olaylar).toContain("el_temas_uyarisi");
+  });
+});
+
+/** Sorgu yeniden yazmada verilen bölümü seçen; cevapta TR/EN metin + kılavuz alıntısı ve istemdeki uyarı numaralarını veren sahte LLM. */
+function uyarili(baslik: string, parcalar: { text: string; quote: string; id: string }[], uyariMetinleri: string[] = []): LlmProvider {
+  return {
+    name: "sahte:onkosul2",
+    async complete(i: LlmIstek) {
+      if (i.system.includes("search keywords")) return JSON.stringify({ titles: [baslik], keywords: ["hook", "needle", "clean"] });
+      const numaralar = uyariMetinleri
+        .map((m) => new RegExp(`\\[(U\\d+) \\| page \\d+(?:-\\d+)?\\] [^\\n]*${m}`).exec(i.user)?.[1])
+        .filter((x): x is string => !!x);
+      return JSON.stringify({
+        mode: "answer",
+        kind: "steps",
+        parts: parcalar.map((p) => ({ ...p, check: 0 })),
+        sourceIds: [...new Set(parcalar.map((p) => p.id))],
+        warnings: numaralar,
+        question: "",
+        options: [],
+      });
+    },
+  };
+}
+
+describe("answerQuestion: önkoşul bastırma, şerit tavanı ve farklı dil (güvenlik incelemesi 2026-12-15, madde 2-3)", () => {
+  const kanca = parca(
+    "kanca2",
+    10,
+    "Hook maintenance",
+    [
+      "WARNING: The hook area may be hot after operation; do not touch it with bare hands.",
+      "CAUTION: Keep fingers away from the moving hook to avoid injury.",
+      "WARNING: Turn off the machine before replacing the needle.",
+      "Clean the hook with a brush.",
+    ].join("\n"),
+  );
+  const bakim = parca("bakim3", 4, "Maintenance safety", "WARNING: Unplug the machine before cleaning.");
+  const igne = parca("igne2", 12, "Replacing the needle", "WARNING: Turn the power switch OFF before replacing the needle.\nLoosen the needle clamp screw.");
+  const kirik = parca(
+    "kirik",
+    50,
+    "Troubleshooting",
+    "Needle breaks: The needle is bent or blunt. Replace the needle with a new needle of the correct size.",
+  );
+  const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks: [bakim, kanca, igne, kirik] }) };
+
+  it("başka işe bağlı enerji kesme uyarısı önkoşulu bastırmaz; önkoşul gösterilen iki uyarıyı şeritten düşürmez", async () => {
+    const olaylar: string[] = [];
+    const a = await answerQuestion(
+      { productSlug: "dikis", locale: "en", sessionId: "onkosul-0101", question: "how do i clean the hook" },
+      {
+        store,
+        provider: uyarili(
+          kanca.sectionTitle,
+          [{ text: "Clean the hook with a brush.", quote: "Clean the hook with a brush", id: "kanca2" }],
+          ["may be hot after operation", "Keep fingers away from the moving hook", "before replacing the needle"],
+        ),
+        izle: (o) => olaylar.push(o),
+      },
+    );
+    expect(a?.handoff).toBe(false);
+    expect(olaylar).toContain("onkosul_uyarisi");
+    expect(a?.warning).toContain("Unplug the machine before cleaning");
+    expect(a?.warning).toContain("may be hot after operation");
+    expect(a?.warning).toContain("Keep fingers away from the moving hook");
+  });
+
+  it("TR cevap, EN kılavuz: talimatın nesnesi alıntısından okunur, iğne değiştirme önkoşulu gösterilir", async () => {
+    const olaylar: string[] = [];
+    const a = await answerQuestion(
+      { productSlug: "dikis", locale: "tr", sessionId: "onkosul-0102", question: "iğne kırılıyor ne yapayım" },
+      {
+        store,
+        provider: uyarili("Troubleshooting", [
+          { text: "İğne eğrilmiş ya da körelmiş olabilir.", quote: "The needle is bent or blunt", id: "kirik" },
+          { text: "İğneyi doğru boyda yeni bir iğneyle değiştirin.", quote: "Replace the needle with a new needle of the correct size", id: "kirik" },
+        ]),
+        izle: (o) => olaylar.push(o),
+      },
+    );
+    expect(a?.handoff).toBe(false);
+    expect(a?.answer).toContain("İğneyi doğru boyda yeni bir iğneyle değiştirin");
+    expect(olaylar).toContain("onkosul_uyarisi");
+    expect(a?.warning).toContain("before replacing the needle");
   });
 });

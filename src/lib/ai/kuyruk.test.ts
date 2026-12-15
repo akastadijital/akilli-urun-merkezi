@@ -58,4 +58,31 @@ describe("kuyrukluParca", () => {
     expect(a?.sources.map((s) => s.pageStart)).toEqual([34]);
     expect(a?.answer).toContain("air filter");
   });
+
+  it("küçük harfle başlayan satır (sayfa düzeninde kaymış cümle parçası) eklenmez (güvenlik incelemesi 2026-12-15, madde 5)", () => {
+    const t = [{ ...tablo[0], content: "Contact local power company. Never reach into the hopper while\nthe conveyor belt is" }, tablo[1]];
+    expect(kuyrukluParca(tablo[1], t)).toBe(tablo[1]);
+  });
+
+  it("LLM cevabı reddedilip alıntıya düşülürse parçanın özgün metni gösterilir (önek önceki sayfada olabilir)", async () => {
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system }) {
+        if (system.includes("search keywords")) return JSON.stringify({ titles: ["Troubleshooting Chart (part 2)"], keywords: ["air demand", "blocked air filter"] });
+        // Kılavuzda olmayan adım: dayanak denetimi reddeder, düzeltme turunda da aynı cevap.
+        return JSON.stringify({
+          mode: "answer",
+          kind: "steps",
+          parts: [{ text: "Replace the compressor motor with a larger one.", quote: "Replace the compressor motor with a larger one", id: "t2" }],
+          sourceIds: ["t2"],
+        });
+      },
+    };
+    const a = await answerQuestion(req("air pressure is low"), { store, provider });
+    expect(a?.handoff).toBe(false);
+    expect(a?.answer).toContain("Air demand too high");
+    expect(a?.answer).not.toContain("Air pressure is too low");
+    expect(a?.answer).not.toContain("compressor motor");
+    expect(a?.sources.map((s) => s.pageStart)).toEqual([34]);
+  });
 });
