@@ -637,23 +637,42 @@ describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)",
     expect(a?.warning).toContain("FALLING OBJECTS Keep out");
   });
 
-  it("çok uzun uyarı sözcük sınırında kesilir", async () => {
-    const uzun = parca(
-      "u1",
-      "Wartung",
-      `WARNUNG: ${"Vor jeder Wartung den Netzstecker ziehen und warten, bis alle beweglichen Teile vollständig stillstehen ".repeat(3).trim()}. Die Abdeckung abnehmen.`,
-      9,
-    );
+  const uzunUyariAlintisi = async (metin: string) => {
+    const uzun = parca("u1", "Wartung", `${metin} Die Abdeckung abnehmen.`, 9);
     const provider: LlmProvider = {
       name: "test",
       complete: async () => JSON.stringify({ answer: "Die Abdeckung abnehmen.", sourceIds: ["u1"], warnings: ["U1"] }),
     };
     const a = await answerQuestion(req("wartung abdeckung abnehmen", { locale: "de" }), { store: store([uzun], "de"), provider });
-    const alinti = /„([^“]*)“/.exec(a?.warning ?? "")?.[1] ?? "";
+    return /„([^“]*)“/.exec(a?.warning ?? "")?.[1] ?? "";
+  };
+
+  it("çok uzun uyarı sözcük sınırında kesilir (kesilen kısımda yasak, emir ya da tehlike yok)", async () => {
+    // Tek cümle (uyarılar cümle cümle ayrılır): baştaki uyarı, 240 karakterden sonrası yalnızca başvuru bilgisi.
+    const bas = "WARNUNG: Vor jeder Wartung den Netzstecker ziehen und warten, bis alle beweglichen Teile vollständig stillstehen";
+    const kuyruk = ", weitere Informationen zu diesem Thema finden Sie im Abschnitt Ersatzteile auf Seite zwölf sowie im Anhang dieser Betriebsanleitung und in der Ersatzteilliste des Herstellers mit den Bestellnummern.";
+    const alinti = await uzunUyariAlintisi(bas + kuyruk);
     expect(alinti.endsWith("…")).toBe(true);
     expect(alinti.length).toBeLessThanOrEqual(241);
+    expect(alinti).toContain("stillstehen");
     // kesilen son sözcük tam bir sözcüktür
     const son = alinti.slice(0, -1).split(" ").pop() ?? "";
-    expect(`WARNUNG: ${"Vor jeder Wartung den Netzstecker ziehen und warten, bis alle beweglichen Teile vollständig stillstehen ".repeat(3)}`.split(/\s+/)).toContain(son);
+    expect((bas + kuyruk).split(/\s+/)).toContain(son);
+  });
+
+  it("kesilecek kısım yasak ya da tehlike taşıyorsa uyarı kesilmez (en çok 420 karakter, sonra sözcük sınırında)", async () => {
+    const bas =
+      "WARNUNG: Vor jeder Wartung den Netzstecker ziehen und warten, bis alle beweglichen Teile vollständig stillstehen, und die Maschine gegen unbeabsichtigtes Einschalten sichern, damit niemand verletzt wird und an der Maschine keine Teile beschädigt werden können";
+    // Yasak tümüyle 240. karakterden sonra: kısaltma onu atardı.
+    expect(bas.length).toBeGreaterThan(240);
+    const korunan = `${bas}; niemals ohne montierte Schutzhaube arbeiten.`;
+    expect(korunan.length).toBeGreaterThan(240);
+    expect(await uzunUyariAlintisi(korunan)).toBe(korunan);
+    const cokUzun = `${bas}${"; niemals ohne montierte Schutzhaube arbeiten und immer eine Schutzbrille tragen".repeat(4)}.`;
+    const alinti = await uzunUyariAlintisi(cokUzun);
+    expect(cokUzun.length).toBeGreaterThan(420);
+    expect(alinti.endsWith("…")).toBe(true);
+    expect(alinti.length).toBeLessThanOrEqual(421);
+    expect(alinti.length).toBeGreaterThan(300);
   });
 });

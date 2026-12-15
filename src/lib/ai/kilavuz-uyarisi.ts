@@ -270,7 +270,8 @@ export function uyariCumleleri(metin: string): string[] {
 const KORUNAN =
   /\b(warning|caution|danger|notice|note|important|attention|uyari|dikkat|tehlike|onemli|not|warnung|warnhinweis|vorsicht|gefahr|achtung|hinweis|wichtig|never|no|do|does|don'?t|doesn'?t|cannot|can'?t|won'?t|always|must|only|keep|stop|wear|wait|allow|avoid|ensure|make sure|unplug|disconnect|lock\w*|switch\w*|turn\w*|shut\w*|before|until|while|nie|niemals|nicht|kein\w*|ohne|verboten|immer|stets|nur|muss\w*|tragen|halten|warten|bevor|ausschalten|abschalten|trennen|asla|mutlaka|daima|sakin\w*|yasak\w*|yalnizca|sadece|hicbir|once\w*|bekle\w*|kapat\w*|cek\w*|\w+(ma|me)(yin|yiniz|mali|meli|malidir|melidir)|hazard\w*|gefahr\w*|tehlik\w*|sharp|scharf\w*|keskin|laser|radiat\w*|strahl\w*|explo\w*|patla\w*|fire|feuer\w*|brand\w*|yangin\w*|burn\w*|verbrenn\w*|yanik\w*|shock\w*|schlag\w*|carp\w*|crush\w*|quetsch\w*|ezil\w*|sikis\w*|entangl\w*|einzug\w*|kickback\w*|ruckschlag\w*|cut\w*|schnitt\w*|schneid\w*|kesi\w*|fall\w*|sturz\w*|slip\w*|rutsch\w*|pinch\w*|einklemm\w*|noise|larm\w*|gurultu\w*|dust|staub\w*|fume\w*|dampf\w*|buhar\w*|steam|toxic|gift\w*|zehir\w*|chemi\w*|kimya\w*)\b/;
 /** Gösterimin kırpabileceği metin mi: korunan sözcük de risk sözlüğü de tutmuyor. */
-const kirpilabilir = (t: string) => !KORUNAN.test(normalize(t)) && !detectRisk(t);
+/** Metin kırpılabilir mi: yasak/olumsuzlama, kip, önlem fiili, tehlike adı ya da risk taşımıyorsa (şerit gösterimi ve kısaltma). */
+export const kirpilabilir = (t: string) => !KORUNAN.test(normalize(t)) && !detectRisk(t);
 /** Bölüm başlığının karşılaştırma biçimi: baştaki numara ve devam eki atılır ("6. SCHMIERUNG (part 2)" = "schmierung"). */
 const baslikBicimi = (t: string) =>
   normalize(t)

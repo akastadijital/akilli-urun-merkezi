@@ -25,6 +25,7 @@ import {
   enerjiKesmeUyarisi,
   isEmriBasta,
   isTurleri,
+  kirpilabilir,
   onkosulKarsilaniyor,
   onkosulUyarisi,
   parcaUyarilari,
@@ -1580,6 +1581,8 @@ async function kaydet(deps: AnswerDeps, kayit: Omit<Parameters<ChatLogger>[0], "
 /** Şeritte en çok bu kadar kılavuz cümlesi (uzun şerit okunmaz). */
 const MAX_SERIT_UYARI = 2;
 const MAX_UYARI_UZUNLUK = 240;
+/** Kesilecek kısım korunan sözcük (yasak, emir, önlem, tehlike) taşıyorsa şeritteki uyarının üst sınırı. */
+const MAX_UYARI_UZUNLUK_KORUNAN = 420;
 /** CLAUDE.md değişmez kuralı: bu türlerde "yetkili teknisyen" cümlesi her zaman. */
 const TEKNISYEN: RiskTuru[] = ["elektrik", "basinc", "emniyet"];
 
@@ -1596,7 +1599,17 @@ function tekil<T extends KilavuzUyarisi>(liste: T[]): T[] {
 function kisalt(t: string, bolum?: string): string {
   const s = uyariGosterimi(t.replace(/^[\s•*\-–\u0095\u25a0]+/u, ""), bolum).trim();
   if (s.length <= MAX_UYARI_UZUNLUK) return s;
-  const kes = s.slice(0, MAX_UYARI_UZUNLUK);
-  const bosluk = kes.lastIndexOf(" ");
-  return `${(bosluk > MAX_UYARI_UZUNLUK * 0.6 ? kes.slice(0, bosluk) : kes).replace(/[\s,;:–—-]+$/, "")}…`;
+  const kirp = (n: number) => {
+    const kes = s.slice(0, n);
+    const bosluk = kes.lastIndexOf(" ");
+    return (bosluk > n * 0.6 ? kes.slice(0, bosluk) : kes).replace(/[\s,;:–—-]+$/, "");
+  };
+  let gorunen = kirp(MAX_UYARI_UZUNLUK);
+  // Kesilecek kısım yasak, emir, önlem ya da tehlike taşıyorsa uyarı daha uzun gösterilir ("… the means to avoid kickback and
+  // all other warnings …"): şerit uyarının emniyet kısmını kesmesin.
+  if (!kirpilabilir(s.slice(gorunen.length))) {
+    if (s.length <= MAX_UYARI_UZUNLUK_KORUNAN) return s;
+    gorunen = kirp(MAX_UYARI_UZUNLUK_KORUNAN);
+  }
+  return `${gorunen}…`;
 }
