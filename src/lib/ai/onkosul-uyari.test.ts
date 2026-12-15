@@ -8,9 +8,10 @@ import { describe, expect, it } from "vitest";
 import { answerQuestion } from "./answer";
 import {
   enerjiKesmeUyarisi,
+  isEmriBasta,
   isTurleri,
   onkosulKapsami,
-  onkosulNesnesi,
+  onkosulOgeleri,
   onkosulUyarisi,
   uyariCumleleri,
 } from "./kilavuz-uyarisi";
@@ -93,6 +94,17 @@ describe("iş türü (cevabın yaptırdığı elle iş)", () => {
   });
 });
 
+describe("kılavuz alıntısında iş emri (İngilizce)", () => {
+  it("iş fiili yan cümle başında emir olmalı; amaç yan cümlesi ve sıfat iş değildir", () => {
+    expect(isEmriBasta("5. Adjust the blade height by turning the bevel/height handwheel.", "en")).toBe(true);
+    expect(isEmriBasta("If the throat plate sits above the table, adjust its height with the four leveling screws.", "en")).toBe(true);
+    expect(isEmriBasta("Loosen nut 2 and then tighten the regulator.", "en")).toBe(true);
+    expect(isEmriBasta("Use the IPA-infused cleaning wipe that came with your printer to clean it before you start.", "en")).toBe(false);
+    expect(isEmriBasta("Make sure the steel sheet is clean and there's no grease on it.", "en")).toBe(false);
+    expect(isEmriBasta("Kompresyon makaralarını yağlayın.", "tr")).toBe(true);
+  });
+});
+
 describe("önkoşul kapsamı", () => {
   it("işe özgü, genel bakım ve önkoşul olmayan enerji cümleleri", () => {
     expect(onkosulKapsami("WARNING – Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments.")).toEqual(new Set(["ayar"]));
@@ -102,12 +114,38 @@ describe("önkoşul kapsamı", () => {
     expect(onkosulKapsami("Turn off tractor engine and remove key")).toBeNull();
   });
 
-  it("nesne yalnız fiil biçiminden sonra okunur; nesnesiz ya da genel nesneli kapsam türle eşleşir", () => {
-    expect(onkosulNesnesi("Turn the power switch OFF before replacing the needle.")).toBe("needle");
-    expect(onkosulNesnesi("Unplug the saw before changing the blades.")).toBe("blade");
-    expect(onkosulNesnesi("Do not connect the power plug until the lubrication has been completed.")).toBeUndefined();
-    expect(onkosulNesnesi("Disconnect the power cord before beginning adjustments.")).toBeUndefined();
-    expect(onkosulNesnesi("Unplug the unit before cleaning the machine.")).toBeUndefined();
+  it("kapsam öğeleri: tür ve nesne aynı yan cümleden; fiil nesneyi doğrudan, ad biçimi edatla alır; bağlı fiil nesneyi paylaşır", () => {
+    expect(onkosulOgeleri("Turn the power switch OFF before replacing the needle.")).toEqual([{ tur: "degistirme", nesneler: ["needle"] }]);
+    expect(onkosulOgeleri("Unplug the saw before changing the blades.")).toEqual([{ tur: "degistirme", nesneler: ["blade"] }]);
+    expect(
+      onkosulOgeleri("⚠ ADDED WARNING: Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; reinstall them before cutting."),
+    ).toEqual([
+      { tur: "degistirme", nesneler: ["guard", "pawl", "knife"] },
+      { tur: "ayar", nesneler: ["guard", "pawl", "knife"] },
+    ]);
+    expect(onkosulOgeleri("Turn the power off before adjusting the belt tension to prevent injury.")).toEqual([{ tur: "ayar", nesneler: ["tension"] }]);
+    // RIDGID s.7: ayar yalnız rıza bıçağı/koruyucuya; bıçak değiştirme ayrı öğe.
+    expect(
+      onkosulOgeleri(
+        "Turn off the table saw and disconnect the power cord when removing the table insert, changing the saw blade or making adjustments to the riving knife, anti-kickback device or saw blade guard, and when the machine is left unattended.",
+      ),
+    ).toEqual([
+      { tur: "degistirme", nesneler: ["insert"] },
+      { tur: "degistirme", nesneler: ["blade"] },
+      { tur: "ayar", nesneler: ["knife", "guard"] },
+    ]);
+    // RIDGID s.5: "storing power tools" yeni fiil, nesne değil; "accessories" genel.
+    expect(onkosulOgeleri("Disconnect the plug from the power source before making any adjustments, changing accessories, or storing power tools.")).toEqual([
+      { tur: "ayar" },
+      { tur: "degistirme" },
+    ]);
+    expect(onkosulOgeleri("Do not connect the power plug until the lubrication has been completed.")).toEqual([{ tur: "yaglama" }]);
+    expect(onkosulOgeleri("Disconnect the power cord before beginning adjustments.")).toEqual([{ tur: "ayar" }]);
+    expect(onkosulOgeleri("Unplug the unit before cleaning the machine.")).toEqual([{ tur: "temizlik" }]);
+    expect(onkosulOgeleri("WARNING – Turn air supply and electrical power off and disconnect power cord from power supply before beginning maintenance.")).toBe("hepsi");
+    expect(onkosulOgeleri("Turn off tractor engine and remove key")).toBeNull();
+    // Türkçe/Almanca: yalnız tür.
+    expect(onkosulOgeleri("Ayar yapmadan önce makineyi kapatın ve fişini çekin.")).toEqual([{ tur: "ayar" }]);
   });
 });
 
@@ -154,6 +192,36 @@ describe("onkosulUyarisi", () => {
     expect(onkosulUyarisi([HATA], tum, ["Replace the motor with a stronger motor.", "Use a thicker needle."])).toBeUndefined();
   });
 
+  it("işe özgü önkoşulun baş adı talimatta yoksa genel bakım önkoşulu seçilir (RIDGID bıçak yüksekliği)", () => {
+    const koruyucu = parca(
+      "koruyucu",
+      25,
+      "Blade guard",
+      "⚠ ADDED WARNING: Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; reinstall them before cutting.",
+    );
+    const bakim = parca(
+      "bakim2",
+      36,
+      "Maintenance",
+      "MAINTENANCE To reduce the risk of injury, turn unit off and disconnect it from power source before cleaning or servicing, before installing and removing accessories, before adjusting and when not in use.",
+    );
+    const yukseklik = parca("yukseklik", 23, "Adjusting the blade height", "Adjust the blade height by turning the bevel/height handwheel.");
+    const tum = [yukseklik, koruyucu, bakim];
+    expect(onkosulUyarisi([yukseklik], tum, ["Adjust the blade height by turning the bevel/height handwheel."])?.sayfa).toBe(36);
+    expect(onkosulUyarisi([yukseklik], tum, ["Adjust the riving knife so it is aligned with the blade."])?.sayfa).toBe(25);
+  });
+
+  it("gerçek RIDGID paketi: bıçak yüksekliği ayarı s.7'deki rıza bıçağı/koruyucu ayarı uyarısını değil, s.5'teki 'before making any adjustments' uyarısını alır", () => {
+    const { chunks } = paket("ridgid/ridgid-r4540");
+    const s23 = chunks.filter((c) => c.pageStart === 23 && /BLADE HEIGHT/i.test(c.content));
+    expect(s23.length).toBeGreaterThan(0);
+    const yukseklik = onkosulUyarisi(s23, chunks, ["5. Adjust the blade height by turning the bevel/height handwheel."]);
+    expect(yukseklik?.sayfa).toBe(5);
+    expect(yukseklik?.metin).toContain("before making any adjustments");
+    const rizaBicagi = onkosulUyarisi(s23, chunks, ["Adjust the riving knife so it is aligned with the blade."]);
+    expect(rizaBicagi?.metin).toMatch(/riving knife/);
+  });
+
   it("bölüm içinde başka nesneye bağlı önkoşul atlanır ('… before checking the wiring' kayış ayarına değil)", () => {
     const tum = [BAKIM, ...SORUN];
     expect(onkosulUyarisi([SORUN[1]], tum, ["Check that both belts are properly tightened."])?.sayfa).toBe(24);
@@ -171,7 +239,10 @@ describe("onkosulUyarisi", () => {
 
 /** 3M-Matic 800r3 gerçek paketi: s.33 sorun giderme tablosu, s.28 ayar önkoşulu. */
 function uc3m(): { store: ChunkStore; chunks: ChunkRecord[] } {
-  const p = JSON.parse(readFileSync(join(process.cwd(), "musteriler/3m-matic/3m-800r3/islenmis/paket.en.json"), "utf8"));
+  return paket("3m-matic/3m-800r3");
+}
+function paket(yol: string): { store: ChunkStore; chunks: ChunkRecord[] } {
+  const p = JSON.parse(readFileSync(join(process.cwd(), `musteriler/${yol}/islenmis/paket.en.json`), "utf8"));
   const chunks: ChunkRecord[] = p.parcalar.map(
     (c: { sayfaBaslangic: number; sayfaBitis?: number; baslik: string; risk: boolean; metin: string }, i: number) => ({
       id: `c${i}`,

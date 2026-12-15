@@ -356,6 +356,17 @@ const YAZILIM_ISI =
 const SARF_NESNE =
   /\b(remov\w*|replac\w*|insert\w*|load\w*|unload\w*|clean\w*|wipe\w*|chang\w*|take out|pull out|entfern\w*|wechsel\w*|einleg\w*|reinig\w*)\s+((the|a|an|your|any|all|old|new|stuck|jammed|den|die|das|einen|eine|ein|alte\w*|neue\w*)\s+)*(filament\w*|usb\w*|sd card\w*|flash drive\w*|memory card\w*|paper\w*|papier\w*|print sheet\w*|steel sheet\w*|build plate\w*|druckplatte\w*|printed part\w*|print\b|spool\w*)\b|\b(filament\w*|usb\w*|sd kart\w*|kagit\w*|baski plaka\w*|makara\w*)\s+(\p{L}+\s+)?(cikar\w*|degistir\w*|tak\w*|temizle\w*|sil\w*)/gu;
 
+/**
+ * İngilizce kılavuz alıntısında işin kendisi emirle başlamalı ("Adjust the blade height …", "If …, adjust its height …"):
+ * anlatı içindeki amaç yan cümlesi ("Use the cleaning wipe … to clean it before you start") iş saymaz. Diğer dillerde ve LLM
+ * cevabında bu süzgeç yok (şüphede uyar).
+ */
+const EN_IS_EMRI =
+  /(^|[,;:]\s*|\b(?:and|then|first|next|now|finally|also)\s+)(?:\d{1,2}[.)]\s*|[•▪●*\-–]\s*)?(?:please\s+)?(?:[a-z]+ly\s+)?(adjust|readjust|re-adjust|realign|align|re-tension|tension|retighten|tighten|loosen|reposition|lubricate|grease|oil|add|refill|top up|fill|clean|wipe|wash|flush|blow|rinse|replace|install|remove|disassemble|reassemble|dismantle|repair|swap|take)\b/;
+export function isEmriBasta(cumle: string, dil: "tr" | "en" | "de"): boolean {
+  return dil !== "en" || EN_IS_EMRI.test(normalize(cumle).trim());
+}
+
 /** Talimat cümlelerinin yaptırdığı elle iş türleri (yoksa boş küme). */
 export function isTurleri(talimatlar: string[]): Set<IsTuru> {
   const sonuc = new Set<IsTuru>();
@@ -378,7 +389,7 @@ const KAPSAM: [IsTuru, RegExp][] = [
   ["ayar", /\b(adjust\w*|ayar\w*|einstell\w*|justier\w*)\b/],
   ["yaglama", /\b(lubricat\w*|oiling|yaglama\w*|schmier\w*)\b/],
   ["temizlik", /\b(clean\w*|temizl\w*|reinig\w*)\b/],
-  ["degistirme", /\b(replac\w*|install\w*|disassembl\w*|chang\w* (the )?(blade|belt|needle|filter|accessor\w*|part\w*)|degistir\w*|sokme\w*|montaj\w*|austausch\w*|wechsel\w*|montage\w*|demontage\w*)\b/],
+  ["degistirme", /\b(replac\w*|install\w*|disassembl\w*|chang\w* (the )?(blades?|belts?|needles?|filters?|accessor\w*|part\w*)|degistir\w*|sokme\w*|montaj\w*|austausch\w*|wechsel\w*|montage\w*|demontage\w*)\b/],
 ];
 
 /** Enerji kesme uyarısının kapsadığı işler: "hepsi" (bakım/servis), işler kümesi ya da önkoşul değilse null. */
@@ -397,24 +408,75 @@ function tekilAd(w: string): string {
 }
 
 /**
- * Önkoşulun nesnesi (yalnız İngilizce söz dizimi: "before replacing the needle" → "needle"): önkoşul yalnız aynı nesneyle iş
- * yaptıran talimata bağlanır ("Remove the fabric" iğne değiştirme önkoşulunu almaz). Makinenin kendisi, bağlaç ya da nesnesiz
- * kapsam ("before beginning adjustments") nesne sayılmaz: türle eşleşir. Türkçe/Almanca nesne fiilden önce gelir, tür yeter
- * (şüphede uyar).
+ * Önkoşulun kapsam öğeleri (yalnız İngilizce söz dizimi): tetikleyiciden ("before", "when" …) sonraki her iş fiili kendi
+ * yan cümlesiyle okunur, tür ve nesne aynı öğeden gelir. "… when removing the table insert, changing the saw blade or making
+ * adjustments to the riving knife … or saw blade guard" → değiştirme: insert · değiştirme: blade · ayar: knife, guard (bıçak
+ * yüksekliği ayarı bu uyarıyı almaz: ayar ile bıçak ayrı öğelerde). Fiil biçimi nesneyi doğrudan alır ("before replacing the
+ * needle"), ad biçimi yalnız edatla ("adjustments to the riving knife"; "until the lubrication has been completed" nesnesiz).
+ * Bağlı fiil sonrakinin nesnesini paylaşır ("removing or adjusting the guard"). Makinenin kendisi, aleti, aksesuarı ve
+ * belirleyici nesne değildir ("changing accessories, or storing power tools" nesnesiz); nesnesiz öğe türle eşleşir (şüphede uyar).
+ * Türkçe/Almanca metinde nesne fiilden önce gelir: öğeler yalnız türdür.
  */
-const NESNE_ONU =
-  /\b(replac(e|es|ing)|install(s|ing)?|chang(e|es|ing)|clean(s|ing)?|adjust(s|ing)?|lubricat(e|es|ing)|oil(s|ing)?|remov(e|es|ing)|disassembl(e|es|ing))\s+((the|a|an|any|your|all)\s+)?([a-z]{3,})\b/;
+export type KapsamOgesi = { tur: IsTuru; nesneler?: string[] };
+const EN_TETIK = /\b(before|prior to|when|while|during|until|once)\b/;
+const EN_KAPSAM_FIILI = /\b(adjust\w*|lubricat\w*|oiling|greasing|clean\w*|replac\w*|install\w*|chang(?:e|es|ing)|remov\w*|disassembl\w*)\b/g;
+/** Ad biçimi (adjustments, lubrication, installation, removal): nesnesini edatla alır. */
+const AD_BICIMI = /(ments?|tions?|als?)$/;
+/** Öğe sınırı: noktalama, yan cümle bağlacı ya da yeni eylem ("changing the saw blade or making adjustments …"). */
+const OGE_SINIRI =
+  /[.;:()]|\s(before|after|to|when|while|until|so|in order|if|because|unless|during|by|from|on|at|into|with|making|performing|doing|beginning|starting|carrying|attempting|working|conducting|undertaking|storing|using|operating|leaving|transporting)\s/;
+const BELIRLEYICI = new Set(["the", "a", "an", "any", "your", "all", "both", "each"]);
 const GENEL_NESNE = new Set([
   "machine", "machines", "unit", "units", "saw", "printer", "compressor", "tiller", "tractor", "equipment", "product",
-  "device", "accessory", "accessories", "part", "parts", "and", "or", "of", "on", "in", "it", "them", "this", "that",
-  "these", "any", "work", "with", "from", "for", "the", "to", "when", "while", "procedure", "procedures", "has", "have",
-  "had", "is", "are", "was", "were", "been", "will", "must", "should", "can", "may", "not", "both", "each", "every", "other",
+  "device", "accessory", "accessories", "part", "parts", "tool", "tools", "and", "or", "of", "on", "in", "it", "them", "this",
+  "that", "these", "any", "work", "with", "from", "for", "the", "to", "when", "while", "procedure", "procedures", "has",
+  "have", "had", "is", "are", "was", "were", "been", "will", "must", "should", "can", "may", "not", "both", "each", "every",
+  "other",
 ]);
-export function onkosulNesnesi(metin: string): string | undefined {
-  const m = NESNE_ONU.exec(` ${normalize(metin)} `);
-  const nesne = m?.[m.length - 1];
-  if (!nesne || GENEL_NESNE.has(nesne)) return undefined;
-  return tekilAd(nesne);
+function enKapsamTuru(fiil: string): IsTuru {
+  if (fiil.startsWith("adjust")) return "ayar";
+  if (/^(lubricat|oiling|greasing)/.test(fiil)) return "yaglama";
+  if (fiil.startsWith("clean")) return "temizlik";
+  return "degistirme";
+}
+/** Yan cümle metninden baş adlar ("the blade guard, pawls or riving knife" → guard, pawl, knife). */
+function basAdlar(oge: string): string[] | undefined {
+  const metin = ` ${oge} `;
+  const sinir = OGE_SINIRI.exec(metin);
+  const adlar = metin
+    .slice(0, sinir ? sinir.index : undefined)
+    .split(/,|\s(?:or|and)(?=\s|$)/)
+    .map((p) => p.trim().split(/\s+/).filter((w) => w && !BELIRLEYICI.has(w)))
+    .map((ws) => ws[ws.length - 1])
+    .filter((w): w is string => !!w && /^[a-z]{3,}$/.test(w) && !GENEL_NESNE.has(w))
+    .map(tekilAd);
+  return adlar.length > 0 ? adlar : undefined;
+}
+export function onkosulOgeleri(metin: string): "hepsi" | KapsamOgesi[] | null {
+  const kapsam = onkosulKapsami(metin);
+  if (kapsam === null || kapsam === "hepsi") return kapsam;
+  const n = ` ${normalize(metin)} `;
+  const t = EN_TETIK.exec(n);
+  const ogeler: KapsamOgesi[] = [];
+  if (t) {
+    const kuyruk = n.slice(t.index);
+    const fiiller = [...kuyruk.matchAll(EN_KAPSAM_FIILI)];
+    let sonraki: string[] | undefined;
+    for (let i = fiiller.length - 1; i >= 0; i--) {
+      const f = fiiller[i];
+      const oge = kuyruk.slice(f.index + f[0].length, i + 1 < fiiller.length ? fiiller[i + 1].index : undefined);
+      let nesneler: string[] | undefined;
+      if (/^\s+(or|and)\s+$/.test(oge)) nesneler = sonraki;
+      else if (AD_BICIMI.test(f[0])) {
+        const edat = /^\s+(to|of|on)\s/.exec(oge);
+        nesneler = edat ? basAdlar(oge.slice(edat[0].length)) : undefined;
+      } else nesneler = basAdlar(oge);
+      ogeler.unshift({ tur: enKapsamTuru(f[0]), ...(nesneler ? { nesneler } : {}) });
+      sonraki = nesneler;
+    }
+  }
+  for (const tur of kapsam) if (!ogeler.some((o) => o.tur === tur)) ogeler.push({ tur });
+  return ogeler;
 }
 
 type KapsamliOnkosul = { uyari: KilavuzUyarisi; kapsam: "hepsi" | Set<IsTuru> };
@@ -487,11 +549,12 @@ const HAFIF_FIIL = /^(beginning|starting|performing|doing|carrying|attempting|wo
  * the following work"), yeter ki açıkça başka bir nesneye bağlı olmasın ("… before checking the wiring" kayış ayarına değil).
  */
 function onkosulIseUyar(metin: string, isler: { n: string; turler: Set<IsTuru> }[], yerel: boolean): boolean {
-  const kapsam = onkosulKapsami(metin);
-  if (kapsam === "hepsi") return true;
-  if (kapsam) {
-    const nesne = onkosulNesnesi(metin);
-    return isler.some((x) => [...x.turler].some((t) => kapsam.has(t)) && (!nesne || new RegExp(`\\b${nesne}`).test(x.n)));
+  const ogeler = onkosulOgeleri(metin);
+  if (ogeler === "hepsi") return true;
+  if (ogeler) {
+    return ogeler.some((o) =>
+      isler.some((x) => x.turler.has(o.tur) && (!o.nesneler || o.nesneler.some((ad) => new RegExp(`\\b${ad}`).test(x.n)))),
+    );
   }
   if (!yerel) return false;
   const m = /\bbefore ([a-z]+ing) ((the|a|an|any|your|all)\s+)?([a-z]{3,})\b/.exec(` ${normalize(metin)} `);

@@ -23,6 +23,7 @@ import {
   cumleler,
   elTemasUyarisi,
   enerjiKesmeUyarisi,
+  isEmriBasta,
   isTurleri,
   onkosulUyarisi,
   parcaUyarilari,
@@ -1284,7 +1285,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // kapsamı bu işi adlandıran uyarı: "… before beginning adjustments"). O da yoksa ve hiç uyarı yoksa, aynı prosedürün
   // el/hareketli parça uyarısı ("take extreme caution not to allow your fingers to come in contact with the hook"). Yalnız ekler.
   if (grounded) {
-    const alintiTalimatlari = llmYazdi ? [] : cumleler(body).filter((c) => talimatMi(c, loaded.manualLocale));
+    const alintiTalimatlari = llmYazdi
+      ? []
+      : cumleler(body).filter((c) => talimatMi(c, loaded.manualLocale) && isEmriBasta(c, loaded.manualLocale));
     const talimatlar = [...cevapTalimatlari, ...alintiTalimatlari];
     if (isTurleri(talimatlar).size > 0 && !gosterilen.some((u) => enerjiKesmeUyarisi(u.metin))) {
       const onkosul = onkosulUyarisi(used, loaded.chunks, talimatlar);
