@@ -83,7 +83,10 @@ export interface ChatAnswer {
    * (alanı tanımayan istemci onu gösterir). `intro`: her zaman gösterilecek giriş/önlem cümleleri (boş olabilir).
    */
   checks?: { intro: string; items: ChatCheck[] };
-  /** Yalnızca handoff'ta: kişisel veri içermeyen kısa arıza özeti (kod / parça / yakın bölüm); servis baştan sormasın. */
+  /**
+   * Yalnızca handoff'ta: kişisel veri içermeyen kısa arıza özeti (kılavuzda geçen kod / ilgili bölüm başlığı), etiketler sayfa
+   * dilinde; servis baştan sormasın. Seçili 3D parçayı sunucu yazmaz: istemci kendi gösterdiği parça adıyla ekler.
+   */
   serviceSummary?: string;
 }
 

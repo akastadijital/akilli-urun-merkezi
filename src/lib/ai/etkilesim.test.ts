@@ -215,6 +215,28 @@ describe("netleştirici soru (LLM)", () => {
     expect(s2.cevapCagrilari[0].user).not.toContain("SELECTED OPTION");
   });
 
+  it("seçilen parça bölümün devamıysa bölümün ilk parçası ikinci sırada gider; ilk parçanın kendisi seçildiyse tek kez (madde 6)", async () => {
+    const gecmis = {
+      history: [
+        { role: "user" as const, text: "the stitches look wrong" },
+        { role: "assistant" as const, text: `${messages.en.soruOnek}\nWhat do you see?` },
+      ],
+    };
+    const iyi = cevap([{ text: "Use a thicker needle.", quote: "Use a thicker needle", id: "t3" }]);
+    // LLM sorun giderme bölümünü seçmiyor, anahtar sözcükler bölümün ilk parçasıyla eşleşmiyor: ilk parça ancak bu kuralla gelir.
+    const s1 = sahte([iyi], ["Error codes"], ["stitch", "skipping"]);
+    await answerQuestion(req("Stitches are skipped", { ...gecmis, choiceChunkId: "t3" }), { store, provider: s1.provider });
+    const ids = [...s1.cevapCagrilari[0].user.matchAll(/\[id=(t\d) /g)].map((m) => m[1]);
+    expect(ids.slice(0, 2)).toEqual(["t3", "t1"]);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    const s2 = sahte([iyi], ["Error codes"], ["stitch", "skipping"]);
+    await answerQuestion(req("Thread breaks", { ...gecmis, choiceChunkId: "t1" }), { store, provider: s2.provider });
+    const ids2 = [...s2.cevapCagrilari[0].user.matchAll(/\[id=(t\d) /g)].map((m) => m[1]);
+    expect(ids2[0]).toBe("t1");
+    expect(ids2.filter((x) => x === "t1")).toHaveLength(1);
+  });
+
   it("sağlayıcı varken kısa belirsiz soruda sabit başlık listesi yok: soruyu LLM sorar", async () => {
     const { provider } = sahte([ipBirSoru]);
     const a = await answerQuestion(req("needle"), { store, provider });
@@ -443,19 +465,61 @@ describe("düzeltme hakları ve süre payı (kararlar.md 2026-12-15, canlı t4a)
     expect(b?.checks?.items.map((m) => m.text)).toEqual([bukuk.text, cekme.text]);
   });
 
-  it("önlem türü karşılaştırması: enerji kesme ve risk türleri korunmalı; türsüz önlem için herhangi bir önlem yeter", () => {
-    const p = (metin: string, tutuldu = true) => ({ metin, tutuldu, giris: false });
-    const enerji = p("Turn the power switch OFF before replacing the needle.");
-    const turSuz = p("Warning: risk of injury.");
-    const duz = p("The needle may be bent: replace the needle with a new one.");
+  it("önlem karşılaştırması: her önlem aynı parçadan, türleriyle korunmalı; enerji yalnızca talimatsa; türsüz önlem için aynı parçadan herhangi bir önlem yeter", () => {
+    const [, c2, , c4] = chunks;
+    const p = (metin: string, kaynak: ChunkRecord, tutuldu = true) => ({ metin, tutuldu, giris: false, kaynak });
+    const enerji = p("Turn the power switch OFF before replacing the needle.", c4);
+    const turSuz = p("Warning: risk of injury.", c2);
+    const duz = p("The needle may be bent: replace the needle with a new one.", c2);
     expect(onlemlerKorunur([duz], [duz])).toBe(true);
     expect(onlemlerKorunur([enerji, duz], [duz])).toBe(false);
-    expect(onlemlerKorunur([enerji, duz], [p("Switch the power OFF first.", true), duz])).toBe(true);
+    expect(onlemlerKorunur([enerji, duz], [p("Switch the power OFF first.", c4), duz])).toBe(true);
+    // Aynı türden önlem başka bölüme dayanıyorsa ilkinin önlemi korunmuş sayılmaz (üçüncü inceleme, madde 1).
+    expect(onlemlerKorunur([enerji], [p("Switch the power OFF first.", c2)])).toBe(false);
+    // Enerji sözcüğü geçen durum cümlesi enerji kesme talimatı değildir.
+    expect(onlemlerKorunur([enerji], [p("After power off the display stays dark.", c4)])).toBe(false);
     // Atılan (yayınlanmayan) önlem sayılmaz.
-    expect(onlemlerKorunur([enerji], [p(enerji.metin, false)])).toBe(false);
+    expect(onlemlerKorunur([enerji], [p(enerji.metin, c4, false)])).toBe(false);
     expect(onlemlerKorunur([turSuz], [duz])).toBe(false);
-    expect(onlemlerKorunur([turSuz], [enerji])).toBe(true);
-    expect(onlemlerKorunur([enerji], [turSuz])).toBe(false);
+    expect(onlemlerKorunur([turSuz], [p("Danger!", c2)])).toBe(true);
+    expect(onlemlerKorunur([turSuz], [p("Danger!", c4)])).toBe(false);
+    expect(onlemlerKorunur([enerji], [p("Warning: risk of injury.", c4)])).toBe(false);
+    // İki türlü önlem ikiye bölünebilir; türlerden biri düşerse korunmaz.
+    const ikiTur = p("Turn the power switch OFF; the nozzle is hot.", c4);
+    expect(onlemlerKorunur([ikiTur], [p("Turn the power switch OFF.", c4), p("The nozzle is hot.", c4)])).toBe(true);
+    expect(onlemlerKorunur([ikiTur], [p("Turn the power switch OFF.", c4)])).toBe(false);
+  });
+
+  it("önlem karşılaştırması cümle düzeyinde: aynı kılavuz cümlesi alıntılanmalı; edilgen enerji kesme de korunur (dördüncü inceleme)", () => {
+    const [, , , c4] = chunks;
+    const p = (metin: string, alinti?: string) => ({ metin, tutuldu: true, giris: false, kaynak: c4, ...(alinti ? { alinti } : {}) });
+    // Aynı parçadan aynı türde başka önlem, düşen önlemin yerini tutmaz.
+    const bicak = p("Do not touch the blade while it is moving.", "Do not touch the blade while it is moving");
+    const kayis = p("Keep your hands away from the belt.", "Keep hands away from the belt");
+    expect(onlemlerKorunur([bicak, kayis], [kayis])).toBe(false);
+    expect(onlemlerKorunur([bicak, kayis], [p("Never touch the moving blade.", "Do not touch the blade while it is moving"), kayis])).toBe(true);
+    // Aynı türden (hareketli parça) iki önlem: biri düşerse öteki yerini tutmaz.
+    const bicak2 = p("Keep your fingers away from the moving blade.", "Keep fingers away from the moving blade");
+    expect(onlemlerKorunur([bicak, bicak2], [bicak2])).toBe(false);
+    expect(onlemlerKorunur([bicak, bicak2], [bicak2, bicak])).toBe(true);
+    // Alıntının kısası ya da uzunu aynı cümledir.
+    expect(onlemlerKorunur([bicak], [p("Do not touch the blade.", "Do not touch the blade")])).toBe(true);
+    // Edilgen enerji kesme talimatı ilk cevapta korunmalı ve düzeltmede talimat ya da zorunlulukla karşılanır.
+    const edilgen = p("Power must be turned off before servicing.", "Power must be turned off before servicing");
+    const sicak = p("The nozzle is hot; wear gloves.", "The nozzle is hot");
+    expect(onlemlerKorunur([edilgen, sicak], [sicak])).toBe(false);
+    expect(onlemlerKorunur([edilgen, sicak], [edilgen, sicak])).toBe(true);
+    expect(onlemlerKorunur([edilgen], [p("Power switch is OFF.", "Power must be turned off before servicing")])).toBe(false);
+    // Düzeltmede zorunluluk kipiyle yazılan enerji kesme (talimat biçimi değil) de enerji kesmeyi karşılar.
+    const fis = p("Unplug the machine before cleaning.", "Unplug the machine before cleaning");
+    expect(onlemlerKorunur([fis], [p("The machine should be unplugged before cleaning.", "Unplug the machine before cleaning")])).toBe(true);
+    const guc = p("Bakımdan önce gücü kesin.", "Unplug the machine before cleaning");
+    expect(onlemlerKorunur([guc], [p("Bakımdan önce güç kesilmelidir.", "Unplug the machine before cleaning")])).toBe(true);
+    // Enerji kesme diye tanınmayan edilgen biçim ("ist … vom Netz zu trennen") de aynı kılavuz cümlesinin alıntısıyla korunur.
+    const netz = p("Die Maschine ist vor der Wartung vom Netz zu trennen.", "Die Maschine ist vor der Wartung vom Netz zu trennen");
+    const nadel = p("Vorsicht, die Nadel ist spitz.", "Vorsicht, die Nadel ist spitz");
+    expect(onlemlerKorunur([netz, nadel], [netz, nadel])).toBe(true);
+    expect(onlemlerKorunur([netz, nadel], [nadel])).toBe(false);
   });
 
   it("yalnızca etiketten oluşan parça ('Check 2:') atılmış madde sayılmaz: düzeltme istenmez (D5)", async () => {

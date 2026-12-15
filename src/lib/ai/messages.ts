@@ -52,6 +52,11 @@ interface Messages {
   teknikSorun: string;
   /** Sohbet cümlesine (selam, teşekkür…) sabit cevap: LLM çağrılmaz, kılavuz iddiası yoktur. */
   sohbet: Record<SohbetTuru, string>;
+  /**
+   * Servis özetinin (`ChatAnswer.serviceSummary`) etiketleri, sayfa dilinde: kılavuzda geçen kod ve ilgili bölüm başlığı
+   * ("kod: E-12 · ilgili bölüm: Hata kodları"). Seçili parçayı istemci kendi görünen adıyla ekler (A'nın denetimi 2026-12-15).
+   */
+  ozet: { kod: string; bolum: string };
 }
 
 export const messages: Record<Locale, Messages> = {
@@ -81,6 +86,7 @@ export const messages: Record<Locale, Messages> = {
     soruOnek: "Doğru adımları verebilmem için bir şey sormam gerekiyor:",
     teknikSorun:
       "Şu an teknik bir sorun nedeniyle cevap hazırlayamıyorum. Yanlış yönlendirmemek için tahmin yürütmüyorum; biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
+    ozet: { kod: "kod", bolum: "ilgili bölüm" },
     sohbet: {
       selam:
         "Merhaba! Ben bu ürünün servis asistanıyım. Yaşadığınız sorunu, ekrandaki hata kodunu ya da merak ettiğiniz konuyu yazın; üreticinin kılavuzundan sayfa numarasıyla cevaplayayım.",
@@ -118,6 +124,7 @@ export const messages: Record<Locale, Messages> = {
     soruOnek: "To give you the right steps, I need to ask one thing:",
     teknikSorun:
       "I cannot prepare an answer right now due to a technical problem. To avoid misleading you, I will not guess; please try again a little later or contact an authorized service.",
+    ozet: { kod: "code", bolum: "related section" },
     sohbet: {
       selam:
         "Hello! I am the service assistant for this product. Describe your problem, the error code on the display or what you would like to know, and I will answer from the manufacturer's manual with the page number.",
@@ -155,6 +162,7 @@ export const messages: Record<Locale, Messages> = {
     soruOnek: "Damit ich Ihnen die richtigen Schritte nennen kann, muss ich kurz nachfragen:",
     teknikSorun:
       "Ich kann wegen eines technischen Problems gerade keine Antwort erstellen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
+    ozet: { kod: "Code", bolum: "zugehöriger Abschnitt" },
     sohbet: {
       selam:
         "Hallo! Ich bin der Service-Assistent für dieses Produkt. Beschreiben Sie Ihr Problem, den Fehlercode im Display oder Ihre Frage; ich antworte aus der Betriebsanleitung des Herstellers mit Seitenangabe.",

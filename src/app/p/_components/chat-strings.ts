@@ -21,6 +21,8 @@ export interface ChatStrings {
   you: string;
   assistant: string;
   summary: string;
+  /** Servis özetinde seçili parçanın etiketi ("parça: Basınç sensörü"); görünen adı istemci bilir. */
+  summaryPart: string;
   /** WhatsApp servis mesajına eklenen satır etiketleri (servis baştan sormasın) */
   serviceLines: { soru: string; ozet: string; adres: string };
   /** Netleştirici sorunun seçeneğinde kılavuz sayfası ipucu */
@@ -69,6 +71,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     you: "Siz",
     assistant: "Asistan",
     summary: "Servise iletilecek özet",
+    summaryPart: "parça",
     serviceLines: { soru: "Sorun", ozet: "Özet", adres: "Ürün sayfası" },
     choicePage: (p, end) => `s. ${aralik(p, end)}`,
     checkLabel: (n, total) => `Kontrol ${n}/${total}`,
@@ -98,6 +101,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     you: "You",
     assistant: "Assistant",
     summary: "Summary for the service",
+    summaryPart: "part",
     serviceLines: { soru: "Problem", ozet: "Summary", adres: "Product page" },
     choicePage: (p, end) => `${cok(p, end) ? "pp." : "p."} ${aralik(p, end)}`,
     checkLabel: (n, total) => `Check ${n} of ${total}`,
@@ -128,6 +132,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     you: "Sie",
     assistant: "Assistent",
     summary: "Zusammenfassung für den Service",
+    summaryPart: "Teil",
     serviceLines: { soru: "Problem", ozet: "Zusammenfassung", adres: "Produktseite" },
     choicePage: (p, end) => `S. ${aralik(p, end)}`,
     checkLabel: (n, total) => `Prüfschritt ${n}/${total}`,

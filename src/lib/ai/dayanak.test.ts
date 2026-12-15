@@ -2,7 +2,7 @@
 // uydurmalardan: LLM kılavuz adımlarının arasına kılavuzda olmayan "bağlaç adım" ekliyordu.
 import { describe, expect, it } from "vitest";
 import { answerQuestion, type TamOlay } from "./answer";
-import { alintiBaglamiOlumsuz, dayanakDenetle, kontrolMetni, metniParcala, secenekDayanagi } from "./dayanak";
+import { alintiBaglamiOlumsuz, alintiBaglamiSinif, dayanakDenetle, kontrolMetni, metniParcala, olumsuzSinif, secenekDayanagi, yasakKorunur } from "./dayanak";
 import type { LlmProvider } from "./provider";
 import type { ChunkRecord } from "./store";
 
@@ -173,6 +173,101 @@ describe("dayanakDenetle", () => {
     expect(d.red).toBe(true);
     const tr = tut([{ metin: "Makine çalışırken kapağı açmayın.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false);
     expect(tr.red).toBe(false);
+  });
+
+  it("Türkçe olumsuz ekler (-masın, -maması, -mamak, -mazsa, -mıyor, -mamış, -mayacak) olumsuzdur; -masını ad fiili değildir", () => {
+    const tr = (metin: string): ChunkRecord => ({ id: "tr1", pageStart: 3, sectionTitle: "Kapak", partTag: null, isRisk: false, content: metin });
+    const olumsuzMu = (metin: string) => alintiBaglamiOlumsuz(metin, tr(metin));
+    for (const m of [
+      "Makine çalışırken kapak açılmasın",
+      "Makine çalışırken kapağın açılmaması gerekir",
+      "Makine çalışırken kapağın açılmamasını sağlayın",
+      "Makine çalışırken kapağı açmamak gerekir",
+      "Kapak açılmazsa servisi arayın",
+      "Motor çalışmıyorsa sigortayı kontrol edin",
+      "Vida sıkılmamış olabilir",
+      "Kapak çalışma sırasında açılmayacak",
+      "Kapağı açmamalıdır",
+    ])
+      expect(olumsuzMu(m), m).toBe(true);
+    for (const m of [
+      "Kapağın açılmasını bekleyin",
+      "Kapağın açılmasına izin verin",
+      "Bu bölümde en önemli adım yağlamadır",
+      "Sızdırmazlık contasını değiştirin",
+      "Bıçağı yağlamak gerekir",
+    ])
+      expect(olumsuzMu(m), m).toBe(false);
+    // Uçtan uca: yasak alıntıyla Türkçe olumsuz cümle geçer, olumlu ad fiilli cümle geçmez.
+    expect(tut([{ metin: "Makine çalışırken kapak açılmasın.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false).red).toBe(false);
+    expect(tut([{ metin: "Makine çalışırken kapağı açmamak gerekir.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false).red).toBe(false);
+    expect(tut([{ metin: "Makine çalışırken kapağın açılmasını sağlayın.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false).red).toBe(true);
+  });
+
+  it("olumsuzluğun yeri: yüklem yasağı, koşul, 'without'; '-madan önce' olumsuzluk değildir (dördüncü inceleme)", () => {
+    const sinif = (t: string) => [...olumsuzSinif(t)].sort().join("+");
+    expect(sinif("Do not open the cover while the machine is running")).toBe("ana");
+    expect(sinif("Open the cover while running; if it does not stop, call service.")).toBe("kosul");
+    expect(sinif("If the motor is running do not reach in")).toBe("ana");
+    expect(sinif("Do not operate unless the guard is installed")).toBe("ana+kosul");
+    expect(sinif("Operate the machine without the guard")).toBe("siz");
+    expect(sinif("Arbeiten Sie ohne Schutzhaube")).toBe("siz");
+    expect(sinif("Wenn der Motor nicht stoppt, Netzstecker ziehen")).toBe("kosul");
+    expect(sinif("Motor durmazsa servisi arayın")).toBe("kosul");
+    expect(sinif("Motor çalışmıyorsa sigortayı kontrol edin")).toBe("kosul");
+    expect(sinif("Motor durmaması durumunda fişi çekin")).toBe("kosul");
+    expect(sinif("Kapağı çıkarmadan kesin")).toBe("siz");
+    expect(sinif("Kapağı açmadan önce fişi çekin")).toBe("");
+    expect(sinif("The machine won't start")).toBe("ana");
+    const k = (content: string): ChunkRecord => ({ id: "b1", pageStart: 2, sectionTitle: "S", partTag: null, isRisk: false, content });
+    expect([...alintiBaglamiSinif("the lamp does not light up", k("If the lamp does not light up, check the fuse."))]).toEqual(["kosul"]);
+    expect([...alintiBaglamiSinif("Kapağı açmadan", k("Kapağı açmadan önce fişi çekin."))]).toEqual([]);
+    expect(yasakKorunur(new Set(["ana"]), new Set(["kosul"]))).toBe(false);
+    expect(yasakKorunur(new Set(["ana"]), new Set(["siz"]))).toBe(false);
+    expect(yasakKorunur(new Set(["kosul"]), new Set(["ana"]))).toBe(true);
+    expect(yasakKorunur(new Set(["siz"]), new Set(["ana"]))).toBe(true);
+    expect(yasakKorunur(new Set(["kosul"]), new Set(["siz"]))).toBe(false);
+    expect(yasakKorunur(new Set(["siz"]), new Set())).toBe(false);
+    expect(yasakKorunur(new Set(["siz"]), new Set(["kosul"]))).toBe(false);
+    expect(yasakKorunur(new Set(["siz"]), new Set(["siz"]))).toBe(true);
+  });
+
+  it("ilgisiz koşul ya da 'without' alıntının yüklem yasağını karşılamaz; koşuldaki olumsuzluk korunmalı (dördüncü inceleme)", () => {
+    const k: ChunkRecord = {
+      id: "y1",
+      pageStart: 7,
+      sectionTitle: "Safety",
+      partTag: null,
+      isRisk: true,
+      content:
+        "Do not open the cover while the machine is running. Do not operate the machine without the guard. Reach into the feed area only if the motor is not running. Koruyucuyu açıkken çalıştırmayın. Clean the nozzle without touching the heater block.",
+    };
+    const red = (metin: string, alinti: string, ayniDil = true) => dayanakDenetle([{ metin, alinti, id: "y1" }], [k], [k], ayniDil, true).red;
+    expect(red("Open the cover while the machine is running; if it does not stop, call service.", "Do not open the cover while the machine is running")).toBe(true);
+    expect(red("Operate the machine without the guard.", "Do not operate the machine without the guard")).toBe(true);
+    expect(red("Makineyi koruyucu olmadan çalıştırmayın.", "Do not operate the machine without the guard", false)).toBe(false);
+    expect(red("Koruyucuyu açıkken çalıştırın; motor durmazsa servisi arayın.", "Koruyucuyu açıkken çalıştırmayın")).toBe(true);
+    expect(red("Reach into the feed area only if the motor is running.", "Reach into the feed area only if the motor is not running")).toBe(true);
+    expect(red("Do not reach into the feed area while the motor is running.", "Reach into the feed area only if the motor is not running")).toBe(false);
+    expect(red("Besleme alanına yalnızca motor çalışmıyorsa uzanın.", "Reach into the feed area only if the motor is not running", false)).toBe(false);
+    // Yalnızca "without" taşıyan alıntı: "without" düşen cümle geçmez, korunan geçer.
+    expect(red("Clean the nozzle by touching the heater block.", "Clean the nozzle without touching the heater block")).toBe(true);
+    expect(red("Clean the nozzle without touching the heater block.", "Clean the nozzle without touching the heater block")).toBe(false);
+    // Doğrulanan alıntı sonuca yazılır (düzeltme turu önlemleri cümle düzeyinde bununla karşılaştırır).
+    const d = dayanakDenetle(
+      [
+        { metin: "Do not open the cover while the machine is running.", alinti: "Do not open the cover while the machine is running", id: "y1" },
+        { metin: "Clean the nozzle by touching the heater block.", alinti: "Clean the nozzle without touching the heater block", id: "y1" },
+      ],
+      [k],
+      [k],
+      true,
+      true,
+    );
+    expect(d.parcalar.map((x) => [x.tutuldu, x.alinti])).toEqual([
+      [true, "Do not open the cover while the machine is running"],
+      [false, undefined],
+    ]);
   });
 
   it("amaç yan cümlesi ('To avoid serious personal injury, …') yasak sayılmaz: önlemi anlatan cümle geçer (canlı t2a, EMAX kayış)", () => {
@@ -547,6 +642,37 @@ describe("madde etiketi, çoğul eki ve soruyu tekrarlayan cümle (canlı t4a)",
     expect(kontrolMetni("Cause 3: the pedal stroke is too long.")).toBe("The pedal stroke is too long.");
     expect(kontrolMetni("2.5 mm gap is required.")).toBe("2.5 mm gap is required.");
     expect(kontrolMetni("2.")).toBe("");
+  });
+
+  it("tire + madde numarası ('- 2. Stop', '– 3) …') madde işaretidir, '- 2.5 mm' ölçüdür; etiketten sonraki markdown atılır", () => {
+    expect(kontrolMetni("- 2. Stop the machine.")).toBe("Stop the machine.");
+    expect(kontrolMetni("– 3) Stop")).toBe("Stop");
+    expect(kontrolMetni("- 2.5 mm gap is required.")).toBe("- 2.5 mm gap is required.");
+    expect(kontrolMetni("- 10 bar maximum.")).toBe("- 10 bar maximum.");
+    expect(kontrolMetni("**Check 1:** Adjust the belt tension.")).toBe("Adjust the belt tension.");
+    expect(kontrolMetni("**Check 1:**")).toBe("");
+    expect(kontrolMetni("- 2.")).toBe("");
+    // Etiketsiz cümlenin baştaki alt çizgisine dokunulmaz.
+    expect(kontrolMetni("_Note_: keep the cover closed.")).toBe("_Note_: keep the cover closed.");
+  });
+
+  it("'- 2.' ve '**Check 2:**' gibi yalnızca işaretten oluşan parça atılan madde sayılmaz (cevabı reddettirmez)", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "**Check 1:**", alinti: "", id: "e71", kontrol: 1 },
+        { metin: "Adjust the belt tension.", alinti: "1. Adjusted belt tension 2. Align sheaves", id: "e71", kontrol: 1 },
+        { metin: "- 2.", alinti: "", id: "e71", kontrol: 2 },
+        { metin: "- 2. Align the sheaves.", alinti: "2. Align sheaves 3. Replace belts", id: "e71", kontrol: 2 },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+    expect(d.parcalar.map((s) => s.tutuldu)).toEqual([false, true, false, true]);
   });
 
   it("etiketin numarası değer sayılmaz: atılan 'Cause 1: …' maddesi tek başına cevabı reddettirmez", () => {

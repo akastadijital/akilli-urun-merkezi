@@ -52,6 +52,8 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 **Ek (2026-12-14, `sozlesme`; isteğe bağlı, geriye uyumlu):** `ChatSource.pageEnd?: number`: kaynak parça birden çok sayfaya yayılıyorsa son sayfası (yalnızca `pageStart`'tan büyükse gelir; veri `manual_chunks.page_end`). Parçanın içinde sayfa sınırı işaretli olmadığından bilgi aralığın herhangi bir sayfasında olabilir; istemci aralığı gösterir ("Kaynak: sayfa 59–60"), alanı tanımayan istemci ilk sayfayı gösterir. Düz alıntının başı ve kılavuz uyarısının sayfası da aralıkla yazılır.
 
+**Ek (2026-12-15, `sozlesme`, alan değişmedi; A'nın denetim isteği):** `serviceSummary` artık seçili parçayı taşımaz ve etiketleri sayfa dilindedir: tr `kod: … · ilgili bölüm: …`, en `code: … · related section: …`, de `Code: … · zugehöriger Abschnitt: …` (önce her dilde Türkçe etiket ve ham parça etiketi, örn. `basinc_sensoru`). İstemci, servis mesajına ve özet satırına kullanıcıya gösterdiği parça adını (`partLabel`) kendi dilindeki etiketle ekler (`parça` / `part` / `Teil`); parça adı sunucuya gitmez. Kılavuz dili yedeği ürün sayfasıyla aynı: istenen dil yoksa `defaultLocale`, o da yoksa ilk yayındaki dil (`store.ts`). `chat_logs.topic` (panel, Türkçe) değişmedi.
+
 ## 4. Veri (gerçek şema: `supabase/migrations/`)
 
 | Tablo / görünüm | Sahip | Diğer taraf |

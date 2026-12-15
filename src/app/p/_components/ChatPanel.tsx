@@ -6,7 +6,7 @@ import type { ChatAnswer, PartTag } from "@/lib/contracts";
 import type { Locale } from "@/lib/types";
 import { track } from "@/modules/olcum";
 import { chatStrings } from "./chat-strings";
-import { servisBaglantisi } from "./servis-mesaji";
+import { ozetBirlestir, servisBaglantisi } from "./servis-mesaji";
 import { cevapGovdesi, uyariMetni } from "./uyari";
 import { denenenOzeti, KontrolKarti } from "./KontrolKarti";
 import { gecmisKur } from "./gecmis";
@@ -26,8 +26,9 @@ export interface ChatPanelProps {
   serviceHref?: string | null;
 }
 
+/** Kullanıcı mesajında `parca`: soru sorulurken seçili parçanın görünen adı (servis özetine girer; sunucuya gitmez). */
 type Msg =
-  | { role: "user"; text: string }
+  | { role: "user"; text: string; parca?: string }
   | { role: "assistant"; text: string; answer?: ChatAnswer; failed?: boolean };
 
 // Sunucu takılırsa "Kılavuz taranıyor…" sonsuza kadar kalmasın. Sunucunun en uzun yolu (sorgu yeniden yazma 20 sn +
@@ -36,6 +37,19 @@ export const SOHBET_ZAMAN_ASIMI_MS = 90_000;
 
 // Ölçümle aynı oturum kimliği (src/lib/oturum.ts; http yerel ağda da çalışır).
 const sessionId = (): string => oturumKimligi();
+
+/** Servis bağlantısı: dokunma hedefi en az 44 px (min-h-11; A'nın denetimi 2026-12-15: 36 px'ti). */
+export function ServisDugmesi({ href, etiket }: { href: string; etiket: string }) {
+  return (
+    <a
+      href={href}
+      data-testid="sohbet-servis"
+      className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium dark:border-neutral-700"
+    >
+      {etiket}
+    </a>
+  );
+}
 
 export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, onClearPart, serviceHref }: ChatPanelProps) {
   const t = chatStrings[locale];
@@ -46,7 +60,9 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // Boş sohbette kaydırma yok: açılışta sayfa (3D görünümü) sohbetin sonuna kaymasın (A'nın denetimi 2026-12-15).
   useEffect(() => {
+    if (messages.length === 0 && !busy) return;
     endRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [messages, busy]);
 
@@ -70,7 +86,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     if (inputRef.current) inputRef.current.value = "";
     // Geçmiş yalnızca tarayıcıda tutulur, her istekte gönderilir (sunucu saklamaz). Kuralları: gecmis.ts.
     const history = gecmisKur(messages);
-    setMessages((m) => [...m, { role: "user", text: q }]);
+    const parca = partContext ? (partLabel ?? partContext.replace(/_/g, " ")) : undefined;
+    setMessages((m) => [...m, { role: "user", text: q, ...(parca ? { parca } : {}) }]);
     setBusy(true);
     track({ event: "chat_question", productSlug, locale });
 
@@ -124,27 +141,25 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
 
   // Servis bağlantısı: servise aktarılan cevapta (ve kılavuzdaki kontrollerin hepsi denenince) WhatsApp mesajına o cevabın
   // sorusu, arıza özeti ve ürün sayfası eklenir. `kontrolOzeti`: denenen kontrollerin özeti (kaç kontrol, hangi sayfalar).
+  /** i. cevaptan önceki kullanıcı mesajı (cevabın sorusu ve o sırada seçili parça). */
+  function oncekiSoru(i: number) {
+    return messages
+      .slice(0, i)
+      .reverse()
+      .find((x): x is Extract<Msg, { role: "user" }> => x.role === "user");
+  }
+
   function service(i: number, kontrolOzeti?: string) {
     const m = messages[i];
     let href = serviceHref ?? null;
     if (href && m.role === "assistant" && (m.answer?.handoff || kontrolOzeti)) {
-      const soru = messages
-        .slice(0, i)
-        .reverse()
-        .find((x) => x.role === "user")?.text;
+      const soru = oncekiSoru(i);
       const adres = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : undefined;
-      href = servisBaglantisi(href, { soru, ozet: kontrolOzeti ?? m.answer?.serviceSummary, adres, etiket: t.serviceLines });
+      const ozet = ozetBirlestir(soru?.parca, kontrolOzeti ?? m.answer?.serviceSummary, t.summaryPart);
+      href = servisBaglantisi(href, { soru: soru?.text, ozet, adres, etiket: t.serviceLines });
     }
     if (!href) return null;
-    return (
-      <a
-        href={href}
-        data-testid="sohbet-servis"
-        className="mt-2 inline-block rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium dark:border-neutral-700"
-      >
-        {t.contactService}
-      </a>
-    );
+    return <ServisDugmesi href={href} etiket={t.contactService} />;
   }
 
   return (
@@ -165,7 +180,10 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
       <div aria-live="polite" className="flex flex-col gap-3">
         {messages.map((m, i) =>
           m.role === "user" ? (
-            <div key={i} className="ml-8 self-end rounded-lg bg-neutral-900 px-3 py-2 text-sm text-white dark:bg-white dark:text-neutral-900">
+            <div
+              key={i}
+              className="ml-8 max-w-full self-end rounded-lg bg-neutral-900 px-3 py-2 text-sm break-words text-white [overflow-wrap:anywhere] dark:bg-white dark:text-neutral-900"
+            >
               <span className="sr-only">{t.you}: </span>
               {m.text}
             </div>
@@ -201,7 +219,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                   risk={m.answer.risk}
                 />
               ) : (
-                <p className="whitespace-pre-line break-words">{m.answer ? cevapGovdesi(m.answer, m.text) : m.text}</p>
+                <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">{m.answer ? cevapGovdesi(m.answer, m.text) : m.text}</p>
               )}
               {m.answer && !m.answer.checks && m.answer.sources.length > 0 && (
                 <ul className="mt-2 flex flex-col gap-1 text-xs opacity-80">
@@ -233,9 +251,9 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                   })}
                 </div>
               )}
-              {m.answer?.handoff && m.answer.serviceSummary && (
-                <p data-testid="sohbet-ozet" className="mt-2 text-xs opacity-80">
-                  {t.summary}: {m.answer.serviceSummary}
+              {m.answer?.handoff && ozetBirlestir(oncekiSoru(i)?.parca, m.answer.serviceSummary, t.summaryPart) && (
+                <p data-testid="sohbet-ozet" className="mt-2 text-xs break-words opacity-80 [overflow-wrap:anywhere]">
+                  {t.summary}: {ozetBirlestir(oncekiSoru(i)?.parca, m.answer.serviceSummary, t.summaryPart)}
                 </p>
               )}
               {(m.failed || m.answer?.handoff) && service(i)}

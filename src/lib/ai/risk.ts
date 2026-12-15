@@ -487,8 +487,9 @@ const SORU_TURLER: [RiskTuru, string[]][] = [
   ["kimyasal", ["camasir suyu", "bleach", "gaz koku", "gaz kacag", "smells like gas", "smell of gas", "gas smell", "gas leak", "gasgeruch", "riecht nach gas"]],
   ["emniyet", ["kapak acik", "kapagi acik", "kapagi acabilir", "with the cover open", "with cover open", "cover removed", "without the cover", "offener abdeckung", "abdeckung offen", "jumper the", "door switch", "e-stop",
     // Almanca koruyucu bileşikleri (İngilizce "guard" kılavuz sözlüğünde; güvenlik incelemesi 2026-12-15: "Wie nehme ich den
-    // Riemenschutz ab" uyarısızdı). Yalnızca soru tarafında: detectRisk kılavuz risk işaretlerini de belirler.
-    "riemenschutz", "fingerschutz", "schutzvorrichtung", "schutzblech", "schutzgitter", "schutzklappe", "schutzdeckel", "schutzverkleidung"]],
+    // Riemenschutz ab" uyarısızdı). Yalnızca soru tarafında: detectRisk kılavuz risk işaretlerini de belirler. Kapak/sac anlamı
+    // da taşıyanlar (Schutzklappe, Schutzdeckel, Schutzblech, Abdeckhaube) yalnızca bir sökme/açma işiyle: SORU_KELIME.emniyet.
+    "riemenschutz", "fingerschutz", "handschutz", "beruhrungsschutz", "messerschutz", "schutzvorrichtung", "schutzgitter", "schutzverkleidung"]],
 ];
 
 /** Sözcük ayracı: aynı cümlede kalır (nokta, soru/ünlem işareti, noktalı virgül aşılmaz; virgül aşılır). */
@@ -519,10 +520,35 @@ const CALISIR = "(?<!stopped\\s)(?<!stops\\s)(?<!not\\s)(?<!stop\\s)(running|run
 /** Türkçe: çalışırken / enerji varken koruyucuyu açmak (sözcük sırası serbest). */
 const TR_KORUYUCU = "(kapag\\w*|kapak\\w*|kapiy\\w*|kapisi\\w*|siper\\w*|muhafaza\\w*)";
 const TR_CALISIR = "(calisirken|calisiyorken|calisir durumda|enerji varken|fisi takiliyken)";
+/**
+ * Almanca kapak/sac anlamı da taşıyan koruyucu (Schutzklappe, Schutzdeckel, Schutzblech, Abdeckhaube) yalnızca bir işle ya da
+ * durumla aynı cümlede risk: sökme/açma ("Schutzdeckel öffnen", "Wie nehme ich die Schutzklappe ab?", "runter"), yokluk ("ohne
+ * Schutzblech", "Schutzklappe fehlt", "weg"), açık ya da bozuk durum ("mit offener Schutzklappe", "kaputt", "klemmt", "verbogen",
+ * "lose", "lässt sich nicht schließen") ve atlatma ("überbrücken", "weglassen"). "Wie reinige ich das Schutzblech?", "Wo ist der
+ * Schutzdeckel?", "Ich nehme den Schutzdeckel mit", "ab Werk" uyarı almaz (güvenlik incelemesi 2026-12-15, üçüncü tur, madde 4).
+ * Yalnızca sökme fiiliyle sınırlamak "Kann ich ohne Schutzblech arbeiten?" sorusunu uyarısız bırakıyordu: şüphede uyar.
+ * Yalın "nehm" bilerek yok.
+ */
+const DE_KAPAK = "(schutzklappe\\w*|schutzdeckel\\w*|schutzblech\\w*|abdeckhaube\\w*)";
+const DE_KAPAK_HAL =
+  "abnehm\\w*|entfern\\w*|offn\\w*|aufmach\\w*|abschraub\\w*|ausbau\\w*|demontier\\w*|abmontier\\w*|aufklapp\\w*|hochklapp\\w*|hochmach\\w*" +
+  "|abmach\\w*|wegmach\\w*|weglass\\w*|wegnehm\\w*|weggenommen\\w*|abbau\\w*|abgebaut\\w*|rausnehm\\w*|herausnehm\\w*|losschraub\\w*|aufschraub\\w*" +
+  "|abzieh\\w*|abgezogen\\w*|abheb\\w*|anheb\\w*|hochheb\\w*" +
+  "|uberbruck\\w*|umgeh(?!end)\\w*|deaktivier\\w*|fehl(?:t|en|end\\w*)|kaputt\\w*|defekt\\w*|beschadigt\\w*|gebrochen\\w*|abgebrochen\\w*" +
+  "|gerissen\\w*|verbogen\\w*|lose\\w*|locker\\w*|wackel\\w*|klemm\\w*|offen(?:e|er|em|en|es)?|geoffnet\\w*|abgenommen\\w*|entfernt\\w*" +
+  "|ausgebaut\\w*|abgeschraubt\\w*";
+/** Önce gelirse ayrıca "ohne". Sonra gelirse ayrıca "weg", "runter", "nicht geschlossen" ve ayrılan "ab"/"auf" (edat değilse: "ab Werk", "ab 2020", "auf der Rückseite" iş değildir). */
+const DE_KAPAK_ONCE = `(ohne|${DE_KAPAK_HAL})`;
+const DE_KAPAK_SONRA =
+  `(${DE_KAPAK_HAL}|weg|runter|herunter\\w*|ab(?![\\s,]+(?:werk|sofort|\\d))|auf(?![\\s,]+(?:der|dem|den|die|das|ein|eine|einem|einen|einer)\\b)` +
+  "|nicht (?:mehr )?(?:geschlossen|schliessen|zu|dran|montiert)|schliesst (?:sich )?nicht)";
 const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
   emniyet: new RegExp(
     `\\b(open|remove|take off|lift|offne|offnen|entfern\\w*|abnehm\\w*)\\w*\\b${ARA(4)}${KORUYUCU}\\b${ARA(6)}${CALISIR}\\b|\\b${KORUYUCU}\\b${ARA(3)}(open|offne|offnen|entfern\\w*|abnehm\\w*)\\w*\\b${ARA(6)}${CALISIR}\\b` +
-      `|\\b${TR_CALISIR}${ARA(4)}${TR_KORUYUCU}${ARA(2)}(ac|sok|cikar)\\w*|\\b${TR_KORUYUCU}${ARA(2)}(ac|sok|cikar)\\w*${ARA(4)}${TR_CALISIR}`,
+      `|\\b${TR_CALISIR}${ARA(4)}${TR_KORUYUCU}${ARA(2)}(ac|sok|cikar)\\w*|\\b${TR_KORUYUCU}${ARA(2)}(ac|sok|cikar)\\w*${ARA(4)}${TR_CALISIR}` +
+      `|\\b${DE_KAPAK_ONCE}\\b${ARA(4)}${DE_KAPAK}\\b|\\b${DE_KAPAK}\\b${ARA(4)}${DE_KAPAK_SONRA}\\b` +
+      // Koruyucusuz çalışma: "Can I run it without the belt cover?", "Kann ich ohne Abdeckung nähen?", "the belt cover is missing".
+      `|\\b(without|ohne)\\b${ARA(3)}${KORUYUCU}\\b|\\b${KORUYUCU}\\b${ARA(2)}(missing|removed|gone|fehlt|fehlen|fehlend\\w*)\\b`,
   ),
   sicak: new RegExp(
     [

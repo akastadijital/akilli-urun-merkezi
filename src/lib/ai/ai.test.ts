@@ -230,6 +230,20 @@ describe("answerQuestion", () => {
       expect(JSON.stringify(f)).not.toContain("0532");
     });
 
+    it("servis özeti sayfa dilinde etiketlenir; ham parça etiketi ve Türkçe etiket en/de sayfada yazılmaz (A, 2026-12-15)", async () => {
+      const provider: LlmProvider = { name: "test", complete: async () => '{"answer":"","sourceIds":[]}' };
+      for (const [locale, beklenen] of [
+        ["tr", "ilgili bölüm: Günlük temizlik"],
+        ["en", "related section: Günlük temizlik"],
+        ["de", "zugehöriger Abschnitt: Günlük temizlik"],
+      ] as const) {
+        const a = await ask(req("Günlük temizlik nasıl yapılır", { locale, partContext: "basinc_sensoru" }), { store: store(chunks), provider });
+        expect(a.handoff, locale).toBe(true);
+        expect(a.serviceSummary, locale).toBe(beklenen);
+        expect(a.serviceSummary).not.toMatch(/basinc_sensoru|parça|yakın bölüm/);
+      }
+    });
+
     it("sağlayıcı reddedince en yakın bölüm başlığı konu olur", async () => {
       const provider: LlmProvider = { name: "test", complete: async () => '{"answer":"","sourceIds":[]}' };
       const e = await topicOf(req("Günlük temizlik nasıl yapılır, adım Ali"), provider);
@@ -294,6 +308,45 @@ describe("demo istisnası (taslak kılavuz yalnızca demo:true + süreli demo)",
   it("yayındaki ürün demo bayrağıyla da yalnızca yayınlı kılavuzu okur", async () => {
     const r = await load({ status: "published", demo_until: yarin }, true);
     expect(r?.chunks.map((c) => c.id)).toEqual(["m-pub"]);
+  });
+});
+
+describe("kılavuz dili yedeği ürün sayfasıyla aynı (A'nın denetimi 2026-12-15)", () => {
+  function db(manuals: { id: string; locale: string; status: string }[]) {
+    const row = { id: "p1", status: "published", demo_until: null, manuals };
+    return {
+      from(table: string) {
+        if (table === "products") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }) };
+        return {
+          select: () => ({
+            eq: (_c: string, manualId: string) => ({
+              order: () => ({
+                order: () => ({
+                  range: async () => ({ data: [{ id: manualId, page_start: 1, section_title: "T", part_tag: null, is_risk: false, content: "x" }], error: null }),
+                }),
+              }),
+            }),
+          }),
+        };
+      },
+    } as never;
+  }
+  it("istenen dil yoksa önce varsayılan dil (en), o da yoksa ilk yayınlı kılavuz", async () => {
+    const ucDil = [
+      { id: "m-de", locale: "de", status: "published" },
+      { id: "m-en", locale: "en", status: "published" },
+      { id: "m-tr", locale: "tr", status: "published" },
+    ];
+    expect((await createSupabaseStore(db(ucDil)).load("x", "tr"))?.manualLocale).toBe("tr");
+    const trYok = ucDil.filter((m) => m.locale !== "tr");
+    const r = await createSupabaseStore(db(trYok)).load("x", "tr");
+    expect(r?.manualLocale).toBe("en");
+    expect(r?.chunks.map((c) => c.id)).toEqual(["m-en"]);
+    const enYok = [
+      { id: "m-de", locale: "de", status: "published" },
+      { id: "m-tr", locale: "tr", status: "draft" },
+    ];
+    expect((await createSupabaseStore(db(enYok)).load("x", "tr"))?.manualLocale).toBe("de");
   });
 });
 
@@ -535,6 +588,22 @@ describe("cevap sertleştirme: kişisel veri maskesi ve sayı dayanağı", () =>
   it("e-posta ve telefon maskelenir, hata kodu ve kısa sayılar kalır", () => {
     expect(maskPersonal("ulas bana a.b@firma.com ya da +90 532 123 45 67")).toBe("ulas bana [e-posta] ya da [telefon]");
     expect(maskPersonal("E-14 hatası 3 bar")).toBe("E-14 hatası 3 bar");
+  });
+
+  it("Almanca eğik çizgili telefon ve Unicode harfli e-posta da maskelenir; kesir, aralık ve model kodu kalır (A, 2026-12-15)", () => {
+    for (const [girdi, beklenen] of [
+      ["Rufen Sie mich an: 0151/12345678", "Rufen Sie mich an: [telefon]"],
+      ["Tel. 0151 / 1234 5678 bitte", "Tel. [telefon] bitte"],
+      ["Nummer (0151) 1234 5678", "Nummer [telefon]"],
+      ["Telefon +49 151 12345678.", "Telefon [telefon]."],
+      ["müller@firma.de", "[e-posta]"],
+      ["yaz: ayşe.yılmaz@firma.com.tr lütfen", "yaz: [e-posta] lütfen"],
+      ["info@müller.de", "[e-posta]"],
+    ])
+      expect(maskPersonal(girdi), girdi).toBe(beklenen);
+    for (const kalir of ["E-14 hatası 3 bar", "8-10 bar", "1/4 Zoll", "3/8 - 1/2 Zoll", "DDL-8700-7", "230-240 V", "230/400 V 50/60 Hz", "Fehler E-12 bei 3000 U/min",
+      "Welche Nadel: 0.5 1.0 1.5 2.0 mm?", "Passt Teil 4.123.456?", "Ersatzteil 40.076.823 bestellen"])
+      expect(maskPersonal(kalir), kalir).toBe(kalir);
   });
 
   it("cevaptaki sayı kaynakta yoksa reddedilir; ondalık virgül/nokta eşdeğer", () => {

@@ -101,13 +101,26 @@ const KILITLEME = /\b(loto|lockout|tagout|lock out|tag out|kilitleyin|kilitleme|
  * source"). İş bitene kadar fişi takılı TUTMAMAK da öyledir (2026-12-15, JUKI "8. Lubrication": "Do not connect the power plug
  * until the lubrication has been completed").
  */
-const ENERJI_KES =
+const ENERJI_KES_ESKI =
   /\b(unplug\w*|disconnect\w* (the )?(power|mains|plug|cord|unit|machine)|(removed|disconnected|unplugged) from (the )?(power|mains|outlet|socket)|turn (the )?power off|power (is )?(off|disconnected)|fisten cek\w*|fisini cek\w*|fisi cek\w*|enerji\w* kes\w*|netzstecker zieh\w*|vom netz (ge)?trenn\w*|stromlos|spannungsfrei)\b|\b(do not|don'?t|never) (connect|insert|plug in) (the )?(power )?(plug|cord|power supply|power)\b.{0,60}\buntil\b|\bbefore (connecting|plugging in|inserting) (the )?(power|plug|cord|machine|unit)\b/;
 /**
- * Olumsuzlanmış enerji kesme ("Do not turn OFF the power on the way of initializing operation") önlem değil, veri kaybı notudur.
- * Yalnız kesme fiilleri için: "Do not connect the power plug until …" fişi çekili tutmayı söyler, önlemdir.
+ * Almanca ve Türkçe emir/zorunluluk biçimleri (dördüncü güvenlik incelemesi, 2026-12-15): "Ziehen Sie den Stecker", "Trennen Sie
+ * die Maschine vom Netz", "ist vom Netz zu trennen", "Hauptschalter auf AUS", "Strom abschalten", "Önce elektriği kesin", "Güç
+ * kesilmelidir", "Fişi prizden çekin" tanınmıyordu: düzeltme turu bu önlemi koruyamıyordu. Edilgen zorunluluk da talimattır
+ * ("Der Netzstecker muss … gezogen werden", "The power supply has to be disconnected", "Fişin çekilmesi zorunludur"). Durum ve
+ * zaman biçimleri ("Der Stecker ist gezogen", "elektrik kesildikten sonra") bilerek yok: enerji kesme sayılırlarsa önkoşul uyarısı
+ * bastırılır.
  */
-const OLUMSUZ_KESME = /\b(do not|don'?t|never|nie|niemals|nicht|asla)\s+(\p{L}+\s+){0,2}(turn|switch|shut|disconnect|unplug|ausschalten|abschalten|kapat\w*)/u;
+const ENERJI_KES_TR_DE =
+  /\b(?:netz)?stecker (?:\p{L}+ ){0,3}zieh(?:en|t|e)\b|\b(?:netz)?stecker (?:\p{L}+ ){0,4}gezogen (?:werden|sein)\b|\b(?:power(?: supply| cord)?|mains(?: supply)?|plug|machine|unit) (?:must|should|shall|has to|have to|needs? to|is to|are to) be (?:disconnected|switched off|turned off|shut off|isolated)\b|\bzieh(?:en|e) sie (?:\p{L}+ ){0,2}(?:netz)?stecker\b|\btrenn(?:en|e) sie (?:\p{L}+ ){0,3}vom (?:strom)?netz\b|\bvom (?:strom)?netz (?:zu |ge)?trenn\w*|\b(?:haupt|netz)schalter (?:\p{L}+ ){0,2}auf (?:aus|0|off)\b|\bstrom (?:\p{L}+ ){0,2}ab(?:schalten|zuschalten)\b|\bschalten sie (?:\p{L}+ ){0,3}strom ab\b|\b(?:elektrig\w*|elektrik\w*|enerji\w*|gucu|guc|akimi|akim) (?:\p{L}+ ){0,3}(?:kesin|kesiniz|kesilmeli\w*|kesilmis olmali\w*|kesilmesi (?:gerek|zorunlu|sart)\w*|kesmeniz gerek\w*)\b|\bfis(?:i|in|ini|leri|lerin|lerini) (?:\p{L}+ ){0,2}cek(?:in|iniz|ilmeli\w*|ilmis olmali\w*|ilmesi (?:gerek|zorunlu|sart)\w*)\b|\bprizden (?:\p{L}+ ){0,1}cek(?:in|iniz|ilmeli\w*)\b/u;
+const ENERJI_KES = { test: (n: string) => ENERJI_KES_ESKI.test(n) || ENERJI_KES_TR_DE.test(n) };
+/**
+ * Olumsuzlanmış enerji kesme ("Do not turn OFF the power on the way of initializing operation", "Güncelleme sırasında fişi
+ * çekmeyin", "Der Netzstecker darf während des Updates nicht gezogen werden") önlem değil, veri kaybı notudur. Yalnız kesme fiilleri için: "Do not connect the power plug until …" fişi çekili
+ * tutmayı söyler, önlemdir; "fişi çekmeden temizlemeyin" de önlemdir ("-meden" listede yok).
+ */
+const OLUMSUZ_KESME =
+  /\b(do not|don'?t|never|nie|niemals|nicht|asla)\s+(\p{L}+\s+){0,2}(turn|switch|shut|disconnect|unplug|ausschalten|abschalten|kapat\w*)|\b(?:fis\w*|elektrig\w*|elektrik\w*|enerji\w*|gucu|guc|akimi|salteri|makineyi|motoru)\s+(?:\p{L}+\s+){0,3}(?:cekmeyin\w*|cekmemeli\w*|kesmeyin\w*|kesmemeli\w*|kapatmayin\w*|kapatmamali\w*)\b|\b(?:nicht|nie|niemals)\s+(?:\p{L}+\s+){0,3}(?:gezogen|ziehen|getrennt|trennen)\b|\b(?:zieh|trenn)\w* sie (?:\p{L}+ ){0,4}(?:nicht|nie|niemals) (?:\p{L}+ ){0,2}(?:(?:netz)?stecker|vom (?:strom)?netz)\b/u;
 /**
  * Geniş enerji kesme: makineyi/motoru/gücü kapatma, kontak anahtarını alma ("Turn off tractor engine and remove key", "turn
  * unit off and disconnect it from power source before cleaning"). Sıradan işletme adımı da olabilir ("When cut is complete,

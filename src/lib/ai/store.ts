@@ -3,6 +3,7 @@
 import { bugunTr } from "@/lib/tarih";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoChunks, demoProducts } from "@/lib/demo-data";
+import { defaultLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import type { LlmToplam } from "./kullanim";
 
@@ -58,7 +59,7 @@ export function createDemoStore(): ChunkStore {
       const product = demoProducts.find((p) => p.slug === productSlug);
       if (!product) return null;
       const available = product.manuals.map((m) => m.locale);
-      const manualLocale = available.includes(locale) ? locale : (available[0] ?? locale);
+      const manualLocale = available.includes(locale) ? locale : available.includes(defaultLocale) ? defaultLocale : (available[0] ?? locale);
       const chunks = (demoChunks[productSlug]?.[manualLocale] ?? []).map((c) => ({ ...c }));
       return { productId: null, chunks, manualLocale };
     },
@@ -90,7 +91,11 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
       const published = ((product.manuals ?? []) as { id: string; locale: Locale; status: string }[]).filter(
         (m) => m.status === okunabilir,
       );
-      const manual = published.find((m) => m.locale === locale) ?? published[0];
+      // Ürün sayfasıyla aynı sıra (src/app/p/[slug]/page.tsx): istenen dil, yoksa varsayılan dil (en), o da yoksa ilk kılavuz.
+      // Önce ilk kılavuza düşülüyordu: asistan sayfada gösterilenden başka dildeki kılavuzdan cevap verebilirdi (A'nın denetimi
+      // 2026-12-15).
+      const manual =
+        published.find((m) => m.locale === locale) ?? published.find((m) => m.locale === defaultLocale) ?? published[0];
       if (!manual) return { productId: product.id, chunks: [], manualLocale: locale };
 
       // Sayfalı okuma: PostgREST varsayılan 1000 satır sınırı büyük kılavuzu sessizce keserdi (eksik risk parçası).

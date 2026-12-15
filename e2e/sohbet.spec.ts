@@ -113,6 +113,48 @@ test.describe("/p/pk-200 servis asistanı", () => {
     await ctx.close();
   });
 
+  test("açılışta sayfa kaymaz; boşluksuz uzun soru taşmaz; aktarma özeti seçili parçanın adıyla, ham etiket yok (A, 2026-12-15)", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.addInitScript(() => {
+      (window as unknown as { enCokKayma: number }).enCokKayma = 0;
+      addEventListener("scroll", () => {
+        const w = window as unknown as { enCokKayma: number };
+        w.enCokKayma = Math.max(w.enCokKayma, window.scrollY);
+      });
+    });
+    await page.route("**/api/chat", (route) =>
+      route.fulfill({
+        json: {
+          answer: "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
+          sources: [],
+          risk: false,
+          handoff: true,
+          serviceSummary: "kod: E-12 · ilgili bölüm: Hata kodları",
+        },
+      }),
+    );
+    await page.goto("/p/pk-200");
+    // Hidrasyon bitsin, efektler çalışsın; hiçbir etkileşim olmadan sayfa kaymamalı (boş sohbette scrollIntoView yok).
+    await page.waitForFunction(() => {
+      const el = document.querySelector("input");
+      return !!el && Object.keys(el).some((k) => k.startsWith("__react"));
+    });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 300)))));
+    expect(await page.evaluate(() => (window as unknown as { enCokKayma: number }).enCokKayma)).toBe(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.getByRole("button", { name: "Basınç sensörü" }).click();
+    const uzun = `E12${"x".repeat(300)}`;
+    await sor(page, uzun);
+    await expect(page.getByTestId("sohbet-ozet")).toHaveText("Servise iletilecek özet: parça: Basınç sensörü · kod: E-12 · ilgili bölüm: Hata kodları");
+    await expect(page.getByTestId("sohbet-ozet")).not.toContainText("basinc_sensoru");
+    const balon = page.getByText(uzun);
+    const kutu = (await balon.boundingBox())!;
+    expect(kutu.x + kutu.width).toBeLessThanOrEqual(375);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
   test("boş soru gönderilmez", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     await page.goto("/p/pk-200");

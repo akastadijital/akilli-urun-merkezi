@@ -460,6 +460,50 @@ describe("düzleşmiş tablo uyarı değildir (2026-12-15)", () => {
     expect(enerjiKesmeUyarisi("Do not turn OFF the power on the way of initializing operation.")).toBe(false);
   });
 
+  it("Almanca ve Türkçe enerji kesme emri/zorunluluğu tanınır; durum ve zaman cümlesi tanınmaz (dördüncü inceleme)", () => {
+    for (const t of [
+      "Die Maschine ist vor der Wartung vom Netz zu trennen.",
+      "Ziehen Sie den Stecker.",
+      "Vor dem Nadelwechsel den Netzstecker aus der Steckdose ziehen.",
+      "Trennen Sie die Maschine vom Netz.",
+      "Hauptschalter auf AUS stellen.",
+      "Strom abschalten.",
+      "Önce elektriği kesin.",
+      "Bakımdan önce güç kesilmelidir.",
+      "Makinenin fişini prizden çekin.",
+      "Kabloyu prizden çekin.",
+      "Fişi çekmeden temizlemeyin.",
+      // Edilgen zorunluluk da talimattır.
+      "Der Netzstecker muss vor der Reinigung gezogen werden.",
+      "Vor der Reinigung sollte der Netzstecker gezogen werden.",
+      "The power supply has to be disconnected before cleaning.",
+      "Power is to be disconnected before cleaning.",
+      "Temizlikten önce fişin çekilmesi zorunludur.",
+      "Temizlikten önce elektriğin kesilmesi gerekir.",
+      "Ziehen Sie den Netzstecker, wenn die Maschine nicht benutzt wird.",
+      "Ziehen Sie den Stecker, wenn Sie nicht nähen.",
+    ])
+      expect(enerjiKesmeUyarisi(t), t).toBe(true);
+    for (const t of [
+      "Der Stecker ist gezogen.",
+      "Elektrik kesildikten sonra ekran kararır.",
+      "Elektrik kesilirse makine durur.",
+      "Fişi çekmeyin.",
+      "Güncelleme sırasında makinenin fişini kesinlikle çekmeyin.",
+      "Yazılım yüklenirken elektriği kesmeyin.",
+      "Ziehen Sie den Faden durch das Nadelöhr.",
+      "Kesinlikle elektrik bağlantısını değiştirmeyin.",
+      "Der Netzstecker darf nicht gezogen werden.",
+      "Ziehen Sie nicht den Netzstecker.",
+      "Den Netzstecker nicht ziehen.",
+      "Trennen Sie die Maschine nicht vom Netz.",
+      "Während des Updates nicht vom Netz trennen.",
+      "The power must not be disconnected during the update.",
+      "Fişin çekilmemesi gerekir.",
+    ])
+      expect(enerjiKesmeUyarisi(t), t).toBe(false);
+  });
+
   it("'-ed/-ing' kapatma yalnız gücü kesen nesneyle enerji kesmedir; emir biçimi her nesneyle (emniyet incelemesi Ö3)", () => {
     for (const t of [
       "DO NOT REMOVE A WORKPIECE that is damaged or jammed without first turning off the saw and unplugging it from the power source.",

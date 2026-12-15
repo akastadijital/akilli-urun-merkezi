@@ -715,30 +715,54 @@ const riskliMetin = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli
 const onlemMi = (t: string) => enerjiKesmeUyarisi(t) || riskliMetin(t);
 
 /**
- * Kabul edilen cevabın yayınlanan (tutulan) önlem cümlelerinin türleri: enerji kesme ("enerji"), risk türleri ya da türü
- * bulunamayan önlem ("genel").
+ * Zorunluluk kipi (sadeleştirilmiş metin): edilgen enerji kesme talimatı da talimattır ("Power must be turned off before
+ * servicing", "Die Maschine ist vor Arbeiten vom Netz zu trennen", "Güç kesilmelidir").
  */
-function tutulanOnlemTurleri(parcalar: ParcaSonucu[]): Set<string> {
-  const turler = new Set<string>();
-  for (const s of parcalar) {
-    if (!s.tutuldu || !onlemMi(s.metin)) continue;
-    const t = [...riskTurleri(s.metin), ...soruRiskTurleri(s.metin)];
-    if (enerjiKesmeUyarisi(s.metin)) turler.add("enerji");
-    else if (t.length === 0) turler.add("genel");
-    for (const x of t) turler.add(x);
-  }
-  return turler;
+const ZORUNLULUK =
+  /\b(?:must|should|shall|has to|have to|needs? to|is to be|are to be|required|muss|mussen|soll|sollen|sollte|sollten|erforderlich|notwendig|gerek\w*|zorunlu\w*)\b|\b(?:ist|sind)\b[^.;:!?]{0,60}\bzu\b|\p{L}+m[ae]l[ıi](?:d[ıiu]r|s[ıi]n[ıi]z)?\b/u;
+const enerjiTalimati = (t: string) =>
+  enerjiKesmeUyarisi(t) && (talimatMi(t, "tr") || talimatMi(t, "en") || talimatMi(t, "de") || ZORUNLULUK.test(normalize(t)));
+const alintiDuz = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * Kabul edilen cevabın yayınlanan (tutulan) önlem cümleleri: her biri dayandığı parça, doğrulanan alıntısı ve türleriyle. Türü
+ * bulunamayan önlem "genel". Enerji kesme türü bakışımsız (dördüncü güvenlik incelemesi, 2026-12-15): ilk cevapta enerji kesme
+ * söyleyen her önlem cümlesi "enerji"dir (edilgen ya da durum cümlesi de korunmalı); düzeltilmiş cevapta ise yalnızca talimat
+ * ya da zorunluluk ("Turn the power switch OFF", "Power must be turned off") "enerji"yi karşılar, "Power switch is OFF." gibi
+ * durum cümlesi karşılamaz (üçüncü tur, madde 1). Talimat her dilde aranır (soru Türkçe, alıntı cümlesi İngilizce olabilir).
+ */
+function tutulanOnlemler(parcalar: ParcaSonucu[], kipi: "ilk" | "yeni"): { kaynak?: string; alinti?: string; turler: Set<string> }[] {
+  return parcalar
+    .filter((s) => s.tutuldu && onlemMi(s.metin))
+    .map((s) => {
+      const turler = new Set<string>([...riskTurleri(s.metin), ...soruRiskTurleri(s.metin)]);
+      if (kipi === "ilk" ? enerjiKesmeUyarisi(s.metin) : enerjiTalimati(s.metin)) turler.add("enerji");
+      if (turler.size === 0) turler.add("genel");
+      const alinti = s.alinti ? alintiDuz(s.alinti) : "";
+      return { kaynak: s.kaynak?.id, ...(alinti ? { alinti } : {}), turler };
+    });
 }
 
 /**
- * Düzeltilmiş cevap ilk cevabın önlemlerini taşıyor mu: ilkinin her önlem türü yenisinde de olmalı ("genel" için yenisinde
- * herhangi bir önlem yeter). Güvenlik incelemesi 2026-12-15, D1: madde atan ilk cevap kabul edilmişken düzeltme "önce gücü
- * kesin" cümlesini bırakırsa kırmızı şerit (ham metinden) kalır ama gövdedeki önlem kaybolurdu.
+ * Düzeltilmiş cevap ilk cevabın önlemlerini taşıyor mu: ilkinin her önlem cümlesi için yenisinde aynı parçaya dayanan, tutulan
+ * önlem cümleleri olmalı; ilk cümle alıntıyla tutulduysa aynı kılavuz cümlesi (alıntılardan biri ötekini kapsar) yenisinde de
+ * alıntılanmalı ve aynı parçadaki önlemlerin türleri birlikte ilkinin türlerini kapsamalı ("genel" için aynı parçadan herhangi
+ * bir önlem yeter; cümle ikiye bölünebilir). Güvenlik incelemesi 2026-12-15, D1: madde atan ilk cevap kabul edilmişken düzeltme
+ * "önce gücü kesin" cümlesini bırakırsa kırmızı şerit (ham metinden) kalır ama gövdedeki önlem kaybolurdu; üçüncü tur, madde 1:
+ * yalnızca tür karşılaştırması başka bölümün aynı türden önlemiyle geçiyordu; dördüncü tur: aynı parçanın aynı türden başka
+ * önlemiyle ("Keep hands away from the belt" kalıp "Do not touch the blade while it is moving" düşünce) geçiyordu. Reddedilen
+ * düzeltmede ilk cevap kalır.
  */
 export function onlemlerKorunur(ilk: ParcaSonucu[], yeni: ParcaSonucu[]): boolean {
-  const once = tutulanOnlemTurleri(ilk);
-  const sonra = tutulanOnlemTurleri(yeni);
-  return [...once].every((t) => (t === "genel" ? sonra.size > 0 : sonra.has(t)));
+  const sonra = tutulanOnlemler(yeni, "yeni");
+  return tutulanOnlemler(ilk, "ilk").every((o) => {
+    const ayni = sonra.filter((s) => o.kaynak === undefined || s.kaynak === o.kaynak);
+    if (ayni.length === 0) return false;
+    const a = o.alinti;
+    if (a && !ayni.some((s) => s.alinti !== undefined && (s.alinti.includes(a) || a.includes(s.alinti)))) return false;
+    const birlesik = new Set(ayni.flatMap((s) => [...s.turler]));
+    return [...o.turler].every((t) => t === "genel" || birlesik.has(t));
+  });
 }
 
 /** Almanca soru kipinde "Verb + Sie …?" ile başlayabilen algı/durum fiilleri ("Sehen Sie Öl …?"); iş fiili değildir. */
@@ -803,16 +827,17 @@ function netlestirmeSecenekleri(req: ChatRequest, risk: boolean, hits: Scored[])
 }
 
 /**
- * Aktarmada servise giden kısa arıza özeti (servis baştan sormasın). Kişisel veri/soru metni YOK: yalnızca seçili parça etiketi,
- * kılavuzda geçen kod benzeri sözcükler (tüm konuşmadan) ve en yakın bölüm başlığı. Boşsa null.
+ * Aktarmada servise giden kısa arıza özeti (servis baştan sormasın), sayfa dilinde etiketlerle. Kişisel veri/soru metni YOK:
+ * yalnızca kılavuzda geçen kod benzeri sözcükler (tüm konuşmadan) ve en yakın bölüm başlığı. Seçili parçayı istemci kendi
+ * görünen adıyla ekler: ham parça etiketi (`basinc_sensoru`) ve Türkçe etiketler en/de sayfada görünmesin (A'nın denetimi
+ * 2026-12-15). Boşsa null.
  */
-function servisOzeti(texts: string[], chunks: ChunkRecord[], hits: Scored[], partContext?: string): string | null {
+function servisOzeti(texts: string[], chunks: ChunkRecord[], hits: Scored[], etiket: { kod: string; bolum: string }): string | null {
   const vocab = new Set(chunks.flatMap((c) => tokenize(`${c.sectionTitle} ${c.content}`)));
   const parts: string[] = [];
-  if (partContext && PART_TAG.test(partContext) && chunks.some((c) => c.partTag === partContext)) parts.push(`parça: ${partContext}`);
   const kodlar = [...new Set(texts.flatMap((t) => tokenize(t)).filter((t) => CODE_TOKEN.test(t) && vocab.has(t)))].slice(0, 3);
-  if (kodlar.length > 0) parts.push(`kod: ${kodlar.join(", ")}`);
-  if (hits.length > 0 && hits[0].chunk.sectionTitle) parts.push(`yakın bölüm: ${hits[0].chunk.sectionTitle}`);
+  if (kodlar.length > 0) parts.push(`${etiket.kod}: ${kodlar.map((k) => k.toUpperCase()).join(", ")}`);
+  if (hits.length > 0 && hits[0].chunk.sectionTitle) parts.push(`${etiket.bolum}: ${hits[0].chunk.sectionTitle}`);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
@@ -955,11 +980,19 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   }
 
   // Kullanıcının dokunduğu seçeneğin kılavuz parçası (yalnızca ipucu): bu ürünün parçalarından biriyse LLM'e ilk parça olarak
-  // gider (seçenek o parçadan alıntıyla doğrulanmıştı). Başka etkisi yok; bilinmeyen kimlik yok sayılır.
+  // gider (seçenek o parçadan alıntıyla doğrulanmıştı). Başka etkisi yok; bilinmeyen kimlik yok sayılır. Parça bir bölümün
+  // devamıysa ("… (part 3)") bölümün ilk parçası da ikinci sırada gider: bölümün önlemi ve ön koşulu çoğunlukla oradadır
+  // (güvenlik incelemesi 2026-12-15, üçüncü tur, madde 6).
   const secimParcasi =
     enjeksiyon || hicbiri || !req.choiceChunkId ? undefined : loaded.chunks.find((c) => c.id === req.choiceChunkId);
-  if (secimParcasi)
-    hits = [{ chunk: secimParcasi, score: 1000 }, ...hits.filter((h) => h.chunk.id !== secimParcasi.id)].slice(0, Math.max(6, hits.length));
+  if (secimParcasi) {
+    const aile = baslikKoku(secimParcasi.sectionTitle);
+    let j = loaded.chunks.indexOf(secimParcasi);
+    while (j > 0 && baslikKoku(loaded.chunks[j - 1].sectionTitle) === aile) j--;
+    const ekler = [secimParcasi, loaded.chunks[j]].filter((c, n, a) => a.findIndex((x) => x.id === c.id) === n);
+    const ekli = new Set(ekler.map((c) => c.id));
+    hits = [...ekler.map((chunk) => ({ chunk, score: 1000 })), ...hits.filter((h) => !ekli.has(h.chunk.id))].slice(0, Math.max(6, hits.length));
+  }
   if (provider && !tam) {
     hits = hits.map((h) => ({ ...h, chunk: kuyrukluParca(h.chunk, loaded.chunks) }));
     deps.tani?.("llm_adaylari", isabetYazisi(hits));
@@ -1521,7 +1554,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     deps.izle?.("teshis_sorusu");
   }
   if (aktar) {
-    const ozet = servisOzeti([...earlier, req.question], loaded.chunks, hits, req.partContext);
+    const ozet = servisOzeti([...earlier, req.question], loaded.chunks, hits, msg.ozet);
     if (ozet) answer.serviceSummary = ozet;
   }
 

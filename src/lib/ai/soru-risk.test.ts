@@ -188,11 +188,31 @@ describe("soruRiskli", () => {
     for (const q of ["Replace the blade.", "Steam cleaning is not recommended.", "Wear gloves.", "Check the fuse."]) expect(detectRisk(q), q).toBe(false);
   });
   it("Almanca koruyucu bileşikleri emniyet donanımı; Datenschutz, Sonnenschutz, Schutzbrille değil (güvenlik incelemesi 2026-12-15)", () => {
-    for (const q of ["Wie nehme ich den Riemenschutz ab?", "Wo ist der Keilriemenschutz?", "Schutzgitter abnehmen", "Darf ich die Schutzvorrichtung entfernen?", "Fingerschutz fehlt", "Wie reinige ich das Schutzblech?", "Schutzklappe klemmt", "Schutzdeckel öffnen", "Schutzverkleidung abschrauben"])
+    for (const q of ["Wie nehme ich den Riemenschutz ab?", "Wo ist der Keilriemenschutz?", "Schutzgitter abnehmen", "Darf ich die Schutzvorrichtung entfernen?", "Fingerschutz fehlt", "Handschutz fehlt", "Berührungsschutz entfernen", "Messerschutz abnehmen", "Schutzverkleidung abschrauben"])
       expect(soruRiskTurleri(q), q).toEqual(["emniyet"]);
     for (const q of ["Wo finde ich die Datenschutzerklärung?", "Sonnenschutz", "Schutzbrille tragen?"]) expect(soruRiskli(q), q).toBe(false);
+  });
+  it("kapak/sac anlamı da taşıyan Almanca koruyucu (Schutzklappe, Schutzdeckel, Schutzblech, Abdeckhaube) bir iş ya da durumla (üçüncü inceleme, madde 4; dördüncü inceleme)", () => {
+    // Sökme/açma.
+    for (const q of ["Schutzdeckel öffnen", "Wie nehme ich die Schutzklappe ab?", "Wie mache ich die Schutzklappe auf?", "Schutzblech abschrauben", "Abdeckhaube entfernen", "Muss der Schutzdeckel zum Reinigen abgenommen werden?",
+      "Wie löse ich die Schutzklappe?", "Schutzdeckel abbauen", "Schutzblech wegnehmen", "Schutzdeckel aufschrauben", "Schutzklappe abziehen", "Wie bekomme ich das Schutzblech runter?"])
+      expect(soruRiskTurleri(q), q).toEqual(["emniyet"]);
+    // Yokluk, açık ya da bozuk durum, atlatma: yalnızca sökme fiiliyle sınırlamak bunları uyarısız bırakıyordu.
+    for (const q of ["Kann ich ohne Schutzblech arbeiten?", "Darf ich ohne Schutzdeckel nähen?", "Schutzklappe fehlt, kann ich trotzdem weiterarbeiten?", "Die Maschine läuft mit offener Schutzklappe",
+      "Schutzdeckel kaputt, trotzdem nähen?", "Schutzblech ist abgebrochen", "Schutzklappe lässt sich nicht schließen", "Abdeckhaube weg, geht das?", "Schutzblech verbogen, schleift am Riemen", "Schutzklappe klemmt",
+      "Schutzblech abgebaut, darf ich nähen?", "Kann man die Schutzklappe überbrücken?"])
+      expect(soruRiskli(q), q).toBe(true);
+    for (const q of ["Wie reinige ich das Schutzblech?", "Wo ist der Schutzdeckel?", "Ich nehme den Schutzdeckel mit", "Schutzblech ab Werk montiert?", "Wo ist die Schutzklappe auf der Rückseite?", "Gibt es das Schutzblech ab 2020?",
+      "Welche Farbe hat das Schutzblech?", "Ist die Abdeckhaube aus Metall?"])
+      expect(soruRiskli(q), q).toBe(false);
     // Yalnızca soru tarafı: kılavuz parçasının risk işareti değişmez.
     expect(detectRisk("Den Riemenschutz montieren.")).toBe(false);
+    expect(detectRisk("Das Schutzblech fehlt.")).toBe(false);
+  });
+  it("koruyucusuz çalışma sorusu (without/ohne + kapak, kapak + missing/fehlt) emniyet riskidir; aletsiz ayar değildir", () => {
+    for (const q of ["Can I run it without the belt cover?", "Kann ich ohne Abdeckung nähen?", "the belt cover is missing", "Kann ich den Kompressor ohne Deckel betreiben?", "Die Haube fehlt, geht es trotzdem?"])
+      expect(soruRiskTurleri(q), q).toContain("emniyet");
+    for (const q of ["Ohne Werkzeug einstellbar?", "without tools", "Where is the cover?", "How do I clean the cover?", "Which cover fits?"]) expect(soruRiskli(q), q).toBe(false);
   });
   it("türler gösterim sırasında: bıçak değişimi hareketli, sigorta elektrik, hava tankı basınç", () => {
     expect(soruRiskTurleri("how do I change the blade")).toEqual(["hareketli"]);
