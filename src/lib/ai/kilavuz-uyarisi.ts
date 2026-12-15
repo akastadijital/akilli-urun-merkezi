@@ -131,7 +131,8 @@ function enerjiKes(n: string): boolean {
  */
 // Madde imi: "•", Windows-1252'den kalan U+0095 (ABI: ". \x95 Do not operate unless …" 514 karakterlik tek "cümle" oluyor, şeritte
 // 240 karakterde kesilince yasak kayboluyordu) ve "■" (JUKI DE).
-export const CUMLE = /\n+|(?<=[.!?�])\s+(?=[\p{Lu}\d"„“(•\u0095\u25a0\-–])/u;
+export const CUMLE =
+  /\n+|(?<=[.!?�])\s+(?=[\p{Lu}\d"„“(•\u0095\u25a0\-–])|(?<!\b(?:WARNING|Warning|CAUTION|Caution|DANGER|Danger|NOTE|Note|NOTICE|Notice|IMPORTANT|Important|WARNUNG|Warnung|VORSICHT|Vorsicht|GEFAHR|Gefahr|ACHTUNG|Achtung|HINWEIS|Hinweis|UYARI|Uyarı|DİKKAT|Dikkat|TEHLİKE|Tehlike|NOT|Not)\s*[:!–-]?)\s+(?=[•\u0095\u25a0]\s)/u;
 
 /**
  * Satır sonunda tek başına duran, iki nokta üst üste ya da tireyle biten uyarı etiketi ("8. Lubrication WarNING :", "… power
@@ -370,6 +371,25 @@ export function enerjiKesmeUyarisi(metin: string): boolean {
     /\bpower off\b|(?<!\b(?:is|are|was|were|be|been|being|has|have|had|get|gets|got|after|when|once|while|until)\s)\b(switch|turn|shut) off\b/.test(n) ||
     new RegExp(`\\b(switch(ed|ing)|turn(ed|ing)|shut(ting)?) off ${KAPATILAN}\\b|\\b${KAPATILAN} (?:(?:is|are|was|were|be|been|being|gets?|should|must|shall|will|can|has|have|needs? to|has to)\\s+){0,3}(switched|turned|shut) off\\b`).test(n)
   );
+}
+
+/**
+ * Şeride en çok `n` uyarı (emniyet incelemesi 2026-12-15, Ö1): sıraya bakmadan ilk n'i almak, gösterilenler arasında olduğu için
+ * önkoşul eklenmesini bastırmış enerji kesme (LOTO) uyarısını düşürebiliyordu. Öncelik: listenin ilki (önkoşul ya da LLM'in ilk
+ * seçimi), ilk enerji kesme uyarısı, henüz kapsanmamış risk türü, kalanlar. Gösterim sırası listedeki sıradır. Düşenler `kalan`da
+ * (şerit sayfalarını "kılavuzda başka uyarılar da var" diye yazar).
+ */
+export function seritUyarilari(liste: KilavuzUyarisi[], n: number): { secilen: KilavuzUyarisi[]; kalan: KilavuzUyarisi[] } {
+  if (liste.length <= n) return { secilen: liste, kalan: [] };
+  const sec = new Set<KilavuzUyarisi>();
+  const ekle = (u?: KilavuzUyarisi) => {
+    if (u && sec.size < n) sec.add(u);
+  };
+  ekle(liste[0]);
+  ekle(liste.find((u) => enerjiKesmeUyarisi(u.metin)));
+  for (const u of liste) if (u.turler.some((t) => ![...sec].some((s) => s.turler.includes(t)))) ekle(u);
+  for (const u of liste) ekle(u);
+  return { secilen: liste.filter((u) => sec.has(u)), kalan: liste.filter((u) => !sec.has(u)) };
 }
 
 /** Metnin cümleleri (uyarı ayıklayıcıyla aynı sınır). */

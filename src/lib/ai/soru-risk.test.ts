@@ -220,9 +220,19 @@ describe("mekanik gerginlik elektrik sayılmaz", () => {
       "Teile unter Spannung nicht berühren.", "Stellen Sie die Spannung ein.", "Spannungsregler defekt", "Spulenspannung 24 V DC prüfen",
       "Spannung der Spule messen", "Spannung des Drahtes messen", "kontaktör bobin gerilimi kaç volt", "yüksek gerilim tehlikesi",
       "Die Spannung des Netzes prüfen", "Spannung der Batterie messen",
+      // Emniyet incelemesi 2026-12-15 (D2): düşük gerilimli, tireli bileşik, araya serbest sözcük, belirsiz "am Band".
+      "Das Gerät ist spannungsarm ausgelegt.", "Spannung am Band-Motor prüfen", "Spannung am Gurt-Antrieb messen",
+      "Spannung am Netzteil Band", "Spannung am Band prüfen", "Spannung am Riemen-Motor messen",
+      // Aynı cümlede elektrik işareti: özgün sözcük kalır.
+      "Die Fadenspannung bei 24 V Versorgung prüfen", "Oberfadenspannung erhöhen, dabei das Netzkabel nicht berühren.",
     ]) {
       expect(detectRisk(m), m).toBe(true);
       expect(soruRiskTurleri(m), m).toEqual(["elektrik"]);
     }
+  });
+  it("yön sıfatlı tamlama mekanik; elektrik işareti başka cümledeyse çeviri sürer; elektrik bağlamında iki okuma da kalır", () => {
+    expect(soruRiskli("Stellen Sie die Spannung des oberen Fadens ein.")).toBe(false);
+    expect(soruRiskli("Oberfadenspannung erhöhen. Danach Probe nähen.")).toBe(false);
+    expect(soruRiskTurleri("kayış gerilimini ayarlamadan önce fişi çekin")).toEqual(["elektrik", "hareketli"]);
   });
 });

@@ -19,16 +19,31 @@ import { normalize } from "./text";
  */
 const GERGIN_NESNE_DE =
   "(?:ober|unter|nadel|spulen|spul|greifer)?(?:fadens?|garns?)|spuler|spulers|(?:keil|zahn)?riemens?|ketten?|federn?|gurt(?:es|s)?|(?:klebe)?band(?:es|s)?|seil(?:es|s)?|folie|bahn";
+/** Tamlamada nesne: "Band" çıkarıldı ("Spannung am Band" bant motorunun gerilimi de olabilir; emniyet incelemesi 2026-12-15, D2). */
+const GERGIN_TAMLAMA_DE =
+  "(?:ober|unter|nadel|spulen|spul|greifer)?(?:fadens?|garns?)|spuler|spulers|(?:keil|zahn)?riemens?|ketten?|federn?|seil(?:es|s)?|folie|bahn";
 const MEKANIK_GERGINLIK: RegExp[] = [
   // Bileşik: "oberfadenspannung", "riemen-spannung", "fadenspannungsmutter", "bandspannung".
   new RegExp(`\\b[a-z]*(?:${GERGIN_NESNE_DE}|stoff|naht|stich|bander|kett)-?spannung[a-z]*`, "g"),
-  // Tamlama: "spannung des oberfadens", "spannung am spuler", "spannung der feder", "spannung für den riemen".
-  new RegExp(`\\bspannung(?:en)? (?:des|der|am|vom|von|beim|im|fur den|fur die|fur das)(?: [a-z]+)? (?:${GERGIN_NESNE_DE})\\b`, "g"),
-  // Ayar parçası: "spannungseinstellschraube", "spannungsmutter", "spannungsfeder", "spannungsscheibe".
-  /\bspannungs(?:einstell)?(?:schraube|schrauben|mutter|muttern|feder|federn|scheibe|scheiben|rad|hebel|rolle|arm)[a-z]*/g,
+  // Tamlama: "spannung des oberfadens", "spannung am spuler", "spannung der feder", "spannung des oberen fadens". Araya yalnız
+  // yön sıfatı girer; nesneden sonra tire/harf gelmez ("Spannung am Riemen-Motor" elektrik kalır).
+  new RegExp(
+    `\\bspannung(?:en)? (?:des|der|am|vom|von|beim|im|fur den|fur die|fur das)(?: (?:oberen|unteren|vorderen|hinteren|linken|rechten))? (?:${GERGIN_TAMLAMA_DE})(?![-a-z])`,
+    "g",
+  ),
+  // Ayar parçası: "spannungseinstellschraube", "spannungsmutter", "spannungsfeder", "spannungsscheibe" ("spannungsarm" = düşük
+  // gerilimli, eşleşmez).
+  /\bspannungs(?:einstell)?(?:schraube|schrauben|mutter|muttern|feder|federn|scheibe|scheiben|hebel|rolle)[a-z]*/g,
   // Türkçe: "iplik gerilimi", "ipliğin gerilimini", "üst iplik gerilimi", "kayış gerilimi", "masura gerilimi", "yay gerilimi".
   /\b(?:iplig\w*|iplik\w*|ip|kayis\w*|zincir\w*|yay|yayin|yayi|bant\w*|band\w*|halat\w*|masura\w*)\s+gerilim\w*/g,
 ];
+
+/**
+ * Aynı cümlede elektrik işareti varsa özgün sözcük de kalır, şüphede elektrik (emniyet incelemesi 2026-12-15, D2): gerilim
+ * değeri ("24 V"), volt, şebeke, akım, kablo, klemens, fiş, priz, faz.
+ */
+const ELEKTRIK_BAGLAMI =
+  /\b\d+([.,]\d+)?\s*(v|vac|vdc|kv|mv)\b|\bvolt\w*|\bnetz(spannung|teil|stecker|kabel|leitung|anschluss)\w*|\bstrom\w*|\belektri\w*|\bkabel\w*|\bklemm(e|en|leiste)\b|\bstecker\w*|\bsteckdose\w*|\bphase\w*|\bvoltaj\w*|\bakim\w*|\bsebeke\w*|\bfis\w*|\bpriz\w*|\bkablo\w*|\belektrik\w*/;
 
 /** Gerginliğin nesnesine göre İngilizce karşılık (soru kalıpları bunu tanır). Sıra önemli: "spulenfaden" masuradır. */
 const gerginlikKarsiligi = (ifade: string): string => {
@@ -38,10 +53,23 @@ const gerginlikKarsiligi = (ifade: string): string => {
   return " gerginlik ";
 };
 
+/** Eşleşmenin bulunduğu cümle (nokta, soru/ünlem işareti, noktalı virgül, satır sonu sınır). */
+const cumlesi = (metin: string, konum: number, uzunluk: number) => {
+  const bas = Math.max(...[".", "!", "?", ";", "\n"].map((k) => metin.lastIndexOf(k, konum - 1))) + 1;
+  const sonlar = [".", "!", "?", ";", "\n"].map((k) => metin.indexOf(k, konum + uzunluk)).filter((i) => i >= 0);
+  return metin.slice(bas, sonlar.length > 0 ? Math.min(...sonlar) : metin.length);
+};
+
 /** Risk taraması için sadeleştirilmiş metin: mekanik gerginlik ifadeleri nesnesine göre çevrilir. */
 const riskMetni = (text: string) => {
   let q = normalize(text);
-  for (const re of MEKANIK_GERGINLIK) q = q.replace(re, gerginlikKarsiligi);
+  for (const re of MEKANIK_GERGINLIK)
+    q = q.replace(re, (ifade: string, ...rest: unknown[]) => {
+      const konum = rest[rest.length - 2] as number;
+      const metin = rest[rest.length - 1] as string;
+      // Elektrik bağlamında iki okuma da kalır: özgün sözcük (elektrik) + mekanik karşılık (ör. kayış: hareketli parça).
+      return ELEKTRIK_BAGLAMI.test(cumlesi(metin, konum, ifade.length)) ? `${ifade}${gerginlikKarsiligi(ifade)}` : gerginlikKarsiligi(ifade);
+    });
   return ` ${q} `;
 };
 

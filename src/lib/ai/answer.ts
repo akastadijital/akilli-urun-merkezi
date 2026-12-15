@@ -29,6 +29,7 @@ import {
   onkosulKarsilaniyor,
   onkosulUyarisi,
   parcaUyarilari,
+  seritUyarilari,
   talimatMi,
   tehlikeliTalimatlar,
   uyariGosterimi,
@@ -1204,10 +1205,14 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   if (netSoru) {
     deps.izle?.("netlestirme_sorusu");
     const secenekUyarilari = tekil(netSoru.secenekler.flatMap((x) => parcaUyarilari(x.kaynak, loaded.chunks)));
-    const soruUyarilari = [
-      ...secenekUyarilari.filter((u) => enerjiKesmeUyarisi(u.metin)),
-      ...secenekUyarilari.filter((u) => !enerjiKesmeUyarisi(u.metin)),
-    ].slice(0, MAX_SERIT_UYARI);
+    const soruSerit = seritUyarilari(
+      [
+        ...secenekUyarilari.filter((u) => enerjiKesmeUyarisi(u.metin)),
+        ...secenekUyarilari.filter((u) => !enerjiKesmeUyarisi(u.metin)),
+      ],
+      MAX_SERIT_UYARI,
+    );
+    const soruUyarilari = soruSerit.secilen;
     const soruRiski = soruUyarilari.length > 0;
     let soruUyarisi = "";
     if (soruRiski) {
@@ -1216,6 +1221,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin, u.bolum) })),
         [],
         turler.some((t) => TEKNISYEN.includes(t)),
+        digerSayfalar(soruSerit.kalan),
       );
     }
     const soruMetni = `${msg.soruOnek}\n${netSoru.soru}`;
@@ -1379,7 +1385,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       }
     }
   }
-  gosterilen = gosterilen.slice(0, serit);
+  // Şerit en çok `serit` uyarı gösterir: ilk uyarı, enerji kesme (LOTO) ve farklı risk türleri öncelikli; düşenlerin sayfası
+  // şeritte "kılavuzda başka uyarılar da var" diye yazar (emniyet incelemesi 2026-12-15, Ö1).
+  const seritSecimi = seritUyarilari(gosterilen, serit);
+  gosterilen = seritSecimi.secilen;
   const risk = gosterilen.length > 0 || ag;
   const eksikUyari = risk && grounded && gosterilen.length === 0;
 
@@ -1399,6 +1408,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin, u.bolum) })),
         ceviri,
         turler.some((t) => TEKNISYEN.includes(t)) || questionRisk,
+        digerSayfalar(seritSecimi.kalan),
       );
     } else if (grounded) {
       uyari = msg.eksikUyari(adlar);
@@ -1581,8 +1591,11 @@ async function kaydet(deps: AnswerDeps, kayit: Omit<Parameters<ChatLogger>[0], "
 /** Şeritte en çok bu kadar kılavuz cümlesi (uzun şerit okunmaz). */
 const MAX_SERIT_UYARI = 2;
 const MAX_UYARI_UZUNLUK = 240;
-/** Kesilecek kısım korunan sözcük (yasak, emir, önlem, tehlike) taşıyorsa şeritteki uyarının üst sınırı. */
-const MAX_UYARI_UZUNLUK_KORUNAN = 420;
+/**
+ * Kesilecek kısım korunan sözcük (yasak, emir, önlem, tehlike) taşıyorsa şeritteki uyarının üst sınırı. 420 idi; 420'de kesilen
+ * kısımdaki yasak gizleniyordu (emniyet incelemesi 2026-12-15, D1). Paketlerdeki en uzun gerçek uyarı 547 karakter: hepsi tam görünür.
+ */
+const MAX_UYARI_UZUNLUK_KORUNAN = 700;
 /** CLAUDE.md değişmez kuralı: bu türlerde "yetkili teknisyen" cümlesi her zaman. */
 const TEKNISYEN: RiskTuru[] = ["elektrik", "basinc", "emniyet"];
 
@@ -1596,6 +1609,9 @@ function tekil<T extends KilavuzUyarisi>(liste: T[]): T[] {
 }
 
 /** Şeritteki biçim: başlık/şekil artığı atılır, uzun cümle sözcük sınırında kesilir. */
+/** Şeride sığmayan uyarıların sayfaları (benzersiz, artan). */
+const digerSayfalar = (kalan: KilavuzUyarisi[]): number[] => [...new Set(kalan.map((u) => u.sayfa))].sort((a, b) => a - b);
+
 function kisalt(t: string, bolum?: string): string {
   const s = uyariGosterimi(t.replace(/^[\s•*\-–\u0095\u25a0]+/u, ""), bolum).trim();
   if (s.length <= MAX_UYARI_UZUNLUK) return s;

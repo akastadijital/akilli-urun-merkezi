@@ -19,7 +19,13 @@ interface Messages {
    * Kılavuzun kendi uyarı cümleleriyle uyarı (kararlar.md 2026-12-10): "⚠ … Kılavuzun uyarısı (sayfa 9): “…”".
    * `turler` doluysa (kılavuz başka dildeyse) risk türü sayfa dilinde de yazılır; `teknisyen` elektrik/basınç/emniyet donanımında.
    */
-  kilavuzUyarisi: (alintilar: { sayfa: number; sayfaBitis?: number; metin: string }[], turler: string[], teknisyen: boolean) => string;
+  /** `diger`: şeride sığmayan (gösterilmeyen) kılavuz uyarılarının sayfaları; şerit "kılavuzda başka uyarılar da var" der. */
+  kilavuzUyarisi: (
+    alintilar: { sayfa: number; sayfaBitis?: number; metin: string }[],
+    turler: string[],
+    teknisyen: boolean,
+    diger?: number[],
+  ) => string;
   /** Emniyet ağı uyarı gerektirdi ama kılavuzda bu adım için uyarı cümlesi yok. */
   eksikUyari: (turler: string[]) => string;
   handoff: string;
@@ -61,8 +67,8 @@ export const messages: Record<Locale, Messages> = {
       kimyasal: "kimyasal madde",
       emniyet: "emniyet donanımı / kilitleme (LOTO)",
     },
-    kilavuzUyarisi: (a, t, tek) =>
-      `⚠ GÜVENLİK UYARISI: ${t.length > 0 ? `Bu işlem risk içerir: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Kılavuzun uyarısı" : "ve"} (sayfa ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${tek ? " Yetkili teknisyen olmadan uygulamayın." : ""}`,
+    kilavuzUyarisi: (a, t, tek, d) =>
+      `⚠ GÜVENLİK UYARISI: ${t.length > 0 ? `Bu işlem risk içerir: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Kılavuzun uyarısı" : "ve"} (sayfa ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` Kılavuzda başka uyarılar da var (sayfa ${d.join(", ")}); uygulamadan önce okuyun.` : ""}${tek ? " Yetkili teknisyen olmadan uygulamayın." : ""}`,
     eksikUyari: (t) =>
       `⚠ GÜVENLİK UYARISI: Bu işlem risk taşıyabilir${t.length > 0 ? `: ${t.join(", ")}` : ""}. Kılavuzda bu adım için ayrı bir uyarı bulunamadı; yetkili teknisyen olmadan uygulamayın.`,
     handoff:
@@ -98,8 +104,8 @@ export const messages: Record<Locale, Messages> = {
       kimyasal: "chemicals",
       emniyet: "safety devices / lockout/tagout (LOTO)",
     },
-    kilavuzUyarisi: (a, t, tek) =>
-      `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "The manual warns" : "and"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "pages" : "page"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${tek ? " Do not proceed without a qualified technician." : ""}`,
+    kilavuzUyarisi: (a, t, tek, d) =>
+      `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "The manual warns" : "and"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "pages" : "page"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` The manual has further warnings (${d.length > 1 ? "pages" : "page"} ${d.join(", ")}); read them before proceeding.` : ""}${tek ? " Do not proceed without a qualified technician." : ""}`,
     eksikUyari: (t) =>
       `⚠ SAFETY WARNING: This may involve risk${t.length > 0 ? `: ${t.join(", ")}` : ""}. The manual has no separate warning for this step; do not proceed without a qualified technician.`,
     handoff:
@@ -135,8 +141,8 @@ export const messages: Record<Locale, Messages> = {
       kimyasal: "Chemikalien",
       emniyet: "Sicherheitseinrichtungen / Lockout/Tagout (LOTO)",
     },
-    kilavuzUyarisi: (a, t, tek) =>
-      `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Die Betriebsanleitung warnt" : "und"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "Seiten" : "Seite"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): „${x.metin}“`).join(" ")}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
+    kilavuzUyarisi: (a, t, tek, d) =>
+      `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Die Betriebsanleitung warnt" : "und"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "Seiten" : "Seite"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): „${x.metin}“`).join(" ")}${d && d.length > 0 ? ` Die Betriebsanleitung enthält weitere Warnhinweise (${d.length > 1 ? "Seiten" : "Seite"} ${d.join(", ")}); lesen Sie diese, bevor Sie fortfahren.` : ""}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
     eksikUyari: (t) =>
       `⚠ SICHERHEITSWARNUNG: Dies kann risikobehaftet sein${t.length > 0 ? `: ${t.join(", ")}` : ""}. Die Betriebsanleitung enthält für diesen Schritt keinen eigenen Warnhinweis; nicht ohne Fachkraft ausführen.`,
     handoff:

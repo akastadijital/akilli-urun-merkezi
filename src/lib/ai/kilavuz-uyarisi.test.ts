@@ -7,13 +7,14 @@ import { answerQuestion } from "./answer";
 import {
   enerjiKesmeUyarisi,
   parcaUyarilari,
+  seritUyarilari,
   tabloBlogu,
   talimatMi,
   tehlikeliTalimatlar,
   uyariCumleleri,
   uyariGosterimi,
 } from "./kilavuz-uyarisi";
-import { cevapRiskli, detectRisk, riskTurleri } from "./risk";
+import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru as KilavuzUyarisiTur } from "./risk";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import type { ChatLogEntry, ChunkRecord, ChunkStore } from "./store";
@@ -660,7 +661,7 @@ describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)",
     expect((bas + kuyruk).split(/\s+/)).toContain(son);
   });
 
-  it("kesilecek kısım yasak ya da tehlike taşıyorsa uyarı kesilmez (en çok 420 karakter, sonra sözcük sınırında)", async () => {
+  it("kesilecek kısım yasak ya da tehlike taşıyorsa uyarı kesilmez (en çok 700 karakter, sonra sözcük sınırında)", async () => {
     const bas =
       "WARNUNG: Vor jeder Wartung den Netzstecker ziehen und warten, bis alle beweglichen Teile vollständig stillstehen, und die Maschine gegen unbeabsichtigtes Einschalten sichern, damit niemand verletzt wird und an der Maschine keine Teile beschädigt werden können";
     // Yasak tümüyle 240. karakterden sonra: kısaltma onu atardı.
@@ -668,11 +669,82 @@ describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)",
     const korunan = `${bas}; niemals ohne montierte Schutzhaube arbeiten.`;
     expect(korunan.length).toBeGreaterThan(240);
     expect(await uzunUyariAlintisi(korunan)).toBe(korunan);
-    const cokUzun = `${bas}${"; niemals ohne montierte Schutzhaube arbeiten und immer eine Schutzbrille tragen".repeat(4)}.`;
+    // 420'yi aşan ama 700'e sığan korunan uyarı tam gösterilir (emniyet incelemesi 2026-12-15, D1: 420'de kesilen kısımdaki
+    // yasak gizleniyordu; paketlerdeki en uzun gerçek uyarı 547 karakter).
+    const uzunKorunan = `${bas}${"; niemals ohne montierte Schutzhaube arbeiten und immer eine Schutzbrille tragen".repeat(3)}.`;
+    expect(uzunKorunan.length).toBeGreaterThan(420);
+    expect(uzunKorunan.length).toBeLessThanOrEqual(700);
+    expect(await uzunUyariAlintisi(uzunKorunan)).toBe(uzunKorunan);
+    const cokUzun = `${bas}${"; niemals ohne montierte Schutzhaube arbeiten und immer eine Schutzbrille tragen".repeat(7)}.`;
     const alinti = await uzunUyariAlintisi(cokUzun);
-    expect(cokUzun.length).toBeGreaterThan(420);
+    expect(cokUzun.length).toBeGreaterThan(700);
     expect(alinti.endsWith("…")).toBe(true);
-    expect(alinti.length).toBeLessThanOrEqual(421);
-    expect(alinti.length).toBeGreaterThan(300);
+    expect(alinti.length).toBeLessThanOrEqual(701);
+    expect(alinti.length).toBeGreaterThan(500);
   });
 });
+
+// Emniyet incelemesi 2026-12-15 (ikinci tur): Ö1 şerit kırpması enerji kesme uyarısını düşürüyordu; madde imi listesi bölünür.
+describe("şerit kırpması ve madde imi", () => {
+  const u = (metin: string, turler: KilavuzUyarisiTur[], sayfa = 10) => ({ metin, sayfa, parcaId: "p", turler });
+  it("seritUyarilari: ilk uyarı, enerji kesme ve yeni risk türü öncelikli; sıra korunur, düşenler kalan", () => {
+    const sicak = u("WARNING: Hot surfaces can cause burns.", ["sicak"]);
+    const el = u("CAUTION: Keep fingers away from the rotating rollers.", ["hareketli"]);
+    const enerji = u("WARNING: Turn off the power and unplug the machine before cleaning.", ["elektrik"], 12);
+    expect(seritUyarilari([sicak, el, enerji], 2)).toEqual({ secilen: [sicak, enerji], kalan: [el] });
+    const sicak2 = u("CAUTION: The heater stays hot after switching off.", ["sicak"]);
+    const elektrik = u("DANGER: High voltage inside the control box.", ["elektrik"]);
+    expect(seritUyarilari([sicak, sicak2, elektrik], 2)).toEqual({ secilen: [sicak, elektrik], kalan: [sicak2] });
+    expect(seritUyarilari([sicak, el], 2)).toEqual({ secilen: [sicak, el], kalan: [] });
+  });
+  it("LLM üç uyarı seçince enerji kesme uyarısı şeritten düşmez; düşenin sayfası şeritte yazar (answerQuestion)", async () => {
+    const bakim = parca(
+      "b1",
+      "Cleaning",
+      "WARNING: Hot surfaces can cause burns. CAUTION: Keep fingers away from the rotating rollers. WARNING: Turn off the power and unplug the machine before cleaning. Remove the cover and clean the rollers with a dry cloth.",
+      14,
+    );
+    const provider: LlmProvider = {
+      name: "test",
+      complete: async () =>
+        JSON.stringify({ answer: "Remove the cover and clean the rollers with a dry cloth.", sourceIds: ["b1"], warnings: ["U1", "U2", "U3"] }),
+    };
+    const a = await answerQuestion(req("how do i clean the rollers", { locale: "en" }), { store: store([bakim], "en"), provider });
+    expect(a?.risk).toBe(true);
+    expect(a?.warning).toContain("Turn off the power and unplug the machine before cleaning.");
+    expect(a?.warning).toContain("Hot surfaces can cause burns.");
+    expect(a?.warning).not.toContain("Keep fingers away");
+    expect(a?.warning).toContain("The manual has further warnings (page 14); read them before proceeding.");
+  });
+  it("madde imi (•, U+0095) cümleyi böler; uyarı etiketinden sonraki madde imi bölmez", () => {
+    // ABI: bölüm alt başlığı ("Preparation") madde iminden sonra gelen uyarıya yapışmaz.
+    const hazirlik = uyariCumleleri(
+      "Preparation \u0095 Never operate the tractor and tiller until you have read and completely understand this manual, the Tractor Operator’s Manual, and each of the safety messages found on the safety decals on the tractor and tiller.",
+    );
+    expect(hazirlik).toHaveLength(1);
+    expect(hazirlik[0]).not.toContain("Preparation");
+    expect(hazirlik[0]).toContain("Never operate the tractor");
+    const etiketli = uyariCumleleri(
+      "WARNING \u0095 When attempting to stop a tractor that does not have a live PTO, the momentum created by the blades of the tiller can cause the tractor to be pushed forward.",
+    );
+    expect(etiketli).toHaveLength(1);
+    expect(etiketli[0]).toMatch(/^WARNING/);
+    expect(uyariCumleleri("• Smooth bottom of prints • You must apply glue stick when printing • Never use acetone!")).toEqual(["• Never use acetone!"]);
+  });
+  it("şeride sığmayan uyarıların sayfaları üç dilde yazar ve okumaya çağırır (tekil/çoğul)", () => {
+    const u = [{ sayfa: 22, metin: "Do not touch the hot nozzle." }];
+    expect(messages.tr.kilavuzUyarisi(u, [], true, [9, 14])).toContain(
+      "Kılavuzda başka uyarılar da var (sayfa 9, 14); uygulamadan önce okuyun. Yetkili teknisyen olmadan uygulamayın.",
+    );
+    expect(messages.en.kilavuzUyarisi(u, [], false, [14])).toMatch(/The manual has further warnings \(page 14\); read them before proceeding\.$/);
+    expect(messages.en.kilavuzUyarisi(u, [], false, [9, 14])).toContain("(pages 9, 14)");
+    expect(messages.de.kilavuzUyarisi(u, [], false, [14])).toContain(
+      "Die Betriebsanleitung enthält weitere Warnhinweise (Seite 14); lesen Sie diese, bevor Sie fortfahren.",
+    );
+    expect(messages.de.kilavuzUyarisi(u, [], false, [9, 14])).toContain("(Seiten 9, 14)");
+    // Düşen uyarı yoksa cümle yok.
+    expect(messages.en.kilavuzUyarisi(u, [], false, [])).not.toContain("further warnings");
+    expect(messages.en.kilavuzUyarisi(u, [], false)).not.toContain("further warnings");
+  });
+});
+
