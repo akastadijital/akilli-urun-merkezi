@@ -65,3 +65,13 @@ test("sunucu eylemi gövde sınırı (src/proxy.ts): tarayıcının form isteği
   expect(durum.kucuk).not.toBe(413);
   expect(durum.buyuk).toBe(413);
 });
+
+test("gövde sınırı Next-Action başlığı olmadan da: büyük başlıksız form POST'u 413 (Next onu da eylem sayar)", async ({ page }) => {
+  await page.goto("/onay/kisa-jeton");
+  const durum = await page.evaluate(async () => {
+    const f = new FormData();
+    f.set("not", "x".repeat(100 * 1024));
+    return (await fetch("/p/pk-200", { method: "POST", body: f })).status;
+  });
+  expect(durum).toBe(413);
+});
