@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import {
   ayDonemi,
+  kirpilmisDonem,
   pilotDonemi,
   raporFirmalari,
   raporVerisi,
@@ -75,7 +76,10 @@ async function RaporIcerik({ searchParams }: { searchParams: Promise<Arama> }) {
 
   if (!firma) return <FirmaListesi />;
 
-  const { donem, hata } = donemOku(a, bugun);
+  const okunan = donemOku(a, bugun);
+  const hata = okunan.hata;
+  // Süren dönem bugünle kırpılır; karşılaştırma aynı uzunlukta önceki dönemle (yarım ay ↔ tam ay olmasın).
+  const donem = kirpilmisDonem(okunan.donem, bugun);
   const veri = await raporVerisi(firma, donem);
 
   return (

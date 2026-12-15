@@ -30,7 +30,7 @@ class Sahte {
   }
 }
 
-const { getCompany, getCompanyProducts, getDemoProduct, getProduct, getProductPage, getSlugByGtin } = await import("./data");
+const { getCompany, getCompanyProducts, getDemoPage, getDemoProduct, getProduct, getProductPage, getSlugByGtin } = await import("./data");
 
 const urunSatiri = {
   slug: "x-1",
@@ -137,6 +137,16 @@ describe("getDemoProduct", () => {
     durum.anon = new Sahte([{ data: null, error: null }]);
     durum.servis = new Sahte([taslak("2999-01-01")]);
     expect((await getDemoProduct("d"))?.manuals).toEqual([]);
+  });
+
+  it("taslak demo ürünün firması da servis rolüyle gelir (aday firmanın yayında ürünü yok, anon göremez)", async () => {
+    durum.anon = new Sahte([{ data: null, error: null }]);
+    const satir = taslak("2999-01-01");
+    satir.data.companies = { slug: "f", name: "Aday A.Ş.", logo_url: null, service_whatsapp: "905000000001", service_email: null } as never;
+    durum.servis = new Sahte([satir]);
+    const s = await getDemoPage("d");
+    expect(s?.product.companySlug).toBe("f");
+    expect(s?.company).toEqual({ slug: "f", name: "Aday A.Ş.", logoUrl: null, serviceWhatsapp: "905000000001", serviceEmail: null });
   });
 
   it("süresi dolmuş, demo işareti olmayan ya da servis anahtarı yoksa açılmaz", async () => {

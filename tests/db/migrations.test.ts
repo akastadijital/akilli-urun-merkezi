@@ -437,6 +437,28 @@ describe("aylık rapor (B): rapor_ozet", () => {
     expect(kilavuzlar.every((k) => ["published", "superseded"].includes(k.durum))).toBe(true);
   });
 
+  it("konular yalnızca kaynaklı sorulardan, '(part N)' tek konu; arşivlenen ürün o dönemin raporunda kalır", async () => {
+    const MAYIS = "'2032-05-01T00:00:00Z', '2032-06-01T00:00:00Z'";
+    await db.exec(`
+      insert into products (company_id, slug, name, model, status)
+        select id, 'rapor-arsiv', 'Eski Model', 'EM-1', 'archived' from companies where slug = 'ornek-makine';
+      insert into analytics_events (product_id, session_id, event, locale, created_at)
+        select id, 's-arsiv001', 'open', 'tr', '2032-05-03T09:00:00Z' from products where slug = 'rapor-arsiv';
+      insert into chat_logs (product_id, session_id, locale, topic, grounded, risk, handoff, created_at)
+        select id, 's-sohbet02', 'tr', t.topic, t.grounded, false, not t.grounded, '2032-05-04T09:00:00Z'
+        from products, (values ('Yağ değişimi', true), ('Yağ değişimi (part 2)', true), ('kod: e-99', false),
+          ('kod: e-99', false), ('kod: e-99', false)) t(topic, grounded)
+        where slug = 'pk-200';
+    `);
+    const r = (await db.query<{ r: Record<string, unknown> }>(`select rapor_ozet('ornek-makine', ${MAYIS}) r`)).rows[0].r;
+    expect(r.konular).toEqual([{ konu: "Yağ değişimi", soru: 2 }]);
+    expect(r.aktarim_konulari).toEqual([{ konu: "kod: e-99", soru: 3 }]);
+    expect((r.urunler as { slug: string; acilis: number }[]).find((u) => u.slug === "rapor-arsiv")).toMatchObject({ acilis: 1 });
+    // Olayı olmayan dönemde arşivlenmiş ürün listelenmez.
+    const r2 = (await db.query<{ r: Record<string, unknown> }>(`select rapor_ozet('ornek-makine', ${DONEM}) r`)).rows[0].r;
+    expect((r2.urunler as { slug: string }[]).map((u) => u.slug)).not.toContain("rapor-arsiv");
+  });
+
   it("bilinmeyen firma null; anon çağıramaz", async () => {
     expect((await db.query<{ r: unknown }>(`select rapor_ozet('yok-firma', ${DONEM}) r`)).rows[0].r).toBeNull();
     await asAnon(async () => {
