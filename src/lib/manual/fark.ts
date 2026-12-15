@@ -1,5 +1,7 @@
 // Sahip: A. İki kılavuz revizyonu arasındaki fark: üreticiye onay öncesi "ne değişti" özeti.
-// Risk işaretinin KALDIRILMASI en kritik değişikliktir: ayrıca öne çıkarılır (emniyet).
+// Risk işaretinin KALDIRILMASI en kritik değişikliktir: ayrıca öne çıkarılır (emniyet). Kırmızı uyarı kılavuzun
+// kendi uyarı cümlesinden geldiği için (dayanaklı uyarı) yeni revizyonda hiçbir yerde kalmayan uyarı cümlesi de kritiktir.
+import { uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
 import type { Paket, PaketHataKodu, PaketParca } from "./paket";
 
 export type DegisimTuru = "eklendi" | "silindi" | "degisti" | "tasindi";
@@ -117,6 +119,19 @@ export function farkHesapla(eski: Paket, yeni: Paket): Fark {
       kritik.push(
         `RİSKLİ BÖLÜM SİLİNDİ: "${o.baslik}" (eski s. ${o.sayfaBaslangic}). Gerçekten kalktığından emin olun.`,
       );
+  }
+
+  // Uyarı cümlesi: yeni revizyonun herhangi bir bölümünde kalıyorsa (taşınmış) sorun değil; hiçbir yerde yoksa kritik.
+  const yeniUyarilar = new Set(yeni.parcalar.flatMap((p) => uyariCumleleri(p.metin).map(norm)));
+  const bildirilen = new Set<string>();
+  for (const o of eski.parcalar) {
+    for (const c of uyariCumleleri(o.metin)) {
+      const n = norm(c);
+      if (yeniUyarilar.has(n) || bildirilen.has(n)) continue;
+      bildirilen.add(n);
+      const kisa = c.length > 160 ? `${c.slice(0, 157)}…` : c;
+      kritik.push(`UYARI CÜMLESİ KALDIRILDI: "${o.baslik}" (eski s. ${o.sayfaBaslangic}): "${kisa}" Yeni revizyonda yok.`);
+    }
   }
 
   const eskiKod = new Map(eski.hataKodlari.map((c) => [c.kod, c]));

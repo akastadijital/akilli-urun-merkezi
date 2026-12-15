@@ -111,6 +111,14 @@ describe("/api/export?format=pdf", () => {
     expect(html).not.toContain("/storage/v1/");
     expect(html).toContain("https://ornek.example/api/export?slug=x&amp;locale=tr&amp;format=pdf");
   });
+
+  it("SITE_URL yokken yerel makineden (masaüstü paneli) indirilen HTML'e ölü yerel PDF adresi yazılmaz", async () => {
+    vi.stubEnv("SITE_URL", "");
+    durum.istemci = sahteDb(`${ONEK}${YOL}`);
+    const html = await (await exportGet(new Request("http://127.0.0.1:4567/api/export?slug=x&locale=tr&format=html"))).text();
+    expect(html).not.toContain("127.0.0.1");
+    expect(html).not.toContain("format=pdf");
+  });
 });
 
 describe("/admin/kurulum/pdf (panel önizlemesi)", () => {

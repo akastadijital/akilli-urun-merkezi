@@ -79,6 +79,10 @@ export function denetle(girdi: unknown): Denetim {
   if (!isRec(u) || !str(u.slug) || !SLUG.test(u.slug) || !str(u.ad) || !str(u.model)) {
     hatalar.push("urun: {slug (küçük harf-tire), ad, model} gerekli.");
   }
+  // İsteğe bağlı metin alanları: tür denetlenmezse geçerli sayılıp SQL üretiminde çöker (sayı, dizi).
+  if (isRec(girdi.urun) && girdi.urun.seriAraligi !== undefined && girdi.urun.seriAraligi !== null && typeof girdi.urun.seriAraligi !== "string") {
+    hatalar.push("urun.seriAraligi metin olmalı.");
+  }
   const k = girdi.kilavuz;
   if (!isRec(k) || !(DILLER as readonly unknown[]).includes(k.dil) || !str(k.revizyon) || !str(k.pdfUrl)) {
     hatalar.push("kilavuz: {dil (tr|en|de), revizyon, yayinTarihi, pdfUrl} gerekli.");
@@ -156,6 +160,11 @@ export function denetle(girdi: unknown): Denetim {
     if (!isRec(raw)) return void hatalar.push(`${yer}: nesne olmalı.`);
     if (!str(raw.kod) || !str(raw.anlam) || !sayfa(raw.sayfa)) {
       return void hatalar.push(`${yer}: kod, anlam ve sayfa gerekli.`);
+    }
+    for (const alan of ["olasiNeden", "cozumAdimlari"] as const) {
+      if (raw[alan] !== undefined && raw[alan] !== null && typeof raw[alan] !== "string") {
+        hatalar.push(`${yer}: ${alan} metin olmalı (adımları tek metinde, satır sonuyla yazın).`);
+      }
     }
     if (kodlar.has(raw.kod)) hatalar.push(`${yer}: "${raw.kod}" kodu tekrar ediyor.`);
     kodlar.add(raw.kod);
@@ -262,6 +271,8 @@ export interface YayinGirdisi {
 /** Üretici onayını kaydeder ve kılavuzu (ve ürünü) yayınlar; aynı dilin önceki yayınlanmış revizyonu 'superseded' olur. */
 export function yayinSql(g: YayinGirdisi): string {
   if (!SLUG.test(g.urunSlug)) throw new Error("urunSlug geçersiz.");
+  if (!(DILLER as readonly string[]).includes(g.dil)) throw new Error("dil geçersiz (tr|en|de).");
+  if (!REVIZYON.test(g.revizyon)) throw new Error("revizyon geçersiz.");
   if (!g.onaylayan.trim()) throw new Error("Üretici onayı olmadan yayın yok: onaylayan gerekli.");
   const where = `p.slug = ${lit(g.urunSlug)} and m.locale = ${lit(g.dil)} and m.revision = ${lit(g.revizyon)}`;
   return `-- Yayın: ${yorum(g.urunSlug)} / ${yorum(g.dil)} / ${yorum(g.revizyon)}; onaylayan: ${yorum(g.onaylayan)}

@@ -79,11 +79,13 @@ export async function GET(request: Request) {
   }
 
   if (kendiYol) {
-    // Depodaki dosyanın açık adresi yok: indirilen HTML'deki PDF bağlantısı bu uç noktaya gider.
-    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
+    // Depodaki dosyanın açık adresi yok: indirilen HTML'deki PDF bağlantısı bu uç noktaya gider. Yalnızca kalıcı kök:
+    // yerel makinede (masaüstü paneli rastgele port, localhost) yazılan adres uygulama kapanınca ölür; o zaman bağlantı
+    // hiç yazılmaz (indirilen dosya üreticiye teslim edilir).
+    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || kaliciKok(new URL(request.url));
     const p = new URLSearchParams({ slug, locale, format: "pdf" });
     if (revision !== undefined) p.set("revision", revision);
-    manual = { ...manual, pdfUrl: `${kok}/api/export?${p}` };
+    manual = { ...manual, pdfUrl: kok ? `${kok}/api/export?${p}` : null };
   }
 
   if (format === "guvenlik") {
