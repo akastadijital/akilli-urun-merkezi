@@ -8,7 +8,8 @@ import { track } from "../olcum";
 import type { Model3D } from "./katalog";
 import { teklifBaglantisi } from "./teklif";
 
-type MvMaterial = { name: string; setEmissiveFactor(rgb: [number, number, number]): void };
+type RGB = [number, number, number];
+type MvMaterial = { name: string; readonly emissiveFactor: RGB; setEmissiveFactor(rgb: RGB): void };
 type MvElement = HTMLElement & {
   materialFromPoint(x: number, y: number): MvMaterial | null;
   model?: { materials: MvMaterial[] };
@@ -27,6 +28,8 @@ declare module "react" {
         "touch-action"?: string;
         "shadow-intensity"?: string;
         "camera-orbit"?: string;
+        "ar-scale"?: string;
+        a11y?: string;
         ref?: Ref<HTMLElement>;
       };
     }
@@ -35,34 +38,50 @@ declare module "react" {
 
 const METIN: Record<
   Locale,
-  { baslik: string; ipucu: string; secili: string; parcalar: string; alt: string; teklif: string; yuklenemedi: string }
+  {
+    baslik: string;
+    ipucu: string;
+    secili: string;
+    parcalar: string;
+    alt: string;
+    teklif: string;
+    yuklenemedi: string;
+    ar: string;
+    etkilesim: string;
+  }
 > = {
   tr: {
     baslik: "3D görünüm",
-    ipucu: "Döndürmek için sürükleyin, parçayı seçmek için dokunun.",
+    ipucu: "Döndürmek için sürükleyin, parçayı seçmek için dokunun ya da tıklayın.",
     secili: "Seçili parça",
     parcalar: "Parçalar",
-    alt: "Ürünün 3D modeli",
+    alt: "3D modeli",
     teklif: "Bu parça için teklif iste",
     yuklenemedi: "3D görünüm yüklenemedi. Parçayı aşağıdaki listeden seçebilirsiniz.",
+    ar: "Ortamınızda görün (AR)",
+    etkilesim: "Döndürmek için fareyi ya da dokunmatik ekranı kullanın veya ok tuşlarına basın.",
   },
   en: {
     baslik: "3D view",
-    ipucu: "Drag to rotate, tap a part to select it.",
+    ipucu: "Drag to rotate, tap or click a part to select it.",
     secili: "Selected part",
     parcalar: "Parts",
-    alt: "3D model of the product",
+    alt: "3D model",
     teklif: "Request a quote for this part",
     yuklenemedi: "The 3D view could not be loaded. You can select the part from the list below.",
+    ar: "View in your space (AR)",
+    etkilesim: "Use the mouse, touch or arrow keys to rotate.",
   },
   de: {
     baslik: "3D-Ansicht",
-    ipucu: "Zum Drehen ziehen, zum Auswählen auf ein Teil tippen.",
+    ipucu: "Ziehen Sie zum Drehen, tippen oder klicken Sie zum Auswählen auf ein Teil.",
     secili: "Ausgewähltes Teil",
     parcalar: "Teile",
-    alt: "3D-Modell des Produkts",
+    alt: "3D-Modell",
     teklif: "Angebot für dieses Teil anfordern",
     yuklenemedi: "Die 3D-Ansicht konnte nicht geladen werden. Sie können das Teil in der Liste unten auswählen.",
+    ar: "In Ihrer Umgebung ansehen (AR)",
+    etkilesim: "Drehen Sie das Modell mit der Maus, per Touch oder mit den Pfeiltasten.",
   },
 };
 
@@ -91,8 +110,20 @@ export function Viewer3DIskelet({ locale }: { locale: Locale }) {
   );
 }
 
-const VURGU: [number, number, number] = [0.35, 0.3, 0];
-const SIFIR: [number, number, number] = [0, 0, 0];
+const VURGU: RGB = [0.35, 0.3, 0];
+const SIFIR: RGB = [0, 0, 0];
+/** Bu kadar pikselden fazla kayan basış sürüklemedir (döndürme): bıraktıktan sonra gelen click parça seçmez. */
+const SURUKLEME_PX = 8;
+
+/** Tarayıcı WebGL çizebiliyor mu. Yoksa model-viewer boş kutu çizer ve hata vermez; liste yedeğine düşülür. */
+export function webglVar(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
 
 export function ModelViewer3D({
   model,
@@ -118,11 +149,16 @@ export function ModelViewer3D({
   // Denetimli kullanım: selectedPart verilirse seçim odur (ör. sohbette "kaldır" -> null, vurgu ve teklif kalkar).
   const secili = selectedPart !== undefined ? selectedPart : iceSecili;
   const etiketler = new Map(model.parts.map((p) => [p.tag, p.label]));
+  // Malzemelerin modeldeki özgün parlaklığı (ekran, LED): vurgu kalkınca buna dönülür, sıfıra değil.
+  const ozgun = useRef<Map<string, RGB> | null>(null);
+  const basma = useRef<{ x: number; y: number } | null>(null);
+  const arSayildi = useRef(false);
 
   // Web bileşeni yalnızca tarayıcıda yüklenir (sunucuda window yok).
   useEffect(() => {
     let iptal = false;
-    import("@google/model-viewer")
+    // WebGL yoksa kütüphane hiç indirilmez; açıklama ve liste gösterilir.
+    (webglVar() ? import("@google/model-viewer") : Promise.reject(new Error("WebGL yok")))
       .then(() => !iptal && setHazir(true))
       .catch(() => !iptal && setYuklenemedi(true));
     return () => {
@@ -130,30 +166,29 @@ export function ModelViewer3D({
     };
   }, []);
 
-  // Ölçüm: model yüklenince view_3d, AR oturumu başlayınca view_ar (oturum başına bir kez).
+  // Ölçüm: model yüklenince view_3d (bir kez). view_ar AR düğmesine dokununca sayılır (aşağıda): iOS Quick Look ve
+  // Scene Viewer "ar-status" olayı göndermez, yalnızca WebXR gönderir.
   useEffect(() => {
     const el = ref.current;
     if (!hazir || !el) return;
-    let arGitti = false;
+    let sayildi = false;
     const yuklendi = () => {
       setModelYuklendi(true);
+      if (sayildi) return;
+      sayildi = true;
       track({ event: "view_3d", productSlug, locale });
     };
     // Model, dinleyici bağlanmadan önce yüklenmişse olay bir daha gelmez.
-    if ((el as MvElement & { loaded?: boolean }).loaded) setModelYuklendi(true);
-    const ar = (e: Event) => {
-      if (!arGitti && (e as CustomEvent<{ status: string }>).detail?.status === "session-started") {
-        arGitti = true;
-        track({ event: "view_ar", productSlug, locale });
-      }
+    if ((el as MvElement & { loaded?: boolean }).loaded) yuklendi();
+    // Yalnızca model dosyası yüklenemezse hata. WebGL bağlamı kaybı (telefonda uygulama değiştirme, bellek baskısı)
+    // da "error" olarak gelir; model-viewer bağlamı kendisi yeniden kurar, 3D kapatılmaz.
+    const hata = (e: Event) => {
+      if ((e as CustomEvent<{ type?: string }>).detail?.type === "loadfailure") setYuklenemedi(true);
     };
-    const hata = () => setYuklenemedi(true);
-    el.addEventListener("load", yuklendi, { once: true });
-    el.addEventListener("ar-status", ar);
+    el.addEventListener("load", yuklendi);
     el.addEventListener("error", hata);
     return () => {
       el.removeEventListener("load", yuklendi);
-      el.removeEventListener("ar-status", ar);
       el.removeEventListener("error", hata);
     };
   }, [hazir, productSlug, locale]);
@@ -162,7 +197,9 @@ export function ModelViewer3D({
   // seçilen parça aksi halde vurgusuz kalırdı.
   useEffect(() => {
     const mats = ref.current?.model?.materials ?? [];
-    for (const m of mats) m.setEmissiveFactor(m.name === secili ? VURGU : SIFIR);
+    if (mats.length === 0) return;
+    if (!ozgun.current) ozgun.current = new Map(mats.map((m) => [m.name, [...m.emissiveFactor] as RGB]));
+    for (const m of mats) m.setEmissiveFactor(m.name === secili ? VURGU : (ozgun.current.get(m.name) ?? SIFIR));
   }, [secili, modelYuklendi]);
 
   const teklifHref = secili ? teklifBaglantisi(model.iletisim, locale, model.urun, etiketler.get(secili) ?? secili) : null;
@@ -192,19 +229,46 @@ export function ModelViewer3D({
               ref.current = el as MvElement | null;
             }}
             src={model.glbUrl}
-            alt={t.alt}
+            alt={`${model.urun.name} ${model.urun.model}: ${t.alt}`}
+            a11y={JSON.stringify({ "interaction-prompt": t.etkilesim })}
             camera-controls
             touch-action="pan-y"
             shadow-intensity="0.6"
             camera-orbit="35deg 70deg auto"
             ar
             ar-modes="webxr scene-viewer quick-look"
+            // Gerçek ölçek kilitli: AR'ın amacı "makine buraya sığar mı"; kullanıcı modeli büyütüp küçültemez.
+            ar-scale="fixed"
             style={{ width: "100%", height: "100%" }}
+            onPointerDown={(e) => {
+              basma.current = { x: e.clientX, y: e.clientY };
+            }}
             onClick={(e) => {
+              // Fareyle sürükleyip döndürmek bırakınca click üretir: parça seçmesin.
+              const b = basma.current;
+              basma.current = null;
+              if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) > SURUKLEME_PX) return;
               const m = ref.current?.materialFromPoint(e.clientX, e.clientY);
               if (m) sec(m.name);
             }}
-          />
+          >
+            {/* Kendi AR düğmemiz: metin kullanıcının dilinde ve dokunuş her AR yolunda (WebXR, Scene Viewer, Quick
+                Look) sayılır. model-viewer düğmeyi yalnızca cihaz AR açabiliyorsa gösterir, dokununca AR'ı kendisi açar. */}
+            <button
+              type="button"
+              slot="ar-button"
+              data-testid="ar-dugmesi"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (arSayildi.current) return;
+                arSayildi.current = true;
+                track({ event: "view_ar", productSlug, locale });
+              }}
+              className="absolute right-3 bottom-3 min-h-11 rounded-full bg-white/95 px-4 text-sm font-medium text-neutral-900 shadow ring-1 ring-neutral-300"
+            >
+              {t.ar}
+            </button>
+          </model-viewer>
         )}
       </div>
 

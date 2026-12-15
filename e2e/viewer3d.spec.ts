@@ -191,3 +191,98 @@ test("model yüklenmeden seçilen parça, model gelince vurgulanır", async ({ b
   for (const [, deger] of digerleri) expect(deger).toBe(0);
   await ctx.close();
 });
+
+// Sahip: A. Pazar öncesi 3D sağlamlık (denetim bulguları): sürükleyip döndürmek parça seçmez, WebGL yoksa boş kutu
+// yerine açıklama, telefonda WebGL bağlamı kaybı 3D'yi kapatmaz, AR düğmesi kullanıcının dilinde ve gerçek ölçekte.
+test.describe("3D sağlamlık", () => {
+  const sayfa = async (browser: import("@playwright/test").Browser, init?: () => void) => {
+    const ctx = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      locale: "tr-TR",
+      extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" },
+    });
+    const page = await ctx.newPage();
+    if (init) await page.addInitScript(init);
+    return { ctx, page };
+  };
+  const yuklendi = (page: import("@playwright/test").Page) =>
+    page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, {
+      timeout: 20_000,
+    });
+
+  test("fareyle sürükleyip döndürmek parça seçmez; yerinde tıklamak seçer", async ({ browser }) => {
+    const { ctx, page } = await sayfa(browser);
+    await page.goto("/demo/ornek-makine/pk-200");
+    await yuklendi(page);
+    const kutu = (await page.locator("model-viewer").boundingBox())!;
+    const x = kutu.x + kutu.width / 2;
+    const y = kutu.y + kutu.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId("secili-parca")).toHaveText("");
+    await page.mouse.click(x, y);
+    await expect(page.getByTestId("secili-parca")).toContainText("Seçili parça");
+    await ctx.close();
+  });
+
+  test("WebGL yoksa boş kutu yerine açıklama; view_3d gönderilmez; liste çalışır", async ({ browser }) => {
+    const { ctx, page } = await sayfa(browser, () => {
+      const asil = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, tur: string, ...r: unknown[]) {
+        if (tur === "webgl" || tur === "webgl2" || tur === "experimental-webgl") return null;
+        return (asil as (...a: unknown[]) => unknown).call(this, tur, ...r);
+      } as typeof asil;
+    });
+    const olaylar: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/track")) olaylar.push(r.postData() ?? "");
+    });
+    await page.goto("/demo/ornek-makine/pk-200");
+    await expect(page.getByTestId("3d-yuklenemedi")).toHaveText(/3D görünüm yüklenemedi/);
+    await expect(page.locator("model-viewer")).toHaveCount(0);
+    await page.getByRole("button", { name: "Basınç sensörü" }).click();
+    await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
+    await page.waitForTimeout(1000);
+    expect(olaylar.some((o) => o.includes('"view_3d"'))).toBe(false);
+    await ctx.close();
+  });
+
+  test("WebGL bağlamı kaybı 3D'yi kapatmaz; yalnızca yükleme hatası kapatır", async ({ browser }) => {
+    const { ctx, page } = await sayfa(browser);
+    await page.goto("/demo/ornek-makine/pk-200");
+    await yuklendi(page);
+    await page.evaluate(() =>
+      document.querySelector("model-viewer")!.dispatchEvent(new CustomEvent("error", { detail: { type: "webglcontextlost" } })),
+    );
+    await page.waitForTimeout(300);
+    await expect(page.locator("model-viewer")).toBeAttached();
+    await expect(page.getByTestId("3d-yuklenemedi")).toHaveCount(0);
+    await page.evaluate(() =>
+      document.querySelector("model-viewer")!.dispatchEvent(new CustomEvent("error", { detail: { type: "loadfailure" } })),
+    );
+    await expect(page.getByTestId("3d-yuklenemedi")).toBeVisible();
+    await ctx.close();
+  });
+
+  test("AR gerçek ölçekte, düğme ve erişilebilirlik metni kullanıcının dilinde; alt metinde ürün adı", async ({ browser }) => {
+    for (const [dil, ar] of [
+      ["tr-TR", "Ortamınızda görün (AR)"],
+      ["de-DE", "In Ihrer Umgebung ansehen (AR)"],
+    ] as const) {
+      const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: dil, extraHTTPHeaders: { "accept-language": dil } });
+      const page = await ctx.newPage();
+      await page.goto("/demo/ornek-makine/pk-200");
+      const mv = page.locator("model-viewer");
+      await expect(mv).toHaveAttribute("ar-scale", "fixed");
+      // React 19 özel öğede tanımlı özelliği (alt) öznitelik yerine özellik olarak atar.
+      await expect.poll(() => mv.evaluate((el) => (el as unknown as { alt: string }).alt)).toMatch(/PK-200/);
+      await expect(page.getByTestId("ar-dugmesi")).toHaveText(ar);
+      const a11y = await mv.evaluate((el) => (el as unknown as { a11y: unknown }).a11y ?? el.getAttribute("a11y"));
+      expect(JSON.parse(typeof a11y === "string" ? a11y : JSON.stringify(a11y))["interaction-prompt"]).toBeTruthy();
+      await ctx.close();
+    }
+  });
+});
