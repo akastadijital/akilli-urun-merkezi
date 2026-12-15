@@ -111,7 +111,8 @@ export type TamOlay =
   | "kontrol_sira"
   | "llm_hatasi"
   | "onkosul_uyarisi"
-  | "el_temas_uyarisi";
+  | "el_temas_uyarisi"
+  | "nadir_ifade_adayi";
 
 /**
  * Tam kılavuz modunun üst sınırı (tahmini jeton). Aşan kılavuzda parça moduna düşülür: yoksa her soru sağlayıcı hatası →
@@ -188,7 +189,7 @@ const EVIDENCE_RULES = [
 const MODE_RULES = [
   'Set "mode": "answer" when the passages answer the question, "none" when they do not (leave every other field empty), "ask" only as described next.',
   'ASKING: only if the user message says "CLARIFYING QUESTION: allowed". Ask when the passages describe two or more DIFFERENT situations with DIFFERENT fixes for what the user describes, the user\'s words do not tell which one applies, and the user can tell them apart by what they see or hear (for example which stitches look wrong, when the noise starts, what the display shows). Possible causes that can only be found by checking them one after another are not different situations: answer with them as checks. Then write "question": one short question in the answer language, in the plain words a machine operator uses; and 2 to 4 "options": each option\'s "text" names one situation in a few plain words in the answer language (no advice, no steps), its "quote" copies EXACTLY the passage words that name that situation (in the passage\'s language) and its "id" is that passage\'s id. Leave "parts" empty. Do not ask when one answer fits every case, when the user already said which situation it is, or only to confirm.',
-  'If the user message says "CLARIFYING QUESTION: not allowed", never use "ask": answer from the passages (briefly covering each situation if needed) or use "none".',
+  'If the user message says "CLARIFYING QUESTION: not allowed", never use "ask": answer from the passages or use "none". When the passages describe two or more DIFFERENT situations that fit the user\'s words (as described under ASKING), do not pick one of them: cover each fitting situation briefly, naming it with the passage words, then its checks or fix.',
   'Set "kind" for an answer: "checks" when the passages give possible causes or checks to try one after another for a problem (a troubleshooting list or table): give each cause with its fix as parts numbered with "check" 1, 2, 3… in the manual\'s order (one check may take several parts with the same number); lead-in and precaution parts that belong to every check get "check" 0. Otherwise "steps" (a procedure) or "info" (facts), with every "check" 0.',
 ].join("\n");
 
@@ -890,6 +891,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     hits = [...birincil, ...genis.slice(0, 1), ...ikincil, ...genis, ...hits]
       .filter((h) => !goruldu.has(h.chunk.id) && goruldu.add(h.chunk.id))
       .slice(0, 6);
+    // LLM'in nadir çok sözcüklü terimini taşıyan parça (nadirIfadeParcalari) listede yoksa sona eklenir: yalnızca ekler, var
+    // olan altı adayın hiçbiri düşmez (en çok 6 + NADIR_IFADE_ADAY).
+    const ekler = nadirIfadeParcalari(yaz.keywords, loaded.chunks).filter((c) => !hits.some((h) => h.chunk.id === c.id));
+    if (ekler.length > 0) deps.izle?.("nadir_ifade_adayi");
+    hits = [...hits, ...ekler.map((c) => ({ chunk: c, score: 0 }))];
   }
 
   // Arıza kodu kesin eşleşti (bölüm seçimi atlandı): kodun parçası bir tablonun ortasıysa nedeni ve çözümü komşu parçada
@@ -910,7 +916,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // gider (seçenek o parçadan alıntıyla doğrulanmıştı). Başka etkisi yok; bilinmeyen kimlik yok sayılır.
   const secimParcasi =
     enjeksiyon || hicbiri || !req.choiceChunkId ? undefined : loaded.chunks.find((c) => c.id === req.choiceChunkId);
-  if (secimParcasi) hits = [{ chunk: secimParcasi, score: 1000 }, ...hits.filter((h) => h.chunk.id !== secimParcasi.id)].slice(0, 6);
+  if (secimParcasi)
+    hits = [{ chunk: secimParcasi, score: 1000 }, ...hits.filter((h) => h.chunk.id !== secimParcasi.id)].slice(0, Math.max(6, hits.length));
   if (provider && !tam) {
     hits = hits.map((h) => ({ ...h, chunk: kuyrukluParca(h.chunk, loaded.chunks) }));
     deps.tani?.("llm_adaylari", isabetYazisi(hits));
@@ -1455,6 +1462,62 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     ...(eksikUyari ? { missingWarning: true } : {}),
   });
   return answer;
+}
+
+/** Metnin sözcükleri, sırasıyla ve yinelenerek (tokenize tekilleştirir; art arda geçen terim için sıra gerekir). */
+const sozcukDizisi = (t: string): string[] =>
+  normalize(t)
+    .split(/[^a-z0-9-]+/)
+    .map((x) => x.replace(/^-+|-+$/g, ""))
+    .filter((x) => x.length >= 2);
+/** Parçanın (başlık + metin) sözcük dizisi ve kökleri; istek başına yeniden hesaplanmasın diye parça nesnesinde saklanır. */
+const SOZCUK_DIZISI = new WeakMap<ChunkRecord, { sozcuk: string[]; kok: string[] }>();
+const parcaDizisi = (c: ChunkRecord) => {
+  let d = SOZCUK_DIZISI.get(c);
+  if (!d) {
+    const sozcuk = sozcukDizisi(`${c.sectionTitle}\n${c.content}`);
+    d = { sozcuk, kok: sozcuk.map(stem) };
+    SOZCUK_DIZISI.set(c, d);
+  }
+  return d;
+};
+
+/** Bir terim en çok bu kadar parçada geçiyorsa "nadir" sayılır (o parçayı işaret eder). */
+const NADIR_IFADE_PARCA = 2;
+/** LLM bölüm seçimine eklenen nadir terim parçası sayısı (aday listesi en çok 6 + bu). */
+const NADIR_IFADE_ADAY = 2;
+/** Tek sözcüklü terim en az bu uzunlukta olmalı (bileşik ya da özgül terim: "Nadelbruch"); kısa sözcük genel kalır. */
+const NADIR_TEK_SOZCUK = 6;
+
+/**
+ * LLM'in bölüm seçimindeki anahtar sözcüklerden kılavuzda yalnızca bir iki parçada geçen terimin parçaları, anahtar sözcük
+ * sırasıyla. Çok sözcüklü terim ("max speed", "air filter") kökleri art arda geçince, tek sözcüklü terim (en az 6 harf:
+ * "Nadelbruch") sözcüğün kendisi geçince eşleşir (kök 5 harfe kesildiği için "Nadelbruch" ile "Nadel" aynı köktür).
+ * Sözcük araması on iki anahtar sözcüklü sorguda bu terimi taşıyan tek parçayı, sözcükleri birçok parçaya dağılmış genel
+ * bölümlerin gerisine atabiliyor (ölçüm t2a/t3a: JUKI "top speed" için "max. speed of stitch" s.27, JUKI DE "Nadel bricht
+ * dauernd ab" için "… sonst zu einem Nadelbruch kommen kann" s.12/13 aday listesine girmedi).
+ */
+export function nadirIfadeParcalari(anahtarlar: string[], chunks: ChunkRecord[], enCok = NADIR_IFADE_ADAY): ChunkRecord[] {
+  const out: ChunkRecord[] = [];
+  for (const a of anahtarlar) {
+    if (out.length >= enCok) break;
+    const ws = sozcukDizisi(a);
+    let esler: (c: ChunkRecord) => boolean;
+    if (ws.length >= 2) {
+      const ks = ws.map(stem);
+      esler = (c) => {
+        const d = parcaDizisi(c).kok;
+        for (let i = 0; i + ks.length <= d.length; i++) if (ks.every((k, j) => d[i + j] === k)) return true;
+        return false;
+      };
+    } else if (ws.length === 1 && ws[0].length >= NADIR_TEK_SOZCUK && !/\d/.test(ws[0])) {
+      esler = (c) => parcaDizisi(c).sozcuk.includes(ws[0]);
+    } else continue;
+    const bulunan = chunks.filter(esler);
+    if (bulunan.length === 0 || bulunan.length > NADIR_IFADE_PARCA) continue;
+    for (const c of bulunan) if (out.length < enCok && !out.includes(c)) out.push(c);
+  }
+  return out;
 }
 
 /**

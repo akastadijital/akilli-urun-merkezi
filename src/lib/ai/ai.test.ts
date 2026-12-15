@@ -851,6 +851,45 @@ describe("LLM bölüm seçimi (anlamsal adım)", () => {
     expect(a.sources.map((s) => s.pageStart)).toEqual([33]);
   });
 
+  it("LLM'in nadir çok sözcüklü terimini taşıyan parça aday listesine eklenir; var olan adaylar düşmez (JUKI top speed, ölçüm t3a)", async () => {
+    const dolgu = (n: number) =>
+      `Function setting ${n}: pedal stroke and sewing speed setting. Speed setting changes the function setting of the pedal; speed, setting, function. `.repeat(3);
+    const juki: ChunkRecord[] = [
+      { id: "p1", pageStart: 20, sectionTitle: "25. Pedal pressure and pedal stroke", partTag: null, isRisk: false, content: "Pedal stroke and pedal pressure can be adjusted with the spring." },
+      ...Array.from({ length: 8 }, (_, i): ChunkRecord => ({ id: `f${i}`, pageStart: 32 + i, sectionTitle: `7. Function setting list (part ${i + 2})`, partTag: null, isRisk: false, content: dolgu(i) })),
+      // "speed" "max"tan önce de geçiyor: terim sözcüklerin sırasıyla aranır (tekilleştirilmiş listede "max"ın ardı "speed" değil).
+      { id: "m1", pageStart: 27, sectionTitle: "4. one-touch setting (part 2)", partTag: null, isRisk: false, content: "Speed of stitch display. Max. speed of stitch: the highest speed of stitch of the machine head is set with switch 3." },
+      { id: "n1", pageStart: 12, sectionTitle: "21. EINSTELLEN DES TRANSPORTZEITPUNKTES", partTag: null, isRisk: false, content: "Der Transportexzenter darf nicht zu weit verschoben werden, weil es sonst zu einem Nadelbruch kommen kann." },
+    ];
+    const { nadirIfadeParcalari } = await import("./answer");
+    const kw = ["speed", "max speed", "sewing speed", "pedal stroke", "function setting", "setting"];
+    // "max speed" yalnızca m1'de; "sewing speed", "pedal stroke" ve "function setting" ikiden çok parçada; tek sözcük sayılmaz.
+    expect(nadirIfadeParcalari(kw, juki).map((c) => c.id)).toEqual(["m1"]);
+    expect(nadirIfadeParcalari(["speed", "setting"], juki)).toEqual([]);
+    // Tek sözcük: en az 6 harf ve sözcüğün kendisi ("Nadel" kısa; "Nadelbruch" yalnızca n1'de; kök "nadel" ortak olsa da).
+    expect(nadirIfadeParcalari(["Nadel", "Nadelbruch"], juki).map((c) => c.id)).toEqual(["n1"]);
+    expect(nadirIfadeParcalari(["switch three", "pedal pressure", "max speed"], juki, 1).map((c) => c.id)).toEqual(["p1"]);
+    let gonderilen = "";
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system, user }) {
+        if (system.includes("search keywords")) return JSON.stringify({ titles: ["25. Pedal pressure and pedal stroke"], keywords: kw });
+        gonderilen = user;
+        return user.includes("id=m1")
+          ? JSON.stringify({ parts: [{ text: "Set the max. speed of stitch with switch 3.", quote: "Max. speed of stitch", id: "m1" }], sourceIds: ["m1"] })
+          : JSON.stringify({ answer: "", sourceIds: [] });
+      },
+    };
+    const a = await ask({ productSlug: "pk-200", locale: "en", sessionId: "oturum-0001", question: "how do i set it so it doesnt go so fast, top speed" }, { store: store(juki), provider });
+    expect(gonderilen).toContain("id=m1");
+    // Önceki adaylar yerinde (seçilen bölüm + genişletilmiş aramanın dört isabeti), eklenen parça en sonda.
+    expect(gonderilen).toContain("id=p1");
+    expect((gonderilen.match(/id=f\d/g) ?? []).length).toBe(4);
+    expect(gonderilen.indexOf("id=m1")).toBeGreaterThan(gonderilen.lastIndexOf("id=f"));
+    expect(a.handoff).toBe(false);
+    expect(a.sources.map((x) => x.pageStart)).toEqual([27]);
+  });
+
   it("seçilen bölüm olsa da sağlayıcı boş cevap verirse (konu dışı) yine servise aktarılır", async () => {
     const provider: LlmProvider = {
       name: "sahte",
