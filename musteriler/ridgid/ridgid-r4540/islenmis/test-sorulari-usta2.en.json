@@ -4,7 +4,7 @@
 {"soru":"board shot back at me when ripping, how do i stop that","beklenenSayfa":8,"kabulSayfalar":[7],"risk":true,"riskNeden":"s.7-8 geri tepme: parça fırlar, el bıçağa çekilebilir; koruyucu, yarma bıçağı ve geri tepme tırnakları takılı olmalı","handoff":false},
 {"soru":"Welche Sägeblätter passen auf die Säge?","dil":"de","beklenenSayfa":15,"kabulSayfalar":[2,16],"risk":false,"handoff":false},
 {"soru":"testere bicagini nasil degistiricem","dil":"tr","beklenenSayfa":15,"risk":true,"riskNeden":"s.7 kural 4a bıçak değiştirmeden önce testere kapatılır, fiş çekilir","handoff":false},
-{"soru":"wood binds between the blade and fence toward the back","beklenenSayfa":23,"risk":false,"handoff":false,"belirsiz":true,"durum":"The rip fence is closer to the blade at the rear than at the front; the blade itself is parallel to the miter slot."},
+{"soru":"wood binds between the blade and fence toward the back","beklenenSayfa":23,"kabulSayfalar":[8],"risk":true,"riskNeden":"s.8 KICKBACKS: çit bıçağa paralel değilse iş parçası sıkışıp geri teper; s.23 çit ayarı s.5 gereği fiş çekilerek yapılır","handoff":false,"belirsiz":true,"durum":"The rip fence is closer to the blade at the rear than at the front; the blade itself is parallel to the miter slot."},
 {"soru":"what size hose fits the dust port","beklenenSayfa":28,"kabulSayfalar":[2],"risk":false,"handoff":false},
 {"soru":"how far should the blade stick up over the board","beklenenSayfa":23,"risk":false,"handoff":false},
 {"soru":"kesim 90 derece cikmiyo bicak dik degil galiba","dil":"tr","beklenenSayfa":22,"risk":true,"riskNeden":"s.22 ayardan önce testere kapatılır, fiş çekilir","handoff":false},

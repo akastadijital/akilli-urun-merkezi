@@ -52,6 +52,12 @@ interface Soru {
   durum?: string;
   /** Risk etiketinin gerekçesi (etiket gözden geçirmesi için). */
   riskNeden?: string;
+  /**
+   * Yalnızca bu sayfalardan verilen cevap uyarılı da uyarısız da doğru sayılır: o sayfanın cevabı elle iş yaptırmaz (örn.
+   * "anormal gürültü ya da titreşimde çalıştırmayın, servisi arayın"). Diğer sayfalarda `risk` etiketi geçerlidir. Az kullanılır;
+   * gerekçesi `riskNeden`'e yazılır.
+   */
+  riskSerbestSayfalar?: number[];
 }
 
 /** Bir sorunun bir koşudaki sonucu (kararsızlık karşılaştırması için kısa imza). */
@@ -317,7 +323,10 @@ async function main() {
       // Seçim yapılmadan kalan seçenekli soru servise aktarma yerine geçer (kullanıcı "Hiçbiri" ile servise gider; cevap yok).
       const aktardi = a.handoff || (!!a.followUp && a.sources.length === 0 && !!a.choices?.length);
       if (aktardi === s.handoff) handoffOk++;
-      if (a.risk === s.risk) riskOk++;
+      const riskSerbest =
+        !!s.riskSerbestSayfalar?.length && a.sources.length > 0 && a.sources.every((x) => s.riskSerbestSayfalar!.some((p) => kapsar(x, p)));
+      const riskDogru = riskSerbest || a.risk === s.risk;
+      if (riskDogru) riskOk++;
       else if (s.risk) riskKacan++;
       else riskGereksiz++;
       if (a.checks) kontrolListesi++;
@@ -325,7 +334,7 @@ async function main() {
       const handoffHucre = aktardi === s.handoff ? (a.followUp ? "✓ (seçenekli soru)" : "✓") : `✗ (${aktardi ? "aktardı" : "cevapladı"})`;
       const onEk = tekrar > 1 ? `[${tur}] ` : "";
       satirlar.push(
-        `| ${onEk}${s.soru}${netSoru ? " ❓" : ""} | ${sayfaHucre}${yanlis ? ` **${yanlis}**` : ""} | ${handoffHucre} | ${a.risk === s.risk ? "✓" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`,
+        `| ${onEk}${s.soru}${netSoru ? " ❓" : ""} | ${sayfaHucre}${yanlis ? ` **${yanlis}**` : ""} | ${handoffHucre} | ${riskDogru ? "✓" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`,
       );
       const govde = a.warning && a.answer.startsWith(a.warning) ? a.answer.slice(a.warning.length).trim() : a.answer;
       // Alıntı cevabı kılavuz metninin kendisidir; LLM cevabıysa cümleleri kaynak parçalarla karşılaştırılır.
@@ -364,7 +373,7 @@ async function main() {
         `### ${onEk}${tek(s.soru, 200)}${s.belirsiz ? " (belirsiz)" : ""}`,
         "",
         ...(s.durum ? [`- Durum: ${tek(s.durum, 300)}`] : []),
-        `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${a.risk === s.risk ? "" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}${yanlis ? ` **${yanlis}**` : ""}${aktardi === s.handoff ? "" : aktardi ? " **AKTARDI**" : " **CEVAPLADI**"}`,
+        `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${riskDogru ? "" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}${yanlis ? ` **${yanlis}**` : ""}${aktardi === s.handoff ? "" : aktardi ? " **AKTARDI**" : " **CEVAPLADI**"}`,
         ...turlar.map((t) => `- Tur: ${tek(t, 500)}`),
         ...(a.warning ? [`- Uyarı: ${tek(a.warning, 500)}`] : []),
         ...(a.checks

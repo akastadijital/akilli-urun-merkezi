@@ -33,6 +33,22 @@ export interface LlmKullanim {
 /** Yapılandırılmış çıktı reddedilince şemasız geçen süre; sonra yeniden denenir. */
 export const SEMA_ARA_MS = 10 * 60_000;
 
+/** Bir Claude çağrısının süre payı (tam kılavuzda uzun sistem metni yüzünden daha geniş). Yeniden deneme de bu payın içindedir. */
+const CAGRI_PAYI_MS = 30_000;
+const TAM_CAGRI_PAYI_MS = 90_000;
+/** Geçici hata: aşırı yük (429/529), sunucu hatası, ağ kopması, boş cevap. Kalan pay bundan azsa yeniden denenmez. */
+const YENIDEN_DENEME_ASGARI_MS = 8_000;
+const GECICI_DURUM = new Set([429, 500, 502, 503, 504, 529]);
+
+class GeciciHata extends Error {
+  constructor(
+    message: string,
+    readonly bekle = 0,
+  ) {
+    super(message);
+  }
+}
+
 /** Anthropic Messages API (ham fetch; ek bağımlılık yok). Canlı anahtarla henüz denenmedi. */
 export function createClaudeProvider(
   apiKey: string,
@@ -45,7 +61,13 @@ export function createClaudeProvider(
   // Ü2; şemasız cevap da aynı denetimden geçer, yalnızca biçim hatası artar). Başka nedenli 400 (örn. istek fazla uzun) şemayı
   // kapatmaz.
   let semaKapaliBitis = 0;
-  const istek = (system: string, user: string, onbellek: boolean | undefined, sema: Record<string, unknown> | undefined) =>
+  const istek = (
+    system: string,
+    user: string,
+    onbellek: boolean | undefined,
+    sema: Record<string, unknown> | undefined,
+    sureMs: number,
+  ) =>
     fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
@@ -63,46 +85,83 @@ export function createClaudeProvider(
         messages: [{ role: "user", content: user }],
         ...(sema ? { output_config: { format: { type: "json_schema", schema: sema } } } : {}),
       }),
-      signal: AbortSignal.timeout(onbellek ? 90_000 : 30_000),
+      signal: AbortSignal.timeout(sureMs),
     });
-  return {
-    name: `claude:${model}`,
-    async complete({ system, user, onbellek, sema }) {
-      const semali = sema && Date.now() >= semaKapaliBitis ? sema : undefined;
-      let res = await istek(system, user, onbellek, semali);
+  /**
+   * Tek deneme; her istek süre payının kalanıyla sınırlı (şema reddinden sonraki şemasız istek dahil). Geçici hata GeciciHata
+   * olarak fırlar; kalıcı hata (400, 401, zaman aşımı) düz Error.
+   */
+  const dene = async (
+    system: string,
+    user: string,
+    onbellek: boolean | undefined,
+    sema: Record<string, unknown> | undefined,
+    bitis: number,
+  ): Promise<string> => {
+    const kalan = () => Math.max(1, bitis - Date.now());
+    const semali = sema && Date.now() >= semaKapaliBitis ? sema : undefined;
+    let res: Response;
+    try {
+      res = await istek(system, user, onbellek, semali, kalan());
       if (!res.ok && res.status === 400 && semali) {
         const hata = await res.text().catch(() => "");
         if (!/output_config|json_schema|schema|format/i.test(hata)) throw new Error("Anthropic API 400");
         semaKapaliBitis = Date.now() + SEMA_ARA_MS;
         console.warn("Anthropic API yapılandırılmış çıktıyı reddetti (400); 10 dakika şemasız devam ediliyor.");
-        res = await istek(system, user, onbellek, undefined);
+        res = await istek(system, user, onbellek, undefined, kalan());
       }
-      if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
-      const data = (await res.json()) as {
-        content?: { type: string; text?: string }[];
-        usage?: {
-          input_tokens?: number;
-          output_tokens?: number;
-          cache_read_input_tokens?: number;
-          cache_creation_input_tokens?: number;
-        };
+    } catch (err) {
+      // Ağ kopması (fetch TypeError) geçicidir; zaman aşımı (AbortSignal) değildir: pay zaten bitti.
+      if (err instanceof TypeError) throw new GeciciHata(`Anthropic API ağ hatası: ${err.message}`, 1_000);
+      throw err;
+    }
+    if (!res.ok) {
+      if (GECICI_DURUM.has(res.status)) throw new GeciciHata(`Anthropic API ${res.status}`, 1_000);
+      throw new Error(`Anthropic API ${res.status}`);
+    }
+    const data = (await res.json()) as {
+      content?: { type: string; text?: string }[];
+      stop_reason?: string;
+      usage?: {
+        input_tokens?: number;
+        output_tokens?: number;
+        cache_read_input_tokens?: number;
+        cache_creation_input_tokens?: number;
       };
-      const kullanim = {
-        input: data.usage?.input_tokens ?? 0,
-        output: data.usage?.output_tokens ?? 0,
-        cacheRead: data.usage?.cache_read_input_tokens ?? 0,
-        cacheWrite: data.usage?.cache_creation_input_tokens ?? 0,
-      };
-      onKullanim?.(kullanim);
-      // Üretimde soru başına kayıt (chat_logs); istek alanı dışında etkisiz.
-      kullanimEkle(`claude:${model}`, kullanim);
-      // Düşünme blokları (boş olabilir) atlanır; tüm metin blokları birleşir.
-      const text = (data.content ?? [])
-        .filter((b) => b.type === "text")
-        .map((b) => b.text ?? "")
-        .join("");
-      if (!text.trim()) throw new Error("Anthropic API boş cevap");
-      return text;
+    };
+    const kullanim = {
+      input: data.usage?.input_tokens ?? 0,
+      output: data.usage?.output_tokens ?? 0,
+      cacheRead: data.usage?.cache_read_input_tokens ?? 0,
+      cacheWrite: data.usage?.cache_creation_input_tokens ?? 0,
+    };
+    onKullanim?.(kullanim);
+    // Üretimde soru başına kayıt (chat_logs); istek alanı dışında etkisiz.
+    kullanimEkle(`claude:${model}`, kullanim);
+    // Düşünme blokları (boş olabilir) atlanır; tüm metin blokları birleşir.
+    const text = (data.content ?? [])
+      .filter((b) => b.type === "text")
+      .map((b) => b.text ?? "")
+      .join("");
+    // Neden boş (örn. max_tokens düşünmede bitti, refusal) tanı için hata metnine yazılır; cevap metni yazılmaz.
+    if (!text.trim()) throw new GeciciHata(`Anthropic API boş cevap (stop_reason: ${data.stop_reason ?? "yok"})`);
+    return text;
+  };
+  return {
+    name: `claude:${model}`,
+    async complete({ system, user, onbellek, sema }) {
+      const bitis = Date.now() + (onbellek ? TAM_CAGRI_PAYI_MS : CAGRI_PAYI_MS);
+      try {
+        return await dene(system, user, onbellek, sema, bitis);
+      } catch (err) {
+        // Geçici hata bir kez, aynı süre payının kalanı içinde yeniden denenir: sohbetin en uzun süresi değişmez
+        // (canlı ölçüm t2a: 152 sorudan birinde boş cevap, soru servise aktarıldı).
+        if (!(err instanceof GeciciHata)) throw err;
+        if (bitis - Date.now() - err.bekle < YENIDEN_DENEME_ASGARI_MS) throw err;
+        console.warn(`${err.message}; bir kez yeniden deneniyor.`);
+        if (err.bekle > 0) await new Promise((r) => setTimeout(r, err.bekle));
+        return await dene(system, user, onbellek, sema, bitis);
+      }
     },
   };
 }

@@ -367,20 +367,52 @@ const sayiNorm = (t: string) => normalize(t).replace(/(\d)[.,](\d)/g, "$1.$2");
 function sayiKalibi(n: string): string {
   return `(?<!\\d)(?<!\\d[.])${n.replace(".", "\\.")}(?!\\d)`;
 }
+/** Önceki parçanın son satırı yalnızca bir sinyal sözcüğüyse (sayfa sonundaki "WARNING" etiketi) eklenmez. */
+const SINYAL_SOZCUGU = /^(?:warning|caution|danger|notice|note|important|uyari|dikkat|tehlike|onemli|not|warnung|vorsicht|gefahr|hinweis|achtung)\b/;
+
 /**
- * Cevap reddedilip alıntıya düşülünce gösterilecek parça: LLM'in atıf yaptıkları içinden cevabıyla en çok sözcük paylaşan.
- * İlk atıf çoğu zaman bir tablo/bölümün başıydı ve kullanıcıya ilgisiz metin gösteriliyordu (canlı tanı 2026-12-11: azami
- * hız sorusuna "üretim sayacı" sayfası).
+ * LLM aşamasında devam parçasının başına, aynı bölümün önceki parçasının yarım kalan son satırı eklenir: tablo satırının ya da
+ * alt başlığın adı ("Air pressure is too low") önceki parçanın sonunda kalır, satırları bu parçadadır (canlı t2a, EMAX "basınç
+ * düşük": LLM satırların hangi soruna ait olduğunu göremedi, başka sorunun satırından cevap verdi). Eklenen metin kılavuzun
+ * kendi metnidir; dayanak ve sayı denetimi bu metinle yapılır, kayıt değişmez. Önceki parça noktayla bitiyorsa eklenmez.
  */
-function enYakinParca(atiflar: ChunkRecord[], cevap: string): ChunkRecord {
+export function kuyrukluParca(c: ChunkRecord, tum: ChunkRecord[]): ChunkRecord {
+  const i = tum.findIndex((x) => x.id === c.id);
+  const once = i > 0 ? tum[i - 1] : undefined;
+  if (!once || bolumAdi(once.sectionTitle) !== bolumAdi(c.sectionTitle)) return c;
+  const metin = once.content.trim();
+  const m = /(?:^|[.!?:;\n])\s*([^.!?:;\n]*)$/.exec(metin);
+  // Numaralı madde ("…\n2. Clean or replace air filter") önceki satırın devamıdır, sonraki parçanın başlığı değil.
+  if (!m || /(?:^|\s)\d{1,3}\.$/.test(metin.slice(0, m.index + 1))) return c;
+  const kuyruk = m[1].trim();
+  const sozcukler = kuyruk.split(/\s+/).filter(Boolean);
+  // Tablo hücresi artığı ("1 1 1", "Level 1 = 22 …") ve şekil yazısı ("Figure 1-5 – …") bağlam değildir: çoğu sözcük olmalı.
+  const harfli = sozcukler.filter((w) => /^\p{L}{3,}/u.test(w)).length;
+  if (sozcukler.length < 2 || sozcukler.length > 12 || kuyruk.length > 100 || harfli < 2 || harfli < 0.6 * sozcukler.length) return c;
+  if (SINYAL_SOZCUGU.test(normalize(kuyruk)) || /^(?:figure|fig|abb|abbildung|sekil)\b/.test(normalize(kuyruk))) return c;
+  if (normalize(c.content).startsWith(normalize(kuyruk))) return c;
+  return { ...c, content: `${kuyruk}\n${c.content}` };
+}
+
+/**
+ * Cevap reddedilip alıntıya düşülünce gösterilecek parça: LLM'in atıf yaptıkları içinden cümle alıntılarının en çoğunu
+ * BİREBİR taşıyan; eşitlikte cevabıyla en çok sözcük paylaşan. İlk atıf çoğu zaman bir tablo/bölümün başıydı (canlı tanı
+ * 2026-12-11: azami hız sorusuna "üretim sayacı" sayfası); yalnız sözcük sayımı da uzun genel bölümü seçiyordu (canlı t2a,
+ * EMAX "black dust on the belt guard": 3 alıntı s.37 sorun giderme satırından, 2 alıntı s.30 kayış bakımından; s.30 seçildi).
+ */
+function enYakinParca(atiflar: ChunkRecord[], cevap: string, alintilar: string[] = []): ChunkRecord {
   const sozcuk = (t: string) => new Set(normalize(t).match(/\p{L}{4,}|\d+(?:\.\d+)?/gu) ?? []);
+  const duzle = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const a = alintilar.map(duzle).filter((x) => x.trim().split(" ").length >= 3);
   const c = sozcuk(cevap);
   let iyi = atiflar[0];
-  let puan = -1;
-  for (const a of atiflar) {
+  let puan = [-1, -1];
+  for (const parca of atiflar) {
+    const metin = duzle(`${parca.sectionTitle} ${parca.content}`);
+    const tasinan = a.filter((x) => metin.includes(x)).length;
     let p = 0;
-    for (const w of sozcuk(`${a.sectionTitle} ${a.content}`)) if (c.has(w)) p++;
-    if (p > puan) [iyi, puan] = [a, p];
+    for (const w of sozcuk(`${parca.sectionTitle} ${parca.content}`)) if (c.has(w)) p++;
+    if (tasinan > puan[0] || (tasinan === puan[0] && p > puan[1])) [iyi, puan] = [parca, [tasinan, p]];
   }
   return iyi;
 }
@@ -870,7 +902,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const secimParcasi =
     enjeksiyon || hicbiri || !req.choiceChunkId ? undefined : loaded.chunks.find((c) => c.id === req.choiceChunkId);
   if (secimParcasi) hits = [{ chunk: secimParcasi, score: 1000 }, ...hits.filter((h) => h.chunk.id !== secimParcasi.id)].slice(0, 6);
-  if (provider && !tam) deps.tani?.("llm_adaylari", isabetYazisi(hits));
+  if (provider && !tam) {
+    hits = hits.map((h) => ({ ...h, chunk: kuyrukluParca(h.chunk, loaded.chunks) }));
+    deps.tani?.("llm_adaylari", isabetYazisi(hits));
+  }
 
   // Netleştirici soru (sağlayıcısız yol): belirsiz, kısa ve kodsuz soruda birbirine yakın birkaç bölüm varsa kılavuzun KENDİ
   // başlıklarını seçenek olarak sun (kılavuzda olmayan soru/adım yok). Riskte sorulmaz; konuşmada bir kez sorulur. Sağlayıcı
@@ -986,7 +1021,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    */
   const reddedildi = (parsed: CevapAyrik) => {
     hamaEkle(parsed.answer);
-    alinti(enYakinParca(parsed.used, parsed.answer));
+    alinti(enYakinParca(parsed.used, parsed.answer, parsed.parcalar.map((p) => p.alinti ?? "")));
     llmUyarilari = parsed.warnings;
     if (hits[0] && used[0]?.id !== hits[0].chunk.id)
       alintiUyarilari = tekil([...alintiUyarilari, ...parcaUyarilari(hits[0].chunk, loaded.chunks)]);

@@ -132,7 +132,13 @@ const ATLATMA =
  */
 const OLUMSUZ =
   /\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|without|avoid|nicht|kein\w*|nie|niemals|ohne|verboten|degil|asla|hicbir|yasak\w*)\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z|mal[ıi]|mel[ıi]|y[ıi]n[ıi]z)\b/u;
-const olumsuz = (t: string) => OLUMSUZ.test(normalize(t).replace(/[’]/g, "'"));
+/**
+ * Amaç yan cümlesi ("To avoid serious personal injury, be sure to relieve all system pressure …") yasak değildir: önlemi
+ * anlatan cümle olumsuzlama taşımak zorunda kalmaz (canlı t2a, EMAX kayış: doğru önlem cümlesi reddedilip cevap yanlış sayfaya
+ * düşüyordu). Emir olarak "Avoid …" ve amaç cümlesindeki "not/never" yine olumsuzdur.
+ */
+const AMAC_KACIN = /\b(?:in order to|so as to|to) avoid\b/g;
+const olumsuz = (t: string) => OLUMSUZ.test(normalize(t).replace(/[’]/g, "'").replace(AMAC_KACIN, " "));
 
 /** Cümlenin içerik köklerinin kaçta kaçı referansta geçiyor (0-1). */
 function ortusme(metin: string, referans: Set<string>): number {

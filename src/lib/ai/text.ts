@@ -53,6 +53,10 @@ export function tokenizeSay(input: string): { sayac: Map<string, number>; uzunlu
  */
 export function stem(token: string): string {
   let t = token;
+  // Kılavuz "max." kısaltmasını kullanır ("Max. number of rotation setting", "max. speed of stitch"); soru ve LLM anahtar
+  // sözcükleri "maximum" der: aynı kök sayılır (canlı t2a, JUKI azami hız: doğru bölüm aday listesine hiç girmiyordu).
+  if (t === "max") return "maxim";
+  if (t === "maks") return "maksi";
   if (t.length > 5 && /^[a-z]+(?:ed|ing)$/.test(t)) {
     t = t.replace(/(?:ed|ing)$/, "");
     if (t.length > 2 && t.at(-1) === t.at(-2) && !"aeiouls".includes(t.at(-1) as string)) t = t.slice(0, -1);

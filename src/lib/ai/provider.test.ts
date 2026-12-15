@@ -120,8 +120,80 @@ describe("createClaudeProvider istek biçimi", () => {
     expect("output_config" in JSON.parse((f.mock.calls[1] as unknown as [string, { body: string }])[1].body)).toBe(true);
   });
 
-  it("HTTP hatasında anahtarı içermeyen hata fırlatır", async () => {
-    sahteAg({}, false);
+  it("HTTP hatasında anahtarı içermeyen hata fırlatır; kalıcı hata (400) yeniden denenmez", async () => {
+    const f = sahteAg({}, false);
     await expect(createClaudeProvider("cok-gizli").complete({ system: "s", user: "u" })).rejects.toThrow(/^Anthropic API 400$/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createClaudeProvider geçici hatada tek yeniden deneme (aynı süre payında)", () => {
+  const cevap = (govde: unknown, status = 200) => ({ ok: status === 200, status, json: async () => govde, text: async () => "" });
+  const metin = { content: [{ type: "text", text: '{"parts":[]}' }] };
+
+  it("aşırı yük (529) sonrası bir kez daha dener ve cevabı döndürür", async () => {
+    const f = vi.fn().mockResolvedValueOnce(cevap({}, 529)).mockResolvedValueOnce(cevap(metin));
+    vi.stubGlobal("fetch", f);
+    expect(await createClaudeProvider("k").complete({ system: "s", user: "u" })).toBe('{"parts":[]}');
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("boş cevapta bekleme olmadan bir kez daha dener; ikisi de boşsa stop_reason hata metnindedir", async () => {
+    const bos = { content: [{ type: "thinking", thinking: "" }], stop_reason: "max_tokens" };
+    const f = vi.fn().mockResolvedValueOnce(cevap(bos)).mockResolvedValueOnce(cevap(metin));
+    vi.stubGlobal("fetch", f);
+    expect(await createClaudeProvider("k").complete({ system: "s", user: "u" })).toBe('{"parts":[]}');
+    expect(f).toHaveBeenCalledTimes(2);
+
+    const g = vi.fn(async () => cevap(bos));
+    vi.stubGlobal("fetch", g);
+    await expect(createClaudeProvider("k").complete({ system: "s", user: "u" })).rejects.toThrow(
+      "Anthropic API boş cevap (stop_reason: max_tokens)",
+    );
+    expect(g).toHaveBeenCalledTimes(2);
+  });
+
+  it("ağ kopması (fetch TypeError) geçicidir, zaman aşımı değildir", async () => {
+    const f = vi.fn().mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValueOnce(cevap(metin));
+    vi.stubGlobal("fetch", f);
+    expect(await createClaudeProvider("k").complete({ system: "s", user: "u" })).toBe('{"parts":[]}');
+    expect(f).toHaveBeenCalledTimes(2);
+
+    const zaman = vi.fn(async () => {
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    });
+    vi.stubGlobal("fetch", zaman);
+    await expect(createClaudeProvider("k").complete({ system: "s", user: "u" })).rejects.toThrow(/timeout/);
+    expect(zaman).toHaveBeenCalledTimes(1);
+  });
+
+  it("süre payının çoğu harcandıysa yeniden denemez (sohbetin en uzun süresi değişmez); ikinci deneme kalan payla sınırlı", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T10:00:00Z"));
+    const gec = vi.fn(async () => {
+      vi.setSystemTime(Date.now() + 25_000);
+      return cevap({}, 529);
+    });
+    vi.stubGlobal("fetch", gec);
+    await expect(createClaudeProvider("k").complete({ system: "s", user: "u" })).rejects.toThrow(/^Anthropic API 529$/);
+    expect(gec).toHaveBeenCalledTimes(1);
+
+    const sureler: number[] = [];
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      sureler.push(ms);
+      return new AbortController().signal;
+    });
+    const bos = { content: [{ type: "thinking", thinking: "" }], stop_reason: "max_tokens" };
+    const yavas = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        vi.setSystemTime(Date.now() + 10_000);
+        return cevap(bos);
+      })
+      .mockResolvedValueOnce(cevap(metin));
+    vi.stubGlobal("fetch", yavas);
+    expect(await createClaudeProvider("k").complete({ system: "s", user: "u" })).toBe('{"parts":[]}');
+    expect(sureler).toEqual([30_000, 20_000]);
+    timeout.mockRestore();
   });
 });

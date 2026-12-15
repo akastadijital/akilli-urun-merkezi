@@ -92,6 +92,18 @@ describe("retrieve", () => {
     const r = retrieve("bakım nasıl yapılır", chunks, { partContext: "basinc_sensoru" });
     expect(r[0]?.chunk.id).toBe("c1");
   });
+  it("kılavuzun 'max.' kısaltması 'maximum' ile aynı sözcüktür (JUKI: 'Setting of the max. speed of stitch')", () => {
+    const hiz: ChunkRecord[] = [
+      { id: "p1", pageStart: 22, sectionTitle: "Operating procedure", partTag: null, isRisk: false, content: "The sewing speed changes with the pedal. Sewing speed of reverse feed stitching: speed setting." },
+      { id: "p2", pageStart: 27, sectionTitle: "One-touch setting", partTag: null, isRisk: false, content: "Setting of the max. speed of stitch for the machine head." },
+    ];
+    expect(retrieve("maximum speed", hiz)[0]?.chunk.id).toBe("p2");
+    const tr: ChunkRecord[] = [
+      { ...hiz[0], content: "Dikiş hızı pedalla değişir. Geri dikiş hızı: hız ayarı." },
+      { ...hiz[1], content: "Maks. hız ayarı makine kafası için." },
+    ];
+    expect(retrieve("maksimum hız", tr)[0]?.chunk.id).toBe("p2");
+  });
 });
 
 describe("risk", () => {

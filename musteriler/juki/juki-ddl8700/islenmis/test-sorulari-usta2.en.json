@@ -6,7 +6,7 @@
 {"soru":"yagi ne zaman ekliycez ne kadar koyalim","dil":"tr","beklenenSayfa":12,"risk":true,"riskNeden":"s.12 WARNING: yağlama bitene kadar fiş takılmaz (ani çalışma); yağ göze/cilde değerse yıkanır","handoff":false},
 {"soru":"fuse is blown how do i swap it","beklenenSayfa":54,"risk":true,"riskNeden":"s.54 elektrik çarpması; LED tamamen sönmeden sigorta sökülmez","handoff":false},
 {"soru":"getting oil marks on the cloth","beklenenSayfa":13,"kabulSayfalar":[14],"risk":true,"riskNeden":"s.12 WARNING yağ miktarı çağanoz yüksek devirde dönerken kontrol edilir, parmak çağanoza değmemeli; s.14 ayardan önce güç kapalı","handoff":false},
-{"soru":"how do i set it so it doesnt go so fast, top speed","beklenenSayfa":27,"kabulSayfalar":[31,45],"risk":false,"handoff":false},
+{"soru":"how do i set it so it doesnt go so fast, top speed","beklenenSayfa":27,"kabulSayfalar":[31,35,45],"risk":false,"handoff":false},
 {"soru":"Display zeigt E811, was heißt das?","dil":"de","beklenenSayfa":60,"risk":true,"riskNeden":"s.60 aşırı gerilim, besleme gerilimi ve 100V/200V geçiş konnektörü denetlenir (elektrik); s.56 WARNING konnektör öncesi güç kapalı","handoff":false},
 {"soru":"Spule wird ungleichmäßig gewickelt, unten mehr als oben","dil":"de","beklenenSayfa":10,"risk":false,"handoff":false},
 {"soru":"dizlikle ayak az kalkiyo daha yukari kalkmasi lazim","dil":"tr","beklenenSayfa":11,"risk":true,"riskNeden":"s.11 WARNING ayardan önce güç kapatılır","handoff":false},

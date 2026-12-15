@@ -175,6 +175,45 @@ describe("dayanakDenetle", () => {
     expect(tr.red).toBe(false);
   });
 
+  it("amaç yan cümlesi ('To avoid serious personal injury, …') yasak sayılmaz: önlemi anlatan cümle geçer (canlı t2a, EMAX kayış)", () => {
+    const emax: ChunkRecord = {
+      id: "e61",
+      pageStart: 30,
+      sectionTitle: "Belt maintenance",
+      partTag: null,
+      isRisk: true,
+      content:
+        "NOTICE To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor to prevent unexpected movement of the unit. Check belt tension every month.",
+    };
+    const d = dayanakDenetle(
+      [
+        {
+          metin: "Relieve all system pressure, then lock out power and tag the compressor before working on the belts.",
+          alinti: "To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor",
+          id: "e61",
+        },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+    );
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+  });
+
+  it("amaç yan cümlesindeki yasak ve emir olarak 'Avoid …' yine olumsuzlama ister", () => {
+    const yasak: ChunkRecord = {
+      ...guard,
+      content: "To avoid injury, do not open the cover while the machine is running. Avoid contact with the belt during operation.",
+    };
+    const kontrol = (metin: string, alinti: string) => dayanakDenetle([{ metin, alinti, id: "g1" }], [yasak], [yasak], true, true);
+    expect(kontrol("Open the cover while the machine is running.", "To avoid injury, do not open the cover while the machine is running").red).toBe(true);
+    expect(kontrol("Do not open the cover while the machine is running.", "To avoid injury, do not open the cover while the machine is running").red).toBe(false);
+    expect(kontrol("Touch the belt during operation.", "Avoid contact with the belt during operation").red).toBe(true);
+    expect(kontrol("Avoid contact with the belt during operation.", "Avoid contact with the belt during operation").red).toBe(false);
+  });
+
   it("atılan önlem cümlesi cevabı reddeder (önlemsiz adım kalmasın)", () => {
     const d = tut([
       { metin: "First disconnect the power supply at the wall.", alinti: "" },

@@ -61,6 +61,31 @@ describe("parça modu: reddedilen LLM cevabının yedeği", () => {
     expect(a?.warning).toContain("Turn the power OFF");
   });
 
+  it("alıntı, cümle alıntılarının çoğunu birebir taşıyan parçadan; sözcük örtüşmesi en çok olan genel bölümden değil (canlı t2a, EMAX)", async () => {
+    // s.30 kayış bakımı önlem notuyla cevapla daha çok sözcük paylaşıyor (13'e 11); asıl cevap s.37 sorun giderme satırları
+    // ve LLM'in 2 alıntısı oradan, 1'i s.30'dan. Cevap kılavuzda olmayan bir sayı yazdığı için reddedilir, alıntıya düşülür.
+    const emax: ChunkRecord[] = [
+      { id: "e61", pageStart: 30, sectionTitle: "Belt maintenance", partTag: null, isRisk: false, content: "NOTICE To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor to prevent unexpected movement of the unit. Inspect the belts and the belt guard monthly; black dust on the belt guard comes from belt wear. Check the belt tension and the pulley alignment." },
+      { id: "e71", pageStart: 37, sectionTitle: "Troubleshooting", partTag: null, isRisk: false, content: "Black dust on belt guard: belts too loose, adjust belt tension. Pulleys misaligned, align pulleys." },
+    ];
+    const st: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks: emax }) };
+    const { provider } = sahte(
+      JSON.stringify({
+        parts: [
+          { text: "Relieve all system pressure, then lock out power and tag the compressor before working on the belts.", quote: "relieve all system pressure then lock out power and tag compressor", id: "e61" },
+          { text: "Black dust on the belt guard means the belts are too loose; adjust the belt tension to 12 mm deflection.", quote: "belts too loose, adjust belt tension", id: "e71" },
+          { text: "If the pulleys are misaligned, align the pulleys.", quote: "Pulleys misaligned, align pulleys", id: "e71" },
+        ],
+        sourceIds: ["e61", "e71"],
+      }),
+    );
+    const a = await answerQuestion(req("black dust all over the belt guard"), { store: st, provider });
+    expect(a?.handoff).toBe(false);
+    expect(a?.sources.map((s) => s.pageStart)).toEqual([37]);
+    expect(a?.answer).toContain("belts too loose");
+    expect(a?.answer).not.toContain("12 mm");
+  });
+
   it("parça modu istemi belirtiyle anlatılan sorunu kılavuzdan cevaplamayı söyler", async () => {
     const { provider, sistemler } = sahte(JSON.stringify({ parts: [], sourceIds: [] }));
     await answerQuestion(req("needle thread tension wrong on thin fabric"), { store, provider });
