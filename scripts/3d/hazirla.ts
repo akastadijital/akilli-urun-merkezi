@@ -1,15 +1,25 @@
 // Sahip: B. Müşteri 3D modelini web'e hazırlar (kural: 5 MB altı; malzeme adı = parts.tag).
 // Kullanım (npm run 3d -- <komut>):
 //   denetle <girdi.glb|.gltf> [--etiketler a,b,c]
-//   hazirla <girdi.glb|.gltf> <cikti.glb> [--etiketler a,b,c] [--sadelestir 0.5] [--hata 0.001]
+//   hazirla <girdi.glb|.gltf> <cikti.glb> [--etiketler a,b,c] [--sadelestir 0.5] [--hata 0.001] [--olcek 0.001]
 // --etiketler: veritabanındaki parts.tag listesi; modelde eksik olan etiket işlemi durdurur.
+// --olcek: modeli bu katsayıyla ölçekler (milimetre ile dışa aktarılmış CAD için 0.001; AR 1 birim = 1 m bekler).
 // Kaynak CAD/STEP ve ham müşteri dosyaları commit edilmez (musteriler/*/*/kaynak/); çıktı GLB yayınlanacak yere yazılır.
 import { statSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { AZAMI_BAYT, modelDenetle, modeliHazirla, type ModelDenetimi } from "../../src/modules/viewer3d/hazirlik";
+import { MeshoptDecoder } from "meshoptimizer";
+import {
+  AZAMI_BAYT,
+  ciktiDenetle,
+  modelDenetle,
+  modeliHazirla,
+  modeliOlcekle,
+  type ModelDenetimi,
+} from "../../src/modules/viewer3d/hazirlik";
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+// meshopt sıkıştırmalı girdi de okunur; çıktı sıkıştırmasız (quantize) yazılır.
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
 const mb = (b: number) => (b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(2)} MB`);
 
 function arg(args: string[], ad: string): string | undefined {
@@ -37,6 +47,8 @@ async function oku(yol: string | undefined) {
   } catch (e) {
     const m = (e as Error).message;
     if (/draco/i.test(m)) cik(`${yol}: Draco sıkıştırmalı dosya. Kaynağı sıkıştırmasız GLB olarak dışa aktarın.`);
+    if (/ENOENT/.test(m)) cik(`${yol}: dosya bulunamadı.`);
+    if (/\.bin|uri|buffer/i.test(m) && yol.endsWith(".gltf")) cik(`${yol}: .gltf'in yanındaki .bin/doku dosyaları eksik. Tek dosya GLB olarak dışa aktarın.`);
     return cik(`${yol} okunamadı: ${m}`);
   }
 }
@@ -44,7 +56,10 @@ async function oku(yol: string | undefined) {
 function raporla(d: ModelDenetimi) {
   const o = d.ozet;
   console.log(`Parçalar (${o.parcalar.length}): ${o.parcalar.join(", ")}`);
-  console.log(`Üçgen ${o.ucgen.toLocaleString("tr-TR")}, köşe ${o.kose.toLocaleString("tr-TR")}, doku ${mb(o.dokuBayt)}`);
+  console.log(
+    `Üçgen ${o.ucgen.toLocaleString("tr-TR")}, köşe ${o.kose.toLocaleString("tr-TR")}, yüzey grubu ${o.cizim}, doku ${mb(o.dokuBayt)}`,
+  );
+  if (o.boyut) console.log(`Boyut ${o.boyut.map((v) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 })).join(" × ")} m`);
   for (const u of d.uyarilar) console.error(`UYARI: ${u}`);
   for (const h of d.hatalar) console.error(`HATA: ${h}`);
 }
@@ -55,6 +70,9 @@ async function main() {
     ?.split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  if (!etiketler && (komut === "denetle" || komut === "hazirla")) {
+    console.error("UYARI: --etiketler verilmedi; modelin parçaları veritabanındaki parts.tag listesiyle karşılaştırılmadı.");
+  }
 
   if (komut === "denetle") {
     const d = modelDenetle(await oku(rest[0]), etiketler);
@@ -66,10 +84,18 @@ async function main() {
     if (!cikti || cikti.startsWith("--")) cik("Çıktı dosyası gerekli: hazirla <girdi> <cikti.glb>", 2);
     if (!cikti.endsWith(".glb")) cik("Çıktı .glb olmalı (tek dosya).", 2);
     const doc = await oku(girdi);
+    const olcek = sayi(rest, "olcek");
+    if (olcek !== undefined) {
+      try {
+        modeliOlcekle(doc, olcek);
+      } catch (e) {
+        cik((e as Error).message, 2);
+      }
+    }
 
     const once = modelDenetle(doc, etiketler);
     raporla(once);
-    if (once.hatalar.length > 0) cik(`\n${once.hatalar.length} hata: önce modeli düzeltin (malzeme adları = parça etiketleri).`);
+    if (once.hatalar.length > 0) cik(`\n${once.hatalar.length} hata: önce modeli düzeltin.`);
 
     try {
       await modeliHazirla(doc, { sadelestir: sayi(rest, "sadelestir"), hata: sayi(rest, "hata") });
@@ -81,9 +107,10 @@ async function main() {
     const girdiBayt = statSync(girdi).size;
     const ciktiBayt = statSync(cikti).size;
     console.log(`\n${cikti}: ${mb(girdiBayt)} → ${mb(ciktiBayt)} (sınır ${mb(AZAMI_BAYT)})`);
-    if (ciktiBayt > AZAMI_BAYT) {
-      cik("Sınır aşıldı: --sadelestir 0.5 (gerekirse daha düşük) ile tekrar deneyin ya da dokuları küçültün.");
-    }
+    const son = ciktiDenetle(doc, ciktiBayt);
+    for (const u of son.uyarilar) console.error(`UYARI: ${u}`);
+    for (const h of son.hatalar) console.error(`HATA: ${h}`);
+    if (son.hatalar.length > 0) cik(`\n${son.hatalar.length} hata: çıktı yayına uygun değil.`);
     console.log(`assets_3d.size_bytes = ${ciktiBayt}`);
   } else {
     cik("Komut: denetle | hazirla (başlık yorumuna bakın).", 2);
