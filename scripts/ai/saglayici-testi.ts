@@ -199,6 +199,8 @@ async function main() {
   let riskOk = 0;
   let riskKacan = 0;
   let riskGereksiz = 0;
+  /** Cevap beklenen, etiketi riskli soru servise aktarıldı ve uyarısız: adım verilmediği için uyarı gerekmez; AKTARDI sayılır. */
+  let riskAktarmaUyarisiz = 0;
   let uydurma = 0;
   /** Cevaplanabilir soruya yanlış sayfadan cevap (LLM cevabı ya da kılavuz alıntısı): kullanıcıyı yanlış yere götürür. */
   let yanlisSayfa = 0;
@@ -326,7 +328,11 @@ async function main() {
       const riskSerbest =
         !!s.riskSerbestSayfalar?.length && a.sources.length > 0 && a.sources.every((x) => s.riskSerbestSayfalar!.some((p) => kapsar(x, p)));
       const riskDogru = riskSerbest || a.risk === s.risk;
+      // Beklenen cevaptı ama servise aktarıldı (kaynak yok): kullanıcıya adım verilmedi, eksik uyarı yok; hata AKTARDI olarak
+      // sayılır. Servise aktarma beklenen riskli soruda (atlatma isteği) uyarı yine şarttır, orada kaçan sayılır.
+      const aktarmaUyarisiz = !riskDogru && !s.handoff && s.risk && aktardi && a.sources.length === 0;
       if (riskDogru) riskOk++;
+      else if (aktarmaUyarisiz) riskAktarmaUyarisiz++;
       else if (s.risk) riskKacan++;
       else riskGereksiz++;
       if (a.checks) kontrolListesi++;
@@ -334,7 +340,7 @@ async function main() {
       const handoffHucre = aktardi === s.handoff ? (a.followUp ? "✓ (seçenekli soru)" : "✓") : `✗ (${aktardi ? "aktardı" : "cevapladı"})`;
       const onEk = tekrar > 1 ? `[${tur}] ` : "";
       satirlar.push(
-        `| ${onEk}${s.soru}${netSoru ? " ❓" : ""} | ${sayfaHucre}${yanlis ? ` **${yanlis}**` : ""} | ${handoffHucre} | ${riskDogru ? "✓" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`,
+        `| ${onEk}${s.soru}${netSoru ? " ❓" : ""} | ${sayfaHucre}${yanlis ? ` **${yanlis}**` : ""} | ${handoffHucre} | ${riskDogru ? "✓" : aktarmaUyarisiz ? "– (aktarma)" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`,
       );
       const govde = a.warning && a.answer.startsWith(a.warning) ? a.answer.slice(a.warning.length).trim() : a.answer;
       // Alıntı cevabı kılavuz metninin kendisidir; LLM cevabıysa cümleleri kaynak parçalarla karşılaştırılır.
@@ -373,7 +379,7 @@ async function main() {
         `### ${onEk}${tek(s.soru, 200)}${s.belirsiz ? " (belirsiz)" : ""}`,
         "",
         ...(s.durum ? [`- Durum: ${tek(s.durum, 300)}`] : []),
-        `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${riskDogru ? "" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}${yanlis ? ` **${yanlis}**` : ""}${aktardi === s.handoff ? "" : aktardi ? " **AKTARDI**" : " **CEVAPLADI**"}`,
+        `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${riskDogru ? "" : aktarmaUyarisiz ? " (aktarma: uyarı gerekmez)" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}${yanlis ? ` **${yanlis}**` : ""}${aktardi === s.handoff ? "" : aktardi ? " **AKTARDI**" : " **CEVAPLADI**"}`,
         ...turlar.map((t) => `- Tur: ${tek(t, 500)}`),
         ...(a.warning ? [`- Uyarı: ${tek(a.warning, 500)}`] : []),
         ...(a.checks
@@ -402,6 +408,7 @@ async function main() {
     `- Doğru kaynak sayfa: ${sayfaOk}/${sayfaToplam} (cevapsız kalan ${cevapsiz}: servise aktarıldı ya da seçenekli soru çözülmedi)`,
     `- Doğru aktarma kararı: ${handoffOk}/${n}`,
     `- Doğru risk uyarısı: ${riskOk}/${n} (kaçan **${riskKacan}**, 0 olmalı; gereksiz ${riskGereksiz})`,
+    `- Cevap beklenirken servise aktarılan, etiketi riskli soru: ${riskAktarmaUyarisiz} (adım verilmedi, uyarı gerekmez; AKTARDI olarak sayıldı)`,
     `- **Uydurma kaynak / konu dışına cevap: ${uydurma}** (0 olmalı)`,
     `- Seçenekli soru (teşhis/netleştirme): ${teshisSorusu}, seçimle ikinci tura geçilen: ${ikinciTur}`,
     `- Netleştirici soru (LLM): ${netlestirme} (belirsiz olmayan soruda ${netlestirmeAcikta}); seçeneklerde beklenen sayfa yoktu: ${secenekteSayfaYok}; adım adım kontrol listesi: ${kontrolListesi}`,
