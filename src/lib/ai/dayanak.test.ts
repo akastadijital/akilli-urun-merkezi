@@ -2,7 +2,7 @@
 // uydurmalardan: LLM kılavuz adımlarının arasına kılavuzda olmayan "bağlaç adım" ekliyordu.
 import { describe, expect, it } from "vitest";
 import { answerQuestion, type TamOlay } from "./answer";
-import { alintiBaglamiOlumsuz, dayanakDenetle, metniParcala, secenekDayanagi } from "./dayanak";
+import { alintiBaglamiOlumsuz, dayanakDenetle, kontrolMetni, metniParcala, secenekDayanagi } from "./dayanak";
 import type { LlmProvider } from "./provider";
 import type { ChunkRecord } from "./store";
 
@@ -403,5 +403,102 @@ describe("answerQuestion: dayanak denetimi", () => {
     expect(a?.answer).not.toContain("finer tines");
     expect(a?.answer).toContain("regulating chain");
     expect(olaylar).toContain("dayanak_red");
+  });
+});
+
+describe("madde etiketi, çoğul eki ve soruyu tekrarlayan cümle (canlı t4a)", () => {
+  // EMAX vidalı kompresör, sorun giderme tablosu s.37 (gerçek parça metninden kısaltılmış).
+  const emax: ChunkRecord = {
+    id: "e71",
+    pageStart: 37,
+    sectionTitle: "Troubleshooting Chart (part 5)",
+    partTag: null,
+    isRisk: false,
+    content:
+      "3. Check for other sources of vibration, other than the compressor 4. Adjust belt tension or replace belts 5. Remove shipping brackets 1. Adjusted belt tension 2. Align sheaves 3. Replace belts 4. Use ONLY OEM parts",
+  };
+  const GIRIS = "Black residue on belt guards is listed with these possible causes and fixes.";
+  const parcalar = [
+    { metin: GIRIS, alinti: "", id: "e71" },
+    { metin: "Check 1: V-belts loose. Adjust the belt tension.", alinti: "1. Adjusted belt tension 2. Align sheaves", id: "e71", kontrol: 1 },
+    { metin: "Check 2: Sheave misaligned. Align the sheaves.", alinti: "2. Align sheaves 3. Replace belts", id: "e71", kontrol: 2 },
+    { metin: "Check 3: Excessive belt wear. Replace the belts.", alinti: "3. Replace belts 4. Use ONLY OEM parts", id: "e71", kontrol: 3 },
+    { metin: "Check 4: Non-OEM belt used. Use only OEM parts.", alinti: "Replace belts 4. Use ONLY OEM parts", id: "e71", kontrol: 4 },
+  ];
+
+  it("'Check 1:' etiketi ve çoğul eki ('belts' ~ 'belt') örtüşmeyi düşürmez; soruyu tekrarlayan giriş cümlesi atılır, cevap kalır", () => {
+    const d = dayanakDenetle(parcalar, [emax], [emax], true, true, "en", "black dust all over the belt guard");
+    expect(d.parcalar.slice(1).map((s) => s.tutuldu)).toEqual([true, true, true, true]);
+    expect(d.atilan).toEqual([GIRIS]);
+    expect(d.red).toBe(false);
+  });
+
+  it("soru verilmezse ya da cümlenin riski sorudan gelmiyorsa riskli giriş cümlesi yine bütün cevabı reddettirir", () => {
+    expect(dayanakDenetle(parcalar, [emax], [emax], true, true, "en").red).toBe(true);
+    expect(dayanakDenetle(parcalar, [emax], [emax], true, true, "en", "the compressor is very loud").red).toBe(true);
+  });
+
+  it.each([
+    // [soru, alıntısız cümle]: önlem, emir, yeni tehlike, rakam ya da alıntılı cümle istisnaya girmez.
+    ["black dust all over the belt guard", "Moving belts can cause injury."],
+    ["black dust all over the belt guard", "The belt guard protects you from the moving belt."],
+    ["black dust all over the belt guard", "Hands should be kept away from the belt guard."],
+    ["black dust all over the belt guard", "The belt guard gets hot during operation."],
+    ["black dust all over the belt guard", "Remove the belt guard to inspect the belts."],
+    ["black dust all over the belt guard", "Only qualified personnel open the belt guard."],
+    ["the machine gives me a shock when I touch it", "Disconnecting power prevents shock."],
+    ["the machine gives me a shock when I touch it", "Electric shock comes from a damaged cable inside the terminal box."],
+    ["how do I relieve the pressure in the tank", "Pressure must be relieved before servicing."],
+    ["how do I relieve the pressure in the tank", "The tank is under high pressure."],
+    ["the motor is hot", "The motor is hot after 2 hours."],
+    // Soruyla aynı türde ama soruda geçmeyen risk sözcüğü ("heatbed", "mains cable"): risk yalnızca sorudan gelmiyor.
+    ["the nozzle is hot", "The nozzle and the heatbed are listed with these causes."],
+    ["the machine gives me a shock", "A shock from the machine and the mains cable are listed below."],
+  ])("soru '%s': '%s' atılırsa cevap reddedilir", (soru, cumle) => {
+    const d = dayanakDenetle([{ metin: cumle, alinti: "", id: "e71" }, ...parcalar.slice(1)], [emax], [emax], true, true, "en", soru);
+    expect(d.atilan).toContain(cumle);
+    expect(d.red).toBe(true);
+  });
+
+  it("alıntılı cümle istisnaya girmez (kılavuzdan gelen önlem olabilir)", () => {
+    const d = dayanakDenetle(
+      [{ metin: GIRIS, alinti: "Black residue on belt guards", id: "e71" }, ...parcalar.slice(1)],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+      "black dust all over the belt guard",
+    );
+    expect(d.red).toBe(true);
+  });
+
+  it("kontrol kartı metni etiketsiz ve büyük harfle başlar; ölçü aralığına ve 'i' harfine dokunulmaz", () => {
+    expect(kontrolMetni("Check 1: V-belts loose. Adjust the belt tension.")).toBe("V-belts loose. Adjust the belt tension.");
+    expect(kontrolMetni("Cause 2: the pedal stroke is too long.")).toBe("The pedal stroke is too long.");
+    expect(kontrolMetni("Mögliche Ursache 2: Nadel stumpf.")).toBe("Nadel stumpf.");
+    expect(kontrolMetni("Olası neden 1: kayış gevşek.")).toBe("Kayış gevşek.");
+    expect(kontrolMetni("Neden 2: iğne eğik.")).toBe("iğne eğik.");
+    expect(kontrolMetni("2) Adım 3: Kapağı kapatın.")).toBe("Kapağı kapatın.");
+    expect(kontrolMetni("Check 10-15 mm belt deflection.")).toBe("Check 10-15 mm belt deflection.");
+    expect(kontrolMetni("Check 1.5 mm gap.")).toBe("Check 1.5 mm gap.");
+    expect(kontrolMetni("Check 2 belts.")).toBe("Check 2 belts.");
+  });
+
+  it("etiketin numarası değer sayılmaz: atılan 'Cause 1: …' maddesi tek başına cevabı reddettirmez", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Cause 1: the motor brush may be worn out.", alinti: "", id: "e71" },
+        { metin: "Adjust the belt tension or replace the belts.", alinti: "4. Adjust belt tension or replace belts", id: "e71" },
+        { metin: "Align the sheaves.", alinti: "2. Align sheaves 3. Replace belts", id: "e71" },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(d.atilan).toEqual(["Cause 1: the motor brush may be worn out."]);
+    expect(d.red).toBe(false);
   });
 });

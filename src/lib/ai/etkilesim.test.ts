@@ -296,6 +296,115 @@ describe("tek düzeltme turu", () => {
   });
 });
 
+describe("düzeltme hakları ve süre payı (kararlar.md 2026-12-15, canlı t4a)", () => {
+  const sayili = cevap([{ text: "Reduce the needle thread tension by 3 turns.", quote: "Reduce the needle thread tension", id: "t1" }]);
+  const dogru = cevap([
+    { text: "Thread the machine correctly.", quote: "Thread the machine correctly", id: "t1" },
+    { text: "Reduce the needle thread tension.", quote: "Reduce the needle thread tension", id: "t1" },
+  ]);
+  // Seçeneklerin alıntısı kılavuzda yok: soru gösterilmez (soru_red).
+  const gecersizSoru = soru("Which one happens?", [
+    { text: "The thread snaps often", quote: "thread snaps often", id: "t1" },
+    { text: "The needle snaps often", quote: "needle snaps often", id: "t2" },
+  ]);
+  const eksikli = cevap(
+    [
+      { text: "Thread the machine correctly.", quote: "Thread the machine correctly", id: "t1", check: 1 },
+      { text: "Use a higher quality thread.", quote: "", id: "t1", check: 2 },
+      { text: "Reduce the needle thread tension.", quote: "Reduce the needle thread tension", id: "t1", check: 3 },
+    ],
+    "checks",
+  );
+  const ILK_MADDELER = ["Thread the machine correctly.", "Reduce the needle thread tension."];
+
+  it("soru reddinden sonra gelen cevabın da kendi düzeltme hakkı var (JUKI EN azami hız: doğru madde düzeltmede geldi)", async () => {
+    const olaylar: TamOlay[] = [];
+    const { provider, cevapCagrilari } = sahte([gecersizSoru, sayili, dogru]);
+    const a = await answerQuestion(req("the machine keeps stopping while sewing"), { store, provider, izle: (o) => olaylar.push(o) });
+    expect(cevapCagrilari).toHaveLength(3);
+    expect(olaylar).toEqual(expect.arrayContaining(["soru_red", "duzeltme_turu", "cevap_duzeltildi"]));
+    // Düzeltme notu reddedilen CEVABI taşır (soruyu değil).
+    expect(cevapCagrilari[2].user).toContain("Reduce the needle thread tension by 3 turns.");
+    expect(cevapCagrilari[2].user).toMatch(/The numbers 3 do not appear/);
+    expect(a?.answer).toBe("Thread the machine correctly. Reduce the needle thread tension.");
+    expect(a?.sources.map((s) => s.pageStart)).toEqual([40]);
+  });
+
+  it("kontrol listesinden madde atıldıysa bir kez düzeltme istenir; madde atmadan geçen düzeltme alınır", async () => {
+    const tam = cevap(
+      [
+        { text: "The thread path may be wrong: thread the machine correctly.", quote: "The thread path is wrong. Thread the machine correctly", id: "t1", check: 1 },
+        { text: "The needle thread tension may be too high: reduce it.", quote: "The needle thread tension is too high. Reduce the needle thread tension", id: "t1", check: 2 },
+      ],
+      "checks",
+    );
+    const olaylar: TamOlay[] = [];
+    const { provider, cevapCagrilari } = sahte([eksikli, tam]);
+    const a = await answerQuestion(req("the thread keeps snapping"), { store, provider, izle: (o) => olaylar.push(o) });
+    expect(cevapCagrilari).toHaveLength(2);
+    expect(cevapCagrilari[1].user).toContain("YOUR PREVIOUS REPLY was rejected");
+    expect(cevapCagrilari[1].user).toContain("Use a higher quality thread.");
+    expect(olaylar).toEqual(expect.arrayContaining(["dayanak_atildi", "duzeltme_turu", "cevap_duzeltildi"]));
+    expect(a?.checks?.items.map((m) => m.text)).toEqual([
+      "The thread path may be wrong: thread the machine correctly.",
+      "The needle thread tension may be too high: reduce it.",
+    ]);
+  });
+
+  it("düzeltme de madde atarsa, 'kılavuzda yok' derse ya da hata verirse ilk (dayanaklı) cevap kalır: servise aktarılmaz", async () => {
+    const yineEksik = cevap(
+      [
+        { text: "The thread path may be wrong: thread the machine correctly.", quote: "The thread path is wrong. Thread the machine correctly", id: "t1", check: 1 },
+        { text: "Clean the thread guide.", quote: "", id: "t1", check: 2 },
+        { text: "The needle thread tension may be too high: reduce it.", quote: "The needle thread tension is too high. Reduce the needle thread tension", id: "t1", check: 3 },
+      ],
+      "checks",
+    );
+    const hata = () => {
+      throw new Error("ağ");
+    };
+    for (const ikinci of [yineEksik, JSON.stringify({ ...bos, mode: "none" }), hata]) {
+      const { provider, cevapCagrilari } = sahte([eksikli, ikinci]);
+      const a = await answerQuestion(req("the thread keeps snapping"), { store, provider });
+      expect(cevapCagrilari).toHaveLength(2);
+      expect(a?.handoff).toBe(false);
+      expect(a?.checks?.items.map((m) => m.text)).toEqual(ILK_MADDELER);
+      expect(a?.answer).toBe(ILK_MADDELER.join(" "));
+      expect(a?.answer).not.toMatch(/higher quality|thread guide|thread path/);
+      expect(a?.sources.map((s) => s.pageStart)).toEqual([40]);
+    }
+  });
+
+  it("süre payı (45 sn) geçtiyse düzeltme başlamaz: tarayıcının zaman aşımından önce cevap döner", async () => {
+    let simdi = 1_000_000;
+    const saat = vi.spyOn(Date, "now").mockImplementation(() => simdi);
+    try {
+      const gec = (yanit: string, ms: number) => () => {
+        simdi += ms;
+        return yanit;
+      };
+      // Cevap reddi: pay geçti, ilk atfın alıntısı.
+      const r1 = sahte([gec(sayili, 46_000), dogru]);
+      const a = await answerQuestion(req("the thread keeps snapping"), { store, provider: r1.provider });
+      expect(r1.cevapCagrilari).toHaveLength(1);
+      expect(a?.answer.startsWith(messages.en.quote(40))).toBe(true);
+      // Pay içinde düzeltme yapılır.
+      simdi = 1_000_000;
+      const r2 = sahte([gec(sayili, 44_000), dogru]);
+      const b = await answerQuestion(req("the thread keeps snapping"), { store, provider: r2.provider });
+      expect(r2.cevapCagrilari).toHaveLength(2);
+      expect(b?.answer).toBe("Thread the machine correctly. Reduce the needle thread tension.");
+      // Soru reddi: pay geçtiyse cevap da istenmez.
+      simdi = 1_000_000;
+      const r3 = sahte([gec(gecersizSoru, 46_000), dogru]);
+      await answerQuestion(req("the machine keeps stopping while sewing"), { store, provider: r3.provider });
+      expect(r3.cevapCagrilari).toHaveLength(1);
+    } finally {
+      saat.mockRestore();
+    }
+  });
+});
+
 describe("adım adım kontrol", () => {
   it("arıza listesi: olası nedenler kılavuz sırasıyla madde madde, her madde kaynağıyla; answer tam metni taşır", async () => {
     const { provider } = sahte([

@@ -790,7 +790,16 @@ export function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promise<Chat
   return kullanimAlani(() => cevapla(req, deps));
 }
 
+/**
+ * Düzeltme turu yalnızca istek başlangıcından bu kadar süre geçmediyse başlar. Bir çağrının payı 30 sn (provider.ts): son
+ * düzeltme en geç 45. saniyede başlarsa cevap ~75 sn'de döner, tarayıcının 90 sn zaman aşımından önce (ChatPanel). Olağan
+ * hızda (çağrı başına 2–9 sn) her düzeltme yapılır.
+ */
+const DUZELTME_SON_MS = 45_000;
+
 async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer | null> {
+  const basla = Date.now();
+  const duzeltmeVakti = () => Date.now() - basla < DUZELTME_SON_MS;
   const loaded = await deps.store.load(req.productSlug, req.locale, { demo: req.demo });
   if (!loaded) return null;
 
@@ -997,7 +1006,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const dayanakliKabul = (parsed: CevapAyrik, adaylar: ChunkRecord[]): Kabul => {
     hamaEkle(parsed.answer);
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
-    const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale);
+    const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale, [req.question, ...earlier].join(" "));
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");
     if (d.red) {
       deps.tani?.("red", `dayanaksız cümle: ${JSON.stringify(d.atilan)}`);
@@ -1132,16 +1141,18 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       try {
         const raw = await provider.complete({ system, user: kullanici(soruIzni), sema: CEVAP_SEMA });
         let c = llmCevabiOku(raw, hits, uyarilar);
-        /** Düzeltme turu en çok bir kez: soru reddi ya da cevap reddi için (soru başına en çok 3 LLM çağrısı). Hata: null. */
-        let duzeltildi = false;
+        /** Son LLM cevabının ham metni: düzeltme notunda reddedilen cevap olarak gider (soru reddinden sonra ikinci cevaptır). */
+        let sonHam = raw;
+        /**
+         * Düzeltme turları (kararlar.md 2026-12-15): soru reddinde bir kez cevap istenir, cevap reddinde bir kez düzeltme;
+         * ikisi ayrı haktır (soru başına en çok 4 LLM çağrısı: bölüm seçimi, cevap, iki düzeltme). Düzeltme yalnızca süre payı
+         * varsa (`duzeltmeVakti`): yavaş API'de tarayıcının zaman aşımından önce cevap dönsün. Hata: null.
+         */
         const duzelt = async (not: string): Promise<LlmCevabi | null> => {
-          duzeltildi = true;
           try {
-            const yeni = llmCevabiOku(
-              await provider.complete({ system, user: `${kullanici(false)}${not}`, sema: CEVAP_SEMA }),
-              hits,
-              uyarilar,
-            );
+            const ham = await provider.complete({ system, user: `${kullanici(false)}${not}`, sema: CEVAP_SEMA });
+            sonHam = ham;
+            const yeni = llmCevabiOku(ham, hits, uyarilar);
             return yeni.mod === "ask" ? { mod: "none" } : yeni;
           } catch (err) {
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
@@ -1152,25 +1163,35 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
           netSoru = soruIzni ? netSoruDogrula(c, adaylar, ayniDil, req.locale) : null;
           if (!netSoru) {
             deps.izle?.("soru_red");
-            c = (await duzelt(soruNotu(raw))) ?? { mod: "none" };
+            c = duzeltmeVakti() ? ((await duzelt(soruNotu(raw))) ?? { mod: "none" }) : { mod: "none" };
           }
         }
         if (c.mod === "answer") {
           let k = dayanakliKabul(c, adaylar);
           /** Düzeltme turunda LLM "kılavuzda yok" dedi: ilk cevabın alıntısı gösterilmez, servise aktarılır (uydurma yerine). */
           let vazgecti = false;
-          if (!k.ok && !duzeltildi) {
-            // Cevapta dayanaksız cümle ya da kaynakta olmayan sayı: LLM'e nedeniyle bir kez geri bildirilir. Düzeltilmiş cevap da
-            // aynı denetimden geçer; geçmezse ilk cevabın atıf yaptığı parçanın alıntısı gösterilir.
+          // Kabul edilen kontrol listesinden numaralı bir madde atıldıysa liste eksiktir: kalan maddeler başka bir duruma ait
+          // olabilir (canlı t4a, JUKI EN "top speed": doğru madde dayanaksız sayılıp atıldı, kalan madde yanlış sayfaydı).
+          const eksikMadde = (cc: typeof c, kk: Kabul) =>
+            kk.ok &&
+            cc.mod === "answer" &&
+            cc.tur === "checks" &&
+            kk.d.parcalar.some((s, i) => !s.tutuldu && !s.giris && s.metin !== "" && (cc.parcalar[i]?.kontrol ?? 0) > 0);
+          if ((!k.ok || eksikMadde(c, k)) && duzeltmeVakti()) {
+            // Cevapta dayanaksız cümle, kaynakta olmayan sayı ya da atılmış kontrol maddesi: LLM'e nedeniyle bir kez geri
+            // bildirilir. Düzeltilmiş cevap da aynı denetimden geçer. İlk cevap reddedildiyse geçen düzeltme alınır, geçmezse ilk
+            // cevabın atıf yaptığı parçanın alıntısı gösterilir; ilk cevap madde atarak kabul edildiyse düzeltme ancak madde
+            // atmadan geçerse alınır, yoksa ilk cevap kalır.
             deps.izle?.("duzeltme_turu");
-            const c2 = await duzelt(duzeltNotu(raw, k));
+            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi } : null;
+            const c2 = await duzelt(duzeltNotu(sonHam, k.ok ? { atilan: k.d.atilan, sayilar: [] } : k));
             if (c2?.mod === "answer") {
               const k2 = dayanakliKabul(c2, adaylar);
-              if (k2.ok) {
+              if (k2.ok && (!ilkKabul || !eksikMadde(c2, k2))) {
                 deps.izle?.("cevap_duzeltildi");
                 c = c2;
                 k = k2;
-              }
+              } else if (ilkKabul) ({ body, used, llmUyarilari, llmYazdi } = ilkKabul);
             } else if (c2?.mod === "none") vazgecti = true;
           }
           if (k.ok) kontrolKur(c, k);

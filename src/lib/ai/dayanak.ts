@@ -5,7 +5,7 @@
 // ("3) Restart and test the result.", "Make small adjustments and test-seal a half-empty box.").
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
-import { cevapRiskli, detectRisk, riskTurleri, soruRiskli } from "./risk";
+import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, type RiskTuru } from "./risk";
 import { talimatMi } from "./kilavuz-uyarisi";
 
 type Dil = "tr" | "en" | "de";
@@ -61,10 +61,16 @@ const DURAK = new Set(
   ).split(" "),
 );
 
-/** Sadeleştirilmiş içerik kökleri: ≥4 harfli sözcüğün kaba kökü (text.ts stem: -ed/-ing atılır, ilk 5 harf); sayılar aynen. */
+/**
+ * Sadeleştirilmiş içerik kökleri: ≥4 harfli sözcüğün kaba kökü (text.ts stem: -ed/-ing atılır, ilk 5 harf); sayılar aynen.
+ * Beş harfli ve -s ile biten sözcüğün çoğul eki atılır ("belts" ~ "belt", "parts" ~ "part"): kök 5 harfe kesildiği için daha
+ * uzun sözcükte tekil ve çoğul zaten aynı köktür, 4 harfli kökte değildi (canlı t4a, EMAX "Replace the belts" cümlesi
+ * "Excessive belt wear" maddesinde dayanaksız sayıldı). Yalnızca bu denetimde; arama kökü (text.ts) değişmez.
+ */
+const kok = (w: string) => stem(w.length === 5 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, 4) : w);
 function kokler(t: string): string[] {
   const n = normalize(t);
-  const sozcuk = (n.match(/\p{L}{4,}/gu) ?? []).filter((w) => !DURAK.has(w)).map((w) => stem(w));
+  const sozcuk = (n.match(/\p{L}{4,}/gu) ?? []).filter((w) => !DURAK.has(w)).map(kok);
   const sayi = n.match(/\d+(?:[.,]\d+)?/g) ?? [];
   return [...sozcuk, ...sayi.map((s) => s.replace(",", "."))];
 }
@@ -72,8 +78,22 @@ function kokler(t: string): string[] {
 /** Karşılaştırma için düz metin: sadeleştirilmiş, harf/rakam dışı her şey tek boşluk. */
 const duz = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
 
-/** Baştaki madde işareti/numarası ("1)", "2.", "-", "•") içerik değildir. */
-const maddesiz = (t: string) => t.replace(/^[\s>*•\-–]*(?:\d{1,2}[.)]\s+)?/, "").trim();
+/**
+ * LLM'in madde etiketi ("Check 1:", "Cause 2:", "Step 3.", "Ursache 1:", "Kontrol 1:"): arayüz maddeyi kendisi numaralar, etiketin
+ * sözcüğü ve numarası alıntıda yoktur. Örtüşmeyi düşürüyor, numarası da cümleyi "değer taşıyan" gösterip bütün cevabı
+ * reddettiriyordu (canlı t4a: EMAX "Check 1: V-belts loose. Adjust the belt tension.", JUKI EN "Cause 1: …"). Ayracın ardından
+ * rakam geliyorsa etiket değil ölçüdür ("Check 10-15 mm belt deflection", "Check 1.5 mm gap"): dokunulmaz.
+ */
+const MADDE_ETIKETI =
+  /^(?:(?:possible\s+)?(?:check|cause|step)|kontrolle|prüfung|(?:mögliche\s+)?ursache|schritt|kontrol|(?:olası\s+)?neden|adım)\s*\d{1,2}\s*[:.)–-](?!\s*\d)\s*/iu;
+
+/** Baştaki madde işareti/numarası ("1)", "2.", "-", "•") ve madde etiketi ("Check 1:") içerik değildir. */
+const maddesiz = (t: string) =>
+  t
+    .replace(/^[\s>*•\-–]*(?:\d{1,2}[.)]\s+)?/, "")
+    .trim()
+    .replace(MADDE_ETIKETI, "")
+    .trim();
 
 /** Cümle bir risk/önlem ifadesi taşıyor mu (kılavuz sözlüğü, soru kalıbı ya da cevap önlem sözlüğü; dilden bağımsız). */
 const riskli = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
@@ -194,6 +214,48 @@ export function alintiBaglamiOlumsuz(alinti: string, c: ChunkRecord): boolean {
   }
   return false;
 }
+/**
+ * Önlem ya da kip izi (sadeleştirilmiş metinde): bu sözcüklerden biri olan cümle sorunun tekrarı sayılmaz, önlem olabilir
+ * ("Hands should be kept away", "Disconnecting power prevents shock", "Only qualified personnel…").
+ */
+const ONLEM_IZI = new RegExp(
+  [
+    // Kip ve önlem sözcükleri.
+    String.raw`\b(?:must|should|always|never|before|make sure|be sure|ensure|do not|don'?t|don’t|first|only|warn\w*|caution\w*|danger\w*|hazard\w*|prevent\w*|avoid\w*|protect\w*|qualified|authori[sz]ed|muss\w*|soll\w*|immer|niemals|nie|nur|vorher|zuerst|achtung|vorsicht|gefahr\w*|verhinder\w*|vermeid\w*|schutz\w*|qualifiziert\w*|mutlaka|once|asla|sakin\w*|dikkat|uyari\w*|tehlike\w*|onle\w*|kacin\w*|yalnizca|sadece|yetkili)\b`,
+    // Tehlike sonucu ("can snap", "may cause", "injury", "bursts").
+    String.raw`\b(?:can|could|may|might|kann|konnen|konnte)\s+(?:\w+\s+)?(?:cause|result|lead|snap|break|burst|explode|injure|burn|crush|cut|kill|shock|verursach\w*|fuhren|reissen|platzen|explodieren|verletzen)\b`,
+    String.raw`\b(?:snap\w*|burst\w*|explo\w*|injur\w*|crush\w*|sever\w*|amputat\w*|fatal\w*|death|kill\w*|verletz\w*|platz\w*|reiss\w*|quetsch\w*|todlich\w*|patla\w*|yarala\w*|ezil\w*|kopar\w*|olum\w*)\b`,
+    // Tehlike durumu ("under high pressure", "unter Druck", "basınç altında", "high voltage").
+    String.raw`\b(?:under|unter)\s+(?:\w+\s+)?(?:pressure|voltage|tension|load|power|druck|spannung|last|strom)\b`,
+    String.raw`\b(?:basinc|gerilim|elektrik|yuk|akim)\s+altinda\b`,
+    String.raw`\b(?:high|hohe[rmns]?|yuksek)\s+(?:pressure|voltage|temperature|druck|spannung|temperatur|basinc|gerilim|sicaklik)\b|\bhochspannung\b`,
+  ].join("|"),
+);
+
+/** Cümleden sorunun sözcükleri (aynı sözcük; ≥4 harflide aynı kök) çıkarılınca kalan sadeleştirilmiş metin. */
+function soruSozcukleriCikar(metin: string, soru: string): string {
+  const tam = new Set(normalize(soru).match(/\p{L}+/gu) ?? []);
+  const kokleri = new Set([...tam].filter((w) => w.length >= 4).map(kok));
+  return normalize(metin).replace(/\p{L}+/gu, (w) => (tam.has(w) || (w.length >= 4 && kokleri.has(kok(w))) ? " " : w));
+}
+
+/**
+ * Atılan alıntısız cümle yalnızca sorunun adını tekrarlıyor mu ("Black residue on belt guards is listed with these possible
+ * causes and fixes."): risk sözcüğü sorunun kendisinden gelir, önlem değildir. Kritik sayılmaması (atılır, cevabı
+ * reddettirmez) için hepsi gerekir: alıntı yok; rakam, emir, önlem/tehlike ifadesi, önlem ya da kip izi yok; cümlenin risk
+ * türleri var ve hepsi sorunun risk türleri; cümleden sorunun sözcükleri çıkarılınca kalan metin riskli değil (risk yalnızca
+ * sorunun sözcüklerinden geliyor). Alıntılı cümle, kılavuzdan gelen önlem olabileceği için bu istisnaya girmez. Uyarı kararı
+ * ham LLM metninden verildiği için atılan cümle kırmızı uyarıyı düşürmez (canlı t4a, EMAX "black dust all over the belt
+ * guard": dört kontrol maddesi dayanaklıydı, alıntısız giriş cümlesi "guard" yüzünden bütün cevabı reddettirdi).
+ */
+function soruTekrari(metin: string, alinti: string, soru: string, soruTurleri: Set<RiskTuru>, dil?: Dil): boolean {
+  if (alinti || soruTurleri.size === 0) return false;
+  if (/\d/.test(maddesiz(metin)) || emirMi(metin, dil) || cevapRiskli(metin) || ONLEM_IZI.test(normalize(metin))) return false;
+  const turler = new Set([...riskTurleri(metin), ...soruRiskTurleri(metin)]);
+  if (turler.size === 0 || ![...turler].every((t) => soruTurleri.has(t))) return false;
+  return !riskli(soruSozcukleriCikar(metin, soru));
+}
+
 /** Alıntının ardındaki bağlamı kesen bağlaçlar ("Check the fuse if the machine does not start": koşul alıntıyı olumsuzlamaz). */
 const BAGLAC = new Set(
   "and or but then if when unless while until before after because so und oder aber dann wenn falls bevor nachdem weil ve veya ama ancak eger sonra once".split(" "),
@@ -244,7 +306,10 @@ export function dayanakDenetle(
   alintiZorunlu = false,
   /** Cevabın dili (giriş cümlesinin emir olup olmadığına bakılır); yoksa üç dilde de bakılır. */
   dil?: Dil,
+  /** Kullanıcının sorusu (konuşmadaki kullanıcı metni): alıntısız cümle yalnızca sorunun riskini tekrarlıyorsa kritik sayılmaz. */
+  soru?: string,
 ): DayanakSonucu {
+  const soruTurleri = new Set<RiskTuru>(soru ? [...riskTurleri(soru), ...soruRiskTurleri(soru)] : []);
   const byId = new Map(adaylar.map((c) => [c.id, c]));
   const duzCache = new Map<string, string>();
   const parcaDuz = (c: ChunkRecord) => {
@@ -328,7 +393,8 @@ export function dayanakDenetle(
       atilan.push(metin);
       // Değer taşıyan ya da önlem/risk söyleyen cümle atılırsa kalan cevap yanıltır ("önce gücü kesin" düşüp tehlikeli adım
       // kalır): cevabın tamamı reddedilir, kılavuz alıntısı kendi uyarısıyla gelir.
-      if (/\d/.test(maddesiz(metin)) || riskli(metin)) kritikAtildi = true;
+      if (/\d/.test(maddesiz(metin)) || (riskli(metin) && !soruTekrari(metin, p.alinti?.trim() ?? "", soru ?? "", soruTurleri, dil)))
+        kritikAtildi = true;
     }
   }
 
@@ -379,8 +445,15 @@ export function alintiKonumu(c: ChunkRecord, alinti: string): number {
   return a.trim() === "" ? -1 : duz(`${c.sectionTitle} ${c.content}`).indexOf(a);
 }
 
-/** Adım adım kontrol maddesinin görünen metni: baştaki madde numarası atılır (arayüz "Kontrol 2/3" yazar). */
-export const kontrolMetni = (t: string) => maddesiz(t);
+/**
+ * Adım adım kontrol maddesinin görünen metni: baştaki madde numarası ve etiketi atılır (arayüz "Kontrol 2/3" yazar), ilk harf
+ * büyütülür ("Cause 2: the pedal…" → "The pedal…"). "i" büyütülmez: Türkçede "İ", İngilizcede "I" olur, burada dil bilinmez.
+ */
+export function kontrolMetni(t: string): string {
+  const m = maddesiz(t);
+  const ilk = m.charAt(0);
+  return ilk !== "i" && ilk !== ilk.toUpperCase() && ilk.toUpperCase().length === 1 ? ilk.toUpperCase() + m.slice(1) : m;
+}
 
 /** Parçaları birleştirir (madde numaralı parça yeni satıra); adım adım kontrol maddeleri için. */
 export const parcalariBirlestir = (parcalar: string[]) => birlestir(parcalar, false);
