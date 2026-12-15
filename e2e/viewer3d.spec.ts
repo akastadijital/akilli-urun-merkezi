@@ -225,6 +225,8 @@ test("hazırlanmış model (npm run 3d -- hazirla çıktısı) açılır; malzem
     )
     .toEqual(["basinc_sensoru"]);
   await ctx.close();
+});
+
 // Sahip: A. Pazar öncesi 3D sağlamlık (denetim bulguları): sürükleyip döndürmek parça seçmez, WebGL yoksa boş kutu
 // yerine açıklama, telefonda WebGL bağlamı kaybı 3D'yi kapatmaz, AR düğmesi kullanıcının dilinde ve gerçek ölçekte.
 test.describe("3D sağlamlık", () => {
