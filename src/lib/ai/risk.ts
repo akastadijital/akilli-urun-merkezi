@@ -4,6 +4,47 @@
 // Eşleşme sadeleştirilmiş metinde (text.ts normalize: küçük harf, ü->u, ı->i, ß->ss) alt dize ile yapılır.
 import { normalize } from "./text";
 
+/**
+ * Mekanik gerginlik (2026-12-15): Almanca "Spannung" ve Türkçe "gerilim" hem elektrik gerilimi hem iplik/kayış gerginliği
+ * demektir. Dikiş makinesinde en sık ayar "Fadenspannung"du ve elektrik riski sayılıyordu (canlı ölçüm t1a–t3a: JUKI DE
+ * "Schlaufen vom Oberfaden", "Spule … gewickelt" her koşuda "emniyet ağı, kılavuzda uyarı yok"; şeritte tür "Elektrik").
+ * Yalnızca nesnesi açıkça mekanik olan biçimler çevrilir: önünde iplik/kayış/yay/zincir/bant adı olan bileşik
+ * ("Oberfadenspannung", "Riemenspannung"), tamlama ("Spannung des Unterfadens", "Spannung am Spuler", "iplik gerilimi") ve
+ * ayar parçası adı ("Spannungseinstellschraube", "Fadenspannungsmutter"). Yalın "Spannung", "Netzspannung", "unter Spannung",
+ * "spannungsfrei", "Spannungsregler", "Vorspannung", "yüksek gerilim" elektrik kalır (şüphede uyar). İki anlamlı nesne de
+ * kalır: "Spule"/"bobin" (masura ama elektrik bobini de: "Spulenspannung 24 V", "bobin gerilimi"), "Draht" (tel/kablo).
+ * Çeviri soru kalıplarının tanıdığı İngilizce karşılığa yapılır, böylece A'nın kuralları sürer: masura/alt iplik gerginliği
+ * "bobbin tension" (masura ayarı, iğne bölgesi: hareketli), kayış gerginliği "belt tension" (hareketli); üst/iğne ipliği
+ * gerginliği "thread tension" (risk yok; kılavuzda bu ayara uyarı yok: JUKI DE s.10, EN s.17).
+ */
+const GERGIN_NESNE_DE =
+  "(?:ober|unter|nadel|spulen|spul|greifer)?(?:fadens?|garns?)|spuler|spulers|(?:keil|zahn)?riemens?|ketten?|federn?|gurt(?:es|s)?|(?:klebe)?band(?:es|s)?|seil(?:es|s)?|folie|bahn";
+const MEKANIK_GERGINLIK: RegExp[] = [
+  // Bileşik: "oberfadenspannung", "riemen-spannung", "fadenspannungsmutter", "bandspannung".
+  new RegExp(`\\b[a-z]*(?:${GERGIN_NESNE_DE}|stoff|naht|stich|bander|kett)-?spannung[a-z]*`, "g"),
+  // Tamlama: "spannung des oberfadens", "spannung am spuler", "spannung der feder", "spannung für den riemen".
+  new RegExp(`\\bspannung(?:en)? (?:des|der|am|vom|von|beim|im|fur den|fur die|fur das)(?: [a-z]+)? (?:${GERGIN_NESNE_DE})\\b`, "g"),
+  // Ayar parçası: "spannungseinstellschraube", "spannungsmutter", "spannungsfeder", "spannungsscheibe".
+  /\bspannungs(?:einstell)?(?:schraube|schrauben|mutter|muttern|feder|federn|scheibe|scheiben|rad|hebel|rolle|arm)[a-z]*/g,
+  // Türkçe: "iplik gerilimi", "ipliğin gerilimini", "üst iplik gerilimi", "kayış gerilimi", "masura gerilimi", "yay gerilimi".
+  /\b(?:iplig\w*|iplik\w*|ip|kayis\w*|zincir\w*|yay|yayin|yayi|bant\w*|band\w*|halat\w*|masura\w*)\s+gerilim\w*/g,
+];
+
+/** Gerginliğin nesnesine göre İngilizce karşılık (soru kalıpları bunu tanır). Sıra önemli: "spulenfaden" masuradır. */
+const gerginlikKarsiligi = (ifade: string): string => {
+  if (/(spulen|spul|unter|greifer)fad|spuler|masura/.test(ifade)) return " bobbin tension ";
+  if (/riemen|kayis/.test(ifade)) return " belt tension ";
+  if (/fad|garn|iplik|iplig|^ip\s/.test(ifade)) return " thread tension ";
+  return " gerginlik ";
+};
+
+/** Risk taraması için sadeleştirilmiş metin: mekanik gerginlik ifadeleri nesnesine göre çevrilir. */
+const riskMetni = (text: string) => {
+  let q = normalize(text);
+  for (const re of MEKANIK_GERGINLIK) q = q.replace(re, gerginlikKarsiligi);
+  return ` ${q} `;
+};
+
 /** Alt dize eşleşmesi. */
 /** Ani/beklenmedik çalışma (ISO 14118): makine üzerinde çalışırken hareket başlar. Normalize edilmiş alt dizeler (tr/en/de). */
 const ANI_CALISMA = [
@@ -330,7 +371,7 @@ const TURLER: [RiskTuru, string[]][] = [
 
 /** Metindeki risk türleri (gösterim sırasıyla). Bulunamazsa boş: uyarı yine çıkar, genel metinle. */
 export function riskTurleri(text: string): RiskTuru[] {
-  const q = ` ${normalize(text)} `;
+  const q = riskMetni(text);
   // Noktalamadan sonra da yakalansın ("it is hot."): kısa sözcükler kelime sınırıyla.
   const kelime: Partial<Record<RiskTuru, RegExp>> = { sicak: /\bhot\b|\bfire\b/, elektrik: /\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/, basinc: DRUCK_AB };
   return TURLER.filter(([tur, sozler]) => sozler.some((s) => q.includes(s)) || (kelime[tur]?.test(q) ?? false)).map(
@@ -383,7 +424,7 @@ const CEVAP: string[] = [
 ];
 
 export function cevapRiskli(text: string): boolean {
-  const q = ` ${normalize(text)} `;
+  const q = riskMetni(text);
   // DRUCK_AB: Almanca basınç boşaltma talimatı ("Lassen Sie den Druck ab", "Druck ablassen"); İngilizcedeki "release the pressure" karşılığı.
   if (CEVAP.some((t) => q.includes(t)) || /\bbyp?ass(ed|ing)?\b/.test(q) || /\bloto\b/.test(q) || DRUCK_AB.test(q) || /\bdruck (ablassen|abzulassen|abbauen)\b/.test(q)) return true;
   // Uzun cevapta sıkıştırma kısa kalıpları yanlış yakalar ("sheet. Stop" -> "estop", "kilitlendi"): yalnızca uzun kalıplar.
@@ -392,7 +433,7 @@ export function cevapRiskli(text: string): boolean {
 }
 
 export function detectRisk(text: string): boolean {
-  const q = ` ${normalize(text)} `;
+  const q = riskMetni(text);
   if (SUBSTR.some((t) => q.includes(t)) || WORD.some((re) => re.test(q))) return true;
   const compact = q.replace(/[^a-z0-9]/g, "");
   if (COMPACT.some((t) => compact.includes(t))) return true;
@@ -498,7 +539,7 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
 };
 
 function soruEkTurleri(text: string): Set<RiskTuru> {
-  const q = ` ${normalize(text)} `;
+  const q = riskMetni(text);
   return new Set(
     SORU_TURLER.filter(([tur, sozler]) => sozler.some((s) => q.includes(s)) || (SORU_KELIME[tur]?.test(q) ?? false)).map(([tur]) => tur),
   );

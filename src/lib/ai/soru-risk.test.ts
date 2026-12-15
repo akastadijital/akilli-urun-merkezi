@@ -193,3 +193,36 @@ describe("soruRiskli", () => {
     expect(soruRiskTurleri("hava tankını nasıl boşaltırım")).toEqual(["basinc"]);
   });
 });
+
+// 2026-12-15: Almanca "Spannung" / Türkçe "gerilim" iplik ve kayış gerginliği de demektir. "Fadenspannung" elektrik riski
+// sayılıyordu (canlı ölçüm t1a–t3a: JUKI DE iplik soruları her koşuda "emniyet ağı, kılavuzda uyarı yok", şeritte "Elektrik").
+describe("mekanik gerginlik elektrik sayılmaz", () => {
+  it("üst/iğne ipliği, yay, zincir gerginliği riskli değil", () => {
+    for (const m of [
+      "Erhöhen Sie die Oberfadenspannung.", "Drehen Sie die Fadenspannungsmutter im Uhrzeigersinn.", "Faden-Spannung zu hoch",
+      "Stellen Sie die Spannung des Oberfadens ein.", "Spannung der Feder einstellen.", "Die Spannung der Kette prüfen",
+      "üst ipliğin gerilimini artırın",
+    ]) {
+      expect(soruRiskli(m), m).toBe(false);
+      expect(detectRisk(m), m).toBe(false);
+    }
+  });
+  it("masura/alt iplik ve kayış gerginliği A'nın kuralıyla hareketli parça (elektrik değil)", () => {
+    for (const m of [
+      "Wie stelle ich die Nadelfadenspannung und die Spulenfadenspannung ein?", "Stellen Sie die Spannung des Unterfadens ein.",
+      "Stellen Sie die Spannung am Spuler ein.", "Durch Drehen der Spannungseinstellschraube 2 wird die Spulenfadenspannung erhöht.",
+      "masura gerilimi nasıl ayarlanır", "Die Riemenspannung prüfen.", "Die Keilriemenspannung kontrollieren", "kayış gerilimi nasıl ayarlanır",
+    ]) expect(soruRiskTurleri(m), m).toEqual(["hareketli"]);
+  });
+  it("elektrik gerilimi ve iki anlamlı nesne (bobin/Spule, Draht) elektrik kalır", () => {
+    for (const m of [
+      "Netzspannung prüfen.", "Vor dem Öffnen die Spannung abschalten.", "Gefährliche Spannung!", "Maschine spannungsfrei schalten.",
+      "Teile unter Spannung nicht berühren.", "Stellen Sie die Spannung ein.", "Spannungsregler defekt", "Spulenspannung 24 V DC prüfen",
+      "Spannung der Spule messen", "Spannung des Drahtes messen", "kontaktör bobin gerilimi kaç volt", "yüksek gerilim tehlikesi",
+      "Die Spannung des Netzes prüfen", "Spannung der Batterie messen",
+    ]) {
+      expect(detectRisk(m), m).toBe(true);
+      expect(soruRiskTurleri(m), m).toEqual(["elektrik"]);
+    }
+  });
+});
