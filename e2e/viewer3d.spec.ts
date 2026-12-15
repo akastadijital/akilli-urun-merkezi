@@ -125,3 +125,32 @@ test("ürün sayfasında 3D bölümü sonradan eklenince sayfa kaymaz (CLS)", as
   expect(cls).toBeLessThan(0.1);
   await ctx.close();
 });
+
+// Sahip: A. Zayıf ağda yalnızca 3D modülünün JS parçası yüklenemezse sayfanın tamamı hata sayfasına dönüyordu:
+// zaten görünen kılavuz bağlantıları ve sohbet siliniyordu ("Tekrar dene" de kurtarmıyordu). 3D isteğe bağlıdır;
+// yüklenemezse yalnızca 3D bölümü kalkar, kılavuz ve asistan çalışır.
+test("3D modülünün JS parçası yüklenemezse ürün sayfası hata sayfasına dönmez; PDF ve asistan kalır", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR" });
+  const page = await ctx.newPage();
+  let kesilen = 0;
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    const cevap = await route.fetch();
+    const govde = await cevap.text();
+    // 3D modülünün parçası: kendi metinlerini taşır (ürün sayfasının ana parçaları taşımaz).
+    if (govde.includes("Parçayı aşağıdaki listeden seçebilirsiniz")) {
+      kesilen++;
+      return route.abort("failed");
+    }
+    return route.fulfill({ response: cevap, body: govde });
+  });
+  await page.goto("/p/pk-200");
+  await expect.poll(() => kesilen).toBeGreaterThan(0);
+  // Hidrasyon bitti: 3D yer tutucusu kalktı (3D bölümü yüklenemeyince çizilmez).
+  await expect(page.getByTestId("3d-yer-tutucu")).toHaveCount(0);
+  await expect(page.getByText("Geçici bir sorun oluştu", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /\(PDF\)/ })).toBeVisible();
+  await page.getByLabel("Sorunuz").fill("merhaba");
+  await page.getByRole("button", { name: "Gönder" }).click();
+  await expect(page.getByText(/servis asistanıyım/)).toBeVisible();
+  await ctx.close();
+});

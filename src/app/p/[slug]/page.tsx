@@ -8,7 +8,7 @@ import { sayfaBasligi } from "@/lib/sayfa-basligi";
 import { defaultLocale, dict, pickLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import { TrackOnMount, TrackedLink } from "@/modules/olcum";
-import { CevrimdisiKayit } from "../_components/CevrimdisiKayit";
+import { CEVRIMDISI_YUVA, CevrimdisiKayit } from "../_components/CevrimdisiKayit";
 import { ProductAssistant } from "../_components/ProductAssistant";
 
 const LANGUAGE_NAME: Record<Locale, Record<Locale, string>> = {
@@ -19,6 +19,10 @@ const LANGUAGE_NAME: Record<Locale, Record<Locale, string>> = {
 
 // Ürün + firma, istek başına tek sorgu: sayfa başlığı (generateMetadata) ve içerik aynı sonucu paylaşır.
 const urunSayfasi = cache(getProductPage);
+// İkincil bağlantılar (HTML, föy, beyan, basılı kopya): 44px dokunma hedefi (sohbet ve 3D düğmeleriyle aynı ölçüt).
+// HTML/PDF bağlantılarında `download` yok: başarıda sunucu dosyayı verir (HTML'de Content-Disposition: attachment,
+// PDF yeni sekmede), hatada tarayıcı dilindeki hata sayfasını gösterir; `download` ile hata "indirme başarısız"a düşüyordu.
+const IKINCIL = "flex min-h-11 items-center justify-center text-center text-sm underline";
 
 // Sekme, yer imi ve paylaşım önizlemesi ürünü ve firmayı göstersin (geçici çalışma adı değil).
 // Veritabanı hatasında boş: hatayı içerik (hata sayfası) gösterir.
@@ -89,6 +93,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
 
   return (
     <div lang={locale} className="flex flex-col gap-6">
+      <div id={CEVRIMDISI_YUVA} className="contents" />
       <TrackOnMount event="open" productSlug={product.slug} locale={locale} />
       <header className="flex flex-col gap-1">
         {company && <p className="text-sm text-neutral-500">{company.name}</p>}
@@ -131,7 +136,8 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
             productSlug={product.slug}
             locale={locale}
             href={pdfHref}
-            download
+            target="_blank"
+            rel="noopener"
             className="rounded-lg bg-neutral-900 px-4 py-3 text-center font-medium text-white dark:bg-white dark:text-neutral-900"
           >
             {t.downloadPdf}
@@ -142,8 +148,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
         {manual && (
           <a
             href={`/api/export?slug=${encodeURIComponent(product.slug)}&locale=${manual.locale}&format=html`}
-            download
-            className="text-center text-sm underline"
+            className={IKINCIL}
           >
             {t.downloadHtml}
           </a>
@@ -154,7 +159,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
             target="_blank"
             rel="noopener"
             data-testid="guvenlik-foyu"
-            className="text-center text-sm underline"
+            className={IKINCIL}
           >
             {t.safetySheet}
           </a>
@@ -170,8 +175,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
                   </span>
                   <a
                     href={`/api/export?slug=${encodeURIComponent(product.slug)}&locale=${p.locale}&revision=${encodeURIComponent(p.revision)}&format=html`}
-                    download
-                    className="underline"
+                    className="inline-flex min-h-11 items-center underline"
                   >
                     HTML
                   </a>
@@ -186,13 +190,13 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
             target="_blank"
             rel="noopener"
             data-testid="uygunluk-beyani"
-            className="text-center text-sm underline"
+            className={IKINCIL}
           >
             {t.declaration}
           </a>
         )}
         {printedHref && (
-          <a href={printedHref} className="text-center text-sm underline">
+          <a href={printedHref} className={IKINCIL}>
             {t.printedCopy}
           </a>
         )}
@@ -218,7 +222,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
       <CevrimdisiKayit locale={locale} adresler={cevrimdisiAdresler} />
 
       <footer className="text-center text-xs text-neutral-500">
-        <a href="/gizlilik" className="underline" data-testid="gizlilik-baglantisi">
+        <a href="/gizlilik" className="inline-flex min-h-11 items-center px-2 underline" data-testid="gizlilik-baglantisi">
           {t.privacy}
         </a>
       </footer>

@@ -10,8 +10,12 @@ const acil = {
 } as const;
 const TARAYICI = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
 const istek = (accept?: string) => new Request("http://localhost/api/export", accept ? { headers: { accept } } : undefined);
-const al = (qs: string, accept?: string) =>
-  GET(new Request(`http://localhost/api/export?${qs}`, { headers: { "cf-connecting-ip": "203.0.113.9", ...(accept ? { accept } : {}) } }));
+const al = (qs: string, accept?: string, dil?: string) =>
+  GET(
+    new Request(`http://localhost/api/export?${qs}`, {
+      headers: { "cf-connecting-ip": "203.0.113.9", ...(accept ? { accept } : {}), ...(dil ? { "accept-language": dil } : {}) },
+    }),
+  );
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -66,15 +70,24 @@ describe("exportHatasi", () => {
 
 describe("GET /api/export hata yolları (örnek veri modu)", () => {
   it("bilinmeyen ürün: tarayıcıya Almanca sayfa (404), fetch'e JSON", async () => {
-    const t = await al("slug=yok-urun&locale=de&format=guvenlik", TARAYICI);
+    const t = await al("slug=yok-urun&locale=de&format=guvenlik", TARAYICI, "de-DE,de;q=0.9");
     expect(t.status).toBe(404);
     expect(await t.text()).toContain("Datei der Betriebsanleitung nicht gefunden");
     const j = await al("slug=yok-urun&locale=de&format=guvenlik");
     expect(await j.json()).toEqual({ error: "not_found" });
   });
 
+  it("hata sayfası kılavuzun değil kullanıcının dilinde: Türkçe telefona İngilizce kılavuzda Türkçe sayfa", async () => {
+    const t = await al("slug=pk-200&locale=en&format=pdf", TARAYICI, "tr-TR,tr;q=0.9,en;q=0.8");
+    expect(t.status).toBe(404);
+    const html = await t.text();
+    expect(html).toContain('<html lang="tr">');
+    expect(html).toContain("Kılavuz dosyası bulunamadı");
+    expect(html).toContain("acil durdurma butonuyla");
+  });
+
   it("PDF bağlantısı yok (örnek veride '#'): tarayıcıya sayfa, JSON'da pdf_not_available", async () => {
-    const t = await al("slug=pk-200&locale=tr&format=pdf", TARAYICI);
+    const t = await al("slug=pk-200&locale=tr&format=pdf", TARAYICI, "tr");
     expect(t.status).toBe(404);
     expect(await t.text()).toContain("Kılavuz dosyası bulunamadı");
     expect(await (await al("slug=pk-200&locale=tr&format=pdf")).json()).toEqual({ error: "pdf_not_available" });
