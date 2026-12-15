@@ -12,6 +12,11 @@ type RGB = [number, number, number];
 type MvMaterial = { name: string; readonly emissiveFactor: RGB; setEmissiveFactor(rgb: RGB): void };
 type MvElement = HTMLElement & {
   materialFromPoint(x: number, y: number): MvMaterial | null;
+  positionAndNormalFromPoint(x: number, y: number): { position: { x: number; y: number; z: number } } | null;
+  cameraOrbit: string;
+  cameraTarget: string;
+  fieldOfView: string;
+  jumpCameraToGoal(): void;
   model?: { materials: MvMaterial[] };
 };
 
@@ -48,6 +53,7 @@ const METIN: Record<
     yuklenemedi: string;
     ar: string;
     etkilesim: string;
+    sifirla: string;
   }
 > = {
   tr: {
@@ -60,6 +66,7 @@ const METIN: Record<
     yuklenemedi: "3D görünüm yüklenemedi. Parçayı aşağıdaki listeden seçebilirsiniz.",
     ar: "Ortamınızda görün (AR)",
     etkilesim: "Döndürmek için fareyi ya da dokunmatik ekranı kullanın veya ok tuşlarına basın.",
+    sifirla: "Görünümü sıfırla",
   },
   en: {
     baslik: "3D view",
@@ -71,6 +78,7 @@ const METIN: Record<
     yuklenemedi: "The 3D view could not be loaded. You can select the part from the list below.",
     ar: "View in your space (AR)",
     etkilesim: "Use the mouse, touch or arrow keys to rotate.",
+    sifirla: "Reset view",
   },
   de: {
     baslik: "3D-Ansicht",
@@ -82,6 +90,7 @@ const METIN: Record<
     yuklenemedi: "Die 3D-Ansicht konnte nicht geladen werden. Sie können das Teil in der Liste unten auswählen.",
     ar: "In Ihrer Umgebung ansehen (AR)",
     etkilesim: "Drehen Sie das Modell mit der Maus, per Touch oder mit den Pfeiltasten.",
+    sifirla: "Ansicht zurücksetzen",
   },
 };
 
@@ -112,6 +121,7 @@ export function Viewer3DIskelet({ locale }: { locale: Locale }) {
 
 const VURGU: RGB = [0.35, 0.3, 0];
 const SIFIR: RGB = [0, 0, 0];
+const ILK_YORUNGE = "35deg 70deg auto";
 /** Bu kadar pikselden fazla kayan basış sürüklemedir (döndürme): bıraktıktan sonra gelen click parça seçmez. */
 const SURUKLEME_PX = 8;
 
@@ -234,7 +244,7 @@ export function ModelViewer3D({
             camera-controls
             touch-action="pan-y"
             shadow-intensity="0.6"
-            camera-orbit="35deg 70deg auto"
+            camera-orbit={ILK_YORUNGE}
             ar
             ar-modes="webxr scene-viewer quick-look"
             // Gerçek ölçek kilitli: AR'ın amacı "makine buraya sığar mı"; kullanıcı modeli büyütüp küçültemez.
@@ -248,8 +258,13 @@ export function ModelViewer3D({
               const b = basma.current;
               basma.current = null;
               if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) > SURUKLEME_PX) return;
-              const m = ref.current?.materialFromPoint(e.clientX, e.clientY);
-              if (m) sec(m.name);
+              const el = ref.current;
+              const m = el?.materialFromPoint(e.clientX, e.clientY);
+              if (!el || !m || !etiketler.has(m.name)) return;
+              sec(m.name);
+              // Dokunulan nokta dönüş merkezi olur: seçilen parça ekranın ortasına gelir, etrafında döndürülür.
+              const p = el.positionAndNormalFromPoint(e.clientX, e.clientY)?.position;
+              if (p) el.cameraTarget = `${p.x}m ${p.y}m ${p.z}m`;
             }}
           >
             {/* Kendi AR düğmemiz: metin kullanıcının dilinde ve dokunuş her AR yolunda (WebXR, Scene Viewer, Quick
@@ -269,6 +284,24 @@ export function ModelViewer3D({
               {t.ar}
             </button>
           </model-viewer>
+        )}
+        {hazir && !yuklenemedi && modelYuklendi && (
+          <button
+            type="button"
+            data-testid="3d-sifirla"
+            onClick={() => {
+              const el = ref.current;
+              if (!el) return;
+              el.cameraTarget = "auto auto auto";
+              el.cameraOrbit = ILK_YORUNGE;
+              el.fieldOfView = "auto";
+              // Anında: döndürmenin kalan ataleti sıfırlamayı yarıda bırakmasın.
+              el.jumpCameraToGoal();
+            }}
+            className="absolute top-3 left-3 min-h-11 rounded-full bg-white/95 px-4 text-sm font-medium text-neutral-900 shadow ring-1 ring-neutral-300"
+          >
+            {t.sifirla}
+          </button>
         )}
       </div>
 
