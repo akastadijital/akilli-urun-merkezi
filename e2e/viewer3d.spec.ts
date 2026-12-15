@@ -154,3 +154,40 @@ test("3D modülünün JS parçası yüklenemezse ürün sayfası hata sayfasına
   await expect(page.getByText(/servis asistanıyım/)).toBeVisible();
   await ctx.close();
 });
+
+// Sahip: A. Model dosyası gelmeden seçilen parça, model yüklenince vurgulanmıyordu (vurgu yalnızca seçim değişince
+// uygulanıyordu). Model isteği bekletilir, parça listeden seçilir, sonra model bırakılır.
+test("model yüklenmeden seçilen parça, model gelince vurgulanır", async ({ browser }) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    locale: "tr-TR",
+    extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" },
+  });
+  const page = await ctx.newPage();
+  let birak!: () => void;
+  const bekle = new Promise<void>((r) => (birak = r));
+  await page.route("**/*.glb", async (r) => {
+    await bekle;
+    await r.continue();
+  });
+  await page.goto("/demo/ornek-makine/pk-200");
+  await expect(page.locator("model-viewer")).toBeAttached();
+  const sensor = page.getByRole("button", { name: "Basınç sensörü" });
+  await sensor.click();
+  await expect(sensor).toHaveAttribute("aria-pressed", "true");
+  birak();
+  await page.waitForFunction(() => (document.querySelector("model-viewer") as { loaded?: boolean } | null)?.loaded === true, null, {
+    timeout: 20_000,
+  });
+  const isik = () =>
+    page.evaluate(() => {
+      type M = { name: string; emissiveFactor: number[] };
+      const el = document.querySelector("model-viewer") as unknown as { model?: { materials: M[] } };
+      return Object.fromEntries((el.model?.materials ?? []).map((m) => [m.name, Math.max(...m.emissiveFactor)]));
+    });
+  await expect.poll(async () => (await isik())["basinc_sensoru"] ?? 0).toBeGreaterThan(0);
+  const digerleri = Object.entries(await isik()).filter(([ad]) => ad !== "basinc_sensoru");
+  expect(digerleri.length).toBeGreaterThan(0);
+  for (const [, deger] of digerleri) expect(deger).toBe(0);
+  await ctx.close();
+});
