@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type HTMLAttributes, type Ref } from "reac
 import type { PartTag, ProductSlug } from "../../lib/contracts";
 import type { Locale } from "../../lib/types";
 import { track } from "../olcum";
+import { gorunurlukUygula, parcaCercevesi, sahneBul } from "./gorunurluk";
 import type { Model3D } from "./katalog";
 import { teklifBaglantisi } from "./teklif";
 
@@ -17,6 +18,7 @@ type MvElement = HTMLElement & {
   cameraTarget: string;
   fieldOfView: string;
   jumpCameraToGoal(): void;
+  getCameraOrbit(): { theta: number; phi: number; radius: number };
   updateComplete: Promise<boolean>;
   requestUpdate(name: string, oldValue: unknown): void;
   model?: { materials: MvMaterial[] };
@@ -56,6 +58,10 @@ const METIN: Record<
     ar: string;
     etkilesim: string;
     sifirla: string;
+    gizle: string;
+    goster: string;
+    yalniz: string;
+    tumu: (n: number) => string;
   }
 > = {
   tr: {
@@ -69,6 +75,10 @@ const METIN: Record<
     ar: "Ortamınızda görün (AR)",
     etkilesim: "Döndürmek için fareyi ya da dokunmatik ekranı kullanın veya ok tuşlarına basın.",
     sifirla: "Görünümü sıfırla",
+    gizle: "Gizle",
+    goster: "Göster",
+    yalniz: "Yalnız bunu göster",
+    tumu: (n) => `Tümünü göster (${n} gizli)`,
   },
   en: {
     baslik: "3D view",
@@ -81,6 +91,10 @@ const METIN: Record<
     ar: "View in your space (AR)",
     etkilesim: "Use the mouse, touch or arrow keys to rotate.",
     sifirla: "Reset view",
+    gizle: "Hide",
+    goster: "Show",
+    yalniz: "Show only this part",
+    tumu: (n) => `Show all (${n} hidden)`,
   },
   de: {
     baslik: "3D-Ansicht",
@@ -93,6 +107,10 @@ const METIN: Record<
     ar: "In Ihrer Umgebung ansehen (AR)",
     etkilesim: "Drehen Sie das Modell mit der Maus, per Touch oder mit den Pfeiltasten.",
     sifirla: "Ansicht zurücksetzen",
+    gizle: "Ausblenden",
+    goster: "Einblenden",
+    yalniz: "Nur dieses Teil anzeigen",
+    tumu: (n) => `Alle einblenden (${n} ausgeblendet)`,
   },
 };
 
@@ -121,6 +139,8 @@ export function Viewer3DIskelet({ locale }: { locale: Locale }) {
   );
 }
 
+const IKINCIL =
+  "min-h-11 rounded-full border border-neutral-300 px-4 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900";
 const VURGU: RGB = [0.35, 0.3, 0];
 const SIFIR: RGB = [0, 0, 0];
 const ILK_YORUNGE = "35deg 70deg auto";
@@ -161,10 +181,14 @@ export function ModelViewer3D({
   // Denetimli kullanım: selectedPart verilirse seçim odur (ör. sohbette "kaldır" -> null, vurgu ve teklif kalkar).
   const secili = selectedPart !== undefined ? selectedPart : iceSecili;
   const etiketler = new Map(model.parts.map((p) => [p.tag, p.label]));
+  const etiketlerListesi = model.parts.map((p) => p.tag);
   // Malzemelerin modeldeki özgün parlaklığı (ekran, LED): vurgu kalkınca buna dönülür, sıfıra değil.
   const ozgun = useRef<Map<string, RGB> | null>(null);
   const basma = useRef<{ x: number; y: number } | null>(null);
   const arSayildi = useRef(false);
+  // Gizlenen parçalar: kapalı gövdeli makinede panel gizlenince içteki parçaya dokunulabilir.
+  const [gizli, setGizli] = useState<ReadonlySet<PartTag>>(new Set());
+  const [gizlemeVar, setGizlemeVar] = useState(false);
 
   // Web bileşeni yalnızca tarayıcıda yüklenir (sunucuda window yok).
   useEffect(() => {
@@ -186,6 +210,7 @@ export function ModelViewer3D({
     let sayildi = false;
     const yuklendi = () => {
       setModelYuklendi(true);
+      setGizlemeVar(sahneBul(el) !== null);
       if (sayildi) return;
       sayildi = true;
       track({ event: "view_3d", productSlug, locale });
@@ -214,10 +239,34 @@ export function ModelViewer3D({
     for (const m of mats) m.setEmissiveFactor(m.name === secili ? VURGU : (ozgun.current.get(m.name) ?? SIFIR));
   }, [secili, modelYuklendi]);
 
+  // Gizli parçalar model yüklenince de uygulanır (model yeniden yüklenirse görünürlük sıfırlanır).
+  useEffect(() => {
+    const el = ref.current;
+    const sahne = el && modelYuklendi ? sahneBul(el) : null;
+    if (sahne) gorunurlukUygula(sahne, new Set(etiketlerListesi), gizli);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- etiket listesi modelle sabit
+  }, [gizli, modelYuklendi]);
+
+  const gorunenSayisi = etiketlerListesi.filter((tag) => !gizli.has(tag)).length;
+
+  function yalnizGoster(tag: PartTag) {
+    setGizli(new Set(etiketlerListesi.filter((x) => x !== tag)));
+    // Kamera parçaya yaklaşır: küçük parça tüm makinenin çerçevesinde kaybolmasın.
+    const el = ref.current;
+    const sahne = el ? sahneBul(el) : null;
+    const c = el && sahne ? parcaCercevesi(sahne, new Set(etiketlerListesi), tag) : null;
+    if (!el || !c) return;
+    const { theta, phi } = el.getCameraOrbit();
+    el.cameraTarget = `${c.merkez.x}m ${c.merkez.y}m ${c.merkez.z}m`;
+    el.cameraOrbit = `${theta}rad ${phi}rad ${Math.max(c.kosegen * 1.2, 0.05)}m`;
+  }
+
   const teklifHref = secili ? teklifBaglantisi(model.iletisim, locale, model.urun, etiketler.get(secili) ?? secili) : null;
 
   function sec(tag: PartTag) {
     if (!etiketler.has(tag)) return;
+    // Listeden gizli parça seçilirse görünür olur: vurgusu ve kendisi görülsün.
+    if (gizli.has(tag)) setGizli((g) => new Set([...g].filter((x) => x !== tag)));
     setSecili(tag);
     onPartSelect?.(tag);
   }
@@ -311,13 +360,42 @@ export function ModelViewer3D({
         )}
       </div>
 
-      <p className="mt-3 min-h-6 text-sm" aria-live="polite" data-testid="secili-parca">
+      <p id="secili-parca" className="mt-3 min-h-6 text-sm" aria-live="polite" data-testid="secili-parca">
         {secili && (
           <>
             {t.secili}: <strong>{etiketler.get(secili)}</strong>
           </>
         )}
       </p>
+      {gizlemeVar && (secili || gizli.size > 0) && (
+        <div className="mt-2 flex flex-wrap gap-2" data-testid="3d-gorunurluk">
+          {secili && gizli.has(secili) && (
+            <button type="button" aria-describedby="secili-parca" onClick={() => sec(secili)} className={IKINCIL}>
+              {t.goster}
+            </button>
+          )}
+          {secili && !gizli.has(secili) && gorunenSayisi > 1 && (
+            <>
+              <button
+                type="button"
+                aria-describedby="secili-parca"
+                onClick={() => setGizli((g) => new Set([...g, secili]))}
+                className={IKINCIL}
+              >
+                {t.gizle}
+              </button>
+              <button type="button" aria-describedby="secili-parca" onClick={() => yalnizGoster(secili)} className={IKINCIL}>
+                {t.yalniz}
+              </button>
+            </>
+          )}
+          {gizli.size > 0 && (
+            <button type="button" onClick={() => setGizli(new Set())} className={IKINCIL}>
+              {t.tumu(gizli.size)}
+            </button>
+          )}
+        </div>
+      )}
       {teklifHref && (
         <a
           href={teklifHref}

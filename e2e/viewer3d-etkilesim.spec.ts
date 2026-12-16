@@ -96,3 +96,87 @@ test("sıfırla düğmesi kullanıcının dilinde ve en az 44 px", async ({ brow
     await ctx.close();
   }
 });
+
+// Kapalı gövdeli makinede (ör. panelli) içteki parçaya ulaşmak: gizle, yalnız bunu göster, tümünü göster.
+type MvSecim = HTMLElement & {
+  materialFromPoint(x: number, y: number): { name: string } | null;
+  getCameraOrbit(): { radius: number };
+};
+const izgara = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.querySelector("model-viewer") as unknown as MvSecim;
+    const r = el.getBoundingClientRect();
+    const adlar = new Set<string>();
+    for (let i = 1; i < 12; i++)
+      for (let j = 1; j < 12; j++) {
+        const m = el.materialFromPoint(r.x + (r.width * i) / 12, r.y + (r.height * j) / 12);
+        if (m) adlar.add(m.name);
+      }
+    return [...adlar].sort();
+  });
+const noktadaki = (page: Page, p: { px: number; py: number }) =>
+  page.evaluate(({ px, py }) => (document.querySelector("model-viewer") as unknown as MvSecim).materialFromPoint(px, py)?.name ?? null, p);
+
+test("gizlenen parça dokunuşta seçilmez, arkasındaki seçilir; tümünü göster geri getirir", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
+  const page = await ctx.newPage();
+  await yukle(page);
+  const kutu = (await page.locator("model-viewer").boundingBox())!;
+  // Bir parçanın üstünde, arkasında başka parça olan nokta: gizleyince dokunuş arkadakine gitmeli.
+  const p = { px: kutu.x + kutu.width / 2, py: kutu.y + kutu.height / 2 };
+  const on = await noktadaki(page, p);
+  expect(on).not.toBeNull();
+  await page.mouse.click(p.px, p.py);
+  await expect(page.getByTestId("secili-parca")).toContainText("Seçili parça");
+  const tumParcalar = await izgara(page);
+
+  await page.getByRole("button", { name: "Gizle", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tümünü göster (1 gizli)" })).toBeVisible();
+  await expect.poll(() => noktadaki(page, p)).not.toBe(on);
+  expect(await izgara(page)).not.toContain(on);
+  // Gizli seçili parça için "Göster" geri alır.
+  await expect(page.getByRole("button", { name: "Göster", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Tümünü göster (1 gizli)" }).click();
+  await expect.poll(() => noktadaki(page, p)).toBe(on);
+  expect(await izgara(page)).toEqual(tumParcalar);
+  await ctx.close();
+});
+
+test("yalnız bunu göster: yalnızca o parça kalır, kamera yaklaşır; listeden seçilen gizli parça görünür olur", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
+  const page = await ctx.newPage();
+  await yukle(page);
+  const liste = page.locator('section[aria-labelledby="viewer3d"] ul button');
+  const n = await liste.count();
+  expect(n).toBeGreaterThan(2);
+  const tumParcalar = await izgara(page);
+  const uzaklik = () => page.evaluate(() => (document.querySelector("model-viewer") as unknown as MvSecim).getCameraOrbit().radius);
+  const once = await uzaklik();
+
+  await liste.nth(0).click();
+  await page.getByRole("button", { name: "Yalnız bunu göster" }).click();
+  await expect(page.getByRole("button", { name: `Tümünü göster (${n - 1} gizli)` })).toBeVisible();
+  // Tek görünen parça: ızgaradaki her isabet o parça, "Gizle" sunulmaz (boş sahne olmasın).
+  await expect.poll(async () => (await izgara(page)).length).toBe(1);
+  await expect(page.getByRole("button", { name: "Gizle", exact: true })).toHaveCount(0);
+  await expect.poll(uzaklik).toBeLessThan(once * 0.8);
+
+  // Listeden gizli parça seçilince görünür olur.
+  await liste.nth(1).click();
+  await expect(page.getByRole("button", { name: `Tümünü göster (${n - 2} gizli)` })).toBeVisible();
+  // Kamera ilk parçaya yaklaşmıştı; tüm makineyi görmek için sıfırla.
+  await page.getByRole("button", { name: "Görünümü sıfırla" }).click();
+  await expect.poll(async () => (await izgara(page)).length).toBe(2);
+
+  await page.getByRole("button", { name: `Tümünü göster (${n - 2} gizli)` }).click();
+  await expect.poll(() => izgara(page)).toEqual(tumParcalar);
+  // Düğmeler en az 44 px, sayfa taşmaz.
+  for (const ad of ["Gizle", "Yalnız bunu göster"]) {
+    const b = await page.getByRole("button", { name: ad, exact: true }).boundingBox();
+    expect(b!.height).toBeGreaterThanOrEqual(44);
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await ctx.close();
+});
