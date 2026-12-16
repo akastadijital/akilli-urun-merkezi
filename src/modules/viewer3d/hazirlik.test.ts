@@ -136,6 +136,24 @@ describe("CAD modeli denetimi", () => {
     expect(ciktiDenetle(doc, 1000)).toEqual({ hatalar: [], uyarilar: [] });
   });
 
+  it("parça başına üçgen sayılır (ağır parçayı göstermek için)", () => {
+    const o = ozetCikar(ornekBelge(["govde", "kapak"], 4));
+    expect(o.parcaUcgen).toEqual({ govde: 32, kapak: 32 });
+  });
+
+  it("hazırlama normalleri 8 bite sıkıştırır (KHR_mesh_quantization)", async () => {
+    const doc = ornekBelge();
+    for (const m of doc.getRoot().listMeshes())
+      for (const p of m.listPrimitives()) {
+        const n = p.getAttribute("POSITION")!.getCount();
+        p.setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(new Float32Array(n * 3).map((_, i) => (i % 3 === 2 ? 1 : 0))).setBuffer(doc.getRoot().listBuffers()[0]));
+      }
+    await modeliHazirla(doc);
+    const normal = doc.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute("NORMAL")!;
+    expect(normal.getArray()).toBeInstanceOf(Int8Array);
+    expect(normal.getNormalized()).toBe(true);
+  });
+
   it("sahneye bağlı olmayan mesh parça sayılmaz, uyarılır ve hazırlamayı durdurmaz", async () => {
     const doc = ornekBelge();
     const buf = doc.getRoot().listBuffers()[0];

@@ -11,10 +11,24 @@ Müşteri CAD'i → GLB → **denetle** → **hazırla** (5 MB altı) → R2/`pu
 - Dokular en çok 2048 piksel (CAD modelinde genelde doku gerekmez).
 - GLB (tek dosya) olarak, Draco sıkıştırmasız dışa aktarın. Kaynak CAD/STEP commit edilmez (`musteriler/*/*/kaynak/`).
 
+## CAD (STEP) montajından
+STEP'ten çevrilen GLB'de malzemeler renge göre adlanır (`mat_0`…); parça adı montaj ağacındadır. Akış:
+1. STEP → GLB: OCCT glTF yazıcısı (örn. `@bitbybit-dev/occt` `convertStepToGltfAdvanced`, **64-bit** derleme, Node 24; `useDraco: false`, `nodeNameFormat: "instanceOrProduct"`, `upAxis: "zUpToYUp"`). 32-bit WASM büyük montajda (yüzlerce MB STEP) belleği aşar; `occt-import-js` bu durumda hata vermeden boş ağ döndürür. Dönüştürücü depoda değil (bağımlılık kararı açık).
+2. `npm run 3d -- agac <model.glb>`: montaj ağacındaki adlar ve parça sayıları.
+3. Kural dosyası yazın (`etiketler.json`, müşteri klasöründe, commit edilmez):
+   ```json
+   { "kurallar": [ { "desen": "toolhead|extruder", "etiket": "baski_kafasi" },
+                   { "desen": "^(washer|m3 nut)", "etiket": null } ],
+     "varsayilan": "govde" }
+   ```
+   Her parça kendi adından köke doğru ilk eşleşen kuralın etiketini alır; `null` parçayı modelden çıkarır (pul, iç cıvata). Kurala uymayan parça `varsayilan`'a gider (yoksa hata). Etiket başına tek malzeme kurulur, CAD rengi korunur.
+4. `npm run 3d -- hazirla <model.glb> <cikti.glb> --kurallar etiketler.json --olcek 0.001 --etiketler <parts.tag listesi>`.
+
 ## Komutlar
 ```
+npm run 3d -- agac <model.glb> [--derinlik 3]
 npm run 3d -- denetle <model.glb> [--etiketler basinc_sensoru,acil_stop,...]
-npm run 3d -- hazirla <model.glb> <cikti.glb> [--etiketler ...] [--sadelestir 0.5] [--hata 0.001] [--olcek 0.001]
+npm run 3d -- hazirla <model.glb> <cikti.glb> [--etiketler ...] [--sadelestir 0.5] [--hata 0.001] [--olcek 0.001] [--kurallar etiketler.json]
 ```
 - `--etiketler`: ürünün `parts.tag` listesi. Modelde olmayan etiket işlemi **durdurur**; modelde olup listede olmayan malzeme uyarıdır.
 - `hazirla`: dedup (malzemeler hariç) → prune → flatten → join (aynı malzemeli yüzey grupları tek çizim; malzemeler birleşmez) → weld → [sadeleştirme] → reorder → quantize (`KHR_mesh_quantization`). Parça listesi değişirse durur. Sonunda `assets_3d.size_bytes` değerini yazar.
