@@ -41,6 +41,8 @@ export interface ModelOzeti {
   boyut: [number, number, number] | null;
   /** En büyük dokunun uzun kenarı (piksel); doku yoksa 0. */
   dokuKenar: number;
+  /** Parça (malzeme adı) başına üçgen: dosya sınırı aşılınca hangi parçanın ağır olduğunu gösterir. */
+  parcaUcgen: Record<string, number>;
 }
 
 export interface ModelDenetimi {
@@ -81,6 +83,7 @@ export function ozetCikar(doc: Document): ModelOzeti {
   let kose = 0;
   let cizim = 0;
   const kullanilan = new Set<string>();
+  const parcaUcgen: Record<string, number> = {};
   // Aynı mesh birden çok düğümde kullanılabilir (cıvata): her kullanım ayrı çizilir.
   for (const node of sahneDugumleri(doc)) {
     const mesh = node.getMesh();
@@ -89,9 +92,13 @@ export function ozetCikar(doc: Document): ModelOzeti {
       const k = p.getAttribute("POSITION")?.getCount() ?? 0;
       kose += k;
       cizim++;
-      ucgen += ucgenSayisi(p.getMode(), p.getIndices()?.getCount() ?? 0, k);
+      const u = ucgenSayisi(p.getMode(), p.getIndices()?.getCount() ?? 0, k);
+      ucgen += u;
       const m = p.getMaterial();
-      if (m) kullanilan.add(m.getName());
+      if (m) {
+        kullanilan.add(m.getName());
+        parcaUcgen[m.getName()] = (parcaUcgen[m.getName()] ?? 0) + u;
+      }
     }
   }
   const dokular = root.listTextures();
@@ -104,7 +111,7 @@ export function ozetCikar(doc: Document): ModelOzeti {
   }
   // Parça = sahnedeki bir yüzeyde kullanılan malzemenin adı (kullanılmayan malzeme tıklanamaz, prune siler).
   const parcalar = [...kullanilan].sort();
-  return { parcalar, ucgen, kose, dokuBayt, cizim, boyut: boyutCikar(doc), dokuKenar };
+  return { parcalar, ucgen, kose, dokuBayt, cizim, boyut: boyutCikar(doc), dokuKenar, parcaUcgen };
 }
 
 const m = (v: number) => `${v.toLocaleString("tr-TR", { maximumFractionDigits: 3 })} m`;
@@ -131,7 +138,8 @@ export function modelDenetle(doc: Document, beklenen?: readonly string[]): Model
   if (tekrar.length > 0) hatalar.push(`Aynı adlı birden çok malzeme: ${[...new Set(tekrar)].join(", ")} (parça seçimi belirsizleşir).`);
 
   let malzemesiz = 0;
-  for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) if (!p.getMaterial()) malzemesiz++;
+  // Yalnızca sahnede çizilen yüzeyler (sahne dışı mesh ayrıca uyarılır, hazirla siler).
+  for (const n of sahneDugumleri(doc)) for (const p of n.getMesh()?.listPrimitives() ?? []) if (!p.getMaterial()) malzemesiz++;
   if (malzemesiz > 0) hatalar.push(`${malzemesiz} yüzey grubunun malzemesi yok: dokunulunca hiçbir parça seçilmez.`);
 
   if (ozet.parcalar.length === 0) hatalar.push("Modelde hiç parça (malzeme) yok.");
@@ -275,7 +283,8 @@ export async function modeliHazirla(doc: Document, secenek: HazirlamaSecenekleri
     weld(),
     ...(sadelestir !== undefined && sadelestir < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio: sadelestir, error: hata })] : []),
     reorder({ encoder: MeshoptEncoder, target: "size" }),
-    quantize(),
+    // Normal 8 bit: gözle fark edilmez, CAD modelinde dosyayı ~%10-15 küçültür (KHR_mesh_quantization içinde).
+    quantize({ quantizeNormal: 8 }),
   );
 
   for (const e of doc.getRoot().listExtensionsUsed()) if (e.extensionName === "EXT_meshopt_compression") e.dispose();

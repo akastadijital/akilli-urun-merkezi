@@ -1,12 +1,14 @@
 // Sahip: B. Müşteri 3D modelini web'e hazırlar (kural: 5 MB altı; malzeme adı = parts.tag).
 // Kullanım (npm run 3d -- <komut>):
+//   agac <girdi.glb> [--derinlik 3]   (montaj ağacındaki adlar: etiket kuralı yazmak için)
 //   denetle <girdi.glb|.gltf> [--etiketler a,b,c]
-//   hazirla <girdi.glb|.gltf> <cikti.glb> [--etiketler a,b,c] [--sadelestir 0.5] [--hata 0.001] [--olcek 0.001]
+//   hazirla <girdi.glb|.gltf> <cikti.glb> [--etiketler a,b,c] [--sadelestir 0.5] [--hata 0.001] [--olcek 0.001] [--kurallar etiketler.json]
+// --kurallar: CAD montajından gelen modelde parça etiketini düğüm adlarından atar (src/modules/viewer3d/etiketle.ts).
 // --etiketler: veritabanındaki parts.tag listesi; modelde eksik olan etiket işlemi durdurur.
 // --olcek: modeli bu katsayıyla ölçekler (milimetre ile dışa aktarılmış CAD için 0.001; AR 1 birim = 1 m bekler).
 // Kaynak CAD/STEP ve ham müşteri dosyaları commit edilmez (musteriler/*/*/kaynak/); çıktı GLB yayınlanacak yere yazılır.
-import { statSync } from "node:fs";
-import { NodeIO } from "@gltf-transform/core";
+import { readFileSync, statSync } from "node:fs";
+import { type Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 import {
@@ -16,7 +18,9 @@ import {
   modeliHazirla,
   modeliOlcekle,
   type ModelDenetimi,
+  ozetCikar,
 } from "../../src/modules/viewer3d/hazirlik";
+import { type EtiketDosyasi, modeliEtiketle } from "../../src/modules/viewer3d/etiketle";
 
 // meshopt sıkıştırmalı girdi de okunur; çıktı sıkıştırmasız (quantize) yazılır.
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
@@ -46,11 +50,51 @@ async function oku(yol: string | undefined) {
     return await io.read(yol);
   } catch (e) {
     const m = (e as Error).message;
+    if (/\.glb$/i.test(yol) && gerekliUzantilar(yol).includes("KHR_draco_mesh_compression")) {
+      cik(`${yol}: Draco sıkıştırmalı GLB. Dönüştürücüde Draco'yu kapatıp yeniden dışa aktarın (örn. OCCT glTF yazıcısında useDraco: false).`);
+    }
     if (/draco/i.test(m)) cik(`${yol}: Draco sıkıştırmalı dosya. Kaynağı sıkıştırmasız GLB olarak dışa aktarın.`);
     if (/ENOENT/.test(m)) cik(`${yol}: dosya bulunamadı.`);
     if (/\.bin|uri|buffer/i.test(m) && yol.endsWith(".gltf")) cik(`${yol}: .gltf'in yanındaki .bin/doku dosyaları eksik. Tek dosya GLB olarak dışa aktarın.`);
     return cik(`${yol} okunamadı: ${m}`);
   }
+}
+
+/** GLB'nin JSON bölümündeki extensionsRequired (okunamayan dosyada nedenini söylemek için). */
+function gerekliUzantilar(yol: string): string[] {
+  try {
+    const b = readFileSync(yol);
+    const n = b.readUInt32LE(12);
+    return JSON.parse(b.subarray(20, 20 + n).toString("utf8")).extensionsRequired ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function agacYaz(doc: Document, derinlik: number) {
+  const say = (n: import("@gltf-transform/core").Node): number =>
+    (n.getMesh() ? 1 : 0) + n.listChildren().reduce((t, c) => t + say(c), 0);
+  const yaz = (n: import("@gltf-transform/core").Node, d: number) => {
+    if (d >= derinlik) return;
+    console.log(`${"  ".repeat(d)}${n.getName() || "(adsız)"}  [${say(n)} parça]`);
+    for (const c of n.listChildren()) yaz(c, d + 1);
+  };
+  for (const scene of doc.getRoot().listScenes()) for (const n of scene.listChildren()) yaz(n, 0);
+}
+
+function etiketle(doc: Document, dosyaYolu: string) {
+  let dosya: EtiketDosyasi;
+  try {
+    dosya = JSON.parse(readFileSync(dosyaYolu, "utf8"));
+  } catch (e) {
+    return cik(`${dosyaYolu} okunamadı: ${(e as Error).message}`, 2);
+  }
+  const s = modeliEtiketle(doc, dosya);
+  for (const h of s.hatalar) console.error(`HATA: ${h}`);
+  if (s.hatalar.length > 0) cik(`\n${s.hatalar.length} hata: etiket kurallarını düzeltin (npm run 3d -- agac <girdi> adları gösterir).`);
+  console.log(`Etiketler: ${Object.entries(s.sayilar).map(([t, n]) => `${t} (${n})`).join(", ")}`);
+  if (s.cikarilan > 0) console.log(`Kuralla çıkarılan parça: ${s.cikarilan}`);
+  if (s.eslesmeyen.length > 0) console.error(`UYARI: kurala uymayıp "${dosya.varsayilan}" etiketine giden parçalar (ilk 20): ${s.eslesmeyen.join("; ")}`);
 }
 
 function raporla(d: ModelDenetimi) {
@@ -59,6 +103,10 @@ function raporla(d: ModelDenetimi) {
   console.log(
     `Üçgen ${o.ucgen.toLocaleString("tr-TR")}, köşe ${o.kose.toLocaleString("tr-TR")}, yüzey grubu ${o.cizim}, doku ${mb(o.dokuBayt)}`,
   );
+  const agir = Object.entries(o.parcaUcgen).sort((x, y) => y[1] - x[1]).slice(0, 8);
+  if (o.ucgen > 0 && agir.length > 1) {
+    console.log(`En ağır parçalar: ${agir.map(([t, n]) => `${t} %${Math.round((n / o.ucgen) * 100)}`).join(", ")}`);
+  }
   if (o.boyut) console.log(`Boyut ${o.boyut.map((v) => v.toLocaleString("tr-TR", { maximumFractionDigits: 3 })).join(" × ")} m`);
   for (const u of d.uyarilar) console.error(`UYARI: ${u}`);
   for (const h of d.hatalar) console.error(`HATA: ${h}`);
@@ -74,6 +122,10 @@ async function main() {
     console.error("UYARI: --etiketler verilmedi; modelin parçaları veritabanındaki parts.tag listesiyle karşılaştırılmadı.");
   }
 
+  if (komut === "agac") {
+    agacYaz(await oku(rest[0]), sayi(rest, "derinlik") ?? 3);
+    return;
+  }
   if (komut === "denetle") {
     const d = modelDenetle(await oku(rest[0]), etiketler);
     raporla(d);
@@ -93,14 +145,26 @@ async function main() {
       }
     }
 
+    const kurallar = arg(rest, "kurallar");
+    if (kurallar) etiketle(doc, kurallar);
+
     const once = modelDenetle(doc, etiketler);
     raporla(once);
     if (once.hatalar.length > 0) cik(`\n${once.hatalar.length} hata: önce modeli düzeltin.`);
 
+    const ucgenOnce = once.ozet.ucgen;
+    const sadelestir = sayi(rest, "sadelestir");
     try {
-      await modeliHazirla(doc, { sadelestir: sayi(rest, "sadelestir"), hata: sayi(rest, "hata") });
+      await modeliHazirla(doc, { sadelestir, hata: sayi(rest, "hata") });
     } catch (e) {
       cik((e as Error).message);
+    }
+    const ucgenSonra = ozetCikar(doc).ucgen;
+    console.log(`Üçgen ${ucgenOnce.toLocaleString("tr-TR")} → ${ucgenSonra.toLocaleString("tr-TR")}`);
+    if (sadelestir !== undefined && ucgenSonra > ucgenOnce * sadelestir * 1.5) {
+      console.error(
+        `UYARI: sadeleştirme hedefe (%${Math.round(sadelestir * 100)}) ulaşamadı, hata sınırında durdu: --hata değerini artırın ya da CAD'den daha kaba ağ alın (dönüştürücüde daha büyük sapma).`,
+      );
     }
     await io.write(cikti, doc);
 
@@ -113,7 +177,7 @@ async function main() {
     if (son.hatalar.length > 0) cik(`\n${son.hatalar.length} hata: çıktı yayına uygun değil.`);
     console.log(`assets_3d.size_bytes = ${ciktiBayt}`);
   } else {
-    cik("Komut: denetle | hazirla (başlık yorumuna bakın).", 2);
+    cik("Komut: agac | denetle | hazirla (başlık yorumuna bakın).", 2);
   }
 }
 

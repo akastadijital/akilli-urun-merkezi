@@ -17,6 +17,8 @@ type MvElement = HTMLElement & {
   cameraTarget: string;
   fieldOfView: string;
   jumpCameraToGoal(): void;
+  updateComplete: Promise<boolean>;
+  requestUpdate(name: string, oldValue: unknown): void;
   model?: { materials: MvMaterial[] };
 };
 
@@ -295,8 +297,12 @@ export function ModelViewer3D({
               el.cameraTarget = "auto auto auto";
               el.cameraOrbit = ILK_YORUNGE;
               el.fieldOfView = "auto";
-              // Anında: döndürmenin kalan ataleti sıfırlamayı yarıda bırakmasın.
-              el.jumpCameraToGoal();
+              // Değer aynı kalınca (ör. kullanıcı yalnızca döndürdü) Lit güncellemeyi atlar: zorla
+              // (model-viewer kendi kodunda da aynısını yapar).
+              for (const ad of ["cameraTarget", "cameraOrbit", "fieldOfView"] as const) el.requestUpdate(ad, el[ad]);
+              // Anında: yeni hedef model-viewer'ın bir sonraki güncellemesinde işlenir; ondan sonra atlanır
+              // (önce atlanırsa eski hedefe atlar, yeni hedefe yavaş cihazda saniyelerce kayar).
+              void el.updateComplete.then(() => el.jumpCameraToGoal());
             }}
             className="absolute top-3 left-3 min-h-11 rounded-full bg-white/95 px-4 text-sm font-medium text-neutral-900 shadow ring-1 ring-neutral-300"
           >

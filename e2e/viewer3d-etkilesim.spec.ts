@@ -18,6 +18,9 @@ test("parçaya dokununca o nokta merkeze gelir; sıfırla ilk görünüme döner
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
   const page = await ctx.newPage();
   await yukle(page);
+  // Referans: sıfırlanmış görünüm (yüklü makinede açılıştaki kamera henüz yerine oturmamış olabilir).
+  await page.getByRole("button", { name: "Görünümü sıfırla" }).click();
+  await page.waitForTimeout(300);
   const ilkHedef = await hedef(page);
   const ilkAci = await aci(page);
 
@@ -61,7 +64,10 @@ test("parçaya dokununca o nokta merkeze gelir; sıfırla ilk görünüme döner
     .toBeLessThan(0.001);
 
   await page.getByRole("button", { name: "Görünümü sıfırla" }).click();
-  await expect.poll(async () => Math.abs((await aci(page)) - ilkAci)).toBeLessThan(0.02);
+  // İlk görünüm: camera-orbit="35deg …" (yüklü makinede açılış referansı kayabilir; açıyla karşılaştırılır).
+  const OTUZ_BES = (35 * Math.PI) / 180;
+  const fark = (a: number) => Math.abs(Math.atan2(Math.sin(a - OTUZ_BES), Math.cos(a - OTUZ_BES)));
+  await expect.poll(async () => fark(await aci(page)), { timeout: 15_000 }).toBeLessThan(0.02);
   await expect
     .poll(async () => {
       const h = await hedef(page);
@@ -76,6 +82,7 @@ test("parçaya dokununca o nokta merkeze gelir; sıfırla ilk görünüme döner
 });
 
 test("sıfırla düğmesi kullanıcının dilinde ve en az 44 px", async ({ browser }) => {
+  test.setTimeout(90_000); // iki dilde iki ayrı sayfa ve model yüklemesi
   for (const [dil, metin] of [
     ["en-US", "Reset view"],
     ["de-DE", "Ansicht zurücksetzen"],
