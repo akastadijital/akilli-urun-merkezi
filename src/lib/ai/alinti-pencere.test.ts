@@ -18,8 +18,8 @@ describe("alıntı penceresi", () => {
   it("JUKI DE teknik veriler: 8700L sorusunda 8700L satırı görünür (önce baştan kesiliyordu, 7 mm yoktu)", () => {
     const c = paket("musteriler/juki/juki-ddl8700/islenmis/paket.de.json").parcalar.find((x) => x.sayfaBaslangic === 3 && /TECHNISCHE/.test(x.baslik))!;
     const m = alintiMetni(c.metin, "Wie lang kann ich den Stich bei der 8700L maximal stellen?", false, NOT);
-    expect(m).toContain("DDL-8700L Für schwere Stoffe");
-    expect(m).toContain("Max. 7 mm");
+    expect(m).toContain("DDL-8700L: Anwendung Für schwere Stoffe");
+    expect(m).toContain("Stichlänge Max. 7 mm");
     expect(m.startsWith("…")).toBe(true);
   });
 
@@ -38,7 +38,13 @@ describe("alıntı penceresi", () => {
   });
 
   it("karışık sayı tablosu ham gösterilmez, yerine not; tablo dışındaki cümleler kalır (tam alıntıda da)", () => {
-    const c = paket("musteriler/emax/emax-rotary-screw/islenmis/paket.en.json").parcalar.find((x) => x.sayfaBaslangic === 8 && /250 ft\. 1 100 ft\./.test(x.metin))!;
+    // EMAX s.8 boru tablosunun eski (karışık okunmuş) metni; paket sonra satır satır düzeltildi (2026-12-17).
+    const c = {
+      metin:
+        `Never use plastic (PVC) pipe for compressed air. ${"Install the piping as shown. ".repeat(12)}Minimum Pipe Size For Compressed Air Lines ` +
+        "250 ft. 1 100 ft. 3/4 1 50 ft. 3/4 1 25 ft. 3/4 3/4 3/4 1 SCFM 20 1 40 1 1 1 60 1 1 1-1/4 1-1/2 2 100 1-1/2 2 1-1/4 2 125 1-1/4 " +
+        "1-1/2 2 150 2 2 2 200 3. Install appropriate ASME code safety valves.",
+    };
     for (const tam of [false, true]) {
       const m = alintiMetni(c.metin, "air line run is about 250 ft and the compressor makes 100 scfm, smallest pipe size", tam, NOT);
       expect(m).toContain(NOT);

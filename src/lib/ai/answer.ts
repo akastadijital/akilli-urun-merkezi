@@ -20,6 +20,7 @@ import {
 } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
+import { kilavuzMetni, kodMetni, yabanciModelKodu } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
 import { sohbetCumlesi } from "./sohbet";
 import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, turSirala, type RiskTuru } from "./risk";
@@ -900,7 +901,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const opts = { partContext: req.partContext };
   // Talimat enjeksiyonu ve fiyat sorusu: aranmaz, sağlayıcıya gitmez, servise aktarılır (risk yine ayrıca değerlendirilir).
   // Fiyat kılavuzda yoktur: canlı ölçüm t4b'de LLM "what does a new one cost" sorusuna yedek parça fiyatı cümlesiyle cevap verdi.
-  const aranmaz = talimatEnjeksiyonu(req.question) || fiyatSorusu(req.question);
+  // Soruda kılavuzda hiç geçmeyen model kodu (başka ürün: "MK3S" sorusu MINI kılavuzundan cevaplanıyordu, bağımsız sınav v0.1.58):
+  // aynı yol, servise aktarılır (model-kodu.ts).
+  const aranmaz =
+    talimatEnjeksiyonu(req.question) || fiyatSorusu(req.question) || yabanciModelKodu(req.question, kodMetni(loaded.chunks), kilavuzMetni(loaded.chunks)) !== undefined;
   // Sohbet cümlesi (yalnız "merhaba", "teşekkürler", "bye"…): aranmaz, LLM çağrılmaz, servise aktarılmaz; sabit cevap.
   // Kılavuz iddiası olmadığı için kaynak boştur. Konuşmada önceden risk geçtiyse uyarı yine başta durur (risk her turda).
   // chat_logs'a yazılmaz: soru değil, rapordaki "sık konular"ı kirletmesin.

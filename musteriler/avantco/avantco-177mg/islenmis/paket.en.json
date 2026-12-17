@@ -11,7 +11,7 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "TEST r6 (gida-avantco-177mg)",
+    "revizyon": "TEST r7 (gida-avantco-177mg)",
     "yayinTarihi": "2026-12-15",
     "pdfUrl": "https://ornek.test/avantco-177mg-en.pdf"
   },
@@ -84,7 +84,7 @@
       "baslik": "Parts Key",
       "sayfaBaslangic": 7,
       "sayfaBitis": 7,
-      "metin": "Parts Key Parts Diagram # Part Name 1 2 Bronze Bushing Grinder Housing 3 Nylon Washer 4 Back Pin 5 Auger 6 Auger Front Pin 7 Grinder Knife 8 Round Knife 9 Funnel 10 Retaining Ring 11 Oil Screw 12 Gear Box 13 Clamp Spring 14 Bearing 15 Bushing 16 Worm Wheel Gear 17 Bearing 18 Flat Key 19 Worm Shaft 20 Oil Seal 21 Adapter Sleeve 22 Socket Head Screw 23 Nut 24 Worm 25 Motor 26 Hex Wrench Replacement Part # 177PMG123 (MG12), 177PMG223 (MG22) 177PMG125 (MG12), 177PMG225 (MG22) 177PMG126 (MG12), 177PMG226 (MG22) 177MG12KNIFE (MG12), 177MG22KNIFE (MG22) 177PMG1210 (MG12), 177PMG2210 (MG22) 177PMG16 177PMG1211 Parts Diagram # Part Name 27 Socket Head Screw 28 Handle 29 30 Seal Screw Locking Thumbscrew 31 Enclosure Replacement Part # 177PMG1230 (MG12), 177PMG2230 (MG22) 32 Power Cord Bushing 33 Power Cord 34 Relay 35 On / Off Switch 177PSL40 36 Bottom Plate 37 Rubber Foot 177MGRFEET 38 M6 Screw 39 Hex Head Bolt 40 Stainless Steel Food Pan 177MG12PAN (MG12), 177MG22PAN (MG22) 41 Plastic Pusher 177MGSTOMP 42 Starting Capacitor 43 Running Capacitor Not Shown Grinder Plates 177MG1243 (MG12), 177MG1246 (MG12), 177MG1247 (MG12), 177MG2246 (MG22), 177MG2247 (MG22) Not Shown Sausage Stuffing Tubes 177MG12TUBE (MG12), 177MG12TUBE2 (MG12), 177MG12TUBE3 (MG12), 177MG22TUBE (MG22), 177MG22TUBE2 (MG22), 177MG22TUBE3 (MG22) Not Shown Sausage Stuffing Plate 177MG12PSTUF (MG12) 177MG22PSTUF (MG22)",
+      "metin": "Parts Key Parts Diagram # | Part Name | Replacement Part #\n1 Bronze Bushing\n2 Grinder Housing\n3 Nylon Washer: Replacement Part # 177PMG123 (MG12), 177PMG223 (MG22)\n4 Back Pin\n5 Auger: Replacement Part # 177PMG125 (MG12), 177PMG225 (MG22)\n6 Auger Front Pin: Replacement Part # 177PMG126 (MG12), 177PMG226 (MG22)\n7 Grinder Knife: Replacement Part # 177MG12KNIFE (MG12), 177MG22KNIFE (MG22)\n8 Round Knife\n9 Funnel\n10 Retaining Ring: Replacement Part # 177PMG1210 (MG12), 177PMG2210 (MG22)\n11 Oil Screw\n12 Gear Box\n13 Clamp Spring\n14 Bearing\n15 Bushing\n16 Worm Wheel Gear: Replacement Part # 177PMG16\n17 Bearing\n18 Flat Key\n19 Worm Shaft\n20 Oil Seal: Replacement Part # 177PMG1211\n21 Adapter Sleeve\n22 Socket Head Screw\n23 Nut\n24 Worm\n25 Motor\n26 Hex Wrench\n27 Socket Head Screw\n28 Handle\n29 Seal Screw\n30 Locking Thumbscrew: Replacement Part # 177PMG1230 (MG12), 177PMG2230 (MG22)\n31 Enclosure\n32 Power Cord Bushing\n33 Power Cord\n34 Relay\n35 On / Off Switch: Replacement Part # 177PSL40\n36 Bottom Plate\n37 Rubber Foot: Replacement Part # 177MGRFEET\n38 M6 Screw\n39 Hex Head Bolt\n40 Stainless Steel Food Pan: Replacement Part # 177MG12PAN (MG12), 177MG22PAN (MG22)\n41 Plastic Pusher: Replacement Part # 177MGSTOMP\n42 Starting Capacitor\n43 Running Capacitor\nNot Shown Grinder Plates: Replacement Part # 177MG1243 (MG12), 177MG1246 (MG12), 177MG1247 (MG12), 177MG2246 (MG22), 177MG2247 (MG22)\nNot Shown Sausage Stuffing Tubes: Replacement Part # 177MG12TUBE (MG12), 177MG12TUBE2 (MG12), 177MG12TUBE3 (MG12), 177MG22TUBE (MG22), 177MG22TUBE2 (MG22), 177MG22TUBE3 (MG22)\nNot Shown Sausage Stuffing Plate: Replacement Part # 177MG12PSTUF (MG12) 177MG22PSTUF (MG22)",
       "parcaEtiketi": null,
       "risk": false
     },

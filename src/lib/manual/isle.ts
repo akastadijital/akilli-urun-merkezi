@@ -669,6 +669,23 @@ export function rakamBagliOnar(t: string, ch: string): string {
     onceki = t;
     t = t.replace(komsu, "1");
   }
+  // Rakama bitişik olmayan ama yalnızca sayı alan bağlamlar (bağımsız sınav 2026-12-17, JUKI: iğne "DB x 1" → "DB x i",
+  // "#20 bis #11" → "#ii", "Oil Nr. 1" → "Nr. i", dipnot "*1" → "*i"; asistan iğne sistemini "DB x i" diye yazıyordu):
+  // iğne sistemi kodu (iki büyük harf + " x "), "#" sonrası, "No./Nr." sonrası tek karakter, dipnot yıldızı.
+  const baglam = [
+    `(?<=\\b[A-Z]{2} x )${e}(?=[\\s(,.]|$)`,
+    `(?<=#)${e}`,
+    `(?<=\\b(?:No|Nr)\\. ?)${e}(?=[\\s,.;:)]|$)`,
+    `(?<=\\*)${e}(?=[\\s:,.)]|$)`,
+    // Kesir payı ("400 W (1/2 PS)" → "(i/2 PS)").
+    `(?<=[\\s(])${e}(?=\\/\\d)`,
+  ].join("|");
+  t = t.replace(new RegExp(baglam, "gm"), "1");
+  onceki = "";
+  while (onceki !== t) {
+    onceki = t;
+    t = t.replace(komsu, "1");
+  }
   return t.replace(new RegExp(`(^|\\s)${e}(?=\\)\\s)`, "gm"), (_m, bas: string) => `${bas}1`);
 }
 
