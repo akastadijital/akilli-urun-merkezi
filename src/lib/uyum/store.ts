@@ -10,7 +10,7 @@ interface KilavuzSatiri {
   revision: string;
   status: UyumKilavuzu["durum"];
   pdf_url: string | null;
-  approvals: { approved_by: string }[] | null;
+  approvals: { approved_by: string; note?: string | null }[] | null;
 }
 interface UrunSatiri {
   slug: string;
@@ -42,14 +42,15 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
     let q = db
       .from("products")
       .select(
-        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by))`,
+        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by, note))`,
       )
       .is("demo_until", null);
     if (secenek.slug !== undefined) q = q.eq("slug", secenek.slug);
     return q.order("slug");
   };
   let { data, error } = await sorgu();
-  for (let i = 0; error && i < 2; i++) {
+  // Her hata en çok bir eksik sütunu söyler: istege'deki her alan için bir deneme hakkı.
+  for (let i = 0, n = istege.length; error && i < n; i++) {
     const eksik = istege.find((a) => error!.message.includes(a));
     if (!eksik) break;
     istege.splice(istege.indexOf(eksik), 1);
@@ -74,6 +75,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
             durum: k.status,
             pdfUrl: k.pdf_url,
             onaylayan: k.approvals?.[0]?.approved_by ?? null,
+            onayNotu: k.approvals?.[0]?.note ?? null,
             parcaSayisi,
             riskliParca,
           };

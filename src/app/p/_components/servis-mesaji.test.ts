@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { servisBaglantisi } from "./servis-mesaji";
+import { ozetBirlestir, servisBaglantisi } from "./servis-mesaji";
 
 const etiket = { soru: "Sorun", ozet: "Özet", adres: "Ürün sayfası" };
 const temel = `https://wa.me/905551112233?text=${encodeURIComponent("Merhaba, PK-200 için servis desteği istiyorum.")}`;
@@ -37,5 +37,17 @@ describe("servisBaglantisi", () => {
 
   it("metin parametresi yoksa yalnızca ek satırlar yazılır", () => {
     expect(metin(servisBaglantisi("https://wa.me/905551112233", { ozet: "parça: pompa", etiket }))).toBe("Özet: parça: pompa");
+  });
+});
+
+describe("ozetBirlestir", () => {
+  it("seçili parçanın görünen adı sunucu özetinin önüne eklenir; ikisi de boşsa undefined", () => {
+    expect(ozetBirlestir("Pressure sensor", "code: E-12 · related section: Error codes", "part")).toBe(
+      "part: Pressure sensor · code: E-12 · related section: Error codes",
+    );
+    expect(ozetBirlestir(undefined, "kod: E-12", "parça")).toBe("kod: E-12");
+    expect(ozetBirlestir("  Basınç\n sensörü ", undefined, "parça")).toBe("parça: Basınç sensörü");
+    expect(ozetBirlestir(undefined, undefined, "parça")).toBeUndefined();
+    expect(ozetBirlestir("", "  ", "parça")).toBeUndefined();
   });
 });

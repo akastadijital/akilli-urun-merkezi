@@ -4,22 +4,45 @@
 // Bu yüzden optimizasyon malzemeleri asla birleştirmez (dedup yalnızca accessor/mesh/doku), birleştirirse işlem durur.
 // Sıkıştırma: KHR_mesh_quantization (three.js/model-viewer ek çözücü istemeden açar). EXT_meshopt_compression
 // kullanılmaz: model-viewer onun için harici çözücü betiği yükletir.
-import { type Document, PropertyType } from "@gltf-transform/core";
-import { dedup, prune, quantize, reorder, simplify, weld } from "@gltf-transform/functions";
+//
+// CAD'den gelen modelin tipik hataları da burada yakalanır (A, 2026-12-16): milimetre birimi (AR'da 1000 kat büyük),
+// binlerce ayrı yüzey grubu (telefonda her biri ayrı çizim), büyük doku, saydam kapak, çizgi/nokta geometrisi,
+// sahneye bağlı olmayan mesh ve dış çözücü isteyen sıkıştırma.
+import { type Document, ImageUtils, type Node, PropertyType } from "@gltf-transform/core";
+import { dedup, flatten, getBounds, join, prune, quantize, reorder, simplify, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 
 /** CLAUDE.md: 3D dosyalar 5 MB altı */
 export const AZAMI_BAYT = 5 * 1024 * 1024;
 /** parts.tag yazımı: küçük harf, rakam, alt çizgi (ASCII) */
 export const ETIKET = /^[a-z0-9_]{1,64}$/;
-/** Telefonda akıcı dönüş için üst sınır; aşılırsa uyarı ve sadeleştirme önerisi */
-export const UCGEN_UYARI = 500_000;
+/** Telefonda akıcı dönüş için önerilen üst sınır; aşılırsa uyarı ve sadeleştirme önerisi */
+export const UCGEN_UYARI = 200_000;
+/** Hazırlanmış (yayınlanacak) modelde üçgen tavanı: üstü orta sınıf telefonda takılır. */
+export const UCGEN_HATA = 500_000;
+/** Ayrı çizilen yüzey grubu (çizim çağrısı) sayısı; hazırlama aynı parçanın gruplarını birleştirir. */
+export const CIZIM_UYARI = 150;
+/** Doku kenarı (piksel): Android Scene Viewer ve çoğu telefon için önerilen üst sınır. */
+export const DOKU_KENAR = 2048;
+/** AR gerçek boyutta gösterir: 1 birim = 1 m. En uzun kenar bu aralığın dışındaysa birim büyük olasılıkla yanlış. */
+export const BOYUT_UYARI_M = { asgari: 0.05, azami: 20 } as const;
+export const BOYUT_HATA_M = { asgari: 0.01, azami: 50 } as const;
+/** model-viewer'ın kendi sunucumuzdan değil dış adresten (CDN) çözücü indirdiği uzantılar: yayınlanan modelde olmaz. */
+export const DIS_COZUCU = ["KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu"] as const;
 
 export interface ModelOzeti {
   parcalar: string[];
   ucgen: number;
   kose: number;
   dokuBayt: number;
+  /** Sahnede ayrı çizilen yüzey grubu sayısı (çizim çağrısı). */
+  cizim: number;
+  /** Sahnenin dünya uzayındaki boyutu (x, y, z; model birimi, olması gereken metre). Boş sahnede null. */
+  boyut: [number, number, number] | null;
+  /** En büyük dokunun uzun kenarı (piksel); doku yoksa 0. */
+  dokuKenar: number;
+  /** Parça (malzeme adı) başına üçgen: dosya sınırı aşılınca hangi parçanın ağır olduğunu gösterir. */
+  parcaUcgen: Record<string, number>;
 }
 
 export interface ModelDenetimi {
@@ -35,25 +58,63 @@ function ucgenSayisi(mode: number, indeks: number, kose: number): number {
   return 0;
 }
 
+/** Sahnelerde görünen (bir sahne düğümüne bağlı) düğümler. Sahne dışı mesh çizilmez, tıklanamaz. */
+function sahneDugumleri(doc: Document): Node[] {
+  const dugumler: Node[] = [];
+  for (const scene of doc.getRoot().listScenes()) scene.traverse((n) => void dugumler.push(n));
+  return dugumler;
+}
+
+function boyutCikar(doc: Document): [number, number, number] | null {
+  let min = [Infinity, Infinity, Infinity];
+  let max = [-Infinity, -Infinity, -Infinity];
+  for (const scene of doc.getRoot().listScenes()) {
+    const b = getBounds(scene);
+    min = min.map((v, i) => Math.min(v, b.min[i]));
+    max = max.map((v, i) => Math.max(v, b.max[i]));
+  }
+  if (!min.every(Number.isFinite) || !max.every(Number.isFinite)) return null;
+  return [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+}
+
 export function ozetCikar(doc: Document): ModelOzeti {
   const root = doc.getRoot();
   let ucgen = 0;
   let kose = 0;
+  let cizim = 0;
   const kullanilan = new Set<string>();
-  for (const mesh of root.listMeshes()) {
+  const parcaUcgen: Record<string, number> = {};
+  // Aynı mesh birden çok düğümde kullanılabilir (cıvata): her kullanım ayrı çizilir.
+  for (const node of sahneDugumleri(doc)) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
     for (const p of mesh.listPrimitives()) {
       const k = p.getAttribute("POSITION")?.getCount() ?? 0;
       kose += k;
-      ucgen += ucgenSayisi(p.getMode(), p.getIndices()?.getCount() ?? 0, k);
+      cizim++;
+      const u = ucgenSayisi(p.getMode(), p.getIndices()?.getCount() ?? 0, k);
+      ucgen += u;
       const m = p.getMaterial();
-      if (m) kullanilan.add(m.getName());
+      if (m) {
+        kullanilan.add(m.getName());
+        parcaUcgen[m.getName()] = (parcaUcgen[m.getName()] ?? 0) + u;
+      }
     }
   }
-  const dokuBayt = root.listTextures().reduce((t, x) => t + (x.getImage()?.byteLength ?? 0), 0);
-  // Parça = bir yüzeyde kullanılan malzemenin adı (kullanılmayan malzeme tıklanamaz, prune siler).
+  const dokular = root.listTextures();
+  const dokuBayt = dokular.reduce((t, x) => t + (x.getImage()?.byteLength ?? 0), 0);
+  let dokuKenar = 0;
+  for (const d of dokular) {
+    const img = d.getImage();
+    const olcu = img ? ImageUtils.getSize(img, d.getMimeType()) : null;
+    if (olcu) dokuKenar = Math.max(dokuKenar, olcu[0], olcu[1]);
+  }
+  // Parça = sahnedeki bir yüzeyde kullanılan malzemenin adı (kullanılmayan malzeme tıklanamaz, prune siler).
   const parcalar = [...kullanilan].sort();
-  return { parcalar, ucgen, kose, dokuBayt };
+  return { parcalar, ucgen, kose, dokuBayt, cizim, boyut: boyutCikar(doc), dokuKenar, parcaUcgen };
 }
+
+const m = (v: number) => `${v.toLocaleString("tr-TR", { maximumFractionDigits: 3 })} m`;
 
 /**
  * Tıklanabilir parça kurallarını denetler. `beklenen`: veritabanındaki parts.tag listesi (varsa);
@@ -77,7 +138,8 @@ export function modelDenetle(doc: Document, beklenen?: readonly string[]): Model
   if (tekrar.length > 0) hatalar.push(`Aynı adlı birden çok malzeme: ${[...new Set(tekrar)].join(", ")} (parça seçimi belirsizleşir).`);
 
   let malzemesiz = 0;
-  for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) if (!p.getMaterial()) malzemesiz++;
+  // Yalnızca sahnede çizilen yüzeyler (sahne dışı mesh ayrıca uyarılır, hazirla siler).
+  for (const n of sahneDugumleri(doc)) for (const p of n.getMesh()?.listPrimitives() ?? []) if (!p.getMaterial()) malzemesiz++;
   if (malzemesiz > 0) hatalar.push(`${malzemesiz} yüzey grubunun malzemesi yok: dokunulunca hiçbir parça seçilmez.`);
 
   if (ozet.parcalar.length === 0) hatalar.push("Modelde hiç parça (malzeme) yok.");
@@ -86,6 +148,58 @@ export function modelDenetle(doc: Document, beklenen?: readonly string[]): Model
   }
   if (ozet.dokuBayt > AZAMI_BAYT / 2) {
     uyarilar.push(`Dokular ${(ozet.dokuBayt / 1048576).toFixed(1)} MB: doku boyutunu düşürün (CAD modellerinde genelde doku gerekmez).`);
+  }
+  if (ozet.dokuKenar > DOKU_KENAR) {
+    uyarilar.push(`${ozet.dokuKenar} piksellik doku var: ${DOKU_KENAR} pikselin üstü telefonda ve Android AR'da sorun çıkarır; küçültün.`);
+  }
+
+  // Birim: AR modeli gerçek boyutta (1 birim = 1 m) gösterir. CAD çoğu zaman milimetre ile dışa aktarır.
+  if (ozet.boyut) {
+    const uzun = Math.max(...ozet.boyut);
+    const olcu = ozet.boyut.map(m).join(" × ");
+    if (uzun > BOYUT_HATA_M.azami) {
+      hatalar.push(
+        `Model ${olcu}: birim büyük olasılıkla milimetre (1 birim = 1 m olmalı; AR gerçek boyutta gösterir). CAD'den metre ile dışa aktarın ya da hazirla --olcek 0.001 kullanın.`,
+      );
+    } else if (uzun < BOYUT_HATA_M.asgari) {
+      hatalar.push(`Model ${olcu}: çok küçük, birim yanlış olabilir (1 birim = 1 m olmalı). Doğru ölçek için hazirla --olcek kullanın.`);
+    } else if (uzun > BOYUT_UYARI_M.azami || uzun < BOYUT_UYARI_M.asgari) {
+      uyarilar.push(`Model ${olcu}: gerçek boyutu bu mu? AR modeli bu boyutta gösterir (1 birim = 1 m).`);
+    }
+  }
+
+  const sahnede = new Set(sahneDugumleri(doc).map((n) => n.getMesh()).filter(Boolean));
+  const sahneDisi = root.listMeshes().filter((x) => !sahnede.has(x)).length;
+  if (sahneDisi > 0) uyarilar.push(`${sahneDisi} mesh sahneye bağlı değil: görünmez ve seçilemez (hazirla siler).`);
+
+  let cizgi = 0;
+  for (const x of sahnede) for (const p of x!.listPrimitives()) if (p.getMode() < 4) cizgi++;
+  if (cizgi > 0) {
+    uyarilar.push(`${cizgi} yüzey grubu çizgi ya da nokta (yüzey değil): dokunarak seçilemez; CAD dışa aktarımında kenar/eskiz çizgilerini kapatın.`);
+  }
+
+  if (ozet.cizim > CIZIM_UYARI) {
+    uyarilar.push(`${ozet.cizim} ayrı yüzey grubu: telefonda yavaşlatır; hazirla aynı parçanın gruplarını birleştirir.`);
+  }
+
+  const kullanilanMalzemeler = root
+    .listMaterials()
+    .filter((x) => x.listParents().some((p) => p.propertyType === PropertyType.PRIMITIVE));
+  const saydam = kullanilanMalzemeler.filter((x) => x.getAlphaMode() === "BLEND").map((x) => x.getName());
+  if (saydam.length > 0) {
+    uyarilar.push(`Saydam malzeme: ${saydam.join(", ")}. Dokunma saydam yüzeyde durur, arkasındaki parça seçilemez; gerekmiyorsa opak yapın.`);
+  }
+  const parlak = kullanilanMalzemeler.filter((x) => x.getEmissiveFactor().some((v) => v > 0)).map((x) => x.getName());
+  if (parlak.length > 0) {
+    uyarilar.push(`Kendi ışığı olan malzeme: ${parlak.join(", ")}. Seçilince vurgu belli olmayabilir; ekran/LED değilse ışığı kapatın.`);
+  }
+
+  const uzantilar = root.listExtensionsUsed().map((e) => e.extensionName);
+  if (uzantilar.includes("KHR_texture_basisu")) {
+    uyarilar.push("KTX2 (Basis) doku: tarayıcı dış çözücü indirir. PNG/JPEG doku ile dışa aktarın; yayında kabul edilmez.");
+  }
+  if (uzantilar.includes("EXT_mesh_gpu_instancing")) {
+    uyarilar.push("GPU örnekleme (EXT_mesh_gpu_instancing) var: parça seçimi ve iOS AR bu modelde cihazda denenmeli.");
   }
 
   if (beklenen) {
@@ -99,6 +213,46 @@ export function modelDenetle(doc: Document, beklenen?: readonly string[]): Model
   return { ozet, hatalar, uyarilar };
 }
 
+/**
+ * Yayınlanacak (hazırlanmış) modelin son denetimi: boyut, üçgen tavanı ve dış çözücü isteyen uzantı hata,
+ * çok sayıda yüzey grubu uyarı. `bayt`: yazılan GLB dosyasının boyutu.
+ */
+export function ciktiDenetle(doc: Document, bayt: number): { hatalar: string[]; uyarilar: string[] } {
+  const hatalar: string[] = [];
+  const uyarilar: string[] = [];
+  const ozet = ozetCikar(doc);
+  if (bayt > AZAMI_BAYT) {
+    hatalar.push(`Dosya ${(bayt / 1048576).toFixed(2)} MB, sınır 5 MB: --sadelestir 0.5 (gerekirse daha düşük) ile tekrar deneyin ya da dokuları küçültün.`);
+  }
+  if (ozet.ucgen > UCGEN_HATA) {
+    hatalar.push(`${ozet.ucgen.toLocaleString("tr-TR")} üçgen, sınır ${UCGEN_HATA.toLocaleString("tr-TR")}: --sadelestir ile azaltın.`);
+  }
+  const dis = doc
+    .getRoot()
+    .listExtensionsUsed()
+    .map((e) => e.extensionName)
+    .filter((e) => (DIS_COZUCU as readonly string[]).includes(e));
+  if (dis.length > 0) hatalar.push(`Dış çözücü isteyen uzantı: ${dis.join(", ")} (model-viewer dış adresten indirir; kabul edilmez).`);
+  if (ozet.cizim > CIZIM_UYARI) uyarilar.push(`Hazırlamadan sonra da ${ozet.cizim} ayrı yüzey grubu var: telefonda denetleyin.`);
+  return { hatalar, uyarilar };
+}
+
+/**
+ * Modeli sahne kökünden `k` katı ölçekler (örn. milimetre → metre için 0.001). Tekdüze ölçek dönüşle değişmez,
+ * bu yüzden kök düğümlerin konum ve ölçeğini çarpmak bütün modeli orijine göre ölçekler.
+ */
+export function modeliOlcekle(doc: Document, k: number): void {
+  if (!(k > 0) || !Number.isFinite(k)) throw new Error("olcek pozitif bir sayı olmalı.");
+  for (const scene of doc.getRoot().listScenes()) {
+    for (const n of scene.listChildren()) {
+      const t = n.getTranslation();
+      const s = n.getScale();
+      n.setTranslation([t[0] * k, t[1] * k, t[2] * k]);
+      n.setScale([s[0] * k, s[1] * k, s[2] * k]);
+    }
+  }
+}
+
 export interface HazirlamaSecenekleri {
   /** Sadeleştirme: tutulacak üçgen oranı (0–1). Verilmezse geometri değişmez. */
   sadelestir?: number;
@@ -107,7 +261,9 @@ export interface HazirlamaSecenekleri {
 }
 
 /**
- * Web için küçültür: dedup (malzeme hariç) → prune → weld → [simplify] → reorder → quantize.
+ * Web için küçültür: dedup (malzeme hariç) → prune → flatten → join → weld → [simplify] → reorder → quantize.
+ * flatten + join aynı malzemeli (= aynı parça) yüzey gruplarını tek çizime indirir; malzemeler birleşmez.
+ * Girdideki meshopt sıkıştırması çözülmüş olarak okunur ve yazılırken kaldırılır (tarayıcıda dış çözücü istemez).
  * Malzeme adları değişirse (parça seçimi bozulur) hata fırlatır.
  */
 export async function modeliHazirla(doc: Document, secenek: HazirlamaSecenekleri = {}): Promise<void> {
@@ -120,11 +276,18 @@ export async function modeliHazirla(doc: Document, secenek: HazirlamaSecenekleri
   await doc.transform(
     dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.TEXTURE] }),
     prune({ keepAttributes: false }),
+    flatten(),
+    // cleanup kapalı: join'in kendi temizliği malzemeleri de birleştirir (aynı görünen iki parça tek olur).
+    join({ keepNamed: false, cleanup: false }),
+    prune({ keepAttributes: false }),
     weld(),
     ...(sadelestir !== undefined && sadelestir < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio: sadelestir, error: hata })] : []),
     reorder({ encoder: MeshoptEncoder, target: "size" }),
-    quantize(),
+    // Normal 8 bit: gözle fark edilmez, CAD modelinde dosyayı ~%10-15 küçültür (KHR_mesh_quantization içinde).
+    quantize({ quantizeNormal: 8 }),
   );
+
+  for (const e of doc.getRoot().listExtensionsUsed()) if (e.extensionName === "EXT_meshopt_compression") e.dispose();
 
   const sonra = ozetCikar(doc).parcalar.join(",");
   if (once !== sonra) throw new Error(`Optimizasyon parça listesini değiştirdi (${once} → ${sonra}); işlem durduruldu.`);

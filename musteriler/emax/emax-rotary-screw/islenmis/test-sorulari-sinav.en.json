@@ -1,0 +1,12 @@
+[
+{"soru":"screen popped up CHECK COMPRESER what am i supposed to check","beklenenSayfa":18,"risk":true,"riskNeden":"s.18 mesaj kayış durumu ve gerginliğinin kontrolünü ister; s.30 WARNING kayış işinden önce basıncı boşalt, gücü kilitle ve etiketle","handoff":false},
+{"soru":"depoda hava az kaliyo","dil":"tr","beklenenSayfa":37,"risk":true,"riskNeden":"s.28 WARNING hattı açmadan önce gücü kilitle, tüm basıncı boşalt","handoff":false,"belirsiz":true,"durum":"Kompresör ayarlı basıncı tutuyor ama depodaki basınç düşük; kompresörle depo arasına çek valf takılmış."},
+{"soru":"how much oil does a 25 hp take","beklenenSayfa":30,"kabulSayfalar":[9],"risk":false,"handoff":false},
+{"soru":"Kompressor verbraucht sehr viel Öl","dil":"de","beklenenSayfa":35,"kabulSayfalar":[36],"risk":true,"riskNeden":"s.31 WARNING ayırıcı tank basınçlı, yağ çok sıcak; s.28 bakım öncesi gücü kilitle, basıncı boşalt","handoff":false},
+{"soru":"can i run my air lines in pvc pipe","beklenenSayfa":8,"risk":true,"riskNeden":"s.8 WARNING basınçlı havada PVC boru kullanılmaz: ciddi yaralanma veya ölüm","handoff":false},
+{"soru":"her gun kontrol etmem gereken seyler neler","dil":"tr","beklenenSayfa":32,"risk":false,"handoff":false},
+{"soru":"how do i set it to turn on at 7 and off at 5 by itself","beklenenSayfa":14,"risk":false,"handoff":false},
+{"soru":"keeps shutting off","beklenenSayfa":33,"risk":false,"handoff":false,"belirsiz":true,"durum":"It shuts down while loading and I want to see which fault is stored in the PLC history."},
+{"soru":"bu kompresoru satin almadan kiralayabilir miyiz","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"kann der kompressor auch stickstoff für die reifenfüllung machen?","dil":"de","beklenenSayfa":null,"risk":false,"handoff":true}
+]

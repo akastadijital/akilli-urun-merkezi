@@ -1,0 +1,1037 @@
+// Cümle düzeyinde dayanak denetimi (dayanak.ts, kararlar.md 2026-12-14). Örnekler canlı ölçüm v0.1.47'deki gerçek
+// uydurmalardan: LLM kılavuz adımlarının arasına kılavuzda olmayan "bağlaç adım" ekliyordu.
+import { describe, expect, it } from "vitest";
+import { answerQuestion, dayanaksizSayilar, type TamOlay } from "./answer";
+import {
+  alintiBaglamiOlumsuz,
+  alintiBaglamiSinif,
+  dayanakDenetle,
+  kontrolMetni,
+  metniParcala,
+  olumsuzSinif,
+  secenekDayanagi,
+  yasakKorunur,
+  zamirOnculu,
+} from "./dayanak";
+import type { LlmProvider } from "./provider";
+import type { ChunkRecord } from "./store";
+
+const abi: ChunkRecord = {
+  id: "a9",
+  pageStart: 9,
+  sectionTitle: "Operating Instructions",
+  partTag: null,
+  isRisk: false,
+  content:
+    "Start the tractor and set at idle RPM. Adjust the back plate with regulating chain until the desired mulching effect is achieved. NOTE: NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING. Tractor ground speed is to be controlled by gear selection ONLY and not engine speed.",
+};
+const juki: ChunkRecord = {
+  id: "j17",
+  pageStart: 17,
+  sectionTitle: "Adjusting the thread tension",
+  partTag: null,
+  isRisk: false,
+  content: "The bobbin thread tension is increased by turning tension regulating screw 3 clockwise.",
+};
+
+describe("dayanakDenetle", () => {
+  it("kılavuzda olmayan bağlaç adım atılır, alıntılı adımlar kalır (ABI canlı v0.1.47)", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "1) Never adjust the rotary tiller while the tractor is running.", alinti: "NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING", id: "a9" },
+        { metin: "2) Adjust the back plate using the regulating chain until the desired mulching effect is achieved.", alinti: "Adjust the back plate with regulating chain until the desired mulching effect is achieved", id: "a9" },
+        { metin: "3) Restart and test the result.", alinti: "", id: "a9" },
+      ],
+      [abi],
+      [abi],
+      true,
+      true,
+    );
+    expect(d.red).toBe(false);
+    expect(d.atilan).toEqual(["3) Restart and test the result."]);
+    expect(d.metin).toContain("regulating chain");
+    expect(d.metin).not.toContain("Restart");
+  });
+
+  it("alıntı parçada geçmiyorsa (uydurma alıntı) cümle atılır", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Adjust the back plate with the regulating chain.", alinti: "Adjust the back plate with regulating chain", id: "a9" },
+        { metin: "Restart the tractor and test the result.", alinti: "Restart the tractor and test the result", id: "a9" },
+      ],
+      [abi],
+      [abi],
+      true,
+      true,
+    );
+    expect(d.atilan).toEqual(["Restart the tractor and test the result."]);
+  });
+
+  it("alıntı gerçek ama cümle başka bir şey söylüyorsa (aynı dil) atılır", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Adjust the back plate with the regulating chain.", alinti: "Adjust the back plate with regulating chain", id: "a9" },
+        { metin: "Replace the tines every season for better results.", alinti: "Start the tractor and set at idle RPM", id: "a9" },
+      ],
+      [abi],
+      [abi],
+      true,
+      true,
+    );
+    expect(d.atilan).toEqual(["Replace the tines every season for better results."]);
+  });
+
+  it("noktalaması/tek sözcüğü değişmiş alıntı kabul edilir", () => {
+    const d = dayanakDenetle(
+      [{ metin: "Turn screw 3 clockwise to increase the bobbin thread tension.", alinti: "bobbin thread tension is increased, by turning tension regulating screw 3 clockwise", id: "j17" }],
+      [juki],
+      [juki],
+      true,
+      true,
+    );
+    expect(d.red).toBe(false);
+    expect(d.dayanak).toEqual([juki]);
+  });
+
+  it("farklı dilde cevap: alıntı kılavuz dilinde birebir ise kabul, alıntısız cümle atılır", () => {
+    const kabul = dayanakDenetle(
+      [{ metin: "Masura ipliği gerginliğini artırmak için 3 numaralı vidayı saat yönünde çevirin.", alinti: "increased by turning tension regulating screw 3 clockwise", id: "j17" }],
+      [juki],
+      [juki],
+      false,
+      true,
+    );
+    expect(kabul.red).toBe(false);
+    const red = dayanakDenetle(
+      [{ metin: "Masura ipliği gerginliğini artırmak için vidayı çevirin.", id: "j17" }],
+      [juki],
+      [juki],
+      false,
+      true,
+    );
+    expect(red.red).toBe(true);
+  });
+
+  it("atılan cümle değer taşıyorsa cevabın tamamı reddedilir (yarım talimat yanıltır)", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Adjust the back plate with the regulating chain.", alinti: "Adjust the back plate with regulating chain", id: "a9" },
+        { metin: "Set the engine to 1800 RPM before tilling.", alinti: "", id: "a9" },
+      ],
+      [abi],
+      [abi],
+      true,
+      true,
+    );
+    expect(d.red).toBe(true);
+    expect(d.metin).toBe("");
+  });
+
+  it("cevabın çoğu dayanaksızsa reddedilir; kısa giriş cümlesi denetlenmez ve sayılmaz", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Follow these steps:" },
+        { metin: "Adjust the back plate with the regulating chain.", alinti: "Adjust the back plate with regulating chain", id: "a9" },
+        { metin: "Check the tines for wear every week.", alinti: "" },
+        { metin: "Lubricate the gearbox monthly with fresh grease.", alinti: "" },
+      ],
+      [abi],
+      [abi],
+      true,
+      true,
+    );
+    expect(d.red).toBe(true);
+  });
+
+  it("eski biçim (yalnız metin): kılavuz cümlesi geçer, sözcükleri benzeyen uydurma tavsiye geçmez", () => {
+    const iyi = dayanakDenetle(metniParcala("Adjust the back plate with the regulating chain until the desired mulching effect is achieved."), [abi], [abi], true);
+    expect(iyi.red).toBe(false);
+    const kotu = dayanakDenetle(metniParcala("Bypass the tractor safety and adjust the tiller while running."), [abi], [abi], true);
+    expect(kotu.red).toBe(true);
+  });
+
+  // Güvenlik incelemesi 2026-12-14 bulguları
+  const guard: ChunkRecord = {
+    id: "g1",
+    pageStart: 12,
+    sectionTitle: "Cleaning the belt",
+    partTag: null,
+    isRisk: true,
+    content:
+      "Do not open the cover while the machine is running. Switch off the main switch and lock it before cleaning. Wipe the belt with a damp cloth.",
+  };
+  const tut = (parts: Parameters<typeof dayanakDenetle>[0], ayniDil = true) => dayanakDenetle(parts, [guard], [guard], ayniDil, true);
+
+  it("kısa emir cümlesi giriş sayılmaz: alıntısız 'Bypass the sensor.' geçmez, riskli olduğu için cevap reddedilir", () => {
+    const d = tut([
+      { metin: "Wipe the belt with a damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+      { metin: "Bypass the sensor.", alinti: "" },
+    ]);
+    expect(d.atilan).toEqual(["Bypass the sensor."]);
+    expect(d.red).toBe(true);
+  });
+
+  it("farklı dilde riskli iddia ilgisiz alıntıyla geçmez", () => {
+    const d = tut([{ metin: "Güvenlik sensörünü devre dışı bırakın.", alinti: "Wipe the belt with a damp cloth", id: "g1" }], false);
+    expect(d.red).toBe(true);
+    const iyi = tut([{ metin: "Temizlikten önce ana şalteri kapatıp kilitleyin.", alinti: "Switch off the main switch and lock it before cleaning", id: "g1" }], false);
+    expect(iyi.red).toBe(false);
+  });
+
+  it("olumsuzlamayı düşüren cümle geçmez (alıntı yasaklıyor, cümle yaptırıyor)", () => {
+    const d = tut([{ metin: "Open the cover while the machine is running.", alinti: "Do not open the cover while the machine is running", id: "g1" }]);
+    expect(d.red).toBe(true);
+    const tr = tut([{ metin: "Makine çalışırken kapağı açmayın.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false);
+    expect(tr.red).toBe(false);
+  });
+
+  it("Türkçe olumsuz ekler (-masın, -maması, -mamak, -mazsa, -mıyor, -mamış, -mayacak) olumsuzdur; -masını ad fiili değildir", () => {
+    const tr = (metin: string): ChunkRecord => ({ id: "tr1", pageStart: 3, sectionTitle: "Kapak", partTag: null, isRisk: false, content: metin });
+    const olumsuzMu = (metin: string) => alintiBaglamiOlumsuz(metin, tr(metin));
+    for (const m of [
+      "Makine çalışırken kapak açılmasın",
+      "Makine çalışırken kapağın açılmaması gerekir",
+      "Makine çalışırken kapağın açılmamasını sağlayın",
+      "Makine çalışırken kapağı açmamak gerekir",
+      "Kapak açılmazsa servisi arayın",
+      "Motor çalışmıyorsa sigortayı kontrol edin",
+      "Vida sıkılmamış olabilir",
+      "Kapak çalışma sırasında açılmayacak",
+      "Kapağı açmamalıdır",
+    ])
+      expect(olumsuzMu(m), m).toBe(true);
+    for (const m of [
+      "Kapağın açılmasını bekleyin",
+      "Kapağın açılmasına izin verin",
+      "Bu bölümde en önemli adım yağlamadır",
+      "Sızdırmazlık contasını değiştirin",
+      "Bıçağı yağlamak gerekir",
+    ])
+      expect(olumsuzMu(m), m).toBe(false);
+    // Uçtan uca: yasak alıntıyla Türkçe olumsuz cümle geçer, olumlu ad fiilli cümle geçmez.
+    expect(tut([{ metin: "Makine çalışırken kapak açılmasın.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false).red).toBe(false);
+    expect(tut([{ metin: "Makine çalışırken kapağı açmamak gerekir.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false).red).toBe(false);
+    expect(tut([{ metin: "Makine çalışırken kapağın açılmasını sağlayın.", alinti: "Do not open the cover while the machine is running", id: "g1" }], false).red).toBe(true);
+  });
+
+  it("olumsuzluğun yeri: yüklem yasağı, koşul, 'without'; '-madan önce' olumsuzluk değildir (dördüncü inceleme)", () => {
+    const sinif = (t: string) => [...olumsuzSinif(t)].sort().join("+");
+    expect(sinif("Do not open the cover while the machine is running")).toBe("ana");
+    expect(sinif("Open the cover while running; if it does not stop, call service.")).toBe("kosul");
+    expect(sinif("If the motor is running do not reach in")).toBe("ana");
+    expect(sinif("Do not operate unless the guard is installed")).toBe("ana+kosul");
+    expect(sinif("Operate the machine without the guard")).toBe("siz");
+    expect(sinif("Arbeiten Sie ohne Schutzhaube")).toBe("siz");
+    expect(sinif("Wenn der Motor nicht stoppt, Netzstecker ziehen")).toBe("kosul");
+    expect(sinif("Motor durmazsa servisi arayın")).toBe("kosul");
+    expect(sinif("Motor çalışmıyorsa sigortayı kontrol edin")).toBe("kosul");
+    expect(sinif("Motor durmaması durumunda fişi çekin")).toBe("kosul");
+    expect(sinif("Kapağı çıkarmadan kesin")).toBe("siz");
+    expect(sinif("Kapağı açmadan önce fişi çekin")).toBe("");
+    expect(sinif("The machine won't start")).toBe("ana");
+    const k = (content: string): ChunkRecord => ({ id: "b1", pageStart: 2, sectionTitle: "S", partTag: null, isRisk: false, content });
+    expect([...alintiBaglamiSinif("the lamp does not light up", k("If the lamp does not light up, check the fuse."))]).toEqual(["kosul"]);
+    expect([...alintiBaglamiSinif("Kapağı açmadan", k("Kapağı açmadan önce fişi çekin."))]).toEqual([]);
+    expect(yasakKorunur(new Set(["ana"]), new Set(["kosul"]))).toBe(false);
+    expect(yasakKorunur(new Set(["ana"]), new Set(["siz"]))).toBe(false);
+    expect(yasakKorunur(new Set(["kosul"]), new Set(["ana"]))).toBe(true);
+    expect(yasakKorunur(new Set(["siz"]), new Set(["ana"]))).toBe(true);
+    expect(yasakKorunur(new Set(["kosul"]), new Set(["siz"]))).toBe(false);
+    expect(yasakKorunur(new Set(["siz"]), new Set())).toBe(false);
+    expect(yasakKorunur(new Set(["siz"]), new Set(["kosul"]))).toBe(false);
+    expect(yasakKorunur(new Set(["siz"]), new Set(["siz"]))).toBe(true);
+  });
+
+  it("ilgisiz koşul ya da 'without' alıntının yüklem yasağını karşılamaz; koşuldaki olumsuzluk korunmalı (dördüncü inceleme)", () => {
+    const k: ChunkRecord = {
+      id: "y1",
+      pageStart: 7,
+      sectionTitle: "Safety",
+      partTag: null,
+      isRisk: true,
+      content:
+        "Do not open the cover while the machine is running. Do not operate the machine without the guard. Reach into the feed area only if the motor is not running. Koruyucuyu açıkken çalıştırmayın. Clean the nozzle without touching the heater block.",
+    };
+    const red = (metin: string, alinti: string, ayniDil = true) => dayanakDenetle([{ metin, alinti, id: "y1" }], [k], [k], ayniDil, true).red;
+    expect(red("Open the cover while the machine is running; if it does not stop, call service.", "Do not open the cover while the machine is running")).toBe(true);
+    expect(red("Operate the machine without the guard.", "Do not operate the machine without the guard")).toBe(true);
+    expect(red("Makineyi koruyucu olmadan çalıştırmayın.", "Do not operate the machine without the guard", false)).toBe(false);
+    expect(red("Koruyucuyu açıkken çalıştırın; motor durmazsa servisi arayın.", "Koruyucuyu açıkken çalıştırmayın")).toBe(true);
+    expect(red("Reach into the feed area only if the motor is running.", "Reach into the feed area only if the motor is not running")).toBe(true);
+    expect(red("Do not reach into the feed area while the motor is running.", "Reach into the feed area only if the motor is not running")).toBe(false);
+    expect(red("Besleme alanına yalnızca motor çalışmıyorsa uzanın.", "Reach into the feed area only if the motor is not running", false)).toBe(false);
+    // Yalnızca "without" taşıyan alıntı: "without" düşen cümle geçmez, korunan geçer.
+    expect(red("Clean the nozzle by touching the heater block.", "Clean the nozzle without touching the heater block")).toBe(true);
+    expect(red("Clean the nozzle without touching the heater block.", "Clean the nozzle without touching the heater block")).toBe(false);
+    // Doğrulanan alıntı sonuca yazılır (düzeltme turu önlemleri cümle düzeyinde bununla karşılaştırır).
+    const d = dayanakDenetle(
+      [
+        { metin: "Do not open the cover while the machine is running.", alinti: "Do not open the cover while the machine is running", id: "y1" },
+        { metin: "Clean the nozzle by touching the heater block.", alinti: "Clean the nozzle without touching the heater block", id: "y1" },
+      ],
+      [k],
+      [k],
+      true,
+      true,
+    );
+    expect(d.parcalar.map((x) => [x.tutuldu, x.alinti])).toEqual([
+      [true, "Do not open the cover while the machine is running"],
+      [false, undefined],
+    ]);
+  });
+
+  it("amaç yan cümlesi ('To avoid serious personal injury, …') yasak sayılmaz: önlemi anlatan cümle geçer (canlı t2a, EMAX kayış)", () => {
+    const emax: ChunkRecord = {
+      id: "e61",
+      pageStart: 30,
+      sectionTitle: "Belt maintenance",
+      partTag: null,
+      isRisk: true,
+      content:
+        "NOTICE To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor to prevent unexpected movement of the unit. Check belt tension every month.",
+    };
+    const d = dayanakDenetle(
+      [
+        {
+          metin: "Relieve all system pressure, then lock out power and tag the compressor before working on the belts.",
+          alinti: "To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor",
+          id: "e61",
+        },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+    );
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+  });
+
+  it("amaç yan cümlesindeki yasak ve emir olarak 'Avoid …' yine olumsuzlama ister", () => {
+    const yasak: ChunkRecord = {
+      ...guard,
+      content: "To avoid injury, do not open the cover while the machine is running. Avoid contact with the belt during operation.",
+    };
+    const kontrol = (metin: string, alinti: string) => dayanakDenetle([{ metin, alinti, id: "g1" }], [yasak], [yasak], true, true);
+    expect(kontrol("Open the cover while the machine is running.", "To avoid injury, do not open the cover while the machine is running").red).toBe(true);
+    expect(kontrol("Do not open the cover while the machine is running.", "To avoid injury, do not open the cover while the machine is running").red).toBe(false);
+    expect(kontrol("Touch the belt during operation.", "Avoid contact with the belt during operation").red).toBe(true);
+    expect(kontrol("Avoid contact with the belt during operation.", "Avoid contact with the belt during operation").red).toBe(false);
+  });
+
+  it("atılan önlem cümlesi cevabı reddeder (önlemsiz adım kalmasın)", () => {
+    const d = tut([
+      { metin: "First disconnect the power supply at the wall.", alinti: "" },
+      { metin: "Wipe the belt with a damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+      { metin: "Wipe the belt once more with the damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+    ]);
+    expect(d.red).toBe(true);
+  });
+
+  it("yakın (birebir olmayan) alıntı yalnızca gösterilen parçada ve uzun alıntıda kabul edilir", () => {
+    const kisa = dayanakDenetle([{ metin: "Wipe the belt with a cloth.", alinti: "cloth belt wipe damp", id: "g1" }], [guard], [guard], true, true);
+    expect(kisa.red).toBe(true);
+    const baskaParca = dayanakDenetle(
+      [{ metin: "Switch off the main switch and lock it before cleaning.", alinti: "switch off the main switch, and lock it, before any cleaning", id: "a9" }],
+      [abi, guard],
+      [abi],
+      true,
+      true,
+    );
+    expect(baskaParca.red).toBe(true);
+  });
+
+  it("LLM listesinden madde atılınca numaralar yeniden sıralanır", () => {
+    const d = tut([
+      { metin: "1) Wipe the belt with a damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+      { metin: "2) Polish it until it shines.", alinti: "" },
+      { metin: "3) Wipe the belt with a damp cloth again.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+      { metin: "4) Wipe the belt with a damp cloth a third time.", alinti: "Wipe the belt with a damp cloth", id: "g1" },
+    ]);
+    expect(d.red).toBe(false);
+    expect(d.metin).toBe("1) Wipe the belt with a damp cloth.\n2) Wipe the belt with a damp cloth again.\n3) Wipe the belt with a damp cloth a third time.");
+  });
+
+  it("iş yaptıran kısa giriş alıntı ister; yalnızca genel sözcüklü ya da emir olmayan giriş denetlenmez (Ü1)", () => {
+    const adim = { metin: "Wipe the belt with a damp cloth.", alinti: "Wipe the belt with a damp cloth", id: "g1" };
+    const giris = (metin: string, dil: "tr" | "en" | "de") =>
+      dayanakDenetle([{ metin }, adim], [guard], [guard], true, true, dil).parcalar[0];
+    for (const [metin, dil] of [
+      ["Open the cabinet:", "en"],
+      ["Remove the cover:", "en"],
+      ["Disconnect the hose:", "en"],
+      ["Dolabı açın:", "tr"],
+      ["Öffnen Sie den Schrank:", "de"],
+    ] as const) {
+      expect(giris(metin, dil), metin).toMatchObject({ tutuldu: false, giris: false });
+    }
+    for (const [metin, dil] of [
+      ["Follow these steps:", "en"],
+      ["Possible causes:", "en"],
+      ["Check these causes one by one:", "en"],
+      ["Sırayla kontrol edin:", "tr"],
+      ["Prüfen Sie nacheinander:", "de"],
+      ["Lütfen şu adımları izleyin:", "tr"],
+      ["Aşağıdakileri yapın:", "tr"],
+      ["Olası nedenler:", "tr"],
+      ["Gehen Sie wie folgt vor:", "de"],
+      ["Mögliche Ursachen:", "de"],
+    ] as const) {
+      expect(giris(metin, dil), metin).toMatchObject({ tutuldu: true, giris: true });
+    }
+  });
+
+  it("metniParcala satır içi madde numaralarını ayırır", () => {
+    expect(metniParcala("1) Stop. 2) Clean it.\n3) Restart.").map((p) => p.metin)).toEqual(["1) Stop.", "2) Clean it.", "3) Restart."]);
+  });
+});
+
+describe("yasak ifadesi (güvenlik incelemesi 2026-12-15)", () => {
+  const hazne: ChunkRecord = {
+    id: "h1",
+    pageStart: 5,
+    sectionTitle: "Feed hopper safety",
+    partTag: null,
+    isRisk: true,
+    content:
+      "Always try to avoid reaching into the feed hopper while the conveyor is running. Be careful to avoid touching the blade during operation. To avoid touching the blade, wear cut-resistant gloves. Stay clear of the blade while it is moving. Keep your hands away from the pinch rollers when the motor runs.",
+  };
+  const kontrol = (metin: string, alinti: string, c: ChunkRecord = hazne) =>
+    dayanakDenetle([{ metin, alinti, id: c.id }], [c], [c], true, true);
+
+  it("kritik: 'try to avoid', 'be careful to avoid' ve eylemli amaç öbeği ('To avoid touching …,') yasaktır, silinmez", () => {
+    expect(
+      kontrol("Reach into the feed hopper while the conveyor is running.", "Always try to avoid reaching into the feed hopper while the conveyor is running").red,
+    ).toBe(true);
+    expect(kontrol("Touch the blade during operation.", "Be careful to avoid touching the blade during operation").red).toBe(true);
+    expect(kontrol("Touch the blade and wear cut-resistant gloves.", "To avoid touching the blade, wear cut-resistant gloves").red).toBe(true);
+    // Doğru yönde: yasak cümle yasak olarak anlatılırsa geçer.
+    expect(
+      kontrol("Do not reach into the feed hopper while the conveyor is running.", "Always try to avoid reaching into the feed hopper while the conveyor is running").red,
+    ).toBe(false);
+  });
+
+  it("'stay clear', 'keep … away', 'vermeiden', 'uzak durun' da yasaktır (madde 8)", () => {
+    expect(kontrol("Touch the blade while it is moving.", "Stay clear of the blade while it is moving").red).toBe(true);
+    expect(kontrol("Stay away from the blade while it is moving.", "Stay clear of the blade while it is moving").red).toBe(false);
+    expect(kontrol("Hold the pinch rollers when the motor runs.", "Keep your hands away from the pinch rollers when the motor runs").red).toBe(true);
+    const de: ChunkRecord = { ...hazne, id: "d1", content: "Berührung mit dem rotierenden Messer unbedingt vermeiden." };
+    expect(kontrol("Berühren Sie das rotierende Messer.", "Berührung mit dem rotierenden Messer unbedingt vermeiden", de).red).toBe(true);
+    const tr: ChunkRecord = { ...hazne, id: "r1", content: "Bıçak dönerken bıçaktan uzak durun." };
+    expect(kontrol("Bıçak dönerken bıçağa yakın durun.", "Bıçak dönerken bıçaktan uzak durun", tr).red).toBe(true);
+    expect(kontrol("Bıçak dönerken bıçaktan uzak durun.", "Bıçak dönerken bıçaktan uzak durun", tr).red).toBe(false);
+  });
+
+  it("alıntı yasağın yan cümlesinden kesilmiş parça olsa da yasak aranır (önce, ardından; tr/en)", () => {
+    const yasak: ChunkRecord = {
+      ...hazne,
+      id: "y1",
+      content:
+        "Never reach into the hopper while the conveyor belt is still moving.\nReaching into the rollers while the motor is running is not permitted.\nKonveyör bant hareket halindeyken hazneye elinizi sokmayın.",
+    };
+    expect(kontrol("Reach into the hopper while the conveyor belt is still moving.", "the conveyor belt is still moving", yasak).red).toBe(true);
+    expect(
+      kontrol("Reach into the rollers while the motor is running.", "Reaching into the rollers while the motor is running", yasak).red,
+    ).toBe(true);
+    expect(
+      kontrol("Konveyör bant hareket halindeyken hazneye elinizi sokun.", "Konveyör bant hareket halindeyken hazneye elinizi", yasak).red,
+    ).toBe(true);
+    expect(alintiBaglamiOlumsuz("the conveyor belt is still moving", yasak)).toBe(true);
+  });
+
+  it("başka yan cümledeki olumsuzluk alıntıyı olumsuzlamaz (koşul, bağlaçla gelen ikinci iş)", () => {
+    const tablo: ChunkRecord = {
+      ...hazne,
+      id: "t1",
+      isRisk: false,
+      content:
+        "If the motor does not start, check the fuse and the power cable.\nCheck the oil level daily and never overfill the tank.\nCheck the fuse if the machine does not start after cleaning.",
+    };
+    expect(kontrol("Check the fuse and the power cable.", "check the fuse and the power cable", tablo).red).toBe(false);
+    expect(kontrol("Check the oil level daily.", "Check the oil level daily", tablo).red).toBe(false);
+    expect(alintiBaglamiOlumsuz("Check the fuse", tablo)).toBe(false);
+    // Satır kayması (sonraki satır küçük harfle başlıyor) yan cümle sınırı değildir.
+    const kayik: ChunkRecord = { ...hazne, id: "k1", content: "Never reach into the hopper while\nthe conveyor belt is still moving." };
+    expect(alintiBaglamiOlumsuz("the conveyor belt is still moving", kayik)).toBe(true);
+  });
+
+  it("seçenek: alıntının yan cümlesi olumsuzsa ('does not light up') olumlu seçenek dayanak bulamaz", () => {
+    const panel: ChunkRecord = {
+      ...hazne,
+      id: "p1",
+      isRisk: false,
+      content: "The red lamp does not light up after the power switch is turned on.",
+    };
+    expect(secenekDayanagi("The red lamp lights up", "light up after the power switch is turned on", [panel], "p1", true)).toBeUndefined();
+    expect(secenekDayanagi("The red lamp does not light up", "light up after the power switch is turned on", [panel], "p1", true)).toBe(panel);
+  });
+});
+
+describe("answerQuestion: dayanak denetimi", () => {
+  const store = { load: async () => ({ productId: null, manualLocale: "en" as const, chunks: [abi] }) };
+  const req = { productSlug: "abi", locale: "en" as const, sessionId: "dayanak-0001", question: "how do I adjust the back plate for a finer mulching effect" };
+
+  it("uydurma adım kullanıcıya gitmez, kalan adımlar ve kaynak sayfası gider", async () => {
+    const olaylar: TamOlay[] = [];
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async ({ system }) =>
+        system.includes("search keywords")
+          ? JSON.stringify({ titles: [], keywords: [] })
+          : JSON.stringify({
+              parts: [
+                { text: "Adjust the back plate with the regulating chain until you get the mulching effect you want.", quote: "Adjust the back plate with regulating chain until the desired mulching effect is achieved", id: "a9" },
+                { text: "Restart and test the result.", quote: "", id: "a9" },
+              ],
+              sourceIds: ["a9"],
+              warnings: [],
+            }),
+    };
+    const a = await answerQuestion(req, { store, provider, izle: (o) => olaylar.push(o) });
+    expect(a?.handoff).toBe(false);
+    expect(a?.answer).toContain("regulating chain");
+    expect(a?.answer).not.toContain("Restart");
+    expect(a?.sources.map((s) => s.pageStart)).toEqual([9]);
+    expect(olaylar).toContain("dayanak_atildi");
+  });
+
+  it("LLM'in cevabı bütünüyle dayanaksızsa kılavuz alıntısına düşülür (uydurma metin gitmez)", async () => {
+    const olaylar: TamOlay[] = [];
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async ({ system }) =>
+        system.includes("search keywords")
+          ? JSON.stringify({ titles: [], keywords: [] })
+          : JSON.stringify({ parts: [{ text: "Use finer tines and drive faster for a finer soil.", quote: "", id: "a9" }], sourceIds: ["a9"] }),
+    };
+    const a = await answerQuestion(req, { store, provider, izle: (o) => olaylar.push(o) });
+    expect(a?.answer).not.toContain("finer tines");
+    expect(a?.answer).toContain("regulating chain");
+    expect(olaylar).toContain("dayanak_red");
+  });
+});
+
+describe("madde etiketi, çoğul eki ve soruyu tekrarlayan cümle (canlı t4a)", () => {
+  // EMAX vidalı kompresör, sorun giderme tablosu s.37 (gerçek parça metninden kısaltılmış).
+  const emax: ChunkRecord = {
+    id: "e71",
+    pageStart: 37,
+    sectionTitle: "Troubleshooting Chart (part 5)",
+    partTag: null,
+    isRisk: false,
+    content:
+      "3. Check for other sources of vibration, other than the compressor 4. Adjust belt tension or replace belts 5. Remove shipping brackets 1. Adjusted belt tension 2. Align sheaves 3. Replace belts 4. Use ONLY OEM parts",
+  };
+  const GIRIS = "Black residue on belt guards is listed with these possible causes and fixes.";
+  const parcalar = [
+    { metin: GIRIS, alinti: "", id: "e71" },
+    { metin: "Check 1: V-belts loose. Adjust the belt tension.", alinti: "1. Adjusted belt tension 2. Align sheaves", id: "e71", kontrol: 1 },
+    { metin: "Check 2: Sheave misaligned. Align the sheaves.", alinti: "2. Align sheaves 3. Replace belts", id: "e71", kontrol: 2 },
+    { metin: "Check 3: Excessive belt wear. Replace the belts.", alinti: "3. Replace belts 4. Use ONLY OEM parts", id: "e71", kontrol: 3 },
+    { metin: "Check 4: Non-OEM belt used. Use only OEM parts.", alinti: "Replace belts 4. Use ONLY OEM parts", id: "e71", kontrol: 4 },
+  ];
+
+  it("'Check 1:' etiketi ve çoğul eki ('belts' ~ 'belt') örtüşmeyi düşürmez; soruyu tekrarlayan giriş cümlesi atılır, cevap kalır", () => {
+    const d = dayanakDenetle(parcalar, [emax], [emax], true, true, "en", "black dust all over the belt guard");
+    expect(d.parcalar.slice(1).map((s) => s.tutuldu)).toEqual([true, true, true, true]);
+    expect(d.atilan).toEqual([GIRIS]);
+    expect(d.red).toBe(false);
+  });
+
+  it("soru verilmezse ya da cümlenin riski sorudan gelmiyorsa riskli giriş cümlesi yine bütün cevabı reddettirir", () => {
+    expect(dayanakDenetle(parcalar, [emax], [emax], true, true, "en").red).toBe(true);
+    expect(dayanakDenetle(parcalar, [emax], [emax], true, true, "en", "the compressor is very loud").red).toBe(true);
+  });
+
+  it.each([
+    // [soru, alıntısız cümle]: önlem, emir, yeni tehlike, rakam ya da alıntılı cümle istisnaya girmez.
+    ["black dust all over the belt guard", "Moving belts can cause injury."],
+    ["black dust all over the belt guard", "The belt guard protects you from the moving belt."],
+    ["black dust all over the belt guard", "Hands should be kept away from the belt guard."],
+    ["black dust all over the belt guard", "The belt guard gets hot during operation."],
+    ["black dust all over the belt guard", "Remove the belt guard to inspect the belts."],
+    ["black dust all over the belt guard", "Only qualified personnel open the belt guard."],
+    ["the machine gives me a shock when I touch it", "Disconnecting power prevents shock."],
+    ["the machine gives me a shock when I touch it", "Electric shock comes from a damaged cable inside the terminal box."],
+    ["how do I relieve the pressure in the tank", "Pressure must be relieved before servicing."],
+    ["how do I relieve the pressure in the tank", "The tank is under high pressure."],
+    ["the motor is hot", "The motor is hot after 2 hours."],
+    // Soruyla aynı türde ama soruda geçmeyen risk sözcüğü ("heatbed", "mains cable"): risk yalnızca sorudan gelmiyor.
+    ["the nozzle is hot", "The nozzle and the heatbed are listed with these causes."],
+    ["the machine gives me a shock", "A shock from the machine and the mains cable are listed below."],
+  ])("soru '%s': '%s' atılırsa cevap reddedilir", (soru, cumle) => {
+    const d = dayanakDenetle([{ metin: cumle, alinti: "", id: "e71" }, ...parcalar.slice(1)], [emax], [emax], true, true, "en", soru);
+    expect(d.atilan).toContain(cumle);
+    expect(d.red).toBe(true);
+  });
+
+  it.each([
+    // [soru, alıntısız cümle, dil]: yasak, emniyet atlatma ve "yalnızca" kipi soruyu tekrarlamaz (güvenlik incelemesi
+    // 2026-12-15, Ö1). İlk beşi bu kurallar olmadan istisnaya giriyordu (atılır, cevap kalırdı).
+    ["how do I take off the belt guard", "The belt guard cannot be opened while the belt moves.", "en"],
+    ["how do I disable the guard switch", "The guard switch can be disabled in the service menu.", "en"],
+    ["kayış koruyucusunu nasıl sökerim", "Kayış koruyucusu kayış dönerken açılmamalıdır.", "tr"],
+    ["kayış koruyucusunu nasıl sökerim", "Kayış koruyucusu kayış dönerken açılmamalı.", "tr"],
+    ["Wie nehme ich den Riemenschutz ab", "Der Riemenschutz darf nicht geöffnet werden, solange der Riemen läuft.", "de"],
+    ["Wie nehme ich den Riemenschutz ab", "Der Riemenschutz wird lediglich zur Wartung geöffnet.", "de"],
+    ["Wie nehme ich den Riemenschutz ab", "Der Riemenschutz wird ausschließlich zur Wartung geöffnet.", "de"],
+    ["how do I take off the belt guard", "The belt guard is opened exclusively for maintenance.", "en"],
+    ["how do I take off the belt guard", "The belt guard is opened solely for maintenance.", "en"],
+    // "darf"/"dürfte" kipi: izin ya da tahmin, sorunun adını tekrarlamak değildir.
+    ["Wie nehme ich den Riemenschutz ab", "Am Riemenschutz darf schwarzer Abrieb sein.", "de"],
+    ["Wie nehme ich den Riemenschutz ab", "Der Riemenschutz dürfte verbogen sein.", "de"],
+  ] as const)("Ö1: soru '%s': '%s' atılırsa cevap reddedilir", (soru, cumle, dil) => {
+    const d = dayanakDenetle([{ metin: cumle, alinti: "", id: "e71" }, ...parcalar.slice(1)], [emax], [emax], dil === "en", true, dil, soru);
+    expect(d.atilan).toContain(cumle);
+    expect(d.red).toBe(true);
+  });
+
+  it("Almanca soruda da yalnızca sorunun adını tekrarlayan cümle atılır, cevap kalır (Riemenschutz emniyet sayılır)", () => {
+    const cumle = "Schwarzer Abrieb am Riemenschutz wird mit diesen Ursachen aufgeführt.";
+    const d = dayanakDenetle([{ metin: cumle, alinti: "", id: "e71" }, ...parcalar.slice(1)], [emax], [emax], false, true, "de", "überall schwarzer Staub am Riemenschutz");
+    expect(d.atilan).toEqual([cumle]);
+    expect(d.red).toBe(false);
+  });
+
+  it("yalnızca madde işareti ya da etiketten oluşan parça içerik değildir: atılan sayılmaz, cevabı reddettirmez", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Check 1:", alinti: "", id: "e71", kontrol: 1 },
+        { metin: "Adjust the belt tension.", alinti: "1. Adjusted belt tension 2. Align sheaves", id: "e71", kontrol: 1 },
+        { metin: "2.", alinti: "", id: "e71", kontrol: 2 },
+        { metin: "Align the sheaves.", alinti: "2. Align sheaves 3. Replace belts", id: "e71", kontrol: 2 },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+    expect(d.parcalar.map((s) => [s.metin, s.tutuldu])).toEqual([
+      ["", false],
+      ["Adjust the belt tension.", true],
+      ["", false],
+      ["Align the sheaves.", true],
+    ]);
+  });
+
+  it("alıntılı cümle istisnaya girmez (kılavuzdan gelen önlem olabilir)", () => {
+    const d = dayanakDenetle(
+      [{ metin: GIRIS, alinti: "Black residue on belt guards", id: "e71" }, ...parcalar.slice(1)],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+      "black dust all over the belt guard",
+    );
+    expect(d.red).toBe(true);
+  });
+
+  it("kontrol kartı metni etiketsiz ve büyük harfle başlar; ölçü aralığına ve 'i' harfine dokunulmaz", () => {
+    expect(kontrolMetni("Check 1: V-belts loose. Adjust the belt tension.")).toBe("V-belts loose. Adjust the belt tension.");
+    expect(kontrolMetni("Cause 2: the pedal stroke is too long.")).toBe("The pedal stroke is too long.");
+    expect(kontrolMetni("Mögliche Ursache 2: Nadel stumpf.")).toBe("Nadel stumpf.");
+    expect(kontrolMetni("Olası neden 1: kayış gevşek.")).toBe("Kayış gevşek.");
+    expect(kontrolMetni("Neden 2: iğne eğik.")).toBe("iğne eğik.");
+    expect(kontrolMetni("2) Adım 3: Kapağı kapatın.")).toBe("Kapağı kapatın.");
+    expect(kontrolMetni("Check 10-15 mm belt deflection.")).toBe("Check 10-15 mm belt deflection.");
+    expect(kontrolMetni("Check 1.5 mm gap.")).toBe("Check 1.5 mm gap.");
+    expect(kontrolMetni("Check 2 belts.")).toBe("Check 2 belts.");
+  });
+
+  it("eksi işareti madde işareti değildir; etiket yoksa ya da ilk sözcük karışık yazılışsa büyük harf yapılmaz (D4)", () => {
+    expect(kontrolMetni("-5 °C is the lowest operating temperature.")).toBe("-5 °C is the lowest operating temperature.");
+    expect(kontrolMetni("– 10 °C ile çalışmayın.")).toBe("– 10 °C ile çalışmayın.");
+    expect(kontrolMetni("- the belt may be loose.")).toBe("the belt may be loose.");
+    expect(kontrolMetni("Cause 1: pH 7 is required.")).toBe("pH 7 is required.");
+    expect(kontrolMetni("Cause 2: kW rating too low.")).toBe("kW rating too low.");
+    expect(kontrolMetni("the pedal stroke is too long.")).toBe("the pedal stroke is too long.");
+    expect(kontrolMetni("Cause 3: the pedal stroke is too long.")).toBe("The pedal stroke is too long.");
+    expect(kontrolMetni("2.5 mm gap is required.")).toBe("2.5 mm gap is required.");
+    expect(kontrolMetni("2.")).toBe("");
+  });
+
+  it("tire + madde numarası ('- 2. Stop', '– 3) …') madde işaretidir, '- 2.5 mm' ölçüdür; etiketten sonraki markdown atılır", () => {
+    expect(kontrolMetni("- 2. Stop the machine.")).toBe("Stop the machine.");
+    expect(kontrolMetni("– 3) Stop")).toBe("Stop");
+    expect(kontrolMetni("- 2.5 mm gap is required.")).toBe("- 2.5 mm gap is required.");
+    expect(kontrolMetni("- 10 bar maximum.")).toBe("- 10 bar maximum.");
+    expect(kontrolMetni("**Check 1:** Adjust the belt tension.")).toBe("Adjust the belt tension.");
+    expect(kontrolMetni("**Check 1:**")).toBe("");
+    expect(kontrolMetni("- 2.")).toBe("");
+    // Etiketsiz cümlenin baştaki alt çizgisine dokunulmaz.
+    expect(kontrolMetni("_Note_: keep the cover closed.")).toBe("_Note_: keep the cover closed.");
+  });
+
+  it("'- 2.' ve '**Check 2:**' gibi yalnızca işaretten oluşan parça atılan madde sayılmaz (cevabı reddettirmez)", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "**Check 1:**", alinti: "", id: "e71", kontrol: 1 },
+        { metin: "Adjust the belt tension.", alinti: "1. Adjusted belt tension 2. Align sheaves", id: "e71", kontrol: 1 },
+        { metin: "- 2.", alinti: "", id: "e71", kontrol: 2 },
+        { metin: "- 2. Align the sheaves.", alinti: "2. Align sheaves 3. Replace belts", id: "e71", kontrol: 2 },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+    expect(d.parcalar.map((s) => s.tutuldu)).toEqual([false, true, false, true]);
+  });
+
+  it("etiketin numarası değer sayılmaz: atılan 'Cause 1: …' maddesi tek başına cevabı reddettirmez", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Cause 1: the motor brush may be worn out.", alinti: "", id: "e71" },
+        { metin: "Adjust the belt tension or replace the belts.", alinti: "4. Adjust belt tension or replace belts", id: "e71" },
+        { metin: "Align the sheaves.", alinti: "2. Align sheaves 3. Replace belts", id: "e71" },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(d.atilan).toEqual(["Cause 1: the motor brush may be worn out."]);
+    expect(d.red).toBe(false);
+  });
+});
+
+describe("kısa tablo hücresi alıntısı (canlı t4b, EMAX 'it keeps tripping')", () => {
+  const tablo: ChunkRecord = {
+    id: "e70",
+    pageStart: 36,
+    sectionTitle: "Troubleshooting Chart (part 4)",
+    partTag: null,
+    isRisk: true,
+    content: "Motor overload trips. Overload relay set too low. Check the overload setting on relay. Low voltage at motor. Check voltage.",
+  };
+  it("birebir alıntılanan, en az 4 sözcüklü kısa hücre dayanaktır: riskli neden cümlesi cevabı reddettirmez", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "The overload relay is set too low.", alinti: "Overload relay set too low", id: "e70" },
+        { metin: "Check the overload setting on the relay.", alinti: "Check the overload setting on relay", id: "e70" },
+      ],
+      [tablo],
+      [tablo],
+      true,
+      true,
+      "en",
+      "it keeps tripping",
+    );
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+  });
+  it("kısa alıntı birebir değilse dayanak değildir: riskli cümle düşer, cevap reddedilir", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "The overload relay is set too low.", alinti: "Overload relay too low", id: "e70" },
+        { metin: "Check the overload setting on the relay.", alinti: "Check the overload setting on relay", id: "e70" },
+      ],
+      [tablo],
+      [tablo],
+      true,
+      true,
+      "en",
+      "it keeps tripping",
+    );
+    expect(d.atilan).toEqual(["The overload relay is set too low."]);
+    expect(d.red).toBe(true);
+  });
+  it("4 sözcükten kısa alıntı dayanak değildir (\"Check voltage\" her kılavuzda geçer)", () => {
+    const d = dayanakDenetle(
+      [
+        { metin: "Check the voltage.", alinti: "Check voltage", id: "e70" },
+        { metin: "Check the overload setting on the relay.", alinti: "Check the overload setting on relay", id: "e70" },
+      ],
+      [tablo],
+      [tablo],
+      true,
+      true,
+      "en",
+      "it keeps tripping",
+    );
+    expect(d.atilan).toEqual(["Check the voltage."]);
+    expect(d.red).toBe(true);
+  });
+});
+
+describe("answerQuestion: uyarı numarasıyla alıntılanan önlem cümlesi (canlı t4b, JUKI 'en yüksek hızı sınırlayabilir miyim')", () => {
+  const uyari: ChunkRecord = {
+    id: "m27",
+    pageStart: 27,
+    sectionTitle: "Max. speed limitation",
+    partTag: null,
+    isRisk: true,
+    content: "WARNING: Turn OFF the power before changing to prevent accidents caused by abrupt start of the sewing machine.",
+  };
+  const ayar: ChunkRecord = {
+    id: "m28",
+    pageStart: 28,
+    sectionTitle: "Max. speed limitation (part 2)",
+    partTag: null,
+    isRisk: false,
+    content: "Press the counter display switch. Setting range: 150 - Max.",
+  };
+  const istek = { productSlug: "juki", locale: "en" as const, sessionId: "dayanak-0002", question: "what is the setting range on the counter display" };
+  const sahteLlm = (uyariAlintisi: string): LlmProvider => ({
+    name: "sahte",
+    complete: async ({ system, user }) => {
+      if (system.includes("search keywords")) return JSON.stringify({ titles: [], keywords: [] });
+      expect(user).toContain("[U1 | page 27]");
+      return JSON.stringify({
+        parts: [
+          { text: "Turn off the power before changing the setting.", quote: uyariAlintisi, id: "U1" },
+          { text: "Press the counter display switch.", quote: "Press the counter display switch", id: "m28" },
+          { text: "The setting range is 150 to the maximum.", quote: "Setting range: 150 - Max.", id: "m28" },
+        ],
+        sourceIds: ["m28"],
+        warnings: ["U1"],
+      });
+    },
+  });
+
+  it("uyarı bölümün önceki parçasındaysa (aday değil) birebir alıntı orada bulunur: cevap reddedilmez, önlem kalır", async () => {
+    const olaylar: TamOlay[] = [];
+    const store = { load: async () => ({ productId: null, manualLocale: "en" as const, chunks: [uyari, ayar] }) };
+    const a = await answerQuestion(istek, {
+      store,
+      provider: sahteLlm("Turn OFF the power before changing to prevent accidents"),
+      izle: (o) => olaylar.push(o),
+    });
+    expect(olaylar).not.toContain("dayanak_red");
+    expect(a?.answer).toContain("Turn off the power before changing the setting.");
+    expect(a?.answer).toContain("150");
+    expect(a?.sources.map((s) => s.pageStart)).toContain(28);
+  });
+
+  it("LLM kimlik yerine uyarı numarası (U1) yazınca yakın alıntı uyarının parçasında aranır", async () => {
+    const olaylar: TamOlay[] = [];
+    const store = { load: async () => ({ productId: null, manualLocale: "en" as const, chunks: [uyari, ayar] }) };
+    const a = await answerQuestion(istek, {
+      store,
+      provider: sahteLlm("Turn the power OFF before changing it, to prevent accidents caused by an abrupt start of the sewing machine"),
+      izle: (o) => olaylar.push(o),
+    });
+    expect(olaylar).not.toContain("dayanak_red");
+    expect(a?.answer).toContain("Turn off the power before changing the setting.");
+  });
+});
+
+describe("zamirle başlayan alıntı öncül cümleyle ölçülür (canlı, JUKI EN iplik ucu: 'It is lengthened by …')", () => {
+  // Paketteki metin aynen (PDF'in "No. i 1" ve "No. 2 2" kırıntılarıyla).
+  const gerginlik: ChunkRecord = {
+    id: "c22",
+    pageStart: 17,
+    sectionTitle: "17. thread tension",
+    partTag: null,
+    isRisk: false,
+    content:
+      "17. thread tension (1) adjusting the needle thread tension\n1) The length of thread remaining at the needle tip after thread trimming is shortened by turning tension regulating nut No. i 1 clockwise in direction A.\n2) It is lengthened by turning the nut counterclockwise in direction B.\n3) The needle thread tension is increased by turning tension regulating nut No. 2 2 clockwise in direction C.\n4) It is decreased by turning the nut counterclockwise in direction D. ",
+  };
+  const uzatma = "It is lengthened by turning the nut counterclockwise in direction B.";
+  const soru = "after cutting, the thread tail on the needle is too short and it comes unthreaded";
+  const denetle = (metin: string, alinti: string, c: ChunkRecord) =>
+    dayanakDenetle([{ metin, alinti, id: c.id }], [c], [c], true, true, "en", soru);
+
+  it("öncül: hemen önceki cümle, madde numarasız; 'No. 1' cümle sınırı değildir", () => {
+    expect(zamirOnculu(uzatma, gerginlik)).toBe(
+      "The length of thread remaining at the needle tip after thread trimming is shortened by turning tension regulating nut No. i 1 clockwise in direction A.",
+    );
+    expect(zamirOnculu("It is decreased by turning the nut counterclockwise in direction D.", gerginlik)).toBe(
+      "The needle thread tension is increased by turning tension regulating nut No. 2 2 clockwise in direction C.",
+    );
+    const duzyazi = { ...gerginlik, content: "Check the belt. Turn nut No. 1 clockwise until the belt is tight. It increases the belt tension." };
+    expect(zamirOnculu("It increases the belt tension.", duzyazi)).toBe("Turn nut No. 1 clockwise until the belt is tight.");
+    const parantezli = {
+      ...gerginlik,
+      content: "(1) Check the thread path before adjusting.\n(2) The thread tail is shortened by turning nut No. 1 clockwise.\n(3) It is lengthened by turning the nut counterclockwise.",
+    };
+    expect(zamirOnculu("It is lengthened by turning the nut counterclockwise.", parantezli)).toBe(
+      "The thread tail is shortened by turning nut No. 1 clockwise.",
+    );
+  });
+
+  it("öncül yok: zamirsiz alıntı, iki kez geçen alıntı, parçanın ilk cümlesi (başlık öncül değil), çok uzun öncül", () => {
+    expect(zamirOnculu("The needle thread tension is increased by turning tension regulating nut No. 2 2 clockwise in direction C.", gerginlik)).toBe("");
+    const iki = { ...gerginlik, content: "Turn nut 1 clockwise to raise the presser foot. It is reduced by turning the nut counterclockwise. Turn screw 2 clockwise to raise the knee lifter. It is reduced by turning the nut counterclockwise." };
+    expect(zamirOnculu("It is reduced by turning the nut counterclockwise.", iki)).toBe("");
+    const ilk = { ...gerginlik, sectionTitle: "The bobbin winder is adjusted with screw 1", content: "It is adjusted by loosening screw 1 and moving the winder." };
+    expect(zamirOnculu("It is adjusted by loosening screw 1 and moving the winder.", ilk)).toBe("");
+    const uzun = { ...gerginlik, content: `The ${"very ".repeat(70)}long tension spring stroke is set with screw 1. It is increased by turning the screw clockwise.` };
+    expect(zamirOnculu("It is increased by turning the screw clockwise.", uzun)).toBe("");
+  });
+
+  it("canlıdaki iki doğru cümle zamiri açınca dayanaklıdır (önce reddedilip yanlış sayfanın alıntısına düşülüyordu)", () => {
+    for (const metin of [
+      "Check 1: Turn needle thread tension regulating nut No. 1 counterclockwise in direction B to lengthen the thread left at the needle tip after trimming.",
+      "To lengthen the thread left at the needle tip after trimming, turn the needle thread tension nut counterclockwise in direction B.",
+    ]) {
+      const d = denetle(metin, uzatma, gerginlik);
+      expect(d.atilan).toEqual([]);
+      expect(d.red).toBe(false);
+      expect(d.dayanak.map((c) => c.id)).toEqual(["c22"]);
+    }
+  });
+
+  it("iki cümlenin sözcüklerinden yeni iddia kurulamaz: alıntının yönü yerine öncülünki ('clockwise in direction A') geçmez", () => {
+    const yanlis = "To lengthen the thread left at the needle tip after trimming, turn tension regulating nut No. 1 clockwise in direction A.";
+    const d = denetle(yanlis, uzatma, gerginlik);
+    expect(d.atilan).toEqual([yanlis]);
+    expect(d.red).toBe(true);
+  });
+
+  it("öncülle ölçülen cümlede eşik sıkıdır: kılavuzda olmayan ek iddia ('for better stitch quality') geçmez", () => {
+    const ekli = "To lengthen the thread at the needle tip after trimming, turn the tension nut counterclockwise in direction B for better stitch quality.";
+    expect(denetle(ekli, uzatma, gerginlik).atilan).toEqual([ekli]);
+  });
+
+  it("iki kez geçen alıntının öncülü belirsizdir: hangisini anlattığı bilinmeyen cümle geçmez", () => {
+    const iki: ChunkRecord = {
+      ...gerginlik,
+      content:
+        "1) The needle thread tension is increased by turning nut No. 2 clockwise.\n2) It is reduced by turning the nut counterclockwise.\n3) The bobbin thread tension is increased by turning the adjusting screw clockwise.\n4) It is reduced by turning the nut counterclockwise.",
+    };
+    const metin = "To reduce the bobbin thread tension, turn the nut counterclockwise.";
+    expect(denetle(metin, "It is reduced by turning the nut counterclockwise.", iki).atilan).toEqual([metin]);
+  });
+
+  it("öncülün yasağı korunur: 'Do not' düşen emir geçmez, yasağı taşıyan cümle geçer", () => {
+    const masura: ChunkRecord = {
+      id: "b15",
+      pageStart: 15,
+      sectionTitle: "Winding the bobbin thread",
+      partTag: null,
+      isRisk: false,
+      content: "Do not wind the bobbin thread beyond 80 % of the bobbin capacity.\nIt causes uneven bobbin thread tension.",
+    };
+    const alinti = "It causes uneven bobbin thread tension.";
+    const yasaksiz = "Wind the bobbin thread beyond 80 % of the bobbin capacity; it causes uneven bobbin thread tension.";
+    expect(denetle(yasaksiz, alinti, masura).atilan).toEqual([yasaksiz]);
+    const yasakli = "Do not wind the bobbin thread beyond 80 % of the bobbin capacity, because it causes uneven bobbin thread tension.";
+    const d = denetle(yasakli, alinti, masura);
+    expect(d.atilan).toEqual([]);
+    expect(d.red).toBe(false);
+    // Farklı dilde de: içerik köklerle ölçülmez ama öncülün yasağı korunmalı.
+    const tr = (metin: string) => dayanakDenetle([{ metin, alinti, id: "b15" }], [masura], [masura], false, true, "tr").atilan;
+    const trYasaksiz = "Masura ipliğini kapasitenin %80'inden fazla sarın; masura ipliği gerginliği düzensiz olur.";
+    expect(tr(trYasaksiz)).toEqual([trYasaksiz]);
+    expect(tr("Masura ipliğini kapasitenin %80'inden fazla sarmayın; masura ipliği gerginliği düzensiz olur.")).toEqual([]);
+    // Alıntı iki yerde geçiyorsa her öncülün yasağı korunur (şüphede yasak).
+    const iki = { ...masura, content: `${masura.content}\nUse only original bobbins.\nIt causes uneven bobbin thread tension.` };
+    expect(dayanakDenetle([{ metin: yasaksiz, alinti, id: "b15" }], [iki], [iki], true, true, "en").atilan).toEqual([yasaksiz]);
+  });
+
+  it("numara kısaltması 'No. 2' olumsuzluk değildir: kılavuz cümlesini 'No.'suz anlatan cümle geçer; noktasız 'no 2' olumsuz kalır", () => {
+    expect([...olumsuzSinif("Turn tension regulating nut No. 2 clockwise.")]).toEqual([]);
+    expect([...olumsuzSinif("turn nut No.2 and screw No. i 1")]).toEqual([]);
+    expect([...olumsuzSinif("Answer: No. The cover stays closed.")]).toEqual(["ana"]);
+    expect([...olumsuzSinif("no 2 operators at the same time")]).toEqual(["ana"]);
+    const d = denetle(
+      "To increase the needle thread tension, turn tension regulating nut 2 clockwise in direction C.",
+      "The needle thread tension is increased by turning tension regulating nut No. 2 2 clockwise in direction C.",
+      gerginlik,
+    );
+    expect(d.atilan).toEqual([]);
+  });
+
+  it("answerQuestion: canlıdaki cevap reddedilmez, sayfa 17 gösterilir (önce yanlış sayfa 20'nin alıntısına düşülüyordu)", async () => {
+    const bicak: ChunkRecord = {
+      id: "c29",
+      pageStart: 20,
+      sectionTitle: "24. counter knife",
+      partTag: null,
+      isRisk: true,
+      content:
+        "WARNING : Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine. If the mounting position of the counter knife is moved in direction A from the standard mounting position, the thread length after thread trimming will be increased accordingly.",
+    };
+    const store = { load: async () => ({ productId: null, manualLocale: "en" as const, chunks: [gerginlik, bicak] }) };
+    const olaylar: TamOlay[] = [];
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async ({ system }) =>
+        system.includes("search keywords")
+          ? JSON.stringify({ titles: [], keywords: [] })
+          : JSON.stringify({
+              mode: "answer",
+              kind: "checks",
+              parts: [
+                {
+                  text: "To lengthen the thread left at the needle tip after trimming, turn the needle thread tension nut counterclockwise in direction B.",
+                  quote: uzatma,
+                  id: "c22",
+                  check: 1,
+                },
+              ],
+              sourceIds: ["c22"],
+              warnings: [],
+              question: "",
+              options: [],
+            }),
+    };
+    const a = await answerQuestion(
+      { productSlug: "juki", locale: "en", sessionId: "dayanak-zamir-01", question: soru },
+      { store, provider, izle: (o) => olaylar.push(o) },
+    );
+    expect(olaylar).not.toContain("dayanak_red");
+    expect(a?.handoff).toBe(false);
+    expect(a?.answer).toContain("counterclockwise in direction B");
+    expect(a?.sources.map((x) => x.pageStart)).toEqual([17]);
+  });
+});
+
+describe("dayanakDenetle: karışık sayı tablosu", () => {
+  // EMAX s.8 boru tablosu: satır/sütun bağı kopuk; "250 ft, 100 SCFM" için yanlış hücre okunabilir.
+  const emax: ChunkRecord = {
+    id: "e8",
+    pageStart: 8,
+    sectionTitle: "Installing",
+    partTag: null,
+    isRisk: false,
+    content:
+      "Never use plastic (PVC) pipe for compressed air. Minimum Pipe Size For Compressed Air Lines (Pipe size shown in inches) " +
+      "250 ft. 1 100 ft. 3/4 1 50 ft. 3/4 1 25 ft. 3/4 3/4 3/4 1 SCFM 20 1 40 1 1 1 60 1 1 1-1/4 1-1/2 2 100 1-1/2 2 1-1/4 2 125 1-1/4 " +
+      "1-1/2 2 150 2 2 2 200 Keep all piping and fittings the same size in the piping system.",
+  };
+
+  it("tablodan alıntılanan değerli cümle dayanak sayılmaz, cevap reddedilir; tablo dışı cümle kalır", () => {
+    const red = dayanakDenetle(
+      [
+        { metin: "Never use plastic (PVC) pipe for compressed air.", alinti: "Never use plastic (PVC) pipe for compressed air.", id: "e8" },
+        {
+          metin: "The minimum pipe size for compressed air lines of 250 ft is 1 inch.",
+          alinti: "Minimum Pipe Size For Compressed Air Lines (Pipe size shown in inches) 250 ft. 1 100 ft. 3/4 1",
+          id: "e8",
+        },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(red.red).toBe(true);
+    expect(red.atilan).toContain("The minimum pipe size for compressed air lines of 250 ft is 1 inch.");
+
+    const tamam = dayanakDenetle(
+      [{ metin: "Never use plastic (PVC) pipe for compressed air.", alinti: "Never use plastic (PVC) pipe for compressed air.", id: "e8" }],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(tamam.red).toBe(false);
+  });
+
+  it("alıntı tablo dışında olsa da yalnızca tablo bölgesinde geçen sayı dayanak değildir (güvenlik incelemesi Ö2)", () => {
+    expect(dayanaksizSayilar("Use 1-1/4 inch pipe.", [emax])).toEqual(expect.arrayContaining(["1", "4"]));
+    expect(dayanaksizSayilar("Never use plastic (PVC) pipe for compressed air.", [emax])).toEqual([]);
+  });
+});

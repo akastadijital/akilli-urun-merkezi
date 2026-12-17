@@ -43,6 +43,11 @@ export interface Viewer3DProps {
 export interface ChatSource {
   chunkId: string;
   pageStart: number;
+  /**
+   * Parça birden çok sayfaya yayılıyorsa son sayfası (yalnızca pageStart'tan büyükse gelir). Gösterim "sayfa 59–60":
+   * parçanın içinde sayfa sınırı işaretli değil, bilgi ikinci sayfada olabilir (canlı ölçüm 2026-12-14, JUKI E811).
+   */
+  pageEnd?: number;
   sectionTitle: string;
 }
 
@@ -62,10 +67,33 @@ export interface ChatAnswer {
   handoff: boolean;
   /** Netleştirici soru (seçenekleri yalnızca kılavuzun kendi bölüm başlıklarından gelir); yoksa cevap kesindir. */
   followUp?: string;
-  /** followUp için dokunmatik seçenekler (kılavuz bölüm başlıkları). Seçilen metin yeni soru olarak geri gönderilir. */
+  /**
+   * followUp için dokunmatik seçenekler. Seçilen metin yeni soru olarak geri gönderilir. Seçenekler kılavuzun kendi bölüm
+   * başlıkları ya da (2026-12-14) kullanıcının dilinde kısa durum tarifleri; her tarif kılavuzdan birebir alıntıyla doğrulanır.
+   */
   choices?: string[];
-  /** Yalnızca handoff'ta: kişisel veri içermeyen kısa arıza özeti (kod / parça / yakın bölüm); servis baştan sormasın. */
+  /**
+   * `choices` ile aynı uzunlukta: her seçeneğin dayandığı kılavuz parçası (sayfa); kılavuza bağlı olmayan seçenekte ("Hiçbiri")
+   * null. İstemci seçilen seçeneğin `chunkId`'sini `ChatRequest.choiceChunkId` olarak geri gönderir.
+   */
+  choiceSources?: (ChatSource | null)[];
+  /**
+   * Adım adım kontrol: kılavuzun bir arıza için saydığı olası nedenler, kılavuzdaki sırayla (en az 2). Arayüz kontrolleri tek
+   * tek gösterir ("Düzeldi" / "Sorun sürüyor"); hepsi denenince servise yönlendirir. `answer` yine cevabın tam metnidir
+   * (alanı tanımayan istemci onu gösterir). `intro`: her zaman gösterilecek giriş/önlem cümleleri (boş olabilir).
+   */
+  checks?: { intro: string; items: ChatCheck[] };
+  /**
+   * Yalnızca handoff'ta: kişisel veri içermeyen kısa arıza özeti (kılavuzda geçen kod / ilgili bölüm başlığı), etiketler sayfa
+   * dilinde; servis baştan sormasın. Seçili 3D parçayı sunucu yazmaz: istemci kendi gösterdiği parça adıyla ekler.
+   */
   serviceSummary?: string;
+}
+
+/** Adım adım kontrolün bir maddesi: kullanıcının dilinde, kılavuzdan cümle cümle dayanaklı metin ve dayandığı sayfalar. */
+export interface ChatCheck {
+  text: string;
+  sources: ChatSource[];
 }
 
 /** Sohbet geçmişi turu. Yalnızca tarayıcıda tutulur; sunucu saklamaz. */
@@ -85,4 +113,9 @@ export interface ChatRequest {
   partContext?: PartTag;
   /** Yalnızca /demo/... sayfası gönderir: süresi dolmamış demo ürünün TASLAK kılavuzundan cevap (docs/kararlar.md). Gerçek ürün etkilenmez. */
   demo?: boolean;
+  /**
+   * Kullanıcı bir seçeneğe dokunduysa o seçeneğin kılavuz parçası (`ChatAnswer.choiceSources[i].chunkId`). Yalnızca ipucudur:
+   * o ürünün onaylı parçalarından biriyse LLM'e mutlaka gider; başka hiçbir etkisi yoktur.
+   */
+  choiceChunkId?: string;
 }

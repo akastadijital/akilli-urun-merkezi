@@ -53,6 +53,10 @@ export function tokenizeSay(input: string): { sayac: Map<string, number>; uzunlu
  */
 export function stem(token: string): string {
   let t = token;
+  // Kılavuz "max." kısaltmasını kullanır ("Max. number of rotation setting", "max. speed of stitch"); soru ve LLM anahtar
+  // sözcükleri "maximum" der: aynı kök sayılır (canlı t2a, JUKI azami hız: doğru bölüm aday listesine hiç girmiyordu).
+  if (t === "max") return "maxim";
+  if (t === "maks") return "maksi";
   if (t.length > 5 && /^[a-z]+(?:ed|ing)$/.test(t)) {
     t = t.replace(/(?:ed|ing)$/, "");
     if (t.length > 2 && t.at(-1) === t.at(-2) && !"aeiouls".includes(t.at(-1) as string)) t = t.slice(0, -1);
@@ -60,9 +64,22 @@ export function stem(token: string): string {
   return t.length > 5 ? t.slice(0, 5) : t;
 }
 
-/** Soru sağlayıcıya giderken e-posta ve telefon benzeri diziler maskelenir (son kullanıcıdan kişisel veri taşımayız). */
+/** E-posta: yerel kısım ve alan adı Unicode harf taşıyabilir ("müller@firma.de", "ayşe.yılmaz@firma.com.tr", "info@müller.de"). */
+const EPOSTA = /[\p{L}\p{N}_.%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+/**
+ * Telefon benzeri dizi: boşluk, tire, parantez ve eğik çizgiyle ayrılmış en az 7 rakam ("0151/12345678",
+ * "(0151) 1234 5678", "+90 532 123 45 67"). Rakam sınırı kesirleri ve kısa aralıkları dışarıda bırakır ("3/8 - 1/2 Zoll",
+ * "230/400 V", "8-10 bar"). Nokta ayraç değildir: ondalık listesi ("0.5 1.0 1.5 2.0 mm") ve noktalı parça numarası
+ * ("4.123.456") soru olarak LLM'e gitmeli (dördüncü güvenlik incelemesi, 2026-12-15).
+ */
+const TELEFON = /(?<![\w./])(?:\+\s?)?\(?\d[\d\s()/-]{7,}\d(?!\w)/g;
+
+/**
+ * Soru sağlayıcıya giderken e-posta ve telefon benzeri diziler maskelenir (son kullanıcıdan kişisel veri taşımayız). A'nın
+ * denetimi 2026-12-15: Almanca "0151/12345678" biçimi ve ümlaut/Türkçe harfli e-posta maskelenmiyordu.
+ */
 export function maskPersonal(text: string): string {
   return text
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[e-posta]")
-    .replace(/(?<![\w.])\+?\d[\d\s().-]{7,}\d(?!\w)/g, "[telefon]");
+    .replace(EPOSTA, "[e-posta]")
+    .replace(TELEFON, (m) => (m.replace(/\D/g, "").length >= 7 ? "[telefon]" : m));
 }

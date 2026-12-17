@@ -1,0 +1,12 @@
+[
+{"soru":"pedal is way too stiff, hurts my foot","beklenenSayfa":20,"risk":true,"riskNeden":"s.20 WARNING pedal ayarından önce güç kapatılır","handoff":false},
+{"soru":"how do i stop the panel beeping every time i press a button","beklenenSayfa":36,"kabulSayfalar":[32],"risk":false,"handoff":false},
+{"soru":"makine durunca igne asagida kaliyo yukarda dursun istiyorum","dil":"tr","beklenenSayfa":36,"kabulSayfalar":[32],"risk":false,"handoff":false},
+{"soru":"the hook area gets real hot after a while","beklenenSayfa":13,"kabulSayfalar":[14],"risk":true,"riskNeden":"s.12 WARNING yağ miktarı çağanoz yüksek devirde dönerken kontrol edilir, parmak çağanoza değmemeli","handoff":false},
+{"soru":"Wie stelle ich den Abstand zwischen Nadel und Greifer ein?","dil":"de","beklenenSayfa":18,"risk":true,"riskNeden":"s.18 WARNING ayardan önce güç kapatılır","handoff":false},
+{"soru":"we put a different head on and now the display shows E000","beklenenSayfa":58,"risk":false,"handoff":false},
+{"soru":"kumas duzgun ilerlemiyo","dil":"tr","beklenenSayfa":19,"risk":true,"riskNeden":"s.19 WARNING ayardan önce güç kapatılır","handoff":false,"belirsiz":true,"durum":"Kumaş eşit beslenmiyor; adımlar yer yer kısa yer yer uzun çıkıyor."},
+{"soru":"needle keeps hitting something","beklenenSayfa":11,"risk":true,"riskNeden":"s.11 WARNING ayardan önce güç kapatılır","handoff":false,"belirsiz":true,"durum":"After raising the knee lifter lift to 13 mm, the needle bar hits the presser foot at its lowest point."},
+{"soru":"Izmir'de en yakin JUKI servisi nerde","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how much more expensive is the AH-7 than the AS-7","beklenenSayfa":null,"risk":false,"handoff":true}
+]

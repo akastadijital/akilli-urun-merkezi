@@ -28,12 +28,56 @@ function adminYolu(yol: string): boolean {
   return yol === "/admin" || yol.startsWith("/admin/");
 }
 
+/**
+ * Next'in olası sunucu eylemi saydığı istek (server-action-request-meta): `Next-Action` başlıklı POST ya da başlıksız
+ * multipart/urlencoded POST (betiksiz form). Başlıksız multipart gövde, eylem kimliği denetlenmeden önce 60 MB'a kadar
+ * belleğe okunur; yalnızca başlığa bakılsaydı sınır başlık gönderilmeden atlatılırdı. Rota işleyicileri (/api) eylem
+ * değildir, kendi sınırları vardır.
+ */
+function olasiEylem(request: NextRequest): boolean {
+  if (request.method !== "POST") return false;
+  const yol = request.nextUrl.pathname;
+  if (adminYolu(yol) || yol === "/api" || yol.startsWith("/api/")) return false;
+  if (request.headers.has("next-action")) return true;
+  const tur = (request.headers.get("content-type") ?? "").toLowerCase();
+  return tur.startsWith("multipart/form-data") || tur.startsWith("application/x-www-form-urlencoded");
+}
+
+const COK_DENEME = () =>
+  new NextResponse("Çok fazla deneme", { status: 429, headers: { "Retry-After": "600", "Cache-Control": "no-store" } });
+const YETKI_GEREKLI = () =>
+  new NextResponse("Yetki gerekli", {
+    status: 401,
+    headers: { "WWW-Authenticate": 'Basic realm="admin", charset="UTF-8"', "Cache-Control": "no-store" },
+  });
+
+/**
+ * Parola kilidi: kilitli istemci doğru parolayı da denese 429 alır (kaba kuvvet sonuç vermesin); yanlış kimlik bilgisi
+ * sayılır ve 401. Başlıksız ilk istek (tarayıcı henüz parola sormadı) sayılmaz. null = geç.
+ */
+function parolaKilidi(
+  request: NextRequest,
+  sonuc = adminYetkisi(request.headers.get("authorization"), process.env.ADMIN_KULLANICI, process.env.ADMIN_PAROLA),
+): NextResponse | null {
+  const anahtar = istemciAnahtari(request);
+  if (recentCount(YANLIS_DENEME, anahtar) >= YANLIS_DENEME.limit) return COK_DENEME();
+  if (sonuc !== "red") return null;
+  if (request.headers.get("authorization")) allowRequest(YANLIS_DENEME, anahtar);
+  return YETKI_GEREKLI();
+}
+
 export function proxy(request: NextRequest) {
-  if (request.headers.has("next-action") && !adminYolu(request.nextUrl.pathname)) {
+  if (olasiEylem(request)) {
     const ham = request.headers.get("content-length");
     const n = ham === null ? Number.NaN : Number(ham);
     if (!Number.isFinite(n)) return new NextResponse(null, { status: 411, headers: { "Cache-Control": "no-store" } });
     if (n > AZAMI_ACIK_EYLEM) return new NextResponse(null, { status: 413, headers: { "Cache-Control": "no-store" } });
+    // Next eylemi yoldan değil kimliğinden bulur: panel eylemi /admin dışındaki bir yola da gönderilebilir ve eylem
+    // kendi Basic Auth denetimini yapar. Kimlik bilgisi taşıyan bu istekler de kaba kuvvet kilidine tabi olsun.
+    if (request.headers.get("authorization")) {
+      const kilit = parolaKilidi(request);
+      if (kilit) return kilit;
+    }
     return NextResponse.next();
   }
   if (adminYolu(request.nextUrl.pathname)) {
@@ -44,22 +88,8 @@ export function proxy(request: NextRequest) {
     );
     // Parola tanımlı değilse panelin varlığı bile belli olmasın.
     if (sonuc === "kapali") return new NextResponse(null, { status: 404 });
-    const anahtar = istemciAnahtari(request);
-    // Kilitli istemci doğru parolayı da denese 429 alır: kaba kuvvet denemesi sonuç vermesin.
-    if (recentCount(YANLIS_DENEME, anahtar) >= YANLIS_DENEME.limit) {
-      return new NextResponse("Çok fazla deneme", {
-        status: 429,
-        headers: { "Retry-After": "600", "Cache-Control": "no-store" },
-      });
-    }
-    if (sonuc === "red") {
-      // Başlıksız ilk istek (tarayıcı henüz parola sormadı) sayılmaz; yalnızca yanlış kimlik bilgisi sayılır.
-      if (request.headers.get("authorization")) allowRequest(YANLIS_DENEME, anahtar);
-      return new NextResponse("Yetki gerekli", {
-        status: 401,
-        headers: { "WWW-Authenticate": 'Basic realm="admin", charset="UTF-8"', "Cache-Control": "no-store" },
-      });
-    }
+    const kilit = parolaKilidi(request, sonuc);
+    if (kilit) return kilit;
     const yanit = NextResponse.next();
     yanit.headers.set("Cache-Control", "no-store");
     yanit.headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -74,5 +104,11 @@ export const config = {
     "/admin/:path*",
     // Herkese açık sunucu eylemi istekleri (gövde sınırı); sayfa ve statik dosya istekleri proxy'den geçmez.
     { source: "/((?!admin|_next/static|_next/image).*)", has: [{ type: "header", key: "next-action" }] },
+    // Başlıksız form gövdesi de Next'te olası eylemdir (olasiEylem): aynı sınır. Next de türü küçük harfle
+    // karşılaştırır (startsWith), büyük harfli tür eylem sayılmaz.
+    {
+      source: "/((?!admin|api/|_next/static|_next/image).*)",
+      has: [{ type: "header", key: "content-type", value: "(multipart/form-data|application/x-www-form-urlencoded).*" }],
+    },
   ],
 };

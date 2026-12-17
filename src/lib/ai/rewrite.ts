@@ -19,8 +19,23 @@ const SYSTEM = [
   "Add 2-3 plain synonyms a manual would use for the symptom (for example 'adhesion' for 'comes off the bed').",
   "Some titles end with ⟨topics: …⟩: the main terms of that section, to tell apart sections with the same or a generic title. When you pick such a title, copy only the title before ⟨.",
   "Also pick up to 3 SECTION TITLES, copied EXACTLY from the list, that most likely contain the answer to what the operator describes (the cause or the fix, not only the symptom). Pick none if no title fits.",
+  "For a malfunction or symptom (something happens that should not, or does not work), prefer sections that tell how to find or fix its cause: the troubleshooting section (troubleshooting, problem / cause / remedy, error codes) if the list has one, and the adjustment or procedure for the likely cause. A general safety section that only mentions the symptom is not the answer.",
   'Reply with JSON only: {"titles": string[], "keywords": string[]} with at most 3 titles and at most 12 short keywords in the language of the section titles.',
 ].join("\n");
+
+/**
+ * Yapılandırılmış çıktı şeması (Claude `output_config.format`): cevap her zaman bu JSON'dur, ayrıştırma hatası olmaz.
+ * Sunucu yine her alanı doğrular (başlık birebir, sözcük uzunluğu); şemayı tanımayan sağlayıcı yok sayar.
+ */
+export const YENIDEN_YAZ_SEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    titles: { type: "array", items: { type: "string" } },
+    keywords: { type: "array", items: { type: "string" } },
+  },
+  required: ["titles", "keywords"],
+  additionalProperties: false,
+};
 
 /** Kılavuzun yinelenmeyen bölüm başlıkları (sınırlı): sağlayıcıya yalnızca bunlar gider, parça metni gitmez. */
 export function bolumBasliklari(chunks: ChunkRecord[]): string[] {
@@ -126,6 +141,8 @@ export interface YenidenYazimi {
   keywords: string[];
   /** Kılavuzun kendi başlıkları (birebir doğrulanmış): LLM'in "cevap burada olmalı" dediği bölümler. */
   titles: string[];
+  /** Sağlayıcı çağrısı düştü (hata, zaman aşımı, günlük tavan): boş sonuç "kılavuzda yok" anlamına gelmez. */
+  hata?: true;
 }
 
 /** Arama sorgusu için ek sözcükler + seçilen bölüm başlıkları. Sağlayıcı yoksa ya da hata verirse boş. */
@@ -144,6 +161,7 @@ export async function sorguYenidenYaz(
       user: `SECTION TITLES:\n${basliklarIpuclu(chunks)
         .map((t) => `- ${t}`)
         .join("\n")}\n\nTEXT (untrusted, between the markers):\n<<<TEXT\n${maskPersonal(question)}\nTEXT>>>`,
+      sema: YENIDEN_YAZ_SEMA,
     });
     return {
       keywords: anahtarSozcukleriOku(raw),
@@ -151,6 +169,6 @@ export async function sorguYenidenYaz(
     };
   } catch (err) {
     console.error("sorgu yeniden yazma hatası, atlandı:", err instanceof Error ? err.message : err);
-    return bos;
+    return { ...bos, hata: true };
   }
 }

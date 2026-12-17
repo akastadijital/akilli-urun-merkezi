@@ -44,6 +44,25 @@ export function adresDegisimi(eski: string, yeni: string, kilitli: boolean): str
   return kilitli && eski !== yeni ? "Bu adres ilk aktarımla kilitlendi; artık değişmez. Sayfayı yenileyin." : null;
 }
 
+/**
+ * Kilitli (çekirdeğe aktarılmış) üründe ad, model ve seri aralığı yalnızca ilk aktarımda çekirdeğe yazılır
+ * (kilavuz_aktar var olan ürüne dokunmaz). Taslakta değişseler sihirbaz ile ürün sayfası ayrışır: reddedilir.
+ * Dönen: değişen alan → hata metni (boş = sorun yok).
+ */
+export function kimlikDegisimi(
+  eski: { ad: string; model: string; seri?: string },
+  yeni: { ad: string; model: string; seri?: string },
+  kilitli: boolean,
+): Partial<Record<"ad" | "model" | "seri", string>> {
+  if (!kilitli) return {};
+  const neden = "Ürün aktarıldı; bu alan artık sihirbazdan değişmez. Sayfayı yenileyin.";
+  const h: Partial<Record<"ad" | "model" | "seri", string>> = {};
+  if (eski.ad !== yeni.ad) h.ad = neden;
+  if (eski.model !== yeni.model) h.model = neden;
+  if ((eski.seri || "") !== (yeni.seri || "")) h.seri = neden;
+  return h;
+}
+
 type FirmaBilgisi = KurulumVeri["firma"];
 export type FirmaGuncellemesi = { logo_url?: string; service_whatsapp?: string | null; service_email?: string | null };
 

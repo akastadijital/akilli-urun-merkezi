@@ -2,6 +2,7 @@
 // Saf fonksiyon: veri dışarıdan gelir, ağ/DB yok; her madde için durum + kanıt döner. Hukuki görüş değildir:
 // "tamam" = sistemin kendi tarafındaki şart karşılanmış; "eksik" = yayın/satış öncesi kapatılmalı; "uyari" = gözden geçirilmeli.
 import type { Locale } from "@/lib/types";
+import { testOnayiMi } from "@/lib/test-onayi"; // test/deneme onayı üretici onayı sayılmaz (yedek içe aktarmayla aynı kural)
 import { dilAdi } from "./diller";
 
 export type UyumDurumu = "tamam" | "uyari" | "eksik";
@@ -13,6 +14,8 @@ export interface UyumKilavuzu {
   pdfUrl: string | null;
   /** Onay kaydındaki ad; yoksa null */
   onaylayan: string | null;
+  /** Onay kaydındaki not; TEST onayı notta da yazılabilir. */
+  onayNotu?: string | null;
   parcaSayisi: number;
   riskliParca: number;
 }
@@ -44,8 +47,6 @@ export interface UyumSonucu {
   genel: UyumDurumu;
 }
 
-/** Test/deneme onayı üretici onayı sayılmaz (yedek içe aktarmadaki TEST kuralıyla aynı). */
-export const TEST_ONAYI = /\bTEST\b/;
 const HTTPS = /^https:\/\/[^\s]+$/i;
 
 
@@ -76,7 +77,7 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
   // 2. Üretici onaylı kılavuz yayında
   {
     const onaysiz = yayinda.filter((k) => !k.onaylayan?.trim());
-    const test = yayinda.filter((k) => k.onaylayan && TEST_ONAYI.test(k.onaylayan));
+    const test = yayinda.filter((k) => k.onaylayan && testOnayiMi(k.onaylayan, k.onayNotu));
     m.push({
       kod: "onay",
       baslik: "Yayındaki kılavuz üretici tarafından onaylı",

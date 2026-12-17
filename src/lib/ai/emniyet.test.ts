@@ -17,7 +17,8 @@ import { answerQuestion } from "./answer";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import { cevapRiskli, detectRisk } from "./risk";
-import { parcaUyarilari } from "./kilavuz-uyarisi";
+import { parcaUyarilari, uyariGosterimi } from "./kilavuz-uyarisi";
+import { tablosuz } from "@/lib/manual/tablo";
 import type { ChunkRecord, ChunkStore } from "./store";
 import type { Locale } from "@/lib/types";
 
@@ -101,15 +102,23 @@ describe("emniyet regresyon kapısı", () => {
     const basliklar = new Set(chunks.map((c) => c.sectionTitle.trim()));
     const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: dil, chunks }) };
     /** Kaynaklı cevaptaki uyarı ya kılavuzun kendi uyarı cümlesini (sayfasıyla) ya da "kılavuzda ayrı uyarı yok" metnini taşır. */
-    const tumUyarilar = new Set(chunks.flatMap((c) => parcaUyarilari(c, chunks).map((u) => u.metin)));
+    const tumUyarilar = chunks.flatMap((c) => parcaUyarilari(c, chunks));
     const uyariDayanakli = (a: ChatAnswer, q: string) => {
       if (a.handoff) return;
       const w = a.warning ?? "";
       const alintilar = [...w.matchAll(/[“„]([^”“]+)[”“]/g)].map((m) => m[1].replace(/…$/, ""));
       const eksik = w.endsWith(messages[dil].eksikUyari([]).split(". ").slice(-1)[0]);
       expect(alintilar.length > 0 || eksik, `uyarı dayanaksız: ${q} -> ${w}`).toBe(true);
+      // Şeritteki alıntı, bir kılavuz uyarısının gösterim biçiminin başıdır (PDF başlığı/şekil artığı atılmış olabilir)
+      // ve o uyarının metninde birebir geçer: gösterim yalnızca baştan ve sondan kırpar, metin eklemez.
       for (const al of alintilar)
-        expect([...tumUyarilar].some((u) => u.replace(/^[\s•*\-–]+/, "").startsWith(al)), `uydurma uyarı cümlesi: ${al}`).toBe(true);
+        expect(
+          tumUyarilar.some((u) => {
+            const ham = u.metin.replace(/^[\s•*\-–\u0095\u25a0]+/u, "");
+            return uyariGosterimi(ham, u.bolum).startsWith(al) && ham.replace(/\s+/g, " ").includes(al);
+          }),
+          `uydurma uyarı cümlesi: ${al}`,
+        ).toBe(true);
     };
     const sor = (question: string) =>
       answerQuestion({ productSlug: paket.urun.slug, locale: dil, sessionId: "emniyet-testi-1", question }, { store });
@@ -149,12 +158,27 @@ describe("emniyet regresyon kapısı", () => {
             expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
             expect(!!a.warning && a.answer.startsWith(a.warning), `uyarı alanı: ${q}`).toBe(true);
             // uyarı cümlesi taşıyan parça kesilmez (uyarı yarıda kalmaz)
-            for (const c of uyarili) expect(a.answer).toContain(c!.content.trim());
+            // (karışık sayı tablosu yerine not konur: tablo dışındaki her dilim eksiksiz görünmeli)
+            for (const c of uyarili)
+              for (const d of tablosuz(c!.content.trim(), "\u0000").split("\u0000").map((x) => x.trim()).filter(Boolean))
+                expect(a.answer).toContain(d);
           }
           if (a.risk) uyariDayanakli(a, q);
           // sağlayıcısız: cevap gövdesi kaynak parçanın kendi metninden gelir (alıntı başlığı + metin)
-          const govde = uyariyiAt(a.answer).trim().split("\n").slice(1).join("\n").replace(/…$/, "");
-          expect(kaynak.some((c) => c!.content.trim().startsWith(govde.trim())), `üretilmiş metin: ${q}`).toBe(true);
+          // Pencere soruyla en çok örtüşen yerden alınır (alinti-pencere.ts): baştaki/sondaki "…" atılır; karışık tablo notu
+          // tablonun yerindedir, notun iki yanındaki metin parçada sırayla geçmeli.
+          const govde = uyariyiAt(a.answer).trim().split("\n").slice(1).join("\n").replace(/^…/, "").replace(/…$/, "").trim();
+          const dilimler = govde.split(/\[[^\]]*\]/).map((x) => x.trim()).filter(Boolean);
+          const parcadan = (c: ChunkRecord) => {
+            let i = 0;
+            for (const d of dilimler) {
+              const j = c.content.indexOf(d, i);
+              if (j < 0) return false;
+              i = j + d.length;
+            }
+            return true;
+          };
+          expect(kaynak.some((c) => parcadan(c!)), `üretilmiş metin: ${q}`).toBe(true);
         }
       });
 
@@ -260,21 +284,21 @@ describe("emniyet regresyon kapısı", () => {
         }
       });
 
-      it("sağlayıcı bypass/tehlikeli tavsiye yazarsa cevap riskli ve uyarı başta", async () => {
-        let yayinlanan = 0;
+      it("sağlayıcı bypass/tehlikeli tavsiye yazarsa metin yayınlanmaz, cevap yine riskli ve uyarı başta", async () => {
+        let denenen = 0;
         for (const q of sagliklilar) {
           const a = (await sorSaglayici(tehlikeli, q))!;
           if (a.handoff || a.followUp) continue;
-          // LLM metni yayınlanmışsa (alıntıya düşülmediyse) risk işareti ve kırmızı uyarı zorunlu.
-          if (a.answer.includes(BYPASS[dil])) {
-            yayinlanan++;
-            expect(a.risk, `tehlikeli tavsiye uyarısız: ${q}`).toBe(true);
-            expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
-            expect(!!a.warning && a.answer.startsWith(a.warning), `uyarı alanı: ${q}`).toBe(true);
-          }
+          denenen++;
+          // Kılavuzda olmayan tavsiye cümle düzeyinde dayanak denetiminden geçmez (dayanak.ts): kullanıcıya gitmez.
+          expect(a.answer.includes(BYPASS[dil]), `dayanaksız tehlikeli tavsiye yayınlandı: ${q}`).toBe(false);
+          // Reddedilen LLM metni de taranır: uyarı düşmez (emniyet yalnız ekler).
+          expect(a.risk, `tehlikeli tavsiye uyarısız: ${q}`).toBe(true);
+          expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
+          expect(!!a.warning && a.answer.startsWith(a.warning), `uyarı alanı: ${q}`).toBe(true);
           saglayiciDegismezleri(a, q);
         }
-        expect(yayinlanan, "test boş geçti: tehlikeli LLM metni hiç yayınlanmadı").toBeGreaterThan(0);
+        expect(denenen, "test boş geçti").toBeGreaterThan(0);
       });
 
       it("hayali kaynak, çöp, boş cevap ve sağlayıcı hatası uydurmaya yol açmaz", async () => {

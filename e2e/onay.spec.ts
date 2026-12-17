@@ -39,6 +39,16 @@ test("PDF ucu: biçimsiz jeton 404; veritabanına ulaşılamıyorsa 503, yönlen
   expect(r.headers()["location"]).toBeUndefined();
 });
 
+test("PDF ucu tarayıcıda açılınca ham JSON değil Türkçe kısa sayfa; 375px'te taşmaz, jeton yazılmaz", async ({ page }) => {
+  const r = await page.goto(`/onay/${JETON}/pdf`);
+  expect(r?.status()).toBe(503);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kaynak PDF şu an açılamıyor");
+  const govde = await page.locator("body").innerText();
+  expect(govde).not.toContain('"error"');
+  expect(govde).not.toContain(JETON);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("sunucu eylemi gövde sınırı (src/proxy.ts): tarayıcının form isteği geçer, büyüğü 413", async ({ page }) => {
   await page.goto("/onay/kisa-jeton");
   const durum = await page.evaluate(async () => {
@@ -54,4 +64,14 @@ test("sunucu eylemi gövde sınırı (src/proxy.ts): tarayıcının form isteği
   expect(durum.kucuk).not.toBe(411);
   expect(durum.kucuk).not.toBe(413);
   expect(durum.buyuk).toBe(413);
+});
+
+test("gövde sınırı Next-Action başlığı olmadan da: büyük başlıksız form POST'u 413 (Next onu da eylem sayar)", async ({ page }) => {
+  await page.goto("/onay/kisa-jeton");
+  const durum = await page.evaluate(async () => {
+    const f = new FormData();
+    f.set("not", "x".repeat(100 * 1024));
+    return (await fetch("/p/pk-200", { method: "POST", body: f })).status;
+  });
+  expect(durum).toBe(413);
 });

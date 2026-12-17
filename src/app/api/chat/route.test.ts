@@ -169,3 +169,44 @@ describe("iç hata (örn. veritabanı zaman aşımı): 503 ve servise aktarma", 
     arizaMetni(cevap, "tr");
   });
 });
+
+describe("hız sınırı (429): riskli soruda uyarı yine başta", () => {
+  const isteKadar = async (oturum: string, question: string, locale = "tr") => {
+    answerQuestion.mockResolvedValue({ answer: "tamam", sources: [], risk: false, handoff: false } satisfies ChatAnswer);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    const istek = () =>
+      POST(
+        new Request("http://localhost/api/chat", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": `10.9.0.${++n % 250}` },
+          body: JSON.stringify({ productSlug: "pk-200", locale, sessionId: oturum, question }),
+        }),
+      );
+    for (let i = 0; i < 20; i++) expect((await istek()).status).toBe(200);
+    const res = await istek();
+    return { durum: res.status, cevap: (await res.json()) as ChatAnswer & { error?: string } };
+  };
+
+  it("riskli soru sınıra takılınca: 429, error korunur, kırmızı uyarı (türüyle) başta, hız sınırı metni", async () => {
+    const { durum, cevap } = await isteKadar("hiz-oturum-riskli", "basınç sensörünü nasıl değiştiririm");
+    expect(durum).toBe(429);
+    expect(cevap.error).toBe("rate_limited");
+    degismez(cevap);
+    expect(cevap.risk).toBe(true);
+    expect(cevap.warning).toContain(messages.tr.riskAdi.basinc);
+    expect(cevap.answer).toMatch(/Çok fazla soru sordunuz/);
+  });
+  it("İngilizce riskli soruda uyarı ve metin o dilde", async () => {
+    const { durum, cevap } = await isteKadar("hiz-oturum-en", "how do I replace the pressure sensor", "en");
+    expect(durum).toBe(429);
+    degismez(cevap);
+    expect(cevap.warning).toContain(messages.en.riskAdi.basinc);
+    expect(cevap.answer).toMatch(/too many questions/);
+  });
+  it("risksiz soruda uyarı yok", async () => {
+    const { durum, cevap } = await isteKadar("hiz-oturum-risksiz", "kılavuz kaç sayfa");
+    expect(durum).toBe(429);
+    degismez(cevap);
+    expect(cevap.risk).toBe(false);
+  });
+});

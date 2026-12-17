@@ -1,0 +1,12 @@
+[
+{"soru":"filament is moving but nothing comes out the tip at all","beklenenSayfa":48,"kabulSayfalar":[47],"risk":true,"riskNeden":"s.47 nozul çok sıcak, yanık; s.48 eldiven, erimiş malzeme dökülebilir","handoff":false},
+{"soru":"usb taktim Error mounting USB drive diyo","dil":"tr","beklenenSayfa":53,"risk":false,"handoff":false},
+{"soru":"selftest fails straight away what should i check","beklenenSayfa":18,"risk":false,"handoff":false},
+{"soru":"Welche Temperatur brauche ich für ASA, Düse und Bett?","dil":"de","beklenenSayfa":38,"risk":false,"handoff":false},
+{"soru":"want to put custom community firmware on it, how do i do that","beklenenSayfa":50,"risk":true,"riskNeden":"s.50 imzasız yazılımda ısıtma emniyet önlemleri doğrulanmamış (yangın); anakart çıkıntısı geri dönüşsüz kırılır","handoff":false},
+{"soru":"yaziciyi baska masaya tasicam nerden tutmam lazim","dil":"tr","beklenenSayfa":13,"risk":false,"handoff":false},
+{"soru":"can i fit a laser engraver head on this","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"Was kostet eine neue Druckplatte?","dil":"de","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"it wont print","beklenenSayfa":53,"risk":false,"handoff":false,"belirsiz":true,"durum":"After I plug in the USB stick, the PRINT menu stays greyed out and can't be opened."},
+{"soru":"baski tablaya tutmuyo artik","dil":"tr","beklenenSayfa":43,"kabulSayfalar":[44],"risk":false,"handoff":false,"belirsiz":true,"durum":"Dokulu levhadan pürüzsüz PEI levhaya geçti; o günden beri ilk katman yapışmıyor."}
+]

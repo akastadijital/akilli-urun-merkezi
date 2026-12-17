@@ -8,7 +8,17 @@ import { ChatPanel } from "./ChatPanel";
 
 // 3D ve model kataloğu (Supabase istemcisi dahil, ~60 KB sıkıştırılmış) yalnızca 3D'li üründe indirilir.
 // Sunucu yine çizer: yer tutucu ilk HTML'de durur, sayfa kaymaz.
-const Viewer3D = dynamic(() => import("@/modules/viewer3d").then((m) => m.Viewer3D));
+// Parça yüklenemezse (zayıf ağ) 3D bölümü çizilmez: React.lazy reddi en yakın hata sınırına (src/app/error.tsx)
+// çıkıp zaten görünen kılavuz bağlantılarını ve sohbeti siliyordu; "Tekrar dene" de reddedilmiş sonucu yeniden
+// kullandığı için kurtarmıyordu. 3D isteğe bağlıdır; kılavuz ve asistan çalışmaya devam eder.
+const Viewer3D = dynamic(() =>
+  import("@/modules/viewer3d").then(
+    (m) => m.Viewer3D,
+    () => function Viewer3DYuklenemedi() {
+      return null;
+    },
+  ),
+);
 
 export function ProductAssistant({
   productSlug,

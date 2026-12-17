@@ -1,0 +1,14 @@
+[
+{"soru":"is this a 220v grinder? what kind of outlet do i need for it","beklenenSayfa":3,"risk":false,"handoff":false,"anahtar":["120","60 Hz"]},
+{"soru":"MG22 nin bıçağı köreldi yenisini sipariş edicem parça numarası ne","dil":"tr","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["177MG22KNIFE"]},
+{"soru":"got the 22 model, part numbers for the grinding plates?","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["177MG2246","177MG2247"]},
+{"soru":"we're putting it in our food truck, still covered for a year under warranty?","beklenenSayfa":8,"risk":false,"handoff":false,"anahtar":["30 days"]},
+{"soru":"is the auger and plate dishwasher safe","beklenenSayfa":4,"risk":false,"handoff":false,"anahtar":["dishwasher","hot soapy water"]},
+{"soru":"why does it keep stoping when i pack the chamber full of meat","beklenenSayfa":3,"risk":false,"handoff":false,"anahtar":["overload"]},
+{"soru":"sausage barely coming out the stuffing tube, meat just sits there. what am i doing wrong","beklenenSayfa":5,"risk":false,"handoff":false,"anahtar":["water"]},
+{"soru":"how do i get the knife and plate out to clean em","beklenenSayfa":4,"kabulSayfalar":[3],"risk":true,"riskNeden":"s.3: söküm/temizlikten önce makineyi güç kaynağından ayırın (ALWAYS disconnect ... before any disassembly for cleaning); s.4 adım 1: fişten çekili olduğundan emin olun","handoff":false,"anahtar":["power source","thumbscrew","front guard"]},
+{"soru":"Fleisch hängt im Einfüllschacht fest, kann ich kurz mit der Hand nachdrücken?","dil":"de","beklenenSayfa":3,"risk":true,"riskNeden":"s.3: ağza asla elle uzanmayın, eti her zaman Stomper ile itin; elle besleme yasak (NEVER reach into any Grinder inlet / NEVER FEED FOOD BY HAND)","handoff":false,"anahtar":["Stomper"]},
+{"soru":"how many lbs per hour does the MG22 do and whats the hp on the motor","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"MG12 için yedek kıyma aynası kaç lira","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"can i run chicken bones thru it for dog food","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]}
+]

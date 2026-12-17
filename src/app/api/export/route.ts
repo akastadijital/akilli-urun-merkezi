@@ -11,7 +11,7 @@ import { exportHatasi } from "@/lib/export/hata";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
 import { imzaliYonlendir, kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
-import { locales } from "@/lib/i18n";
+import { locales, pickLocale } from "@/lib/i18n";
 import { istemciIp } from "@/lib/hiz-siniri";
 import { getServiceSupabase } from "@/lib/supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
@@ -45,8 +45,11 @@ export async function GET(request: Request) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
   const dil = locale as Locale;
-  // Tarayıcıda açılan bağlantıya dilinde kısa sayfa, diğer istemcilere JSON (src/lib/export/hata.ts).
-  const hata = (durum: number, kod: Parameters<typeof exportHatasi>[2]) => exportHatasi(request, durum, kod, dil, slug);
+  // Tarayıcıda açılan bağlantıya kısa sayfa, diğer istemcilere JSON (src/lib/export/hata.ts). Sayfa kullanıcının
+  // dilinde (ürün sayfasıyla aynı seçim): bağlantı kılavuzun dilini taşır, Türkçe telefona İngilizce kılavuz
+  // gösterilebilir; hata ve acil durdurma notu yine Türkçe olmalı.
+  const arayuzDili = pickLocale(request.headers.get("accept-language"));
+  const hata = (durum: number, kod: Parameters<typeof exportHatasi>[2]) => exportHatasi(request, durum, kod, arayuzDili, slug);
   if (!allowRequest(ipSiniri, istemciIp(request.headers)) || !allowRequest(genelTavan, "tum")) return hata(429, "rate_limited");
 
   let manual;
@@ -76,11 +79,13 @@ export async function GET(request: Request) {
   }
 
   if (kendiYol) {
-    // Depodaki dosyanın açık adresi yok: indirilen HTML'deki PDF bağlantısı bu uç noktaya gider.
-    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
+    // Depodaki dosyanın açık adresi yok: indirilen HTML'deki PDF bağlantısı bu uç noktaya gider. Yalnızca kalıcı kök:
+    // yerel makinede (masaüstü paneli rastgele port, localhost) yazılan adres uygulama kapanınca ölür; o zaman bağlantı
+    // hiç yazılmaz (indirilen dosya üreticiye teslim edilir).
+    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || kaliciKok(new URL(request.url));
     const p = new URLSearchParams({ slug, locale, format: "pdf" });
     if (revision !== undefined) p.set("revision", revision);
-    manual = { ...manual, pdfUrl: `${kok}/api/export?${p}` };
+    manual = { ...manual, pdfUrl: kok ? `${kok}/api/export?${p}` : null };
   }
 
   if (format === "guvenlik") {

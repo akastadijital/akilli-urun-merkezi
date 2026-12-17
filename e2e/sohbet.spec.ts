@@ -113,6 +113,48 @@ test.describe("/p/pk-200 servis asistanı", () => {
     await ctx.close();
   });
 
+  test("açılışta sayfa kaymaz; boşluksuz uzun soru taşmaz; aktarma özeti seçili parçanın adıyla, ham etiket yok (A, 2026-12-15)", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.addInitScript(() => {
+      (window as unknown as { enCokKayma: number }).enCokKayma = 0;
+      addEventListener("scroll", () => {
+        const w = window as unknown as { enCokKayma: number };
+        w.enCokKayma = Math.max(w.enCokKayma, window.scrollY);
+      });
+    });
+    await page.route("**/api/chat", (route) =>
+      route.fulfill({
+        json: {
+          answer: "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
+          sources: [],
+          risk: false,
+          handoff: true,
+          serviceSummary: "kod: E-12 · ilgili bölüm: Hata kodları",
+        },
+      }),
+    );
+    await page.goto("/p/pk-200");
+    // Hidrasyon bitsin, efektler çalışsın; hiçbir etkileşim olmadan sayfa kaymamalı (boş sohbette scrollIntoView yok).
+    await page.waitForFunction(() => {
+      const el = document.querySelector("input");
+      return !!el && Object.keys(el).some((k) => k.startsWith("__react"));
+    });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 300)))));
+    expect(await page.evaluate(() => (window as unknown as { enCokKayma: number }).enCokKayma)).toBe(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.getByRole("button", { name: "Basınç sensörü" }).click();
+    const uzun = `E12${"x".repeat(300)}`;
+    await sor(page, uzun);
+    await expect(page.getByTestId("sohbet-ozet")).toHaveText("Servise iletilecek özet: parça: Basınç sensörü · kod: E-12 · ilgili bölüm: Hata kodları");
+    await expect(page.getByTestId("sohbet-ozet")).not.toContainText("basinc_sensoru");
+    const balon = page.getByText(uzun);
+    const kutu = (await balon.boundingBox())!;
+    expect(kutu.x + kutu.width).toBeLessThanOrEqual(375);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
   test("boş soru gönderilmez", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     await page.goto("/p/pk-200");
@@ -158,6 +200,145 @@ test.describe("netleştirici soru (375px)", () => {
     expect(govdeler[1].history?.map((h) => h.role)).toEqual(["user", "assistant"]);
     expect(govdeler[1].history?.[0].text).toBe("bant");
     expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+});
+
+// Yapay zekânın sorduğu netleştirici soru (kararlar.md 2026-12-14): her seçenek kılavuzdaki bir parçaya dayanır, sayfası
+// düğmede görünür; seçilince o parça sunucuya ipucu olarak gider. "Hiçbiri" kılavuz dışıdır, parça göndermez.
+const SORU_CEVABI = {
+  answer: "Doğru adımları verebilmem için bir şey sormam gerekiyor:\nİplik nerede kopuyor?",
+  followUp: "İplik nerede kopuyor?",
+  choices: ["İğne deliğinde kopuyor", "Masuradan çıkarken kopuyor", "Hiçbiri uymuyor, yetkili servis"],
+  choiceSources: [
+    { chunkId: "c40", pageStart: 40, sectionTitle: "Sorun giderme" },
+    { chunkId: "c41", pageStart: 41, sectionTitle: "Sorun giderme (part 2)" },
+    null,
+  ],
+  sources: [],
+  risk: false,
+  handoff: false,
+};
+
+// Adım adım kontrol: kılavuzun saydığı olası nedenler sırayla, her biri kendi sayfasıyla.
+const KONTROL_CEVABI = {
+  answer: "Makineyi kapatıp şunları sırayla kontrol edin:\n1. İğne doğru takılı mı?\n2. İplik yolu doğru mu?\n3. Masura gerginliği uygun mu?",
+  sources: [
+    { chunkId: "k1", pageStart: 40, sectionTitle: "Sorun giderme" },
+    { chunkId: "k2", pageStart: 41, sectionTitle: "Sorun giderme (part 2)" },
+  ],
+  risk: false,
+  handoff: false,
+  checks: {
+    intro: "Makineyi kapatıp şunları sırayla kontrol edin:",
+    items: [
+      { text: "İğnenin doğru takıldığını kontrol edin.", sources: [{ chunkId: "k1", pageStart: 40, sectionTitle: "Sorun giderme" }] },
+      { text: "İplik yolunu kontrol edin.", sources: [{ chunkId: "k1", pageStart: 40, sectionTitle: "Sorun giderme" }] },
+      { text: "Masura gerginliğini kontrol edin.", sources: [{ chunkId: "k2", pageStart: 41, sectionTitle: "Sorun giderme (part 2)" }] },
+    ],
+  },
+};
+
+test.describe("etkileşimli teşhis (375px)", () => {
+  test("netleştirici soru: seçenekte kılavuz sayfası; seçilen seçeneğin parçası gider, 'Hiçbiri' parça göndermez", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const govdeler: { question: string; choiceChunkId?: string }[] = [];
+    await page.route("**/api/chat", async (route) => {
+      const govde = JSON.parse(route.request().postData() ?? "{}");
+      govdeler.push(govde);
+      if (govde.question === "iplik kopuyor") await route.fulfill({ json: SORU_CEVABI });
+      else
+        await route.fulfill({
+          json: { answer: "Kılavuzdan (sayfa 40): iğneyi değiştirin.", sources: [{ chunkId: "c40", pageStart: 40 }], risk: false, handoff: false },
+        });
+    });
+    await page.goto("/p/pk-200");
+    await sor(page, "iplik kopuyor");
+    const secenekler = page.getByTestId("sohbet-secenekler");
+    await expect(secenekler.getByRole("button")).toHaveCount(3);
+    await expect(secenekler.getByRole("button").nth(0)).toContainText("s. 40");
+    await expect(secenekler.getByRole("button").nth(1)).toContainText("s. 41");
+    await expect(secenekler.getByRole("button").nth(2)).not.toContainText("s.");
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+
+    await secenekler.getByRole("button", { name: /İğne deliğinde kopuyor/ }).click();
+    await expect(page.getByText("Kaynak: sayfa 40")).toBeVisible();
+    expect(govdeler[1].question).toBe("İğne deliğinde kopuyor");
+    expect(govdeler[1].choiceChunkId).toBe("c40");
+
+    await sor(page, "iplik kopuyor");
+    await page.getByTestId("sohbet-secenekler").getByRole("button", { name: /Hiçbiri/ }).click();
+    await expect.poll(() => govdeler.length).toBe(4);
+    expect(govdeler[3].question).toBe("Hiçbiri uymuyor, yetkili servis");
+    expect(govdeler[3]).not.toHaveProperty("choiceChunkId");
+    await ctx.close();
+  });
+
+  test("adım adım kontrol: maddeler tek tek açılır; hepsi denenince yetkili servis ve chat_escalation; taşma yok", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.route("**/api/chat", (route) => route.fulfill({ json: KONTROL_CEVABI }));
+    await page.goto("/p/pk-200");
+    await sor(page, "iplik kopuyor");
+
+    const kart = page.getByTestId("sohbet-kontroller");
+    await expect(kart).toContainText("Makineyi kapatıp şunları sırayla kontrol edin:");
+    const maddeler = kart.getByTestId("sohbet-kontrol");
+    await expect(maddeler).toHaveCount(1);
+    await expect(maddeler.nth(0)).toContainText("Kontrol 1/3");
+    await expect(maddeler.nth(0)).toContainText("Kaynak: sayfa 40");
+    // Sonraki maddeler ve cevabın genel kaynak listesi henüz görünmez (kullanıcı tek adıma odaklanır).
+    await expect(page.getByText("Kaynak: sayfa 41")).toHaveCount(0);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+
+    await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
+    await expect(maddeler).toHaveCount(2);
+    await expect(maddeler.nth(0)).toContainText("denendi");
+    await expect(maddeler.nth(1)).toContainText("Kontrol 2/3");
+    await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
+    await expect(maddeler.nth(2)).toContainText("Kontrol 3/3");
+    await expect(maddeler.nth(2)).toContainText("Kaynak: sayfa 41");
+
+    const olay = page.waitForRequest((r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"chat_escalation"'));
+    await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
+    await expect(page.getByTestId("sohbet-kontrol-sonuc")).toContainText("yetkili servise");
+    await expect(kart.getByRole("button")).toHaveCount(0);
+    await expect(maddeler).toHaveCount(3);
+    await olay;
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
+  test("adım adım kontrol, riskli cevap: uyarı şeridi kartın üstünde, düğmelerin üstünde hatırlatma; taşma yok", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const uyari = "⚠ KILAVUZ UYARISI (sayfa 12): Makineyi kapatıp fişini çekin.";
+    await page.route("**/api/chat", (route) =>
+      route.fulfill({ json: { ...KONTROL_CEVABI, risk: true, warning: uyari, answer: `${uyari}\n\n${KONTROL_CEVABI.answer}` } }),
+    );
+    await page.goto("/p/pk-200");
+    await sor(page, "iplik kopuyor");
+    const kart = page.getByTestId("sohbet-kontroller");
+    await expect(page.getByText("Makineyi kapatıp fişini çekin.")).toBeVisible();
+    const hatirlatma = kart.getByTestId("sohbet-kontrol-uyari");
+    await expect(hatirlatma).toContainText("Her adımdan önce yukarıdaki güvenlik uyarısını okuyun ve uyun");
+    // Hatırlatma, son açılan kontrolle düğmeler arasında kalır (kullanıcı her adımda görür).
+    await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
+    const kutu = async (l: ReturnType<typeof page.getByTestId>) => (await l.boundingBox())!.y;
+    expect(await kutu(hatirlatma)).toBeGreaterThan(await kutu(kart.getByTestId("sohbet-kontrol").nth(1)));
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
+  test("adım adım kontrol: 'Düzeldi' denince kalan maddeler açılmaz, servise yönlendirilmez", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.route("**/api/chat", (route) => route.fulfill({ json: KONTROL_CEVABI }));
+    await page.goto("/p/pk-200");
+    await sor(page, "iplik kopuyor");
+    const kart = page.getByTestId("sohbet-kontroller");
+    await kart.getByRole("button", { name: "Düzeldi" }).click();
+    await expect(page.getByTestId("sohbet-kontrol-sonuc")).toContainText("sorun giderildi");
+    await expect(kart.getByTestId("sohbet-kontrol")).toHaveCount(1);
+    await expect(kart.getByRole("button")).toHaveCount(0);
+    await expect(page.getByTestId("sohbet-servis")).toHaveCount(0);
     await ctx.close();
   });
 });

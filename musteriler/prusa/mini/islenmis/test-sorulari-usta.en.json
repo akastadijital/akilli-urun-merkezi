@@ -1,5 +1,5 @@
 [
-  { "soru": "the bottom of my print is wavy and the nozzle is scraping the plate", "beklenenSayfa": 19, "risk": false, "handoff": false },
+  { "soru": "the bottom of my print is wavy and the nozzle is scraping the plate", "beklenenSayfa": 19, "kabulSayfalar": [19, 20, 21, 54], "risk": false, "handoff": false },
   { "soru": "my round cup came out egg shaped", "beklenenSayfa": 53, "risk": false, "handoff": false },
   { "soru": "long thin parts come off the plate halfway through the print", "beklenenSayfa": 43, "kabulSayfalar": [43, 32], "risk": false, "handoff": false },
   { "soru": "it clicks, the plastic comes out thin and there is dust on the top window", "beklenenSayfa": 44, "risk": false, "handoff": false },

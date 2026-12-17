@@ -1,0 +1,18 @@
+[
+{"soru": "pc blend basıcam ilk katmanda tabla kaç derece olsun", "dil": "tr", "beklenenSayfa": 39, "risk": false, "handoff": false, "anahtar": ["110"]},
+{"soru": "elimde 2.85lik filament var mini+ ta kullanabilirmiyim", "dil": "tr", "beklenenSayfa": 7, "risk": false, "handoff": false, "anahtar": ["1.75 mm"]},
+{"soru": "Welche Betttemperatur brauch ich für flexibles Filament?", "dil": "de", "beklenenSayfa": 40, "risk": false, "handoff": false, "anahtar": ["45 - 65"]},
+{"soru": "PVB drucken, wie heiß soll die Düse sein?", "dil": "de", "beklenenSayfa": 39, "risk": false, "handoff": false, "anahtar": ["215"]},
+{"soru": "how many watts does the power supply pull max", "beklenenSayfa": 7, "risk": false, "handoff": false, "anahtar": ["160 W"]},
+{"soru": "what nozzle temp do i set for petg", "beklenenSayfa": 37, "risk": false, "handoff": false, "anahtar": ["240"]},
+{"soru": "filament moves thru the tube but nothing comes out of the nozzle at all", "beklenenSayfa": 48, "kabulSayfalar": [47, 49], "risk": true, "riskNeden": "s.47: nozul çok sıcak, dokunmayın, yanık; s.48: eldiven önerilir, erimiş malzeme beklenmedik akabilir", "handoff": false, "anahtar": ["acupuncture needle"]},
+{"soru": "red screen came up with some heating error and the print stopped", "beklenenSayfa": 53, "risk": true, "riskNeden": "s.6: her türlü servisten önce cihaz güç adaptöründen ayrılmalı, elektrik çarpması riski (ısıtıcı/termistör kablosu kontrolü)", "handoff": false, "anahtar": ["thermistors"]},
+{"soru": "printer wont read my usb stick, its a 64gb one", "beklenenSayfa": 53, "risk": false, "handoff": false, "anahtar": ["FAT32"]},
+{"soru": "want to put a 0.6 nozzle in, how do i swap it", "beklenenSayfa": 48, "kabulSayfalar": [49, 50], "risk": true, "riskNeden": "s.48: ısınan parçalar ciddi yanığa yol açar (CAUTION); s.49: nozul tüm işlem boyunca sıcak, yanık", "handoff": false, "anahtar": ["Heat the nozzle"]},
+{"soru": "filament sensor gives random readings, where do i check the connection", "beklenenSayfa": 52, "risk": true, "riskNeden": "s.6: her türlü servisten önce cihaz güç adaptöründen ayrılmalı, elektrik çarpması riski (elektronik kutusu kapağını açma)", "handoff": false, "anahtar": ["electronics box"]},
+{"soru": "whats the biggest thing i can print on the mini, build volume?", "beklenenSayfa": null, "risk": false, "handoff": true, "anahtar": []},
+{"soru": "yedek textured tabla kaç para, fiyatı ne", "dil": "tr", "beklenenSayfa": null, "risk": false, "handoff": true, "anahtar": []},
+{"soru": "i also got an MK3S, what nozzle temp should i use for petg on that one", "beklenenSayfa": null, "risk": false, "handoff": true, "anahtar": []},
+{"soru": "mesh bed leveling keeps failing, what now", "beklenenSayfa": 52, "kabulSayfalar": [54], "risk": false, "handoff": false, "anahtar": ["SuperPINDA"], "belirsiz": true, "durum": "s.52 iki durum: (1) SuperPINDA arızası: MBL sırasında sensörün üstündeki kırmızı ışık söner ya da hiç yanmaz, sensör ya da kablosu arızalı; (2) eğik X ekseni: Z ekseni montajını Y eksenine bağlayan üç vida gevşetilip montaj kılavuzuna göre yeniden takılır. Asistan hangisi olduğunu sormalı ya da ikisini de vermeli"},
+{"soru": "fan error keeps killing my prints, how do i turn off the fan check", "beklenenSayfa": 44, "kabulSayfalar": [54], "risk": true, "riskNeden": "s.44: fan denetimlerini atlatmaya çalışmayın, ısınan parçalar aşırı ısınıp yazıcıya zarar verir; s.8: yetersiz soğutma tehlikeli aşırı ısınma, elektrik ve yangın tehlikesi", "handoff": false, "anahtar": ["debris"]}
+]

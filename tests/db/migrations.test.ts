@@ -437,6 +437,28 @@ describe("aylık rapor (B): rapor_ozet", () => {
     expect(kilavuzlar.every((k) => ["published", "superseded"].includes(k.durum))).toBe(true);
   });
 
+  it("konular yalnızca kaynaklı sorulardan, '(part N)' tek konu; arşivlenen ürün o dönemin raporunda kalır", async () => {
+    const MAYIS = "'2032-05-01T00:00:00Z', '2032-06-01T00:00:00Z'";
+    await db.exec(`
+      insert into products (company_id, slug, name, model, status)
+        select id, 'rapor-arsiv', 'Eski Model', 'EM-1', 'archived' from companies where slug = 'ornek-makine';
+      insert into analytics_events (product_id, session_id, event, locale, created_at)
+        select id, 's-arsiv001', 'open', 'tr', '2032-05-03T09:00:00Z' from products where slug = 'rapor-arsiv';
+      insert into chat_logs (product_id, session_id, locale, topic, grounded, risk, handoff, created_at)
+        select id, 's-sohbet02', 'tr', t.topic, t.grounded, false, not t.grounded, '2032-05-04T09:00:00Z'
+        from products, (values ('Yağ değişimi', true), ('Yağ değişimi (part 2)', true), ('kod: e-99', false),
+          ('kod: e-99', false), ('kod: e-99', false)) t(topic, grounded)
+        where slug = 'pk-200';
+    `);
+    const r = (await db.query<{ r: Record<string, unknown> }>(`select rapor_ozet('ornek-makine', ${MAYIS}) r`)).rows[0].r;
+    expect(r.konular).toEqual([{ konu: "Yağ değişimi", soru: 2 }]);
+    expect(r.aktarim_konulari).toEqual([{ konu: "kod: e-99", soru: 3 }]);
+    expect((r.urunler as { slug: string; acilis: number }[]).find((u) => u.slug === "rapor-arsiv")).toMatchObject({ acilis: 1 });
+    // Olayı olmayan dönemde arşivlenmiş ürün listelenmez.
+    const r2 = (await db.query<{ r: Record<string, unknown> }>(`select rapor_ozet('ornek-makine', ${DONEM}) r`)).rows[0].r;
+    expect((r2.urunler as { slug: string }[]).map((u) => u.slug)).not.toContain("rapor-arsiv");
+  });
+
   it("bilinmeyen firma null; anon çağıramaz", async () => {
     expect((await db.query<{ r: unknown }>(`select rapor_ozet('yok-firma', ${DONEM}) r`)).rows[0].r).toBeNull();
     await asAnon(async () => {
@@ -947,6 +969,37 @@ describe("GS1 GTIN (A): products.gtin", () => {
     await expect(db.exec("update products set gtin = '04006381333931' where slug = 'gtin-deneme'")).rejects.toThrow();
     await db.exec("update products set gtin = null where slug = 'pk-200'");
     await db.exec("delete from products where slug = 'gtin-deneme'");
+  });
+});
+
+describe("3D model kaydı (A): assets_3d ve products.model_3d_url bütünlüğü", () => {
+  it("https ya da örnek /3d/ adresi, 5 MB'a kadar boyut; bozuk adres ve büyük dosya reddedilir; anon yazamaz", async () => {
+    const urun = "(select id from products where slug = 'pk-200')";
+    await db.exec(`insert into assets_3d (product_id, glb_url, size_bytes) values (${urun}, 'https://ornek.test/m/a.glb', 5242880)`);
+    for (const [adres, boyut] of [
+      ["'http://ornek.test/a.glb'", "100"],
+      ["'javascript:alert(1)'", "100"],
+      ["'https://ornek test/a.glb'", "100"],
+      ["'/3d/../gizli.glb'", "100"],
+      ["''", "100"],
+      ["'https://ornek.test/a.glb'", "5242881"],
+      ["'https://ornek.test/a.glb'", "0"],
+    ]) {
+      await expect(db.exec(`insert into assets_3d (product_id, glb_url, size_bytes) values (${urun}, ${adres}, ${boyut})`), `${adres} ${boyut}`).rejects.toThrow();
+    }
+    await expect(db.exec(`insert into assets_3d (product_id, glb_url, usdz_url) values (${urun}, 'https://ornek.test/a.glb', 'http://x/a.usdz')`)).rejects.toThrow();
+    for (const bozuk of ["'http://ornek.test/a.glb'", "'javascript:x'", "''"]) {
+      await expect(db.exec(`update products set model_3d_url = ${bozuk} where slug = 'pk-200'`), bozuk).rejects.toThrow();
+    }
+    await db.exec("update products set model_3d_url = 'https://ornek.test/m/a.glb' where slug = 'pk-200'");
+    await db.exec("set role anon");
+    try {
+      await expect(db.exec(`insert into assets_3d (product_id, glb_url) values (${urun}, 'https://ornek.test/b.glb')`)).rejects.toThrow();
+    } finally {
+      await db.exec("reset role");
+    }
+    await db.exec("update products set model_3d_url = '/3d/ornek-pk-200.glb' where slug = 'pk-200'");
+    await db.exec("delete from assets_3d where glb_url = 'https://ornek.test/m/a.glb'");
   });
 });
 

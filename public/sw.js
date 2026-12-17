@@ -11,6 +11,8 @@
  *    sunucu 5xx dönerse devreye girer.
  *  - Önbelleğe yazmayı sayfa ister (mesaj): kaydedilen adres listesi doğrulanır, yalnızca yukarıdaki türler yazılır.
  *  - Kişisel veri saklanmaz; önbellekte yalnızca herkese açık kılavuz içeriği vardır.
+ *  - Kayıttan verilen kılavuz/föy üstte "cihazdaki kayıt, güncel revizyon olmayabilir" notu taşır: föy basılıp makineye
+ *    asılabilir; eski revizyon işaretsiz kalmamalı.
  *
  * Test: Node'da `require` ile yüklenir (olustur); tarayıcıda `module` yoktur.
  */
@@ -67,12 +69,42 @@ function cevrimdisiYanit() {
     '<meta name="robots" content="noindex"><title>Çevrimdışı / Offline</title>' +
     '<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5">' +
     "<h1>Çevrimdışısınız</h1><p>Bu sayfa bu cihaza kaydedilmemiş. İnternete bağlanınca bir kez açın; kılavuz bu cihaza kaydedilir.</p>" +
-    "<h2>You are offline</h2><p>This page is not saved on this device. Open it once while online and the manual will be saved here.</p>" +
-    "<h2>Sie sind offline</h2><p>Diese Seite ist auf diesem Gerät nicht gespeichert. Öffnen Sie sie einmal mit Internetverbindung, dann wird die Anleitung hier gespeichert.</p></body></html>";
+    '<div lang="en"><h2>You are offline</h2><p>This page is not saved on this device. Open it once while online and the manual will be saved here.</p></div>' +
+    '<div lang="de"><h2>Sie sind offline</h2><p>Diese Seite ist auf diesem Gerät nicht gespeichert. Öffnen Sie sie einmal mit Internetverbindung, dann wird die Anleitung hier gespeichert.</p></div></body></html>';
   return new Response(html, {
     status: 503,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
+}
+
+const KAYIT_NOTU = {
+  tr: "Bu kopya cihazınızda kayıtlı olduğu ve sunucuya ulaşılamadığı bir sırada açıldığı için güncel revizyon olmayabilir. Basmadan ya da talimatları uygulamadan önce revizyonu ürün sayfasındakiyle karşılaştırın. Farklıysa bu kopyayı kullanmayın.",
+  en: "This copy was opened from your device while the server could not be reached, so it may not be the current revision. Before printing or following it, compare the revision with the one on the product page. If they differ, do not use this copy.",
+  de: "Diese Kopie wurde von Ihrem Gerät geöffnet, während der Server nicht erreichbar war. Sie ist daher möglicherweise nicht die aktuelle Revision. Vergleichen Sie vor dem Drucken oder Befolgen die Revision mit der auf der Produktseite. Weicht sie ab, verwenden Sie diese Kopie nicht.",
+};
+
+/**
+ * Kayıttan verilen kılavuz/föy HTML'inin <body>'sinin hemen başına belgenin dilinde not ekler. HTML değilse ya da
+ * <body> bulunamazsa kayıt olduğu gibi döner.
+ */
+async function kayitNotuEkle(kayit) {
+  if ((kayit.headers.get("content-type") || "").indexOf("text/html") === -1) return kayit;
+  const metin = await kayit.clone().text();
+  const govde = /<body[^>]*>/i.exec(metin);
+  if (!govde) return kayit;
+  const dil = (/<html[^>]*\slang="([a-z]{2})"/i.exec(metin) || [])[1];
+  const notDili = KAYIT_NOTU[dil] ? dil : "en";
+  const not = KAYIT_NOTU[notDili];
+  const ek =
+    '<p role="note" data-cihaz-kaydi lang="' +
+    notDili +
+    '" style="margin:0 0 1rem;padding:.6rem .8rem;border:2px solid #b45309;background:#fffbeb;color:#78350f;font-weight:600">' +
+    not +
+    "</p>";
+  const son = govde.index + govde[0].length;
+  const basliklar = new Headers(kayit.headers);
+  basliklar.delete("content-length");
+  return new Response(metin.slice(0, son) + ek + metin.slice(son), { status: kayit.status, statusText: kayit.statusText, headers: basliklar });
 }
 
 /** Ortam enjekte edilir (test): { fetch, caches, kok }. */
@@ -113,6 +145,11 @@ function olustur(ortam) {
     });
   }
 
+  /** Kayıttan cevap: kılavuz/föy işaretlenir (sayfanın kendi çevrimdışı çubuğu var). */
+  function kayittan(kayit, tur) {
+    return tur === "export" ? kayitNotuEkle(kayit) : kayit;
+  }
+
   /** İsteğe cevap: varlık önce önbellek; sayfa/export önce ağ (önbellek yalnızca ağ yokken). */
   async function yanitla(istek, tur) {
     if (tur === "varlik") {
@@ -134,18 +171,23 @@ function olustur(ortam) {
       const yanit = kayit ? await agiDene(istek, AG_ZAMAN_ASIMI) : await ag(istek);
       // Sunucu ayakta ama hata veriyor (5xx; örn. veritabanı zaman aşımında /api/export 503): cihazdaki kayıt hata
       // sayfasından iyidir. 4xx (ürün kaldırıldı, hız sınırı) sunucunun kararıdır, kayda düşülmez.
-      if (kayit && yanit && yanit.status >= 500) return kayit;
+      if (kayit && yanit && yanit.status >= 500) return kayittan(kayit, tur);
       return yanit;
     } catch {
-      return kayit || cevrimdisiYanit();
+      return kayit ? kayittan(kayit, tur) : cevrimdisiYanit();
     }
   }
 
-  /** Sayfanın istediği adresleri doğrulayıp önbelleğe yazar. { sayfa: bu sayfa kaydedildi mi, sayi: kaydedilen } */
+  /**
+   * Sayfanın istediği adresleri doğrulayıp önbelleğe yazar. { sayfa: bu sayfa kaydedildi mi, kilavuz: istenen bütün
+   * kılavuz/föy adresleri kaydedildi mi, sayi: kaydedilen }. "Kaydedildi" notu ikisi de doğruysa gösterilir.
+   */
   async function onbellegeAl(adresler, sayfaAdresi) {
     const liste = adresler.slice(0, MESAJ_URL_SINIRI);
     let sayi = 0;
     let sayfa = false;
+    let exportIstenen = 0;
+    let exportKaydedilen = 0;
     await Promise.all(
       liste.map(async function (ham) {
         let u;
@@ -158,8 +200,14 @@ function olustur(ortam) {
         const tur = dosyaTuru(u);
         if (!tur) return;
         u.hash = "";
+        if (tur === "export") exportIstenen++;
         const c = await caches.open(tur === "varlik" ? VARLIK_ONBELLEK : SAYFA_ONBELLEK);
-        if (tur === "varlik" && (await c.match(u.href, { ignoreVary: true }))) {
+        const eldeki = tur === "varlik" ? await c.match(u.href, { ignoreVary: true }) : undefined;
+        if (eldeki) {
+          // Hâlâ kullanılan dosya en yeniye taşınır: kırpma ekleme sırasıyla siler; dokunulmasaydı sayfanın her
+          // dağıtımda değişmeyen dosyaları (çatı, CSS) en eski sayılıp silinir, çevrimdışı açılış bozulurdu.
+          await c.delete(u.href);
+          await c.put(u.href, eldeki);
           sayi++;
           return;
         }
@@ -170,8 +218,10 @@ function olustur(ortam) {
             headers: tur === "varlik" ? undefined : { Accept: tur === "sayfa" ? "text/html" : "text/html,*/*" },
           });
           if (r && r.ok && r.status === 200) {
+            await c.delete(u.href); // yeniden yazılan kayıt en yeniye taşınır (kırpma en eskiyi siler)
             await c.put(u.href, r);
             sayi++;
+            if (tur === "export") exportKaydedilen++;
             if (tur === "sayfa" && sayfaAdresi && new URL(sayfaAdresi, kok).pathname === u.pathname) sayfa = true;
           }
         } catch {
@@ -181,7 +231,7 @@ function olustur(ortam) {
     );
     await kirp(await caches.open(SAYFA_ONBELLEK), SAYFA_SINIRI);
     await kirp(await caches.open(VARLIK_ONBELLEK), VARLIK_SINIRI);
-    return { sayfa: sayfa, sayi: sayi };
+    return { sayfa: sayfa, kilavuz: exportKaydedilen === exportIstenen, sayi: sayi };
   }
 
   /** Eski sürüm önbelleklerini siler (yalnızca bizim önekli olanlar). */
@@ -247,7 +297,7 @@ if (typeof self !== "undefined" && typeof window === "undefined" && typeof self.
     const kaynak = e.source;
     e.waitUntil(
       k.onbellegeAl(d.adresler, typeof d.sayfa === "string" ? d.sayfa : "").then(function (s) {
-        if (kaynak && typeof kaynak.postMessage === "function") kaynak.postMessage({ tip: "onbellek-tamam", sayfa: s.sayfa, sayi: s.sayi });
+        if (kaynak && typeof kaynak.postMessage === "function") kaynak.postMessage({ tip: "onbellek-tamam", sayfa: s.sayfa, kilavuz: s.kilavuz, sayi: s.sayi });
       }),
     );
   });

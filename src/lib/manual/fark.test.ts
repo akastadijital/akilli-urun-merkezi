@@ -54,6 +54,20 @@ describe("revizyon farkı", () => {
     expect(farkHesapla(e, y2).kritik.join("\n")).toMatch(/RİSKLİ BÖLÜM SİLİNDİ/);
   });
 
+  it("risk işareti kalsa da kılavuzun uyarı cümlesi kaldırılırsa KRİTİK; başka bölüme taşınırsa değil", () => {
+    const e = yukle();
+    e.parcalar[0].metin += "\n\nWARNING: Disconnect power before opening the cover.";
+    const y = yeniRev(e);
+    y.parcalar[0].metin = y.parcalar[0].metin.replace("WARNING: Disconnect power before opening the cover.", "");
+    const k = farkHesapla(e, y).kritik.join("\n");
+    expect(k).toMatch(/UYARI CÜMLESİ KALDIRILDI/);
+    expect(k).toContain("Disconnect power");
+    const t = yeniRev(e);
+    t.parcalar[0].metin = t.parcalar[0].metin.replace("WARNING: Disconnect power before opening the cover.", "");
+    t.parcalar[1].metin += "\n\nWARNING: Disconnect power before opening the cover.";
+    expect(farkHesapla(e, t).kritik.join("\n")).not.toMatch(/UYARI CÜMLESİ/);
+  });
+
   it("hata kodları: eklenen, silinen, alanı değişen", () => {
     const e = yukle();
     expect(e.hataKodlari.length).toBeGreaterThan(1);

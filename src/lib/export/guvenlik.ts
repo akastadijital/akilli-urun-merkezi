@@ -97,7 +97,7 @@ export function renderSafetySheetHtml(m: ExportManual, productUrl: string | null
 <title>${esc(m.productName)} ${esc(m.model)} — ${esc(t.title)} (${esc(m.revision)})</title>
 <style>
 @page{size:A4;margin:12mm}
-body{font:14px/1.45 system-ui,sans-serif;max-width:48rem;margin:0 auto;padding:1rem;color:#111}
+body{font:14px/1.45 system-ui,sans-serif;max-width:48rem;margin:0 auto;padding:1rem;color:#111;overflow-wrap:anywhere}
 header{border:3px solid #b00020;padding:.6rem .8rem;margin-bottom:.8rem}
 h1{font-size:1.35rem;margin:.1rem 0;color:#b00020}h2{font-size:1rem;margin:.9rem 0 .2rem}h2 small{font-weight:400;color:#555;font-size:.75rem}
 .genel{font-weight:600}.meta{color:#444;font-size:.8rem}.alt{border-top:1px solid #ccc;margin-top:1rem;padding-top:.5rem;font-size:.8rem;color:#333}

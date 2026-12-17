@@ -17,7 +17,7 @@ import {
 import type { AppUpdater } from "electron-updater";
 import { ANAHTAR_DOSYASI, anahtarKasasi, type Anahtarlar, type Sifreleyici } from "./anahtarlar";
 import { acilisKarari, anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
-import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa } from "./gezinme";
+import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa, yerelAdres } from "./gezinme";
 import { guncellemeKarari, guncelleyiciKur } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
 import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
@@ -199,8 +199,7 @@ function sayfayiKilitle(w: BrowserWindow): void {
 }
 
 function anaPencereyiAc(adres: string): void {
-  const kok = `${adres}/`;
-  const icerde = (url: string) => url === adres || url.startsWith(kok);
+  const icerde = (url: string) => yerelAdres(url, adres);
   if (!pencere || pencere.isDestroyed()) {
     pencere = new BrowserWindow({
       title: BASLIK,
@@ -238,11 +237,15 @@ function anaPencereyiAc(adres: string): void {
   w.webContents.on("did-finish-load", panelDugmesi);
   w.webContents.on("did-navigate-in-page", panelDugmesi);
   w.webContents.removeAllListeners("will-navigate");
-  w.webContents.on("will-navigate", (e, url) => {
+  w.webContents.removeAllListeners("will-redirect");
+  const disaridaAc = (e: Electron.Event, url: string) => {
     if (icerde(url)) return;
     e.preventDefault();
     guvenliHarici(url);
-  });
+  };
+  w.webContents.on("will-navigate", disaridaAc);
+  // Sunucu yönlendirmesi will-navigate'i tetiklemez (ör. ürün sayfasında "PDF": 302 → üreticinin sitesi).
+  w.webContents.on("will-redirect", disaridaAc);
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (icerde(url)) void w.loadURL(url);
     else guvenliHarici(url);

@@ -1,0 +1,18 @@
+[
+{"soru":"Maschine lässt immer wieder Stiche aus","beklenenSayfa":11,"risk":true,"riskNeden":"s.11 WARNUNG ayardan önce şalter kapalı, motor tam durmalı","handoff":false},
+{"soru":"welches öl kommt da rein","beklenenSayfa":5,"kabulSayfalar":[3],"risk":false,"handoff":false},
+{"soru":"neue Maschine, muss ich die erst einlaufen lassen?","beklenenSayfa":5,"risk":false,"handoff":false},
+{"soru":"Greifer wird beim Nähen richtig heiß","beklenenSayfa":6,"risk":true,"riskNeden":"s.6 WARNING yağ miktarı çağanoz yüksek devirde dönerken kontrol edilir","handoff":false},
+{"soru":"unten am Stoff lauter Schlaufen vom Oberfaden","beklenenSayfa":10,"risk":false,"handoff":false},
+{"soru":"Fuß geht mit dem Kniehebel nicht hoch genug","beklenenSayfa":4,"kabulSayfalar":[3],"risk":true,"riskNeden":"s.4 WARNUNG ayardan önce şalter kapalı, motor tam durmalı","handoff":false},
+{"soru":"kayis kasnagini degistirip makineyi hizlandirmak istiyorum hangi kasnak hangi kayis","dil":"tr","beklenenSayfa":14,"risk":true,"riskNeden":"s.4 WARNUNG kayış kapağı işinden önce şalter kapalı, motor tam durmalı; kasnak ve kayış hareketli parça","handoff":false},
+{"soru":"Nadel bricht dauernd ab","beklenenSayfa":12,"kabulSayfalar":[13],"risk":true,"riskNeden":"s.12 WARNUNG ayardan önce şalter kapalı, motor tam durmalı","handoff":false,"belirsiz":true,"durum":"Seit der Transportzeitpunkt verstellt wurde, bricht die Nadel immer wieder ab."},
+{"soru":"Wie viel Druck auf den Nähfuß, wie hoch soll die Schraube stehen?","beklenenSayfa":8,"risk":false,"handoff":false},
+{"soru":"masura kutusuna masurayi nasil takiyoruz ip hangi yone","dil":"tr","beklenenSayfa":7,"risk":false,"handoff":false},
+{"soru":"Nähfuß steht schief, wie kann ich den gerade stellen?","beklenenSayfa":8,"risk":true,"riskNeden":"s.8 WARNUNG ayardan önce şalter kapalı, motor tam durmalı","handoff":false},
+{"soru":"yag gostergesinde yag sicramasi gozukmuyo","dil":"tr","beklenenSayfa":5,"risk":true,"riskNeden":"s.5 WARNUNG yağlamadan önce şalter kapalı, motor tam durmalı","handoff":false},
+{"soru":"Naht sieht schlecht aus","beklenenSayfa":10,"risk":true,"riskNeden":"s.10 WARNUNG ayardan önce şalter kapalı, motor tam durmalı","handoff":false,"belirsiz":true,"durum":"Beim Nähen von schwerem Stoff zieht der Fadenhebel zu wenig Faden heraus; die Stiche werden nicht sauber gebildet."},
+{"soru":"bu makine kac desibel ses cikarir","dil":"tr","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"Was kostet ein neuer Greifer?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"garanti suresi ne kadar","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true}
+]

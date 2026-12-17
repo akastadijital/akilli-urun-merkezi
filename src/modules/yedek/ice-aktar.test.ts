@@ -53,7 +53,7 @@ const yedek = (kilavuzlar: YedekKilavuz[], durum: "published" | "archived" | "dr
 const ziple = (y: Yedek) => zipSync({ "yedek.json": new TextEncoder().encode(JSON.stringify(y)) });
 
 /** Boş hedef: hiçbir şey yok; yazmalar başarılı. rpc çağrıları kaydedilir. */
-function sahteIstemci(mevcutKilavuz: { status: string } | null = null) {
+function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUrun: { status: string } | null = null) {
   const rpcler: string[] = [];
   const guncellemeler: string[] = [];
   const builder = (tablo: string) => {
@@ -66,7 +66,15 @@ function sahteIstemci(mevcutKilavuz: { status: string } | null = null) {
       return b;
     };
     b.single = async () => ({ data: { id: `${tablo}-id` }, error: null });
-    b.maybeSingle = async () => ({ data: tablo === "manuals" ? mevcutKilavuz : null, error: null });
+    b.maybeSingle = async () => ({
+      data:
+        tablo === "manuals"
+          ? mevcutKilavuz
+          : tablo === "products" && mevcutUrun
+            ? { id: "products-id", company_id: "companies-id", image_url: null, model_3d_url: null, ...mevcutUrun }
+            : null,
+      error: null,
+    });
     b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok);
     return b;
   };
@@ -103,7 +111,27 @@ describe("yedegiYukle", () => {
     const s = await yedegiYukle(sb, ziple(yedek([kil("published", "r1", "TEST — üretici onayı değildir")])));
     expect(s.tamam).toBe(true);
     expect(rpcler).toEqual(["kilavuz_aktar"]);
-    if (s.tamam) expect(s.rapor.sorunlar.join(" ")).toMatch(/TEST onaylı kılavuz CANLI/);
+    if (s.tamam) expect(s.rapor.sorunlar.join(" ")).toMatch(/TEST onaylı kılavuz yalnızca TEST ortamında/);
+  });
+
+  it.each(["", "gelistirme"])("ortam açıkça TEST değilse (UYGULAMA_ORTAMI=%j) TEST onayı yayınlanmaz", async (ortam) => {
+    vi.stubEnv("UYGULAMA_ORTAMI", ortam);
+    const { sb, rpcler } = sahteIstemci();
+    const s = await yedegiYukle(sb, ziple(yedek([kil("published", "r1", "TEST — üretici onayı değildir")])));
+    expect(rpcler).toEqual(["kilavuz_aktar"]);
+    if (s.tamam) expect(s.rapor.sorunlar.join(" ")).toMatch(/taslak olarak eklendi/);
+  });
+
+  it("küçük harfli ya da yalnızca notta geçen TEST onayı da tanınır", async () => {
+    vi.stubEnv("UYGULAMA_ORTAMI", "canli");
+    const a = sahteIstemci();
+    await yedegiYukle(a.sb, ziple(yedek([kil("published", "r1", "Test onayı")])));
+    expect(a.rpcler).toEqual(["kilavuz_aktar"]);
+    const b = sahteIstemci();
+    const k = kil("published", "r1", "Ali Veli");
+    k.onay!.not = "deneme: test onayı";
+    await yedegiYukle(b.sb, ziple(yedek([k])));
+    expect(b.rpcler).toEqual(["kilavuz_aktar"]);
   });
 
   it("TEST ortamında TEST onayı yayınlanır", async () => {
@@ -118,6 +146,37 @@ describe("yedegiYukle", () => {
     const s = await yedegiYukle(sb, ziple(yedek([kil("published", "r1")])));
     expect(rpcler).toEqual([]);
     if (s.tamam) expect(s.rapor.kilavuzVar).toBe(1);
+  });
+
+  it("yedekte onaylı, hedefte taslak kılavuz sessizce 'vardı' sayılmaz: rapora yazılır", async () => {
+    const { sb } = sahteIstemci({ status: "draft" });
+    const s = await yedegiYukle(sb, ziple(yedek([kil("published", "r1")])));
+    if (s.tamam) expect(s.rapor.sorunlar.join(" ")).toMatch(/hedefte taslak olarak var, yayınlanmadı/);
+    const t = sahteIstemci({ status: "draft" });
+    const s2 = await yedegiYukle(t.sb, ziple(yedek([kil("draft", "r1")])));
+    if (s2.tamam) expect(s2.rapor.sorunlar).toEqual([]);
+  });
+
+  it.each(["archived", "draft"])(
+    "hedefte %s olan ürün, yedekten kılavuz yayınlanınca o durumuna geri yazılır (yeniden açılmaz)",
+    async (durum) => {
+      const { sb, rpcler, guncellemeler } = sahteIstemci(null, { status: durum });
+      await yedegiYukle(sb, ziple(yedek([kil("published", "r2")])));
+      expect(rpcler).toContain("kilavuz_yayinla");
+      expect(guncellemeler.at(-1)).toBe(`products:{"status":"${durum}"}`);
+    },
+  );
+
+  it("hedefte yayındaki ürünün durumu değişmez", async () => {
+    const { sb, guncellemeler } = sahteIstemci(null, { status: "published" });
+    await yedegiYukle(sb, ziple(yedek([kil("published", "r2")], "archived")));
+    expect(guncellemeler.some((g) => g.includes('"status"'))).toBe(false);
+  });
+
+  it("yedekte taslak olan yeni ürün, kılavuzu yayınlansa da taslak kalır", async () => {
+    const { sb, guncellemeler } = sahteIstemci();
+    await yedegiYukle(sb, ziple(yedek([kil("published", "r1")], "draft")));
+    expect(guncellemeler.at(-1)).toBe('products:{"status":"draft"}');
   });
 
   it("paketin ürün adresi yedek kaydıyla uyuşmazsa reddedilir", async () => {
@@ -177,5 +236,25 @@ describe("yedek: hedef pazar dilleri", () => {
     const { sb } = sahteIstemci();
     const s = await yedegiYukle(sb, ziple(ileDil(d)));
     expect(s.tamam).toBe(false);
+  });
+});
+
+describe("yedek: GTIN", () => {
+  const ileGtin = (gtin: unknown) => {
+    const y = yedek([kil("draft", "r1")]);
+    (y.firmalar[0].urunler[0] as unknown as Record<string, unknown>).gtin = gtin;
+    return y;
+  };
+  it("geçerli GTIN yazılır (yalnızca hedefte boşsa); alan yoksa yazılmaz", async () => {
+    const a = sahteIstemci();
+    expect((await yedegiYukle(a.sb, ziple(ileGtin("00012345678905")))).tamam).toBe(true);
+    expect(a.guncellemeler).toContain('products:{"gtin":"00012345678905"}');
+    const b = sahteIstemci();
+    await yedegiYukle(b.sb, ziple(yedek([kil("draft", "r1")])));
+    expect(b.guncellemeler.some((g) => g.includes("gtin"))).toBe(false);
+  });
+  it.each(["00012345678906", "12345678905", 12345678905, "abc"])("geçersiz GTIN yedeği reddeder: %j", async (g) => {
+    const { sb } = sahteIstemci();
+    expect((await yedegiYukle(sb, ziple(ileGtin(g)))).tamam).toBe(false);
   });
 });

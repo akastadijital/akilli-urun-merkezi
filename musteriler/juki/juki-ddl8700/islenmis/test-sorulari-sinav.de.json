@@ -1,0 +1,12 @@
+[
+{"soru":"Unterfaden ist zu stramm, wie mach ich den lockerer?","beklenenSayfa":10,"risk":false,"handoff":false},
+{"soru":"Wann muss ich Öl nachfüllen?","beklenenSayfa":5,"risk":false,"handoff":false},
+{"soru":"transport disini biraz yukari kaldirmam lazim nasil ayarlanir","dil":"tr","beklenenSayfa":11,"risk":true,"riskNeden":"s.11 WARNUNG ayardan önce şalter kapalı, motor tam durmalı","handoff":false},
+{"soru":"Welche Stichlänge schafft die 8700L maximal?","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"Wie stark ist der Motor, der dabei ist?","beklenenSayfa":14,"risk":false,"handoff":false},
+{"soru":"Naht ist nicht fest genug","beklenenSayfa":12,"kabulSayfalar":[13],"risk":true,"riskNeden":"s.12 WARNUNG ayardan önce şalter kapalı, motor tam durmalı","handoff":false,"belirsiz":true,"durum":"Die Stiche ziehen sich nicht fest genug an; der Mechaniker will den Transportzeitpunkt nachstellen, um die Stichfestigkeit zu erhöhen."},
+{"soru":"makine yag yapiyo kumasa","dil":"tr","beklenenSayfa":6,"risk":true,"riskNeden":"s.6 WARNING yağ miktarı çağanoz yüksek devirde dönerken kontrol edilir","handoff":false,"belirsiz":true,"durum":"Dikilen kumaşın üstünde yağ lekeleri oluşuyor; çağanoz fazla yağ sıçratıyor."},
+{"soru":"Oben an der Nadelstange kommt zu viel Öl raus, wie stelle ich weniger ein?","beklenenSayfa":5,"risk":true,"riskNeden":"s.5 WARNUNG yağ ayarından önce şalter kapalı, motor tam durmalı","handoff":false},
+{"soru":"Display zeigt E302, was nun?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"Istanbulda yetkili JUKI servisi nerede","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true}
+]

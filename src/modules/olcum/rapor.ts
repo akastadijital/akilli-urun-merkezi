@@ -54,12 +54,28 @@ export function pilotDonemi(bas: string, son: string): Donem | null {
   return { tur: "pilot", bas, bit, etiket: `${tarihYaz(bas)} – ${tarihYaz(son)}` };
 }
 
-/** Aynı uzunlukta bir önceki dönem (aylıkta bir önceki takvim ayı). */
+/**
+ * Süren dönem bugünle kırpılır (bugün dahil): yarım ay tam bir önceki ayla karşılaştırılmasın. Bitmiş ya da henüz
+ * başlamamış dönem aynen döner. bugun: İstanbul tarihi, YYYY-AA-GG.
+ */
+export function kirpilmisDonem(d: Donem, bugun: string): Donem {
+  const yarin = gunEkle(bugun, 1);
+  if (!gecerliGun(bugun) || bugun < d.bas || yarin >= d.bit) return d;
+  const sonGun = tarihYaz(bugun);
+  const etiket = d.tur === "ay" ? `${d.etiket} (${tarihYaz(d.bas).split(" ")[0]}–${sonGun}, sürüyor)` : `${tarihYaz(d.bas)} – ${sonGun} (sürüyor)`;
+  return { ...d, bit: yarin, etiket };
+}
+
+/** Aynı uzunlukta bir önceki dönem (aylıkta bir önceki takvim ayı; kırpılmış ayda o ayın aynı sayıda ilk günü). */
 export function oncekiDonem(d: Donem): Donem {
   if (d.tur === "ay") {
     const [y, m] = d.bas.split("-").map(Number);
-    const onceki = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
-    return ayDonemi(onceki)!;
+    const onceki = ayDonemi(m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`)!;
+    const tam = ayDonemi(d.bas.slice(0, 7))!;
+    if (d.bit === tam.bit) return onceki;
+    const gun = Math.round((Date.parse(d.bit) - Date.parse(d.bas)) / 86_400_000);
+    const bit = gunEkle(onceki.bas, gun) < onceki.bit ? gunEkle(onceki.bas, gun) : onceki.bit;
+    return { ...onceki, bit, etiket: `${tarihYaz(onceki.bas)} – ${tarihYaz(gunEkle(bit, -1))}` };
   }
   const gun = Math.round((Date.parse(d.bit) - Date.parse(d.bas)) / 86_400_000);
   const bas = gunEkle(d.bas, -gun);

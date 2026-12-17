@@ -130,7 +130,14 @@ describe("tam kılavuz modu (deney)", () => {
   it("düzeltme turu: dayanaksız sayı LLM'e bir kez geri bildirilir; düzeltilmiş cevap kabul edilir", async () => {
     const { p, cagrilar } = sahte([
       '{"answer":"Bandı durdurun, 31. sayfadaki gibi yüzeyi silin.","sourceIds":["c2"],"warnings":[]}',
-      '{"answer":"Bandı durdurun, yüzeyleri nemli bezle silin.","sourceIds":["c2","c3"],"warnings":[]}',
+      JSON.stringify({
+        parts: [
+          { text: "Bandı durdurun.", quote: "Bandı durdurun, ürün kalıntısını", id: "c2" },
+          { text: "Yüzeyleri nemli bezle silin.", quote: "yüzeyleri nemli bezle silin", id: "c3" },
+        ],
+        sourceIds: ["c2", "c3"],
+        warnings: [],
+      }),
     ]);
     const a = await sor("bant sıkıştı", p);
     expect(cagrilar).toHaveLength(2);
@@ -138,7 +145,7 @@ describe("tam kılavuz modu (deney)", () => {
     expect(cagrilar[1].onbellek).toBe(true);
     expect(cagrilar[1].user).toContain("YOUR PREVIOUS REPLY");
     expect(cagrilar[1].user).toMatch(/numbers 31 /);
-    expect(a.answer).toContain("Bandı durdurun, yüzeyleri nemli bezle silin."); // "sıkıştı" sorusu emniyet ağıyla uyarılı
+    expect(a.answer).toContain("Bandı durdurun. Yüzeyleri nemli bezle silin."); // "sıkıştı" sorusu emniyet ağıyla uyarılı
     expect(a.sources.map((s) => s.pageStart)).toEqual([20, 31]);
   });
 

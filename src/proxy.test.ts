@@ -32,6 +32,30 @@ describe("proxy: /admin kaba kuvvet sınırı", () => {
     for (let i = 0; i < 10; i++) expect(dene(`1.2.3.${i}`, basic("admin", "yanlis")).status).toBe(401);
     expect(dene("1.2.3.99", basic("admin", "parola")).status).toBe(429);
   });
+  it("panel eylemi /admin dışındaki yola gönderilse de yanlış parola sayılır ve kilit uygulanır", () => {
+    const eylem = (auth: string) =>
+      proxy(
+        new NextRequest("http://x/onay/jeton", {
+          method: "POST",
+          headers: { "x-forwarded-for": "10.0.0.5", "next-action": "abc123", "content-length": "100", authorization: auth },
+        }),
+      );
+    for (let i = 0; i < 10; i++) expect(eylem(basic("admin", "yanlis")).status).toBe(401);
+    expect(eylem(basic("admin", "parola")).status).toBe(429);
+    // Kilit /admin'e de geçer (aynı istemci).
+    expect(proxy(istek("10.0.0.5", basic("admin", "parola"))).status).toBe(429);
+  });
+  it("kimlik bilgisi taşımayan ya da doğru parolalı eylem isteği /admin dışında geçer", () => {
+    const eylem = (auth?: string) =>
+      proxy(
+        new NextRequest("http://x/onay/jeton", {
+          method: "POST",
+          headers: { "x-forwarded-for": "10.0.0.6", "next-action": "abc123", "content-length": "100", ...(auth ? { authorization: auth } : {}) },
+        }),
+      );
+    for (let i = 0; i < 20; i++) expect(eylem().status).toBe(200);
+    expect(eylem(basic("admin", "parola")).status).toBe(200);
+  });
   it("parola tanımsızsa 404 (sayaç işlemez)", () => {
     vi.stubEnv("ADMIN_PAROLA", "");
     expect(proxy(istek("10.0.0.4", basic("admin", "x"))).status).toBe(404);
@@ -55,6 +79,34 @@ describe("proxy: herkese açık sunucu eylemi gövde sınırı", () => {
     expect(proxy(eylem("/onay/jeton")).status).toBe(411);
     expect(proxy(eylem("/onay/jeton", "abc")).status).toBe(411);
   });
+  it("Next-Action başlığı olmadan da: multipart/urlencoded POST aynı sınıra girer (Next bunu da eylem sayar)", () => {
+    const form = (yol: string, tur: string, uzunluk?: string, yontem = "POST") =>
+      new NextRequest(`http://x${yol}`, {
+        method: yontem,
+        headers: { "content-type": tur, ...(uzunluk !== undefined ? { "content-length": uzunluk } : {}) },
+      });
+    const MP = "multipart/form-data; boundary=----x";
+    expect(proxy(form("/p/pk-200", MP, String(30 * 1024 * 1024))).status).toBe(413);
+    expect(proxy(form("/onay/jeton", "application/x-www-form-urlencoded", String(AZAMI_ACIK_EYLEM + 1))).status).toBe(413);
+    expect(proxy(form("/", MP)).status).toBe(411);
+    expect(proxy(form("/onay/jeton", MP, "2000")).status).toBe(200);
+    // Rota işleyicileri ve GET bu kuralın dışında (kendi sınırları var).
+    expect(proxy(form("/api/track", MP, String(30 * 1024 * 1024))).status).toBe(200);
+    expect(proxy(form("/p/pk-200", MP, String(30 * 1024 * 1024), "PUT")).status).toBe(200);
+  });
+
+  it("matcher başlıksız form isteğini de proxy'ye getirir (/api ve /admin dışı)", async () => {
+    const { config } = await import("./proxy");
+    const kural = config.matcher.find(
+      (m) => typeof m !== "string" && m.has?.some((h) => h.key === "content-type"),
+    ) as { source: string; has: { value: string }[] };
+    expect(kural).toBeDefined();
+    const deger = new RegExp(`^${kural.has[0].value}$`);
+    expect(deger.test("multipart/form-data; boundary=x")).toBe(true);
+    expect(deger.test("application/x-www-form-urlencoded")).toBe(true);
+    expect(deger.test("application/json")).toBe(false);
+  });
+
   it("/admin eylemleri bu sınıra girmez (PDF yükleme), Basic Auth sürer", () => {
     expect(proxy(eylem("/admin/kurulum", String(50 * 1024 * 1024))).status).toBe(401);
   });

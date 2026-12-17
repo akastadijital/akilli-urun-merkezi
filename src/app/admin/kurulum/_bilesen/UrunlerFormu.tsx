@@ -83,10 +83,16 @@ export function UrunlerFormu({
               )}
             </div>
             <input type="hidden" name={k("onceki")} value={s.onceki} />
-            <Alan ad={k("ad")} etiket="Ürün adı" hata={h[k("ad")]}>
+            <Alan
+              ad={k("ad")}
+              etiket="Ürün adı"
+              ipucu={s.kilitli ? "Ürün aktarıldı; ad, model ve seri aralığı artık buradan değişmez." : undefined}
+              hata={h[k("ad")]}
+            >
               <input
-                {...alanAria(k("ad"), h[k("ad")])}
+                {...alanAria(k("ad"), h[k("ad")], s.kilitli)}
                 type="text"
+                readOnly={s.kilitli}
                 value={s.ad}
                 onChange={(e) => degistir(s.id, { ad: e.target.value })}
                 className={GIRDI}
@@ -96,6 +102,7 @@ export function UrunlerFormu({
               <input
                 {...alanAria(k("model"), h[k("model")])}
                 type="text"
+                readOnly={s.kilitli}
                 value={s.model}
                 onChange={(e) => degistir(s.id, { model: e.target.value })}
                 className={GIRDI}
@@ -105,6 +112,7 @@ export function UrunlerFormu({
               <input
                 {...alanAria(k("seri"), h[k("seri")])}
                 type="text"
+                readOnly={s.kilitli}
                 value={s.seri ?? ""}
                 onChange={(e) => degistir(s.id, { seri: e.target.value })}
                 className={GIRDI}

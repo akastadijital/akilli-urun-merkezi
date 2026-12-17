@@ -54,6 +54,13 @@ test("ürün sayfası cihaza kaydedilir; çevrimdışıyken uyarı, açılan say
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Paketleme Makinesi");
   await expect(page.getByTestId("cevrimdisi-uyari")).toBeVisible();
+  // Çubuk akışta yer kaplar: ürün adı ve revizyon (çubuğun "revizyon sayfanın üstünde" dediği yer) örtülmez.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const cubuk = (await page.getByTestId("cevrimdisi-uyari").boundingBox())!;
+  for (const hedef of [page.getByRole("heading", { level: 1 }), page.getByText(/Rev\. /).first()]) {
+    const k = (await hedef.boundingBox())!;
+    expect(k.y, "çubuk başlığı örtüyor").toBeGreaterThanOrEqual(cubuk.y + cubuk.height);
+  }
 
   // Güvenlik föyü sayfa olarak açılır; HTML kılavuz indirme olduğu için sayfadan istenir (ikisi de kayıttan gelir)
   const foy = await page.goto("/api/export?slug=pk-200&locale=tr&format=guvenlik");

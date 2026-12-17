@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ayDonemi, oncekiDonem, ornekRaporHam, pilotDonemi, raporKur, type RaporHam } from "./rapor";
+import { ayDonemi, kirpilmisDonem, oncekiDonem, ornekRaporHam, pilotDonemi, raporKur, type RaporHam } from "./rapor";
 
 describe("dönem", () => {
   it("ay: sınırlar, yıl geçişi, etiket; geçersiz ay null", () => {
@@ -25,6 +25,28 @@ describe("dönem", () => {
     expect(oncekiDonem(ayDonemi("2027-01")!)).toMatchObject({ bas: "2026-12-01", bit: "2027-01-01" });
     expect(oncekiDonem(ayDonemi("2026-03")!)).toMatchObject({ bas: "2026-02-01", bit: "2026-03-01" });
     expect(oncekiDonem(pilotDonemi("2026-04-01", "2026-04-10")!)).toMatchObject({ bas: "2026-03-22", bit: "2026-04-01" });
+  });
+});
+
+describe("süren dönem", () => {
+  it("içinde bulunulan ay bugünle kırpılır; önceki ay aynı sayıda günle karşılaştırılır", () => {
+    const d = kirpilmisDonem(ayDonemi("2026-12")!, "2026-12-16");
+    expect(d).toMatchObject({ tur: "ay", bas: "2026-12-01", bit: "2026-12-17", etiket: "Aralık 2026 (1–16 Aralık 2026, sürüyor)" });
+    expect(oncekiDonem(d)).toMatchObject({ bas: "2026-11-01", bit: "2026-11-17", etiket: "1 Kasım 2026 – 16 Kasım 2026" });
+  });
+  it("kısa önceki ay sonunda kesilir (31 Mart → Şubat)", () => {
+    const d = kirpilmisDonem(ayDonemi("2027-03")!, "2027-03-30");
+    expect(oncekiDonem(d)).toMatchObject({ bas: "2027-02-01", bit: "2027-03-01" });
+  });
+  it("bitmiş ya da başlamamış dönem ve ayın son günü değişmez", () => {
+    expect(kirpilmisDonem(ayDonemi("2026-11")!, "2026-12-16")).toEqual(ayDonemi("2026-11"));
+    expect(kirpilmisDonem(ayDonemi("2027-01")!, "2026-12-16")).toEqual(ayDonemi("2027-01"));
+    expect(kirpilmisDonem(ayDonemi("2026-12")!, "2026-12-31")).toEqual(ayDonemi("2026-12"));
+  });
+  it("süren pilot da kırpılır; önceki dönem aynı uzunlukta", () => {
+    const d = kirpilmisDonem(pilotDonemi("2026-12-01", "2027-02-28")!, "2026-12-10");
+    expect(d).toMatchObject({ tur: "pilot", bas: "2026-12-01", bit: "2026-12-11" });
+    expect(oncekiDonem(d)).toMatchObject({ bas: "2026-11-21", bit: "2026-12-01" });
   });
 });
 
