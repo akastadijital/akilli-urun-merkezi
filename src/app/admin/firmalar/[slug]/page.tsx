@@ -128,6 +128,12 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
               </ul>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 {u.uc3d && <span className={SOLUK}>3D var</span>}
+                <Link
+                  href={`/admin/firmalar/${encodeURIComponent(slug)}/3d/${encodeURIComponent(u.slug)}`}
+                  className={`rounded-[2px] underline-offset-4 hover:underline ${VURGU} ${ODAK}`}
+                >
+                  {u.uc3d ? "3D modeli yönet" : "3D model ekle"}
+                </Link>
                 {u.durum === "yayında" && (
                   <Link
                     href={`/p/${u.slug}`}
