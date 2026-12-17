@@ -697,6 +697,9 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
       `\\bnozul\\w*\\b${ARA(3)}(degistir|sok|tak)\\w*`,
       `\\bheat\\w*\\b${ARA(3)}nozzle|\\bnozul\\w*\\b${ARA(3)}isit\\w*|\\bheiz\\w*\\b${ARA(3)}duse\\b`,
       `\\b(tausch|wechs)\\w*\\b${ARA(3)}duse\\b|\\bduse\\b${ARA(3)}(tausch|wechs)\\w*`,
+      // Nozul değiştirme sıcak uçla yapılır (canlı bağımsız sınav v0.1.57, Prusa: "want to put a 0.6 nozzle in, how do i swap it"
+      // uyarısız kaldı). Virgül aşılır, cümle sonu aşılmaz.
+      `\\bnozzles?\\b${ARA(5)}(swap|chang|replac|remov|unscrew)\\w*|\\b(swap|chang|replac|install|remov|unscrew|put)\\w*\\b${ARA(3)}nozzles?\\b`,
     ].join("|"),
   ),
   elektrik: new RegExp(

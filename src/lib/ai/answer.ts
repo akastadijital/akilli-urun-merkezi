@@ -179,7 +179,8 @@ const EVIDENCE_RULES = [
   // anlatıldı (JUKI otomatik ayak kaldırıcı süresi; ABI 35° PTO sınırı; EMAX "temizlemeye çalışmayın"; JUKI alt model satırı).
   "Answer exactly what was asked. If the question asks for a value, limit, number, part number, setting number or time, the first part gives that value with its unit, quoted from the passage.",
   'If the question asks whether something may be done ("can I…", "is it OK to…") and a passage forbids or limits it, the first part states that prohibition or limit.',
-  "If the question names a model or variant, use only that model's row or value; if no passage gives it for that model, use \"none\".",
+  // Canlı v0.1.57: "o model için yoksa none" kuralı kılavuzun kısa etiketlerinde ("S" = AS-7) doğru cevabı servise attırdı.
+  "If the question names a model or variant, give only the value from that model's row or column (a passage may label it shortly, for example \"S\" for \"AS-7\" or \"MG22\" for \"22\"); never give another model's value instead.",
   "Keep the passage's meaning and direction exactly (what a setting or part does, when it acts, before/after, raise/lower, increase/decrease, clockwise/counterclockwise); keep the passage's own words for these.",
 ].join("\n");
 
