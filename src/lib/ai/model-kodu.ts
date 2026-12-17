@@ -10,6 +10,8 @@ import { normalize } from "./text";
 const BIRIM =
   /^\d+(?:[.,/]\d+)*(?:mm|cm|m|km|in|inch|ft|hp|ps|psi|bar|kpa|mpa|v|vac|vdc|a|ma|w|kw|hz|rpm|spm|scfm|cfm|kg|g|lb|lbs|l|ml|gal|qt|oz|s|sec|min|h|hr|hrs|c|f|nm|x|st|nd|rd|th|ste|te|er|e|x\d+)$/;
 const SAYFA = /^(?:p|s|pp)\d+$/;
+const TEKNIK =
+  /^(?:\d+-(?:phase|pin|wire|pole|way|speed|stroke|ply|layer|step|hole|point|faz|polig|adrig)|\d+v(?:\/\d+v)+|\d+w-\d+|m\d+x[\d.]+)$/;
 
 /** Soru metnindeki model kodu adayları (normalize edilmiş, ayırıcısız: "ddl-9000c" → "ddl9000c"). */
 export function modelKodlari(soru: string): string[] {
@@ -20,6 +22,9 @@ export function modelKodlari(soru: string): string[] {
     if (BIRIM.test(ham.replace(/-/g, "")) || BIRIM.test(k) || SAYFA.test(k)) continue;
     // Rakamla başlayıp yalnızca kısa harf ekiyle biten sözcük ölçü ya da Türkçe ektir ("64gb", "2.85lik", "40lık"): kod değil.
     if (/^\d+(?:[.,]\d+)?[a-z]{1,4}$/.test(ham)) continue;
+    // Tireli/eğik çizgili teknik terim (güvenlik incelemesi 2026-12-17): "3-phase", "4-pin", "2-wire", "110v/220v", yağ sınıfı
+    // "5w-30", "80w-90", vida dişi "m8x1.25" kod değildir.
+    if (TEKNIK.test(ham)) continue;
     out.add(k);
   }
   return [...out];

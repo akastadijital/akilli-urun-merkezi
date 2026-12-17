@@ -23,7 +23,7 @@ describe("model kodu kapısı (bağımsız sınav v0.1.58: MK3S sorusu MINI kıl
   it("kod adayları: harf+rakam; ölçü, birim, Türkçe ek ve sayfa kod değil", () => {
     expect(modelKodlari("i also got an MK3S, what nozzle temp")).toEqual(["mk3s"]);
     expect(modelKodlari("DDL-9000C same oil? and the R4514 and 800a3")).toEqual(["ddl9000c", "r4514", "800a3"]);
-    for (const q of ["0.6 nozzle", "250 ft at 100 scfm", "64gb usb", "2.85lik filament", "3hp motor", "see p12", "1st layer"])
+    for (const q of ["0.6 nozzle", "250 ft at 100 scfm", "64gb usb", "2.85lik filament", "3hp motor", "see p12", "1st layer", "is it 3-phase", "110V/220V switch", "5W-30 oil", "4-pin plug", "M8x1.25 bolt"])
       expect(modelKodlari(q), q).toEqual([]);
   });
 
@@ -51,5 +51,22 @@ describe("model kodu kapısı (bağımsız sınav v0.1.58: MK3S sorusu MINI kıl
     expect(a?.handoff).toBe(true);
     expect(a?.answer).not.toMatch(/240/);
     expect(cagri).toBe(0);
+  });
+
+  it("riskli yabancı model sorusunda kırmızı uyarı yine çıkar (güvenlik incelemesi 2026-12-17)", async () => {
+    const a = await answerQuestion(
+      { productSlug: "prusa-mini", locale: "en", question: "on my MK3S how do i change the hot nozzle while it is heated", sessionId: "s" },
+      { store: { load: async () => ({ productId: "p", chunks, manualLocale: "en" }) } },
+    );
+    expect(a?.handoff).toBe(true);
+    expect(a?.risk).toBe(true);
+    expect(a?.warning).toBeTruthy();
+    expect(a?.answer.startsWith(a!.warning!)).toBe(true);
+  });
+
+  it("kılavuzda geçen hata kodu ve vida ölçüsü engellenmez", () => {
+    const km2 = kodMetni([{ sectionTitle: "Error codes", content: "E-12 sensor fault. Use M8 bolts." }]);
+    expect(yabanciModelKodu("what does E-12 mean", km2)).toBeUndefined();
+    expect(yabanciModelKodu("which M8 bolt", km2)).toBeUndefined();
   });
 });
