@@ -139,3 +139,14 @@ describe.each(gercek)("gerçek paket kalitesi: $ad", ({ p }) => {
     expect(k.bulgular.some((b) => b.kod === "kod-sayfa")).toBe(false); // hata kodu hiç aralık dışı sayfaya işaret etmemeli
   });
 });
+
+describe("kalite: karışık sayı tablosu", () => {
+  it("satır bağı kopmuş tabloyu dikkat bulgusu olarak yer bilgisiyle gösterir; düz metinde bulgu yok", () => {
+    const tablo = "Minimum Pipe Size 250 ft. 1 100 ft. 3/4 1 50 ft. 3/4 1 25 ft. 3/4 3/4 3/4 1 SCFM 20 1 40 1 1 1 60 1 1 1-1/4 1-1/2 2 100 1-1/2 2";
+    const p = paket([parca(1, 2), { ...parca(3, 4), baslik: "Installing", metin: tablo }]);
+    const b = kaliteDegerlendir(p).bulgular.find((x) => x.kod === "karisik-tablo");
+    expect(b?.onem).toBe("dikkat");
+    expect(b?.yer).toContain("Installing");
+    expect(kodlar(paket([parca(1, 2), parca(3, 4)]))).not.toContain("karisik-tablo");
+  });
+});

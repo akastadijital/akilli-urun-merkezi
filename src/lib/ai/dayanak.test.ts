@@ -1,7 +1,7 @@
 // Cümle düzeyinde dayanak denetimi (dayanak.ts, kararlar.md 2026-12-14). Örnekler canlı ölçüm v0.1.47'deki gerçek
 // uydurmalardan: LLM kılavuz adımlarının arasına kılavuzda olmayan "bağlaç adım" ekliyordu.
 import { describe, expect, it } from "vitest";
-import { answerQuestion, type TamOlay } from "./answer";
+import { answerQuestion, dayanaksizSayilar, type TamOlay } from "./answer";
 import {
   alintiBaglamiOlumsuz,
   alintiBaglamiSinif,
@@ -983,5 +983,55 @@ describe("zamirle başlayan alıntı öncül cümleyle ölçülür (canlı, JUKI
     expect(a?.handoff).toBe(false);
     expect(a?.answer).toContain("counterclockwise in direction B");
     expect(a?.sources.map((x) => x.pageStart)).toEqual([17]);
+  });
+});
+
+describe("dayanakDenetle: karışık sayı tablosu", () => {
+  // EMAX s.8 boru tablosu: satır/sütun bağı kopuk; "250 ft, 100 SCFM" için yanlış hücre okunabilir.
+  const emax: ChunkRecord = {
+    id: "e8",
+    pageStart: 8,
+    sectionTitle: "Installing",
+    partTag: null,
+    isRisk: false,
+    content:
+      "Never use plastic (PVC) pipe for compressed air. Minimum Pipe Size For Compressed Air Lines (Pipe size shown in inches) " +
+      "250 ft. 1 100 ft. 3/4 1 50 ft. 3/4 1 25 ft. 3/4 3/4 3/4 1 SCFM 20 1 40 1 1 1 60 1 1 1-1/4 1-1/2 2 100 1-1/2 2 1-1/4 2 125 1-1/4 " +
+      "1-1/2 2 150 2 2 2 200 Keep all piping and fittings the same size in the piping system.",
+  };
+
+  it("tablodan alıntılanan değerli cümle dayanak sayılmaz, cevap reddedilir; tablo dışı cümle kalır", () => {
+    const red = dayanakDenetle(
+      [
+        { metin: "Never use plastic (PVC) pipe for compressed air.", alinti: "Never use plastic (PVC) pipe for compressed air.", id: "e8" },
+        {
+          metin: "The minimum pipe size for compressed air lines of 250 ft is 1 inch.",
+          alinti: "Minimum Pipe Size For Compressed Air Lines (Pipe size shown in inches) 250 ft. 1 100 ft. 3/4 1",
+          id: "e8",
+        },
+      ],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(red.red).toBe(true);
+    expect(red.atilan).toContain("The minimum pipe size for compressed air lines of 250 ft is 1 inch.");
+
+    const tamam = dayanakDenetle(
+      [{ metin: "Never use plastic (PVC) pipe for compressed air.", alinti: "Never use plastic (PVC) pipe for compressed air.", id: "e8" }],
+      [emax],
+      [emax],
+      true,
+      true,
+      "en",
+    );
+    expect(tamam.red).toBe(false);
+  });
+
+  it("alıntı tablo dışında olsa da yalnızca tablo bölgesinde geçen sayı dayanak değildir (güvenlik incelemesi Ö2)", () => {
+    expect(dayanaksizSayilar("Use 1-1/4 inch pipe.", [emax])).toEqual(expect.arrayContaining(["1", "4"]));
+    expect(dayanaksizSayilar("Never use plastic (PVC) pipe for compressed air.", [emax])).toEqual([]);
   });
 });

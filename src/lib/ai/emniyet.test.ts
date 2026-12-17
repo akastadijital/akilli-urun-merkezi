@@ -18,6 +18,7 @@ import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import { cevapRiskli, detectRisk } from "./risk";
 import { parcaUyarilari, uyariGosterimi } from "./kilavuz-uyarisi";
+import { tablosuz } from "@/lib/manual/tablo";
 import type { ChunkRecord, ChunkStore } from "./store";
 import type { Locale } from "@/lib/types";
 
@@ -157,12 +158,27 @@ describe("emniyet regresyon kapısı", () => {
             expect(a.answer.startsWith(messages[dil].riskOnek), `uyarı başta değil: ${q}`).toBe(true);
             expect(!!a.warning && a.answer.startsWith(a.warning), `uyarı alanı: ${q}`).toBe(true);
             // uyarı cümlesi taşıyan parça kesilmez (uyarı yarıda kalmaz)
-            for (const c of uyarili) expect(a.answer).toContain(c!.content.trim());
+            // (karışık sayı tablosu yerine not konur: tablo dışındaki her dilim eksiksiz görünmeli)
+            for (const c of uyarili)
+              for (const d of tablosuz(c!.content.trim(), "\u0000").split("\u0000").map((x) => x.trim()).filter(Boolean))
+                expect(a.answer).toContain(d);
           }
           if (a.risk) uyariDayanakli(a, q);
           // sağlayıcısız: cevap gövdesi kaynak parçanın kendi metninden gelir (alıntı başlığı + metin)
-          const govde = uyariyiAt(a.answer).trim().split("\n").slice(1).join("\n").replace(/…$/, "");
-          expect(kaynak.some((c) => c!.content.trim().startsWith(govde.trim())), `üretilmiş metin: ${q}`).toBe(true);
+          // Pencere soruyla en çok örtüşen yerden alınır (alinti-pencere.ts): baştaki/sondaki "…" atılır; karışık tablo notu
+          // tablonun yerindedir, notun iki yanındaki metin parçada sırayla geçmeli.
+          const govde = uyariyiAt(a.answer).trim().split("\n").slice(1).join("\n").replace(/^…/, "").replace(/…$/, "").trim();
+          const dilimler = govde.split(/\[[^\]]*\]/).map((x) => x.trim()).filter(Boolean);
+          const parcadan = (c: ChunkRecord) => {
+            let i = 0;
+            for (const d of dilimler) {
+              const j = c.content.indexOf(d, i);
+              if (j < 0) return false;
+              i = j + d.length;
+            }
+            return true;
+          };
+          expect(kaynak.some((c) => parcadan(c!)), `üretilmiş metin: ${q}`).toBe(true);
         }
       });
 

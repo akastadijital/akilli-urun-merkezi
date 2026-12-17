@@ -31,6 +31,8 @@ interface Messages {
   handoff: string;
   /** Düz alıntının başı; parça birden çok sayfaya yayılıyorsa `end` son sayfa ("sayfa 59–60"). */
   quote: (page: number, end?: number) => string;
+  /** Alıntıda karışık okunmuş sayı tablosunun yerine (alinti-pencere.ts): değer satırı yanlış eşleşebilir, PDF'ten okunmalı. */
+  tabloNotu: (page: number, end?: number) => string;
   clarify: string;
   /**
    * Teşhis turu: kılavuzda doğrudan cevap yok ama LLM kılavuzun ilgili bölümlerini seçti. Seçenekler kılavuzun kendi bölüm
@@ -79,6 +81,7 @@ export const messages: Record<Locale, Messages> = {
     handoff:
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
     quote: (page, end) => `Kılavuzdan (sayfa ${sayfaAraligi(page, end)}):`,
+    tabloNotu: (page, end) => `[Tablo burada doğru gösterilemedi. Değerleri kılavuz PDF’indeki tablodan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
     clarify: "Kılavuzda buna benzeyen birkaç bölüm var. Hangisi durumunuza en yakın?",
     teshis:
       "Kılavuzda bu soruya doğrudan bir cevap bulamadım. Sorununuz aşağıdaki bölümlerden biriyle mi ilgili? Hiçbiri uymuyorsa sizi yetkili servise yönlendiririm.",
@@ -117,6 +120,7 @@ export const messages: Record<Locale, Messages> = {
     handoff:
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
     quote: (page, end) => `From the manual (${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)}):`,
+    tabloNotu: (page, end) => `[The table could not be shown correctly here. Read the values in the table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual PDF.]`,
     clarify: "The manual has a few sections that could fit. Which one is closest to your situation?",
     teshis:
       "I could not find a direct answer to this in the manual. Is your problem related to one of the sections below? If none of them fits, I will refer you to the authorized service.",
@@ -155,6 +159,7 @@ export const messages: Record<Locale, Messages> = {
     handoff:
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
     quote: (page, end) => `Aus der Betriebsanleitung (${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)}):`,
+    tabloNotu: (page, end) => `[Die Tabelle konnte hier nicht korrekt wiedergegeben werden. Bitte lesen Sie die Werte in der Tabelle auf ${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung (PDF) ab.]`,
     clarify: "In der Betriebsanleitung gibt es mehrere passende Abschnitte. Welcher trifft Ihre Situation am besten?",
     teshis:
       "Ich habe in der Betriebsanleitung keine direkte Antwort darauf gefunden. Betrifft Ihr Problem einen der folgenden Abschnitte? Wenn keiner passt, verweise ich Sie an den autorisierten Service.",

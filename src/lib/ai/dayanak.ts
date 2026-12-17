@@ -3,6 +3,7 @@
 // denetler. Dayanaksız cümle cevaptan atılır; çok şey atılacaksa ya da atılan cümle sayı taşıyorsa cevabın tamamı reddedilir
 // (çağıran kılavuz alıntısına düşer). Canlı ölçüm v0.1.47 taraması: LLM kılavuzda olmayan "bağlaç adımlar" ekliyordu
 // ("3) Restart and test the result.", "Make small adjustments and test-seal a half-empty box.").
+import { alintiTablodaMi, karisikTabloBolgeleri } from "@/lib/manual/tablo";
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
 import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, type RiskTuru } from "./risk";
@@ -525,7 +526,10 @@ export function dayanakDenetle(
         (!ayniDil || ortusme(metin, referans) >= esik) &&
         (!riskli(metin) || riskDayanakli(metin, alinti, kaynak)) &&
         yasakKorunur(alintiSinifi, olumsuzSinif(metin));
-      if (kaynak && icerikTamam) {
+      // Karışık okunmuş sayı tablosundan (manual/tablo.ts) alınan değer başka satıra ait olabilir: sayı taşıyan cümle dayanak
+      // sayılmaz (atılınca cevap reddedilir, alıntı tabloyu göstermez, PDF sayfasına yönlendirir).
+      const tablodan = kaynak !== undefined && /\d/.test(maddesiz(metin)) && tabloAlintisi(alinti, kaynak);
+      if (kaynak && icerikTamam && !tablodan) {
         tamam = true;
         dayandigi = kaynak;
         dogrulananAlinti = alinti;
@@ -566,6 +570,16 @@ export function dayanakDenetle(
   const tumNo = parcalar.map((p) => no(p.metin.trim())).filter((x): x is string => !!x).map(Number);
   const yenidenSirala = atilan.some((t) => no(t)) && tumNo.length > 1 && tumNo.every((n, i) => n === i + 1);
   return { metin: red ? "" : birlestir(tutulan, yenidenSirala), atilan, dayanak, red, parcalar: sonuclar };
+}
+
+/** Alıntı parçanın karışık okunmuş sayı tablosu bölgesinde mi (birebir ya da boşluk/noktalama normalleştirilmiş). */
+function tabloAlintisi(alinti: string, c: ChunkRecord): boolean {
+  if (alintiTablodaMi(c.content, alinti)) return true;
+  const a = duz(alinti);
+  return karisikTabloBolgeleri(c.content).some((b) => {
+    const r = duz(c.content.slice(b.bas, b.son));
+    return r.includes(a) || a.includes(r);
+  });
 }
 
 /** Seçenek alıntısı en az bu kadar içerik kökü taşımalı ("thread breaks" = 2). */
