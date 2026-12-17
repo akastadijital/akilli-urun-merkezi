@@ -210,3 +210,39 @@ describe("hız sınırı (429): riskli soruda uyarı yine başta", () => {
     expect(cevap.risk).toBe(false);
   });
 });
+
+describe("cevap sorunun dilinde, kılavuz sayfanın dilinde", () => {
+  it("İngilizce sayfada Türkçe soru: answerQuestion locale tr, sayfaDili en alır", async () => {
+    answerQuestion.mockResolvedValue({ answer: "tamam", sources: [], risk: false, handoff: false } satisfies ChatAnswer);
+    await sor({ locale: "en", question: "makine çalışmıyor ne yapmalıyım" });
+    expect(answerQuestion).toHaveBeenCalledOnce();
+    const [req, deps] = answerQuestion.mock.calls[0];
+    expect(req.locale).toBe("tr");
+    expect(deps.sayfaDili).toBe("en");
+  });
+
+  it("Türkçe sayfada Almanca soru: locale de", async () => {
+    answerQuestion.mockResolvedValue({ answer: "ok", sources: [], risk: false, handoff: false } satisfies ChatAnswer);
+    await sor({ locale: "tr", question: "Die Maschine läuft nicht an" });
+    expect(answerQuestion.mock.calls[0][0].locale).toBe("de");
+    expect(answerQuestion.mock.calls[0][1].sayfaDili).toBe("tr");
+  });
+
+  it("dili belli olmayan kısa mesaj (E-12) önceki kullanıcı turunun dilini, o da yoksa sayfa dilini alır", async () => {
+    answerQuestion.mockResolvedValue({ answer: "ok", sources: [], risk: false, handoff: false } satisfies ChatAnswer);
+    await sor({ locale: "en", question: "E-12", history: [{ role: "user", text: "ekranda hata kodu çıkıyor" }] });
+    expect(answerQuestion.mock.calls[0][0].locale).toBe("tr");
+    await sor({ locale: "en", question: "E-12" });
+    expect(answerQuestion.mock.calls[1][0].locale).toBe("en");
+  });
+
+  it("aktarma metni ve kırmızı uyarı da sorunun dilinde (İngilizce sayfa, Türkçe riskli soru)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://ornek.supabase.co");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    const { cevap } = await sor({ locale: "en", question: "basınç sensörünü nasıl değiştiririm" });
+    degismez(cevap);
+    expect(cevap.risk).toBe(true);
+    expect(cevap.warning).toContain(messages.tr.riskAdi.basinc);
+    arizaMetni(cevap, "tr");
+  });
+});

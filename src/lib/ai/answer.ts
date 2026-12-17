@@ -6,6 +6,7 @@
 import { tablosuz } from "@/lib/manual/tablo";
 import { alintiMetni } from "./alinti-pencere";
 import type { ChatAnswer, ChatCheck, ChatRequest, ChatSource } from "@/lib/contracts";
+import type { Locale } from "@/lib/types";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import {
@@ -64,6 +65,11 @@ export interface AnswerDeps {
    * Yalnızca `npm run ai-test -- --mod tam` ile ölçülür; ana yol kararı ortak verilir (kararlar.md).
    */
   mod?: "parca" | "tam";
+  /**
+   * Ziyaretçinin açtığı sayfanın dili. Verilirse kılavuz bu dille seçilir (sayfadaki PDF ve sayfa numaralarıyla aynı
+   * kılavuz), cevap ise `req.locale` dilinde (sorunun dili, `cevapDili`) yazılır. Verilmezse ikisi de `req.locale`.
+   */
+  sayfaDili?: Locale;
   /** Ölçüm için iç olaylar (ai-test sayar): tam modun düzeltme turu, boy sınırı, uyarı süzgeci. Sunucuda verilmez. */
   izle?: (olay: TamOlay) => void;
   /**
@@ -877,7 +883,7 @@ const DUZELTME_SON_MS = 45_000;
 async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer | null> {
   const basla = Date.now();
   const duzeltmeVakti = () => Date.now() - basla < DUZELTME_SON_MS;
-  const loaded = await deps.store.load(req.productSlug, req.locale, { demo: req.demo });
+  const loaded = await deps.store.load(req.productSlug, deps.sayfaDili ?? req.locale, { demo: req.demo });
   if (!loaded) return null;
 
   const msg = messages[req.locale];
