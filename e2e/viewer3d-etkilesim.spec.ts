@@ -180,3 +180,40 @@ test("yalnız bunu göster: yalnızca o parça kalır, kamera yaklaşır; listed
   expect(overflow).toBeLessThanOrEqual(0);
   await ctx.close();
 });
+
+test("veri tasarrufunda 3D kendiliğinden inmez: düğmede boyut, liste çalışır, dokununca yüklenir", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "connection", { value: { saveData: true, effectiveType: "4g" }, configurable: true });
+  });
+  const page = await ctx.newPage();
+  const istekler: string[] = [];
+  page.on("request", (r) => istekler.push(r.url()));
+  await page.goto("/demo/ornek-makine/pk-200");
+  const ac = page.getByRole("button", { name: "3D modeli aç (7 KB)" });
+  await expect(ac).toBeVisible();
+  await expect(page.getByTestId("3d-ac")).toContainText("3D görünüm otomatik açılmadı");
+  await page.waitForTimeout(1000);
+  expect(istekler.filter((u) => u.endsWith(".glb"))).toEqual([]);
+  expect(await page.locator("model-viewer").count()).toBe(0);
+  expect(await page.evaluate(() => customElements.get("model-viewer"))).toBeUndefined();
+  // 3D olmadan da parça listeden seçilir.
+  await page.locator('section[aria-labelledby="viewer3d"] ul button').first().click();
+  await expect(page.getByTestId("secili-parca")).toContainText("Seçili parça");
+  const b = await ac.boundingBox();
+  expect(b!.height).toBeGreaterThanOrEqual(44);
+
+  await ac.click();
+  await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });
+  expect(istekler.filter((u) => u.endsWith(".glb"))).toHaveLength(1);
+  // Önceden seçilen parça yüklenince vurgulanır.
+  const isikli = await page.evaluate(() =>
+    (document.querySelector("model-viewer") as unknown as { model: { materials: { name: string; emissiveFactor: number[] }[] } }).model.materials
+      .filter((m) => m.emissiveFactor.some((v) => v > 0))
+      .map((m) => m.name),
+  );
+  expect(isikli).toHaveLength(1);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await ctx.close();
+});
