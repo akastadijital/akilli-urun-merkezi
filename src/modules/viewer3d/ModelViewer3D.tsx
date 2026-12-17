@@ -62,6 +62,8 @@ const METIN: Record<
     goster: string;
     yalniz: string;
     tumu: (n: number) => string;
+    ac: string;
+    acNot: string;
   }
 > = {
   tr: {
@@ -79,6 +81,8 @@ const METIN: Record<
     goster: "Göster",
     yalniz: "Yalnız bunu göster",
     tumu: (n) => `Tümünü göster (${n} gizli)`,
+    ac: "3D modeli aç",
+    acNot: "Veri kullanımını ve bekleme süresini azaltmak için 3D görünüm otomatik açılmadı. Parçayı aşağıdaki listeden de seçebilirsiniz.",
   },
   en: {
     baslik: "3D view",
@@ -95,6 +99,8 @@ const METIN: Record<
     goster: "Show",
     yalniz: "Show only this part",
     tumu: (n) => `Show all (${n} hidden)`,
+    ac: "Open 3D model",
+    acNot: "The 3D view was not opened automatically to save data and loading time. You can also select the part from the list below.",
   },
   de: {
     baslik: "3D-Ansicht",
@@ -111,6 +117,8 @@ const METIN: Record<
     goster: "Einblenden",
     yalniz: "Nur dieses Teil anzeigen",
     tumu: (n) => `Alle einblenden (${n} ausgeblendet)`,
+    ac: "3D-Modell öffnen",
+    acNot: "Die 3D-Ansicht wurde nicht automatisch geöffnet, um Datenvolumen und Ladezeit zu sparen. Sie können das Teil auch in der Liste unten auswählen.",
   },
 };
 
@@ -147,6 +155,27 @@ const ILK_YORUNGE = "35deg 70deg auto";
 /** Bu kadar pikselden fazla kayan basış sürüklemedir (döndürme): bıraktıktan sonra gelen click parça seçmez. */
 const SURUKLEME_PX = 8;
 
+/** Bu boyutun üstündeki model hücresel bağlantıda kendiliğinden indirilmez, dokununca yüklenir (QR okutan herkes 3D istemez). */
+export const OTOMATIK_BAYT = 2 * 1024 * 1024;
+type Baglanti = { saveData?: boolean; effectiveType?: string; type?: string };
+
+/**
+ * 3D kendiliğinden yüklensin mi: veri tasarrufu açıksa ya da bağlantı yavaşsa (2G/3G) hayır; model büyükse yalnızca
+ * Wi-Fi/kabloda evet (bağlantı türü bilinmiyorsa hayır). `navigator.connection` olmayan tarayıcıda yalnızca boyuta bakılır.
+ */
+export function otomatikYuklensinMi(boyut: number | null | undefined, b: Baglanti | undefined): boolean {
+  if (b?.saveData) return false;
+  if (b?.effectiveType && ["slow-2g", "2g", "3g"].includes(b.effectiveType)) return false;
+  if (boyut != null && boyut > OTOMATIK_BAYT && b?.type !== "wifi" && b?.type !== "ethernet") return false;
+  return true;
+}
+
+/** Dosya boyutu kullanıcının dilinde: "4,5 MB", "850 KB". */
+export function boyutMetni(bayt: number, locale: Locale): string {
+  const f = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  return bayt >= 1048576 ? `${f.format(bayt / 1048576)} MB` : `${f.format(Math.max(1, Math.round(bayt / 1024)))} KB`;
+}
+
 /** Tarayıcı WebGL çizebiliyor mu. Yoksa model-viewer boş kutu çizer ve hata vermez; liste yedeğine düşülür. */
 export function webglVar(): boolean {
   try {
@@ -177,6 +206,8 @@ export function ModelViewer3D({
   const t = METIN[locale];
   const ref = useRef<MvElement | null>(null);
   const [hazir, setHazir] = useState(false);
+  // null: henüz karar yok (sunucu ve ilk çizim aynı); false: dokununca yüklenecek.
+  const [yukle, setYukle] = useState<boolean | null>(null);
   // Kütüphane ya da model dosyası yüklenemezse (ağ, 404) boş kutu yerine kısa açıklama; parça listesi çalışır.
   const [yuklenemedi, setYuklenemedi] = useState(false);
   const [modelYuklendi, setModelYuklendi] = useState(false);
@@ -193,8 +224,17 @@ export function ModelViewer3D({
   const [gizli, setGizli] = useState<ReadonlySet<PartTag>>(new Set());
   const [gizlemeVar, setGizlemeVar] = useState(false);
 
+  // Karar tarayıcıda (bağlantı bilgisi orada); ilk çizimden sonra.
+  useEffect(() => {
+    const b = (navigator as Navigator & { connection?: Baglanti }).connection;
+    const karar = otomatikYuklensinMi(model.boyut, b);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcıya özgü bilgi, sunucu çiziminden sonra okunur
+    setYukle(karar);
+  }, [model.boyut]);
+
   // Web bileşeni yalnızca tarayıcıda yüklenir (sunucuda window yok).
   useEffect(() => {
+    if (!yukle) return;
     let iptal = false;
     // WebGL yoksa kütüphane hiç indirilmez; açıklama ve liste gösterilir.
     (webglVar() ? import("@google/model-viewer") : Promise.reject(new Error("WebGL yok")))
@@ -203,7 +243,7 @@ export function ModelViewer3D({
     return () => {
       iptal = true;
     };
-  }, []);
+  }, [yukle]);
 
   // Ölçüm: model yüklenince view_3d (bir kez). view_ar AR düğmesine dokununca sayılır (aşağıda): iOS Quick Look ve
   // Scene Viewer "ar-status" olayı göndermez, yalnızca WebXR gönderir.
@@ -282,6 +322,19 @@ export function ModelViewer3D({
       <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{t.ipucu}</p>
 
       <div className="relative mt-3 aspect-square w-full overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900">
+        {yukle === false && !yuklenemedi && (
+          <div data-testid="3d-ac" className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <button
+              type="button"
+              onClick={() => setYukle(true)}
+              className="min-h-11 rounded-full bg-white px-5 text-sm font-medium text-neutral-900 shadow ring-1 ring-neutral-300"
+            >
+              {t.ac}
+              {model.boyut ? ` (${boyutMetni(model.boyut, locale)})` : ""}
+            </button>
+            <p className="text-sm text-neutral-700 dark:text-neutral-300">{t.acNot}</p>
+          </div>
+        )}
         {yuklenemedi && (
           <p role="status" data-testid="3d-yuklenemedi" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-700 dark:text-neutral-300">
             {t.yuklenemedi}

@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { boyutMetni, OTOMATIK_BAYT, otomatikYuklensinMi } from "./ModelViewer3D";
+
+describe("3D'nin kendiliğinden yüklenmesi (mobil veri)", () => {
+  it("küçük model ve hızlı bağlantı: kendiliğinden", () => {
+    expect(otomatikYuklensinMi(7164, { effectiveType: "4g" })).toBe(true);
+    expect(otomatikYuklensinMi(null, undefined)).toBe(true);
+  });
+  it("veri tasarrufu ya da 2G/3G: dokununca", () => {
+    expect(otomatikYuklensinMi(7164, { saveData: true, effectiveType: "4g" })).toBe(false);
+    for (const e of ["slow-2g", "2g", "3g"]) expect(otomatikYuklensinMi(7164, { effectiveType: e }), e).toBe(false);
+  });
+  it("büyük model yalnızca Wi-Fi/kabloda kendiliğinden; tür bilinmiyorsa dokununca", () => {
+    const b = OTOMATIK_BAYT + 1;
+    expect(otomatikYuklensinMi(b, { effectiveType: "4g", type: "cellular" })).toBe(false);
+    expect(otomatikYuklensinMi(b, { effectiveType: "4g" })).toBe(false);
+    expect(otomatikYuklensinMi(b, undefined)).toBe(false);
+    expect(otomatikYuklensinMi(b, { effectiveType: "4g", type: "wifi" })).toBe(true);
+    expect(otomatikYuklensinMi(b, { type: "ethernet" })).toBe(true);
+    expect(otomatikYuklensinMi(OTOMATIK_BAYT, undefined)).toBe(true);
+  });
+  it("boyut kullanıcının dilinde", () => {
+    expect(boyutMetni(4752924, "tr")).toBe("4,5 MB");
+    expect(boyutMetni(4752924, "en")).toBe("4.5 MB");
+    expect(boyutMetni(7164, "de")).toBe("7 KB");
+    expect(boyutMetni(10, "tr")).toBe("1 KB");
+  });
+});
