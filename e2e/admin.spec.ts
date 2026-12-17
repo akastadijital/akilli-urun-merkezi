@@ -95,6 +95,10 @@ test("/admin/uyum/dosya: geçersiz ya da olmayan ürün güvenli cevap verir", a
 
 test("/admin/firmalar/<firma>/3d/<ürün>: önizleme, parçalar ve yükleme formu; 375px'te taşmaz; anahtarsız kayıt reddedilir", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  // Veri tasarrufu açık olsa da panel önizlemesi modeli hemen yükler (dokununca yükleme yalnızca ürün sayfasında).
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "connection", { value: { saveData: true, effectiveType: "3g" }, configurable: true });
+  });
   const page = await ctx.newPage();
   const olaylar: string[] = [];
   await page.route("**/api/track", (r) => (olaylar.push(r.request().postData() ?? ""), r.fulfill({ status: 204 })));

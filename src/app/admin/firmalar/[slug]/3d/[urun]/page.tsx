@@ -68,6 +68,7 @@ async function Icerik({ params }: { params: Params }) {
                   urun={v.urun.slug}
                   model={{
                     glbUrl: v.model.adres,
+                    boyut: v.model.boyut,
                     parts: v.parcalar.map((p) => ({ tag: p.tag, label: p.label })),
                     urun: { name: v.urun.ad, model: v.urun.model },
                     iletisim: null,

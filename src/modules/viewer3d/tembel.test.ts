@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { boyutMetni, OTOMATIK_BAYT, otomatikYuklensinMi } from "./ModelViewer3D";
+import { boyutMetni, OTOMATIK_BAYT, otomatikYuklensinMi, UCG_BAYT } from "./ModelViewer3D";
 
 describe("3D'nin kendiliğinden yüklenmesi (mobil veri)", () => {
   it("küçük model ve hızlı bağlantı: kendiliğinden", () => {
     expect(otomatikYuklensinMi(7164, { effectiveType: "4g" })).toBe(true);
     expect(otomatikYuklensinMi(null, undefined)).toBe(true);
   });
-  it("veri tasarrufu ya da 2G/3G: dokununca", () => {
+  it("veri tasarrufu ya da 2G: dokununca", () => {
     expect(otomatikYuklensinMi(7164, { saveData: true, effectiveType: "4g" })).toBe(false);
-    for (const e of ["slow-2g", "2g", "3g"]) expect(otomatikYuklensinMi(7164, { effectiveType: e }), e).toBe(false);
+    for (const e of ["slow-2g", "2g"]) expect(otomatikYuklensinMi(7164, { effectiveType: e }), e).toBe(false);
+  });
+  it("3G tahmininde yalnızca boyutu bilinen küçük model kendiliğinden (tahmin masaüstünde de 3g diyebilir)", () => {
+    expect(otomatikYuklensinMi(7164, { effectiveType: "3g" })).toBe(true);
+    expect(otomatikYuklensinMi(UCG_BAYT, { effectiveType: "3g", type: "wifi" })).toBe(true);
+    expect(otomatikYuklensinMi(UCG_BAYT + 1, { effectiveType: "3g", type: "wifi" })).toBe(false);
+    expect(otomatikYuklensinMi(null, { effectiveType: "3g" })).toBe(false);
   });
   it("büyük model yalnızca Wi-Fi/kabloda kendiliğinden; tür bilinmiyorsa dokununca", () => {
     const b = OTOMATIK_BAYT + 1;
