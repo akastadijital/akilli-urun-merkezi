@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type HTMLAttributes, type Ref } from "reac
 import type { PartTag, ProductSlug } from "../../lib/contracts";
 import type { Locale } from "../../lib/types";
 import { track } from "../olcum";
-import { gorunurlukUygula, parcaCercevesi, sahneBul } from "./gorunurluk";
+import { ayirmaUygula, gorunurlukUygula, parcaCercevesi, sahneBul } from "./gorunurluk";
 import type { Model3D } from "./katalog";
 import { teklifBaglantisi } from "./teklif";
 
@@ -64,6 +64,7 @@ const METIN: Record<
     tumu: (n: number) => string;
     ac: string;
     acNot: string;
+    ayir: string;
   }
 > = {
   tr: {
@@ -82,6 +83,7 @@ const METIN: Record<
     yalniz: "Yalnız bunu göster",
     tumu: (n) => `Tümünü göster (${n} gizli)`,
     ac: "3D modeli aç",
+    ayir: "Patlatılmış görünüm",
     acNot: "Veri kullanımını ve bekleme süresini azaltmak için 3D görünüm otomatik açılmadı. Parçayı aşağıdaki listeden de seçebilirsiniz.",
   },
   en: {
@@ -100,6 +102,7 @@ const METIN: Record<
     yalniz: "Show only this part",
     tumu: (n) => `Show all (${n} hidden)`,
     ac: "Open 3D model",
+    ayir: "Exploded view",
     acNot: "The 3D view was not opened automatically to save data and loading time. You can also select the part from the list below.",
   },
   de: {
@@ -118,6 +121,7 @@ const METIN: Record<
     yalniz: "Nur dieses Teil anzeigen",
     tumu: (n) => `Alle einblenden (${n} ausgeblendet)`,
     ac: "3D-Modell öffnen",
+    ayir: "Explosionsansicht",
     acNot: "Die 3D-Ansicht wurde nicht automatisch geöffnet, um Datenvolumen und Ladezeit zu sparen. Sie können das Teil auch in der Liste unten auswählen.",
   },
 };
@@ -230,6 +234,9 @@ export function ModelViewer3D({
   // Gizlenen parçalar: kapalı gövdeli makinede panel gizlenince içteki parçaya dokunulabilir.
   const [gizli, setGizli] = useState<ReadonlySet<PartTag>>(new Set());
   const [gizlemeVar, setGizlemeVar] = useState(false);
+  // Patlatılmış görünüm: 0 özgün model, 100 en çok ayrılmış.
+  const [ayirma, setAyirma] = useState(0);
+  const ayrildi = useRef(false);
 
   // Karar tarayıcıda (bağlantı bilgisi orada); ilk çizimden sonra.
   useEffect(() => {
@@ -296,6 +303,19 @@ export function ModelViewer3D({
     if (sahne) gorunurlukUygula(sahne, new Set(etiketlerListesi), gizli);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- etiket listesi modelle sabit
   }, [gizli, modelYuklendi]);
+
+  // Ayırma model yüklenince de uygulanır (model yeniden yüklenirse konumlar özgüne döner).
+  useEffect(() => {
+    const el = ref.current;
+    const sahne = el && modelYuklendi ? sahneBul(el) : null;
+    if (!el || !sahne) return;
+    ayirmaUygula(sahne, new Set(etiketlerListesi), ayirma / 100);
+    // Kadraj ayrılmış boyuta göre yeniden hesaplanır (yakınlaştırma oranı ve açı korunur): ayrılan parça kadraj dışına
+    // taşmasın. Hiç ayrılmamışsa (ilk yükleme) dokunulmaz.
+    if (ayirma > 0 || ayrildi.current) void (el as { updateFraming?: () => Promise<void> }).updateFraming?.();
+    ayrildi.current = ayirma > 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- etiket listesi modelle sabit
+  }, [ayirma, modelYuklendi]);
 
   const gorunenSayisi = etiketlerListesi.filter((tag) => !gizli.has(tag)).length;
 
@@ -406,6 +426,7 @@ export function ModelViewer3D({
             onClick={() => {
               const el = ref.current;
               if (!el) return;
+              setAyirma(0);
               el.cameraTarget = "auto auto auto";
               el.cameraOrbit = ILK_YORUNGE;
               el.fieldOfView = "auto";
@@ -430,6 +451,21 @@ export function ModelViewer3D({
           </>
         )}
       </p>
+      {gizlemeVar && modelYuklendi && etiketlerListesi.length > 1 && (
+        <label className="mt-2 flex min-h-11 items-center gap-3 text-sm" data-testid="3d-ayirma">
+          <span className="shrink-0">{t.ayir}</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={ayirma}
+            aria-valuetext={`${ayirma}%`}
+            onChange={(e) => setAyirma(Number(e.target.value))}
+            className="h-11 min-w-0 flex-1 accent-amber-500"
+          />
+        </label>
+      )}
       {gizlemeVar && (secili || gizli.size > 0) && (
         <div className="mt-2 flex flex-wrap gap-2" data-testid="3d-gorunurluk">
           {secili && gizli.has(secili) && (

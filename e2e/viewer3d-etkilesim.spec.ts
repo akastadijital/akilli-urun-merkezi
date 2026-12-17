@@ -221,3 +221,49 @@ test("veri tasarrufunda 3D kendiliğinden inmez: düğmede boyut, liste çalış
   expect(overflow).toBeLessThanOrEqual(0);
   await ctx.close();
 });
+
+test("patlatılmış görünüm: kaydırıcı parçaları merkezden ayırır, 0 ve 'Görünümü sıfırla' özgüne döndürür", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
+  const page = await ctx.newPage();
+  await page.goto("/demo/ornek-makine/pk-200");
+  await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });
+  const konumlar = () =>
+    page.evaluate(() => {
+      const el = document.querySelector("model-viewer")!;
+      const s = Object.getOwnPropertySymbols(el).find((x) => x.description === "scene")!;
+      type N = { isMesh?: boolean; material?: { name: string }; getWorldPosition(v: unknown): { x: number; y: number; z: number }; position: { clone(): unknown }; traverse(f: (n: N) => void): void };
+      const sahne = (el as unknown as Record<symbol, { model: N }>)[s];
+      const out: Record<string, number[]> = {};
+      sahne.model.traverse((n) => {
+        if (n.isMesh && n.material) {
+          const p = n.getWorldPosition(n.position.clone());
+          out[n.material.name] = [p.x, p.y, p.z].map((v) => Math.round(v * 1000) / 1000);
+        }
+      });
+      return out;
+    });
+  const ilk = await konumlar();
+  const kaydirici = page.getByRole("slider", { name: "Patlatılmış görünüm" });
+  await expect(kaydirici).toBeVisible();
+  expect((await page.getByTestId("3d-ayirma").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await kaydirici.fill("100");
+  await expect.poll(async () => JSON.stringify(await konumlar())).not.toBe(JSON.stringify(ilk));
+  const ayrik = await konumlar();
+  // Konveyör (makinenin üstünde) yukarı kayar; en az bir parça yerinden oynar, hiçbiri NaN olmaz.
+  expect(ayrik.konveyor[1]).toBeGreaterThan(ilk.konveyor[1]);
+  for (const v of Object.values(ayrik).flat()) expect(Number.isFinite(v)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Listeden seçim ayrık görünümde de vurgular.
+  await page.locator('section[aria-labelledby="viewer3d"] ul button').first().click();
+  await expect(page.getByTestId("secili-parca")).toContainText("Seçili parça");
+  // 0 özgün konum.
+  await kaydirici.fill("0");
+  await expect.poll(async () => JSON.stringify(await konumlar())).toBe(JSON.stringify(ilk));
+  // Sıfırla da ayırmayı kaldırır.
+  await kaydirici.fill("60");
+  await expect.poll(async () => JSON.stringify(await konumlar())).not.toBe(JSON.stringify(ilk));
+  await page.getByTestId("3d-sifirla").click();
+  await expect(kaydirici).toHaveValue("0");
+  await expect.poll(async () => JSON.stringify(await konumlar())).toBe(JSON.stringify(ilk));
+  await ctx.close();
+});
