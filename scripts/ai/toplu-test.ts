@@ -58,10 +58,11 @@ function oku(rapor: string) {
   const [netSoru, netAcik, sayfaYok, kontrol] = sayi(
     /Netleştirici soru \(LLM\): (\d+) \(belirsiz olmayan soruda (\d+)\); seçeneklerde beklenen sayfa yoktu: (\d+); adım adım kontrol listesi: (\d+)/,
   );
+  const [anahtar] = sayi(/anahtar değer cevapta yok: (\d+)\*\*/);
   const [kararsiz] = sayi(/Kararsız soru \(koşudan koşuya sonucu değişen\): (\d+)/);
   return {
     sayfaOk, sayfaN, handoffOk, n, kacan, gereksiz, uydurma, hata, basarili, hatali, giris, onbOku, onbYaz, cikis, alinti, desteksiz,
-    yanlis, cevapsiz, netSoru, netAcik, sayfaYok, kontrol, kararsiz,
+    yanlis, cevapsiz, netSoru, netAcik, sayfaYok, kontrol, kararsiz, anahtar,
   };
 }
 
@@ -92,7 +93,7 @@ function main() {
   const satirlar: string[] = [];
   const top = {
     sayfaOk: 0, sayfaN: 0, handoffOk: 0, n: 0, kacan: 0, gereksiz: 0, uydurma: 0, hata: 0, basarili: 0, hatali: 0, alinti: 0, desteksiz: 0,
-    yanlis: 0, cevapsiz: 0, netSoru: 0, netAcik: 0, sayfaYok: 0, kontrol: 0, kararsiz: 0, dolar: 0,
+    yanlis: 0, cevapsiz: 0, netSoru: 0, netAcik: 0, sayfaYok: 0, kontrol: 0, kararsiz: 0, anahtar: 0, dolar: 0,
   };
   let gecersiz = 0;
   for (const i of liste) {
@@ -106,26 +107,27 @@ function main() {
     );
     if (!existsSync(rapor)) {
       gecersiz++;
-      satirlar.push(`| ${ad} | çalışmadı (çıkış ${r.status}) | | | | | | | | | | | |`);
+      satirlar.push(`| ${ad} | çalışmadı (çıkış ${r.status}) | | | | | | | | | | | | |`);
       continue;
     }
     const o = oku(readFileSync(rapor, "utf8"));
     const d = dolar(o);
     for (const k of [
       "sayfaOk", "sayfaN", "handoffOk", "n", "kacan", "gereksiz", "uydurma", "hata", "basarili", "hatali", "alinti", "desteksiz",
-      "yanlis", "cevapsiz", "netSoru", "netAcik", "sayfaYok", "kontrol", "kararsiz",
+      "yanlis", "cevapsiz", "netSoru", "netAcik", "sayfaYok", "kontrol", "kararsiz", "anahtar",
     ] as const)
       top[k] += o[k] ?? 0;
     top.dolar += d;
     if (r.status === 2) gecersiz++;
     satirlar.push(
-      `| ${ad} | **${o.yanlis ?? "-"}** | ${o.sayfaOk}/${o.sayfaN} | ${o.cevapsiz ?? "-"} | ${o.handoffOk}/${o.n} | ${o.kacan} | ${o.gereksiz} | ${o.uydurma} | ${o.netSoru ?? "-"} (${o.netAcik ?? "-"}) | ${o.alinti ?? "-"} | ${o.desteksiz ?? "-"} | ${o.kararsiz ?? "-"} | ${o.hatali}${r.status === 2 ? " (geçersiz)" : ""} | ${d.toFixed(4)} $ |`,
+      `| ${ad} | **${o.yanlis ?? "-"}** | ${o.anahtar ?? "-"} | ${o.sayfaOk}/${o.sayfaN} | ${o.cevapsiz ?? "-"} | ${o.handoffOk}/${o.n} | ${o.kacan} | ${o.gereksiz} | ${o.uydurma} | ${o.netSoru ?? "-"} (${o.netAcik ?? "-"}) | ${o.alinti ?? "-"} | ${o.desteksiz ?? "-"} | ${o.kararsiz ?? "-"} | ${o.hatali}${r.status === 2 ? " (geçersiz)" : ""} | ${d.toFixed(4)} $ |`,
     );
   }
   const ozet = [
     `# Toplu sağlayıcı testi: ${saglayici} · ${new Date().toISOString().slice(0, 10)}${tekrar > 1 ? ` · ${tekrar} koşu` : ""}`,
     "",
     `- **Yanlış cevap: ${top.yanlis}** (0 olmalı: yanlış sayfalı cevap + cevabı olmayan soruya cevap)`,
+    `- **Doğru sayfada ama anahtar değer cevapta yok: ${top.anahtar}** (raporlarda listeli, elle gözden geçir)`,
     `- Doğru kaynak sayfa: ${top.sayfaOk}/${top.sayfaN} (cevapsız kalan ${top.cevapsiz})`,
     `- Doğru aktarma kararı: ${top.handoffOk}/${top.n}`,
     `- Kaçan uyarı: **${top.kacan}** · gereksiz uyarı: ${top.gereksiz}`,
@@ -136,8 +138,8 @@ function main() {
     `- Sağlayıcı çağrısı: ${top.basarili} başarılı, ${top.hatali} hatalı; zaman aşımı/API hatası ${top.hata}; geçersiz koşu ${gecersiz}`,
     `- Tahmini maliyet (Haiku 5.5 fiyatıyla): ${top.dolar.toFixed(3)} $`,
     "",
-    "| Rapor | Yanlış | Sayfa | Cevapsız | Aktarma | Kaçan | Gereksiz | Uydurma | Soru (açıkta) | Alıntı | Desteksiz | Kararsız | Hatalı çağrı | Maliyet |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Rapor | Yanlış | Anahtar eksik | Sayfa | Cevapsız | Aktarma | Kaçan | Gereksiz | Uydurma | Soru (açıkta) | Alıntı | Desteksiz | Kararsız | Hatalı çağrı | Maliyet |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...satirlar,
   ].join("\n");
   writeFileSync(join(cikti, "ozet.md"), ozet, "utf8");

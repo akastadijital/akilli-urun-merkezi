@@ -63,3 +63,21 @@ export function secimYap(
   }
   return sonuc(hicbiri(), kabul.length ? "seçeneklerde beklenen sayfa yok → hiçbiri" : "cevabı olmayan soru → hiçbiri", kabul.length > 0);
 }
+
+/** Sayıları karşılaştırılabilir biçime getirir: binlik ayırıcı atılır, ondalık virgül noktaya döner ("1,500" → "1500", "0,4" → "0.4"). */
+function sayilar(t: string): string[] {
+  return (t.match(/\d+(?:[.,]\d+)*/g) ?? []).map((s) => {
+    const binlik = /^\d{1,3}(?:[.,]\d{3})+$/.test(s) && !/^0[.,]/.test(s);
+    return binlik ? s.replace(/[.,]/g, "") : s.replace(",", ".");
+  });
+}
+
+/**
+ * Doğru sayfadan verilen cevapta, test sorusunun `anahtar` olgularındaki sayılardan cevapta geçmeyenler. Sayı dilden
+ * bağımsızdır (TR/DE soruya da aynı değer yazılmalı); sözcükler çeviriyle değiştiği için karşılaştırılmaz. Boş dizi = tam.
+ */
+export function anahtarEksik(anahtar: string[] | undefined, cevap: string): string[] {
+  if (!anahtar?.length) return [];
+  const var_ = new Set(sayilar(cevap));
+  return anahtar.filter((a) => sayilar(a).some((s) => !var_.has(s)));
+}

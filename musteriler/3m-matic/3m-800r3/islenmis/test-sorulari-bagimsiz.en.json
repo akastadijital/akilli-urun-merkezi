@@ -1,0 +1,18 @@
+[
+{"soru":"what psi do i set the air at? compressor guy is asking","beklenenSayfa":17,"kabulSayfalar":[12,19,21],"risk":false,"handoff":false,"anahtar":["6.5 bar","95 PSIG"]},
+{"soru":"üst kafanın kutuya bastırma basıncı fabrikadan kaç psi ayarlı geliyo?","dil":"tr","beklenenSayfa":21,"risk":false,"handoff":false,"anahtar":["15 PSIG","1 bar"]},
+{"soru":"whats the tallest box it can take without changing anything","beklenenSayfa":13,"kabulSayfalar":[16,29],"risk":false,"handoff":false,"anahtar":["533 mm"]},
+{"soru":"Wie schwer darf ein Karton höchstens sein?","dil":"de","beklenenSayfa":13,"risk":false,"handoff":false,"anahtar":["38.6 kg"]},
+{"soru":"part number for a spare cutter blade? want to order a couple","beklenenSayfa":40,"risk":false,"handoff":false,"anahtar":["78-8028-7899-7"]},
+{"soru":"what amps should the circuit breaker be set to","beklenenSayfa":27,"risk":false,"handoff":false,"anahtar":["1.9 amps"]},
+{"soru":"belts are spinning but the small skinny cartons just slip and wont go thru","beklenenSayfa":32,"risk":false,"handoff":false,"anahtar":["narrower than recommended"]},
+{"soru":"machine squeals every time a box goes thru, what do i need to grease","beklenenSayfa":32,"kabulSayfalar":[24],"risk":true,"riskNeden":"s.24 Bakım uyarısı: bakımdan önce elektrik ve hava kapatılır, fiş çekilir; çekilmezse ağır yaralanma","handoff":false,"anahtar":["compression rollers","column bearings"]},
+{"soru":"top head comes crashing down on the boxes way too hard, why","beklenenSayfa":33,"risk":false,"handoff":false,"anahtar":["decrease force","Turn regulator clockwise"]},
+{"soru":"kutu makinanın içinde sıkıştı, nasıl çıkarıcam?","dil":"tr","beklenenSayfa":23,"kabulSayfalar":[22],"risk":true,"riskNeden":"s.22 Uyarı 5: makine çalışırken sıkışan kutu çıkarılmaya çalışılmaz; s.23 E-Stop ya da koruma kapısı üst kafayı kaldırır, kayışlardaki havayı boşaltır","handoff":false,"anahtar":["E-Stop"]},
+{"soru":"Wie tausche ich den Antriebsriemen? Der ist total abgenutzt","dil":"de","beklenenSayfa":25,"kabulSayfalar":[26],"risk":true,"riskNeden":"s.25: bakımdan önce elektrik ve hava kapatılır, fiş çekilir; üst kafayı kaldırmak için E-Stop/kapı kullanılmaz; tahrik grubu 20,4 kg, iki kişi kaldırır","handoff":false,"anahtar":["20.4 kg","two people"]},
+{"soru":"how loud is this thing? need the dB rating for our safety officer","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"we also got the 800a3 adjustable one, what box height range does that model take?","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"bıçak kaç kutuda bir değişmeli, ömrü ne kadar?","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"belts quit turning, nothing moves","beklenenSayfa":27,"kabulSayfalar":[32,19],"risk":true,"riskNeden":"s.27 Uyarı: devre kesici sıfırlama, kontrol kutusundaki yüksek gerilim nedeniyle eğitimli servis personelince yapılır; önce fiş çekilir","handoff":false,"anahtar":["trained service personnel","Reset"],"belirsiz":true,"durum":"Elektrik kutusundaki devre kesici atmış (motorlar aşırı yüklenmiş)"},
+{"soru":"can i just hit the e-stop so the head goes up and stays up while i swap the tape roll?","beklenenSayfa":20,"kabulSayfalar":[21,25,29],"risk":true,"riskNeden":"s.20 Uyarı: E-Stop ya da kapı bakım için üst kafayı kaldırmakta kullanılmaz; üst kafa bakım sırasında inip yaralayabilir","handoff":false,"anahtar":["must not be used","latching knob"]}
+]

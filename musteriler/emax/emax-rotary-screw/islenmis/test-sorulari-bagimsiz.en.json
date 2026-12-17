@@ -1,0 +1,18 @@
+[
+{"soru":"at what psi does the min pressure valve open and start letting air thru the separator filter?","beklenenSayfa":24,"risk":false,"handoff":false,"anahtar":["43.5 PSI","3 bar"]},
+{"soru":"how many liters of oil does the 150hp unit take when i change it","beklenenSayfa":30,"kabulSayfalar":[4,9],"risk":false,"handoff":false,"anahtar":["70 liters"]},
+{"soru":"gonna put the compressor in an unheated shed, how cold can the room get in winter before its a problem?","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["35","2"]},
+{"soru":"air line run is about 250 ft to the far end of the shop and the compressor makes 100 scfm, whats the smallest pipe size i can use","beklenenSayfa":8,"risk":false,"handoff":false,"anahtar":["1-1/4"]},
+{"soru":"Bei welchem Druck bläst das Sicherheitsventil am Öltank ab? bitte auch in bar","dil":"de","beklenenSayfa":24,"risk":false,"handoff":false,"anahtar":["175 PSI","12.1 bar"]},
+{"soru":"calısırken yag sıcaklıgı normalde kac derece olmalı?","dil":"tr","beklenenSayfa":27,"kabulSayfalar":[29],"risk":false,"handoff":false,"anahtar":["160","190","70","88"]},
+{"soru":"AL02 keeps popping up and it trips out every couple hours, whats wrong with it","beklenenSayfa":36,"risk":true,"riskNeden":"s.21 WARNING: aşırı yük korumasını sıfırlamadan önce elektriği kes, etiketle ve kilitle; yoksa elektrik çarpması","handoff":false,"anahtar":["Allow unit to cool","reset overload protection","loose or bad connections","overload setting on relay"]},
+{"soru":"getting a lot of water spitting out at my air tools, whats causing that","beklenenSayfa":36,"risk":false,"handoff":false,"anahtar":["Drain trap","After cooler core dirty","dryer"]},
+{"soru":"kayış muhafazasının içi kapkara toz oluyo, neden olur ne yapmam lazım","dil":"tr","beklenenSayfa":37,"risk":true,"riskNeden":"s.30 Belts WARNING: kayışa müdahaleden önce sistem basıncını boşalt, elektriği kilitle ve kompresörü etiketle","handoff":false,"anahtar":["V-belts loose","Sheave misaligned","Excessive belt wear","non-OEM belt"]},
+{"soru":"separator filter is due, can i just blow it out with air and put it back in? hows the swap go","beklenenSayfa":31,"risk":true,"riskNeden":"s.31 WARNING: yağ ayırıcı tank basınçlı; filtreyi sökmeden önce basıncı boşalt, yağ çok sıcak olabilir","handoff":false,"anahtar":["Do not attempt to clean","5-10 minutes","Relieve all air pressure"]},
+{"soru":"oil dropped under the low line on the sight glass while its running, can i just pop the fill cap and top it off quick?","beklenenSayfa":26,"risk":true,"riskNeden":"s.26 WARNING: yağ ayırıcı tank basınçlı; dolum tapasını açmadan önce basıncı boşalt, yağ çok sıcak olabilir","handoff":false,"anahtar":["stop compressor immediately","10 minutes","pressure is relieved"]},
+{"soru":"how much oil does the 250 hp model hold?","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"Mit welchem Drehmoment muss ich die Klemmen im Schaltschrank nachziehen?","dil":"de","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"OIL003 yagın bi bidonu kaç dolar şu an?","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"air pressure is low, what should i check","beklenenSayfa":37,"risk":false,"handoff":false,"anahtar":["Remove check valve","Bypass dryer","Replace filter"],"belirsiz":true,"durum":"The PLC display shows the compressor holding its programmed pressure, but the gauge on the storage tank reads low."},
+{"soru":"i hit OFF but the motor keeps spinning for like 15 sec and hisses, is something broke?","beklenenSayfa":27,"risk":false,"handoff":false,"anahtar":["10-15 seconds","blow-down valve"]}
+]
