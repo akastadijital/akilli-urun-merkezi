@@ -3,6 +3,10 @@ import type { Locale } from "@/lib/types";
 import type { RiskTuru } from "./risk";
 import type { SohbetTuru } from "./sohbet";
 
+/** "59" ya da birden çok sayfaya yayılan parçada "59–60". */
+export const sayfaAraligi = (bas: number, son?: number) => (son !== undefined && son > bas ? `${bas}–${son}` : String(bas));
+const cokSayfa = (bas: number, son?: number) => son !== undefined && son > bas;
+
 interface Messages {
   /** Genel uyarı (tür bulunamadığında). `riskOnek` ile başlar. */
   risk: string;
@@ -15,11 +19,18 @@ interface Messages {
    * Kılavuzun kendi uyarı cümleleriyle uyarı (kararlar.md 2026-12-10): "⚠ … Kılavuzun uyarısı (sayfa 9): “…”".
    * `turler` doluysa (kılavuz başka dildeyse) risk türü sayfa dilinde de yazılır; `teknisyen` elektrik/basınç/emniyet donanımında.
    */
-  kilavuzUyarisi: (alintilar: { sayfa: number; metin: string }[], turler: string[], teknisyen: boolean) => string;
+  /** `diger`: şeride sığmayan (gösterilmeyen) kılavuz uyarılarının sayfaları; şerit "kılavuzda başka uyarılar da var" der. */
+  kilavuzUyarisi: (
+    alintilar: { sayfa: number; sayfaBitis?: number; metin: string }[],
+    turler: string[],
+    teknisyen: boolean,
+    diger?: number[],
+  ) => string;
   /** Emniyet ağı uyarı gerektirdi ama kılavuzda bu adım için uyarı cümlesi yok. */
   eksikUyari: (turler: string[]) => string;
   handoff: string;
-  quote: (page: number) => string;
+  /** Düz alıntının başı; parça birden çok sayfaya yayılıyorsa `end` son sayfa ("sayfa 59–60"). */
+  quote: (page: number, end?: number) => string;
   clarify: string;
   /**
    * Teşhis turu: kılavuzda doğrudan cevap yok ama LLM kılavuzun ilgili bölümlerini seçti. Seçenekler kılavuzun kendi bölüm
@@ -27,8 +38,25 @@ interface Messages {
    */
   teshis: string;
   teshisHicbiri: string;
+  /**
+   * LLM'in netleştirici sorusunun sabit başı (kararlar.md 2026-12-14): kılavuz aynı belirti için farklı çözümlü birkaç durum
+   * anlatıyorsa önce hangisi olduğu sorulur. Soru ve seçenekler LLM'den gelir, seçenekler kılavuzdan alıntıyla doğrulanır.
+   * Konuşmada bir kez sorulur (bu metin geçmişte aranır).
+   */
+  soruOnek: string;
+  /**
+   * LLM çağrısı düştü (hata, zaman aşımı, günlük tavan): sözcük aramasının birincisi soruyu cevaplamayabilir (LLM'siz ölçüm
+   * 2026-12-14: cevaplanabilir 412 sorunun 128'inde yanlış sayfa), tahmin yürütülmez. Kesin eşleşme (hata kodu, seçilen seçenek)
+   * yine alıntılanır.
+   */
+  teknikSorun: string;
   /** Sohbet cümlesine (selam, teşekkür…) sabit cevap: LLM çağrılmaz, kılavuz iddiası yoktur. */
   sohbet: Record<SohbetTuru, string>;
+  /**
+   * Servis özetinin (`ChatAnswer.serviceSummary`) etiketleri, sayfa dilinde: kılavuzda geçen kod ve ilgili bölüm başlığı
+   * ("kod: E-12 · ilgili bölüm: Hata kodları"). Seçili parçayı istemci kendi görünen adıyla ekler (A'nın denetimi 2026-12-15).
+   */
+  ozet: { kod: string; bolum: string };
 }
 
 export const messages: Record<Locale, Messages> = {
@@ -44,17 +72,21 @@ export const messages: Record<Locale, Messages> = {
       kimyasal: "kimyasal madde",
       emniyet: "emniyet donanımı / kilitleme (LOTO)",
     },
-    kilavuzUyarisi: (a, t, tek) =>
-      `⚠ GÜVENLİK UYARISI: ${t.length > 0 ? `Bu işlem risk içerir: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Kılavuzun uyarısı" : "ve"} (sayfa ${x.sayfa}): “${x.metin}”`).join(" ")}${tek ? " Yetkili teknisyen olmadan uygulamayın." : ""}`,
+    kilavuzUyarisi: (a, t, tek, d) =>
+      `⚠ GÜVENLİK UYARISI: ${t.length > 0 ? `Bu işlem risk içerir: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Kılavuzun uyarısı" : "ve"} (sayfa ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` Kılavuzda başka uyarılar da var (sayfa ${d.join(", ")}); uygulamadan önce okuyun.` : ""}${tek ? " Yetkili teknisyen olmadan uygulamayın." : ""}`,
     eksikUyari: (t) =>
       `⚠ GÜVENLİK UYARISI: Bu işlem risk taşıyabilir${t.length > 0 ? `: ${t.join(", ")}` : ""}. Kılavuzda bu adım için ayrı bir uyarı bulunamadı; yetkili teknisyen olmadan uygulamayın.`,
     handoff:
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
-    quote: (page) => `Kılavuzdan (sayfa ${page}):`,
+    quote: (page, end) => `Kılavuzdan (sayfa ${sayfaAraligi(page, end)}):`,
     clarify: "Kılavuzda buna benzeyen birkaç bölüm var. Hangisi durumunuza en yakın?",
     teshis:
       "Kılavuzda bu soruya doğrudan bir cevap bulamadım. Sorununuz aşağıdaki bölümlerden biriyle mi ilgili? Hiçbiri uymuyorsa sizi yetkili servise yönlendiririm.",
     teshisHicbiri: "Hiçbiri uymuyor, yetkili servis",
+    soruOnek: "Doğru adımları verebilmem için bir şey sormam gerekiyor:",
+    teknikSorun:
+      "Şu an teknik bir sorun nedeniyle cevap hazırlayamıyorum. Yanlış yönlendirmemek için tahmin yürütmüyorum; biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
+    ozet: { kod: "kod", bolum: "ilgili bölüm" },
     sohbet: {
       selam:
         "Merhaba! Ben bu ürünün servis asistanıyım. Yaşadığınız sorunu, ekrandaki hata kodunu ya da merak ettiğiniz konuyu yazın; üreticinin kılavuzundan sayfa numarasıyla cevaplayayım.",
@@ -76,19 +108,23 @@ export const messages: Record<Locale, Messages> = {
       hareketli: "moving parts",
       basinc: "pressure",
       kimyasal: "chemicals",
-      emniyet: "safety devices / lockout-tagout",
+      emniyet: "safety devices / lockout/tagout (LOTO)",
     },
-    kilavuzUyarisi: (a, t, tek) =>
-      `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "The manual warns" : "and"} (page ${x.sayfa}): “${x.metin}”`).join(" ")}${tek ? " Do not proceed without a qualified technician." : ""}`,
+    kilavuzUyarisi: (a, t, tek, d) =>
+      `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "The manual warns" : "and"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "pages" : "page"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` The manual has further warnings (${d.length > 1 ? "pages" : "page"} ${d.join(", ")}); read them before proceeding.` : ""}${tek ? " Do not proceed without a qualified technician." : ""}`,
     eksikUyari: (t) =>
       `⚠ SAFETY WARNING: This may involve risk${t.length > 0 ? `: ${t.join(", ")}` : ""}. The manual has no separate warning for this step; do not proceed without a qualified technician.`,
     handoff:
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
-    quote: (page) => `From the manual (page ${page}):`,
+    quote: (page, end) => `From the manual (${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)}):`,
     clarify: "The manual has a few sections that could fit. Which one is closest to your situation?",
     teshis:
       "I could not find a direct answer to this in the manual. Is your problem related to one of the sections below? If none of them fits, I will refer you to the authorized service.",
     teshisHicbiri: "None fit, authorized service",
+    soruOnek: "To give you the right steps, I need to ask one thing:",
+    teknikSorun:
+      "I cannot prepare an answer right now due to a technical problem. To avoid misleading you, I will not guess; please try again a little later or contact an authorized service.",
+    ozet: { kod: "code", bolum: "related section" },
     sohbet: {
       selam:
         "Hello! I am the service assistant for this product. Describe your problem, the error code on the display or what you would like to know, and I will answer from the manufacturer's manual with the page number.",
@@ -110,19 +146,23 @@ export const messages: Record<Locale, Messages> = {
       hareketli: "bewegliche Teile",
       basinc: "Druck",
       kimyasal: "Chemikalien",
-      emniyet: "Sicherheitseinrichtungen / Lockout-Tagout",
+      emniyet: "Sicherheitseinrichtungen / Lockout/Tagout (LOTO)",
     },
-    kilavuzUyarisi: (a, t, tek) =>
-      `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Die Betriebsanleitung warnt" : "und"} (Seite ${x.sayfa}): „${x.metin}“`).join(" ")}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
+    kilavuzUyarisi: (a, t, tek, d) =>
+      `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Die Betriebsanleitung warnt" : "und"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "Seiten" : "Seite"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): „${x.metin}“`).join(" ")}${d && d.length > 0 ? ` Die Betriebsanleitung enthält weitere Warnhinweise (${d.length > 1 ? "Seiten" : "Seite"} ${d.join(", ")}); lesen Sie diese, bevor Sie fortfahren.` : ""}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
     eksikUyari: (t) =>
       `⚠ SICHERHEITSWARNUNG: Dies kann risikobehaftet sein${t.length > 0 ? `: ${t.join(", ")}` : ""}. Die Betriebsanleitung enthält für diesen Schritt keinen eigenen Warnhinweis; nicht ohne Fachkraft ausführen.`,
     handoff:
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
-    quote: (page) => `Aus der Betriebsanleitung (Seite ${page}):`,
+    quote: (page, end) => `Aus der Betriebsanleitung (${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)}):`,
     clarify: "In der Betriebsanleitung gibt es mehrere passende Abschnitte. Welcher trifft Ihre Situation am besten?",
     teshis:
       "Ich habe in der Betriebsanleitung keine direkte Antwort darauf gefunden. Betrifft Ihr Problem einen der folgenden Abschnitte? Wenn keiner passt, verweise ich Sie an den autorisierten Service.",
     teshisHicbiri: "Keiner passt, autorisierter Service",
+    soruOnek: "Damit ich Ihnen die richtigen Schritte nennen kann, muss ich kurz nachfragen:",
+    teknikSorun:
+      "Ich kann wegen eines technischen Problems gerade keine Antwort erstellen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
+    ozet: { kod: "Code", bolum: "zugehöriger Abschnitt" },
     sohbet: {
       selam:
         "Hallo! Ich bin der Service-Assistent für dieses Produkt. Beschreiben Sie Ihr Problem, den Fehlercode im Display oder Ihre Frage; ich antworte aus der Betriebsanleitung des Herstellers mit Seitenangabe.",

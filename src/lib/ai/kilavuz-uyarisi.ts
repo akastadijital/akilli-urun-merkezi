@@ -12,8 +12,12 @@ export interface KilavuzUyarisi {
   /** Kılavuzdaki cümle (özgün dilinde, olduğu gibi). */
   metin: string;
   sayfa: number;
+  /** Parça birden çok sayfaya yayılıyorsa son sayfası: cümle hangi sayfada bilinmez, aralık gösterilir. */
+  sayfaBitis?: number;
   /** Cümlenin geldiği parça. */
   parcaId: string;
+  /** O parçanın bölüm başlığı: şeritte cümleye yapışmış kendi başlığı atılabilsin diye (uyariGosterimi). */
+  bolum?: string;
   turler: RiskTuru[];
 }
 
@@ -25,6 +29,9 @@ const ISARET_TUM = new RegExp(ISARET.source, "g");
 const ONLEM = [
   // en
   /\b(never|do not|don'?t|must|always|avoid|before|make sure|ensure|keep (your )?(hands|fingers|body|clothing|hair)|keep away|wear|careful|risk|hazard|injur\w*|burns?|shock|only (when|after|by)|could (cause|lead|result)|(may|can|will) (cause|lead|result)|(may|can|will) (get|become|be) (very |extremely )?hot|exercise caution|unplug|disconnect)\b/,
+  // "take extreme caution not to allow your fingers to come in contact with the hook" (JUKI yağ miktarı ayarı, canlı ölçüm
+  // 2026-12-14: uyarı ayıklanmıyordu, çağanoza parmak değmesi uyarısız kaldı).
+  /\b((take|use|exercise) (extreme |great |special |particular |due )?(care|caution)|not to (allow|let) (your )?(hands?|fingers?|body|clothing|hair))\b/,
   // tr (normalize: ı->i, ü->u, ö->o, ç->c, ş->s, ğ->g)
   /\b(asla|kesinlikle|mutlaka|ancak|once|dikkat|tehlike|yaralan\w*|yanik\w*|carp\w*|takin|giyin|emin olun|sakin|uzak tut\w*|fisten cek\w*|fisini cek\w*|enerji\w* kes\w*)\b/,
   /\w(mayin|meyin|mayiniz|meyiniz)\b/,
@@ -89,21 +96,128 @@ const KORUYUCU =
 /** Enerji kilitleme (LOTO) talimatı kendi başına önlemdir ("Makineyi durdurun ve enerjiyi kilitleyin (LOTO)."). */
 const KILITLEME = /\b(loto|lockout|tagout|lock out|tag out|kilitleyin|kilitleme|freischalten|sperren sie)\b/;
 
-/** Enerjiyi kesme talimatı kendi başına önlemdir ("Be sure the grinder is unplugged.", "ensure the unit is removed from the power source"). */
-const ENERJI_KES =
-  /\b(unplug\w*|disconnect\w* (the )?(power|mains|plug|cord|unit|machine)|(removed|disconnected|unplugged) from (the )?(power|mains|outlet|socket)|turn (the )?power off|power (is )?(off|disconnected)|fisten cek\w*|fisini cek\w*|fisi cek\w*|enerji\w* kes\w*|netzstecker zieh\w*|vom netz (ge)?trenn\w*|stromlos|spannungsfrei)\b/;
+/**
+ * Enerjiyi kesme talimatı kendi başına önlemdir ("Be sure the grinder is unplugged.", "ensure the unit is removed from the power
+ * source"). İş bitene kadar fişi takılı TUTMAMAK da öyledir (2026-12-15, JUKI "8. Lubrication": "Do not connect the power plug
+ * until the lubrication has been completed").
+ */
+const ENERJI_KES_ESKI =
+  /\b(unplug\w*|disconnect\w* (the )?(power|mains|plug|cord|unit|machine)|(removed|disconnected|unplugged) from (the )?(power|mains|outlet|socket)|turn (the )?power off|power (is )?(off|disconnected)|fisten cek\w*|fisini cek\w*|fisi cek\w*|enerji\w* kes\w*|netzstecker zieh\w*|vom netz (ge)?trenn\w*|stromlos|spannungsfrei)\b|\b(do not|don'?t|never) (connect|insert|plug in) (the )?(power )?(plug|cord|power supply|power)\b.{0,60}\buntil\b|\bbefore (connecting|plugging in|inserting) (the )?(power|plug|cord|machine|unit)\b/;
+/**
+ * Almanca ve Türkçe emir/zorunluluk biçimleri (dördüncü güvenlik incelemesi, 2026-12-15): "Ziehen Sie den Stecker", "Trennen Sie
+ * die Maschine vom Netz", "ist vom Netz zu trennen", "Hauptschalter auf AUS", "Strom abschalten", "Önce elektriği kesin", "Güç
+ * kesilmelidir", "Fişi prizden çekin" tanınmıyordu: düzeltme turu bu önlemi koruyamıyordu. Edilgen zorunluluk da talimattır
+ * ("Der Netzstecker muss … gezogen werden", "The power supply has to be disconnected", "Fişin çekilmesi zorunludur"). Durum ve
+ * zaman biçimleri ("Der Stecker ist gezogen", "elektrik kesildikten sonra") bilerek yok: enerji kesme sayılırlarsa önkoşul uyarısı
+ * bastırılır.
+ */
+const ENERJI_KES_TR_DE =
+  /\b(?:netz)?stecker (?:\p{L}+ ){0,3}zieh(?:en|t|e)\b|\b(?:netz)?stecker (?:\p{L}+ ){0,4}gezogen (?:werden|sein)\b|\b(?:power(?: supply| cord)?|mains(?: supply)?|plug|machine|unit) (?:must|should|shall|has to|have to|needs? to|is to|are to) be (?:disconnected|switched off|turned off|shut off|isolated)\b|\bzieh(?:en|e) sie (?:\p{L}+ ){0,2}(?:netz)?stecker\b|\btrenn(?:en|e) sie (?:\p{L}+ ){0,3}vom (?:strom)?netz\b|\bvom (?:strom)?netz (?:zu |ge)?trenn\w*|\b(?:haupt|netz)schalter (?:\p{L}+ ){0,2}auf (?:aus|0|off)\b|\bstrom (?:\p{L}+ ){0,2}ab(?:schalten|zuschalten)\b|\bschalten sie (?:\p{L}+ ){0,3}strom ab\b|\b(?:elektrig\w*|elektrik\w*|enerji\w*|gucu|guc|akimi|akim) (?:\p{L}+ ){0,3}(?:kesin|kesiniz|kesilmeli\w*|kesilmis olmali\w*|kesilmesi (?:gerek|zorunlu|sart)\w*|kesmeniz gerek\w*)\b|\bfis(?:i|in|ini|leri|lerin|lerini) (?:\p{L}+ ){0,2}cek(?:in|iniz|ilmeli\w*|ilmis olmali\w*|ilmesi (?:gerek|zorunlu|sart)\w*)\b|\bprizden (?:\p{L}+ ){0,1}cek(?:in|iniz|ilmeli\w*)\b/u;
+const ENERJI_KES = { test: (n: string) => ENERJI_KES_ESKI.test(n) || ENERJI_KES_TR_DE.test(n) };
+/**
+ * Olumsuzlanmış enerji kesme ("Do not turn OFF the power on the way of initializing operation", "Güncelleme sırasında fişi
+ * çekmeyin", "Der Netzstecker darf während des Updates nicht gezogen werden") önlem değil, veri kaybı notudur. Yalnız kesme fiilleri için: "Do not connect the power plug until …" fişi çekili
+ * tutmayı söyler, önlemdir; "fişi çekmeden temizlemeyin" de önlemdir ("-meden" listede yok).
+ */
+const OLUMSUZ_KESME =
+  /\b(do not|don'?t|never|nie|niemals|nicht|asla)\s+(\p{L}+\s+){0,2}(turn|switch|shut|disconnect|unplug|ausschalten|abschalten|kapat\w*)|\b(?:fis\w*|elektrig\w*|elektrik\w*|enerji\w*|gucu|guc|akimi|salteri|makineyi|motoru)\s+(?:\p{L}+\s+){0,3}(?:cekmeyin\w*|cekmemeli\w*|kesmeyin\w*|kesmemeli\w*|kapatmayin\w*|kapatmamali\w*)\b|\b(?:nicht|nie|niemals)\s+(?:\p{L}+\s+){0,3}(?:gezogen|ziehen|getrennt|trennen)\b|\b(?:zieh|trenn)\w* sie (?:\p{L}+ ){0,4}(?:nicht|nie|niemals) (?:\p{L}+ ){0,2}(?:(?:netz)?stecker|vom (?:strom)?netz)\b/u;
+/**
+ * Geniş enerji kesme: makineyi/motoru/gücü kapatma, kontak anahtarını alma ("Turn off tractor engine and remove key", "turn
+ * unit off and disconnect it from power source before cleaning"). Sıradan işletme adımı da olabilir ("When cut is complete,
+ * turn saw OFF", "Turn OFF the power switch, and turn ON the power switch again"): uyarı sayılması için önlem bağlamı gerekir
+ * (`ONLEM_BAGLAMI`); bilinen uyarı cümlesinin türünü belirlemede (`enerjiKesmeUyarisi`) bağlamsız kullanılır.
+ */
+const ENERJI_KES_GENIS =
+  /\b(turn|switch|shut) (off|down) (the )?(main )?(power( switch| supply)?|machine|unit|engine|motor|compressor|tractor( engine)?|printer|saw|electrical (power|supply|and air supplies)|air (and electrical )?supply)\b|\b(turn|switch|shut) (the )?(main )?(power( switch)?|machine|unit|engine|motor|compressor|tractor( engine)?|printer|saw) (off|down)\b|\bremove (the )?(ignition |tractor )?key\b|\b(schalten sie|den|die) (\p{L}+ ){0,2}(netzschalter|hauptschalter|maschine|motor) aus\b|\b(netzschalter|hauptschalter|motor|maschine) aus(schalten|geschaltet|zuschalten)\b|\b(gucu|makineyi|motoru|salteri|kontagi|ana salteri) kapat\w*|\bkontak anahtarini (cikar|al)\w*/u;
+/** Önlem bağlamı: "before …", "until … completed", "be sure", "always", kontak anahtarını alma, soğumasını/durmasını bekleme. */
+const ONLEM_BAGLAMI =
+  /\b(before|prior to|until \p{L}+ (\p{L}+ )?(has been |is |are )?(completed|finished)|be sure|make sure|always|remove (the )?(ignition |tractor )?keys?|allow (it|the \p{L}+|\p{L}+) to (cool|stop|come to a (complete )?stop)|let (it|the \p{L}+) cool)\b/u;
+/** Cümle enerji kesme önlemi mi (olumsuzlanmış kesme hariç; geniş kalıp yalnız önlem bağlamıyla). */
+function enerjiKes(n: string): boolean {
+  if (OLUMSUZ_KESME.test(n)) return false;
+  return ENERJI_KES.test(n) || (ENERJI_KES_GENIS.test(n) && ONLEM_BAGLAMI.test(n));
+}
 
 /**
  * Cümle sınırı: satır sonu ya da nokta/ünlem/soru işaretinden sonra büyük harf, rakam ya da madde işareti. U+FFFD: bozuk
  * glifli PDF'lerde (Avantco) nokta yerine geçen karakter.
  */
-export const CUMLE = /\n+|(?<=[.!?�])\s+(?=[\p{Lu}\d"„“(•\-–])/u;
+// Madde imi: "•", Windows-1252'den kalan U+0095 (ABI: ". \x95 Do not operate unless …" 514 karakterlik tek "cümle" oluyor, şeritte
+// 240 karakterde kesilince yasak kayboluyordu) ve "■" (JUKI DE).
+export const CUMLE =
+  /\n+|(?<=[.!?�])\s+(?=[\p{Lu}\d"„“(•\u0095\u25a0\-–])|(?<!\b(?:WARNING|Warning|CAUTION|Caution|DANGER|Danger|NOTE|Note|NOTICE|Notice|IMPORTANT|Important|WARNUNG|Warnung|VORSICHT|Vorsicht|GEFAHR|Gefahr|ACHTUNG|Achtung|HINWEIS|Hinweis|UYARI|Uyarı|DİKKAT|Dikkat|TEHLİKE|Tehlike|NOT|Not)\s*[:!–-]?)\s+(?=[•\u0095\u25a0]\s)/u;
+
+/**
+ * Satır sonunda tek başına duran, iki nokta üst üste ya da tireyle biten uyarı etiketi ("8. Lubrication WarNING :", "… power
+ * switch cover. WarNING :"): kılavuz uyarının maddelerini alt satırlara numaralı yazmıştır. Noktalamasız satır sonu etiketi
+ * ("… Wash hands after handling. WARNING") sayılmaz: EMAX gibi kılavuzlarda etiket kutusu uyarı metninden SONRA okunur ve
+ * alttaki satırlar sıradan adımlardır ("Drain oil completely.", arıza tablosu satırları).
+ */
+const SON_ETIKET = /(^|[\s.:;)])(warning|caution|danger|uyar[iı]|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*[:：–—-]\s*$/iu;
+
+/** Satırın madde biçimi: "1." / "1)" / madde işareti; değilse null. */
+function maddeBicimi(satir: string): string | null {
+  const m = /^\s*(?:\d{1,2}([.)])\s|([•▪●])\s?)/u.exec(satir);
+  if (!m) return null;
+  return m[2] ? "•" : (m[1] ?? null);
+}
+
+/**
+ * Metni cümlelere böler (CUMLE sınırıyla) ve her cümleye etiket kapsamını işler: satır sonundaki tek başına etiketin hemen
+ * altındaki aynı biçimli madde satırlarının ilk cümlesi etiketlidir; biçim değişince ya da maddesiz satır
+ * gelince kapsam biter (JUKI "8. Lubrication": üç uyarı maddesinden sonra "1) Before starting…" adımları başlar).
+ * 2026-12-15: canlı ölçüm t1a, JUKI yağlama sorusunda "fişi yağlama bitene kadar takmayın" uyarısı ayıklanmıyordu.
+ */
+function etiketKapsamliCumleler(metin: string): { ham: string; etiketli: boolean }[] {
+  const sonuc: { ham: string; etiketli: boolean }[] = [];
+  /** null: kapsam yok; "": etiket görüldü, biçim ilk maddeyle belirlenecek; diğer: kapsamdaki madde biçimi. */
+  let kapsam: string | null = null;
+  for (const satir of metin.split(/\n+/)) {
+    const bicim = maddeBicimi(satir);
+    if (kapsam !== null && bicim !== null && (kapsam === "" || bicim === kapsam)) kapsam = bicim;
+    else kapsam = null;
+    // Yalnızca maddenin ilk cümlesi etiketlidir: PDF okuması maddenin ardına sonraki paragrafı/şekil yazısını aynı satıra
+    // ekleyebiliyor ("• … before handling the devices. Following connectors are prepared on the front face of MAIN board.").
+    // Cümle sınırı madde numarasını ayrı parçaya böler ("2." + "To prevent …"): numara parçası sayılmaz.
+    let ilk = kapsam !== null;
+    for (const ham of satir.split(CUMLE)) {
+      const yalnizNumara = /^\s*(\d{1,2}[.)]|[•▪●])?\s*$/u.test(ham);
+      sonuc.push({ ham, etiketli: ilk && !yalnizNumara });
+      if (!yalnizNumara) ilk = false;
+    }
+    if (SON_ETIKET.test(satir.trim())) kapsam = "";
+  }
+  return sonuc;
+}
+
+/**
+ * Düzleşmiş tablo (arıza tablosu, menü ağacı, parça/etiket listesi, kapasite tablosu): PDF okumasında hücreler noktalamasız tek
+ * "cümle" olur ve başka hücrelerden tehlike + önlem sözcüğü toplar (3M s.32 "Troubleshooting Guide Problem Drive belts do not
+ * convey boxes … Electrical disconnect …", Prusa menü ağacı, JUKI işlev tablosu, EMAX yağ kapasiteleri, 3M etiket takımı).
+ * Kırmızı şeritte anlamsızdır, uyarı değildir. Yalnız şeritte zaten kesilecek uzunlukta (> 240 karakter): 100 sözcükte 3'ten az
+ * noktalama ya da sözcüklerin dörtte biri sayı. Uyarı etiketiyle başlayan, eklenmiş uyarı ("⚠ …") ya da ilk 150 karakterinde
+ * yaralanma/ölüm söyleyen metin tablo sayılmaz (şüphede uyar). Tablodaki tehlikeli adım uyarısız talimat olarak kalır: emniyet
+ * ağı ve yayın öncesi eksik uyarı denetimi onu yine görür.
+ */
+export function tabloBlogu(cumle: string): boolean {
+  const c = cumle.replace(/\s+/g, " ").trim();
+  if (c.length <= 240 || c.startsWith("⚠")) return false;
+  if (ETIKET.test(normalize(c)) || SONUC.test(normalize(c.slice(0, 150)))) return false;
+  const tok = c.split(" ");
+  const noktalama = (c.match(/[.!?;:,]/g) ?? []).length;
+  const sayi = tok.filter((t) => /^\d/.test(t)).length;
+  return noktalama / tok.length < 0.03 || sayi / tok.length >= 0.25;
+}
+
+/** Düzleşmiş tablonun içindeki BÜYÜK HARF uyarı etiketi dizisi ("CAUTION NOTICE", "WARNUNG:"); sonuncusundan sonrası uyarı adayı. */
+const TABLO_SONU_ETIKET =
+  /(?:\b(?:WARNING|CAUTION|DANGER|NOTICE|IMPORTANT|WARNUNG|VORSICHT|GEFAHR|ACHTUNG|HINWEIS|WICHTIG|UYARI|DİKKAT|DIKKAT|TEHLİKE|TEHLIKE|ÖNEMLİ|ONEMLI)\b[\s:!–—-]*)+/gu;
 
 /** Bir metnin uyarı cümleleri (özgün biçimiyle, sırayla, yinelenmeden). */
 export function uyariCumleleri(metin: string): string[] {
   const goruldu = new Set<string>();
   const sonuc: string[] = [];
-  for (const ham of metin.split(CUMLE)) {
+  for (const { ham, etiketli } of etiketKapsamliCumleler(metin)) {
     let c = ham.replace(/\s+/g, " ").trim();
     // Etiket cümlenin ortasındaysa önündeki başlık/içindekiler kırıntısı atılır: "TAPE WEB ALIGNMENT – Section II, Page 11
     // … WARNING – Turn air supply … off", "Figure 4-1 – Frame Lubrication Points WARNING – Turn off …".
@@ -111,6 +225,15 @@ export function uyariCumleleri(metin: string): string[] {
     // Yalnızca büyük harfle başlayan etiket ("WARNING –", "WarNING :"); düz yazıdaki "must exercise caution - consult" değil.
     // "⚠ EK UYARI:" (denetimde eklenen uyarı) olduğu gibi kalır.
     if (etiket?.[1] && !c.startsWith("⚠") && /\p{Lu}/u.test(c[etiket[1].length] ?? "")) c = c.slice(etiket[1].length);
+    if (tabloBlogu(c)) {
+      // Tablo hücrelerinin ardına yapışmış BÜYÜK HARF uyarı etiketi ("… 175 – 200 HP – 80 liters (21 gal) CAUTION NOTICE DO NOT
+      // OVERFILL."): etiketten sonrası uyarı adayıdır, tablo kısmı atılır (emniyet incelemesi 2026-12-15, D1).
+      const etiketler = [...c.matchAll(TABLO_SONU_ETIKET)];
+      const son = etiketler.at(-1);
+      if (!son || son.index === undefined) continue;
+      c = c.slice(son.index).trim();
+      if (tabloBlogu(c)) continue;
+    }
     if (c.length < 12) continue;
     // "thermal shock" malzeme gerilmesidir, elektrik çarpması değil ("The heated bed … reduce the thermal shock on the filament").
     // Cam/seramik kırılması ya da sıcak yüzey söz konusuysa kesilme/yanık riskidir, değiştirilmez (emniyet incelemesi 2026-12-11).
@@ -124,8 +247,8 @@ export function uyariCumleleri(metin: string): string[] {
     // Koruyucu donanım, LOTO ve enerji kesme her zaman uyarıdır.
     // LOTO düzeneğinden söz eden bilgi notu ("provisions for lock out") talimat değildir; enerji kesme ve koruyucu donanım kalır.
     if (TANIM.test(n)) continue;
-    if (BILGI.test(n) && !SONUC.test(n) && !KORUYUCU.test(n) && !ENERJI_KES.test(n)) continue;
-    const kesin = KORUYUCU.test(n) || KILITLEME.test(n) || ENERJI_KES.test(n);
+    if (BILGI.test(n) && !SONUC.test(n) && !KORUYUCU.test(n) && !enerjiKes(n)) continue;
+    const kesin = KORUYUCU.test(n) || KILITLEME.test(n) || enerjiKes(n);
     if (!kesin && !SONUC.test(n)) {
       // Basınç, kimyasal, hareketli parça ve emniyet iptali mala zarar cümlesinde de insana tehlikedir ("do not open while under
       // pressure, the seal may be damaged"). Elektrik/sıcak türü burada sayılmaz: "voltage drop will overheat the motor" mal notudur.
@@ -133,18 +256,75 @@ export function uyariCumleleri(metin: string): string[] {
       if (MAL_ZARARI.test(n) && !INSAN_TEHLIKESI.test(n) && !DOGRULAMA_ISTISNA.test(n) && !insanaRisk) continue;
       // Risk sözlüğü (basınç, gerilim, sıcak yüzey/buhar, kimyasal, beklenmedik çalışma…) da tutarsa veri notu değil uyarıdır.
       if (VERI_KAYBI.test(n) && !INSAN_TEHLIKESI.test(n) && !HAREKET.test(n) && !detectRisk(c)) continue;
-      if (DOGRULAMA.test(n) && !DOGRULAMA_ISTISNA.test(n) && !ETIKET.test(n)) continue;
+      if (DOGRULAMA.test(n) && !DOGRULAMA_ISTISNA.test(n) && !etiketli && !ETIKET.test(n)) continue;
     }
     const icerik = kesin || (detectRisk(c) && ONLEM.some((re) => re.test(n)));
     // İşaret sözcüğü tek başına yetmez: "E220 Grease-up warning", "warning sound", "(caution) malfunction will be caused"
     // güvenlik uyarısı değildir (ANSI Z535: mala zarar NOTICE). İşaretli cümle tehlike, yaralanma sonucu ya da önlem/yasak taşımalı.
-    const uyari = icerik || (ISARET.test(n) && sozcuk.length >= 3 && (detectRisk(c) || SONUC.test(n) || ONLEM.some((re) => re.test(n)) || ETIKET.test(n)));
+    // Ayrı satırdaki etiketin altındaki madde etiketlidir: "WarNING :" + "1. Do not connect the power plug until …".
+    const uyari =
+      icerik ||
+      ((etiketli || ISARET.test(n)) &&
+        sozcuk.length >= 3 &&
+        (etiketli || detectRisk(c) || SONUC.test(n) || ONLEM.some((re) => re.test(n)) || ETIKET.test(n)));
     if (uyari && !goruldu.has(n)) {
       goruldu.add(n);
       sonuc.push(c);
     }
   }
   return sonuc;
+}
+
+/**
+ * Gösterimin asla kırpmadığı içerik (başta ya da atılacak kuyrukta geçerse metin olduğu gibi kalır): uyarı işareti, olumsuzlama ve
+ * yasak, kip ve önlem fiilleri (tr/en/de), tehlikenin adı. Emniyet incelemesi 2026-12-15: "LASER RADIATION Do not look into the
+ * beam." tehlikenin adını, "ALLOW MACHINE TO COOL BEFORE TOUCHING …" önlemi, "… when oper- 1 2 3 Keep bystanders away." kuyruktaki
+ * emri kaybetmesin. Liste bilerek geniştir: yanlış pozitif yalnızca çirkin ama eksiksiz gösterim demektir.
+ */
+const KORUNAN =
+  /\b(warning|caution|danger|notice|note|important|attention|uyari|dikkat|tehlike|onemli|not|warnung|warnhinweis|vorsicht|gefahr|achtung|hinweis|wichtig|never|no|do|does|don'?t|doesn'?t|cannot|can'?t|won'?t|always|must|only|keep|stop|wear|wait|allow|avoid|ensure|make sure|unplug|disconnect|lock\w*|switch\w*|turn\w*|shut\w*|before|until|while|nie|niemals|nicht|kein\w*|ohne|verboten|immer|stets|nur|muss\w*|tragen|halten|warten|bevor|ausschalten|abschalten|trennen|asla|mutlaka|daima|sakin\w*|yasak\w*|yalnizca|sadece|hicbir|once\w*|bekle\w*|kapat\w*|cek\w*|\w+(ma|me)(yin|yiniz|mali|meli|malidir|melidir)|hazard\w*|gefahr\w*|tehlik\w*|sharp|scharf\w*|keskin|laser|radiat\w*|strahl\w*|explo\w*|patla\w*|fire|feuer\w*|brand\w*|yangin\w*|burn\w*|verbrenn\w*|yanik\w*|shock\w*|schlag\w*|carp\w*|crush\w*|quetsch\w*|ezil\w*|sikis\w*|entangl\w*|einzug\w*|kickback\w*|ruckschlag\w*|cut\w*|schnitt\w*|schneid\w*|kesi\w*|fall\w*|sturz\w*|slip\w*|rutsch\w*|pinch\w*|einklemm\w*|noise|larm\w*|gurultu\w*|dust|staub\w*|fume\w*|dampf\w*|buhar\w*|steam|toxic|gift\w*|zehir\w*|chemi\w*|kimya\w*)\b/;
+/** Gösterimin kırpabileceği metin mi: korunan sözcük de risk sözlüğü de tutmuyor. */
+/** Metin kırpılabilir mi: yasak/olumsuzlama, kip, önlem fiili, tehlike adı ya da risk taşımıyorsa (şerit gösterimi ve kısaltma). */
+export const kirpilabilir = (t: string) => !KORUNAN.test(normalize(t)) && !detectRisk(t);
+/** Bölüm başlığının karşılaştırma biçimi: baştaki numara ve devam eki atılır ("6. SCHMIERUNG (part 2)" = "schmierung"). */
+const baslikBicimi = (t: string) =>
+  normalize(t)
+    .replace(/^\s*\d{1,3}[.)]\s*/, "")
+    .replace(/\s*\((part|teil|bolum|continued|fortsetzung|devam)(\s*\d+)?\)\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+/** Kesik sözcükten sonra atılan bağlaç/dolgu sözcükleri ("… ausgeschaltet und sich vergewis-" → "… ausgeschaltet …"). */
+const SON_DOLGU = /(?:[\s,;:–—-]+(?:und|oder|sich|die|der|das|den|dem|and|or|the|a|an|to|ve|veya|ile))+[\s,;:–—-]*$/iu;
+
+/**
+ * Uyarının şeritte gösterilen biçimi (yalnız gösterim: ayıklama, eşleştirme ve kayıt özgün metinle yapılır). PDF okumasının
+ * cümleye kattığı başlık ve şekil artığı atılır (canlı ölçüm 2026-12-15: JUKI DE'nin her uyarısı şeritte "NADEL-GREIFER-BEZIEHUNG
+ * Um durch … und sich vergewis- 1 4 3 5 A B 2 C D A B 0.04 -…" görünüyordu; 647 uyarının 22'si). Kurallar dar ve tutucudur
+ * (emniyet incelemesi 2026-12-15):
+ * (1) Baştaki BÜYÜK HARF metin yalnızca parçanın KENDİ bölüm başlığıysa atılır (`bolum`; verilmezse baş hiç atılmaz) ve ardından
+ *     büyük harfle başlayan olağan bir sözcük gelmelidir. Uyarı işareti, yasak, kip/önlem fiili ya da tehlikenin adını taşıyan
+ *     başlık atılmaz ("KICKBACKS Kickbacks can …" olduğu gibi kalır).
+ * (2) Satır sonunda bölünmüş sözcüğün devamı küçük harfle başlamıyorsa (devamı PDF'te kaybolmuş, ardından şekil etiketleri ya da
+ *     sonraki bölümün metni gelmiş) metin bölünmüş sözcükten önce kesilir ve "…" eklenir. Atılan kuyruk korunan bir sözcük ya da
+ *     risk taşıyorsa, kalan metin kısalıyorsa ya da ardından olağan bir sözcük geliyorsa ("Sicherheits- Hinweise") kesilmez.
+ * Gösterim hiçbir zaman bir yasağı, önlemi ya da tehlikenin adını gizlemez; yalnız baştan ve sondan kırpar, metin eklemez.
+ */
+export function uyariGosterimi(metin: string, bolum?: string): string {
+  let s = metin.replace(/\s+/g, " ").trim();
+  const bas = /^(?:\d{1,3}[.)]\s*)?((?:[\p{Lu}\d(][\p{Lu}\d()/&'’.-]*\s+){1,6})(?=\p{Lu}\p{Ll})/u.exec(s);
+  if (bas && bolum && baslikBicimi(bas[1]) !== "" && baslikBicimi(bas[1]) === baslikBicimi(bolum)) {
+    const sozcukler = bas[1].trim().split(" ");
+    const buyuk = sozcukler.every((w) => (w.match(/\p{Lu}/gu) ?? []).length >= 2 || /^[\d()/.-]+$/.test(w));
+    const harf = (bas[1].match(/\p{Lu}/gu) ?? []).length;
+    if (buyuk && harf >= 4 && kirpilabilir(bas[1])) s = s.slice(bas[0].length);
+  }
+  const kesik = /(?<=\s)\p{L}*\p{Ll}\p{Ll}-(?:\s+(?=[^\p{Ll}\s])(?!\p{Lu}\p{Ll})|\s*$)/u.exec(s);
+  if (kesik) {
+    const kalan = s.slice(0, kesik.index).replace(SON_DOLGU, "").trimEnd();
+    const atilan = s.slice(kalan.length);
+    if (kalan.length >= 40 && kalan.length >= s.length * 0.4 && kirpilabilir(atilan)) s = `${kalan}…`;
+  }
+  return s;
 }
 
 /** "(part 2)" gibi devam ekini atar: aynı bölümün parçaları aynı ada iner. */
@@ -171,16 +351,58 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
       const k = normalize(metin);
       if (goruldu.has(k)) continue;
       goruldu.add(k);
-      sonuc.push({ metin, sayfa: c.pageStart, parcaId: c.id, turler: riskTurleri(metin) });
+      sonuc.push({
+        metin,
+        sayfa: c.pageStart,
+        ...(c.pageEnd !== undefined && c.pageEnd > c.pageStart ? { sayfaBitis: c.pageEnd } : {}),
+        parcaId: c.id,
+        bolum: c.sectionTitle,
+        turler: riskTurleri(metin),
+      });
     }
   }
   return sonuc;
 }
 
-/** Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. */
+/** Kapatılınca enerjiyi kesen şey ("the power switch", "the saw", "tractor engine"): "-ed/-ing" kapatma biçimi yalnız bunlarla sayılır. */
+const KAPATILAN =
+  "(?:the |its |your |this |all )?(?:main |electrical |electric |sewing |tractor )?(?:power(?: switch| supply| source| cord)?|main switch|switch|machine|unit|engine|motor|compressor|saw|tractor|printer|equipment|tool|appliance|mains|supply|breaker|electricity)";
+/**
+ * Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. Bilinen uyarı cümlesinin türü içindir. Emir
+ * biçimi ("Turn off …", "Shut off compressor …") her nesneyle sayılır; "-ed/-ing" biçimi ise yalnız gücü kesen bir nesneyle (JUKI EN
+ * s.49 "remove the cover after turning OFF the power switch", RIDGID "without first turning off the saw"). "Do not touch the nozzle
+ * after the heater has been turned off" ya da "the fan is turned off" enerji kesme önlemi değildir (emniyet incelemesi
+ * 2026-12-15): sayılsaydı cevabın elle iş adımı için "önce gücü kesin" önkoşul uyarısı bastırılırdı.
+ */
 export function enerjiKesmeUyarisi(metin: string): boolean {
   const n = ` ${normalize(metin)} `;
-  return ENERJI_KES.test(n) || KILITLEME.test(n) || /\bpower off\b|\bswitch(ed)? off\b|\bturn(ed)? off\b/.test(n);
+  if (OLUMSUZ_KESME.test(n)) return false;
+  return (
+    ENERJI_KES.test(n) ||
+    ENERJI_KES_GENIS.test(n) ||
+    KILITLEME.test(n) ||
+    /\bpower off\b|(?<!\b(?:is|are|was|were|be|been|being|has|have|had|get|gets|got|after|when|once|while|until)\s)\b(switch|turn|shut) off\b/.test(n) ||
+    new RegExp(`\\b(switch(ed|ing)|turn(ed|ing)|shut(ting)?) off ${KAPATILAN}\\b|\\b${KAPATILAN} (?:(?:is|are|was|were|be|been|being|gets?|should|must|shall|will|can|has|have|needs? to|has to)\\s+){0,3}(switched|turned|shut) off\\b`).test(n)
+  );
+}
+
+/**
+ * Şeride en çok `n` uyarı (emniyet incelemesi 2026-12-15, Ö1): sıraya bakmadan ilk n'i almak, gösterilenler arasında olduğu için
+ * önkoşul eklenmesini bastırmış enerji kesme (LOTO) uyarısını düşürebiliyordu. Öncelik: listenin ilki (önkoşul ya da LLM'in ilk
+ * seçimi), ilk enerji kesme uyarısı, henüz kapsanmamış risk türü, kalanlar. Gösterim sırası listedeki sıradır. Düşenler `kalan`da
+ * (şerit sayfalarını "kılavuzda başka uyarılar da var" diye yazar).
+ */
+export function seritUyarilari(liste: KilavuzUyarisi[], n: number): { secilen: KilavuzUyarisi[]; kalan: KilavuzUyarisi[] } {
+  if (liste.length <= n) return { secilen: liste, kalan: [] };
+  const sec = new Set<KilavuzUyarisi>();
+  const ekle = (u?: KilavuzUyarisi) => {
+    if (u && sec.size < n) sec.add(u);
+  };
+  ekle(liste[0]);
+  ekle(liste.find((u) => enerjiKesmeUyarisi(u.metin)));
+  for (const u of liste) if (u.turler.some((t) => ![...sec].some((s) => s.turler.includes(t)))) ekle(u);
+  for (const u of liste) ekle(u);
+  return { secilen: liste.filter((u) => sec.has(u)), kalan: liste.filter((u) => !sec.has(u)) };
 }
 
 /** Metnin cümleleri (uyarı ayıklayıcıyla aynı sınır). */
@@ -225,3 +447,298 @@ export function tehlikeliTalimatlar(metin: string, dil: "tr" | "en" | "de"): str
   }
   return sonuc;
 }
+/**
+ * Önkoşul uyarısı (2026-12-15; canlı ölçüm t1a, usta seti: 10 kaçan uyarının 5'i). Kılavuzlar enerji kesme önkoşulunu çoğu
+ * zaman işi anlatan yerde değil, bölüm başında ya da ayrı bir bölümde yazar: 3M "Turn air supply and electrical power off …
+ * before beginning adjustments" (s.28, Adjustments), Prusa "disconnected from the power supply before performing any kind of
+ * service" (s.6), ABI kavrama ayarında 1. adım "Turn off tractor engine and remove key". Arıza tablosundaki "Adjust centering
+ * guides" ya da "Lubricate column bearings" cevabı bu önkoşulu taşımıyordu.
+ * Kural: cevap kullanıcıya makine üzerinde elle bir iş yaptırıyorsa (ayar, yağlama, temizlik, parça sökme/değiştirme) ve
+ * gösterilen uyarılar arasında enerji kesme yoksa, önce dayandığı bölümün kendi enerji kesme cümlesi (uyarı ya da adım), yoksa
+ * kılavuzun kapsamı bu işi adlandıran enerji kesme uyarısı gösterilir. Menü/ayar ekranı işi ve sarf malzemesi (filament, USB,
+ * kâğıt, kutu…) sayılmaz: "Unload the filament" ısıtılmış makinede yapılır, "fişi çekin" demek çelişki olur.
+ */
+export type IsTuru = "ayar" | "yaglama" | "temizlik" | "degistirme";
+
+/** İş fiilleri (normalize edilmiş metin; tr/en/de). */
+const IS_FIILLERI: [IsTuru, RegExp][] = [
+  [
+    "ayar",
+    /\b(adjust\w*|readjust\w*|re-adjust\w*|realign\w*|align (the|both|each|it)\b|tension\w*|re-tension\w*|tighten\w*|retighten\w*|loosen\w*|reposition\w*|ayarla\w*|ayarini yap\w*|hizala\w*|gerdir\w*|sikin\w*|sikiniz|sikilastir\w*|gevset\w*|ortala\w*|konumlandir\w*|einstell\w*|einzustellen|eingestellt|justier\w*|ausricht\w*|ausgerichtet|nachstell\w*|nachspann\w*|spannen|gespannt|anziehen|angezogen|nachziehen|losen|gelost|zentrier\w*)\b/,
+  ],
+  [
+    "yaglama",
+    /\b(lubricat\w*|greas(e|ing)|oil (the|it|all|both|each)\b|(add|refill|top up|fill)\w* (some |the |more )?(oil|grease|gear oil|oil pan|gearbox\w*|reservoir)|yagla\w*|yag (ekle|doldur|koy|ilave)\w*|yagi (ekle|doldur|koy)\w*|doldurun\w*|schmier\w*|olen|geolt|ol (nach)?fullen|ol (ein)?fullen|nachfull\w*|auffull\w*)\b/,
+  ],
+  ["temizlik", /\b(clean\w*|wipe\w*|wash\w*|flush\w*|blow (out|off)|rinse\w*|temizle\w*|yikay\w*|yikayin|reinig\w*|abwisch\w*|sauber\w*|ausblas\w*)\b/],
+  [
+    "degistirme",
+    /\b(replac\w*|install\w*|remov\w*|disassembl\w*|reassembl\w*|dismantl\w*|repair\w*|swap\w*|take (it |them )?(off|apart|out)|degistir\w*|sokun\w*|sokup|takin|takiniz|cikarin|cikariniz|cikartin|cikartiniz|onar\w*|monte edin\w*|ersetz\w*|austausch\w*|tauschen|wechseln|gewechselt|ausbau\w*|einbau\w*|demontier\w*|montier\w*|reparier\w*|abnehmen|entfern\w*)\b/,
+  ],
+];
+
+/**
+ * Menü/ekran/parametre işi: makine üzerinde elle iş değildir ("Adjust Live Z", "set function setting No. 37"). Ekran yalnızca
+ * gösterge bağlamında ("on the screen", "the display shows", "ekranda", "auf dem Bildschirm"): "Clean the intake screen",
+ * "Replace the display panel" elle iştir (güvenlik incelemesi 2026-12-15, madde 6).
+ */
+const YAZILIM_ISI =
+  /\b(menu\w*|settings|parameter\w*|function setting|lcd|plc|firmware|software|app|password|g-?code|live z|calibrat\w*|wizard|touch ?screen|on-?screen|(on|from|in) the (screen|display)|(screen|display) (shows|displays|reads|indicates)|ekranda\w*|ekrandan|ekranin\w*|parametre\w*|menude|menuden|menusu\w*|einstellungen|(auf|in) (der anzeige|dem bildschirm|dem display)|im display|parameter)\b/;
+/**
+ * Sarf malzemesi/ürünle yapılan iş: fiil + (en çok birkaç belirleyici) + nesne öbeği çıkarılır, cümlenin kalanı yine taranır
+ * ("Remove the filament" ısıtılmış makinede yapılır, "fişi çekin" demek çelişki olur; "Adjust the oil … on three sheets of
+ * paper" ise ayardır).
+ */
+const SARF_NESNE =
+  /\b(remov\w*|replac\w*|insert\w*|load\w*|unload\w*|clean\w*|wipe\w*|chang\w*|take out|pull out|entfern\w*|wechsel\w*|einleg\w*|reinig\w*)\s+((the|a|an|your|any|all|old|new|stuck|jammed|den|die|das|einen|eine|ein|alte\w*|neue\w*)\s+)*(filament\w*|usb\w*|sd card\w*|flash drive\w*|memory card\w*|paper\w*|papier\w*|print sheet\w*|steel sheet\w*|build plate\w*|druckplatte\w*|printed part\w*|print\b|spool\w*)\b|\b(filament\w*|usb\w*|sd kart\w*|kagit\w*|baski plaka\w*|makara\w*)\s+(\p{L}+\s+)?(cikar\w*|degistir\w*|tak\w*|temizle\w*|sil\w*)/gu;
+
+/**
+ * İngilizce kılavuz alıntısında işin kendisi emirle başlamalı ("Adjust the blade height …", "If …, adjust its height …"):
+ * anlatı içindeki amaç yan cümlesi ("Use the cleaning wipe … to clean it before you start") iş saymaz. Emrin önündeki "Always",
+ * "Never", "Be sure to", "You must", "Remember to", "Every 50 hours" de emir başıdır (güvenlik incelemesi 2026-12-15, madde 4:
+ * "Always lubricate the pivot points …" iş sayılmıyordu). Diğer dillerde ve LLM cevabında bu süzgeç yok (şüphede uyar).
+ */
+const EN_IS_EMRI =
+  /(^|[,;:]\s*|\b(?:and|then|first|next|now|finally|also|always|never|you must|you should|you need to|you have to|be sure to|make sure to|make sure you|remember to|do not forget to|it is necessary to|(?:every|each)\s+(?:\d+\s+)?[a-z]+)\s+)(?:\d{1,2}[.)]\s*|[•▪●*\-–]\s*)?(?:please\s+)?(?:[a-z]+ly\s+)?(adjust|readjust|re-adjust|realign|align|re-tension|tension|retighten|tighten|loosen|reposition|lubricate|grease|oil|add|refill|top up|fill|clean|wipe|wash|flush|blow|rinse|replace|install|remove|disassemble|reassemble|dismantle|repair|swap|take)\b/;
+export function isEmriBasta(cumle: string, dil: "tr" | "en" | "de"): boolean {
+  return dil !== "en" || EN_IS_EMRI.test(normalize(cumle).trim());
+}
+
+/** Talimat cümlelerinin yaptırdığı elle iş türleri (yoksa boş küme). */
+export function isTurleri(talimatlar: string[]): Set<IsTuru> {
+  const sonuc = new Set<IsTuru>();
+  for (const t of talimatlar) {
+    const n = ` ${normalize(t)} `;
+    if (YAZILIM_ISI.test(n)) continue;
+    const kalan = n.replace(SARF_NESNE, " ");
+    for (const [tur, re] of IS_FIILLERI) if (re.test(kalan)) sonuc.add(tur);
+  }
+  return sonuc;
+}
+
+/** Önkoşulun bağlandığı an: "before", "prior to", "during", "until … completed", "önce", "sırasında", "vor", "bei", "während". */
+const ONKOSUL_ANI =
+  /\b(before|prior to|when|while|during|until|once|oncesinde|sirasinda|yaparken|baslamadan|vor|vorher|bevor|bei|wahrend)\b/;
+/** Önkoşulun kapsadığı iş: genel bakım/servis her işi kapsar; "adjustments" yalnız ayarı. */
+const KAPSAM_GENEL =
+  /\b(maintenance|servic\w*|repair\w*|inspection\w*|any work|working on|work on|bakim\w*|servis\w*|onarim\w*|wartung\w*|instandhalt\w*|reparatur\w*|inspektion\w*|arbeiten an)\b/;
+const KAPSAM: [IsTuru, RegExp][] = [
+  ["ayar", /\b(adjust\w*|ayar\w*|einstell\w*|justier\w*)\b/],
+  ["yaglama", /\b(lubricat\w*|oiling|yaglama\w*|schmier\w*)\b/],
+  ["temizlik", /\b(clean\w*|temizl\w*|reinig\w*)\b/],
+  ["degistirme", /\b(replac\w*|install\w*|disassembl\w*|chang\w* (the )?(blades?|belts?|needles?|filters?|accessor\w*|part\w*)|degistir\w*|sokme\w*|montaj\w*|austausch\w*|wechsel\w*|montage\w*|demontage\w*)\b/],
+];
+
+/** Enerji kesme uyarısının kapsadığı işler: "hepsi" (bakım/servis), işler kümesi ya da önkoşul değilse null. */
+export function onkosulKapsami(metin: string): "hepsi" | Set<IsTuru> | null {
+  if (!enerjiKesmeUyarisi(metin)) return null;
+  const n = ` ${normalize(metin)} `;
+  if (VERI_KAYBI.test(n) || !ONKOSUL_ANI.test(n)) return null;
+  if (KAPSAM_GENEL.test(n)) return "hepsi";
+  const turler = new Set(KAPSAM.filter(([, re]) => re.test(n)).map(([t]) => t));
+  return turler.size > 0 ? turler : null;
+}
+
+/** Basit İngilizce çoğul eki atma ("blades" → "blade", "brushes" → "brush", "glasses" → "glass"); eşleşme sözcük başıyla yapılır. */
+function tekilAd(w: string): string {
+  return w.replace(/(ss|x|z|ch|sh)es$/, "$1").replace(/([^s])s$/, "$1");
+}
+
+/**
+ * Önkoşulun kapsam öğeleri (yalnız İngilizce söz dizimi): tetikleyiciden ("before", "when" …) sonraki her iş fiili kendi
+ * yan cümlesiyle okunur, tür ve nesne aynı öğeden gelir. "… when removing the table insert, changing the saw blade or making
+ * adjustments to the riving knife … or saw blade guard" → değiştirme: insert · değiştirme: blade · ayar: knife, guard (bıçak
+ * yüksekliği ayarı bu uyarıyı almaz: ayar ile bıçak ayrı öğelerde). Fiil biçimi nesneyi doğrudan alır ("before replacing the
+ * needle"), ad biçimi yalnız edatla ("adjustments to the riving knife"; "until the lubrication has been completed" nesnesiz).
+ * Bağlı fiil sonrakinin nesnesini paylaşmaz ("removing or adjusting the guard": sökme nesnesiz). Makinenin kendisi, aleti, aksesuarı ve
+ * belirleyici nesne değildir ("changing accessories, or storing power tools" nesnesiz); nesnesiz öğe türle eşleşir (şüphede uyar).
+ * Türkçe/Almanca metinde nesne fiilden önce gelir: öğeler yalnız türdür.
+ */
+export type KapsamOgesi = { tur: IsTuru; nesneler?: string[] };
+const EN_TETIK = /\b(before|prior to|when|while|during|until|once)\b/;
+const EN_KAPSAM_FIILI = /\b(adjust\w*|lubricat\w*|oiling|greasing|clean\w*|replac\w*|install\w*|chang(?:e|es|ing)|remov\w*|disassembl\w*)\b/g;
+/** Ad biçimi (adjustments, lubrication, installation, removal): nesnesini edatla alır. */
+const AD_BICIMI = /(ments?|tions?|als?)$/;
+/** Öğe sınırı: noktalama, yan cümle bağlacı ya da yeni eylem ("changing the saw blade or making adjustments …"). */
+const OGE_SINIRI =
+  /[.;:()]|\s(before|after|to|when|while|until|so|in order|if|because|unless|during|by|from|on|at|into|with|making|performing|doing|beginning|starting|carrying|attempting|working|conducting|undertaking|storing|using|operating|leaving|transporting)\s/;
+const BELIRLEYICI = new Set(["the", "a", "an", "any", "your", "all", "both", "each"]);
+const GENEL_NESNE = new Set([
+  "machine", "machines", "unit", "units", "saw", "printer", "compressor", "tiller", "tractor", "equipment", "product",
+  "device", "accessory", "accessories", "part", "parts", "tool", "tools", "and", "or", "of", "on", "in", "it", "them", "this",
+  "that", "these", "any", "work", "with", "from", "for", "the", "to", "when", "while", "procedure", "procedures", "has",
+  "have", "had", "is", "are", "was", "were", "been", "will", "must", "should", "can", "may", "not", "both", "each", "every",
+  "other",
+]);
+function enKapsamTuru(fiil: string): IsTuru {
+  if (fiil.startsWith("adjust")) return "ayar";
+  if (/^(lubricat|oiling|greasing)/.test(fiil)) return "yaglama";
+  if (fiil.startsWith("clean")) return "temizlik";
+  return "degistirme";
+}
+/** Yan cümle metninden baş adlar ("the blade guard, pawls or riving knife" → guard, pawl, knife). */
+function basAdlar(oge: string): string[] | undefined {
+  const metin = ` ${oge} `;
+  const sinir = OGE_SINIRI.exec(metin);
+  const adlar = metin
+    .slice(0, sinir ? sinir.index : undefined)
+    .split(/,|\s(?:or|and)(?=\s|$)/)
+    .map((p) => p.trim().split(/\s+/).filter((w) => w && !BELIRLEYICI.has(w)))
+    .map((ws) => ws[ws.length - 1])
+    .filter((w): w is string => !!w && /^[a-z]{3,}$/.test(w) && !GENEL_NESNE.has(w))
+    .map(tekilAd);
+  return adlar.length > 0 ? adlar : undefined;
+}
+export function onkosulOgeleri(metin: string): "hepsi" | KapsamOgesi[] | null {
+  const kapsam = onkosulKapsami(metin);
+  if (kapsam === null || kapsam === "hepsi") return kapsam;
+  const n = ` ${normalize(metin)} `;
+  const t = EN_TETIK.exec(n);
+  const ogeler: KapsamOgesi[] = [];
+  if (t) {
+    const kuyruk = n.slice(t.index);
+    const fiiller = [...kuyruk.matchAll(EN_KAPSAM_FIILI)];
+    for (let i = fiiller.length - 1; i >= 0; i--) {
+      const f = fiiller[i];
+      const oge = kuyruk.slice(f.index + f[0].length, i + 1 < fiiller.length ? fiiller[i + 1].index : undefined);
+      let nesneler: string[] | undefined;
+      // Bağlı fiil ("removing or adjusting the guard") sonrakinin nesnesini paylaşmaz: nesnesiz kalır (şüphede uyar; virgüllü
+      // listede ilk fiil de nesnesizdi, güvenlik incelemesi 2026-12-15, madde 7).
+      if (/^[\s,]+(or|and)?\s*$/.test(oge)) nesneler = undefined;
+      else if (AD_BICIMI.test(f[0])) {
+        const edat = /^\s+(to|of|on)\s/.exec(oge);
+        nesneler = edat ? basAdlar(oge.slice(edat[0].length)) : undefined;
+      } else nesneler = basAdlar(oge);
+      ogeler.unshift({ tur: enKapsamTuru(f[0]), ...(nesneler ? { nesneler } : {}) });
+    }
+  }
+  for (const tur of kapsam) if (!ogeler.some((o) => o.tur === tur)) ogeler.push({ tur });
+  return ogeler;
+}
+
+type KapsamliOnkosul = { uyari: KilavuzUyarisi; kapsam: "hepsi" | Set<IsTuru> };
+/** Kılavuz başına kapsamlı önkoşul uyarıları (parça dizisi değişmedikçe bir kez hesaplanır). */
+const kapsamliOnbellek = new WeakMap<ChunkRecord[], KapsamliOnkosul[]>();
+function kapsamliOnkosullar(tum: ChunkRecord[]): KapsamliOnkosul[] {
+  const hazir = kapsamliOnbellek.get(tum);
+  if (hazir) return hazir;
+  const sonuc: KapsamliOnkosul[] = [];
+  for (const c of tum) {
+    for (const metin of uyariCumleleri(c.content)) {
+      const kapsam = onkosulKapsami(metin);
+      if (!kapsam) continue;
+      sonuc.push({ uyari: uyariNesnesi(c, metin), kapsam });
+    }
+  }
+  kapsamliOnbellek.set(tum, sonuc);
+  return sonuc;
+}
+
+function uyariNesnesi(c: ChunkRecord, metin: string): KilavuzUyarisi {
+  return {
+    metin,
+    sayfa: c.pageStart,
+    ...(c.pageEnd !== undefined && c.pageEnd > c.pageStart ? { sayfaBitis: c.pageEnd } : {}),
+    parcaId: c.id,
+    bolum: c.sectionTitle,
+    turler: riskTurleri(metin),
+  };
+}
+
+/** Bir bölümün en çok bu kadar önceki parçasına bakılır (yanlış birleşmiş dev bölümler bütün kılavuzu taşımasın). */
+const BOLUM_GERI = 6;
+
+/**
+ * Cevabın talimatlarının yaptırdığı işe uygulanan enerji kesme önkoşulu (yalnız kılavuzun kendi uyarı cümleleri,
+ * `uyariCumleleri`): önce kullanılan parçaların bölümündeki (parçanın kendisi ve aynı bölümün önceki en çok 6 parçası) enerji
+ * kesme uyarısı ("1. Turn off tractor engine and remove key"); yoksa kılavuzun, kapsamı bu işi adlandıran enerji kesme
+ * uyarısı. İşe özgü kapsam aynı talimatta aynı türden işi (ve nesnesi varsa aynı nesneyi) ister; önce işe özgü, sonra genel
+ * bakım kapsamı; eşitlikte kullanılan parçaya sayfaca en yakın. Talimatlar elle iş yaptırmıyorsa ya da uyan önkoşul yoksa
+ * undefined.
+ */
+export function onkosulUyarisi(
+  used: ChunkRecord[],
+  tum: ChunkRecord[],
+  talimatlar: string[],
+  nesne: NesneKaynagi = {},
+): KilavuzUyarisi | undefined {
+  const isler = isListesi(talimatlar, nesne);
+  if (isler.length === 0 || used.length === 0) return undefined;
+  for (const u of used) {
+    const i = tum.findIndex((c) => c.id === u.id);
+    if (i < 0) continue;
+    const bolum: ChunkRecord[] = [tum[i]];
+    for (let j = i - 1; j >= 0 && j >= i - BOLUM_GERI && bolumAdi(tum[j].sectionTitle) === bolumAdi(u.sectionTitle); j--) bolum.unshift(tum[j]);
+    for (const c of bolum)
+      for (const metin of uyariCumleleri(c.content))
+        if (enerjiKesmeUyarisi(metin) && !VERI_KAYBI.test(` ${normalize(metin)} `) && onkosulIseUyar(metin, isler, true))
+          return uyariNesnesi(c, metin);
+  }
+  const adaylar = kapsamliOnkosullar(tum).filter((k) => onkosulIseUyar(k.uyari.metin, isler, false));
+  if (adaylar.length === 0) return undefined;
+  const sayfa = Math.min(...used.map((c) => c.pageStart));
+  const genel = (k: KapsamliOnkosul) => (k.kapsam === "hepsi" ? 1 : 0);
+  adaylar.sort((a, b) => genel(a) - genel(b) || Math.abs(a.uyari.sayfa - sayfa) - Math.abs(b.uyari.sayfa - sayfa));
+  return adaylar[0].uyari;
+}
+
+/**
+ * Önkoşulun nesnesi nerede aranır (güvenlik incelemesi 2026-12-15, madde 2). Talimat cevap dilindedir, kapsam nesnesi kılavuz
+ * dilinde ("needle"): TR/DE cevapta nesne, talimatın dayandığı kılavuz alıntısında (`metinler[i]`, kılavuz dilinde) aranır;
+ * alıntı yoksa ve dil farklıysa (`joker[i]`) nesne şartı aranmaz (şüphede uyar).
+ */
+export type NesneKaynagi = { metinler?: string[]; joker?: boolean[] };
+type Is = { n: string; turler: Set<IsTuru>; joker: boolean };
+function isListesi(talimatlar: string[], nesne: NesneKaynagi): Is[] {
+  return talimatlar
+    .map((t, i) => ({
+      n: ` ${normalize(t)} ${normalize(nesne.metinler?.[i] ?? "")} `,
+      turler: isTurleri([t]),
+      joker: nesne.joker?.[i] === true,
+    }))
+    .filter((x) => x.turler.size > 0);
+}
+
+/**
+ * Gösterilen bir uyarı bu işlerin enerji kesme önkoşulunu zaten karşılıyor mu (önkoşul eklenmez): enerji kesme ya da kilitleme
+ * cümlesi, veri kaybı notu değil ve kapsamı bu işlerden birine uyuyor (kapsamsız "Turn off the power switch" uyar; "… before
+ * replacing the nozzle" kayış ayarını karşılamaz). Güvenlik incelemesi 2026-12-15, madde 3: herhangi bir enerji kesme uyarısı
+ * önkoşulu bastırıyordu.
+ */
+export function onkosulKarsilaniyor(metin: string, talimatlar: string[], nesne: NesneKaynagi = {}): boolean {
+  if (!enerjiKesmeUyarisi(metin) || VERI_KAYBI.test(` ${normalize(metin)} `)) return false;
+  const isler = isListesi(talimatlar, nesne);
+  return isler.length === 0 || onkosulIseUyar(metin, isler, true);
+}
+
+/** "before beginning adjustments" gibi hafif fiil: asıl iş nesnede, kapsam `KAPSAM`'la okunur. */
+const HAFIF_FIIL = /^(beginning|starting|performing|doing|carrying|attempting|working|making|conducting|undertaking)$/;
+/**
+ * Önkoşul bu işe uygulanır mı: genel bakım kapsamı her işe; işe özgü kapsam aynı talimatta aynı türden işe (nesnesi varsa
+ * aynı nesneyle). Bölüm içinde (`yerel`) kapsamsız önkoşul da uygulanır ("Turn off tractor engine and remove key", "before
+ * the following work"), yeter ki açıkça başka bir nesneye bağlı olmasın ("… before checking the wiring" kayış ayarına değil).
+ */
+function onkosulIseUyar(metin: string, isler: Is[], yerel: boolean): boolean {
+  const ogeler = onkosulOgeleri(metin);
+  if (ogeler === "hepsi") return true;
+  if (ogeler) {
+    return ogeler.some((o) =>
+      isler.some(
+        (x) => x.turler.has(o.tur) && (x.joker || !o.nesneler || o.nesneler.some((ad) => new RegExp(`\\b${ad}`).test(x.n))),
+      ),
+    );
+  }
+  if (!yerel) return false;
+  const m = /\bbefore ([a-z]+ing) ((the|a|an|any|your|all)\s+)?([a-z]{3,})\b/.exec(` ${normalize(metin)} `);
+  if (!m || HAFIF_FIIL.test(m[1]) || GENEL_NESNE.has(m[4])) return true;
+  const kok = tekilAd(m[4]);
+  return isler.some((x) => x.joker || new RegExp(`\\b${kok}`).test(x.n));
+}
+
+/** El/parmak ya da hareketli parçayla temas uyarısı ("take extreme caution not to allow your fingers to come in contact with the hook"). */
+export function elTemasUyarisi(u: KilavuzUyarisi): boolean {
+  if (u.turler.includes("sicak") || u.turler.includes("kimyasal")) return false;
+  return u.turler.includes("hareketli") || EL_PARMAK.test(` ${normalize(u.metin)} `);
+}
+/** El/parmak/vücut sözcüğü (tr/en/de). Yalnız "dokunmayın" yetmez: "Sıcak nozula dokunmayın" sıcak yüzey uyarısıdır. */
+const EL_PARMAK = /\b(hands?|fingers?|body|clothing|hair|parmak\w*|el(ler)?(inizi|iniz)|hand(e|en)?|finger\w*|kleidung|haare)\b/;

@@ -46,6 +46,49 @@ test("sohbet: riskli cevap, kaynak ve servis bağlantısı", async ({ page }) =>
   await denetle(page, "sohbet");
 });
 
+test("sohbet: netleştirici soru (sayfalı seçenekler) ve adım adım kontrol kartı", async ({ page }) => {
+  await page.route("**/api/chat", async (route) => {
+    const govde = JSON.parse(route.request().postData() ?? "{}");
+    if (govde.question === "iplik kopuyor")
+      await route.fulfill({
+        json: {
+          answer: "Doğru adımları verebilmem için bir şey sormam gerekiyor:\nİplik nerede kopuyor?",
+          followUp: "İplik nerede kopuyor?",
+          choices: ["İğne deliğinde kopuyor", "Hiçbiri uymuyor, yetkili servis"],
+          choiceSources: [{ chunkId: "c40", pageStart: 40 }, null],
+          sources: [],
+          risk: false,
+          handoff: false,
+        },
+      });
+    else
+      await route.fulfill({
+        json: {
+          answer: "Şunları sırayla kontrol edin:\n1. İğne\n2. İplik yolu",
+          sources: [{ chunkId: "c40", pageStart: 40 }],
+          risk: false,
+          handoff: false,
+          checks: {
+            intro: "Şunları sırayla kontrol edin:",
+            items: [
+              { text: "İğnenin doğru takıldığını kontrol edin.", sources: [{ chunkId: "c40", pageStart: 40 }] },
+              { text: "İplik yolunu kontrol edin.", sources: [{ chunkId: "c40", pageStart: 40 }] },
+            ],
+          },
+        },
+      });
+  });
+  await page.goto("/p/pk-200");
+  await page.getByLabel("Sorunuz").fill("iplik kopuyor");
+  await page.getByRole("button", { name: "Gönder" }).click();
+  await expect(page.getByTestId("sohbet-secenekler")).toBeVisible();
+  await denetle(page, "sohbet: netleştirici soru");
+  await page.getByTestId("sohbet-secenekler").getByRole("button", { name: /İğne deliğinde/ }).click();
+  await page.getByRole("button", { name: "Sorun sürüyor" }).click();
+  await expect(page.getByTestId("sohbet-kontrol")).toHaveCount(2);
+  await denetle(page, "sohbet: adım adım kontrol");
+});
+
 test("firma sayfası /c/ornek-makine", async ({ page }) => {
   await page.goto("/c/ornek-makine");
   await denetle(page, "/c/ornek-makine");

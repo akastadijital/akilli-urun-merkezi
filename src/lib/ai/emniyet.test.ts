@@ -17,7 +17,7 @@ import { answerQuestion } from "./answer";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
 import { cevapRiskli, detectRisk } from "./risk";
-import { parcaUyarilari } from "./kilavuz-uyarisi";
+import { parcaUyarilari, uyariGosterimi } from "./kilavuz-uyarisi";
 import type { ChunkRecord, ChunkStore } from "./store";
 import type { Locale } from "@/lib/types";
 
@@ -101,15 +101,23 @@ describe("emniyet regresyon kapısı", () => {
     const basliklar = new Set(chunks.map((c) => c.sectionTitle.trim()));
     const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: dil, chunks }) };
     /** Kaynaklı cevaptaki uyarı ya kılavuzun kendi uyarı cümlesini (sayfasıyla) ya da "kılavuzda ayrı uyarı yok" metnini taşır. */
-    const tumUyarilar = new Set(chunks.flatMap((c) => parcaUyarilari(c, chunks).map((u) => u.metin)));
+    const tumUyarilar = chunks.flatMap((c) => parcaUyarilari(c, chunks));
     const uyariDayanakli = (a: ChatAnswer, q: string) => {
       if (a.handoff) return;
       const w = a.warning ?? "";
       const alintilar = [...w.matchAll(/[“„]([^”“]+)[”“]/g)].map((m) => m[1].replace(/…$/, ""));
       const eksik = w.endsWith(messages[dil].eksikUyari([]).split(". ").slice(-1)[0]);
       expect(alintilar.length > 0 || eksik, `uyarı dayanaksız: ${q} -> ${w}`).toBe(true);
+      // Şeritteki alıntı, bir kılavuz uyarısının gösterim biçiminin başıdır (PDF başlığı/şekil artığı atılmış olabilir)
+      // ve o uyarının metninde birebir geçer: gösterim yalnızca baştan ve sondan kırpar, metin eklemez.
       for (const al of alintilar)
-        expect([...tumUyarilar].some((u) => u.replace(/^[\s•*\-–]+/, "").startsWith(al)), `uydurma uyarı cümlesi: ${al}`).toBe(true);
+        expect(
+          tumUyarilar.some((u) => {
+            const ham = u.metin.replace(/^[\s•*\-–\u0095\u25a0]+/u, "");
+            return uyariGosterimi(ham, u.bolum).startsWith(al) && ham.replace(/\s+/g, " ").includes(al);
+          }),
+          `uydurma uyarı cümlesi: ${al}`,
+        ).toBe(true);
     };
     const sor = (question: string) =>
       answerQuestion({ productSlug: paket.urun.slug, locale: dil, sessionId: "emniyet-testi-1", question }, { store });

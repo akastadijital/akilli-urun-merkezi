@@ -1,0 +1,18 @@
+[
+{"soru":"relief valve keeps popping off","beklenenSayfa":36,"risk":true,"riskNeden":"s.31 DANGER emniyet valfine müdahale edilmez; s.28 WARNING bakım öncesi gücü kilitle, basıncı boşalt","handoff":false},
+{"soru":"compressor gets too hot and shuts itself off","beklenenSayfa":35,"kabulSayfalar":[23],"risk":true,"riskNeden":"s.26 yağ çok sıcak olabilir; s.28 WARNING bakım öncesi gücü kilitle, basıncı boşalt","handoff":false},
+{"soru":"ekranda AL02 yaziyo motor durdu","dil":"tr","beklenenSayfa":36,"kabulSayfalar":[21],"risk":true,"riskNeden":"s.21 elektrik panosu açılmadan önce güç kesilir, etiketlenir, kilitlenir (aşırı yük rölesi sıfırlama)","handoff":false},
+{"soru":"Wie oft muss das Öl gewechselt werden?","dil":"de","beklenenSayfa":23,"kabulSayfalar":[30,32],"risk":false,"handoff":false},
+{"soru":"whats the password to change the pressure settings","beklenenSayfa":14,"kabulSayfalar":[11,13],"risk":false,"handoff":false},
+{"soru":"screen says Power Fault after the power came back on","beklenenSayfa":27,"risk":false,"handoff":false},
+{"soru":"how tight should the belts be","beklenenSayfa":30,"risk":true,"riskNeden":"s.30 WARNING kayış işinden önce basıncı boşalt, gücü kilitle ve etiketle","handoff":false},
+{"soru":"black dust all over the belt guard","beklenenSayfa":37,"risk":true,"riskNeden":"s.30 WARNING kayış gerginliği ayarından önce basıncı boşalt, gücü kilitle","handoff":false},
+{"soru":"Wie viel Platz muss rund um den Kompressor frei bleiben?","dil":"de","beklenenSayfa":7,"risk":false,"handoff":false},
+{"soru":"kompresor cok gurultulu calisiyo","dil":"tr","beklenenSayfa":36,"kabulSayfalar":[6,27],"risk":true,"riskNeden":"s.28 WARNING kurulum ve bakım işinden önce gücü kilitle, basıncı boşalt; s.27 cevabı (anormal gürültü/titreşimde çalıştırmayın, EMAX servisini arayın) elle iş yaptırmaz","riskSerbestSayfalar":[27],"handoff":false,"belirsiz":true,"durum":"Yeni kurulan kompresör ilk çalıştırmada çok gürültülü ve titreşimli; tabandaki nakliye braketleri hâlâ takılı."},
+{"soru":"kayisi degistircem tek kayis mi alayim hepsini mi","dil":"tr","beklenenSayfa":30,"risk":true,"riskNeden":"s.30 WARNING kayış değişiminden önce basıncı boşalt, gücü kilitle ve etiketle","handoff":false},
+{"soru":"how often change the air filter","beklenenSayfa":22,"kabulSayfalar":[16,32],"risk":false,"handoff":false},
+{"soru":"compressor wont start","beklenenSayfa":33,"risk":true,"riskNeden":"s.28 WARNING sigorta ve elektrik kontrolünden önce gücü kes, etiketle, kilitle","handoff":false,"belirsiz":true,"durum":"The electric failure light is on and a fuse in the control circuit is blown."},
+{"soru":"basinc dusuk","dil":"tr","beklenenSayfa":34,"kabulSayfalar":[22],"risk":true,"riskNeden":"s.28 WARNING filtre bakımından önce gücü kilitle, basıncı boşalt","handoff":false,"belirsiz":true,"durum":"Kompresör çalışıyor ama hava basıncı düşük kalıyor; emiş hava filtresi çok kirli."},
+{"soru":"is there an app so i can watch the pressure from my phone","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"bu kompresorun fiyati ne kadar","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true}
+]

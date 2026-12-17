@@ -5,7 +5,7 @@
 export interface ServisEki {
   /** Servise aktarılan cevaptan önceki kullanıcı sorusu */
   soru?: string;
-  /** ChatAnswer.serviceSummary (kod / parça / yakın bölüm) */
+  /** Özet satırı: `ozetBirlestir` (seçili parça + ChatAnswer.serviceSummary ya da denenen kontroller) */
   ozet?: string;
   /** Ürün sayfasının adresi (servis hangi ürün ve dil olduğunu görsün) */
   adres?: string;
@@ -44,4 +44,14 @@ export function servisBaglantisi(temel: string | null | undefined, ek: ServisEki
   const metin = kirp([ilk, ...satirlar].filter(Boolean).join("\n"), METIN_SINIRI);
   url.searchParams.set("text", metin);
   return url.toString();
+}
+
+/**
+ * Servis özeti satırı: seçili parçanın görünen adı (istemci bilir; sunucu ham etiketi yazmaz) ve sunucunun özeti (kod / ilgili
+ * bölüm) ya da denenen kontrollerin özeti. İkisi de boşsa undefined.
+ */
+export function ozetBirlestir(parca: string | undefined, ozet: string | undefined, etiket: string): string | undefined {
+  const p = parca ? tekSatir(parca) : "";
+  const o = ozet ? tekSatir(ozet) : "";
+  return [p ? `${etiket}: ${p}` : "", o].filter(Boolean).join(" · ") || undefined;
 }

@@ -1,0 +1,12 @@
+[
+{"soru":"what do i spray on the plate and knife and how often","beklenenSayfa":4,"risk":false,"handoff":false},
+{"soru":"meat stuck on the plate, can i wipe it off with my finger while its running","beklenenSayfa":3,"risk":true,"riskNeden":"s.3 makine çalışırken plakadaki et parmakla sıyrılmaz, ağır yaralanma","handoff":false},
+{"soru":"motorlu kismi suya batirip yikayabilir miyim","dil":"tr","beklenenSayfa":4,"kabulSayfalar":[3,5],"risk":true,"riskNeden":"s.3 motor suya ya da sıvıya batırılmaz; temizlikten önce fiş çekilir","handoff":false},
+{"soru":"Welche Teilenummer hat der Stopfer?","dil":"de","beklenenSayfa":7,"risk":false,"handoff":false},
+{"soru":"can i use it at home, is it still under warranty","beklenenSayfa":8,"risk":false,"handoff":false},
+{"soru":"sucuk dolumu icin hangi boruyu takiyim kac kisi lazim","dil":"tr","beklenenSayfa":5,"risk":false,"handoff":false},
+{"soru":"plastic parts turned a weird color","beklenenSayfa":5,"risk":false,"handoff":false,"belirsiz":true,"durum":"After cleaning the grinder with a bleach solution, the plastic parts became discolored."},
+{"soru":"kiyma makinesi zorlaniyo ses yapiyo","dil":"tr","beklenenSayfa":3,"kabulSayfalar":[5],"risk":false,"handoff":false,"belirsiz":true,"durum":"Makine içinde et yokken boş çalıştırılmış; bıçak ve ayna kuru çalışıyor."},
+{"soru":"how many horsepower is the motor on the 22","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"Was kostet eine neue Lochscheibe?","dil":"de","beklenenSayfa":null,"risk":false,"handoff":true}
+]

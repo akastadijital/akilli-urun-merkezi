@@ -51,6 +51,17 @@ Remove-Item Env:ANTHROPIC_API_KEY; Remove-Item Env:ANTHROPIC_MODEL -ErrorAction 
 ## Uygulamada canlı kullanım (anahtar sunucuda)
 Canlı sunucuda `ANTHROPIC_API_KEY` (ve istenirse `ANTHROPIC_MODEL`) yalnızca barındırma ortamının gizli değişkenleri olarak tanımlanır. Anahtar tarayıcıya gitmez; `/api/chat` sunucuda kullanır. Masaüstü uygulamasında sohbet yoktur, anahtar gerekmez.
 
+**Canlıda `UYGULAMA_ORTAMI=canli` zorunlu** (`docs/kararlar.md` 2026-12-14): bu değerle LLM zorunludur. Anahtar eksikse ya da LLM çağrısı düşerse asistan tahmin yürütmez: yalnızca kesin eşleşmeyi (arıza kodu, dokunulan seçenek) gösterir, kalan soruları "teknik sorun" metniyle yetkili servise aktarır. Değişken yoksa sağlayıcısız sözcük araması alıntı gösterir: geliştirme ve testler için, canlı için değil (usta2 setinde 112 sorunun yalnızca 36'sında doğru sayfa).
+
+## Bulut oturumunda (claude.ai/code) canlı ölçüm
+1. Ortam ayarları → Ortam değişkenleri: `OLCUM_API_KEY=<anahtar>` (tırnaksız). **`ANTHROPIC_API_KEY` adı kullanılmaz**: Claude Code'un kendi girişiyle çakışır, oturuma aktarılmaz. "Ağ gizli anahtarları" Anthropic adresleri için çalışmaz.
+2. Değişken yalnızca yeni açılan oturumda görünür. Ortam organizasyonla paylaşılıyorsa değeri ortamı kullanan herkes okuyabilir: yalnızca ölçüm için ayrılmış, harcama sınırlı bir anahtar kullan; ölçüm bitince Console'dan iptal et ve değişkeni sil.
+3. Komut (anahtar yalnızca komutun içinde):
+```bash
+ANTHROPIC_API_KEY="$OLCUM_API_KEY" npm run ai-test-toplu -- --saglayici claude --haric sinav --limit 600 --cikti olcum-cikti/deneme
+```
+4. Sorunlu soruların kısa dökümü: `npm run ai-test-sorunlar -- olcum-cikti/deneme --parca 25000`. Sınav setleri (`test-sorulari-sinav.*`) geliştirme sırasında `--haric sinav` ile dışarıda kalır; yalnızca son ölçümde koşulur.
+
 ## Sonra (bu rehberin kapsamı dışı, açık işler)
 - Kalıcı/dağıtık günlük tavan (şimdiki sayaç sunucu örneği başına bellekte; çok örnekli barındırmada toplam = örnek × limit, bu yüzden Console'daki $5 limit asıl güvence).
 - Ölçek büyürse yönlendirme: kolay sorular Haiku, riskli/uzun Sonnet.

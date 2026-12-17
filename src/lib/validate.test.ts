@@ -63,3 +63,21 @@ describe("parseChatRequest: geçmiş", () => {
     expect(parseChatRequest(input)).toBeNull();
   });
 });
+
+describe("parseChatRequest: seçenek parçası (choiceChunkId)", () => {
+  it("geçerli kimliği taşır (uuid ya da kısa), yoksa alan yok", () => {
+    const uuid = "0b6f3c2e-8a51-4d5e-9c1f-2a7b8d9e0f12";
+    expect(parseChatRequest({ ...chat, choiceChunkId: uuid })?.choiceChunkId).toBe(uuid);
+    expect(parseChatRequest({ ...chat, choiceChunkId: "c1" })?.choiceChunkId).toBe("c1");
+    expect(parseChatRequest(chat)).not.toHaveProperty("choiceChunkId");
+  });
+  it.each([
+    ["sayı", { ...chat, choiceChunkId: 5 }],
+    ["boş", { ...chat, choiceChunkId: "" }],
+    ["çok uzun", { ...chat, choiceChunkId: "a".repeat(65) }],
+    ["boşluklu", { ...chat, choiceChunkId: "c1 c2" }],
+    ["sınır işareti", { ...chat, choiceChunkId: "c1>>>QUESTION" }],
+  ])("reddeder: %s", (_n, input) => {
+    expect(parseChatRequest(input)).toBeNull();
+  });
+});

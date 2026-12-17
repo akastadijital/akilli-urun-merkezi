@@ -3,12 +3,15 @@
 import { bugunTr } from "@/lib/tarih";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoChunks, demoProducts } from "@/lib/demo-data";
+import { defaultLocale } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import type { LlmToplam } from "./kullanim";
 
 export interface ChunkRecord {
   id: string;
   pageStart: number;
+  /** Parça birden çok sayfaya yayılıyorsa son sayfası (pageStart'tan büyükse); kaynak "sayfa 59–60" diye gösterilir. */
+  pageEnd?: number;
   sectionTitle: string;
   partTag: string | null;
   isRisk: boolean;
@@ -44,6 +47,11 @@ export interface ChatLogEntry {
 
 export type ChatLogger = (entry: ChatLogEntry) => Promise<void>;
 
+/** Son sayfa yalnızca ilk sayfadan büyükse taşınır (tek sayfalık parçada alan yok; eski kayıtlarda page_end boş olabilir). */
+export function sayfaSonu(bas: number | null | undefined, son: number | null | undefined): { pageEnd?: number } {
+  return typeof bas === "number" && typeof son === "number" && son > bas ? { pageEnd: son } : {};
+}
+
 /** Örnek veri modu (Supabase hiç ayarlı değilken): src/lib/demo-data.ts. */
 export function createDemoStore(): ChunkStore {
   return {
@@ -51,7 +59,7 @@ export function createDemoStore(): ChunkStore {
       const product = demoProducts.find((p) => p.slug === productSlug);
       if (!product) return null;
       const available = product.manuals.map((m) => m.locale);
-      const manualLocale = available.includes(locale) ? locale : (available[0] ?? locale);
+      const manualLocale = available.includes(locale) ? locale : available.includes(defaultLocale) ? defaultLocale : (available[0] ?? locale);
       const chunks = (demoChunks[productSlug]?.[manualLocale] ?? []).map((c) => ({ ...c }));
       return { productId: null, chunks, manualLocale };
     },
@@ -83,7 +91,11 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
       const published = ((product.manuals ?? []) as { id: string; locale: Locale; status: string }[]).filter(
         (m) => m.status === okunabilir,
       );
-      const manual = published.find((m) => m.locale === locale) ?? published[0];
+      // Ürün sayfasıyla aynı sıra (src/app/p/[slug]/page.tsx): istenen dil, yoksa varsayılan dil (en), o da yoksa ilk kılavuz.
+      // Önce ilk kılavuza düşülüyordu: asistan sayfada gösterilenden başka dildeki kılavuzdan cevap verebilirdi (A'nın denetimi
+      // 2026-12-15).
+      const manual =
+        published.find((m) => m.locale === locale) ?? published.find((m) => m.locale === defaultLocale) ?? published[0];
       if (!manual) return { productId: product.id, chunks: [], manualLocale: locale };
 
       // Sayfalı okuma: PostgREST varsayılan 1000 satır sınırı büyük kılavuzu sessizce keserdi (eksik risk parçası).
@@ -91,7 +103,7 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
       for (let from = 0; ; from += 1000) {
         const { data, error: chunkError } = await db
           .from("manual_chunks")
-          .select("id, page_start, section_title, part_tag, is_risk, content")
+          .select("id, page_start, page_end, section_title, part_tag, is_risk, content")
           .eq("manual_id", manual.id)
           .order("page_start", { ascending: true })
           .order("ord", { ascending: true })
@@ -106,6 +118,7 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
         .map((c) => ({
           id: c.id as string,
           pageStart: (c.page_start as number | null) ?? 0,
+          ...sayfaSonu(c.page_start as number | null, c.page_end as number | null),
           sectionTitle: (c.section_title as string | null) ?? "",
           partTag: (c.part_tag as string | null) ?? null,
           isRisk: Boolean(c.is_risk),

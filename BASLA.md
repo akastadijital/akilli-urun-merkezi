@@ -45,7 +45,7 @@ Tanıtım sitesi (`/`) için yerelde ayar gerekmez. Yayında `SITE_URL` (kalıc�
 
 Anahtar henüz alınamıyorsa bu iki değeri boş bırak: uygulama `src/lib/demo-data.ts` örnek verisiyle çalışır, sonraki adımlar yine geçer.
 
-LLM anahtarı (`ANTHROPIC_API_KEY`) **`.env.local`'a yazılmaz**; yalnızca AI sağlayıcı testi sırasında terminal oturumunda verilir. Hesap, limit, deneme ve model kararı: `docs/llm-kurulum.md`.
+LLM anahtarı (`ANTHROPIC_API_KEY`) **`.env.local`'a yazılmaz**; yalnızca AI sağlayıcı testi sırasında terminal oturumunda verilir. Hesap, limit, deneme ve model kararı: `docs/llm-kurulum.md`. Bulut oturumunda (claude.ai/code) ölçüm: ortam değişkeni adı `ANTHROPIC_API_KEY` olamaz (Claude Code'un girişiyle çakışır, oturuma gelmez); `OLCUM_API_KEY` adıyla ekle, komutta `ANTHROPIC_API_KEY="$OLCUM_API_KEY" npm run …` (ayrıntı aynı belgede).
 
 ## Adım 4: Doğrula (hepsi yeşil olmalı)
 ```

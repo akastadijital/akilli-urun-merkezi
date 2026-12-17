@@ -1,0 +1,18 @@
+[
+{"soru":"printer clicks and only a thin little line of plastic comes out","beklenenSayfa":47,"kabulSayfalar":[44,46],"risk":true,"riskNeden":"s.47 nozul temizliği sıcak nozulla yapılır, yanık; iğneyle temizlikte eldiven","handoff":false},
+{"soru":"put the usb stick in, it sees the stick but the file list is empty","beklenenSayfa":53,"risk":false,"handoff":false},
+{"soru":"PETG basicam nozul kac derece tabla kac derece olcak","dil":"tr","beklenenSayfa":37,"risk":false,"handoff":false},
+{"soru":"how do i get the print off the sheet its stuck on there","beklenenSayfa":22,"risk":true,"riskNeden":"s.22 tabla ve levha 100 °C'ye kadar ısınır, yanık; tırnakla sökmek yaralanma","handoff":false},
+{"soru":"Darf ich die raue strukturierte Platte mit Aceton putzen?","dil":"de","beklenenSayfa":42,"kabulSayfalar":[9,41],"risk":false,"handoff":false},
+{"soru":"new firmware is worse, how do i go back to the old version","beklenenSayfa":54,"kabulSayfalar":[16],"risk":false,"handoff":false},
+{"soru":"nozulu degistirdim simdi ne yapmam lazim ayar mi yapcam","dil":"tr","beklenenSayfa":50,"risk":false,"handoff":false},
+{"soru":"ekranda fan hatasi cikti yazici durdu","dil":"tr","beklenenSayfa":54,"kabulSayfalar":[44],"risk":true,"riskNeden":"s.44 fan denetimi atlatılmaz, çalışan fana basınçlı hava tutulmaz; s.6 servis öncesi güç kesilir","handoff":false},
+{"soru":"round parts come out egg shaped not a circle","beklenenSayfa":53,"risk":true,"riskNeden":"s.6 her servis işinden önce güç kablosu çekilir (kayış gerginliği ayarı)","handoff":false},
+{"soru":"can i send prints over wifi","beklenenSayfa":26,"risk":false,"handoff":false},
+{"soru":"how often do the metal rods need cleaning and oil","beklenenSayfa":44,"risk":false,"handoff":false},
+{"soru":"yazici calisirken kac desibel ses yapiyo","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"is the pla ok for food, want to print cookie cutters","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"first layer looks terrible","beklenenSayfa":20,"kabulSayfalar":[21],"risk":false,"handoff":false,"belirsiz":true,"durum":"During first layer calibration the zig-zag lines are bent and don't stick, and the corners are shifted."},
+{"soru":"baski yarida durdu","dil":"tr","beklenenSayfa":52,"risk":false,"handoff":false,"belirsiz":true,"durum":"Yazıcıda filament sensörü var; makara bitti, yazıcı baskıyı kendisi duraklattı ve yeni filament istiyor."},
+{"soru":"Kann ich das Druckblech unterm Wasserhahn abspülen?","dil":"de","beklenenSayfa":9,"risk":false,"handoff":false}
+]

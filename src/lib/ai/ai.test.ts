@@ -92,6 +92,18 @@ describe("retrieve", () => {
     const r = retrieve("bakım nasıl yapılır", chunks, { partContext: "basinc_sensoru" });
     expect(r[0]?.chunk.id).toBe("c1");
   });
+  it("kılavuzun 'max.' kısaltması 'maximum' ile aynı sözcüktür (JUKI: 'Setting of the max. speed of stitch')", () => {
+    const hiz: ChunkRecord[] = [
+      { id: "p1", pageStart: 22, sectionTitle: "Operating procedure", partTag: null, isRisk: false, content: "The sewing speed changes with the pedal. Sewing speed of reverse feed stitching: speed setting." },
+      { id: "p2", pageStart: 27, sectionTitle: "One-touch setting", partTag: null, isRisk: false, content: "Setting of the max. speed of stitch for the machine head." },
+    ];
+    expect(retrieve("maximum speed", hiz)[0]?.chunk.id).toBe("p2");
+    const tr: ChunkRecord[] = [
+      { ...hiz[0], content: "Dikiş hızı pedalla değişir. Geri dikiş hızı: hız ayarı." },
+      { ...hiz[1], content: "Maks. hız ayarı makine kafası için." },
+    ];
+    expect(retrieve("maksimum hız", tr)[0]?.chunk.id).toBe("p2");
+  });
 });
 
 describe("risk", () => {
@@ -218,6 +230,20 @@ describe("answerQuestion", () => {
       expect(JSON.stringify(f)).not.toContain("0532");
     });
 
+    it("servis özeti sayfa dilinde etiketlenir; ham parça etiketi ve Türkçe etiket en/de sayfada yazılmaz (A, 2026-12-15)", async () => {
+      const provider: LlmProvider = { name: "test", complete: async () => '{"answer":"","sourceIds":[]}' };
+      for (const [locale, beklenen] of [
+        ["tr", "ilgili bölüm: Günlük temizlik"],
+        ["en", "related section: Günlük temizlik"],
+        ["de", "zugehöriger Abschnitt: Günlük temizlik"],
+      ] as const) {
+        const a = await ask(req("Günlük temizlik nasıl yapılır", { locale, partContext: "basinc_sensoru" }), { store: store(chunks), provider });
+        expect(a.handoff, locale).toBe(true);
+        expect(a.serviceSummary, locale).toBe(beklenen);
+        expect(a.serviceSummary).not.toMatch(/basinc_sensoru|parça|yakın bölüm/);
+      }
+    });
+
     it("sağlayıcı reddedince en yakın bölüm başlığı konu olur", async () => {
       const provider: LlmProvider = { name: "test", complete: async () => '{"answer":"","sourceIds":[]}' };
       const e = await topicOf(req("Günlük temizlik nasıl yapılır, adım Ali"), provider);
@@ -282,6 +308,45 @@ describe("demo istisnası (taslak kılavuz yalnızca demo:true + süreli demo)",
   it("yayındaki ürün demo bayrağıyla da yalnızca yayınlı kılavuzu okur", async () => {
     const r = await load({ status: "published", demo_until: yarin }, true);
     expect(r?.chunks.map((c) => c.id)).toEqual(["m-pub"]);
+  });
+});
+
+describe("kılavuz dili yedeği ürün sayfasıyla aynı (A'nın denetimi 2026-12-15)", () => {
+  function db(manuals: { id: string; locale: string; status: string }[]) {
+    const row = { id: "p1", status: "published", demo_until: null, manuals };
+    return {
+      from(table: string) {
+        if (table === "products") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }) };
+        return {
+          select: () => ({
+            eq: (_c: string, manualId: string) => ({
+              order: () => ({
+                order: () => ({
+                  range: async () => ({ data: [{ id: manualId, page_start: 1, section_title: "T", part_tag: null, is_risk: false, content: "x" }], error: null }),
+                }),
+              }),
+            }),
+          }),
+        };
+      },
+    } as never;
+  }
+  it("istenen dil yoksa önce varsayılan dil (en), o da yoksa ilk yayınlı kılavuz", async () => {
+    const ucDil = [
+      { id: "m-de", locale: "de", status: "published" },
+      { id: "m-en", locale: "en", status: "published" },
+      { id: "m-tr", locale: "tr", status: "published" },
+    ];
+    expect((await createSupabaseStore(db(ucDil)).load("x", "tr"))?.manualLocale).toBe("tr");
+    const trYok = ucDil.filter((m) => m.locale !== "tr");
+    const r = await createSupabaseStore(db(trYok)).load("x", "tr");
+    expect(r?.manualLocale).toBe("en");
+    expect(r?.chunks.map((c) => c.id)).toEqual(["m-en"]);
+    const enYok = [
+      { id: "m-de", locale: "de", status: "published" },
+      { id: "m-tr", locale: "tr", status: "draft" },
+    ];
+    expect((await createSupabaseStore(db(enYok)).load("x", "tr"))?.manualLocale).toBe("de");
   });
 });
 
@@ -523,6 +588,22 @@ describe("cevap sertleştirme: kişisel veri maskesi ve sayı dayanağı", () =>
   it("e-posta ve telefon maskelenir, hata kodu ve kısa sayılar kalır", () => {
     expect(maskPersonal("ulas bana a.b@firma.com ya da +90 532 123 45 67")).toBe("ulas bana [e-posta] ya da [telefon]");
     expect(maskPersonal("E-14 hatası 3 bar")).toBe("E-14 hatası 3 bar");
+  });
+
+  it("Almanca eğik çizgili telefon ve Unicode harfli e-posta da maskelenir; kesir, aralık ve model kodu kalır (A, 2026-12-15)", () => {
+    for (const [girdi, beklenen] of [
+      ["Rufen Sie mich an: 0151/12345678", "Rufen Sie mich an: [telefon]"],
+      ["Tel. 0151 / 1234 5678 bitte", "Tel. [telefon] bitte"],
+      ["Nummer (0151) 1234 5678", "Nummer [telefon]"],
+      ["Telefon +49 151 12345678.", "Telefon [telefon]."],
+      ["müller@firma.de", "[e-posta]"],
+      ["yaz: ayşe.yılmaz@firma.com.tr lütfen", "yaz: [e-posta] lütfen"],
+      ["info@müller.de", "[e-posta]"],
+    ])
+      expect(maskPersonal(girdi), girdi).toBe(beklenen);
+    for (const kalir of ["E-14 hatası 3 bar", "8-10 bar", "1/4 Zoll", "3/8 - 1/2 Zoll", "DDL-8700-7", "230-240 V", "230/400 V 50/60 Hz", "Fehler E-12 bei 3000 U/min",
+      "Welche Nadel: 0.5 1.0 1.5 2.0 mm?", "Passt Teil 4.123.456?", "Ersatzteil 40.076.823 bestellen"])
+      expect(maskPersonal(kalir), kalir).toBe(kalir);
   });
 
   it("cevaptaki sayı kaynakta yoksa reddedilir; ondalık virgül/nokta eşdeğer", () => {
@@ -805,6 +886,77 @@ describe("LLM bölüm seçimi (anlamsal adım)", () => {
     expect(gonderilen).toContain("id=c1");
     expect(a.handoff).toBe(false);
     expect(a.sources.map((s) => s.pageStart)).toEqual([17]);
+  });
+
+  it("seçilen bölümün kılavuzdaki '(Continued)' devamı da aday; teşhis seçeneği bölümü bir kez gösterir (3M s.33, ölçüm t3a)", async () => {
+    const dolgu = "Check machine specifications and the tape drum brake before each shift. ".repeat(12);
+    const m3: ChunkRecord[] = [
+      { id: "a1", pageStart: 28, sectionTitle: "Adjustments", partTag: null, isRisk: false, content: "Adjust the box width with the centering guides." },
+      { id: "t1", pageStart: 31, sectionTitle: "Troubleshooting", partTag: null, isRisk: false, content: dolgu },
+      { id: "t3", pageStart: 33, sectionTitle: "Troubleshooting (Continued)", partTag: null, isRisk: false, content: "Top head slams down on boxes: Air pressure too high, reduce the head lift air pressure to 0.4 bar." },
+    ];
+    const { bolumAilesi } = await import("./answer");
+    expect(bolumAilesi("Troubleshooting (Continued)")).toBe("Troubleshooting");
+    expect(bolumAilesi("Operation (Continued) (part 2)")).toBe("Operation");
+    expect(bolumAilesi("Wartung (Fortsetzung)")).toBe("Wartung");
+    let gonderilen = "";
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system, user }) {
+        // Anahtar sözcük yok ve soru devam parçasıyla sözcük paylaşmıyor: devam parçası yalnızca bölüm ailesi yoluyla aday olur.
+        if (system.includes("search keywords")) return JSON.stringify({ titles: ["Troubleshooting"], keywords: [] });
+        gonderilen = user;
+        return user.includes("id=t3")
+          ? JSON.stringify({
+              parts: [{ text: "Reduce the head lift air pressure.", quote: "reduce the head lift air pressure", id: "t3" }],
+              sourceIds: ["t3"],
+            })
+          : JSON.stringify({ answer: "", sourceIds: [] });
+      },
+    };
+    const a = await ask({ productSlug: "pk-200", locale: "en", sessionId: "oturum-0001", question: "the lid crashes onto my cartons" }, { store: store(m3), provider });
+    expect(gonderilen).toContain("id=t3");
+    expect(a.handoff).toBe(false);
+    expect(a.sources.map((s) => s.pageStart)).toEqual([33]);
+  });
+
+  it("LLM'in nadir çok sözcüklü terimini taşıyan parça aday listesine eklenir; var olan adaylar düşmez (JUKI top speed, ölçüm t3a)", async () => {
+    const dolgu = (n: number) =>
+      `Function setting ${n}: pedal stroke and sewing speed setting. Speed setting changes the function setting of the pedal; speed, setting, function. `.repeat(3);
+    const juki: ChunkRecord[] = [
+      { id: "p1", pageStart: 20, sectionTitle: "25. Pedal pressure and pedal stroke", partTag: null, isRisk: false, content: "Pedal stroke and pedal pressure can be adjusted with the spring." },
+      ...Array.from({ length: 8 }, (_, i): ChunkRecord => ({ id: `f${i}`, pageStart: 32 + i, sectionTitle: `7. Function setting list (part ${i + 2})`, partTag: null, isRisk: false, content: dolgu(i) })),
+      // "speed" "max"tan önce de geçiyor: terim sözcüklerin sırasıyla aranır (tekilleştirilmiş listede "max"ın ardı "speed" değil).
+      { id: "m1", pageStart: 27, sectionTitle: "4. one-touch setting (part 2)", partTag: null, isRisk: false, content: "Speed of stitch display. Max. speed of stitch: the highest speed of stitch of the machine head is set with switch 3." },
+      { id: "n1", pageStart: 12, sectionTitle: "21. EINSTELLEN DES TRANSPORTZEITPUNKTES", partTag: null, isRisk: false, content: "Der Transportexzenter darf nicht zu weit verschoben werden, weil es sonst zu einem Nadelbruch kommen kann." },
+    ];
+    const { nadirIfadeParcalari } = await import("./answer");
+    const kw = ["speed", "max speed", "sewing speed", "pedal stroke", "function setting", "setting"];
+    // "max speed" yalnızca m1'de; "sewing speed", "pedal stroke" ve "function setting" ikiden çok parçada; tek sözcük sayılmaz.
+    expect(nadirIfadeParcalari(kw, juki).map((c) => c.id)).toEqual(["m1"]);
+    expect(nadirIfadeParcalari(["speed", "setting"], juki)).toEqual([]);
+    // Tek sözcük: en az 6 harf ve sözcüğün kendisi ("Nadel" kısa; "Nadelbruch" yalnızca n1'de; kök "nadel" ortak olsa da).
+    expect(nadirIfadeParcalari(["Nadel", "Nadelbruch"], juki).map((c) => c.id)).toEqual(["n1"]);
+    expect(nadirIfadeParcalari(["switch three", "pedal pressure", "max speed"], juki, 1).map((c) => c.id)).toEqual(["p1"]);
+    let gonderilen = "";
+    const provider: LlmProvider = {
+      name: "sahte",
+      async complete({ system, user }) {
+        if (system.includes("search keywords")) return JSON.stringify({ titles: ["25. Pedal pressure and pedal stroke"], keywords: kw });
+        gonderilen = user;
+        return user.includes("id=m1")
+          ? JSON.stringify({ parts: [{ text: "Set the max. speed of stitch with switch 3.", quote: "Max. speed of stitch", id: "m1" }], sourceIds: ["m1"] })
+          : JSON.stringify({ answer: "", sourceIds: [] });
+      },
+    };
+    const a = await ask({ productSlug: "pk-200", locale: "en", sessionId: "oturum-0001", question: "how do i set it so it doesnt go so fast, top speed" }, { store: store(juki), provider });
+    expect(gonderilen).toContain("id=m1");
+    // Önceki adaylar yerinde (seçilen bölüm + genişletilmiş aramanın dört isabeti), eklenen parça en sonda.
+    expect(gonderilen).toContain("id=p1");
+    expect((gonderilen.match(/id=f\d/g) ?? []).length).toBe(4);
+    expect(gonderilen.indexOf("id=m1")).toBeGreaterThan(gonderilen.lastIndexOf("id=f"));
+    expect(a.handoff).toBe(false);
+    expect(a.sources.map((x) => x.pageStart)).toEqual([27]);
   });
 
   it("seçilen bölüm olsa da sağlayıcı boş cevap verirse (konu dışı) yine servise aktarılır", async () => {

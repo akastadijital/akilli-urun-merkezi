@@ -1,0 +1,18 @@
+[
+{"soru":"boxes get stuck in the machine","beklenenSayfa":32,"kabulSayfalar":[13],"risk":false,"handoff":false,"belirsiz":true,"durum":"Small narrow boxes stop between the belts and the belts just slip on them."},
+{"soru":"bant kutunun ortasina gelmiyo kayik yapistiriyo","dil":"tr","beklenenSayfa":32,"risk":true,"riskNeden":"s.28 WARNING ayardan önce hava ve elektrik kapatılır, fiş çekilir","handoff":false},
+{"soru":"top head slams down on the boxes","beklenenSayfa":33,"risk":true,"riskNeden":"s.21 WARNING üst bant kafası çerçevesinin altına el sokulmaz; s.28 ayardan önce hava ve elektrik kapatılır","handoff":false},
+{"soru":"Welchen Luftdruck braucht die Maschine?","dil":"de","beklenenSayfa":17,"kabulSayfalar":[12,19,21],"risk":false,"handoff":false},
+{"soru":"makine kutular gecerken gicirdiyo","dil":"tr","beklenenSayfa":32,"kabulSayfalar":[24],"risk":true,"riskNeden":"s.24 WARNING bakım ve yağlamadan önce hava ve elektrik kapatılır, fiş çekilir","handoff":false},
+{"soru":"breaker keeps tripping how do i reset it","beklenenSayfa":27,"risk":true,"riskNeden":"s.27 WARNING kontrol kutusunda yüksek voltaj: yalnızca eğitimli servis personeli, fiş çekilir","handoff":false},
+{"soru":"how often do i oil it","beklenenSayfa":24,"risk":false,"handoff":false},
+{"soru":"kutulari eziyo yandan cok sikistiriyo","dil":"tr","beklenenSayfa":20,"risk":false,"handoff":false},
+{"soru":"top part wont go up when the box comes","beklenenSayfa":33,"risk":true,"riskNeden":"s.33 önce hava beslemesi ayrılır; s.24 WARNING bakım öncesi hava ve elektrik kapatılır, fiş çekilir","handoff":false},
+{"soru":"Wie oft muss die Maschine gereinigt werden?","dil":"de","beklenenSayfa":24,"risk":false,"handoff":false},
+{"soru":"hit the e-stop, how do i get it going again","beklenenSayfa":20,"risk":false,"handoff":false},
+{"soru":"how tall a box can it take","beklenenSayfa":13,"kabulSayfalar":[16],"risk":false,"handoff":false},
+{"soru":"can i hose it down to clean it","beklenenSayfa":24,"kabulSayfalar":[12],"risk":false,"handoff":false},
+{"soru":"makine calismiyo","dil":"tr","beklenenSayfa":32,"risk":false,"handoff":false,"belirsiz":true,"durum":"Kayışlar hiç dönmüyor; makinenin elektrik fişi prizden çıkmış."},
+{"soru":"how loud is this machine in decibels","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"bu makinenin CE belgesi var mi avrupada kullanicaz","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true}
+]

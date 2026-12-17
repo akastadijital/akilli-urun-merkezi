@@ -1,0 +1,18 @@
+[
+{"soru":"grinder quit on me","beklenenSayfa":3,"risk":false,"handoff":false,"belirsiz":true,"durum":"I was stuffing big handfuls of meat into the throat and the grinder overloaded and stopped."},
+{"soru":"kiyma cok iri cikiyo halkayi sikistirsam olur mu","dil":"tr","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"how do i take the head off to clean it","beklenenSayfa":4,"risk":true,"riskNeden":"s.3 ve s.4 sökme ve temizlikten önce fiş prizden çekilir","handoff":false},
+{"soru":"Darf das Zubehör in die Spülmaschine?","dil":"de","beklenenSayfa":4,"risk":false,"handoff":false},
+{"soru":"parts getting little rust spots","beklenenSayfa":5,"kabulSayfalar":[4],"risk":false,"handoff":false},
+{"soru":"the tray wobbles, can i run it without the tray","beklenenSayfa":3,"risk":true,"riskNeden":"s.3 tepsi yerine sabitlenmeden makine asla çalıştırılmaz","handoff":false},
+{"soru":"sucuk doldururken bicagi takiyo muyuz","dil":"tr","beklenenSayfa":5,"risk":false,"handoff":false},
+{"soru":"whats the part number for a new knife for the 22","beklenenSayfa":7,"risk":false,"handoff":false},
+{"soru":"Gilt die Garantie auch, wenn der Wolf in einem Foodtruck steht?","dil":"de","beklenenSayfa":8,"risk":false,"handoff":false},
+{"soru":"tokmak kayboldu eti elle itebilir miyim","dil":"tr","beklenenSayfa":3,"kabulSayfalar":[7],"risk":true,"riskNeden":"s.3 et asla elle itilmez, girişe el sokulmaz; yalnızca tokmak","handoff":false},
+{"soru":"can i use bleach to sanitize it","beklenenSayfa":5,"risk":false,"handoff":false},
+{"soru":"sucuk makinesinden et zor cikiyo","dil":"tr","beklenenSayfa":5,"risk":false,"handoff":false,"belirsiz":true,"durum":"Sucuk doldururken kıyma borudan çok zor ve yavaş çıkıyor; kıymaya hiç su eklenmemiş."},
+{"soru":"my cord got nicked is it ok to keep using it","beklenenSayfa":3,"risk":true,"riskNeden":"s.3 kablosu veya fişi hasarlı makine kullanılmaz (elektrik çarpması)","handoff":false},
+{"soru":"how soon after using it do i have to clean it","beklenenSayfa":4,"risk":false,"handoff":false},
+{"soru":"can it grind chicken bones for dog food","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"bu makine saatte kac kilo et ceker","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true}
+]

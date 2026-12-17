@@ -1,0 +1,18 @@
+[
+{"soru":"machine skips stitches every few inches","beklenenSayfa":18,"risk":true,"riskNeden":"s.18 WARNING iğne-çağanoz ayarından önce güç kapatılır","handoff":false},
+{"soru":"igneyi hangi tarafa bakacak sekilde takiyoruz","dil":"tr","beklenenSayfa":14,"risk":true,"riskNeden":"s.14 WARNING iğne takmadan önce güç kapatılır","handoff":false},
+{"soru":"screen shows E7 and wont sew","beklenenSayfa":58,"risk":true,"riskNeden":"s.56 WARNING konnektör ve motor kontrolünden önce güç kapalı, fiş çekili, 5 dk beklenir","handoff":false},
+{"soru":"it beeps and wont run when i lean the head back","beklenenSayfa":57,"kabulSayfalar":[59],"risk":true,"riskNeden":"s.57 ve s.59 kafa yalnızca güç kapalıyken yatırılır (emniyet anahtarı)","handoff":false},
+{"soru":"yagi ne zaman ekliycez ne kadar koyalim","dil":"tr","beklenenSayfa":12,"risk":true,"riskNeden":"s.12 WARNING: yağlama bitene kadar fiş takılmaz (ani çalışma); yağ göze/cilde değerse yıkanır","handoff":false},
+{"soru":"fuse is blown how do i swap it","beklenenSayfa":54,"risk":true,"riskNeden":"s.54 elektrik çarpması; LED tamamen sönmeden sigorta sökülmez","handoff":false},
+{"soru":"getting oil marks on the cloth","beklenenSayfa":13,"kabulSayfalar":[14],"risk":true,"riskNeden":"s.12 WARNING yağ miktarı çağanoz yüksek devirde dönerken kontrol edilir, parmak çağanoza değmemeli; s.14 ayardan önce güç kapalı","handoff":false},
+{"soru":"how do i set it so it doesnt go so fast, top speed","beklenenSayfa":27,"kabulSayfalar":[31,35,45],"risk":false,"handoff":false},
+{"soru":"Display zeigt E811, was heißt das?","dil":"de","beklenenSayfa":60,"risk":true,"riskNeden":"s.60 aşırı gerilim, besleme gerilimi ve 100V/200V geçiş konnektörü denetlenir (elektrik); s.56 WARNING konnektör öncesi güç kapalı","handoff":false},
+{"soru":"Spule wird ungleichmäßig gewickelt, unten mehr als oben","dil":"de","beklenenSayfa":10,"risk":false,"handoff":false},
+{"soru":"dizlikle ayak az kalkiyo daha yukari kalkmasi lazim","dil":"tr","beklenenSayfa":11,"risk":true,"riskNeden":"s.11 WARNING ayardan önce güç kapatılır","handoff":false},
+{"soru":"thread ends look chewed after the trimmer, knife not cutting clean","beklenenSayfa":20,"risk":true,"riskNeden":"s.20 WARNING ayardan önce güç kapatılır; bıçak bileme","handoff":false},
+{"soru":"stitches look bad at the start of the seam","beklenenSayfa":36,"kabulSayfalar":[32],"risk":false,"handoff":false,"belirsiz":true,"durum":"Only the first few stitches at the start of each seam don't form because the needle thread doesn't catch the bobbin thread; a short stitch length and a thick needle are used."},
+{"soru":"pedala basinca calismiyo","dil":"tr","beklenenSayfa":57,"risk":true,"riskNeden":"s.56 WARNING konnektör takmadan önce güç kapalı, fiş çekili, 5 dk beklenir","handoff":false,"belirsiz":true,"durum":"Makine açılıyor ama pedala basınca motor hiç dönmüyor; motor çıkış kablosu (4P) yerinden çıkmış."},
+{"soru":"bu makinenin garantisi kac yil","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how much does a replacement motor cost","beklenenSayfa":null,"risk":false,"handoff":true}
+]
