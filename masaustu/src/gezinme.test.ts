@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { PANELE_DON_EKLE, PANELE_DON_ID, PANELE_DON_KALDIR, panelDisiSayfa } from "./gezinme";
+import { PANELE_DON_EKLE, PANELE_DON_ID, PANELE_DON_KALDIR, panelDisiSayfa, yerelAdres } from "./gezinme";
 
 const adres = "http://127.0.0.1:4321";
 
 describe("gezinme", () => {
+  it("panel penceresi yalnızca yerel sunucuyu yükler; dış site, başka port ve önek benzeri adres dışarıda açılır", () => {
+    expect(yerelAdres(adres, adres)).toBe(true);
+    expect(yerelAdres(`${adres}/admin/firmalar`, adres)).toBe(true);
+    expect(yerelAdres(`${adres}/api/export?slug=x&format=pdf`, adres)).toBe(true);
+    expect(yerelAdres("https://uretici.example/k.pdf", adres)).toBe(false);
+    expect(yerelAdres("http://127.0.0.1:43210/p/x", adres)).toBe(false);
+    expect(yerelAdres("http://127.0.0.1:4321.evil.example/", adres)).toBe(false);
+    expect(yerelAdres("bozuk", adres)).toBe(false);
+  });
   it("ürün, firma ve demo sayfaları panel dışıdır", () => {
     expect(panelDisiSayfa(`${adres}/p/pk-200`, adres)).toBe(true);
     expect(panelDisiSayfa(`${adres}/c/ornek-makine?x=1`, adres)).toBe(true);

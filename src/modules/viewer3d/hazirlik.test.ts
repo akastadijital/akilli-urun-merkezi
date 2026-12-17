@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { describe, expect, it } from "vitest";
-import { modelDenetle, modeliHazirla, ozetCikar } from "./hazirlik";
+import { EXTMeshoptCompression } from "@gltf-transform/extensions";
+import { AZAMI_BAYT, ciktiDenetle, modelDenetle, modeliHazirla, modeliOlcekle, ozetCikar } from "./hazirlik";
 import { ornekModel } from "./katalog";
 
 const io = () => new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -91,5 +92,107 @@ describe("modeliHazirla", () => {
     await modeliHazirla(doc);
     const glb = await io().writeBinary(doc);
     expect(glb.byteLength).toBeLessThan(readFileSync("public/3d/ornek-pk-200.glb").byteLength);
+  });
+});
+
+// Sahip: A. CAD'den gelen modelin tipik hataları (pazar öncesi 3D denetimi, 2026-12-16).
+describe("CAD modeli denetimi", () => {
+  /** Tek malzemeyi paylaşan n ayrı katı (CAD'de bir parça çoğu zaman yüzlerce gövdedir). */
+  function cokGovdeli(n: number) {
+    const doc = new Document();
+    const buf = doc.createBuffer();
+    const scene = doc.createScene();
+    const govde = doc.createMaterial("govde");
+    const kapak = doc.createMaterial("kapak").setBaseColorFactor([1, 1, 1, 1]);
+    for (let i = 0; i < n; i++) {
+      const prim = izgara(doc, buf, 2, i / n).setMaterial(i === 0 ? kapak : govde);
+      scene.addChild(doc.createNode(`katı${i}`).setMesh(doc.createMesh(`katı${i}`).addPrimitive(prim)).setTranslation([i / n, 0, 0]));
+    }
+    return doc;
+  }
+
+  it("milimetre birimini yakalar; --olcek 0.001 düzeltir; çok küçük modeli de yakalar", () => {
+    const doc = ornekBelge();
+    expect(ozetCikar(doc).boyut).toEqual([1, 1, 1]);
+    modeliOlcekle(doc, 1000);
+    expect(modelDenetle(doc).hatalar.join(" ")).toMatch(/milimetre/);
+    modeliOlcekle(doc, 0.001);
+    expect(modelDenetle(doc).hatalar).toEqual([]);
+    expect(ozetCikar(doc).boyut!.map((v) => Math.round(v * 1000) / 1000)).toEqual([1, 1, 1]);
+    modeliOlcekle(doc, 0.001);
+    expect(modelDenetle(doc).hatalar.join(" ")).toMatch(/çok küçük/);
+    expect(() => modeliOlcekle(doc, 0)).toThrow(/pozitif/);
+  });
+
+  it("binlerce yüzey grubunu uyarır; hazırlama aynı parçanın gruplarını birleştirir, parçaları birleştirmez", async () => {
+    const doc = cokGovdeli(300);
+    const d = modelDenetle(doc);
+    expect(d.ozet.cizim).toBe(300);
+    expect(d.uyarilar.join(" ")).toMatch(/300 ayrı yüzey grubu/);
+    await modeliHazirla(doc);
+    const o = ozetCikar(doc);
+    expect(o.parcalar).toEqual(["govde", "kapak"]);
+    expect(o.cizim).toBe(2);
+    expect(ciktiDenetle(doc, 1000)).toEqual({ hatalar: [], uyarilar: [] });
+  });
+
+  it("parça başına üçgen sayılır (ağır parçayı göstermek için)", () => {
+    const o = ozetCikar(ornekBelge(["govde", "kapak"], 4));
+    expect(o.parcaUcgen).toEqual({ govde: 32, kapak: 32 });
+  });
+
+  it("hazırlama normalleri 8 bite sıkıştırır (KHR_mesh_quantization)", async () => {
+    const doc = ornekBelge();
+    for (const m of doc.getRoot().listMeshes())
+      for (const p of m.listPrimitives()) {
+        const n = p.getAttribute("POSITION")!.getCount();
+        p.setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(new Float32Array(n * 3).map((_, i) => (i % 3 === 2 ? 1 : 0))).setBuffer(doc.getRoot().listBuffers()[0]));
+      }
+    await modeliHazirla(doc);
+    const normal = doc.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute("NORMAL")!;
+    expect(normal.getArray()).toBeInstanceOf(Int8Array);
+    expect(normal.getNormalized()).toBe(true);
+  });
+
+  it("sahneye bağlı olmayan mesh parça sayılmaz, uyarılır ve hazırlamayı durdurmaz", async () => {
+    const doc = ornekBelge();
+    const buf = doc.getRoot().listBuffers()[0];
+    doc.createMesh("hayalet").addPrimitive(izgara(doc, buf, 2, 5).setMaterial(doc.createMaterial("hayalet")));
+    const d = modelDenetle(doc);
+    expect(d.ozet.parcalar).toEqual(["govde", "kapak"]);
+    expect(d.uyarilar.join(" ")).toMatch(/1 mesh sahneye bağlı değil/);
+    await modeliHazirla(doc);
+    expect(ozetCikar(doc).parcalar).toEqual(["govde", "kapak"]);
+  });
+
+  it("çizgi geometrisi, saydam ve kendi ışığı olan malzeme, büyük doku uyarılır", () => {
+    const doc = ornekBelge(["govde", "kapak", "kenar"]);
+    const mats = Object.fromEntries(doc.getRoot().listMaterials().map((x) => [x.getName(), x]));
+    mats.kapak.setAlphaMode("BLEND");
+    mats.govde.setEmissiveFactor([0.2, 0.2, 0.2]);
+    const kenar = doc.getRoot().listMeshes()[2].listPrimitives()[0];
+    kenar.setMode(1);
+    // Yalnızca PNG başlığı: 4096×4096
+    const png = new Uint8Array(33);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    new DataView(png.buffer).setUint32(16, 4096);
+    new DataView(png.buffer).setUint32(20, 4096);
+    mats.govde.setBaseColorTexture(doc.createTexture("doku").setImage(png).setMimeType("image/png"));
+    const u = modelDenetle(doc).uyarilar.join("\n");
+    expect(u).toMatch(/1 yüzey grubu çizgi ya da nokta/);
+    expect(u).toMatch(/Saydam malzeme: kapak/);
+    expect(u).toMatch(/Kendi ışığı olan malzeme: govde/);
+    expect(u).toMatch(/4096 piksellik doku/);
+  });
+
+  it("yayınlanacak modelde 5 MB, üçgen tavanı ve dış çözücülü uzantı hata; hazırlama meshopt'u kaldırır", async () => {
+    expect(ciktiDenetle(ornekBelge(), AZAMI_BAYT + 1).hatalar.join(" ")).toMatch(/sınır 5 MB/);
+    expect(ciktiDenetle(ornekBelge(["govde"], 520), 1000).hatalar.join(" ")).toMatch(/üçgen, sınır/);
+
+    const doc = ornekBelge();
+    doc.createExtension(EXTMeshoptCompression).setRequired(true);
+    expect(ciktiDenetle(doc, 1000).hatalar.join(" ")).toMatch(/EXT_meshopt_compression/);
+    await modeliHazirla(doc);
+    expect(ciktiDenetle(doc, 1000).hatalar).toEqual([]);
   });
 });

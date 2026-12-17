@@ -13,6 +13,8 @@ export interface Part3D {
 
 export interface Model3D {
   glbUrl: string;
+  /** GLB dosya boyutu (bayt; assets_3d.size_bytes). Bilinmiyorsa null. Büyük model veri tasarrufu için dokununca yüklenir. */
+  boyut?: number | null;
   parts: Part3D[];
   /** Teklif mesajında geçen ürün adı ve modeli. */
   urun: { name: string; model: string };
@@ -21,9 +23,10 @@ export interface Model3D {
 }
 
 // Örnek veri: gerçek müşteri modeli değildir. GLB: scripts/3d/ornek-model.mjs üretir.
-const ORNEK: Record<string, { glbUrl: string; parts: { tag: PartTag; label: Record<Locale, string> }[] }> = {
+const ORNEK: Record<string, { glbUrl: string; boyut: number; parts: { tag: PartTag; label: Record<Locale, string> }[] }> = {
   "pk-200": {
     glbUrl: "/3d/ornek-pk-200.glb",
+    boyut: 7164,
     parts: [
       { tag: "basinc_sensoru", label: { tr: "Basınç sensörü", en: "Pressure sensor", de: "Drucksensor" } },
       { tag: "kontrol_paneli", label: { tr: "Kontrol paneli", en: "Control panel", de: "Bedienfeld" } },
@@ -42,6 +45,7 @@ export function ornekModel(slug: ProductSlug, locale: Locale): Model3D | null {
   const firma = urun && demoCompanies.find((c) => c.slug === urun.companySlug);
   return {
     glbUrl: m.glbUrl,
+    boyut: m.boyut,
     parts: m.parts.map((p) => ({ tag: p.tag, label: p.label[locale] })),
     urun: { name: urun?.name ?? slug, model: urun?.model ?? slug },
     iletisim: firma ? { whatsapp: firma.serviceWhatsapp, email: firma.serviceEmail } : null,
@@ -59,7 +63,7 @@ export async function modelGetir(slug: ProductSlug, locale: Locale): Promise<Mod
   const { data, error } = await db
     .from("products")
     .select(
-      "name, model, assets_3d(glb_url, created_at), parts(tag, label), companies(service_whatsapp, service_email)",
+      "name, model, assets_3d(glb_url, size_bytes, created_at), parts(tag, label), companies(service_whatsapp, service_email)",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -67,11 +71,13 @@ export async function modelGetir(slug: ProductSlug, locale: Locale): Promise<Mod
 
   const assets = [...(data.assets_3d ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const glbUrl = assets[0]?.glb_url;
+  const boyut = (assets[0]?.size_bytes as number | null | undefined) ?? null;
   if (!glbUrl) return null;
   // Tekil ilişki PostgREST'te nesne döner; tip üretimi olmadığı için dizi ihtimaline karşı da bakılır.
   const firma = Array.isArray(data.companies) ? data.companies[0] : data.companies;
   return {
     glbUrl,
+    boyut,
     parts: (data.parts ?? []).map((p) => ({ tag: p.tag, label: p.label })),
     urun: { name: data.name, model: data.model },
     iletisim: firma ? { whatsapp: firma.service_whatsapp, email: firma.service_email } : null,

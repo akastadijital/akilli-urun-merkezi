@@ -32,6 +32,30 @@ describe("proxy: /admin kaba kuvvet sınırı", () => {
     for (let i = 0; i < 10; i++) expect(dene(`1.2.3.${i}`, basic("admin", "yanlis")).status).toBe(401);
     expect(dene("1.2.3.99", basic("admin", "parola")).status).toBe(429);
   });
+  it("panel eylemi /admin dışındaki yola gönderilse de yanlış parola sayılır ve kilit uygulanır", () => {
+    const eylem = (auth: string) =>
+      proxy(
+        new NextRequest("http://x/onay/jeton", {
+          method: "POST",
+          headers: { "x-forwarded-for": "10.0.0.5", "next-action": "abc123", "content-length": "100", authorization: auth },
+        }),
+      );
+    for (let i = 0; i < 10; i++) expect(eylem(basic("admin", "yanlis")).status).toBe(401);
+    expect(eylem(basic("admin", "parola")).status).toBe(429);
+    // Kilit /admin'e de geçer (aynı istemci).
+    expect(proxy(istek("10.0.0.5", basic("admin", "parola"))).status).toBe(429);
+  });
+  it("kimlik bilgisi taşımayan ya da doğru parolalı eylem isteği /admin dışında geçer", () => {
+    const eylem = (auth?: string) =>
+      proxy(
+        new NextRequest("http://x/onay/jeton", {
+          method: "POST",
+          headers: { "x-forwarded-for": "10.0.0.6", "next-action": "abc123", "content-length": "100", ...(auth ? { authorization: auth } : {}) },
+        }),
+      );
+    for (let i = 0; i < 20; i++) expect(eylem().status).toBe(200);
+    expect(eylem(basic("admin", "parola")).status).toBe(200);
+  });
   it("parola tanımsızsa 404 (sayaç işlemez)", () => {
     vi.stubEnv("ADMIN_PAROLA", "");
     expect(proxy(istek("10.0.0.4", basic("admin", "x"))).status).toBe(404);

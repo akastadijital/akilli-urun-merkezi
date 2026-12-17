@@ -92,3 +92,41 @@ test("/admin/uyum/dosya: geçersiz ya da olmayan ürün güvenli cevap verir", a
   }
   await ctx.close();
 });
+
+test("/admin/firmalar/<firma>/3d/<ürün>: önizleme, parçalar ve yükleme formu; 375px'te taşmaz; anahtarsız kayıt reddedilir", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  // Veri tasarrufu açık olsa da panel önizlemesi modeli hemen yükler (dokununca yükleme yalnızca ürün sayfasında).
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "connection", { value: { saveData: true, effectiveType: "3g" }, configurable: true });
+  });
+  const page = await ctx.newPage();
+  const olaylar: string[] = [];
+  await page.route("**/api/track", (r) => (olaylar.push(r.request().postData() ?? ""), r.fulfill({ status: 204 })));
+  const yanit = await page.goto("/admin/firmalar/ornek-makine/3d/pk-200");
+  expect(yanit?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: "3D model · Paketleme Makinesi" })).toBeVisible();
+  await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });
+  await expect(page.getByText("Parçalar (5)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Denetle ve yayınla" })).toBeVisible();
+  await page.getByLabel("Yeni model yükle (eskisinin yerine geçer)").setInputFiles("public/3d/ornek-pk-200.glb");
+  await page.getByRole("button", { name: "Denetle ve yayınla" }).click();
+  await expect(page.getByTestId("3d-yukleme-sonucu")).toContainText("Sunucu anahtarı yok");
+  // Panel önizlemesi ölçüm olayı göndermez.
+  expect(olaylar).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Firma sayfasından bağlantı.
+  await page.goto("/admin/firmalar/ornek-makine");
+  await ctx.close();
+});
+
+test("/admin/firmalar/<firma>/3d/<ürün>: örnek katalogda olmayan ürün ve başka firmanın ürünü form göstermez", async ({ browser }) => {
+  // Anahtarsız ortamda yalnızca örnek ürün açılır; kalanı (firma sayfası gibi) "Sunucu anahtarı yok" der.
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  const page = await ctx.newPage();
+  for (const yol of ["/admin/firmalar/ornek-makine/3d/yok-urun", "/admin/firmalar/baska-firma/3d/pk-200"]) {
+    await page.goto(yol);
+    await expect(page.locator("main"), yol).toContainText("Sunucu anahtarı yok");
+    await expect(page.getByRole("button", { name: "Denetle ve yayınla" })).toHaveCount(0);
+  }
+  await ctx.close();
+});

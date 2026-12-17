@@ -99,8 +99,8 @@ async function AdminIcerik({ searchParams }: { searchParams: Promise<Record<stri
           <GunlukAcilis gunluk={veri.gunluk} />
           <Tablo satirlar={veri.satirlar} />
           <p className={`max-w-prose text-xs leading-relaxed ${SOLUK}`}>
-            Demo sayfası (<code>/demo/…</code>) açılış göndermez: oradaki 3D ve teklif oturumları KPI&apos;larda sayılır,
-            huniye girmez. &quot;Tüm ürünler&quot; ürün başına oturumların toplamıdır. Saatler İstanbul saatidir; bugün henüz bitmediği için son gün eksik görünebilir.
+            Demo sayfası (<code>/demo/…</code>) açılış göndermez: yayındaki ürünün demosunda 3D ve teklif oturumları
+            KPI&apos;larda sayılır, huniye girmez; taslak satış demosu ürünlerinin olayları kaydedilmez. &quot;Tüm ürünler&quot; ürün başına oturumların toplamıdır. Saatler İstanbul saatidir; bugün henüz bitmediği için son gün eksik görünebilir.
           </p>
         </>
       )}

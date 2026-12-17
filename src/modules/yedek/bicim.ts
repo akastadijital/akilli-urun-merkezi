@@ -5,6 +5,7 @@
 // Zip içeriği: `yedek.json` + `dosyalar/<yol>` (Storage'daki PDF/görseller). Dışarı ALINMAYANLAR (bilerek):
 // analytics_events ve chat_logs (ölçüm verisi ortama aittir), approval_requests (jeton özetleri gizlidir),
 // demo ürünleri (süreli, satış demosu).
+import { gtinGecerli } from "@/lib/gs1/gtin";
 import type { Paket } from "@/lib/manual/paket";
 
 export const YEDEK_BICIMI = "aum-yedek";
@@ -38,6 +39,8 @@ export interface YedekUrun {
   hedefDiller?: string[];
   /** AB uygunluk beyanı PDF adresi (products.declaration_url). İsteğe bağlı: eski yedeklerde yok. */
   beyan?: string | null;
+  /** GS1 GTIN-14 (products.gtin). İsteğe bağlı: eski yedeklerde yok. */
+  gtin?: string | null;
   durum: "draft" | "published" | "archived";
   parcalar: { tag: string; label: string; sku: string | null }[];
   varliklar3d: { glb_url: string; usdz_url: string | null; size_bytes: number | null }[];
@@ -116,6 +119,13 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
         !(typeof u.beyan === "string" && u.beyan.length <= 2000 && /^https:\/\/\S+$/.test(u.beyan))
       ) {
         ekle(`${u.slug}: uygunluk beyanı adresi geçersiz.`);
+      }
+      if (
+        u.gtin !== undefined &&
+        u.gtin !== null &&
+        !(typeof u.gtin === "string" && /^[0-9]{14}$/.test(u.gtin) && gtinGecerli(u.gtin))
+      ) {
+        ekle(`${u.slug}: GTIN geçersiz.`);
       }
       if (!Array.isArray(u.parcalar) || !Array.isArray(u.varliklar3d) || !Array.isArray(u.kilavuzlar)) {
         ekle(`${u.slug}: ürün alanları eksik.`);

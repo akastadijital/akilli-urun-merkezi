@@ -78,14 +78,29 @@ describe("paket güvenlik sertleştirmesi (denetim bulguları)", () => {
     const d = denetle(p);
     expect(d.paket).toBeNull();
     expect(d.hatalar.join(" ")).toMatch(/revizyon/);
-    const sql = yayinSql({
-      urunSlug: "pk-200",
-      dil: "tr",
-      revizyon: `1${String.fromCharCode(10)}drop table x;`,
-      onaylayan: "A",
-    });
-    // enjekte metin yorum satırının İÇİNDE kalır (yeni satır başlatamaz); değer yalnızca tırnaklı literal olarak ayrıca geçer
+    // Yayın SQL'i de geçersiz revizyonu (satır sonu, $$) baştan reddeder; onaylayan yorum satırında kalır.
+    expect(() =>
+      yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: `1${String.fromCharCode(10)}drop table x;`, onaylayan: "A" }),
+    ).toThrow(/revizyon/);
+    expect(() => yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: "1 $$; drop table x; $$", onaylayan: "A" })).toThrow(/revizyon/);
+    expect(() => yayinSql({ urunSlug: "pk-200", dil: "fr", revizyon: "1", onaylayan: "A" })).toThrow(/dil/);
+    const sql = yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: "1", onaylayan: `A${String.fromCharCode(10)}drop table x;` });
     expect(sql.split(String.fromCharCode(10))[0]).toContain("drop table x;");
+  });
+
+  it("isteğe bağlı metin alanları metin değilse paket reddedilir (SQL üretiminde çökmez)", () => {
+    const p = ornek();
+    p.urun.seriAraligi = 1000;
+    const d = denetle(p);
+    expect(d.paket).toBeNull();
+    expect(d.hatalar.join(" ")).toMatch(/seriAraligi/);
+    const q = ornek();
+    q.hataKodlari[0].cozumAdimlari = ["1. Filtreyi temizleyin.", "2. Yeniden başlatın."];
+    q.hataKodlari[0].olasiNeden = 5;
+    const e = denetle(q);
+    expect(e.paket).toBeNull();
+    expect(e.hatalar.join(" ")).toMatch(/cozumAdimlari metin olmalı/);
+    expect(e.hatalar.join(" ")).toMatch(/olasiNeden metin olmalı/);
   });
 
   it("pdfUrl https olmalı", () => {

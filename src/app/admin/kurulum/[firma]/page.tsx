@@ -345,6 +345,11 @@ function Ozet({ t }: { t: KurulumTaslagi }) {
         <Link href={yol(t.firmaSlug, "?adim=2")} className={`${BAGLANTI} underline`}>
           Ürünleri düzenle
         </Link>
+        {t.veri.urunler.some((u) => u.yayinda) && (
+          <Link href={`/admin/firmalar/${t.firmaSlug}`} className={`${BAGLANTI} underline`}>
+            Firma sayfası (3D model, servis iletişimi)
+          </Link>
+        )}
       </p>
     </>
   );
