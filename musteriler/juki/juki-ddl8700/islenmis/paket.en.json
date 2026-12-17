@@ -11,7 +11,7 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "TEST r7 (tekstil-juki-ddl8700)",
+    "revizyon": "TEST r8 (tekstil-juki-ddl8700)",
     "yayinTarihi": "2026-12-15",
     "pdfUrl": "https://ornek.test/juki-ddl8700-en.pdf"
   },
@@ -28,7 +28,7 @@
       "baslik": "DDL-8700a - 7",
       "sayfaBaslangic": 4,
       "sayfaBitis": 6,
-      "metin": "DDL-8700a - 7 S : Medium-weight materials H : Heavy-weight materials DDL-8700AS-7 Max. sewing speed 5,000 sti/min DDL-8700AH-7 4,000 sti/min Thread trimming speed 300 sti/min 300 sti/min Stitch length Presser foot lift (by knee lifter) Needle *i 4mm 5mm 13 mm 13 mm DB x i (#14) #9 to 18 DB x i (#21) #20 to 23 Lubricating oil JUKI MACHINE OIL #7 JUKI MACHINE OIL #7\n• the sewing speed will vary depending on the sewing conditions.\n• the sewing speed preset at the time of shipping ...... aS-7 : 4,000sti/min. ...... aH-7 : 3,500sti/min. *i : Needle used depends on the destination.\n- Equivalent continuous emission sound pressure level (LpA) at the workstation : A-weighted value of 79.5 dB; (Includes KpA = 2.5 dB); according to ISO 10821- C.6.2 -ISO 11204 GR2 at 4,000 sti/min. Noise\n– i – DraWING oF taBLE depth 10 (Hinge side only) 2-ø3.4 bottom surface, depth 10 bottom surface, depth 20 @. SEt-uP",
+      "metin": "DDL-8700a - 7 S : Medium-weight materials H : Heavy-weight materials DDL-8700AS-7 Max. sewing speed 5,000 sti/min DDL-8700AH-7 4,000 sti/min Thread trimming speed 300 sti/min 300 sti/min Stitch length Presser foot lift (by knee lifter) Needle *1 4mm 5mm 13 mm 13 mm DB x 1 (#14) #9 to 18 DB x 1 (#21) #20 to 23 Lubricating oil JUKI MACHINE OIL #7 JUKI MACHINE OIL #7\n• the sewing speed will vary depending on the sewing conditions.\n• the sewing speed preset at the time of shipping ...... aS-7 : 4,000sti/min. ...... aH-7 : 3,500sti/min. *1 : Needle used depends on the destination.\n- Equivalent continuous emission sound pressure level (LpA) at the workstation : A-weighted value of 79.5 dB; (Includes KpA = 2.5 dB); according to ISO 10821- C.6.2 -ISO 11204 GR2 at 4,000 sti/min. Noise\n– i – DraWING oF taBLE depth 10 (Hinge side only) 2-ø3.4 bottom surface, depth 10 bottom surface, depth 20 @. SEt-uP",
       "parcaEtiketi": null,
       "risk": true
     },
@@ -196,7 +196,7 @@
       "baslik": "17. thread tension",
       "sayfaBaslangic": 17,
       "sayfaBitis": 17,
-      "metin": "17. thread tension (1) adjusting the needle thread tension\n1) The length of thread remaining at the needle tip after thread trimming is shortened by turning tension regulating nut No. i 1 clockwise in direction A.\n2) It is lengthened by turning the nut counterclockwise in direction B.\n3) The needle thread tension is increased by turning tension regulating nut No. 2 2 clockwise in direction C.\n4) It is decreased by turning the nut counterclockwise in direction D. (2) adjusting the bobbin thread tension\n1) The bobbin thread tension is increased by turning tension regulating screw 3 clockwise in direction E.\n2) It is decreased by turning the screw counterclockwise in direction F. 1 B A E F 3 2 C D",
+      "metin": "17. thread tension (1) adjusting the needle thread tension\n1) The length of thread remaining at the needle tip after thread trimming is shortened by turning tension regulating nut No. 1 1 clockwise in direction A.\n2) It is lengthened by turning the nut counterclockwise in direction B.\n3) The needle thread tension is increased by turning tension regulating nut No. 2 2 clockwise in direction C.\n4) It is decreased by turning the nut counterclockwise in direction D. (2) adjusting the bobbin thread tension\n1) The bobbin thread tension is increased by turning tension regulating screw 3 clockwise in direction E.\n2) It is decreased by turning the screw counterclockwise in direction F. 1 B A E F 3 2 C D",
       "parcaEtiketi": null,
       "risk": false
     },

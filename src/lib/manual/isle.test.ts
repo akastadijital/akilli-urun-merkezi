@@ -347,6 +347,13 @@ describe("bozuk glif eşlemesi (JUKI: her 'i' U+0018 olarak gelir)", () => {
     expect(metin).toContain("1) Use fuse 3.15 A/250 V. Set 150 to 4000 sti/min. Error E811 and F101 mean overvoltage.");
     expect(metin).toContain("Wind the bobbin thread until it is full");
   });
+  it("rakamBagliOnar: yalnızca sayı alan bağlamlar (iğne sistemi, #, No./Nr., dipnot yıldızı) 1 olur; sözcüklere dokunmaz", () => {
+    const x = "\u0018";
+    expect(rakamBagliOnar(`Nadel DB x ${x} #9 bis #${x}${x} (134 #65 bis #75) DA x ${x} Oil Nr. ${x} Needle *${x} :`, x)).toBe(
+      "Nadel DB x 1 #9 bis #11 (134 #65 bis #75) DA x 1 Oil Nr. 1 Needle *1 :",
+    );
+    expect(rakamBagliOnar(`setting No. ${x}s turn ${x}t a x ${x}n`, x)).toBe(`setting No. ${x}s turn ${x}t a x ${x}n`);
+  });
   it("rakamBagliOnar: harfli sözcüğe dokunmaz, rakama bitişiği ve adım numarasını 1 yapar", () => {
     const x = "\u0018";
     expect(rakamBagliOnar(`w${x}nd 3.${x}5 ${x}${x}204 F${x}0${x} ${x}) Check`, x)).toBe(`w${x}nd 3.15 11204 F101 1) Check`);
