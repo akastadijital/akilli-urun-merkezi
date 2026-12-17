@@ -3,6 +3,8 @@
 //  - bilmiyorsa uydurmaz, servise aktarır (handoff);
 //  - riskte kırmızı uyarı + yetkili teknisyen;
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
+import { tablosuz } from "@/lib/manual/tablo";
+import { alintiMetni } from "./alinti-pencere";
 import type { ChatAnswer, ChatCheck, ChatRequest, ChatSource } from "@/lib/contracts";
 import { messages } from "./messages";
 import type { LlmProvider } from "./provider";
@@ -128,8 +130,6 @@ export function kilavuzJetonu(parcalar: ChunkRecord[]): number {
   return Math.ceil(n / 3.5);
 }
 
-const MAX_EXCERPT = 700;
-
 function toSource(c: ChunkRecord): ChatSource {
   return {
     chunkId: c.id,
@@ -149,13 +149,6 @@ function parcaSayfalari(c: ChunkRecord): number[] {
   return s;
 }
 
-function excerpt(text: string, full = false): string {
-  const t = text.trim();
-  if (full || t.length <= MAX_EXCERPT) return t;
-  // Sözcük sınırında kesilir: sayının ortasından kesmek kılavuzda olmayan bir değer gösterir ("[38.25]" → "38.2…").
-  const bosluk = t.slice(0, MAX_EXCERPT + 1).search(/\s\S*$/);
-  return `${t.slice(0, bosluk > MAX_EXCERPT / 2 ? bosluk : MAX_EXCERPT).trimEnd()}…`;
-}
 
 const SYSTEM = (language: string) =>
   [
@@ -182,6 +175,12 @@ const EVIDENCE_RULES = [
   'Give the answer as "parts": one part per step or sentence, in order. Each part has "text" (what the user reads, in the answer language), "quote" (words copied EXACTLY, character for character, from ONE passage, in the passage\'s own language, that state what the text says; at least 5 words) and "id" (that passage\'s id).',
   "Every part must be stated by its quote. Do not add steps, checks, tests, tips, reasons or conclusions that no passage states (for example \"restart and test\", \"make small adjustments\", \"this usually means\") even if they seem obvious. Do not write sentences about what the passages do not contain.",
   'Only a short lead-in without facts ("Follow these steps:") may have an empty quote.',
+  // Canlı bağımsız sınav 2026-12-17 (anlamsal denetim, PDF'e karşı): sorulan değer/sınır/yasak cevapta yoktu ya da işlev ters
+  // anlatıldı (JUKI otomatik ayak kaldırıcı süresi; ABI 35° PTO sınırı; EMAX "temizlemeye çalışmayın"; JUKI alt model satırı).
+  "Answer exactly what was asked. If the question asks for a value, limit, number, part number, setting number or time, the first part gives that value with its unit, quoted from the passage.",
+  'If the question asks whether something may be done ("can I…", "is it OK to…") and a passage forbids or limits it, the first part states that prohibition or limit.',
+  "If the question names a model or variant, use only that model's row or value; if no passage gives it for that model, use \"none\".",
+  "Keep the passage's meaning and direction exactly (what a setting or part does, when it acts, before/after, raise/lower, increase/decrease, clockwise/counterclockwise); keep the passage's own words for these.",
 ].join("\n");
 
 /**
@@ -261,7 +260,7 @@ const SYSTEM_TAM = (parcalar: ChunkRecord[], uyarilar: NumaraliUyari[]) =>
     JSON_RULE,
     "",
     "MANUAL:",
-    parcalar.map((c) => `[id=${c.id} | page ${sayfaEtiketi(c)} | ${c.sectionTitle}]\n${c.content}`).join("\n\n"),
+    parcalar.map((c) => `[id=${c.id} | page ${sayfaEtiketi(c)} | ${c.sectionTitle}]\n${llmMetni(c.content)}`).join("\n\n"),
     ...(uyarilar.length > 0
       ? ["", "MANUAL WARNINGS:", uyarilar.map((u) => `[${u.no} | page ${u.sayfaBitis ? `${u.sayfa}-${u.sayfaBitis}` : u.sayfa}] ${u.metin}`).join("\n")]
       : []),
@@ -328,7 +327,7 @@ function buildUser(
   secimBolumu?: string,
 ): string {
   const passages = hits
-    .map((h) => `[id=${h.chunk.id} | page ${sayfaEtiketi(h.chunk)} | ${h.chunk.sectionTitle}]\n${h.chunk.content}`)
+    .map((h) => `[id=${h.chunk.id} | page ${sayfaEtiketi(h.chunk)} | ${h.chunk.sectionTitle}]\n${llmMetni(h.chunk.content)}`)
     .join("\n\n");
   const uyariBolumu =
     uyarilar.length > 0
@@ -362,9 +361,16 @@ export function sayilarDayanakli(answer: string, used: ChunkRecord[]): boolean {
 }
 
 /** Cevapta geçen ama kullanılan parçalarda geçmeyen sayılar (yinelenmeden). Kurallar: `sayilarDayanakli`. */
+/**
+ * LLM'e giden parça metni: karışık okunmuş sayı tablosu yer tutucuyla değişir (model yanlış satırın değerini okuyamasın;
+ * değer sorulursa cevap kılavuz alıntısına düşer ve alıntı PDF sayfasına yönlendirir).
+ */
+const llmMetni = (t: string) => tablosuz(t, "[TABLE OMITTED: not readable in text form]");
+
 export function dayanaksizSayilar(answer: string, used: ChunkRecord[]): string[] {
   const norm = (t: string) => t.replace(/(\d)[.,](\d)/g, "$1.$2");
-  const kaynak = norm(used.map((c) => `${c.sectionTitle} ${c.content}`).join(" "));
+  // Karışık okunmuş sayı tablosundaki sayı dayanak değildir (manual/tablo.ts: satır bağı kopuk, değer başka satıra ait olabilir).
+  const kaynak = norm(used.map((c) => `${c.sectionTitle} ${tablosuz(c.content, " ")}`).join(" "));
   // Satır başındaki madde numaraları ("1. ", "2) ") biçimdir, değer değil: LLM adımları numaralandırınca cevap reddedilmesin.
   // Yalnızca satır başı ve 1-2 haneli; cümle sonundaki sayı ("30. Sonra…") satır başında değilse yine denetlenir.
   // Kullanılan parçanın sayfasına atıf ("see page 31", "Seite 31", "sayfa 31") değer değildir: parçalar LLM'e "page N"
@@ -1148,7 +1154,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     // LLM aşamasındaki önekli kopya değil, parçanın özgün metni ve sayfası (`kuyrukluParca`).
     const top = loaded.chunks.find((c) => c.id === aday.id) ?? aday;
     alintiUyarilari = parcaUyarilari(top, loaded.chunks);
-    const gosterilen = excerpt(top.content, top.isRisk || alintiUyarilari.length > 0);
+    // Pencere soruyla en çok örtüşen kısımdan (sorulan satır kesilmesin); karışık sayı tablosu ham gösterilmez (alinti-pencere.ts).
+    const gosterilen = alintiMetni(top.content, req.question, top.isRisk || alintiUyarilari.length > 0, msg.tabloNotu(top.pageStart, top.pageEnd));
     alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(gosterilen, loaded.manualLocale).length > 0;
     body = `${msg.quote(top.pageStart, top.pageEnd)}\n${gosterilen}`;
     used = [top];

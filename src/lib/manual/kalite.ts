@@ -2,6 +2,7 @@
 // Saf fonksiyon (dosya/ağ yok). Doğrulayıcının (`denetle`) durdurmadığı ama insanın görmesi gereken sinyaller:
 // sayfa atlaması, hata kodu eksikliği, riskin tutarlılığı, çok kısa/uzun bölüm, çözüm adımı. Hukuki/teknik onay değildir.
 import { detectRisk } from "@/lib/ai/risk";
+import { karisikTabloBolgeleri } from "./tablo";
 
 /** Kalite için gereken en az alan: Paket ve veritabanından okunan taslak ikisi de bunu verebilir. */
 export interface KaliteGirdisi {
@@ -95,6 +96,14 @@ export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
     const adet = bozuk.reduce((n, c) => n + [...`${c.baslik}${c.metin}`].filter((x) => x === "�").length, 0);
     const yer = bozuk.slice(0, 5).map((c) => `“${c.baslik}” (${sayfaMetni(c.sayfaBaslangic, c.sayfaBitis)})`).join(", ");
     ekle("okunamayan-karakter", "dikkat", `${bozuk.length} bölümde ${adet} okunamayan karakter (�) var: PDF'in yazı tipi bazı harfleri metne çevirmiyor. Kaynak PDF'le karşılaştırıp düzeltin ya da metni elle işleyin (/kilavuz-isle).`, yer);
+  }
+
+  // 2b2) Karışık okunmuş sayı tablosu (tablo.ts): satır/sütun bağı kopmuş tablodan okunan değer doğru sayfayla yanlış satıra ait
+  // olabilir. Asistan bu bölgeden sayı vermez; tablo metni elle satır satır yazılmalı ("100 SCFM, 25 ft: 3/4 in; …").
+  const tablolu = p.parcalar.filter((c) => karisikTabloBolgeleri(c.metin).length > 0);
+  if (tablolu.length > 0) {
+    const yer = tablolu.slice(0, 8).map((c) => `“${c.baslik}” (${sayfaMetni(c.sayfaBaslangic, c.sayfaBitis)})`).join(", ");
+    ekle("karisik-tablo", "dikkat", `${tablolu.length} bölümde sayı tablosu metne karışık sırayla çevrilmiş (satır ve sütun bağı kopuk). Asistan bu tablolardaki değerleri vermez, kullanıcıyı sayfaya yönlendirir. Tabloları kaynak PDF'e bakarak satır satır yazın (/kilavuz-isle).`, yer);
   }
 
   // 2c) Şüpheli glif: denetim karakteri, özel kullanım alanı simgesi ya da rakamın içinde harf ("3.i5 A", "i50"). Bozuk yazı
