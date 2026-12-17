@@ -972,6 +972,37 @@ describe("GS1 GTIN (A): products.gtin", () => {
   });
 });
 
+describe("3D model kaydı (A): assets_3d ve products.model_3d_url bütünlüğü", () => {
+  it("https ya da örnek /3d/ adresi, 5 MB'a kadar boyut; bozuk adres ve büyük dosya reddedilir; anon yazamaz", async () => {
+    const urun = "(select id from products where slug = 'pk-200')";
+    await db.exec(`insert into assets_3d (product_id, glb_url, size_bytes) values (${urun}, 'https://ornek.test/m/a.glb', 5242880)`);
+    for (const [adres, boyut] of [
+      ["'http://ornek.test/a.glb'", "100"],
+      ["'javascript:alert(1)'", "100"],
+      ["'https://ornek test/a.glb'", "100"],
+      ["'/3d/../gizli.glb'", "100"],
+      ["''", "100"],
+      ["'https://ornek.test/a.glb'", "5242881"],
+      ["'https://ornek.test/a.glb'", "0"],
+    ]) {
+      await expect(db.exec(`insert into assets_3d (product_id, glb_url, size_bytes) values (${urun}, ${adres}, ${boyut})`), `${adres} ${boyut}`).rejects.toThrow();
+    }
+    await expect(db.exec(`insert into assets_3d (product_id, glb_url, usdz_url) values (${urun}, 'https://ornek.test/a.glb', 'http://x/a.usdz')`)).rejects.toThrow();
+    for (const bozuk of ["'http://ornek.test/a.glb'", "'javascript:x'", "''"]) {
+      await expect(db.exec(`update products set model_3d_url = ${bozuk} where slug = 'pk-200'`), bozuk).rejects.toThrow();
+    }
+    await db.exec("update products set model_3d_url = 'https://ornek.test/m/a.glb' where slug = 'pk-200'");
+    await db.exec("set role anon");
+    try {
+      await expect(db.exec(`insert into assets_3d (product_id, glb_url) values (${urun}, 'https://ornek.test/b.glb')`)).rejects.toThrow();
+    } finally {
+      await db.exec("reset role");
+    }
+    await db.exec("update products set model_3d_url = '/3d/ornek-pk-200.glb' where slug = 'pk-200'");
+    await db.exec("delete from assets_3d where glb_url = 'https://ornek.test/m/a.glb'");
+  });
+});
+
 describe("AB uygunluk beyanı (B): products.declaration_url", () => {
   it("varsayılan boş; https adres yazılır; https olmayan ve boşluklu adres reddedilir; anon okuyabilir", async () => {
     const oku = async () =>

@@ -130,7 +130,7 @@ export function Viewer3DIskelet({ locale }: { locale: Locale }) {
       <h2 id="viewer3d" className="text-lg font-semibold">
         {t.baslik}
       </h2>
-      <p className="mt-1 text-sm text-neutral-500">{t.ipucu}</p>
+      <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{t.ipucu}</p>
       <div className="mt-3 aspect-square w-full animate-pulse rounded-md bg-neutral-100 motion-reduce:animate-none dark:bg-neutral-900" />
       <p className="mt-3 min-h-6" />
       <h3 className="mt-2 text-sm font-medium">{t.parcalar}</h3>
@@ -163,6 +163,7 @@ export function ModelViewer3D({
   locale,
   onPartSelect,
   selectedPart,
+  olcum = true,
 }: {
   model: Model3D;
   productSlug: ProductSlug;
@@ -170,6 +171,8 @@ export function ModelViewer3D({
   onPartSelect?: (tag: PartTag) => void;
   /** Verilirse seçim dışarıdan denetlenir (null = seçim yok); sohbetteki "kaldır" 3D'yi de temizler. */
   selectedPart?: PartTag | null;
+  /** false: ölçüm olayı gönderilmez (panel önizlemesi gerçek ziyaret sayılmasın). */
+  olcum?: boolean;
 }) {
   const t = METIN[locale];
   const ref = useRef<MvElement | null>(null);
@@ -213,7 +216,7 @@ export function ModelViewer3D({
       setGizlemeVar(sahneBul(el) !== null);
       if (sayildi) return;
       sayildi = true;
-      track({ event: "view_3d", productSlug, locale });
+      if (olcum) track({ event: "view_3d", productSlug, locale });
     };
     // Model, dinleyici bağlanmadan önce yüklenmişse olay bir daha gelmez.
     if ((el as MvElement & { loaded?: boolean }).loaded) yuklendi();
@@ -228,7 +231,7 @@ export function ModelViewer3D({
       el.removeEventListener("load", yuklendi);
       el.removeEventListener("error", hata);
     };
-  }, [hazir, productSlug, locale]);
+  }, [hazir, productSlug, locale, olcum]);
 
   // Seçili parçanın malzemesini vurgula. Model yüklenince de uygulanır: model gelmeden (listeden ya da sohbetten)
   // seçilen parça aksi halde vurgusuz kalırdı.
@@ -276,7 +279,7 @@ export function ModelViewer3D({
       <h2 id="viewer3d" className="text-lg font-semibold">
         {t.baslik}
       </h2>
-      <p className="mt-1 text-sm text-neutral-500">{t.ipucu}</p>
+      <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{t.ipucu}</p>
 
       <div className="relative mt-3 aspect-square w-full overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900">
         {yuklenemedi && (
@@ -328,7 +331,7 @@ export function ModelViewer3D({
                 e.stopPropagation();
                 if (arSayildi.current) return;
                 arSayildi.current = true;
-                track({ event: "view_ar", productSlug, locale });
+                if (olcum) track({ event: "view_ar", productSlug, locale });
               }}
               className="absolute right-3 bottom-3 min-h-11 rounded-full bg-white/95 px-4 text-sm font-medium text-neutral-900 shadow ring-1 ring-neutral-300"
             >
@@ -401,7 +404,7 @@ export function ModelViewer3D({
           href={teklifHref}
           target={teklifHref.startsWith("https:") ? "_blank" : undefined}
           rel="noopener noreferrer"
-          onClick={() => track({ event: "quote_click", productSlug, locale })}
+          onClick={() => olcum && track({ event: "quote_click", productSlug, locale })}
           className="mt-2 flex min-h-11 items-center justify-center rounded-lg bg-amber-500 px-4 text-center font-medium text-neutral-950 hover:bg-amber-400"
         >
           {t.teklif}
