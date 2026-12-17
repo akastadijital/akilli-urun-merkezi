@@ -206,13 +206,17 @@ test("veri tasarrufunda 3D kendiliğinden inmez: düğmede boyut, liste çalış
   await ac.click();
   await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });
   expect(istekler.filter((u) => u.endsWith(".glb"))).toHaveLength(1);
-  // Önceden seçilen parça yüklenince vurgulanır.
-  const isikli = await page.evaluate(() =>
-    (document.querySelector("model-viewer") as unknown as { model: { materials: { name: string; emissiveFactor: number[] }[] } }).model.materials
-      .filter((m) => m.emissiveFactor.some((v) => v > 0))
-      .map((m) => m.name),
-  );
-  expect(isikli).toHaveLength(1);
+  // Önceden seçilen parça yüklenince vurgulanır (yükleme olayından sonraki çizimde).
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (document.querySelector("model-viewer") as unknown as { model: { materials: { name: string; emissiveFactor: number[] }[] } }).model.materials.filter((m) =>
+            m.emissiveFactor.some((v) => v > 0),
+          ).length,
+      ),
+    )
+    .toBe(1);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await ctx.close();
