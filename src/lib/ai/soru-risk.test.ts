@@ -181,6 +181,11 @@ describe("soruRiskli", () => {
   it("kesici adı tek başına, nozul boyu, dil ayarı, patlatılmış çizim, amortisör, lamba yandı riskli değil", () => {
     for (const q of RISKSIZ) expect(soruRiskli(q), q).toBe(false);
   });
+  it("nozul değiştirme sıcak yüzey riski; nozul boyu/çapı sorusu değil (canlı bağımsız sınav v0.1.57)", () => {
+    for (const q of ["want to put a 0.6 nozzle in, how do i swap it", "how do I replace the nozzle", "can I swap nozzles myself", "nozzle needs changing, how?"])
+      expect(soruRiskTurleri(q), q).toContain("sicak");
+    for (const q of ["what nozzle size is installed", "which nozzle diameter do you ship with", "is a 0.6 nozzle supported"]) expect(soruRiskli(q), q).toBe(false);
+  });
   it("yanık el, duman, patlama, elektrik çarpması hâlâ riskli", () => {
     for (const q of ["elim yandı", "kablo yandı", "the tank exploded", "I got shocked", "it is smoking", "Kann der Kessel explodieren", "tank patlar mı", "buhar çıkıyor"]) expect(soruRiskli(q), q).toBe(true);
   });
