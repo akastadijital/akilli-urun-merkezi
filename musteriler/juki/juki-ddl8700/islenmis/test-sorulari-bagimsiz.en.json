@@ -1,0 +1,20 @@
+[
+{"soru":"whats the top speed on the 8700AH-7? mine wont go over 3500","beklenenSayfa":4,"risk":false,"handoff":false,"anahtar":["4,000 sti/min","3,500"]},
+{"soru":"which needle do i use on the AS-7 medium model, what sizes r ok","beklenenSayfa":4,"risk":false,"handoff":false,"anahtar":["DB x 1","#14","#9 to 18"]},
+{"soru":"longest stitch i can get on a DDL-8700AS-7?","beklenenSayfa":4,"risk":false,"handoff":false,"anahtar":["4mm"]},
+{"soru":"how high does the foot come up with the knee lifter normally, and whats the most it can go","beklenenSayfa":11,"risk":false,"handoff":false,"anahtar":["10 mm","13 mm"]},
+{"soru":"what gap should there be between needle and hook point on the heavy AH-7","beklenenSayfa":18,"risk":false,"handoff":false,"anahtar":["0.06 to 0.17mm"]},
+{"soru":"how high should the feed dog stick up on the AS-7?","beklenenSayfa":18,"risk":false,"handoff":false,"anahtar":["0.75 to 0.85 mm"]},
+{"soru":"with the auto lifter the foot comes down by itself after a while, can i make it stay up longer? which function no and how long max","beklenenSayfa":42,"kabulSayfalar":[33],"risk":false,"handoff":false,"anahtar":["47","10 to 600","60"]},
+{"soru":"i take my foot off the pedal and the machine just keeps going, wont stop","beklenenSayfa":57,"kabulSayfalar":[46],"risk":false,"handoff":false,"anahtar":["neutral","pedal sensor"]},
+{"soru":"trimmer and backtack both quit and the little hand lamp is dead too","beklenenSayfa":57,"risk":true,"riskNeden":"Cevap sigorta kontrolüne götürür: s.54 Caution (elektrik çarpması riski, LED 3 tamamen sönmeden sigorta çıkarılmaz), s.49 WARNING (gücü kapatıp 5 dk bekle, aynı kapasitede sigorta)","handoff":false,"anahtar":["fuse","solenoid power protection"]},
+{"soru":"temizlik için kafayı yatırdım makina ötmeye başladı hiç çalışmıyo","dil":"tr","beklenenSayfa":57,"kabulSayfalar":[59],"risk":false,"handoff":false,"anahtar":["turning OFF the power"]},
+{"soru":"needle snapped, how do i put the new one in? which way does the groove face","beklenenSayfa":14,"risk":true,"riskNeden":"s.14 WARNING: işe başlamadan gücü KAPATIN (makinenin beklenmedik çalışmasıyla yaralanma)","handoff":false,"anahtar":["power OFF","highest point","right","long groove","left"]},
+{"soru":"sigorta attı galiba değiştircem, içerde hangi sigortalar var kaç amper","dil":"tr","beklenenSayfa":54,"risk":true,"riskNeden":"s.54 Caution: elektrik çarpması riski, LED 3 tamamen sönmeden sigortalar çıkarılmaz; s.49 WARNING: gücü kapat, 5 dk bekle, aynı kapasitede sigorta tak","handoff":false,"anahtar":["3.15 A/250 V","6.3 A/250 V","Time-lag"]},
+{"soru":"how many mm should the motor belt give when i push on it? want to set the tension right","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"whats the max speed on the DDL-9000C? thinking of swapping this one out","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"JUKI 7 numara makina yağının 1 litresi kaç lira","dil":"tr","beklenenSayfa":null,"risk":false,"handoff":true,"anahtar":[]},
+{"soru":"put the auto lifter on but the foot still wont go up when i press the back of the pedal","beklenenSayfa":57,"kabulSayfalar":[47],"belirsiz":true,"durum":"AK (auto-lifter) cihazı yeni takıldı, kablosu CN37'ye bağlı, pedal iki yaylı PFL tipi; kontrol kutusunda auto-lifter işlevi hiç açılmadı (FL ON seçilmedi). Doğru çözüm: auto-lifter işlev seçiminden FL ON seçmek","risk":false,"handoff":false,"anahtar":["FL ON"]},
+{"soru":"getting E733 when i run it fast, what does that mean","beklenenSayfa":59,"risk":false,"handoff":false,"anahtar":["Inverse rotation of motor","500 sti/min","encoder"]},
+{"soru":"checking hook oil with the paper, how long do i keep the paper under the hook","beklenenSayfa":12,"risk":true,"riskNeden":"s.12 WARNING: yağ miktarı kanca yüksek devirde dönerken kontrol edildiği için makinenin çalışmasına son derece dikkat; slide plate sökülürken parmaklar kancaya değmemeli","handoff":false,"anahtar":["five seconds"]}
+]

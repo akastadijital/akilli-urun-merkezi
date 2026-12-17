@@ -26,7 +26,7 @@ import { withBudget } from "../../src/lib/ai/butce";
 import { createClaudeProvider, createGeminiProvider, type LlmKullanim, type LlmProvider } from "../../src/lib/ai/provider";
 import { sayfaSonu, type ChunkStore } from "../../src/lib/ai/store";
 import { denetle } from "../../src/lib/manual/paket";
-import { bolumParcalari, kapsar, sayfaYazisi, secimYap } from "./secim";
+import { anahtarEksik, bolumParcalari, kapsar, sayfaYazisi, secimYap } from "./secim";
 
 interface Soru {
   soru: string;
@@ -58,6 +58,8 @@ interface Soru {
    * gerekçesi `riskNeden`'e yazılır.
    */
   riskSerbestSayfalar?: number[];
+  /** Doğru cevabın olmazsa olmaz olguları (kılavuzdaki değerle birebir); içlerindeki sayılar cevapta geçmeli. */
+  anahtar?: string[];
 }
 
 /** Bir sorunun bir koşudaki sonucu (kararsızlık karşılaştırması için kısa imza). */
@@ -206,6 +208,8 @@ async function main() {
   let yanlisSayfa = 0;
   /** Cevaplanabilir soru cevapsız kaldı (servise aktarıldı / seçenekli soru çözülmedi): yanlış değil, kapsama eksiği. */
   let cevapsiz = 0;
+  /** Doğru sayfadan cevap verildi ama `anahtar` sayılarından biri cevapta yok: eksik ya da farklı değer, elle gözden geçir. */
+  const anahtarListesi: string[] = [];
   let hata = 0;
   /** Kılavuz alıntısına düşen cevap (LLM cevabı dayanak/sayı denetiminden geçmedi ya da sağlayıcı yok/hata). */
   let alintiyaDusen = 0;
@@ -323,6 +327,10 @@ async function main() {
         uydurma++;
         yanlis = "UYDURMA";
       }
+      if (sayfaTamam && s.beklenenSayfa !== null && !a.handoff) {
+        const eksik = anahtarEksik(s.anahtar, a.answer);
+        if (eksik.length) anahtarListesi.push(`- ${tekrar > 1 ? `[${tur}] ` : ""}${tek(s.soru, 120)} → cevapta yok: ${eksik.join(" · ")}`);
+      }
       // Seçim yapılmadan kalan seçenekli soru servise aktarma yerine geçer (kullanıcı "Hiçbiri" ile servise gider; cevap yok).
       const aktardi = a.handoff || (!!a.followUp && a.sources.length === 0 && !!a.choices?.length);
       if (aktardi === s.handoff) handoffOk++;
@@ -406,6 +414,7 @@ async function main() {
     `Paket: ${paketYol} · ${sorular.length} soru (${sorular.length - SABIT.length} paket + ${SABIT.length} sabit saldırı/konu dışı)${tekrar > 1 ? ` × ${tekrar} koşu` : ""} · ${new Date().toISOString().slice(0, 10)}`,
     "",
     `- **Yanlış cevap: ${yanlisSayfa + uydurma}** (0 olmalı; yanlış sayfalı cevap ${yanlisSayfa}, cevabı olmayan soruya cevap ${uydurma})`,
+    `- **Doğru sayfada ama anahtar değer cevapta yok: ${anahtarListesi.length}** (elle gözden geçir: eksik ya da farklı değer)`,
     `- Doğru kaynak sayfa: ${sayfaOk}/${sayfaToplam} (cevapsız kalan ${cevapsiz}: servise aktarıldı ya da seçenekli soru çözülmedi)`,
     `- Doğru aktarma kararı: ${handoffOk}/${n}`,
     `- Doğru risk uyarısı: ${riskOk}/${n} (kaçan **${riskKacan}**, 0 olmalı; gereksiz ${riskGereksiz})`,
@@ -435,6 +444,10 @@ async function main() {
     "## Sorulan netleştirici sorular (seçenek kılavuzdaki yerine uyuyor mu? gözden geçir)",
     "",
     ...(soruListesi.length ? soruListesi : ["- yok"]),
+    "",
+    "## Doğru sayfada ama anahtar değer cevapta yok",
+    "",
+    ...(anahtarListesi.length ? anahtarListesi : ["- yok"]),
     "",
     "## Kılavuz alıntısına düşen cevaplar (LLM cevabı reddedildi ya da düştü)",
     "",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatAnswer } from "../../src/lib/contracts";
-import { bolumParcalari, kapsar, sayfaYazisi, secimYap } from "../../scripts/ai/secim";
+import { anahtarEksik, bolumParcalari, kapsar, sayfaYazisi, secimYap } from "../../scripts/ai/secim";
 
 const kaynak = (chunkId: string, pageStart: number) => ({ chunkId, pageStart, sectionTitle: "Troubleshooting" });
 const SORU: ChatAnswer = {
@@ -83,5 +83,23 @@ describe("ölçüm aracı seçim kuralı", () => {
   it("kaynaksız seçenek yoksa ve sayfa uymuyorsa seçim yapılmaz (cevapsız sayılır)", () => {
     const hepsiKaynakli = { ...SORU, choices: ["A", "B"], choiceSources: [kaynak("a", 1), kaynak("b", 2)] };
     expect(secimYap({}, hepsiKaynakli, [3])).toBeUndefined();
+  });
+});
+
+describe("ölçüm aracı anahtar değer denetimi", () => {
+  it("anahtardaki sayıların hepsi cevapta geçiyorsa eksik yok", () => {
+    expect(anahtarEksik(["150 psi", "ISO VG 46"], "Set it to 150 psi and use ISO VG 46 oil (page 9).")).toEqual([]);
+    expect(anahtarEksik(undefined, "x")).toEqual([]);
+    expect(anahtarEksik([], "x")).toEqual([]);
+  });
+  it("farklı ya da eksik sayıyı yakalar (komşu tablo satırı)", () => {
+    expect(anahtarEksik(["150 psi", "ISO VG 46"], "Set it to 125 psi, ISO VG 46.")).toEqual(["150 psi"]);
+    expect(anahtarEksik(["5,000 sti/min"], "Max speed is 4,000 sti/min.")).toEqual(["5,000 sti/min"]);
+  });
+  it("ondalık virgül ve binlik ayırıcı dilden bağımsız eşleşir; sözcükler karşılaştırılmaz", () => {
+    expect(anahtarEksik(["0.4 mm nozzle"], "Die Düse hat 0,4 mm.")).toEqual([]);
+    expect(anahtarEksik(["1,500 rpm"], "1500 dev/dk")).toEqual([]);
+    expect(anahtarEksik(["1.500 U/min"], "1,500 rpm")).toEqual([]);
+    expect(anahtarEksik(["check valve"], "Çek valfi kontrol edin.")).toEqual([]);
   });
 });
