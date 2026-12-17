@@ -5,6 +5,7 @@ import type { ChatAnswer, ChatRequest } from "@/lib/contracts";
 import { answerQuestion } from "@/lib/ai/answer";
 import { messages } from "@/lib/ai/messages";
 import { pickProvider } from "@/lib/ai/provider";
+import { cevapDili } from "@/lib/ai/soru-dili";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { soruRiskli, soruRiskTurleri } from "@/lib/ai/risk";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
@@ -80,8 +81,11 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }
-  const req = parseChatRequest(body);
-  if (!req) return Response.json({ error: "invalid_request" }, { status: 400 });
+  const gelen = parseChatRequest(body);
+  if (!gelen) return Response.json({ error: "invalid_request" }, { status: 400 });
+  // Cevap (ve aktarma/hız sınırı metinleri) sorunun dilinde; kılavuz ziyaretçinin açtığı sayfanın dilinden seçilir.
+  const sayfaDili = gelen.locale;
+  const req: ChatRequest = { ...gelen, locale: cevapDili(gelen) };
 
   if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request)) || !allowRequest(globalCeiling, "tum")) {
     return hizSiniriCevabi(req);
@@ -105,7 +109,7 @@ export async function POST(request: Request) {
     if (!backend) return Response.json(aktarmaCevabi(req));
 
     // Demo sohbeti gerçek ürün istatistiğine (chat_logs, aylık rapor) karışmaz: kayıt yazılmaz.
-    const answer = await answerQuestion(req, { ...backend, log: req.demo ? undefined : backend.log, provider: pickProvider() });
+    const answer = await answerQuestion(req, { ...backend, log: req.demo ? undefined : backend.log, provider: pickProvider(), sayfaDili });
     if (!answer) return Response.json({ error: "not_found" }, { status: 404 });
     return Response.json(answer);
   } catch (err) {
