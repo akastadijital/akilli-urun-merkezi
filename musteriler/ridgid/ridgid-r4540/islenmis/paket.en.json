@@ -11,7 +11,7 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "TEST r6 (agac-ridgid-r4540)",
+    "revizyon": "TEST r7 (agac-ridgid-r4540)",
     "yayinTarihi": "2026-12-15",
     "pdfUrl": "https://ornek.test/ridgid-r4540-en.pdf"
   },
@@ -44,7 +44,7 @@
       "baslik": "SPECIFICATIONS",
       "sayfaBaslangic": 2,
       "sayfaBitis": 2,
-      "metin": "SPECIFICATIONS Max depth of cut at 90 degrees: Max depth of cut at 45 degrees: Max rip to right of blade: Max rip to left of blade: MOTOR SPECIFICATIONS: Amps Voltage No Load RPM Blade Diameter 3 1/2 inch 2 1/2 inch 25 inch 12 inch 15 120 5,000 10 inch NOTICE: The manual cover illustrates the current production model. All other illustrations contained in the manual are representative only and may not be exact depictions of the actual labeling or accessories included. They are intended for illustrative purposes only.",
+      "metin": "SPECIFICATIONS Max depth of cut at 90 degrees: 3 1/2 inch\nMax depth of cut at 45 degrees: 2 1/2 inch\nMax rip to right of blade: 25 inch\nMax rip to left of blade: 12 inch\nMOTOR SPECIFICATIONS:\nAmps: 15\nVoltage: 120\nNo Load RPM: 5,000\nBlade Diameter: 10 inch NOTICE: The manual cover illustrates the current production model. All other illustrations contained in the manual are representative only and may not be exact depictions of the actual labeling or accessories included. They are intended for illustrative purposes only.",
       "parcaEtiketi": null,
       "risk": true
     },
@@ -52,7 +52,7 @@
       "baslik": "FEATURES",
       "sayfaBaslangic": 3,
       "sayfaBitis": 3,
-      "metin": "FEATURES F1 F3 F2\nF17\nF16\nF15 F4\nF14 F5\nF13 F6 F7\nF12 F9\nF19\nF20\nF18\nF11 F8\nF10 F1 Blade Guard F2 Throat Plate F3 Miter Gauge F4 Extension Wing F5 Extension Lock F6 On Board Storage F7 Bevel Scale Height Adjustment Handwheel F8\nF21 F9 Bevel Lock Lever Height Adjustment Wheel Knob Stand\nF10\nF11\nF12 On/Off Switch\nF13 Saw Body\nF14 Push Stick\nF15 Rails\nF16 Rip Fence\nF17 Flip Down Fence\nF18 Saw Blade\nF19 Anti-Kickback Pawls\nF20 Riving Knife\nF21 Dust Chute",
+      "metin": "FEATURES F1 F3 F2\nF17\nF16\nF15 F4\nF14 F5\nF13 F6 F7\nF12 F9\nF19\nF20\nF18\nF11 F8\nF10 F1 Blade Guard\nF2 Throat Plate\nF3 Miter Gauge\nF4 Extension Wing\nF5 Extension Lock\nF6 On Board Storage\nF7 Bevel Scale\nF8 Height Adjustment Handwheel\nF9 Bevel Lock Lever\nF10 Height Adjustment Wheel Knob\nF11 Stand\nF12 On/Off Switch\nF13 Saw Body\nF14 Push Stick\nF15 Rails\nF16 Rip Fence\nF17 Flip Down Fence\nF18 Saw Blade\nF19 Anti-Kickback Pawls\nF20 Riving Knife\nF21 Dust Chute",
       "parcaEtiketi": null,
       "risk": true
     },
@@ -76,7 +76,7 @@
       "baslik": "DESIGNATION/EXPLANATION",
       "sayfaBaslangic": 4,
       "sayfaBitis": 4,
-      "metin": "DESIGNATION/EXPLANATION Safety Alert Indicates a potential personal injury hazard. To reduce the risk of injury, user must read and understand operator's manual before using this product. Read Operator's Manual Eye Protection Always wear eye protection with side shields marked to comply with ANSI Z87.1. No Hands Symbol Failure to keep your hands away from the blade will result in serious personal injury. Wet Conditions Alert Do not expose to rain or use in damp locations. Pinch Warning Always watch for movement paying extra attention to potential areas where pinching could occur. V Volts Voltage A Amperes Current Hz Hertz Frequency (cycles per second) min Minutes Time ~/AC Alternating Current Type of current ⁿ₀ No Load Speed Rotational speed, at no load .../min Per Minute Revolutions, strokes, surface speed, orbits, etc., per minute Lbs Pounds Unit of weight Kg Kilograms Unit of weight RPM Revolutions Per Minute Speed of rotation of machine PH:1 Phase 1 Double Insulation This is a 1 phase motor To reduce the risk of electric shock, this equipment has a polarized plug (one blade is wider than the other). This plug will fit in a polarized outlet only one way. If the plug does not fit fully in the outlet, reverse the plug. If it still does not fit, contact a qualified electrician to install the proper outlet. DO NOT change the plug in any way.",
+      "metin": "DESIGNATION/EXPLANATION SYMBOL | NAME | DESIGNATION/EXPLANATION\nSafety Alert | Indicates a potential personal injury hazard.\nRead Operator's Manual | To reduce the risk of injury, user must read and understand operator's manual before using this product.\nEye Protection | Always wear eye protection with side shields marked to comply with ANSI Z87.1.\nNo Hands Symbol | Failure to keep your hands away from the blade will result in serious personal injury.\nWet Conditions Alert | Do not expose to rain or use in damp locations.\nPinch Warning | Always watch for movement paying extra attention to potential areas where pinching could occur.\nV | Volts | Voltage\nA | Amperes | Current\nHz | Hertz | Frequency (cycles per second)\nmin | Minutes | Time\n~/AC | Alternating Current | Type of current\nⁿ₀ | No Load Speed | Rotational speed, at no load\n.../min | Per Minute | Revolutions, strokes, surface speed, orbits, etc., per minute\nLbs | Pounds | Unit of weight\nKg | Kilograms | Unit of weight\nRPM | Revolutions Per Minute | Speed of rotation of machine\nPH:1 | Phase 1 | This is a 1 phase motor\nDouble Insulation | To reduce the risk of electric shock, this equipment has a polarized plug (one blade is wider than the other). This plug will fit in a polarized outlet only one way. If the plug does not fit fully in the outlet, reverse the plug. If it still does not fit, contact a qualified electrician to install the proper outlet. DO NOT change the plug in any way.",
       "parcaEtiketi": null,
       "risk": true
     },
@@ -268,7 +268,7 @@
       "baslik": "HARDWARE BAG CONTENTS",
       "sayfaBaslangic": 11,
       "sayfaBitis": 11,
-      "metin": "HARDWARE BAG CONTENTS HP6 HP1 HP2 HP3 HP4 HP5 007085 005733 006510 006510 006511 005733 HP7 HP8 HP9 003640 006459 004306 HP1 M8 x 30mm (1 3/16 inch) Carriage Bolt (8) HP7 Wheel Handle Shoulder Screw (1) HP2 Flat Washer 8mm x 14mm x 1.5T (4) HP3 M8 Plastic Spacer (2) HP4 M8 x 65mm Hex Socket Head Screw (2) HP8 Height Adjustment Wheel Knob HP9 Combination 4mm Allen Wrench /Phillips Screwdriver (1) HP5 M8 Lock Nut (10) HP6 M8 x 55L Pan Head Hex Socket Screw (4)",
+      "metin": "HARDWARE BAG CONTENTS HP1 M8 x 30mm (1 3/16 inch) Carriage Bolt (8): 006511\nHP2 Flat Washer 8mm x 14mm x 1.5T (4): 005733\nHP3 M8 Plastic Spacer (2): 007085\nHP4 M8 x 65mm Hex Socket Head Screw (2): 006510\nHP5 M8 Lock Nut (10): 005733\nHP6 M8 x 55L Pan Head Hex Socket Screw (4): 006510\nHP7 Wheel Handle Shoulder Screw (1): 003640\nHP8 Height Adjustment Wheel Knob: 006459\nHP9 Combination 4mm Allen Wrench /Phillips Screwdriver (1): 004306",
       "parcaEtiketi": null,
       "risk": false
     },
@@ -412,7 +412,7 @@
       "baslik": "ON-BOARD STORAGE",
       "sayfaBaslangic": 19,
       "sayfaBitis": 19,
-      "metin": "ON-BOARD STORAGE Storage is located on the left side and right side of the Tool as shown in Figures 19 & 20. Left Side Storage Figure 19: Right Side Storage Figure 20: PC2 Rip Fence Q Blade Wrenches PC4 PC10 Push stick PC4 Miter Gauge R i v i n g K n i fe ( w i t h B l a d e Wrenches) Blade Guard Assembly S PC5 PC6 Anti-Kickback Pawls (Behind Blade Guard Assembly) PC6 PC2 PC10 PC5 S Q",
+      "metin": "ON-BOARD STORAGE Storage is located on the left side and right side of the Tool as shown in Figures 19 & 20. Left Side Storage Figure 19:\nPC2 Rip Fence\nPC10 Push stick\nPC4 Miter Gauge\nRight Side Storage Figure 20:\nQ Blade Wrenches\nS Riving Knife (with Blade Wrenches)\nPC5 Blade Guard Assembly\nPC6 Anti-Kickback Pawls (Behind Blade Guard Assembly) PC6 PC2 PC10 PC5 S Q",
       "parcaEtiketi": null,
       "risk": true
     },
@@ -828,7 +828,7 @@
       "baslik": "FAILURE TO START",
       "sayfaBaslangic": 37,
       "sayfaBitis": 37,
-      "metin": "FAILURE TO START If your machine fails to start, check to make sure the prongs on the cord plug are making good contact in the receptacle, and check reset button on “GFI” receptacle (If applicable).\n⚠ ADDED WARNING: Breaker and fuse checks in the building's power line must be done by a qualified electrician.\nAlso, check for blown fuses or open circuit breakers in your power line. Question: How do you make the blade parallel to the miter slot? Solution: Reference Page 21 Can this unit be converted to 220 volt? No What do I do if I have a problem with my Fence? What do I do if I have a problem with my Stand? What do I do if my unit has no power? How do I find my local repair center? How do I get Warranty work done on my product? Reference page 24. If the problem still exists, contact the Customer Care team by calling 1-888-359-4778 or emailing RidgidTableSaws@ ridgidproducts.com Reference page 13. If the problem still exists, contact the Customer Care team by calling 1-888-359-4778 or emailing RidgidTableSaws@ ridgidproducts.com Begin by checking the “POWER SOURCE” and “EXTENSION CORDS” sections on page 9 to ensure you are utilizing the machines power appropriately. If the problem continues, contact our Customer Care line at 1-888-359-4778 or emailing RidgidTableSaws@ridgidproducts.com Contact our Customer Care team by calling 1-888-359- 4778 or emailing us at RidgidTableSaws@ridgidproducts. com Keep a copy of your receipt to present to our Service Center if any issues arise with your machine.",
+      "metin": "FAILURE TO START If your machine fails to start, check to make sure the prongs on the cord plug are making good contact in the receptacle, and check reset button on “GFI” receptacle (If applicable).\n⚠ ADDED WARNING: Breaker and fuse checks in the building's power line must be done by a qualified electrician.\nAlso, check for blown fuses or open circuit breakers in your power line. Question: How do you make the blade parallel to the miter slot? | Solution: Reference Page 21\nQuestion: Can this unit be converted to 220 volt? | Solution: No\nQuestion: What do I do if I have a problem with my Fence? | Solution: Reference page 24. If the problem still exists, contact the Customer Care team by calling 1-888-359-4778 or emailing RidgidTableSaws@ ridgidproducts.com\nQuestion: What do I do if I have a problem with my Stand? | Solution: Reference page 13. If the problem still exists, contact the Customer Care team by calling 1-888-359-4778 or emailing RidgidTableSaws@ ridgidproducts.com\nQuestion: What do I do if my unit has no power? | Solution: Begin by checking the “POWER SOURCE” and “EXTENSION CORDS” sections on page 9 to ensure you are utilizing the machines power appropriately. If the problem continues, contact our Customer Care line at 1-888-359-4778 or emailing RidgidTableSaws@ridgidproducts.com\nQuestion: How do I find my local repair center? | Solution: Contact our Customer Care team by calling 1-888-359- 4778 or emailing us at RidgidTableSaws@ridgidproducts. com\nQuestion: How do I get Warranty work done on my product? | Solution: Keep a copy of your receipt to present to our Service Center if any issues arise with your machine.",
       "parcaEtiketi": null,
       "risk": true
     },

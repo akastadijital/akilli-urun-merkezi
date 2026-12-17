@@ -352,6 +352,7 @@ describe("bozuk glif eşlemesi (JUKI: her 'i' U+0018 olarak gelir)", () => {
     expect(rakamBagliOnar(`Nadel DB x ${x} #9 bis #${x}${x} (134 #65 bis #75) DA x ${x} Oil Nr. ${x} Needle *${x} :`, x)).toBe(
       "Nadel DB x 1 #9 bis #11 (134 #65 bis #75) DA x 1 Oil Nr. 1 Needle *1 :",
     );
+    expect(rakamBagliOnar(`400 W (${x}/2 PS) Oil No.${x} and/or`, x)).toBe("400 W (1/2 PS) Oil No.1 and/or");
     expect(rakamBagliOnar(`setting No. ${x}s turn ${x}t a x ${x}n`, x)).toBe(`setting No. ${x}s turn ${x}t a x ${x}n`);
   });
   it("rakamBagliOnar: harfli sözcüğe dokunmaz, rakama bitişiği ve adım numarasını 1 yapar", () => {

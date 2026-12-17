@@ -677,6 +677,8 @@ export function rakamBagliOnar(t: string, ch: string): string {
     `(?<=#)${e}`,
     `(?<=\\b(?:No|Nr)\\. ?)${e}(?=[\\s,.;:)]|$)`,
     `(?<=\\*)${e}(?=[\\s:,.)]|$)`,
+    // Kesir payı ("400 W (1/2 PS)" → "(i/2 PS)").
+    `(?<=[\\s(])${e}(?=\\/\\d)`,
   ].join("|");
   t = t.replace(new RegExp(baglam, "gm"), "1");
   onceki = "";
