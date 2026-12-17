@@ -157,15 +157,19 @@ const SURUKLEME_PX = 8;
 
 /** Bu boyutun üstündeki model hücresel bağlantıda kendiliğinden indirilmez, dokununca yüklenir (QR okutan herkes 3D istemez). */
 export const OTOMATIK_BAYT = 2 * 1024 * 1024;
+/** 3G tahmininde bu boyuta kadar model kendiliğinden yüklenir (tarayıcının bağlantı tahmini masaüstünde de "3g" diyebilir). */
+export const UCG_BAYT = 512 * 1024;
 type Baglanti = { saveData?: boolean; effectiveType?: string; type?: string };
 
 /**
- * 3D kendiliğinden yüklensin mi: veri tasarrufu açıksa ya da bağlantı yavaşsa (2G/3G) hayır; model büyükse yalnızca
- * Wi-Fi/kabloda evet (bağlantı türü bilinmiyorsa hayır). `navigator.connection` olmayan tarayıcıda yalnızca boyuta bakılır.
+ * 3D kendiliğinden yüklensin mi: veri tasarrufu açıksa ya da bağlantı 2G ise hayır; 3G'de yalnızca boyutu bilinen küçük
+ * model (≤ 512 KB); 2 MB üstü model yalnızca Wi-Fi/kabloda (bağlantı türü bilinmiyorsa hayır). `navigator.connection`
+ * olmayan tarayıcıda yalnızca boyuta bakılır.
  */
 export function otomatikYuklensinMi(boyut: number | null | undefined, b: Baglanti | undefined): boolean {
   if (b?.saveData) return false;
-  if (b?.effectiveType && ["slow-2g", "2g", "3g"].includes(b.effectiveType)) return false;
+  if (b?.effectiveType === "slow-2g" || b?.effectiveType === "2g") return false;
+  if (b?.effectiveType === "3g" && (boyut == null || boyut > UCG_BAYT)) return false;
   if (boyut != null && boyut > OTOMATIK_BAYT && b?.type !== "wifi" && b?.type !== "ethernet") return false;
   return true;
 }
@@ -193,6 +197,7 @@ export function ModelViewer3D({
   onPartSelect,
   selectedPart,
   olcum = true,
+  hemenYukle = false,
 }: {
   model: Model3D;
   productSlug: ProductSlug;
@@ -202,6 +207,8 @@ export function ModelViewer3D({
   selectedPart?: PartTag | null;
   /** false: ölçüm olayı gönderilmez (panel önizlemesi gerçek ziyaret sayılmasın). */
   olcum?: boolean;
+  /** true: bağlantıya bakmadan hemen yüklenir (panel önizlemesi: yöneticinin işi modeli görmek). */
+  hemenYukle?: boolean;
 }) {
   const t = METIN[locale];
   const ref = useRef<MvElement | null>(null);
@@ -227,10 +234,10 @@ export function ModelViewer3D({
   // Karar tarayıcıda (bağlantı bilgisi orada); ilk çizimden sonra.
   useEffect(() => {
     const b = (navigator as Navigator & { connection?: Baglanti }).connection;
-    const karar = otomatikYuklensinMi(model.boyut, b);
+    const karar = hemenYukle || otomatikYuklensinMi(model.boyut, b);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcıya özgü bilgi, sunucu çiziminden sonra okunur
     setYukle(karar);
-  }, [model.boyut]);
+  }, [model.boyut, hemenYukle]);
 
   // Web bileşeni yalnızca tarayıcıda yüklenir (sunucuda window yok).
   useEffect(() => {

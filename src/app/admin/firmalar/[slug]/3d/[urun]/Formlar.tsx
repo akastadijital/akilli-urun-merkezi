@@ -14,7 +14,7 @@ const HATA = "text-[#b3261e] dark:text-[#f2b8b5]";
 const UYARI = "text-[#8a5a00] dark:text-[#f0c04a]";
 
 export function Onizleme({ model, urun }: { model: Model3D; urun: string }) {
-  return <ModelViewer3D key={model.glbUrl} model={model} productSlug={urun} locale="tr" olcum={false} />;
+  return <ModelViewer3D key={model.glbUrl} model={model} productSlug={urun} locale="tr" olcum={false} hemenYukle />;
 }
 
 function gonderici(gonder: (fd: FormData) => void) {
