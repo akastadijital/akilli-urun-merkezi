@@ -1,7 +1,12 @@
 // Sahip: A. LLM harcama koruması: günlük çağrı tavanı + aynı girdiye bellek içi cevap önbelleği.
 // Tavan aşılınca sağlayıcı hata fırlatır; answer.ts ve rewrite.ts bunu yakalayıp kılavuz alıntısına/boş sonuca düşer
 // (uydurma yok, sürpriz fatura yok). Önbellek yalnızca bellekte, süreli; kişisel veri girdisi maskelidir (maskPersonal).
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { LlmProvider } from "./provider";
+
+/** Ölçüm kipinde (tani.ts taniAcik) önbellek atlanır: tekrarlı ölçüm aynı cevabı önbellekten okuyup kararlı görünmesin. */
+const onbelleksiz = new AsyncLocalStorage<true>();
+export const onbelleksizCalistir = <T>(fn: () => Promise<T>): Promise<T> => onbelleksiz.run(true, fn);
 
 export const VARSAYILAN_GUNLUK_LIMIT = 2000;
 const ONBELLEK_TAVAN = 500;
@@ -48,7 +53,8 @@ export function withBudget(inner: LlmProvider, opt: ButceSecenek): LlmProvider &
     durum: () => ({ ...durum }),
     async complete(input) {
       const anahtar = `${input.system}\u0000${input.user}\u0000${input.sema ? JSON.stringify(input.sema) : ""}`;
-      if (onbellekAcik) {
+      const onbellekKullan = onbellekAcik && !onbelleksiz.getStore();
+      if (onbellekKullan) {
         const hit = onbellek.get(anahtar);
         if (hit && now() - hit.t < ONBELLEK_OMUR_MS) return hit.cevap;
         if (hit) onbellek.delete(anahtar);
@@ -61,7 +67,7 @@ export function withBudget(inner: LlmProvider, opt: ButceSecenek): LlmProvider &
       if (durum.sayac >= opt.gunlukLimit) throw new ButceAsildi(opt.gunlukLimit);
       durum.sayac++;
       const cevap = await inner.complete(input);
-      if (onbellekAcik) {
+      if (onbellekKullan) {
         onbellek.set(anahtar, { t: now(), cevap });
         while (onbellek.size > ONBELLEK_TAVAN) {
           const eski = onbellek.keys().next().value;

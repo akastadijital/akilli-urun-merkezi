@@ -77,9 +77,11 @@ export function createClaudeProvider(
       },
       // Haiku 5.5 / Sonnet 5.5: varsayılan dışı temperature/top_p/top_k 400 verir (gönderilmez). Düşünme varsayılan açıktır ve
       // max_tokens'tan harcar; 700 düşünmeyle bitip cevap metnini kesebilirdi, bu yüzden pay geniş tutulur (cevap kısa kalır).
+      // 4000 uzun adım listesinde (3M kayış değiştirme, 24 adım, Almanca) yapılandırılmış cevabı ortasından kesiyordu: yarım JSON
+      // ayrıştırılamaz, soru gereksiz yere servise düşüyordu (bağımsız sınav v0.1.63). Yalnızca kullanılan jeton faturalanır.
       body: JSON.stringify({
         model,
-        max_tokens: 4000,
+        max_tokens: 8000,
         // Tam kılavuz: kılavuz sistem metnindedir ve her soruda aynıdır; önbellekten okunur (~%10 fiyat, daha hızlı).
         system: onbellek ? [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] : system,
         messages: [{ role: "user", content: user }],
@@ -145,6 +147,9 @@ export function createClaudeProvider(
       .join("");
     // Neden boş (örn. max_tokens düşünmede bitti, refusal) tanı için hata metnine yazılır; cevap metni yazılmaz.
     if (!text.trim()) throw new GeciciHata(`Anthropic API boş cevap (stop_reason: ${data.stop_reason ?? "yok"})`);
+    // Kesik cevap (yarım JSON) sessizce "cevap yok" sayılmasın: kalıcı hata olarak düşer, tanıda görünür. Aynı istem yine
+    // kesileceği için yeniden denenmez.
+    if (data.stop_reason === "max_tokens") throw new Error("Anthropic API cevabı kesildi (stop_reason: max_tokens)");
     return text;
   };
   return {
