@@ -29,7 +29,7 @@ describe("derin değişmez taraması", () => {
     const dil = paket.kilavuz.dil as Locale;
     const isl = join(yol, "..");
     const sorular: string[] = [];
-    for (const tf of readdirSync(isl).filter((x) => x.startsWith("test-sorulari") && x.endsWith(`.${dil}.json`))) {
+    for (const tf of readdirSync(isl).filter((x) => x.startsWith("test-sorulari") && !x.startsWith("test-sorulari-son.") && x.endsWith(`.${dil}.json`))) {
       const j = JSON.parse(readFileSync(join(isl, tf), "utf8"));
       for (const s of Array.isArray(j) ? j : (j.sorular ?? [])) if (typeof s.soru === "string") sorular.push(s.soru);
     }

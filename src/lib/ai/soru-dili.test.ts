@@ -29,6 +29,8 @@ describe("soruDili", () => {
     const yanlis: string[] = [];
     let toplam = 0;
     for (const f of globSync("musteriler/*/*/islenmis/test-sorulari*.json")) {
+      // Son sınav seti (test-sorulari-son.*) yalnızca son kapı ölçümünde açılır: geliştirme testleri ona göre ayarlanmaz.
+      if (/test-sorulari-son\./.test(f)) continue;
       const m = f.match(/\.(tr|en|de)\.json$/);
       if (!m) continue;
       const j = JSON.parse(readFileSync(f, "utf8"));
