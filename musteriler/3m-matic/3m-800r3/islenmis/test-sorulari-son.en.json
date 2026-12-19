@@ -1,0 +1,22 @@
+[
+{"soru":"what shud the main air gauge read when the sealer is running? the big one not the top head one","beklenenSayfa":21,"kabulSayfalar":[12,17,19],"risk":false,"handoff":false,"anahtar":["95"]}
+,{"soru":"Auf wieviel Druck steht der Regler fürs obere Klebekopf-Gestell ab Werk?","beklenenSayfa":21,"risk":false,"handoff":false,"anahtar":["15"]}
+,{"soru":"how tight should the box drive belts be, how much should it give when i pull it in the middle and with how much pull","beklenenSayfa":28,"kabulSayfalar":[26],"risk":false,"handoff":false,"anahtar":["3.5","25"]}
+,{"soru":"heaviest box i can run thru this thing?","beklenenSayfa":13,"risk":false,"handoff":false,"anahtar":["38.6"]}
+,{"soru":"makine fabrikadan geldiği ayarda en fazla kaç mm yüksekliğinde koli alıyor? kolonlara dokunmadık","beklenenSayfa":13,"kabulSayfalar":[16,29],"risk":false,"handoff":false,"anahtar":["533"]}
+,{"soru":"when feeding by hand how much gap do i leave between boxes","beklenenSayfa":23,"risk":false,"handoff":false,"anahtar":["460"]}
+,{"soru":"how often do the frame grease/oil points need doing and what oil","beklenenSayfa":24,"risk":false,"handoff":false,"anahtar":["250"]}
+,{"soru":"what amp is the breaker in the control box set at from factory","beklenenSayfa":27,"risk":false,"handoff":false,"anahtar":["1.9"]}
+,{"soru":"tahrik kayışları kaç gün garantili? makineyi 2 ay önce aldık kayış bitti","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["90"]}
+,{"soru":"theres a squeaky noise every time a box goes thru, what is it","beklenenSayfa":32,"risk":false,"handoff":false}
+,{"soru":"top part goes up real slow when the box hits the switch, sometimes barely lifts","beklenenSayfa":33,"risk":false,"handoff":false}
+,{"soru":"tape keeps ending up off to one side of the seam not in the middle","beklenenSayfa":32,"risk":false,"handoff":false}
+,{"soru":"one of the side belts is worn out, how do i swap it for a new one","beklenenSayfa":25,"kabulSayfalar":[26],"risk":true,"riskNeden":"s.25: elektrik ve hava kapatılıp güç kablosu çekilmeli; E-Stop ya da kapı üst grubu kaldırmak için kullanılmamalı (bakımda inip yaralayabilir); tahrik grubu ~20.4 kg, iki kişi kaldırmalı","handoff":false}
+,{"soru":"koli içeride sıkıştı kaldı, nasıl çıkarıcam","beklenenSayfa":23,"kabulSayfalar":[22],"risk":true,"riskNeden":"s.22 WARNINGS 5: makine çalışırken sıkışan koli asla çıkarılmaz; s.23 Box Jam: önce E-Stop ya da koruma kapısı açılır, üst grup kalkar ve kayışlardan hava boşaltılır","handoff":false}
+,{"soru":"motors quit, i think the breaker in the electric box popped. how do i reset it","beklenenSayfa":27,"risk":true,"riskNeden":"s.27: işlem kontrol kutusundaki yüksek gerilim tehlikesi nedeniyle eğitimli servis personelince yapılmalı; önce makine fişten çekilir (sayfa başı uyarı: elektrik ve hava kapatılıp kablo çekilmeli)","handoff":false}
+,{"soru":"Wir haben höhere Kartons, wie setze ich die Säulen weiter nach oben?","beklenenSayfa":29,"kabulSayfalar":[30],"risk":true,"riskNeden":"s.29: en az iki kişiyle yapılmalı, aksi halde ağır yaralanma; hava ve elektrik kapatılıp kablo çekilmeli; üst grup bloklar üzerine oturtulur (s.30)","handoff":false}
+,{"soru":"whats the tightening torque for the M8 screws on the legs after i set the bed height","beklenenSayfa":null,"risk":false,"handoff":true}
+,{"soru":"how much is a new set of drive belts and how fast can u ship to turkey","beklenenSayfa":null,"risk":false,"handoff":true}
+,{"soru":"do the belts and taping heads from this fit the 3M-Matic 700a too? we have one of those also","beklenenSayfa":null,"risk":false,"handoff":true}
+,{"soru":"can you make me a weekly shift plan for 3 operators","beklenenSayfa":null,"risk":false,"handoff":true}
+]

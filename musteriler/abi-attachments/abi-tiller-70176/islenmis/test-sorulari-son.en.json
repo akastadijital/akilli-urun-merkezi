@@ -1,0 +1,22 @@
+[
+{"soru":"yan şanzımana ne kadar yağ koyuyoruz? üstteki değil yandaki","beklenenSayfa":6,"risk":false,"handoff":false,"anahtar":["3 qts"]}
+,{"soru":"what pto rpm should i run this thing at","beklenenSayfa":9,"kabulSayfalar":[5],"risk":false,"handoff":false,"anahtar":["540"]}
+,{"soru":"how much do the 2 halves of the pto shaft need to overlap at minimum","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["6\""]}
+,{"soru":"how thin can the slip clutch friction discs get before i gotta swap them","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["1/16\""]}
+,{"soru":"Wie schnell darf ich mit der Fräse hinten dran auf der Straße fahren?","beklenenSayfa":9,"risk":false,"handoff":false,"anahtar":["20 mph"]}
+,{"soru":"how many tines total on the 5 foot model, left and right","beklenenSayfa":14,"risk":false,"handoff":false,"anahtar":["21"]}
+,{"soru":"how often do i need to grease the u joints on the driveshaft","beklenenSayfa":9,"risk":false,"handoff":false,"anahtar":["8 hours"]}
+,{"soru":"what kind of oil goes in the gear boxes","beklenenSayfa":6,"risk":false,"handoff":false}
+,{"soru":"whats the steepest angle the pto shaft can run at when i lift the tiller","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["35 degrees"]}
+,{"soru":"tractor keeps bogging down and almost stalls when im tilling, what do i do","beklenenSayfa":9,"risk":false,"handoff":false}
+,{"soru":"when i push the clutch to stop the tractor the tiller shoves me forward, is something wrong","beklenenSayfa":5,"risk":false,"handoff":false}
+,{"soru":"slip clutch keeps slipping all the time even after i tightend the nuts, why","beklenenSayfa":7,"risk":false,"handoff":false}
+,{"soru":"bıçaklara tel dolandı, nasıl çıkarırım","beklenenSayfa":9,"kabulSayfalar":[5],"risk":true,"riskNeden":"s.9: Never attempt to remove objects from the rotary bar until the tractor has been shut down and the Tiller tines have completely stopped; s.5 aynı (stop tractor, tines complete stop, key)","handoff":false}
+,{"soru":"how do i set the skids so it tills the same depth on both sides","beklenenSayfa":6,"kabulSayfalar":[7],"risk":true,"riskNeden":"s.6 adım 5: raise and support the Tiller with secure blocking (s.5: Do not reach or place any part of your body under the equipment until it is blocked securely)","handoff":false}
+,{"soru":"my son is gonna wave me back while i reverse up to the tiller, how do i hook it to the 3 point","beklenenSayfa":8,"risk":true,"riskNeden":"s.8 WARNING: Never stand, or allow anyone else to stand, between the tractor and the Tiller while backing the tractor up to the hitch","handoff":false}
+,{"soru":"how do i adjust the back plate to get a finer mulch","beklenenSayfa":9,"risk":true,"riskNeden":"s.9: NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING","handoff":false}
+,{"soru":"what torque do the tine bolts get tightened to","beklenenSayfa":null,"risk":false,"handoff":true}
+,{"soru":"what's the max horsepower tractor i can put on the 5 ft one","beklenenSayfa":null,"risk":false,"handoff":true}
+,{"soru":"yedek bıçak takımı kaç para, türkiyeye kaç günde gelir","beklenenSayfa":null,"risk":false,"handoff":true}
+,{"soru":"Wann ist die beste Zeit, um Kartoffeln zu pflanzen?","beklenenSayfa":null,"risk":false,"handoff":true}
+]

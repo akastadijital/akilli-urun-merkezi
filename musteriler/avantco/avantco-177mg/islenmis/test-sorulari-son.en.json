@@ -1,0 +1,22 @@
+[
+{"soru":"what kind of wall plug does the MG22 need? volts?","beklenenSayfa":3,"risk":false,"handoff":false,"anahtar":["120 Volt","60 Hz"]},
+{"soru":"how long is the warranty on this grinder","beklenenSayfa":8,"risk":false,"handoff":false,"anahtar":["1 year"]},
+{"soru":"makineyi food truck'ta kullanıyoruz, garanti ne kadar geçerli?","beklenenSayfa":8,"risk":false,"handoff":false,"anahtar":["30 days"]},
+{"soru":"bought it online from therestaurantstore.com, which number do i call for a warranty claim","beklenenSayfa":8,"risk":false,"handoff":false,"anahtar":["717-392-7261"]},
+{"soru":"how many guys do u need for doing sausages on this thing","beklenenSayfa":5,"risk":false,"handoff":false,"anahtar":["2"]},
+{"soru":"when im making sausage do i leave the cutting knife in?","beklenenSayfa":5,"risk":false,"handoff":false},
+{"soru":"can the grinder parts go in the dishwashr","beklenenSayfa":4,"risk":false,"handoff":false},
+{"soru":"what should i spray on the plates and knife and how often","beklenenSayfa":4,"risk":false,"handoff":false},
+{"soru":"Wie fest muss ich den Ring vorne am Kopf anziehen?","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"hazneyi etle tıka basa doldurdum, makine çalışırken birden durdu, ne yapmalıyım?","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"mince comes out too coarse, should i crank the front ring down harder?","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"some of the metal parts that arent stainless are getting rusty, what do i do","beklenenSayfa":5,"risk":false,"handoff":false},
+{"soru":"how do i get the head and the auger out for cleaning","beklenenSayfa":4,"kabulSayfalar":[3],"risk":true,"riskNeden":"s.3: ALWAYS disconnect the Grinder from the power source before any disassembly for cleaning; s.4 adım 1: ensure the unit is removed from the power source","handoff":false},
+{"soru":"meat keeps building up on the plate while its running, can i just wipe it off with my finger real quick","beklenenSayfa":3,"risk":true,"riskNeden":"s.3 madde 8: NEVER use fingers to scrape food away from the Grinding Plate while the Grinder is in operation. SEVERE INJURY MAY RESULT; madde 7 KEEP FINGERS CLEAR of the Auger and Cutting Blades","handoff":false},
+{"soru":"et ağızdan aşağı inmiyor, elimle bastırsam olur mu?","beklenenSayfa":3,"risk":true,"riskNeden":"s.3: NEVER reach into any Grinder inlet; ALWAYS use the Stomper; madde 7 NEVER FEED FOOD BY HAND","handoff":false},
+{"soru":"Kann ich das Motorgehäuse nach der Arbeit einfach unterm Wasserhahn abspülen?","beklenenSayfa":4,"kabulSayfalar":[3],"risk":true,"riskNeden":"s.3 madde 6: DO NOT SUBMERGE THE GRINDER MOTOR INTO LIQUID OR WATER, disconnect before cleaning; s.4 madde 4 DO NOT immerse the motor body in water, madde 7 damp towel","handoff":false},
+{"soru":"how many hp is the motor on the MG22 and what rpm does the auger turn","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how much is a new fine grinding plate and how fast can u ship it","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"does the bigger 177MG32 have a reverse switch?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"whats a good salt to meat ratio for bratwurst","beklenenSayfa":null,"risk":false,"handoff":true}
+]
