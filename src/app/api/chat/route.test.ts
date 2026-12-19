@@ -246,3 +246,20 @@ describe("cevap sorunun dilinde, kılavuz sayfanın dilinde", () => {
     arizaMetni(cevap, "tr");
   });
 });
+
+describe("kılavuz modu (kararlar.md 2026-12-20)", () => {
+  const modla = async () => {
+    answerQuestion.mockResolvedValue({ answer: "tamam", sources: [], risk: false, handoff: false } satisfies ChatAnswer);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    await sor({ question: "kayış nasıl gerdirilir" });
+    expect(answerQuestion).toHaveBeenCalledOnce();
+    return answerQuestion.mock.calls[0][1].mod;
+  };
+  it("ana yol tam kılavuz", async () => {
+    expect(await modla()).toBe("tam");
+  });
+  it("AI_KILAVUZ_MODU=parca acil geri dönüş", async () => {
+    vi.stubEnv("AI_KILAVUZ_MODU", "parca");
+    expect(await modla()).toBe("parca");
+  });
+});

@@ -6,7 +6,7 @@
 //   --adres http://127.0.0.1:<port>: soruları çalışan sunucunun /api/chat'ine gönderir (ör. masaüstü uygulaması: anahtar
 //     uygulamada kalır, buraya gelmez). Sunucunun hız sınırına uyar: --aralik ms (varsayılan 10500 = 10 dakikada ~57 soru);
 //     429 gelirse bekleyip yeniden dener. Bu kipte --saglayici/--mod/--limit yok sayılır, jeton sayılmaz.
-//   --mod tam: DENEY, LLM'e getirilen parçalar yerine kılavuzun tamamı gider (answer.ts AnswerDeps.mod)
+//   --mod parca: LLM'e kılavuzun tamamı yerine arama + bölüm seçimiyle parçalar gider (varsayılan tam = ana yol)
 //   --tekrar N: soru listesini N kez koşar (LLM her koşuda yeniden çağrılır); sonucu koşudan koşuya değişen soruları listeler.
 //     --limit verilmezse çağrı sınırı N × 120.
 //   --ayrinti: her sorunun ayrıntısına tanı satırları ("- Tanı …"): arama isabetleri, LLM'in bölüm seçimi, LLM'e giden adaylar,
@@ -144,7 +144,7 @@ async function main() {
   const adres = arg("adres")?.replace(/\/+$/, "");
   const aralik = Number.parseInt(arg("aralik") ?? "10500", 10);
   const ham = adres ? null : saglayici(arg("saglayici") ?? "yok");
-  const mod = arg("mod") === "tam" ? "tam" : "parca";
+  const mod = arg("mod") === "parca" ? "parca" : "tam";
   // Harcama koruması: bir koşuda en çok --limit gerçek çağrı (varsayılan 120; 22 soru ≈ 25-50 çağrı). Aşılırsa kalan sorular
   // kılavuz alıntısına düşer ve rapordaki "Hata" satırı bunu gösterir; para akmaz.
   const tekrar = Math.max(1, Math.min(10, Number.parseInt(arg("tekrar") ?? "1", 10) || 1));

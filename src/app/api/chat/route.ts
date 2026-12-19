@@ -73,6 +73,9 @@ function aktarmaCevabi(req: ChatRequest, metin: string = ULASILAMIYOR[req.locale
   return { answer: `${uyari}\n\n${metin}`, sources: [], risk: true, handoff: true, warning: uyari };
 }
 
+/** Tam kılavuzda en uzun yol ~85 sn (answer.ts DUZELTME_SON_MS + bir çağrı payı); barındırmanın varsayılanı daha kısa olabilir. */
+export const maxDuration = 100;
+
 export async function POST(request: Request) {
   const govde = await sinirliGovdeOku(request, AZAMI_SOHBET_GOVDE);
   if (govde.tur === "buyuk") return Response.json({ error: "too_large" }, { status: 413 });
@@ -119,6 +122,8 @@ export async function POST(request: Request) {
         log: req.demo ? undefined : backend.log,
         provider: pickProvider(),
         sayfaDili,
+        // Ana yol tam kılavuz (kararlar.md 2026-12-20); AI_KILAVUZ_MODU=parca acil geri dönüş içindir.
+        mod: process.env.AI_KILAVUZ_MODU === "parca" ? "parca" : "tam",
         ...(tani ? { tani } : {}),
       });
     // Ölçüm kipinde cevap önbelleği atlanır (tekrarlı koşu her seferinde gerçek çağrı yapsın).

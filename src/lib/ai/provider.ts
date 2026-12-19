@@ -35,7 +35,7 @@ export const SEMA_ARA_MS = 10 * 60_000;
 
 /** Bir Claude çağrısının süre payı (tam kılavuzda uzun sistem metni yüzünden daha geniş). Yeniden deneme de bu payın içindedir. */
 const CAGRI_PAYI_MS = 30_000;
-const TAM_CAGRI_PAYI_MS = 90_000;
+const TAM_CAGRI_PAYI_MS = 40_000;
 /** Geçici hata: aşırı yük (429/529), sunucu hatası, ağ kopması, boş cevap. Kalan pay bundan azsa yeniden denenmez. */
 const YENIDEN_DENEME_ASGARI_MS = 8_000;
 const GECICI_DURUM = new Set([429, 500, 502, 503, 504, 529]);
