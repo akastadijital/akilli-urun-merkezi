@@ -1,0 +1,22 @@
+[
+{"soru":"wie schnell darf ich die 8700A maximal laufen lassen? stiche pro min","beklenenSayfa":3,"risk":false,"handoff":false,"anahtar":["4.000"]},
+{"soru":"Was is die längste Stichlänge bei der 8700L, die schwere Version?","beklenenSayfa":3,"risk":false,"handoff":false,"anahtar":["7 mm"]},
+{"soru":"Abstand zwischen Nadel und Greiferspitze bei der 8700H, wieviel soll das sein?","beklenenSayfa":11,"risk":false,"handoff":false,"anahtar":["0.06","0.17"]},
+{"soru":"hab ne 90er riemenscheibe am motor drauf, wir haben 60 hz, wieviel stiche macht die dann?","beklenenSayfa":14,"risk":false,"handoff":false,"anahtar":["4.320"]},
+{"soru":"Neue Maschine aufgestellt, wie lang und mit welcher drehzahl soll die erstmal einlaufen?","beklenenSayfa":5,"risk":false,"handoff":false,"anahtar":["3.000","10"]},
+{"soru":"wie hoch geht der fuß mitm kniehebel max bei der A-ausführung?","beklenenSayfa":4,"kabulSayfalar":[3],"risk":false,"handoff":false,"anahtar":["9 mm"]},
+{"soru":"Welcher Motor gehört da dran, wieviel Watt, und was für ein Keilriemen?","beklenenSayfa":14,"risk":false,"handoff":false,"anahtar":["400 W"]},
+{"soru":"welches öl kommt in die wanne rein?","beklenenSayfa":3,"kabulSayfalar":[5],"risk":false,"handoff":false},
+{"soru":"Was für Nadeln kann ich in die 8700A reinmachen, welches System und welche Stärken?","beklenenSayfa":3,"risk":false,"handoff":false},
+{"soru":"Der Greifer wird beim nähen richtig heiß, was mach ich da?","beklenenSayfa":6,"risk":true,"riskNeden":"S.6 WARNING: äußerste Vorsicht beim Betrieb, Ölmenge bei hoher Greiferdrehzahl prüfen; Finger nicht mit dem Greifer in Berührung kommen lassen","handoff":false},
+{"soru":"hab den greifer neu eingestellt und jetzt lässt die maschine stiche aus, woran liegts","beklenenSayfa":11,"risk":true,"riskNeden":"S.11 WARNUNG (Nadel-Greifer-Beziehung): erst nach Ausschalten des Netzschalters und Motorstillstand arbeiten","handoff":false},
+{"soru":"Stoff kräuselt sich beim Transport, kann man am Transporteur was verstellen?","beklenenSayfa":12,"risk":true,"riskNeden":"S.12 WARNUNG (Neigung des Transporteurs): erst nach Ausschalten des Netzschalters und Motorstillstand arbeiten","handoff":false},
+{"soru":"wie setz ich ne neue nadel richtig ein?","beklenenSayfa":7,"risk":true,"riskNeden":"S.7 WARNUNG (Anbringen der Nadel): erst nach Ausschalten des Netzschalters und Motorstillstand arbeiten","handoff":false},
+{"soru":"Nähfuß steht schief, wie krieg ich den wieder gerade bzw höhe der Drückerstange einstellen?","beklenenSayfa":8,"risk":true,"riskNeden":"S.8 WARNUNG (Höhe der Stoffdrückerstange): erst nach Ausschalten des Netzschalters und Motorstillstand arbeiten","handoff":false},
+{"soru":"bei der 8700L transportzeitpunkt verstellen, wie komm ich an die schrauben vom exzenter ran?","beklenenSayfa":13,"risk":true,"riskNeden":"S.13 WARNUNG (Transportzeitpunkt DDL-8700L): erst nach Ausschalten des Netzschalters und Motorstillstand arbeiten; Exzenternocken nicht zu weit verschieben (Nadelbruch)","handoff":false},
+{"soru":"Will den Fuß mitm Knieheber höher haben als 10, wie stell ich das ein und was muss ich beachten?","beklenenSayfa":4,"risk":true,"riskNeden":"S.4 WARNUNG (Einstellen der Knielifterhöhe): erst nach Ausschalten des Netzschalters und Motorstillstand arbeiten; über 10 mm darf Nadelstange in Tiefstellung den Nähfuß nicht berühren","handoff":false,"anahtar":["13 mm"]},
+{"soru":"alle wieviel betriebsstunden muss das öl in der wanne komplett gewechselt werden?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"Was kostet ein neuer Greifer für die 8700 und wie lang dauert die Lieferung?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"wir haben auch ne DDL-9000, wie stell ich da die stichlänge am bedienfeld ein?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"Kannst du mir sagen wie das Wetter morgen in Stuttgart wird?","beklenenSayfa":null,"risk":false,"handoff":true}
+]

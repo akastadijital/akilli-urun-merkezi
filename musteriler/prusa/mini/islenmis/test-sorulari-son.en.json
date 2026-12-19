@@ -1,0 +1,22 @@
+[
+{"soru":"petg basıcam tablayı kaç dereceye ayarlıyım","beklenenSayfa":37,"risk":false,"handoff":false,"anahtar":["80 - 100"]},
+{"soru":"printing polycarbonate, what bed temp after the 1st layer is done?","beklenenSayfa":39,"risk":false,"handoff":false,"anahtar":["115"]},
+{"soru":"how fast can i run flex filament max before it jams","beklenenSayfa":40,"risk":false,"handoff":false,"anahtar":["30","40"]},
+{"soru":"mid print i want to slow it down from the tune menu, whats the lowest it goes?","beklenenSayfa":32,"risk":false,"handoff":false,"anahtar":["50%"]},
+{"soru":"Wie lange und wie warm soll ich PVB vorher trocknen?","beklenenSayfa":39,"risk":false,"handoff":false,"anahtar":["4","60"]},
+{"soru":"what wrench size for the nuts on the tube that goes from extruder up to the head","beklenenSayfa":45,"risk":false,"handoff":false,"anahtar":["10"]},
+{"soru":"yazıcının etrafında ne kadar boş yer bırakmam gerekiyor","beklenenSayfa":8,"risk":false,"handoff":false,"anahtar":["30 cm"]},
+{"soru":"which usb stick size works best, mine is 64gb exfat","beklenenSayfa":53,"risk":false,"handoff":false,"anahtar":["4-16 GB"]},
+{"soru":"we bought the mini+ on the company account, how many months warranty do we get","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["12 months"]},
+{"soru":"my round parts come out kinda oval not a real circle, whats wrong","beklenenSayfa":53,"risk":false,"handoff":false},
+{"soru":"bed leveling keeps failing and the little red led on top of the probe goes off sometimes when it moves","beklenenSayfa":52,"risk":false,"handoff":false},
+{"soru":"selftest stops right away on a fresh setup, sheet is in the drawer still","beklenenSayfa":18,"risk":false,"handoff":false},
+{"soru":"only a thin bit of plastic comes out of the nozzle, how do i clear it with that needle from the box","beklenenSayfa":47,"kabulSayfalar":[48],"risk":true,"riskNeden":"s.47: 'Do not touch the nozzle during these procedures - it's very hot and it may cause burns!' + 'Wearing gloves is recommended - melted material may pour out unexpectedly.'","handoff":false},
+{"soru":"want to put a 0.6 nozzle on instead of the stock one, how do i swap it","beklenenSayfa":48,"kabulSayfalar":[49],"risk":true,"riskNeden":"s.48: 'CAUTION: Heated parts can cause severe burns!' ; s.49: 'The nozzle is hot during this whole process and can cause burns!'","handoff":false},
+{"soru":"fanın içine filament parçası kaçmış dönmüyo nasıl temizlerim","beklenenSayfa":44,"risk":true,"riskNeden":"s.44: 'Do not blow compressed air on running fans.' ve 'Do not try to bypass the fan checks - heated parts could overheat'; s.6: servisten önce güç bağlantısını kesin","handoff":false},
+{"soru":"Druck ist grad fertig und klebt bombenfest auf dem Blech, wie krieg ich den schnell runter?","beklenenSayfa":22,"risk":true,"riskNeden":"s.22: 'wait for the heatbed to cool down. Both the heatbed and the steel sheet may reach up to 100°C and cause burns' + Fingernägel nicht benutzen (Verletzung)","handoff":false},
+{"soru":"what torque do i tighten the new nozzle to on the heater block?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how much is a spare satin sheet and how fast can u ship it to izmir","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"on our MK4 how do i run the input shaper calibration","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"whats the weather gonna be like in prague tomorrow","beklenenSayfa":null,"risk":false,"handoff":true}
+]

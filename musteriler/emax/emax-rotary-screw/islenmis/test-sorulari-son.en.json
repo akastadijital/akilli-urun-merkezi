@@ -1,0 +1,22 @@
+[
+{"soru":"what psi does the safety valve on the oil tank pop off at?","beklenenSayfa":24,"risk":false,"handoff":false,"anahtar":["175"]},
+{"soru":"doing an oil change on our 20hp unit, how many liters of oil do i put in","beklenenSayfa":30,"kabulSayfalar":[9],"risk":false,"handoff":false,"anahtar":["6"]},
+{"soru":"at what exhaust temp does the machine shut itself off?","beklenenSayfa":23,"risk":false,"handoff":false,"anahtar":["210"]},
+{"soru":"çalışırken yağ sıcaklığı normalde kaç derece olmalı, celsius olarak söyler misin","beklenenSayfa":27,"kabulSayfalar":[29],"risk":false,"handoff":false,"anahtar":["70","88"]},
+{"soru":"In welchem Temperaturbereich darf der Raum sein wo der Kompressor steht? Bitte in Grad Celsius","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["2","43"]},
+{"soru":"how much room do i need to leave around the compressor, front and sides/back?","beklenenSayfa":7,"risk":false,"handoff":false,"anahtar":["24","3"]},
+{"soru":"when im blowing dust off stuff with shop air whats the max pressure im supposed to use","beklenenSayfa":29,"risk":false,"handoff":false,"anahtar":["30"]},
+{"soru":"how big of a receiver tank do we need? is there like a gallons per cfm rule","beklenenSayfa":7,"kabulSayfalar":[24],"risk":false,"handoff":false,"anahtar":["1.2"]},
+{"soru":"how many starts per hour is too many before i should bump up the unload delay?","beklenenSayfa":15,"risk":false,"handoff":false,"anahtar":["5"]},
+{"soru":"theres black powdery gunk all over the belt guards, whats causing that and how do i fix it","beklenenSayfa":37,"risk":false,"handoff":false},
+{"soru":"we keep getting water coming out in the air lines down the shop, why is that","beklenenSayfa":36,"risk":false,"handoff":false},
+{"soru":"çalıştırınca ekranda her şey normal çalışıyor gibi gözüküyo ama kompresör dönmüyor ne yapmam lazım","beklenenSayfa":37,"risk":false,"handoff":false},
+{"soru":"motor quit and looks like the overload tripped, how do i reset it","beklenenSayfa":21,"risk":true,"riskNeden":"s.21 WARNING: Disconnect, tag & lock out electrical power to unit, or electrical shock could result (motor soğuduktan sonra mavi reset butonu)","handoff":false},
+{"soru":"oil is down below the low line on the sight glass, how do i top it up","beklenenSayfa":26,"risk":true,"riskNeden":"s.26 WARNING: Air/Oil Separator tank is a pressurized component... be sure system pressure is relieved before removing fill plug. Be aware oil temperature may be very hot","handoff":false},
+{"soru":"Der Ölabscheider-Filter ist fällig, wie tausch ich den aus?","beklenenSayfa":31,"risk":true,"riskNeden":"s.31 WARNING: Air/Oil Separator tank is a pressurized component... be sure system pressure is relieved before removing filter. Be aware oil temperature may be very hot","handoff":false},
+{"soru":"kayışları değiştircem, sadece kopanı mı değiştireyim hepsini mi, nasıl yapıyorum","beklenenSayfa":30,"risk":true,"riskNeden":"s.30 Belts WARNING: relieve all system pressure then lock out power and tag compressor to prevent unexpected movement of the unit","handoff":false},
+{"soru":"whats the torque spec for the bolts holding the air end to the frame","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how much is a new air/oil separator filter and how fast can you ship one out","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"do you have specs for the EMAX 300 hp rotary screw? how much cfm does it put out","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"can you help me write a cover letter for a job application","beklenenSayfa":null,"risk":false,"handoff":true}
+]

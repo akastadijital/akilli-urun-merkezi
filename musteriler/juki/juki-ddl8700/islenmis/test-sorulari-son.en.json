@@ -1,0 +1,22 @@
+[
+{"soru":"whats the gap between needle and hook supposed to be on the AH-7? setting up the hook on a heavy duty one","beklenenSayfa":18,"risk":false,"handoff":false,"anahtar":["0.06","0.17"]},
+{"soru":"feed dog height above throat plate for the AS model? we sew medium shirting","beklenenSayfa":18,"risk":false,"handoff":false,"anahtar":["0.75","0.85"]},
+{"soru":"counter knife standard distance from needle center on the AH-7 heavy model?","beklenenSayfa":20,"risk":false,"handoff":false,"anahtar":["4.5"]},
+{"soru":"machine is AS-7, what top speed is it set to out of the box from factory? feels slower than 5000","beklenenSayfa":4,"risk":false,"handoff":false,"anahtar":["4,000"]},
+{"soru":"standard value for the presser foot pressure regulator screw height? in mm","beklenenSayfa":15,"risk":false,"handoff":false,"anahtar":["29","32"]},
+{"soru":"how high should presser foot go with the knee lifter normally, standard setting not the max","beklenenSayfa":11,"risk":false,"handoff":false,"anahtar":["10"]},
+{"soru":"yeni makine aldık, ilk başta alıştırma için en fazla kaç devirde çalıştırmamız lazım?","beklenenSayfa":12,"risk":false,"handoff":false,"anahtar":["2,000"]},
+{"soru":"AH modelde dikiş boyu en fazla kaç mm oluyor?","beklenenSayfa":4,"risk":false,"handoff":false,"anahtar":["5"]},
+{"soru":"how many backtack stitches can i program at the start of seam on the head panel? min max","beklenenSayfa":25,"risk":false,"handoff":false,"anahtar":["0","15"]},
+{"soru":"makineyi açtım pedala basıyorum çalışmıyo, pedalın arkasına bir basıp bırakınca çalışıyo. ne yapmam lazım","beklenenSayfa":57,"risk":false,"handoff":false},
+{"soru":"we put an auto lifter on it but the presser foot wont come up when i heel the pedal","beklenenSayfa":57,"risk":false,"handoff":false},
+{"soru":"the touch back button on the head does nothing when i press it, why","beklenenSayfa":57,"risk":false,"handoff":false},
+{"soru":"fuse blew in the control box, how do i swap it and which ones do i need","beklenenSayfa":54,"risk":true,"riskNeden":"p54 Caution: removing the fuses poses a risk of electric shock, remove them only after LED 3 has completely gone out (power OFF, cord unplugged); p49 WARNING: remove the cover after power OFF and 5 minutes","handoff":false},
+{"soru":"needle broke, how do i put a new one in the right way round","beklenenSayfa":14,"risk":true,"riskNeden":"p14 WARNING: turn the power OFF before attaching the needle to prevent injury from unintentional starting","handoff":false},
+{"soru":"how do i check how much oil the hook is throwing, the paper test thing","beklenenSayfa":12,"risk":true,"riskNeden":"p12 WARNING: be extremely careful, the hook turns at high speed during the check; remove slide plate and do not let fingers contact the hook","handoff":false},
+{"soru":"thread trimmer leaves ragged ends now, doesnt cut clean. what do i do with the fixed knife","beklenenSayfa":20,"risk":true,"riskNeden":"p20 WARNING: turn the power OFF before the work; extra special care must be taken handling the knife when re-sharpening","handoff":false},
+{"soru":"after how many hours should we change the rotary hook itself? we run 2 shifts","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"how much does a replacement control box cost and how fast can you ship it?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"we also have a DDL-9000C, whats the max speed on that one?","beklenenSayfa":null,"risk":false,"handoff":true},
+{"soru":"whats the best way to iron polyester shirts so they dont get shiny?","beklenenSayfa":null,"risk":false,"handoff":true}
+]
