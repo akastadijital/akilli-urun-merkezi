@@ -751,7 +751,7 @@ const TEMAS_DISI = new Set(["free", "all", "other", "each", "operation", "area",
 export function temasNesneleri(metin: string): string[] {
   const n = ` ${normalize(metin)} `;
   const re =
-    /\b(?:contact with|touch(?:ing)?|away from|clear of|near|close to|into|reach (?:into|under)|caught (?:in|by)|between)\s+(?:(?:the|a|an|any|your|moving|rotating|running|sharp|hot)\s+)*([a-z]{3,})\b/g;
+    /\b(?:contact with|touch(?:ing)?|away from|clear of|out of|near|close to|into|under|inside|reach (?:into|under)|caught (?:in|by)|catching in|between)\s+(?:(?:the|a|an|any|your|moving|rotating|running|sharp|hot|cutting|drive)\s+)*([a-z]{3,})\b/g;
   const adlar = [...n.matchAll(re)]
     .map((m) => m[1])
     .filter((w) => !GENEL_NESNE.has(w) && !TEMAS_DISI.has(w) && !EL_PARMAK.test(` ${w} `));

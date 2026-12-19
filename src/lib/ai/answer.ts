@@ -1541,11 +1541,16 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     // Cevap kullanıcıya bir parçayla iş yaptırıyor ("Place the paper under the hook"), adım iş türü ya da risk sözcüğü
     // taşımıyor; dayandığı bölümde aynı parçaya el teması uyarısı var ("… not to allow your fingers to come in contact with
     // the hook"): o uyarı gösterilir (bağımsız sınav v0.1.59, JUKI kanca yağı: kaçan uyarı). Parça kılavuz dilindeki
-    // alıntıda da aranır (TR/DE cevap). Yalnız ekler; genel adlar ("machine") parça sayılmaz.
+    // alıntıda da aranır (TR/DE cevap; alıntı yoksa her parça yeter). Yalnız ekler; genel adlar ("machine") parça sayılmaz.
     if (gosterilen.length === 0 && cevapTalimatlari.length > 0) {
       const isMetni = ` ${normalize([...cevapTalimatlari, ...cevapTalimatlari.map(talimatAlintisi)].join(" "))} `;
+      // Farklı dilde cevap ve kılavuz alıntısı yok: nesne karşılaştırılamaz, şüphede uyar (güvenlik denetimi 2026-12-19, madde 4).
+      const joker = nesne.joker.some(Boolean);
       const el = kullanilanUyarilar.filter(
-        (u) => elTemasUyarisi(u) && ilgili(u) && temasNesneleri(u.metin).some((ad) => new RegExp(`\\b${ad}`).test(isMetni)),
+        (u) =>
+          elTemasUyarisi(u) &&
+          ilgili(u) &&
+          temasNesneleri(u.metin).some((ad) => joker || new RegExp(`\\b${ad}(?:s|es)?\\b`).test(isMetni)),
       );
       if (el.length > 0) {
         gosterilen = el;

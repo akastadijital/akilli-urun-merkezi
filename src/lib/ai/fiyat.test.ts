@@ -30,6 +30,10 @@ describe("fiyatSorusu", () => {
       "bu tabla kaça?",
       "JUKI yağının litresi kaç lira",
       "is it under $500?",
+      "how much is a replacement kit, I need two",
+      "how much are new blades, should I order two",
+      "kayış kaça alırım",
+      "can I get a price quote for a new motor",
     ])
       expect(fiyatSorusu(q), q).toBe(true);
   });
@@ -48,6 +52,12 @@ describe("fiyatSorusu", () => {
       "how much is the new belt supposed to deflect",
       "how much is one turn of the adjusting screw",
       "how much do i tighten the new belt",
+      "how much is the pressure set to",
+      "how much is the torque on the set screw",
+      "how much is the gap between the parts",
+      "how much is the new belt tension",
+      "basınç şalteri kaça ayarlanır",
+      "kayışı kaça sıkmalıyım",
       "how many tines on the 5 ft model",
       "nozul kaça kadar ısınır",
       "Wie viel Spiel braucht der neue Riemen?",
