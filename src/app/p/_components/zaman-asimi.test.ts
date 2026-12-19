@@ -13,5 +13,10 @@ describe("sohbet zaman aşımı", () => {
     expect(istemci).toBeGreaterThan(0);
     expect(sunucu.length).toBeGreaterThan(0);
     expect(istemci).toBeGreaterThan(sunucu.reduce((a, b) => a + b, 0) + 10_000);
+    // En uzun yol: son düzeltme turu DUZELTME_SON_MS'de başlar ve bir tam kılavuz çağrısı payı kadar sürer.
+    const sabit = (ad: string) => Number(new RegExp(`${ad} = ([\\d_]+)`).exec(saglayici + readFileSync(join(process.cwd(), "src/lib/ai/answer.ts"), "utf8"))?.[1].replaceAll("_", ""));
+    expect(sabit("DUZELTME_SON_MS")).toBeGreaterThan(0);
+    expect(sabit("TAM_CAGRI_PAYI_MS")).toBeGreaterThan(0);
+    expect(istemci).toBeGreaterThan(sabit("DUZELTME_SON_MS") + sabit("TAM_CAGRI_PAYI_MS") + 10_000);
   });
 });

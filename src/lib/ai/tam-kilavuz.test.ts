@@ -320,6 +320,15 @@ describe("tam kılavuz modu (deney)", () => {
     });
   });
 
+  it("3D'de seçilen parça tam modda LLM'e söylenir; kılavuzda olmayan etiket gitmez (Ö3)", async () => {
+    const { p, cagrilar } = sahte('{"answer":"","sourceIds":[],"warnings":[]}');
+    await answerQuestion(req("bunu nasıl temizlerim", { partContext: "basinc_sensoru" }), { store, provider: p, mod: "tam" });
+    expect(cagrilar[0].user).toContain('SELECTED PART (3D view): the user tapped the machine part "basinc_sensoru" (passages id=c1)');
+    const b = sahte('{"answer":"","sourceIds":[],"warnings":[]}');
+    await answerQuestion(req("bunu nasıl temizlerim", { partContext: "olmayan_parca" }), { store, provider: b.p, mod: "tam" });
+    expect(b.cagrilar[0].user).not.toContain("SELECTED PART");
+  });
+
   describe("düzeltme turu: sayı aklama koruması (madde 2) ve güvenilmez blok (madde 5)", () => {
     const p = (id: string, pageStart: number, sectionTitle: string, content: string): ChunkRecord => ({
       id,
@@ -389,6 +398,19 @@ describe("tam kılavuz modu (deney)", () => {
       const a = await sorK("how do I level the bed", prov);
       expect(a.answer).not.toContain("7 rotations");
       expect(a.sources.map((x) => x.pageStart)).toEqual([40]);
+    });
+
+    it("ilk cevapta değiştirilmiş sayı, başka atıftaki aynı sayıyla aklanamaz (güvenlik incelemesi 2026-12-20, Ö2)", async () => {
+      const t: ChunkRecord[] = [
+        p("n1", 10, "Nozzle change", "Tighten the new nozzle to 2.5 Nm."),
+        p("n2", 40, "Bed leveling", "Use 8 clips on the bed."),
+      ];
+      const st: ChunkStore = { load: async () => ({ productId: "p6", chunks: t, manualLocale: "en" }) };
+      const { p: prov } = sahte(
+        '{"mode":"answer","kind":"info","parts":[{"text":"Tighten the new nozzle to 8 Nm.","quote":"Tighten the new nozzle to 2.5 Nm.","id":"n1","check":0}],"sourceIds":["n1","n2"],"warnings":[],"question":"","options":[]}',
+      );
+      const a = await answerQuestion(req("how tight is the nozzle", { locale: "en" }), { store: st, provider: prov, mod: "tam" });
+      expect(a?.answer).not.toContain("8 Nm");
     });
 
     it("önceki ham cevap güvenilmez blokta gider", async () => {

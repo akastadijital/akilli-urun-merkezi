@@ -33,7 +33,7 @@ type Msg =
 
 // Sunucu takılırsa "Kılavuz taranıyor…" sonsuza kadar kalmasın. Sunucunun en uzun yolu (sorgu yeniden yazma 20 sn +
 // cevap 30 sn, src/lib/ai/provider.ts) bunun altında kalmalı; yoksa geçerli cevap kesilir.
-export const SOHBET_ZAMAN_ASIMI_MS = 90_000;
+export const SOHBET_ZAMAN_ASIMI_MS = 120_000;
 
 // Ölçümle aynı oturum kimliği (src/lib/oturum.ts; http yerel ağda da çalışır).
 const sessionId = (): string => oturumKimligi();
