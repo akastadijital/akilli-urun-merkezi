@@ -85,9 +85,9 @@ test.describe("/p/pk-200 servis asistanı", () => {
     await page.goto("/p/pk-200");
     await sor(page, "bant takıldı");
     await expect(page.getByText("Kılavuz taranıyor…")).toBeVisible();
-    await page.clock.fastForward(60_000);
-    await expect(page.getByText("Kılavuz taranıyor…")).toBeVisible(); // en uzun sunucu yolu (50 sn) kesilmez
-    await page.clock.fastForward(31_000);
+    await page.clock.fastForward(95_000);
+    await expect(page.getByText("Kılavuz taranıyor…")).toBeVisible(); // en uzun sunucu yolu (tam kılavuz ~85 sn) kesilmez
+    await page.clock.fastForward(26_000);
     await expect(page.getByText(/Sunucuya şu an ulaşılamıyor/)).toBeVisible();
     await expect(page.getByText("Kılavuz taranıyor…")).toHaveCount(0);
     await ctx.close();
