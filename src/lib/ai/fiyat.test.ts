@@ -20,6 +20,16 @@ describe("fiyatSorusu", () => {
       "Was kostet ein neuer Greifer?",
       "Wie hoch ist der Preis für eine neue Spulenkapsel?",
       "What are the running costs per hour?",
+      // Bağımsız sınav v0.1.59: "cost/price" sözcüğü olmadan fiyat (uydurma: parça listesindeki adetle cevaplandı).
+      "how much is a full set of replacement tines for the 5'?",
+      "how much are the replacement blades",
+      "how much for a spare belt?",
+      "how much is a new 15hp unit",
+      "Wie teuer ist ein neuer Greifer?",
+      "yedek bıçak pahalı mı",
+      "bu tabla kaça?",
+      "JUKI yağının litresi kaç lira",
+      "is it under $500?",
     ])
       expect(fiyatSorusu(q), q).toBe(true);
   });
@@ -34,6 +44,14 @@ describe("fiyatSorusu", () => {
       "what pressure should the regulator be set to",
       "how much does the machine weigh",
       "Was kostet mich die Garantie?",
+      "how much is the oil capacity",
+      "how much is the new belt supposed to deflect",
+      "how much is one turn of the adjusting screw",
+      "how much do i tighten the new belt",
+      "how many tines on the 5 ft model",
+      "nozul kaça kadar ısınır",
+      "Wie viel Spiel braucht der neue Riemen?",
+      "Die Steuerung zeigt E-12",
     ])
       expect(fiyatSorusu(q), q).toBe(false);
   });

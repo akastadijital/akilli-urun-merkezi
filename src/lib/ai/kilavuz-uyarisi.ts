@@ -564,7 +564,7 @@ const OGE_SINIRI =
   /[.;:()]|\s(before|after|to|when|while|until|so|in order|if|because|unless|during|by|from|on|at|into|with|making|performing|doing|beginning|starting|carrying|attempting|working|conducting|undertaking|storing|using|operating|leaving|transporting)\s/;
 const BELIRLEYICI = new Set(["the", "a", "an", "any", "your", "all", "both", "each"]);
 const GENEL_NESNE = new Set([
-  "machine", "machines", "unit", "units", "saw", "printer", "compressor", "tiller", "tractor", "equipment", "product",
+  "machine", "machines", "unit", "units", "saw", "printer", "compressor", "tiller", "tractor", "grinder", "equipment", "product",
   "device", "accessory", "accessories", "part", "parts", "tool", "tools", "and", "or", "of", "on", "in", "it", "them", "this",
   "that", "these", "any", "work", "with", "from", "for", "the", "to", "when", "while", "procedure", "procedures", "has",
   "have", "had", "is", "are", "was", "were", "been", "will", "must", "should", "can", "may", "not", "both", "each", "every",
@@ -740,5 +740,23 @@ export function elTemasUyarisi(u: KilavuzUyarisi): boolean {
   if (u.turler.includes("sicak") || u.turler.includes("kimyasal")) return false;
   return u.turler.includes("hareketli") || EL_PARMAK.test(` ${normalize(u.metin)} `);
 }
+/**
+ * El teması uyarısının nesnesi: elin/parmağın değmemesi gereken parça ("… fingers to come in contact with the hook" → hook,
+ * "keep hands away from the blade" → blade). Yalnız İngilizce söz dizimi; makinenin kendisi ve genel adlar nesne sayılmaz.
+ * Bağımsız sınav v0.1.59 (JUKI): "Place the paper under the hook immediately after the machine stops running" cevabı uyarısızdı;
+ * aynı prosedürün kanca uyarısı vardı ama adım risk sözcüğü taşımadığı için seçilmedi.
+ */
+/** Temas kalıbından sonra gelen ama parça olmayan sözcükler ("clear of free …"). */
+const TEMAS_DISI = new Set(["free", "all", "other", "each", "operation", "area", "way"]);
+export function temasNesneleri(metin: string): string[] {
+  const n = ` ${normalize(metin)} `;
+  const re =
+    /\b(?:contact with|touch(?:ing)?|away from|clear of|near|close to|into|reach (?:into|under)|caught (?:in|by)|between)\s+(?:(?:the|a|an|any|your|moving|rotating|running|sharp|hot)\s+)*([a-z]{3,})\b/g;
+  const adlar = [...n.matchAll(re)]
+    .map((m) => m[1])
+    .filter((w) => !GENEL_NESNE.has(w) && !TEMAS_DISI.has(w) && !EL_PARMAK.test(` ${w} `));
+  return [...new Set(adlar.map(tekilAd))];
+}
+
 /** El/parmak/vücut sözcüğü (tr/en/de). Yalnız "dokunmayın" yetmez: "Sıcak nozula dokunmayın" sıcak yüzey uyarısıdır. */
 const EL_PARMAK = /\b(hands?|fingers?|body|clothing|hair|parmak\w*|el(ler)?(inizi|iniz)|hand(e|en)?|finger\w*|kleidung|haare)\b/;
