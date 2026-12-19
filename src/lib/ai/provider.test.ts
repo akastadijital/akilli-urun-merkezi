@@ -153,6 +153,14 @@ describe("createClaudeProvider geçici hatada tek yeniden deneme (aynı süre pa
     expect(g).toHaveBeenCalledTimes(2);
   });
 
+  it("max_tokens'ta kesilen metin cevap sayılmaz, yeniden denenmez", async () => {
+    const kesik = { content: [{ type: "text", text: '{"mode":"answer","parts":[{"text":"1. Schritt' }], stop_reason: "max_tokens" };
+    const f = vi.fn(async () => cevap(kesik));
+    vi.stubGlobal("fetch", f);
+    await expect(createClaudeProvider("k").complete({ system: "s", user: "u" })).rejects.toThrow("cevabı kesildi");
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
   it("ağ kopması (fetch TypeError) geçicidir, zaman aşımı değildir", async () => {
     const f = vi.fn().mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValueOnce(cevap(metin));
     vi.stubGlobal("fetch", f);

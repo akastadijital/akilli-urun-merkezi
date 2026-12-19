@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ButceAsildi, gunlukLimitOku, VARSAYILAN_GUNLUK_LIMIT, withBudget } from "./butce";
+import { ButceAsildi, gunlukLimitOku, onbelleksizCalistir, VARSAYILAN_GUNLUK_LIMIT, withBudget } from "./butce";
 import { pickProvider, type LlmProvider } from "./provider";
 
 function sahte(): LlmProvider & { cagri: ReturnType<typeof vi.fn> } {
@@ -8,6 +8,17 @@ function sahte(): LlmProvider & { cagri: ReturnType<typeof vi.fn> } {
 }
 
 describe("withBudget", () => {
+  it("ölçüm kipinde (onbelleksizCalistir) önbellek okunmaz; dışında okunur", async () => {
+    const s = sahte();
+    const p = withBudget(s, { gunlukLimit: 10 });
+    await p.complete({ system: "s", user: "1" });
+    await p.complete({ system: "s", user: "1" });
+    expect(s.cagri).toHaveBeenCalledTimes(1);
+    await onbelleksizCalistir(() => p.complete({ system: "s", user: "1" }));
+    await onbelleksizCalistir(() => p.complete({ system: "s", user: "1" }));
+    expect(s.cagri).toHaveBeenCalledTimes(3);
+  });
+
   it("limit dolunca gerçek sağlayıcıyı çağırmadan ButceAsildi fırlatır", async () => {
     const s = sahte();
     const p = withBudget(s, { gunlukLimit: 2, onbellek: false });
