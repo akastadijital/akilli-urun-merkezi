@@ -124,7 +124,7 @@ async function sunucuyaSor(
     await new Promise((r) => setTimeout(r, deneme === 0 ? aralik : 60_000));
     const res = await fetch(`${adres}/api/chat`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(process.argv.includes("--ayrinti") ? { "x-ai-tani": "1" } : {}) },
       body: JSON.stringify({ ...istek, sessionId: randomUUID() }),
       signal: AbortSignal.timeout(120_000),
     });
@@ -258,7 +258,12 @@ async function main() {
             ...(choiceChunkId ? { choiceChunkId } : {}),
           };
           return adres
-            ? sunucuyaSor(adres, istek, aralik)
+            ? sunucuyaSor(adres, istek, aralik).then((c) => {
+                // Sunucu tanısı (yalnız TEST masaüstü sunucusu, src/app/api/chat/route.ts taniAcik): aynı biçimde rapora.
+                const t = (c as (ChatAnswer & { tani?: string[] }) | null)?.tani;
+                if (ayrintili && Array.isArray(t)) for (const x of t) tanilar.push(`- Tanı ${tek(x, 2500)}`);
+                return c;
+              })
             : answerQuestion(istek, {
                 store,
                 provider,

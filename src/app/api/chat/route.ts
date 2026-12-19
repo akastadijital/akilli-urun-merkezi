@@ -14,6 +14,7 @@ import { AZAMI_SOHBET_GOVDE, sinirliGovdeOku } from "@/lib/govde";
 import { getServiceSupabase } from "@/lib/supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 import { parseChatRequest } from "@/lib/validate";
+import { taniAcik } from "@/lib/ai/tani";
 
 const perSession = createRateLimiter({ limit: 20, windowMs: 10 * 60_000 });
 const perIp = createRateLimiter({ limit: 60, windowMs: 10 * 60_000 });
@@ -109,9 +110,17 @@ export async function POST(request: Request) {
     if (!backend) return Response.json(aktarmaCevabi(req));
 
     // Demo sohbeti gerçek ürün istatistiğine (chat_logs, aylık rapor) karışmaz: kayıt yazılmaz.
-    const answer = await answerQuestion(req, { ...backend, log: req.demo ? undefined : backend.log, provider: pickProvider(), sayfaDili });
+    const tanilar: string[] = [];
+    const tani = taniAcik(request) ? (ad: string, veri: string) => void tanilar.push(`${ad}: ${veri}`) : undefined;
+    const answer = await answerQuestion(req, {
+      ...backend,
+      log: req.demo ? undefined : backend.log,
+      provider: pickProvider(),
+      sayfaDili,
+      ...(tani ? { tani } : {}),
+    });
     if (!answer) return Response.json({ error: "not_found" }, { status: 404 });
-    return Response.json(answer);
+    return Response.json(tani ? { ...answer, tani: tanilar } : answer);
   } catch (err) {
     console.error("/api/chat hatası:", err instanceof Error ? err.message : err);
     // Hata durumunda da uydurmayız: servise aktar (riskli soruda uyarıyla).
