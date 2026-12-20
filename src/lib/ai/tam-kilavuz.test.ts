@@ -392,6 +392,29 @@ describe("tam kılavuz modu (deney)", () => {
       expect(olaylar).toContain("duzeltme_uzak_atif");
     });
 
+    it("düzeltme turunda LLM 'kılavuzda yok' derse ilk cevabın parçası alıntılanmaz, servise aktarılır (canlı v0.1.70: EMAX 250 HP)", async () => {
+      const olaylar: string[] = [];
+      const { p: prov } = sahte([
+        '{"answer":"There is no 250 Nm nozzle; tighten the new one to 2.5 Nm.","sourceIds":["k2"],"warnings":[]}',
+        '{"mode":"none","answer":"","sourceIds":[],"warnings":[]}',
+      ]);
+      const a = await sorK("what torque for the 250 nozzle", prov, olaylar);
+      expect(a.handoff).toBe(true);
+      expect(a.sources).toEqual([]);
+      expect(a.answer).not.toContain("2.5 Nm");
+      expect(olaylar).toContain("duzeltme_vazgecti");
+      // Riskli soruda servise aktarılırken kırmızı uyarı kalır (güvenlik denetçisi 2026-12-21).
+      const riskli = sahte([
+        '{"answer":"Heat the nozzle and tighten the new one to 250 Nm.","sourceIds":["k1"],"warnings":[]}',
+        '{"mode":"none","answer":"","sourceIds":[],"warnings":[]}',
+      ]);
+      const r = await sorK("the nozzle is hot, how do I change it and what torque", riskli.p);
+      expect(r.handoff).toBe(true);
+      expect(r.risk).toBe(true);
+      expect(r.warning).toBeTruthy();
+      expect(r.answer).not.toContain("250 Nm");
+    });
+
     it("aynı bölümün '(part N)' parçasından düzeltme kabul edilir (canlı tanı: JUKI E499, s.57 → s.59)", async () => {
       const t: ChunkRecord[] = [
         p("h1", 57, "4. Error codes", "E000 Execution of data initialization. E003 Disconnection of synchronizer connector."),

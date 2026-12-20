@@ -1319,6 +1319,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       if (c.mod === "answer") {
         hamaEkle(c.answer);
         let eksik = dayanaksizSayilar(c.answer, c.used);
+        /**
+         * Düzeltme turunda LLM "kılavuzda yok" dedi: ilk cevabın parçası alıntılanmaz, servise aktarılır (parça modundaki kural).
+         * Canlı ölçüm v0.1.70: EMAX'ta kılavuzda olmayan "250 HP" sorulunca ilk cevap 25 HP modelini anlattı, düzeltmede LLM
+         * "none" dedi, yine de s.3 model tablosu alıntılanıyordu. Yalnız "none": düzeltme de dayanaksız gelirse ya da çağrı
+         * düşerse ilk atfın alıntısı kalır (ölçülmüş karar, v0.1.48). Bozuk çıktı da "none" okunur; hata güvenli yönde (aktarma).
+         */
+        let vazgecti = false;
         if (eksik.length > 0 && !duzeltildi && duzeltmeVakti()) {
           // Tek düzeltme turu (canlı deneme 2026-12-10: doğru cevaplar, sayısı kaynak gösterilmeyen parçadan geldiği için
           // alıntıya düşüyordu). Sistem metni aynı, önbellekten okunur. Yine dayanaksızsa alıntı; sağlayıcı hatası da alıntı.
@@ -1341,6 +1348,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
                 eksik = [];
                 deps.izle?.("duzeltme_kabul");
               } else deps.izle?.("duzeltme_uzak_atif");
+            } else if (p2.mod === "none") {
+              vazgecti = true;
+              deps.izle?.("duzeltme_vazgecti");
             } else deps.izle?.("duzeltme_red");
           } catch (err) {
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
@@ -1348,7 +1358,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         }
         const k: Kabul = eksik.length === 0 ? dayanakliKabul(c, loaded.chunks) : { ok: false, atilan: [], sayilar: eksik };
         if (k.ok) kontrolKur(c, k);
-        else reddedildi(c);
+        // body boş kalır: ilk cevap risk için tarandı (hamaEkle); aşağıda servise aktarılır.
+        else if (!vazgecti) reddedildi(c);
       }
     } catch (err) {
       llmDustu(err);
