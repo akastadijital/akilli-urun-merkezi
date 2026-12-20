@@ -249,7 +249,7 @@ export function yasakKorunur(alinti: Set<OlumsuzSinif>, metin: Set<OlumsuzSinif>
  * küçük harfle başlıyorsa sayfa düzeni kaynaklı satır kaymasıdır, sınır değildir). Alıntı parçada birden çok yerde geçiyorsa
  * herhangi biri olumsuzsa olumsuz (şüphede yasak). Alıntı parçada sözcük sözcük bulunamazsa yalnızca alıntıya bakılır.
  */
-export function alintiBaglamiSinif(alinti: string, c: ChunkRecord): Set<OlumsuzSinif> {
+export function alintiBaglamiSinif(alinti: string, c: ChunkRecord, hucreSiniri = false): Set<OlumsuzSinif> {
   const q = duz(alinti).trim().split(" ").filter(Boolean);
   if (q.length === 0) return olumsuzSinif(alinti);
   const metin = `${c.sectionTitle}\n${c.content}`.replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, "");
@@ -262,7 +262,7 @@ export function alintiBaglamiSinif(alinti: string, c: ChunkRecord): Set<OlumsuzS
   // j-1 ile j arasında yan cümle sınırı var mı
   const sinir = (j: number) => {
     const ara = metin.slice(toklar[j - 1].son, toklar[j].bas);
-    return /[.!?;:,]/.test(ara) || (/\n/.test(ara) && !/^\p{Ll}/u.test(toklar[j].ham));
+    return (hucreSiniri ? /[.!?;:,|]/ : /[.!?;:,]/).test(ara) || (/\n/.test(ara) && !/^\p{Ll}/u.test(toklar[j].ham));
   };
   const sinif = new Set<OlumsuzSinif>();
   let bulundu = false;
@@ -283,6 +283,26 @@ export function alintiBaglamiSinif(alinti: string, c: ChunkRecord): Set<OlumsuzS
   }
   return bulundu ? sinif : olumsuzSinif(alinti);
 }
+/** Arıza tablosunun belirti hücresi etiketi ("Problem:", "Symptom:", "Störung:", "Arıza:"). */
+const BELIRTI_ETIKETI = /^\s*(?:problem|symptom|fault|trouble|storung|fehler|ariza|belirti|sorun)\s*[:\-–]/;
+
+/**
+ * Arıza tablosu satırında ("Problem: Drive belts do not turn | Cause: Worn or missing friction rings | Correction: Replace
+ * friction rings") başta duran BELİRTİ hücresi, cümle onun hiçbir içerik köküne değinmiyorsa yasak denetiminden çıkarılır:
+ * belirtinin olumsuzluğu ("do not turn") bir yasak değildir, ama nedeni ve düzeltmeyi anlatan cümleyi reddettiriyordu (canlı
+ * kayıt v0.1.70). Yalnızca "|" ile ayrılmış ve belirti etiketiyle başlayan ilk hücre atılır; düz metindeki ve etiketsiz
+ * hücredeki olumsuzluk (gerçek yasak: "Clear the jam by hand | Never reach inside …") her zaman korunur. Yalnızca aynı dilde.
+ * Hücre atıldıysa yeni alıntıyı, atılmadıysa undefined döndürür.
+ */
+export function ilgisizUcuAt(alinti: string, metin: string): string | undefined {
+  const hucreler = alinti.split("|");
+  if (hucreler.length < 2 || !BELIRTI_ETIKETI.test(normalize(hucreler[0]))) return undefined;
+  const k = kokler(hucreler[0].replace(BELIRTI_ETIKETI, ""));
+  const metinKok = new Set(kokler(metin));
+  if (k.length === 0 || k.some((w) => metinKok.has(w))) return undefined;
+  return hucreler.slice(1).join("|").trim();
+}
+
 /** Alıntının yan cümlesinde herhangi bir olumsuzluk var mı (sınıfı ne olursa olsun). */
 export const alintiBaglamiOlumsuz = (alinti: string, c: ChunkRecord): boolean => alintiBaglamiSinif(alinti, c).size > 0;
 /**
@@ -401,6 +421,172 @@ export function zamirOnculu(alinti: string, c: ChunkRecord): string {
   return o.length === 1 && o[0].length <= ONCUL_SINIR ? o[0] : "";
 }
 
+/**
+ * Yan cümle başlatan bağlaç (tr/en/de): içeren yan cümle burada biter. "and/und/ve" bilerek yok (ad öbeğini de bağlar: "between the
+ * needle and the hook").
+ */
+const YAN_CUMLE_BAGLACI =
+  /(?<![\p{L}\p{N}])(?:or|but|while|if|when|whenever|unless|until|before|after|oder|aber|wenn|falls|bevor|nachdem|w[aä]hrend|bis|veya|ya da|ama|fakat|e[gğ]er|sonra|[oö]nce|iken)(?![\p{L}\p{N}])/giu;
+/** Alıntıyı içeren kılavuz yan cümlesi en çok bu uzunlukta (sınırsız tablo/paragraf artığı yan cümle sayılmaz). */
+const ICEREN_CUMLE_SINIR = 350;
+/** İçeren yan cümleyle ölçümde cümlenin köklerinin en az bu oranı alıntı + yan cümlede olmalı (olağan eşikten sıkı). */
+const ICEREN_ORTUSME_ESIK = 0.6;
+/** Cümle, alıntısının köklerinin en az bu oranını taşımalı (içeren cümleyle ölçüm alıntıyı anlatan cümleye yapılır). */
+const ICEREN_ALINTI_PAYI = 0.5;
+
+/**
+ * Birebir alıntının parçadaki her geçişini içeren kılavuz cümlesi (alıntı birden çok cümleye yayılıyorsa hepsi). Cümle sınırı:
+ * nokta/ünlem/soru işaretinin ardından büyük harf, madde numarası ya da madde işareti; tablo hücresi ayracı "|"; büyük harf ya
+ * da madde ile başlayan yeni satır. "No. 1", "approx. 10" gibi kısaltmalar cümleyi kısaltır (yalnızca daha tutucu). Alıntı
+ * parçada sözcük sözcük bulunamazsa [].
+ */
+function icerenCumleler(alinti: string, c: ChunkRecord, yanCumle = true): string[] {
+  const q = duz(alinti).trim().split(" ").filter(Boolean);
+  if (q.length === 0) return [];
+  const metin = c.content.replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, "");
+  const toklar = [...metin.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => ({
+    bas: m.index,
+    son: m.index + m[0].length,
+    n: normalize(m[0]).replace(/[^\p{L}\p{N}]+/gu, ""),
+  }));
+  const sinirlar = [
+    0,
+    ...[...metin.matchAll(/[.!?](?=\s+(?:\p{Lu}|\(?\d{1,2}[.)]\s|[•*\-–]\s))|[|]|\n(?=\s*(?:\p{Lu}|\(?\d{1,2}[.)]|[•*\-–]))/gu)].map(
+      (m) => m.index + 1,
+    ),
+    ...(yanCumle ? [...metin.matchAll(YAN_CUMLE_BAGLACI)].map((m) => m.index) : []),
+    metin.length,
+  ];
+  const sonuc: string[] = [];
+  for (let i = 0; i + q.length <= toklar.length; i++) {
+    let k = 0;
+    while (k < q.length && toklar[i + k].n === q[k]) k++;
+    if (k < q.length) continue;
+    const bas = Math.max(...sinirlar.filter((x) => x <= toklar[i].bas));
+    const son = Math.min(...sinirlar.filter((x) => x >= toklar[i + q.length - 1].son));
+    sonuc.push(metin.slice(bas, son).replace(/^[\s|]+|[\s|]+$/g, ""));
+  }
+  return sonuc;
+}
+
+/**
+ * Karşıt sözcük çiftleri (tr/en/de, sadeleştirilmiş). İçeren cümleden ödünç alınan sözcük alıntıdaki bir sözcüğün karşıtıysa
+ * cümle alıntının dediğini değil cümlenin öbür yan cümlesini anlatıyordur: "Turn the screws counterclockwise to increase tension
+ * or clockwise to decrease tension" cümlesinden "counterclockwise to increase tension" alıntısıyla "Turn the screws clockwise to
+ * increase tension" kök torbasında tutar, anlamı terstir.
+ */
+const KARSIT: [string[], string[]][] = [
+  [["clockwise"], ["counterclockwise", "anticlockwise", "counter"]],
+  [["increase", "increases", "increased", "increasing", "raise", "raises", "higher", "more", "larger", "bigger", "longer", "faster", "tighter"],
+    ["decrease", "decreases", "decreased", "decreasing", "reduce", "reduces", "reduced", "lower", "less", "smaller", "shorter", "slower", "looser"]],
+  [["tighten", "tightens", "tightened"], ["loosen", "loosens", "loosened"]],
+  [["open", "opens", "opened"], ["close", "closes", "closed"]],
+  [["upper", "above"], ["lower", "below"]],
+  [["left"], ["right"]],
+  [["maximum"], ["minimum"]],
+  [["start", "starts"], ["stop", "stops"]],
+  [["uhrzeigersinn"], ["gegen"]],
+  [["erhohen", "erhoht", "vergrossern", "vergrossert", "mehr", "grosser", "hoher", "langer", "schneller", "fester"],
+    ["verringern", "verringert", "reduzieren", "reduziert", "verkleinern", "verkleinert", "weniger", "kleiner", "niedriger", "kurzer", "langsamer"]],
+  [["festziehen", "anziehen", "angezogen", "festgezogen"], ["losen", "gelost", "lockern", "gelockert"]],
+  [["offnen", "geoffnet"], ["schliessen", "geschlossen"]],
+  [["oben", "obere", "oberen"], ["unten", "untere", "unteren"]],
+  [["links"], ["rechts"]],
+  [["yonunde"], ["tersine", "ters"]],
+  [["artirin", "artirmak", "artar", "artirir", "fazla", "buyuk", "yuksek", "uzun", "hizli", "sikin", "sikmak"],
+    ["azaltin", "azaltmak", "azalir", "azaltir", "az", "kucuk", "dusuk", "kisa", "yavas", "gevsetin", "gevsetmek"]],
+  [["acin", "acmak", "acik", "acarak"], ["kapatin", "kapatmak", "kapali", "kapatarak"]],
+  [["before"], ["after"]],
+  [["vorher", "bevor"], ["nachher", "nachdem"]],
+  [["once", "onceden"], ["sonra", "sonradan"]],
+  [["enable", "enabled", "activate", "activated"], ["disable", "disabled", "deactivate", "deactivated"]],
+  [["hot", "warm", "heated"], ["cold", "cool", "cooled"]],
+  [["heiss", "warm"], ["kalt", "abgekuhlt"]],
+  [["sicak"], ["soguk"]],
+  [["wet", "moist"], ["dry"]],
+  [["nass", "feucht"], ["trocken"]],
+  [["islak", "nemli"], ["kuru"]],
+  [["full"], ["empty"]],
+  [["connect", "connected", "plug", "plugged"], ["disconnect", "disconnected", "unplug", "unplugged"]],
+  [["fill", "filled"], ["drain", "drained"]],
+  [["lock", "locked"], ["unlock", "unlocked"]],
+  [["forward"], ["reverse", "backward"]],
+  [["push"], ["pull"]],
+  [["einschalten", "eingeschaltet"], ["ausschalten", "ausgeschaltet"]],
+  [["takin", "takmak", "baglayin", "baglamak", "doldurun"], ["cikarin", "cikarmak", "ayirin", "ayirmak", "bosaltin"]],
+  [["sol", "sola"], ["sag", "saga"]],
+  [["yukari", "ust"], ["asagi", "alt"]],
+];
+/** Karşıt eşlemesinde çekim farkı sayılmaz: ≥4 harfli sözcük kökle (tightening ~ tighten), kısa sözcük aynen ("on", "off"). */
+const karsitBicim = (w: string) => (w.length >= 4 ? kok(w) : w);
+const KARSIT_BICIM: [Set<string>, Set<string>][] = KARSIT.map(([a, b]) => [new Set(a.map(karsitBicim)), new Set(b.map(karsitBicim))]);
+/** Sözcükle alıntı sözcüklerinden biri karşıt mı (çift içinde, kökle). */
+const karsitVar = (w: string, alintiSozcukleri: Set<string>): boolean => {
+  const f = karsitBicim(w);
+  const a = new Set([...alintiSozcukleri].map(karsitBicim));
+  return KARSIT_BICIM.some(([x, y]) => (x.has(f) && [...y].some((k) => a.has(k))) || (y.has(f) && [...x].some((k) => a.has(k))));
+};
+const sozcukler = (t: string) => new Set(normalize(t).replace(/[’']/g, "").match(/[\p{L}\p{N}]+/gu) ?? []);
+
+/** Sayı + birim ("17mm", "16a", "3500sti") model kodu değil değerdir. */
+const SAYI_BIRIM = /^\d+(?:[.,]\d+)?(?:mm|cm|kg|v|a|w|kw|hz|psi|bar|nm|rpm|sti|min|ft|in|gal|lbs|db)$/;
+/** Model/parça kodları: harf ve rakam taşıyan, kısa çizgiyle bağlı sözcük öbeği ("ddl-8700ah-7", "b16a", "m3"). */
+const kodlar = (t: string) =>
+  new Set((normalize(t).match(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu) ?? []).filter((w) => /\p{L}/u.test(w) && /\d/.test(w) && !SAYI_BIRIM.test(w)));
+/** Kodların dışındaki sayılar ("4,000" → 4.000; ondalık virgül noktaya). */
+function sayilar(t: string): Set<string> {
+  const kod = kodlar(t);
+  const n = (normalize(t).match(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*|[.,]/gu) ?? []).filter((w) => !kod.has(w)).join(" ").replace(/ ([.,]) (?=\d)/g, "$1");
+  return new Set((n.match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => x.replace(",", ".")));
+}
+
+/**
+ * Cümle alıntının bir sözcüğünü karşıtıyla değiştirmiş mi: cümlede alıntıda olmayan bir sözcük var, karşıtı alıntıda, ve cümle o
+ * karşıtı taşımıyor ("Add coolant while the engine is cold" alıntısıyla "Add coolant while the engine is warm"; kök torbası
+ * tutar, anlamı terstir). Her alıntılı cümleye uygulanır (güvenlik incelemesi 2026-12-21).
+ */
+function karsitDegisim(metin: string, alinti: string): boolean {
+  const a = sozcukler(alinti);
+  const m = sozcukler(maddesiz(metin));
+  const mBicim = new Set([...m].map(karsitBicim));
+  const aBicim = new Set([...a].map(karsitBicim));
+  return [...m].some((w) => {
+    if (a.has(w) || aBicim.has(karsitBicim(w))) return false;
+    const f = karsitBicim(w);
+    return KARSIT_BICIM.some(([x, y]) => {
+      const karsi = x.has(f) ? y : y.has(f) ? x : undefined;
+      return !!karsi && [...karsi].some((k) => aBicim.has(k) && !mBicim.has(k));
+    });
+  });
+}
+
+/**
+ * İçeren cümleyle ölçümde cümlenin alıntıda olmayıp içeren cümleden aldığı ("ödünç") bilgiler güvenli mi:
+ * - Cümledeki her sayı alıntıda olmalı: değer içeren cümleden ödünç alınamaz (aynı cümledeki başka modelin değeri anlatılmasın:
+ *   "Provide a clearance of 0.04 mm to 0.1 mm (DDL-8700AH-7 : 0.06 to 0.17mm)").
+ * - Alıntıda olmayan model/parça kodu, alıntının geçtiği BÜTÜN içeren cümlelerde olmalı (tablo satırının konusu; alıntı iki
+ *   satırda geçiyorsa hangi modeli anlattığı belirsiz).
+ * - Ödünç sözcük de bütün içeren cümlelerde olmalı ve alıntıdaki bir sözcüğün karşıtı olamaz (KARSIT).
+ */
+function oduncGuvenli(metin: string, alinti: string, icerenler: string[]): boolean {
+  const g = maddesiz(metin);
+  const aSayi = sayilar(alinti);
+  if ([...sayilar(g)].some((x) => !aSayi.has(x))) return false;
+  const aKod = kodlar(alinti);
+  // Alıntıda olmayan kod: her içeren yan cümlede tek kod olmalı ve o olmalı (birleşmiş tablo satırında iki model varsa değer
+  // hangisine ait belirsiz: "DDL-8700A: 0.06 to 0.17mm DDL-8700B: 0.08 to 0.20mm").
+  if ([...kodlar(g)].some((k) => !aKod.has(k) && !icerenler.every((m) => { const km = kodlar(m); return km.size === 1 && km.has(k); })))
+    return false;
+  const a = sozcukler(alinti);
+  const hepsi = icerenler.map(sozcukler);
+  for (const w of sozcukler(g)) {
+    if (a.has(w) || /\d/.test(w) || !hepsi.some((h) => h.has(w))) continue;
+    if (!hepsi.every((h) => h.has(w))) return false;
+    if (karsitVar(w, a)) return false;
+  }
+  return true;
+}
+
 /** Birebir olmayan (yakın) alıntı en az bu kadar kök taşımalı ve gösterilen parçada olmalı. */
 const MIN_YAKIN_KOK = 6;
 /** Alıntısız (eski biçim) cümle, kullanılan parçaların köklerinin en az bu oranını paylaşmalı (aynı dil). */
@@ -504,7 +690,12 @@ export function dayanakDenetle(
       // köklerle ölçülemez, ama "sensörü devre dışı bırakın" gibi riskli iddia ilgisiz alıntıyla geçmesin).
       // Yasak: alıntının parçadaki yan cümlesindeki olumsuzluk cümlede aynı yerde (yüklem, koşul, "without") olmalı; yüklem yasağı
       // her yeri karşılar (yalnızca birebir alıntıda bağlam bilinir).
-      let alintiSinifi = kaynak && birebir(kaynak) ? alintiBaglamiSinif(alinti, kaynak) : olumsuzSinif(alinti);
+      // Yasak denetimi arıza tablosunun cümlenin değinmediği belirti hücresini saymaz (`ilgisizUcuAt`; yalnızca aynı dilde).
+      // Kırpılan alıntının bağlamı "|" hücre sınırında biter (atılan belirti hücresi yan cümle bağlamına geri girmesin).
+      const kirpik = ayniDil ? ilgisizUcuAt(alinti, maddesiz(metin)) : undefined;
+      const yasakAlinti = kirpik ?? alinti;
+      let alintiSinifi =
+        kaynak && birebir(kaynak) ? alintiBaglamiSinif(yasakAlinti, kaynak, kirpik !== undefined) : olumsuzSinif(yasakAlinti);
       let referans = new Set(aKok);
       let esik = ALINTI_ESIK;
       // Zamirle başlayan alıntı ("It causes uneven tension.", "It is lengthened by …"): göndermesi öncül cümlededir. Öncülün yasağı
@@ -522,13 +713,41 @@ export function dayanakDenetle(
           esik = ZAMIR_ORTUSME_ESIK;
         }
       }
+      // İçeren cümle: LLM kılavuz cümlesinin bir parçasını alıntılayıp cümlenin tamamını anlatmışsa ("DDL-8700AH-7 : 0.06 to
+      // 0.17mm" alıntısıyla "For the DDL-8700AH-7, the clearance between the needle and the hook is 0.06 to 0.17 mm"), ölçüm
+      // alıntıyı içeren kılavuz cümlesiyle yapılır: LLM o cümlenin tamamını alıntılasaydı da aynı denetim geçerdi (canlı kayıt
+      // v0.1.70: alıntıya düşen cevapların çoğu bu). Eşdeğerliği korumak için içeren cümlenin olumsuzluğu, risk dayanağı ve tablo
+      // denetimi de içeren cümleyle yapılır; alıntı birden çok yerde geçiyorsa hepsinin olumsuzluğu (şüphede yasak). Cümle
+      // alıntının köklerinin en az yarısını taşımalı ve içeren cümle ICEREN_CUMLE_SINIR'dan kısa olmalı.
+      let dayanakMetni = alinti;
+      if (kaynak && birebir(kaynak) && ayniDil && esik === ALINTI_ESIK && ortusme(metin, referans) < esik) {
+        const metinKok = new Set(kokler(maddesiz(metin)));
+        const pay = aKok.filter((w) => metinKok.has(w)).length / aKok.length;
+        const icerenler = icerenCumleler(alinti, kaynak);
+        if (pay >= ICEREN_ALINTI_PAYI && icerenler.length > 0 && icerenler.every((m) => m.length <= ICEREN_CUMLE_SINIR)) {
+          const uyan = icerenler.find(
+            (m) => ortusme(metin, new Set([...aKok, ...kokler(m)])) >= ICEREN_ORTUSME_ESIK && oduncGuvenli(metin, alinti, icerenler),
+          );
+          if (uyan) {
+            referans = new Set([...aKok, ...kokler(uyan)]);
+            dayanakMetni = uyan;
+            // Olumsuzluk yan cümleyle değil alıntıyı içeren cümlenin tamamıyla (bağlaçtan önceki yasak da: "Do not remove the
+            // guard while adjusting the tension, check …").
+            for (const m of icerenCumleler(alinti, kaynak, false)) alintiSinifi = new Set([...alintiSinifi, ...olumsuzSinif(m)]);
+          }
+        }
+      }
       const icerikTamam =
         (!ayniDil || ortusme(metin, referans) >= esik) &&
-        (!riskli(metin) || riskDayanakli(metin, alinti, kaynak)) &&
-        yasakKorunur(alintiSinifi, olumsuzSinif(metin));
+        (!riskli(metin) || riskDayanakli(metin, dayanakMetni, kaynak)) &&
+        yasakKorunur(alintiSinifi, olumsuzSinif(metin)) &&
+        !karsitDegisim(metin, dayanakMetni);
       // Karışık okunmuş sayı tablosundan (manual/tablo.ts) alınan değer başka satıra ait olabilir: sayı taşıyan cümle dayanak
       // sayılmaz (atılınca cevap reddedilir, alıntı tabloyu göstermez, PDF sayfasına yönlendirir).
-      const tablodan = kaynak !== undefined && /\d/.test(maddesiz(metin)) && tabloAlintisi(alinti, kaynak);
+      const tablodan =
+        kaynak !== undefined &&
+        /\d/.test(maddesiz(metin)) &&
+        (tabloAlintisi(alinti, kaynak) || (dayanakMetni !== alinti && tabloAlintisi(dayanakMetni, kaynak)));
       if (kaynak && icerikTamam && !tablodan) {
         tamam = true;
         dayandigi = kaynak;

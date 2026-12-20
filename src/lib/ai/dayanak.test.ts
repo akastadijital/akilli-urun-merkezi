@@ -6,6 +6,7 @@ import {
   alintiBaglamiOlumsuz,
   alintiBaglamiSinif,
   dayanakDenetle,
+  ilgisizUcuAt,
   kontrolMetni,
   metniParcala,
   olumsuzSinif,
@@ -1033,5 +1034,121 @@ describe("dayanakDenetle: karışık sayı tablosu", () => {
   it("alıntı tablo dışında olsa da yalnızca tablo bölgesinde geçen sayı dayanak değildir (güvenlik incelemesi Ö2)", () => {
     expect(dayanaksizSayilar("Use 1-1/4 inch pipe.", [emax])).toEqual(expect.arrayContaining(["1", "4"]));
     expect(dayanaksizSayilar("Never use plastic (PVC) pipe for compressed air.", [emax])).toEqual([]);
+  });
+});
+
+describe("ilgisizUcuAt: alıntının cümlenin değinmediği uç olumsuz cümleciği (canlı kayıt v0.1.70)", () => {
+  const tablo: ChunkRecord = {
+    id: "t1",
+    pageStart: 32,
+    sectionTitle: "Troubleshooting",
+    partTag: null,
+    isRisk: false,
+    content:
+      "Problem: Drive belts do not turn | Cause: Worn or missing friction rings | Correction: Replace friction rings\nProblem: Drive belts do not turn | Cause: Drive belt tension too low | Correction: Adjust belt tension",
+  };
+  const kontrol = (metin: string, alinti: string, c: ChunkRecord) => dayanakDenetle([{ metin, alinti, id: c.id }], [c], [c], true, true);
+
+  it("arıza tablosu satırı: belirtinin olumsuzluğu nedeni anlatan cümleyi reddettirmez", () => {
+    const a = "Problem: Drive belts do not turn | Cause: Worn or missing friction rings | Correction: Replace friction rings";
+    expect(ilgisizUcuAt(a, "Worn or missing friction rings: replace the friction rings.")).toBe(
+      "Cause: Worn or missing friction rings | Correction: Replace friction rings",
+    );
+    // "|" sınırı kırpılmamış alıntıyı gevşetmez: etiketsiz komşu hücrenin olumsuzluğu yan cümle bağlamında kalır (tutucu).
+    expect(kontrol("Worn or missing friction rings: replace the friction rings.", "Worn or missing friction rings | Correction: Replace friction rings", { ...tablo, id: "t2", content: "Drive belts do not turn | Worn or missing friction rings | Correction: Replace friction rings" }).red).toBe(true);
+    expect(kontrol("Worn or missing friction rings: replace the friction rings.", a, tablo).red).toBe(false);
+  });
+
+  it("cümle belirti hücresinin bir köküne değiniyorsa hücre kalır", () => {
+    const a = "Problem: Drive belts do not turn | Cause: Drive belt tension too low | Correction: Adjust belt tension";
+    expect(ilgisizUcuAt(a, "Drive belt tension too low: adjust the belt tension.")).toBeUndefined();
+  });
+
+  it("emniyet: etiketsiz hücredeki ve düz metindeki yasak hiç atılmaz (güvenlik incelemesi 2026-12-21)", () => {
+    const c: ChunkRecord = { ...tablo, id: "s1", content: "Clear the jam by hand | Never reach inside while the belt is moving" };
+    const a = "Clear the jam by hand | Never reach inside while the belt is moving";
+    expect(ilgisizUcuAt(a, "Clear the jam by hand.")).toBeUndefined();
+    expect(kontrol("Clear the jam by hand.", a, c).red).toBe(true);
+    const kapak: ChunkRecord = { ...tablo, id: "k1", content: "Open the cover | Do not do this while the motor is running" };
+    expect(kontrol("Open the cover.", "Open the cover | Do not do this while the motor is running", kapak).red).toBe(true);
+    expect(ilgisizUcuAt("Do not open the cover; it is hot.", "Open the cover.")).toBeUndefined();
+    expect(ilgisizUcuAt("Turn the knob. Never touch the hot nozzle heater. Tighten the screw.", "Turn the knob.")).toBeUndefined();
+  });
+
+  it("belirti hücresi etiketsizse ya da tek hücreyse alıntı aynen kalır", () => {
+    expect(ilgisizUcuAt("Drive belts do not turn | Cause: worn rings | Correction: replace rings", "Replace rings.")).toBeUndefined();
+    expect(ilgisizUcuAt("Cause: worn rings", "Replace rings.")).toBeUndefined();
+  });
+});
+
+describe("içeren cümle: alıntı kılavuz cümlesinin parçasıysa cümlenin tamamıyla ölçülür (canlı kayıt v0.1.70)", () => {
+  const kanca: ChunkRecord = {
+    id: "k18",
+    pageStart: 18,
+    sectionTitle: "Adjusting the needle-to-hook relation",
+    partTag: null,
+    isRisk: false,
+    content:
+      "4) After making the adjustments mentioned in the above steps, align hook blade point 5 with the center of needle 4. Provide a clearance of 0.04 mm to 0.1 mm (DDL-8700AH-7 : 0.06 to 0.17mm) (reference value) between the needle and the hook, then securely tighten setscrews in the hook.",
+  };
+  const gergi: ChunkRecord = {
+    id: "g26",
+    pageStart: 26,
+    sectionTitle: "Drive belt tension",
+    partTag: null,
+    isRisk: false,
+    content:
+      "14. To set drive belt tension, turn adjustment screws (J) equally on both assemblies. Turn the screws counterclockwise to increase tension or clockwise to decrease tension. Use a force gauge to pull the belt outward.",
+  };
+  const kontrol = (metin: string, alinti: string, c: ChunkRecord) => dayanakDenetle([{ metin, alinti, id: c.id }], [c], [c], true, true);
+  const ah = "DDL-8700AH-7 : 0.06 to 0.17mm";
+
+  it("alıntının değerini cümlenin bağlamıyla anlatan cümle geçer", () => {
+    expect(kontrol("For the DDL-8700AH-7, the clearance between the needle and the hook is 0.06 to 0.17 mm (reference value).", ah, kanca).red).toBe(false);
+  });
+
+  it("değer içeren cümleden ödünç alınamaz; başka model kodu geçmez", () => {
+    expect(kontrol("For the DDL-8700AH-7, the clearance between the needle and the hook is 0.04 to 0.1 mm.", ah, kanca).red).toBe(true);
+    expect(kontrol("For the DDL-8700AS-7, the clearance between the needle and the hook is 0.06 to 0.17 mm.", ah, kanca).red).toBe(true);
+  });
+
+  it("içeren cümlenin öbür yan cümlesinden karşıt sözcük alınamaz", () => {
+    const a = "counterclockwise to increase tension";
+    expect(kontrol("Turn the adjustment screws clockwise to increase the tension.", a, gergi).red).toBe(true);
+    expect(kontrol("Turn the adjustment screws counterclockwise to increase the tension.", a, gergi).red).toBe(false);
+  });
+
+  it("içeren cümlenin yasağı cümlede de olmalı", () => {
+    const c: ChunkRecord = { ...gergi, id: "y1", content: "Do not remove the guard while adjusting the tension, check the belt tension with the gauge." };
+    const a = "check the belt tension with the gauge";
+    expect(kontrol("Remove the guard while adjusting the tension and check the belt with the gauge.", a, c).red).toBe(true);
+  });
+
+  it("alıntı iki cümlede geçiyorsa ödünç sözcük ikisinde de olmalı; çok uzun içeren cümle kullanılmaz", () => {
+    const c: ChunkRecord = {
+      ...gergi,
+      id: "i2",
+      content: "For the upper drive, check the belt tension with the gauge. For the lower conveyor, check the belt tension with the gauge.",
+    };
+    expect(kontrol("For the upper drive, check the belt tension with the force gauge.", "check the belt tension with the gauge", c).red).toBe(true);
+    const uzun: ChunkRecord = { ...kanca, id: "u1", content: `${"Align the hook blade point with the center of the needle and keep the setscrews loose ".repeat(4)}(DDL-8700AH-7 : 0.06 to 0.17mm) between the needle and the hook.` };
+    expect(kontrol("For the DDL-8700AH-7, the clearance between the needle and the hook is 0.06 to 0.17 mm.", ah, uzun).red).toBe(true);
+  });
+
+  it("güvenlik incelemesi 2026-12-21: başka yan cümlenin sözcükleri, karşıt çekimler ve iki modelli satır geçmez", () => {
+    const koruyucu: ChunkRecord = { ...gergi, id: "k2", content: "Open the guard to inspect the blade, and run the motor only when the guard is closed." };
+    expect(kontrol("Open the guard and run the motor to inspect the blade.", "run the motor only when the guard is closed", koruyucu).red).toBe(true);
+    const sogutma: ChunkRecord = { ...gergi, id: "s2", content: "Add coolant while the engine is cold; check the level while the engine is warm." };
+    expect(kontrol("Add coolant to the engine while the engine is warm.", "Add coolant while the engine is cold", sogutma).red).toBe(true);
+    const sik: ChunkRecord = { ...gergi, id: "s3", content: "Loosening the nut lowers the tension or tightening it raises the tension of the spring." };
+    expect(kontrol("Tightening the nut lowers the tension of the spring.", "Loosening the nut lowers the tension", sik).red).toBe(true);
+    const iki: ChunkRecord = { ...kanca, id: "i3", content: "Clearance between needle and hook DDL-8700A 0.06 to 0.17mm DDL-8700B 0.08 to 0.20mm reference value." };
+    expect(kontrol("For the DDL-8700B the clearance between the needle and the hook is 0.06 to 0.17 mm.", "0.06 to 0.17mm DDL", iki).red).toBe(true);
+  });
+
+  it("içeren ölçüm bağlaçta biter: öbür yan cümlenin sözcükleriyle yeni iddia kurulmaz", () => {
+    const zincir: ChunkRecord = { ...gergi, id: "z1", content: "Lubricate the drive chain with grease after the motor has stopped completely." };
+    const a = "Lubricate the drive chain with grease";
+    expect(kontrol("Lubricate the drive chain with grease while the motor runs completely.", a, zincir).red).toBe(true);
   });
 });
