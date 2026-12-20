@@ -150,3 +150,37 @@ describe("kalite: karışık sayı tablosu", () => {
     expect(kodlar(paket([parca(1, 2), parca(3, 4)]))).not.toContain("karisik-tablo");
   });
 });
+
+describe("metinsiz bölüm (talimat yalnızca görselde)", () => {
+  it("başlık + uyarıdan ibaret bölüm işaretlenir (JUKI DE iğne takma)", () => {
+    const p = paket([
+      parca(6, 6),
+      parca(7, 7, {
+        baslik: "8. ANBRINGEN DER NADEL",
+        metin:
+          "8. ANBRINGEN DER NADEL WARNUNG : Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet haben.",
+        risk: true,
+      }),
+    ]);
+    const b = kaliteDegerlendir(p).bulgular.find((x) => x.kod === "metinsiz-bolum");
+    expect(b?.onem).toBe("dikkat");
+    expect(b?.yer).toContain("8. ANBRINGEN DER NADEL");
+  });
+
+  it("kısa ama talimatlı bölüm, adımı başlık sanılmış parça ve kapak işaretlenmez", () => {
+    const p = paket([
+      parca(8, 8, { baslik: "Günlük temizlik", metin: "Günlük temizlik Vardiya sonunda bant yüzeyini nemli bezle silin. Çözücü kullanmayın." }),
+      parca(9, 9, { baslik: "15. After adjusting belt tension, tighten lock nuts (H)", metin: "15. After adjusting belt tension, tighten lock nuts (H)" }),
+      parca(1, 1, { baslik: "Front matter", metin: "Front matter" }),
+    ]);
+    expect(kodlar(p)).not.toContain("metinsiz-bolum");
+  });
+
+  it("bölümün parçaları birlikte değerlendirilir: devam parçasında talimat varsa işaretlenmez", () => {
+    const p = paket([
+      parca(3, 3, { baslik: "Riemen", metin: "Riemen WARNUNG : Netzschalter ausschalten." }),
+      parca(3, 3, { baslik: "Riemen (part 2)", metin: "Die Riemenabdeckung mit den zwei Schrauben befestigen und den Spuler einstellen." }),
+    ]);
+    expect(kodlar(p)).not.toContain("metinsiz-bolum");
+  });
+});
