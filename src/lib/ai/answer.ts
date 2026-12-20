@@ -927,8 +927,8 @@ export function answerQuestion(req: ChatRequest, deps: AnswerDeps): Promise<Chat
 }
 
 /**
- * Düzeltme turu yalnızca istek başlangıcından bu kadar süre geçmediyse başlar. Bir çağrının payı 30 sn, tam kılavuzda 40 sn
- * (provider.ts): son düzeltme en geç 45. saniyede başlarsa cevap ~85 sn'de döner, tarayıcının 120 sn zaman aşımından önce
+ * Düzeltme turu yalnızca istek başlangıcından bu kadar süre geçmediyse başlar. Bir çağrının payı 30 sn, tam kılavuzda 60 sn
+ * (provider.ts): son düzeltme en geç 45. saniyede başlarsa cevap ~105 sn'de döner, tarayıcının 120 sn zaman aşımından önce
  * (ChatPanel; zaman-asimi.test.ts denetler). Olağan hızda (çağrı başına 2–15 sn) her düzeltme yapılır.
  */
 export const DUZELTME_SON_MS = 45_000;
