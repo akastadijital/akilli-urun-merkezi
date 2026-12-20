@@ -5,6 +5,7 @@
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
 import { tablosuz } from "@/lib/manual/tablo";
 import { alintiMetni } from "./alinti-pencere";
+import { yordamParcalari } from "./yordam-devami";
 import type { ChatAnswer, ChatCheck, ChatRequest, ChatSource } from "@/lib/contracts";
 import type { Locale } from "@/lib/types";
 import { messages } from "./messages";
@@ -1222,12 +1223,24 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const alinti = (aday: ChunkRecord) => {
     // LLM aşamasındaki önekli kopya değil, parçanın özgün metni ve sayfası (`kuyrukluParca`).
     const top = loaded.chunks.find((c) => c.id === aday.id) ?? aday;
-    alintiUyarilari = parcaUyarilari(top, loaded.chunks);
+    // Numaralı yordam komşu parçalarda sürüyorsa (sayfa sınırında bölünmüş) baştan sona kesilmeden gösterilir; o parçalardaki
+    // uyarılar da (yordam-devami.ts). Sınıra takılırsa "devamı sayfa N'de" notu.
+    const { parcalar, kesik } = yordamParcalari(top, loaded.chunks);
+    const yordam = parcalar.length > 1;
+    alintiUyarilari = tekil(parcalar.flatMap((c) => parcaUyarilari(c, loaded.chunks)));
     // Pencere soruyla en çok örtüşen kısımdan (sorulan satır kesilmesin); karışık sayı tablosu ham gösterilmez (alinti-pencere.ts).
-    const gosterilen = alintiMetni(top.content, req.question, top.isRisk || alintiUyarilari.length > 0, msg.tabloNotu(top.pageStart, top.pageEnd));
+    const gosterilen = parcalar
+      .map((c) =>
+        alintiMetni(c.content, req.question, yordam || c.isRisk || alintiUyarilari.length > 0, msg.tabloNotu(c.pageStart, c.pageEnd)),
+      )
+      .join("\n")
+      .concat(kesik !== undefined ? `\n${msg.yordamDevami(kesik)}` : "");
     alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(gosterilen, loaded.manualLocale).length > 0;
-    body = `${msg.quote(top.pageStart, top.pageEnd)}\n${gosterilen}`;
-    used = [top];
+    const son = parcalar[parcalar.length - 1];
+    const sonSayfa = son.pageEnd ?? son.pageStart;
+    const ilk = parcalar[0];
+    body = `${msg.quote(ilk.pageStart, sonSayfa > ilk.pageStart ? sonSayfa : ilk.pageEnd)}\n${gosterilen}`;
+    used = parcalar;
     deps.tani?.("alinti", isabetYazisi([{ chunk: top }]));
   };
   /**
@@ -1240,7 +1253,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
     alinti(enYakinParca(parsed.used, parsed.answer, parsed.parcalar.map((p) => p.alinti ?? "")));
     llmUyarilari = parsed.warnings;
-    if (hits[0] && used[0]?.id !== hits[0].chunk.id)
+    if (hits[0] && !used.some((c) => c.id === hits[0].chunk.id))
       alintiUyarilari = tekil([...alintiUyarilari, ...parcaUyarilari(hits[0].chunk, loaded.chunks)]);
   };
 

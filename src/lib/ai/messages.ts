@@ -33,6 +33,8 @@ interface Messages {
   quote: (page: number, end?: number) => string;
   /** Alıntıda karışık okunmuş sayı tablosunun yerine (alinti-pencere.ts): değer satırı yanlış eşleşebilir, PDF'ten okunmalı. */
   tabloNotu: (page: number, end?: number) => string;
+  /** Gösterilen numaralı yordam sınıra takılıp kesildi; devamı kılavuzun bu sayfasında. */
+  yordamDevami: (page: number) => string;
   clarify: string;
   /**
    * Teşhis turu: kılavuzda doğrudan cevap yok ama LLM kılavuzun ilgili bölümlerini seçti. Seçenekler kılavuzun kendi bölüm
@@ -81,6 +83,7 @@ export const messages: Record<Locale, Messages> = {
     handoff:
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
     quote: (page, end) => `Kılavuzdan (sayfa ${sayfaAraligi(page, end)}):`,
+    yordamDevami: (page) => `[Yordamın devamı kılavuzun ${page}. sayfasında; okumadan işleme devam etmeyin.]`,
     tabloNotu: (page, end) => `[Tablo burada doğru gösterilemedi. Değerleri kılavuz PDF’indeki tablodan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
     clarify: "Kılavuzda buna benzeyen birkaç bölüm var. Hangisi durumunuza en yakın?",
     teshis:
@@ -120,6 +123,7 @@ export const messages: Record<Locale, Messages> = {
     handoff:
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
     quote: (page, end) => `From the manual (${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)}):`,
+    yordamDevami: (page) => `[The procedure continues on page ${page} of the manual; read it before you continue.]`,
     tabloNotu: (page, end) => `[The table could not be shown correctly here. Read the values in the table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual PDF.]`,
     clarify: "The manual has a few sections that could fit. Which one is closest to your situation?",
     teshis:
@@ -159,6 +163,7 @@ export const messages: Record<Locale, Messages> = {
     handoff:
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
     quote: (page, end) => `Aus der Betriebsanleitung (${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)}):`,
+    yordamDevami: (page) => `[Der Ablauf wird auf Seite ${page} der Betriebsanleitung fortgesetzt; lesen Sie dort weiter, bevor Sie fortfahren.]`,
     tabloNotu: (page, end) => `[Die Tabelle konnte hier nicht korrekt wiedergegeben werden. Bitte lesen Sie die Werte in der Tabelle auf ${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung (PDF) ab.]`,
     clarify: "In der Betriebsanleitung gibt es mehrere passende Abschnitte. Welcher trifft Ihre Situation am besten?",
     teshis:
