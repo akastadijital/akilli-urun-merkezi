@@ -90,6 +90,8 @@ function main() {
   const limit = arg("limit");
   const adres = arg("adres");
   const aralik = arg("aralik");
+  /** --ham <dosya.jsonl>: saglayici-testi --ham (yeniden oynatma kaydı; sunucu kipinde). */
+  const ham = arg("ham");
   const satirlar: string[] = [];
   const top = {
     sayfaOk: 0, sayfaN: 0, handoffOk: 0, n: 0, kacan: 0, gereksiz: 0, uydurma: 0, hata: 0, basarili: 0, hatali: 0, alinti: 0, desteksiz: 0,
@@ -102,7 +104,7 @@ function main() {
     console.log(`→ ${i.sorular}`);
     const r = spawnSync(
       process.execPath,
-      ["--import", "tsx", "scripts/ai/saglayici-testi.ts", "--paket", i.paket, "--sorular", i.sorular, "--saglayici", saglayici, "--cikti", rapor, ...(limit ? ["--limit", limit] : []), ...(adres ? ["--adres", adres] : []), ...(aralik ? ["--aralik", aralik] : []), ...(tekrar > 1 ? ["--tekrar", String(tekrar)] : []), ...(bayrak("ayrinti") ? ["--ayrinti"] : [])],
+      ["--import", "tsx", "scripts/ai/saglayici-testi.ts", "--paket", i.paket, "--sorular", i.sorular, "--saglayici", saglayici, "--cikti", rapor, ...(limit ? ["--limit", limit] : []), ...(adres ? ["--adres", adres] : []), ...(aralik ? ["--aralik", aralik] : []), ...(tekrar > 1 ? ["--tekrar", String(tekrar)] : []), ...(bayrak("ayrinti") ? ["--ayrinti"] : []), ...(ham ? ["--ham", ham] : [])],
       { stdio: ["ignore", "inherit", "inherit"], env: process.env },
     );
     if (!existsSync(rapor)) {
