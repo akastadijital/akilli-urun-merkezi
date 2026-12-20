@@ -754,3 +754,32 @@ export function turSirala(...listeler: RiskTuru[][]): RiskTuru[] {
 export function soruRiskTurleri(text: string): RiskTuru[] {
   return turSirala(riskTurleri(text), [...soruEkTurleri(text)]);
 }
+
+/**
+ * Olay bildirimi: kullanıcı yaralanma ya da süren bir tehlike anlatıyor (sıkışan el/parmak, yanık, elektrik çarpması, duman,
+ * yangın, gaz kokusu). Böyle konuşmada netleştirici soru sorulmaz: uyarı ve cevap/servis hemen gelir (güvenlik incelemesi
+ * 2026-12-20, Ö1). Belirsiz ama riskli soru ("air pressure is low") bu sınıfta değildir; orada soru sorulabilir.
+ * Makine arızası olarak sıkışan iş parçası ("paper jammed", "kağıt sıkıştı") olay değildir: sıkışan şey vücut olmalı.
+ */
+const VUCUT = String.raw`(?:fingers?|thumbs?|hands?|arms?|hair|sleeves?|finger|el(?:im|imi|ini)?|parma[gğ](?:ım|imi|ımı)?|kolum|sa[cç]ım|finger|hand|daumen|arm|haare?)`;
+const OLAY_KALIPLARI: RegExp[] = [
+  // en
+  new RegExp(String.raw`\b(?:my|his|her|their|a|the)\s+${VUCUT}\b[^.?!]{0,30}\b(?:got|get|is|was|were|are)\s+(?:caught|trapped|stuck|pulled|crushed|pinched|cut|burn(?:ed|t))`, "iu"),
+  /\b(?:caught|trapped|crushed|pinched)\s+my\s+(?:finger|thumb|hand|arm|hair|sleeve)/iu,
+  /\b(?:burn(?:ed|t)|cut|injured|hurt)\s+(?:myself|my\s+(?:finger|thumb|hand|arm))/iu,
+  /\b(?:got|get|was|been)\s+(?:shocked|electrocuted|injured|hurt|burn(?:ed|t))\b/iu,
+  /\b(?:i'?m|i am|he is|she is|someone is)\s+(?:bleeding|injured|hurt)\b/iu,
+  /\b(?:smoke|(?<!no )smoking|flames?|on fire|caught fire|burning smell|smell(?:s)? (?:of |like )?(?:gas|burning)|gas smell|sparks? (?:came|coming|flying))\b/iu,
+  // de
+  /\b(?:finger|hand|daumen|arm|haare?)\b[^.?!]{0,30}\b(?:eingeklemmt|eingezogen|gequetscht|verbrannt|verletzt|geschnitten)/iu,
+  /\b(?:habe mich|hab mich|ich bin|er ist|sie ist)\b[^.?!]{0,20}\b(?:verletzt|verbrannt|geschnitten)/iu,
+  /\b(?:stromschlag|rauch|raucht|qualm|qualmt|feuer|brennt|flammen|gasgeruch|riecht (?:nach )?(?:gas|verbrannt)|funken)\b/iu,
+  // tr
+  // Türkçe harfler (ç, ş, ğ, ı) JavaScript'te \b sınırı değildir: sınır harf olmayan komşuyla aranır.
+  /(?<!\p{L})(?:el(?:im)?|parma[gğ][iı]m|kolum|sa[cç][iı]m)(?!\p{L})[^.?!]{0,20}(?<!\p{L})(?:s[iı]k[iı]şt[iı]|kapt[iı]r|yand[iı]|kesildi|ezildi|yaraland[iı])/iu,
+  /(?<!\p{L})(?:yaraland[iı]m|yaraland[iı]|elektrik [cç]arpt[iı]|[cç]arpt[iı]m|duman|yang[iı]n|alev|gaz kokusu|yan[iı]k kokusu|k[iı]v[iı]lc[iı]m)/iu,
+];
+
+export function olayBildirimi(text: string): boolean {
+  return OLAY_KALIPLARI.some((r) => r.test(text));
+}

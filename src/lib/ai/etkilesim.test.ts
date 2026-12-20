@@ -66,6 +66,25 @@ const ipBirSoru = soru("What happens when it stops?", [
   { text: "The needle breaks", quote: "Needle breakage", id: "t2" },
 ]);
 
+describe("LLM parça kimliği çözümlemesi", () => {
+  it("uydurma kimlik, alıntı tek parçada birebir geçiyorsa o parçaya bağlanır", async () => {
+    const { provider } = sahte([
+      cevap([{ text: "Reduce the needle thread tension.", quote: "Reduce the needle thread tension", id: "27f5b1b1-placeholder" }]),
+    ]);
+    const a = await answerQuestion(req("thread keeps snapping, how do i fix the tension"), { store, provider });
+    expect(a?.answer).toBe("Reduce the needle thread tension.");
+    expect(a?.sources.map((s) => s.pageStart)).toEqual([40]);
+  });
+
+  it("alıntı hiçbir parçada yoksa kimlik çözülmez, cevap kabul edilmez", async () => {
+    const { provider } = sahte([
+      cevap([{ text: "Reduce the bobbin thread tension.", quote: "Reduce the bobbin thread tension now", id: "27f5b1b1-placeholder" }]),
+    ]);
+    const a = await answerQuestion(req("thread keeps snapping, how do i fix the tension"), { store, provider });
+    expect(a?.answer).not.toContain("bobbin");
+  });
+});
+
 describe("netleştirici soru (LLM)", () => {
   it("kılavuz farklı çözümlü durumlar anlatıyor: soru + kılavuzdan doğrulanmış seçenekler + Hiçbiri, kaynak yok", async () => {
     const { provider, cevapCagrilari } = sahte([ipBirSoru]);
@@ -140,9 +159,57 @@ describe("netleştirici soru (LLM)", () => {
     }
   });
 
-  it("riskli soruda, hata kodunda ve konuşmada ikinci kez soru izni yok; LLM yine de sorarsa gösterilmez", async () => {
+  it("riskli soruda soru izni var; soru kırmızı uyarıyla gelir (sorunun risk türüyle)", async () => {
+    // Bağımsız sınav v0.1.65: soru izni kapalıyken LLM belirsiz riskli soruda ("air pressure is low") bütün listeyi verdi,
+    // kullanıcının durumunu atladı. Soru sorulur ama uyarı düşmez.
+    const { provider, cevapCagrilari } = sahte([ipBirSoru]);
+    const a = await answerQuestion(req("the motor overheats and the machine keeps stopping while sewing"), { store, provider });
+    expect(cevapCagrilari[0].user).toContain("CLARIFYING QUESTION: allowed");
+    expect(a?.followUp).toBe("What happens when it stops?");
+    expect(a?.risk).toBe(true);
+    expect(a?.warning).toBeTruthy();
+    expect(a?.answer.startsWith(a!.warning!)).toBe(true);
+    expect(a?.answer).toContain(messages.en.soruOnek);
+    // uyarı kullanıcının durumundan (sorunun risk türü: sıcak yüzey)
+    expect(a!.warning!).toContain(messages.en.riskAdi.sicak);
+    // Sonraki tur: konuşmada soru soruldu, yine sorulmaz; risk önceki turdan sürer.
+    const sonraki = sahte([ipBirSoru, JSON.stringify({ ...bos, mode: "none" })]);
+    const b = await answerQuestion(
+      req("The thread breaks", {
+        history: [
+          { role: "user", text: "the motor overheats and the machine keeps stopping while sewing" },
+          { role: "assistant", text: a!.answer },
+        ],
+      }),
+      { store, provider: sonraki.provider },
+    );
+    expect(sonraki.cevapCagrilari[0].user).toContain("CLARIFYING QUESTION: not allowed");
+    expect(b?.choices).toBeUndefined();
+    expect(b?.risk).toBe(true);
+  });
+
+  it("yaralanma ya da süren tehlike bildiriminde soru izni yok (uyarı ve cevap hemen; güvenlik incelemesi 2026-12-20)", async () => {
+    for (const q of [
+      "the needle broke and my finger got caught, the machine keeps stopping",
+      "there is smoke coming out of the motor and it keeps stopping",
+    ]) {
+      const { provider, cevapCagrilari } = sahte([ipBirSoru, JSON.stringify({ ...bos, mode: "none" })]);
+      const a = await answerQuestion(req(q), { store, provider });
+      expect(cevapCagrilari[0]?.user, q).toContain("CLARIFYING QUESTION: not allowed");
+      expect(a?.choices, q).toBeUndefined();
+      expect(a?.risk, q).toBe(true);
+    }
+    // olay önceki kullanıcı turundaysa da sorulmaz
+    const { provider, cevapCagrilari } = sahte([ipBirSoru, JSON.stringify({ ...bos, mode: "none" })]);
+    await answerQuestion(
+      req("it keeps stopping", { history: [{ role: "user", text: "my hand got caught earlier" }, { role: "assistant", text: "…" }] }),
+      { store, provider },
+    );
+    expect(cevapCagrilari[0].user).toContain("CLARIFYING QUESTION: not allowed");
+  });
+
+  it("hata kodunda ve konuşmada ikinci kez soru izni yok; LLM yine de sorarsa gösterilmez", async () => {
     const durumlar: ChatRequest[] = [
-      req("the needle broke and my finger got caught, the machine keeps stopping"),
       req("what does E-07 mean"),
       req("it still stops", {
         history: [
