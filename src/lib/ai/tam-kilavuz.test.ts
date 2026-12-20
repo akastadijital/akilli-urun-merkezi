@@ -300,6 +300,23 @@ describe("tam kılavuz modu (deney)", () => {
       expect(a.warning).toContain("trap fingers");
     });
 
+    it("ölçüm adayı uyariBilgiSuzgeci: bilgi cevabında atıf yapılan bölümün ilgisiz uyarısı düşer, ilgili kalır; kapalıyken değişmez", async () => {
+      const e9 = en("e9", 14, "Specifications", "WARNING: Never reach under the rotor while the tiller is running. The 5 ft model has 24 tines.");
+      const store2: ChunkStore = { load: async () => ({ productId: "p2", chunks: [...kilavuz, e9], manualLocale: "en" }) };
+      const bos = sahte('{"answer":"","sourceIds":[]}');
+      await answerQuestion(req("x", { locale: "en" }), { store: store2, provider: bos.p, mod: "tam" });
+      const u = bos.cagrilar[0].system.match(/\[(U\d+) \| page \d+\] [^\n]*reach under the rotor/)?.[1];
+      expect(u).toBeTruthy();
+      const cevap = `{"answer":"The 5 ft model has 24 tines.","sourceIds":["e9"],"warnings":["${u}"]}`;
+      const sor2 = (q: string, aday: boolean) =>
+        answerQuestion(req(q, { locale: "en" }), { store: store2, provider: sahte(cevap).p, mod: "tam", uyariBilgiSuzgeci: aday });
+      expect((await sor2("how many tines does the 5 ft model have", false))?.risk).toBe(true);
+      const duser = await sor2("how many tines does the 5 ft model have", true);
+      expect(duser?.risk).toBe(false);
+      expect(duser?.answer).toContain("24 tines");
+      expect((await sor2("how many tines are on the rotor", true))?.warning).toContain("reach under the rotor");
+    });
+
     it("başka bölümden seçilen uyarı, cevap aynı tehlikeyi anlatıyorsa gösterilir (canlı ölçüm: EMAX basınç)", async () => {
       const u = await no("relieve system pressure");
       const { p } = sahte(

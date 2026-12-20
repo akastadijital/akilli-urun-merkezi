@@ -9,6 +9,8 @@
 //   --mod parca: LLM'e kılavuzun tamamı yerine arama + bölüm seçimiyle parçalar gider (varsayılan tam = ana yol)
 //   --tekrar N: soru listesini N kez koşar (LLM her koşuda yeniden çağrılır); sonucu koşudan koşuya değişen soruları listeler.
 //     --limit verilmezse çağrı sınırı N × 120.
+//   --ham <dosya.jsonl>: (--adres --ayrinti ile) her sorunun ilk cevabı ve kesilmemiş sunucu tanısı; scripts/ai/uyari-yeniden.ts
+//     bu kaydı LLM'e yeniden sormadan, uyarı kuralı değişikliklerini ölçmek için oynatır.
 //   --ayrinti: her sorunun ayrıntısına tanı satırları ("- Tanı …"): arama isabetleri, LLM'in bölüm seçimi, LLM'e giden adaylar,
 //     ham LLM cevabı, ret nedeni, alıntılanan parça (answer.ts AnswerDeps.tani). Cevabı değiştirmez; sunucu kipinde yok.
 //   Asistan seçenekli soru sorarsa (netleştirme/teşhis): `secim` verilmişse o seçenek, yoksa kaynağı beklenen sayfada olan
@@ -17,7 +19,7 @@
 //   ANTHROPIC_API_KEY (claude) · GEMINI_API_KEY (gemini) · "yok" = sağlayıcısız taban çizgisi (anahtar gerekmez)
 // İki sağlayıcıyı karşılaştırmak için iki kez çalıştırın; raporlar yan yana okunur.
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import type { ChatAnswer } from "../../src/lib/contracts";
 import { answerQuestion } from "../../src/lib/ai/answer";
 import { desteksizCumleler } from "../../src/lib/ai/dayanak";
@@ -142,6 +144,8 @@ async function main() {
   if (!paketYol) throw new Error("--paket <paket.<dil>.json> gerekli.");
   const sorularYol = arg("sorular") ?? paketYol.replace(/paket\.([a-z]{2})\.json$/, "test-sorulari.$1.json");
   const adres = arg("adres")?.replace(/\/+$/, "");
+  /** --ham <dosya.jsonl>: sunucu kipinde (--adres --ayrinti) her sorunun ilk cevabı ve kesilmemiş tanısı bir satır olarak eklenir. */
+  const hamDosya = arg("ham");
   const aralik = Number.parseInt(arg("aralik") ?? "10500", 10);
   const ham = adres ? null : saglayici(arg("saglayici") ?? "yok");
   const mod = arg("mod") === "parca" ? "parca" : "tam";
@@ -243,6 +247,8 @@ async function main() {
       const turlar: string[] = [];
       /** --ayrinti: bu sorunun tanı satırları (çok turlu soruda her tur). */
       const tanilar: string[] = [];
+      /** --ham: ilk çağrının kesilmemiş sunucu tanısı (yeniden oynatma, scripts/ai/uyari-yeniden.ts). */
+      let ilkTani: string[] | undefined;
       const kabul = s.beklenenSayfa === null ? [] : [s.beklenenSayfa, ...(s.kabulSayfalar ?? [])];
       const dil = s.dil ?? paket.kilavuz.dil;
       let a: ChatAnswer | null | undefined;
@@ -262,6 +268,7 @@ async function main() {
                 // Sunucu tanısı (yalnız TEST masaüstü sunucusu, src/app/api/chat/route.ts taniAcik): aynı biçimde rapora.
                 const t = (c as (ChatAnswer & { tani?: string[] }) | null)?.tani;
                 if (ayrintili && Array.isArray(t)) for (const x of t) tanilar.push(`- Tanı ${tek(x, 2500)}`);
+                if (ilkTani === undefined && Array.isArray(t)) ilkTani = t;
                 return c;
               })
             : answerQuestion(istek, {
@@ -275,6 +282,11 @@ async function main() {
         let gecmis = s.gecmis ?? [];
         let soru = s.soru;
         a = await sor(soru, gecmis);
+        if (hamDosya && a && ilkTani)
+          appendFileSync(
+            hamDosya,
+            `${JSON.stringify({ paket: paketYol, soru, dil, gecmis, kosu: tur, beklenenRisk: s.risk, risk: a.risk, warning: a.warning ?? null, handoff: a.handoff, tani: ilkTani })}\n`,
+          );
         // Seçenekli soru: en çok iki kez seçim yapılır (sunucu konuşmada bir kez sorar; fazlası hata sayılmaz, sonuç raporlanır).
         for (let secimNo = 0; a?.followUp && a.choices?.length && secimNo < 2; secimNo++) {
           if (secimNo === 0) teshisSorusu++;

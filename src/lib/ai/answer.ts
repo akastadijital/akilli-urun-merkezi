@@ -85,9 +85,25 @@ export interface AnswerDeps {
    * cevabı, ret nedeni, alıntılanan parça. Yalnızca gözlem: cevabı değiştirmez; sunucuda (/api/chat) verilmez, kayda geçmez.
    */
   tani?: (ad: TaniAdi, veri: string) => void;
+  /**
+   * ÖLÇÜM ADAYI, varsayılan kapalı (ortak karar bekliyor: durum.md İstekler 2026-12-20). Açıkken, LLM cevabı iş yaptırmıyorsa
+   * (talimat yok), soru riskli değilse ve emniyet ağı çalışmadıysa atıf yapılan bölümün uyarısı da `uyariIlgili` süzgecinden
+   * geçer. Yalnızca yeniden oynatma aracı (scripts/ai/uyari-yeniden.ts) açar; sunucu açmaz.
+   */
+  uyariBilgiSuzgeci?: boolean;
 }
 
-export type TaniAdi = "arama" | "bolum_secimi" | "llm_adaylari" | "llm_cevabi" | "llm_hatasi" | "red" | "atilan" | "alinti";
+export type TaniAdi =
+  | "arama"
+  | "bolum_secimi"
+  | "llm_adaylari"
+  | "llm_cevabi"
+  | "llm_hatasi"
+  | "red"
+  | "atilan"
+  | "alinti"
+  /** Tam modda yüklenen kılavuz parçalarının kimlikleri, kılavuz sırasıyla (kayıtlı cevabı yeniden oynatmak için). */
+  | "kimlikler";
 
 /** Tanı kaydı için isabet listesi: "c12 s.36 Soft start (part 1)". */
 const isabetYazisi = (hs: { chunk: ChunkRecord }[]) =>
@@ -1024,6 +1040,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const tamSigar = deps.mod === "tam" && kilavuzJetonu(loaded.chunks) <= TAM_SINIR_JETON;
   if (deps.mod === "tam" && !tamSigar) deps.izle?.("tam_sinir_asildi");
   const tam = tamSigar && !!provider && !aranmaz;
+  if (tam) deps.tani?.("kimlikler", loaded.chunks.map((c) => c.id).join(","));
   // Bölüm seçimi yalnızca arama birincisi sorulan arıza kodunu taşıyorsa atlanır (kesin eşleşme; kod kılavuzda yoksa LLM sorar).
   if (!tam && !aranmaz && provider && !(hits[0] && parcaSoruKodunuTasiyor(hits[0].chunk, req.question))) {
     const yaz = await sorguYenidenYaz(provider, [...earlier.slice(-1), req.question].join(" "), loaded.chunks);
@@ -1545,9 +1562,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Cevap metninin kendisi bir tehlike türü anlatıyorsa ("relieve all internal pressure"), aynı türdeki uyarı ilgilidir
   // (canlı ölçüm: EMAX yağ tankı, "basıncı boşaltın" uyarısı başka bölümde ve seyrek sözcük ortak değildi).
   const cevapTurleri = suzgecAcik ? riskTurleri(body) : [];
+  // Ölçüm adayı (AnswerDeps.uyariBilgiSuzgeci, varsayılan kapalı): bilgi cevabında atıf muafiyeti kalkar.
+  const bilgiCevabi = !!deps.uyariBilgiSuzgeci && cevapTalimatlari.length === 0 && !ag;
   const ilgili = (u: KilavuzUyarisi) =>
     !suzgecAcik ||
-    atifli.has(u.parcaId) ||
+    (atifli.has(u.parcaId) && !bilgiCevabi) ||
     u.turler.some((t) => cevapTurleri.includes(t)) ||
     uyariIlgili(u.metin, [req.question, ...earlier, body].join(" "), loaded.chunks, cevapTalimatlari.length > 0);
   const llmIlgili = llmUyarilari.filter(ilgili);
