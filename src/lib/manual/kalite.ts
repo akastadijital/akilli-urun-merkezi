@@ -1,6 +1,7 @@
 // Sahip: A. Kılavuz kalite değerlendirmesi: onaydan ÖNCE üreticiye verilecek liste ve 0-100 puan.
 // Saf fonksiyon (dosya/ağ yok). Doğrulayıcının (`denetle`) durdurmadığı ama insanın görmesi gereken sinyaller:
 // sayfa atlaması, hata kodu eksikliği, riskin tutarlılığı, çok kısa/uzun bölüm, çözüm adımı. Hukuki/teknik onay değildir.
+import { uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
 import { detectRisk } from "@/lib/ai/risk";
 import { karisikTabloBolgeleri } from "./tablo";
 
@@ -59,6 +60,22 @@ export function sayfaBosluklari(aralik: [number, number][]): [number, number][] 
   return bosluk;
 }
 
+/** Bölüm adı: işlemenin eklediği parça son eki atılır ("… (part 2)", "… (teil 2)"). */
+const bolumAdi = (t: string) => t.replace(/\s*\((?:part|teil|bölüm) \d+\)\s*$/i, "").trim();
+/** Bu kadar harften az gövdesi olan bölüm metinsiz sayılır. */
+export const METINSIZ_HARF = 25;
+/** Başlık bir adım cümlesiyse ("15. After adjusting belt tension, tighten lock nuts (H)") işleme adımı başlık sanmıştır: içerik eksik değil. */
+const ADIM_BASLIGI = /^\d{1,2}\.\s+\p{Lu}?\p{Ll}+(?:\s+\S+){2,}/u;
+/** Kapak ve dizin sayfası metinsiz olabilir. */
+const KAPAK = /^(?:front matter|index|inhalt\w*|içindekiler|contents|deutsch|english|türkçe)$/i;
+/** Bölüm metninde başlık ve kılavuzun uyarı cümleleri (etiketli ya da etiketsiz) atıldıktan sonra kalan harf sayısı. */
+function govdeHarfi(ad: string, metin: string): number {
+  let govde = metin.trim().startsWith(ad) ? metin.trim().slice(ad.length) : metin;
+  for (const u of uyariCumleleri(govde)) govde = govde.replace(u, " ");
+  govde = govde.replace(/\b(?:WARN\w*|CAUTION|DANGER|VORSICHT|ACHTUNG|GEFAHR|HINWEIS|UYARI|DİKKAT|TEHLİKE)\b/giu, " ");
+  return (govde.match(/\p{L}/gu) ?? []).length;
+}
+
 const sayfaMetni = (b: number, e: number) => (b === e ? `sayfa ${b}` : `sayfa ${b}-${e}`);
 
 export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
@@ -88,6 +105,26 @@ export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
     if (c.metin.length > UZUN_BOLUM) ekle("uzun-bolum", "bilgi", `${yer}: ${c.metin.length} karakter; asistan cevabında kaynak olarak fazla uzun olabilir, bölmeyi düşünün.`, yer);
     if (BELIRSIZ.test(c.metin)) ekle("belirsiz", "kritik", `${yer}: metinde “EKSİK/ÜRETİCİYE SOR” işareti kalmış.`, yer);
   });
+
+  // 2a) Metinsiz bölüm: başlık ve uyarı cümlesi dışında metin yok. Talimat yalnızca görselde anlatılmış olabilir (JUKI DE
+  // s.7 "8. ANBRINGEN DER NADEL": PDF'te iğne takma adımları resimde, metinde yalnızca uyarı var). Asistan bu konuyu
+  // kılavuzdan cevaplayamaz ve servise aktarır (son sınav v0.1.67: iğne takma sorusu üç denemede de aktarıldı); üretici adımları
+  // metin olarak eklemeli.
+  const bolumler = new Map<string, typeof p.parcalar>();
+  for (const c of p.parcalar) {
+    const ad = bolumAdi(c.baslik);
+    bolumler.set(ad, [...(bolumler.get(ad) ?? []), c]);
+  }
+  const metinsiz = [...bolumler.entries()].filter(
+    ([ad, cs]) => !ADIM_BASLIGI.test(ad) && !KAPAK.test(ad) && govdeHarfi(ad, cs.map((c) => c.metin).join(" ")) < METINSIZ_HARF,
+  );
+  if (metinsiz.length > 0) {
+    const yer = metinsiz
+      .slice(0, 8)
+      .map(([ad, cs]) => `“${ad}” (${sayfaMetni(cs[0].sayfaBaslangic, cs[cs.length - 1].sayfaBitis)})`)
+      .join(", ");
+    ekle("metinsiz-bolum", "dikkat", `${metinsiz.length} bölümde başlık ve uyarı dışında metin yok: talimat yalnızca görselde anlatılmış olabilir. Asistan bu konuları kılavuzdan cevaplayamaz, servise aktarır. Adımları kaynak PDF'e bakarak metin olarak ekleyin (/kilavuz-isle).`, yer);
+  }
 
   // 2b) Okunamayan karakter (pdf.js'in eşlemesiz glifi "�"; pdf-oku.ts onaramadığında kalır): üretici de son
   // kullanıcı da bozuk metin görür; uyarı cümlesindeyse anlam kaybolabilir.
