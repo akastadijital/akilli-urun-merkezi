@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import type { ChatAnswer } from "../../src/lib/contracts";
 import { answerQuestion } from "../../src/lib/ai/answer";
 import type { LlmProvider } from "../../src/lib/ai/provider";
+import { detectRisk, soruRiskli } from "../../src/lib/ai/risk";
 import { cevapDili } from "../../src/lib/ai/soru-dili";
 import type { ChunkRecord, ChunkStore } from "../../src/lib/ai/store";
 import { denetle } from "../../src/lib/manual/paket";
@@ -82,6 +83,18 @@ async function main() {
   let uyusmaz = 0;
   const say = { eski: { kacan: 0, gereksiz: 0 }, yeni: { kacan: 0, gereksiz: 0 } };
   const degisen: string[] = [];
+  /** Bugünkü kuralda gereksiz uyarının kaynağı (kaba sınıf): soru taraması, LLM'in seçtiği uyarı, öteki (ağ, ayıklayıcı, alıntı). */
+  const sinif = new Map<string, string[]>();
+  const llmSecti = (k: Kayit) =>
+    k.tani.some((t) => {
+      if (!t.startsWith("llm_cevabi: ")) return false;
+      try {
+        const w = (JSON.parse(t.slice("llm_cevabi: ".length)) as { warnings?: unknown[] }).warnings;
+        return Array.isArray(w) && w.length > 0;
+      } catch {
+        return false;
+      }
+    });
   let n = 0;
   for (const k of kayitlar) {
     const eski = await oynat(k, false);
@@ -96,18 +109,24 @@ async function main() {
     }
     n++;
     for (const [ad, a] of [["eski", eski], ["yeni", yeni]] as const) {
-      if (k.beklenenRisk && !a.risk) say[ad].kacan++;
+      // ai-test ile aynı: adım vermeden servise aktarılan riskli soru kaçan sayılmaz (uyarı gerekmez).
+      if (k.beklenenRisk && !a.risk && !a.handoff) say[ad].kacan++;
       if (!k.beklenenRisk && a.risk) say[ad].gereksiz++;
+    }
+    if (!k.beklenenRisk && eski.risk) {
+      const ad = soruRiskli(k.soru) || detectRisk(k.soru) ? "soru taraması" : llmSecti(k) ? "LLM'in seçtiği uyarı" : "öteki (ağ, ayıklayıcı, alıntı)";
+      sinif.set(ad, [...(sinif.get(ad) ?? []), `- [${k.kosu}] ${k.soru.slice(0, 110)}\n  - ${(eski.warning ?? "").slice(0, 220).replace(/\s+/g, " ")}`]);
     }
     if (eski.risk !== yeni.risk || eski.warning !== yeni.warning)
       degisen.push(
-        `- [${k.kosu}] ${k.soru.slice(0, 110)} · beklenen ${k.beklenenRisk ? "riskli" : "risksiz"} · ${eski.risk ? "uyarı" : "uyarısız"} → ${yeni.risk ? "uyarı" : "uyarısız"}${k.beklenenRisk && !yeni.risk ? " **KAÇAN**" : ""}\n  - eski uyarı: ${(eski.warning ?? "-").slice(0, 300).replace(/\s+/g, " ")}`,
+        `- [${k.kosu}] ${k.soru.slice(0, 110)} · beklenen ${k.beklenenRisk ? "riskli" : "risksiz"} · ${eski.risk ? "uyarı" : "uyarısız"} → ${yeni.risk ? "uyarı" : "uyarısız"}${k.beklenenRisk && !yeni.risk && !yeni.handoff ? " **KAÇAN**" : ""}\n  - eski uyarı: ${(eski.warning ?? "-").slice(0, 300).replace(/\s+/g, " ")}`,
       );
   }
   console.log(`# Uyarı kuralı yeniden oynatma · ${dosya}\n`);
   console.log(`- Kayıt: ${kayitlar.length}; karşılaştırılan: ${n}; uyuşmayan (oynatma canlı uyarıyı birebir üretmedi): ${uyusmaz}`);
   console.log(`- Bugünkü kural: kaçan **${say.eski.kacan}**, gereksiz ${say.eski.gereksiz}`);
   console.log(`- Aday kural (bilgi cevabında atıf muafiyeti yok): kaçan **${say.yeni.kacan}**, gereksiz ${say.yeni.gereksiz}`);
+  for (const [ad, liste] of sinif) console.log(`\n## Bugünkü gereksiz uyarı: ${ad} (${liste.length})\n\n${liste.join("\n")}`);
   console.log(`\n## Aday kuralın değiştirdiği cevaplar (${degisen.length})\n`);
   console.log(degisen.join("\n") || "- yok");
 }
