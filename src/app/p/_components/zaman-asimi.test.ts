@@ -18,5 +18,10 @@ describe("sohbet zaman aşımı", () => {
     expect(sabit("DUZELTME_SON_MS")).toBeGreaterThan(0);
     expect(sabit("TAM_CAGRI_PAYI_MS")).toBeGreaterThan(0);
     expect(istemci).toBeGreaterThan(sabit("DUZELTME_SON_MS") + sabit("TAM_CAGRI_PAYI_MS") + 10_000);
+    // Sunucu fonksiyonu da en uzun yol bitmeden kesilmemeli, tarayıcıdan önce bitmeli.
+    const rota = readFileSync(join(process.cwd(), "src/app/api/chat/route.ts"), "utf8");
+    const azami = Number(/maxDuration = (\d+)/.exec(rota)?.[1]) * 1000;
+    expect(azami).toBeGreaterThanOrEqual(sabit("DUZELTME_SON_MS") + sabit("TAM_CAGRI_PAYI_MS"));
+    expect(azami).toBeLessThan(istemci);
   });
 });

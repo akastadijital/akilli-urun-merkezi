@@ -73,8 +73,11 @@ function aktarmaCevabi(req: ChatRequest, metin: string = ULASILAMIYOR[req.locale
   return { answer: `${uyari}\n\n${metin}`, sources: [], risk: true, handoff: true, warning: uyari };
 }
 
-/** Tam kılavuzda en uzun yol ~85 sn (answer.ts DUZELTME_SON_MS + bir çağrı payı); barındırmanın varsayılanı daha kısa olabilir. */
-export const maxDuration = 100;
+/**
+ * Tam kılavuzda en uzun yol ~105 sn (answer.ts DUZELTME_SON_MS + bir tam kılavuz çağrı payı, provider.ts); tarayıcı 120 sn bekler.
+ * Barındırmanın varsayılanı daha kısa olabilir.
+ */
+export const maxDuration = 115;
 
 export async function POST(request: Request) {
   const govde = await sinirliGovdeOku(request, AZAMI_SOHBET_GOVDE);

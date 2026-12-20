@@ -23,7 +23,7 @@ describe("createClaudeProvider istek biçimi", () => {
     expect(govde).not.toHaveProperty("temperature");
     expect(govde).not.toHaveProperty("top_p");
     expect(govde).not.toHaveProperty("top_k");
-    expect(govde.max_tokens).toBeGreaterThanOrEqual(2000);
+    expect(govde.max_tokens).toBeGreaterThanOrEqual(16000);
     expect(govde.model).toBe("claude-haiku-5-5");
     expect(init.headers["x-api-key"]).toBe("anahtar");
   });

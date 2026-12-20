@@ -35,7 +35,9 @@ export const SEMA_ARA_MS = 10 * 60_000;
 
 /** Bir Claude çağrısının süre payı (tam kılavuzda uzun sistem metni yüzünden daha geniş). Yeniden deneme de bu payın içindedir. */
 const CAGRI_PAYI_MS = 30_000;
-const TAM_CAGRI_PAYI_MS = 40_000;
+// Tam kılavuz 60 sn: uzun adım listesi (3M kayış değiştirme) düşünme dahil ~8000 jetonu ~38 sn'de dolduruyordu; 40 sn pay
+// ve 8000 jeton sınırı cevabı kesip soruyu servise düşürüyordu (son sınav v0.1.67). Olağan cevap 10–25 sn'dir, değişmez.
+const TAM_CAGRI_PAYI_MS = 60_000;
 /** Geçici hata: aşırı yük (429/529), sunucu hatası, ağ kopması, boş cevap. Kalan pay bundan azsa yeniden denenmez. */
 const YENIDEN_DENEME_ASGARI_MS = 8_000;
 const GECICI_DURUM = new Set([429, 500, 502, 503, 504, 529]);
@@ -78,10 +80,11 @@ export function createClaudeProvider(
       // Haiku 5.5 / Sonnet 5.5: varsayılan dışı temperature/top_p/top_k 400 verir (gönderilmez). Düşünme varsayılan açıktır ve
       // max_tokens'tan harcar; 700 düşünmeyle bitip cevap metnini kesebilirdi, bu yüzden pay geniş tutulur (cevap kısa kalır).
       // 4000 uzun adım listesinde (3M kayış değiştirme, 24 adım, Almanca) yapılandırılmış cevabı ortasından kesiyordu: yarım JSON
-      // ayrıştırılamaz, soru gereksiz yere servise düşüyordu (bağımsız sınav v0.1.63). Yalnızca kullanılan jeton faturalanır.
+      // ayrıştırılamaz, soru gereksiz yere servise düşüyordu (bağımsız sınav v0.1.63). 8000 de aynı soruda üç denemenin birinde
+      // kesti (son sınav v0.1.67); 16000. Yalnızca kullanılan jeton faturalanır, olağan cevabın maliyeti değişmez.
       body: JSON.stringify({
         model,
-        max_tokens: 8000,
+        max_tokens: 16000,
         // Tam kılavuz: kılavuz sistem metnindedir ve her soruda aynıdır; önbellekten okunur (~%10 fiyat, daha hızlı).
         system: onbellek ? [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] : system,
         messages: [{ role: "user", content: user }],
