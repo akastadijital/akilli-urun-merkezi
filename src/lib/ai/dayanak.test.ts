@@ -1151,4 +1151,19 @@ describe("içeren cümle: alıntı kılavuz cümlesinin parçasıysa cümlenin t
     const a = "Lubricate the drive chain with grease";
     expect(kontrol("Lubricate the drive chain with grease while the motor runs completely.", a, zincir).red).toBe(true);
   });
+
+  it("güvenlik incelemesi 2026-12-21 (ikinci tur): sıra değişimi, emir kipindeki belirti hücresi, çekimli karşıt", () => {
+    // Yeni yolda yan cümle "then"/";" ile biter: öbür adımın sözcükleri ödünç alınıp sıra ters çevrilemez. (Alıntıyla 0.6
+    // örtüşen sıra değişimi eski yolda da geçer; bilinen sınır.)
+    const sira: ChunkRecord = { ...gergi, id: "r1", content: "Stop the machine then open the cover and clean the filter." };
+    expect(kontrol("Open the cover and clean the filter, then stop the motor and the machine.", "open the cover and clean the filter", sira).red).toBe(true);
+    const sira2: ChunkRecord = { ...gergi, id: "r2", content: "Stop the machine; open the cover and clean the filter." };
+    expect(kontrol("Open the cover and clean the filter, then stop the motor and the machine.", "open the cover and clean the filter", sira2).red).toBe(true);
+    const ariza: ChunkRecord = { ...gergi, id: "f1", content: "Fault: Do not operate with this code | Correction: Call the service technician" };
+    expect(ilgisizUcuAt("Fault: Do not operate with this code | Correction: Call the service technician", "Call the service technician.")).toBeUndefined();
+    expect(kontrol("Call the service technician.", "Fault: Do not operate with this code | Correction: Call the service technician", ariza).red).toBe(true);
+    const somun: ChunkRecord = { ...gergi, id: "n1", content: "Tightening the lock nut raises the spring tension." };
+    expect(kontrol("Loosening the lock nut raises the spring tension.", "Tightening the lock nut raises the spring tension", somun).red).toBe(true);
+    expect(kontrol("Opening the valve lets the pressure out.", "closing the valve lets the pressure out", { ...gergi, id: "v1", content: "Closing the valve lets the pressure out." }).red).toBe(true);
+  });
 });

@@ -297,6 +297,9 @@ const BELIRTI_ETIKETI = /^\s*(?:problem|symptom|fault|trouble|storung|fehler|ari
 export function ilgisizUcuAt(alinti: string, metin: string): string | undefined {
   const hucreler = alinti.split("|");
   if (hucreler.length < 2 || !BELIRTI_ETIKETI.test(normalize(hucreler[0]))) return undefined;
+  // Belirti hücresi emir kipinde yasak taşıyorsa ("Fault: Do not operate with this code") atılmaz.
+  const govde = normalize(hucreler[0]).replace(BELIRTI_ETIKETI, "");
+  if (/^\s*(?:do not|don'?t|never|must not|nicht|niemals)\b|\p{L}{2,}m[ae]y[ıi]n(?:[ıi]z)?\b/u.test(govde)) return undefined;
   const k = kokler(hucreler[0].replace(BELIRTI_ETIKETI, ""));
   const metinKok = new Set(kokler(metin));
   if (k.length === 0 || k.some((w) => metinKok.has(w))) return undefined;
@@ -426,7 +429,7 @@ export function zamirOnculu(alinti: string, c: ChunkRecord): string {
  * needle and the hook").
  */
 const YAN_CUMLE_BAGLACI =
-  /(?<![\p{L}\p{N}])(?:or|but|while|if|when|whenever|unless|until|before|after|oder|aber|wenn|falls|bevor|nachdem|w[aä]hrend|bis|veya|ya da|ama|fakat|e[gğ]er|sonra|[oö]nce|iken)(?![\p{L}\p{N}])/giu;
+  /(?<![\p{L}\p{N}])(?:or|but|while|if|when|whenever|unless|until|before|after|then|oder|aber|wenn|falls|bevor|nachdem|w[aä]hrend|bis|dann|danach|anschlie(?:ß|ss)end|veya|ya da|ama|fakat|e[gğ]er|sonra|[oö]nce|ard[ıi]ndan|iken)(?![\p{L}\p{N}])/giu;
 /** Alıntıyı içeren kılavuz yan cümlesi en çok bu uzunlukta (sınırsız tablo/paragraf artığı yan cümle sayılmaz). */
 const ICEREN_CUMLE_SINIR = 350;
 /** İçeren yan cümleyle ölçümde cümlenin köklerinin en az bu oranı alıntı + yan cümlede olmalı (olağan eşikten sıkı). */
@@ -451,7 +454,7 @@ function icerenCumleler(alinti: string, c: ChunkRecord, yanCumle = true): string
   }));
   const sinirlar = [
     0,
-    ...[...metin.matchAll(/[.!?](?=\s+(?:\p{Lu}|\(?\d{1,2}[.)]\s|[•*\-–]\s))|[|]|\n(?=\s*(?:\p{Lu}|\(?\d{1,2}[.)]|[•*\-–]))/gu)].map(
+    ...[...metin.matchAll(/[.!?](?=\s+(?:\p{Lu}|\(?\d{1,2}[.)]\s|[•*\-–]\s))|[|;]|\n(?=\s*(?:\p{Lu}|\(?\d{1,2}[.)]|[•*\-–]))/gu)].map(
       (m) => m.index + 1,
     ),
     ...(yanCumle ? [...metin.matchAll(YAN_CUMLE_BAGLACI)].map((m) => m.index) : []),
@@ -506,7 +509,7 @@ const KARSIT: [string[], string[]][] = [
   [["wet", "moist"], ["dry"]],
   [["nass", "feucht"], ["trocken"]],
   [["islak", "nemli"], ["kuru"]],
-  [["full"], ["empty"]],
+  [["full"], ["empty", "half"]],
   [["connect", "connected", "plug", "plugged"], ["disconnect", "disconnected", "unplug", "unplugged"]],
   [["fill", "filled"], ["drain", "drained"]],
   [["lock", "locked"], ["unlock", "unlocked"]],
