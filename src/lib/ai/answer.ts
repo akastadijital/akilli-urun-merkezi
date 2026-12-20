@@ -23,7 +23,7 @@ import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { kilavuzMetni, kodMetni, yabanciModelKodu } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
 import { sohbetCumlesi } from "./sohbet";
-import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, turSirala, type RiskTuru } from "./risk";
+import { cevapRiskli, detectRisk, olayBildirimi, riskTurleri, soruRiskli, soruRiskTurleri, turSirala, type RiskTuru } from "./risk";
 import {
   cumleler,
   elTemasUyarisi,
@@ -205,6 +205,9 @@ const EVIDENCE_RULES = [
 const MODE_RULES = [
   'Set "mode": "answer" when the passages answer the question, "none" when they do not (leave every other field empty), "ask" only as described next.',
   'ASKING: only if the user message says "CLARIFYING QUESTION: allowed". Ask when the passages describe two or more DIFFERENT situations with DIFFERENT fixes for what the user describes, the user\'s words do not tell which one applies, and the user can tell them apart by what they see or hear (for example which stitches look wrong, when the noise starts, what the display shows). Possible causes that can only be found by checking them one after another are not different situations: answer with them as checks. Then write "question": one short question in the answer language, in the plain words a machine operator uses; and 2 to 4 "options": each option\'s "text" names one situation in a few plain words in the answer language (no advice, no steps), its "quote" copies EXACTLY the passage words that name that situation (in the passage\'s language) and its "id" is that passage\'s id. Leave "parts" empty. Do not ask when one answer fits every case, when the user already said which situation it is, or only to confirm.',
+  // Bağımsız sınav v0.1.65, JUKI DE: LLM doğru şekilde modeli sordu ama seçenek metni ("Andere Version") alıntısıyla örtüşmedi,
+  // soru doğrulanamadı; cevap genel modelin sayfasına düştü. Model seçeneği kılavuzun kendi sözcükleriyle adlandırılır.
+  'If asking is allowed and the fitting situations differ by machine model or variant (the manual has a separate section, row or value for a model), ask which one applies; each option\'s "text" uses the passage\'s own words that name that model or section (for example its heading, such as "Adjusting the feed timing (DDL-8700L)") and its "quote" copies those words.',
   'If the user message says "CLARIFYING QUESTION: not allowed", never use "ask": answer from the passages or use "none".',
   'Whenever you answer (whether asking was allowed or not) and the passages describe two or more DIFFERENT situations that fit the user\'s words (as described under ASKING), do not pick one of them: cover each fitting situation briefly, naming it with the passage words, then its checks or fix.',
   'Set "kind" for an answer: "checks" when the passages give possible causes or checks to try one after another for a problem (a troubleshooting list or table): give each cause with its fix as parts numbered with "check" 1, 2, 3… in the manual\'s order (one check may take several parts with the same number); lead-in and precaution parts that belong to every check get "check" 0. Otherwise "steps" (a procedure) or "info" (facts), with every "check" 0.',
@@ -522,6 +525,34 @@ const GENEL_KOK = new Set(
   ).map((w) => w.slice(0, 6)),
 );
 
+/** Alıntı karşılaştırması için sade biçim: küçük harf, harf/rakam dışı her şey tek boşluk. */
+const sadeMetin = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** Parça metninin sade biçimi parça başına bir kez hesaplanır (tam modda adaylar bütün kılavuzdur). */
+const sadeParcaOnbellek = new WeakMap<ChunkRecord, string>();
+const sadeParca = (c: ChunkRecord) => {
+  let v = sadeParcaOnbellek.get(c);
+  if (v === undefined) sadeParcaOnbellek.set(c, (v = sadeMetin(c.content)));
+  return v;
+};
+
+/**
+ * LLM'in yazdığı parça kimliği listede yoksa çözülür (bağımsız sınav v0.1.65, 3M: doğru cümle "27f5b1b1-placeholder" ve
+ * "48258415" gibi uydurma/kısaltılmış kimlikle geldi, cevap reddedilip servise aktarıldı). Önce adaylardan TEK birinin
+ * kimliği bu önekle başlıyorsa (en az 8 karakter) o parça; yoksa alıntı (en az 5 sözcük) adaylardan yalnızca BİRİNDE birebir
+ * geçiyorsa o parça. Belirsizse çözülmez. Çözülen kimlik yalnızca dayanak adayıdır: alıntı yine o parçada aranır.
+ */
+function kimlikCoz(id: string, alinti: string | undefined, hits: Scored[]): string | undefined {
+  const onek = id.trim().toLowerCase().match(/^[0-9a-f][0-9a-f-]{7,}/)?.[0];
+  if (onek) {
+    const uyan = hits.filter((h) => h.chunk.id.toLowerCase().startsWith(onek));
+    if (uyan.length === 1) return uyan[0].chunk.id;
+  }
+  const a = alinti ? sadeMetin(alinti) : "";
+  if (a.split(" ").length < 5) return undefined;
+  const uyan = hits.filter((h) => sadeParca(h.chunk).includes(a));
+  return uyan.length === 1 ? uyan[0].chunk.id : undefined;
+}
+
 /** Sağlayıcı cevabını doğrula: yalnızca getirilen parçalara atıf yapılmış ve boş olmayan cevap kabul edilir. */
 function parseProviderAnswer(
   raw: string,
@@ -549,7 +580,12 @@ function parseProviderAnswer(
   // numarasını yazınca cümle dayanaksız sayılıyor, önlem cümlesi düştüğü için bütün cevap reddediliyordu (canlı t4b, JUKI "en
   // yüksek hızı sınırlayabilir miyim": iki tur da reddedildi, alıntıya düşüldü). Alıntı yine o parçada birebir aranır.
   const uyariParcasi = new Map(uyarilar.map((u) => [u.no.toUpperCase(), u.parcaId]));
-  const kimlik = (id: string) => uyariParcasi.get(id.trim().toUpperCase()) ?? id;
+  const byId = new Map(hits.map((h) => [h.chunk.id, h.chunk]));
+  const kimlik = (id: string, alinti?: string) => {
+    const u = uyariParcasi.get(id.trim().toUpperCase());
+    if (u) return u;
+    return byId.has(id) ? id : (kimlikCoz(id, alinti, hits) ?? id);
+  };
   const parcalar: CevapParcasi[] = alintili
     ? (parts as unknown[]).flatMap((x) => {
         if (typeof x !== "object" || x === null) return [];
@@ -562,7 +598,7 @@ function parseProviderAnswer(
           {
             metin: text.trim(),
             alinti: typeof quote === "string" ? quote : undefined,
-            id: typeof id === "string" ? kimlik(id) : undefined,
+            id: typeof id === "string" ? kimlik(id, typeof quote === "string" ? quote : undefined) : undefined,
             ...(kontrol !== 0 ? { kontrol } : {}),
           },
         ];
@@ -572,9 +608,16 @@ function parseProviderAnswer(
       : [];
   const metin = alintili ? parcalar.map((x) => x.metin).join("\n") : typeof answer === "string" ? answer.trim() : "";
   if (metin === "" || parcalar.length === 0) return null;
-  const byId = new Map(hits.map((h) => [h.chunk.id, h.chunk]));
   const ids = [
-    ...(Array.isArray(sourceIds) ? sourceIds : []),
+    // sourceIds'teki öneki çözülen kimlik yalnızca bir cümlenin (alıntısıyla) de gösterdiği parçaysa kabul edilir (güvenlik incelemesi
+    // 2026-12-20): alıntısız atıf, sayı dayanağı olarak kullanılacak parçayı genişletmesin.
+    ...(Array.isArray(sourceIds)
+      ? sourceIds.map((x) => {
+          if (typeof x !== "string" || byId.has(x)) return x;
+          const c = kimlikCoz(x, undefined, hits);
+          return c && parcalar.some((p) => p.id === c) ? c : x;
+        })
+      : []),
     ...parcalar.map((x) => x.id),
   ].filter((id): id is string => typeof id === "string" && byId.has(id));
   const used = [...new Set(ids)].map((id) => byId.get(id)!);
@@ -1083,15 +1126,18 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     };
   }
 
-  // LLM netleştirici soru sorabilir mi (kararlar.md 2026-12-14): konuşmada henüz soru sorulmadıysa; riskli soruda sorulmaz
-  // (uyarı ve cevap hemen gelir; teşhis turuyla aynı kural); hata kodunda sorulmaz (kodun bölümü belli); seçenek seçilmişse ve
-  // 3D'de riskli parça seçiliyse sorulmaz. Soru yine ancak seçenekleri doğrulanırsa kullanıcıya gider.
+  // LLM netleştirici soru sorabilir mi (kararlar.md 2026-12-14, 2026-12-20): konuşmada henüz soru sorulmadıysa. Riskli soruda
+  // sorulur, uyarı soruyla birlikte başta durur (bağımsız sınav v0.1.65: soru izni kapalıyken belirsiz riskli soruda LLM bütün
+  // listeyi verdi, kullanıcının durumunu atladı); kullanıcı yaralanma ya da süren tehlike bildiriyorsa (`olayBildirimi`) sorulmaz,
+  // uyarı ve cevap hemen gelir. Hata kodunda sorulmaz (kodun bölümü belli); seçenek seçilmişse ve 3D'de riskli parça seçiliyse
+  // sorulmaz. Soru yine ancak seçenekleri doğrulanırsa kullanıcıya gider.
+  const olay = olayBildirimi(req.question) || earlier.some((t) => olayBildirimi(t));
   const seciliRiskli = !!req.partContext && loaded.chunks.some((c) => c.partTag === req.partContext && c.isRisk);
   // Kılavuz dili = cevap dili: farklı dilde seçenek metni alıntısıyla karşılaştırılamaz, soru sorulmaz (güvenlik incelemesi
   // 2026-12-14, K1; cevap yine verilir, alıntı ve sayı denetimi her dilde yapılır).
   const ayniDil = loaded.manualLocale === req.locale;
   const soruIzni =
-    !!provider && ayniDil && !questionRisk && !soruSoruldu && !hicbiri && !aranmaz && !secimParcasi && !kodVar && !seciliRiskli;
+    !!provider && ayniDil && !olay && !soruSoruldu && !hicbiri && !aranmaz && !secimParcasi && !kodVar && !seciliRiskli;
 
   let body = "";
   let used: ChunkRecord[] = [];
@@ -1371,7 +1417,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   }
 
   // Doğrulanmış netleştirici soru: kullanıcının dilinde soru + kılavuzdan alıntıyla doğrulanmış seçenekler + "Hiçbiri" (servise).
-  // Kaynak gösterilmez (kılavuz iddiası yok); seçeneklerin sayfaları `choiceSources`ta. Soru yalnızca risksiz konuşmada sorulur;
+  // Kaynak gösterilmez (kılavuz iddiası yok); seçeneklerin sayfaları `choiceSources`ta. Riskli konuşmada soru uyarıyla gelir;
   // seçeneklerin kılavuz parçalarında uyarı cümlesi varsa (enerji kesme önce, en çok 2) soruyla birlikte gösterilir: kullanıcının
   // sıradaki işi o bölümlerden gelir (güvenlik incelemesi 2026-12-14, K1).
   if (netSoru) {
@@ -1385,16 +1431,22 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       MAX_SERIT_UYARI,
     );
     const soruUyarilari = soruSerit.secilen;
-    const soruRiski = soruUyarilari.length > 0;
-    let soruUyarisi = "";
-    if (soruRiski) {
+    // Riskli konuşmada da soru sorulur (bağımsız sınav v0.1.65: soru izni kapalıyken LLM belirsiz riskli soruda bütün listeyi
+    // verdi, kullanıcının durumunu atladı); uyarı soruyla birlikte başta durur. Kılavuz uyarısı yoksa sorunun risk türüyle.
+    const soruRiski = soruUyarilari.length > 0 || questionRisk;
+    // Riskli soruda uyarı önce kullanıcının durumundan (sorunun risk türleri) kurulur; seçeneklerin kılavuz uyarıları henüz
+    // seçilmemiş durumlara aittir, ardından eklenir (güvenlik incelemesi 2026-12-20, Ö2).
+    const soruGenelUyari = questionRisk ? (soruTurleri.length > 0 ? msg.riskTurlu(soruTurleri.map((t) => msg.riskAdi[t])) : msg.risk) : "";
+    let soruUyarisi = soruGenelUyari;
+    if (soruUyarilari.length > 0) {
       const turler = birlesik(riskTurleri(soruUyarilari.map((u) => u.metin).join(" ")));
-      soruUyarisi = msg.kilavuzUyarisi(
+      const kilavuzdan = msg.kilavuzUyarisi(
         soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin, u.bolum) })),
         [],
         turler.some((t) => TEKNISYEN.includes(t)),
         digerSayfalar(soruSerit.kalan),
       );
+      soruUyarisi = soruGenelUyari ? `${soruGenelUyari}\n${kilavuzdan}` : kilavuzdan;
     }
     const soruMetni = `${msg.soruOnek}\n${netSoru.soru}`;
     const cevap: ChatAnswer = {
@@ -1617,7 +1669,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Yalnızca LLM'in anahtar sözcükleri sayılır: sorudaki "machine", "motor" gibi genel sözcükler her bölümde geçer.
   const kanit = tokenize(llmAnahtar.join(" ")).some((t) => t.length >= 4 && bolumKok.has(stem(t)));
   const teshisBasliklari =
-    // Riskte teşhis yok (netleştirmeyle aynı kural): uyarı + servis bağlantısı hemen görünür, soru servise düşer.
+    // Riskte teşhis yok: teşhisin seçeneği servise aktarma, uyarı + servis bağlantısı hemen görünür (netleştirmede ise seçenek
+    // uyarılı cevaptır, orada riskli soruda da soru sorulur).
     grounded || risk || hicbiri || aranmaz || soruSoruldu || !provider || !kanit || llmHatasi
       ? []
       : [...new Set(llmBasliklar.map(baslikKoku).filter(Boolean))].slice(0, 3);
