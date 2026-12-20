@@ -178,7 +178,9 @@ describe("emniyet regresyon kapısı", () => {
             }
             return true;
           };
-          expect(kaynak.some((c) => parcadan(c!)), `üretilmiş metin: ${q}`).toBe(true);
+          // Bölünmüş numaralı yordam (yordam-devami.ts) kaynak parçaların sırayla birleşimidir.
+          const birlesik = { ...kaynak[0]!, content: kaynak.map((c) => c!.content.trim()).join("\n") };
+          expect(kaynak.some((c) => parcadan(c!)) || (kaynak.length > 1 && parcadan(birlesik)), `üretilmiş metin: ${q}`).toBe(true);
         }
       });
 
