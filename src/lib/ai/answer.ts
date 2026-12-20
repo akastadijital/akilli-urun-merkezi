@@ -23,6 +23,7 @@ import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { kilavuzMetni, kodMetni, yabanciModelKodu } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
+import { degerSorusu } from "./deger-sorusu";
 import { sohbetCumlesi } from "./sohbet";
 import { cevapRiskli, detectRisk, olayBildirimi, riskTurleri, soruRiskli, soruRiskTurleri, turSirala, type RiskTuru } from "./risk";
 import {
@@ -86,9 +87,10 @@ export interface AnswerDeps {
    */
   tani?: (ad: TaniAdi, veri: string) => void;
   /**
-   * ÖLÇÜM ADAYI, varsayılan kapalı (ortak karar bekliyor: durum.md İstekler 2026-12-20). Açıkken, LLM cevabı iş yaptırmıyorsa
-   * (talimat yok), soru riskli değilse ve emniyet ağı çalışmadıysa atıf yapılan bölümün uyarısı da `uyariIlgili` süzgecinden
-   * geçer. Yalnızca yeniden oynatma aracı (scripts/ai/uyari-yeniden.ts) açar; sunucu açmaz.
+   * ÖLÇÜM ADAYI, varsayılan kapalı (ortak karar bekliyor: docs/oneriler/2026-12-21-gereksiz-uyari-taslak.md). Açıkken saf
+   * değer sorusunda (`degerSorusu`), tek turlu konuşmada ve gösterilen metin iş yaptırmıyorsa soru taraması tek başına uyarı
+   * çıkarmaz, gösterilen kılavuz uyarıları soruyla ilgisine göre süzülür. Yalnızca yeniden oynatma aracı
+   * (scripts/ai/uyari-yeniden.ts) ve testler açar; sunucu açmaz.
    */
   uyariBilgiSuzgeci?: boolean;
 }
@@ -1554,8 +1556,19 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const arizaKodlari = soruArizaKodlari(req.question);
   const kodBolumleri = used.filter((c) => c.isRisk && parcaKodIceriyor(c, arizaKodlari));
   const kodTurleri = riskTurleri(kodBolumleri.map((c) => c.content).join(" "));
+  // Ölçüm adayı (AnswerDeps.uyariBilgiSuzgeci, varsayılan kapalı; durum.md İstekler 2026-12-20): saf değer sorusu ("kaç psi",
+  // "wie viel Stiche") ve gösterilen metin iş yaptırmıyorsa soru taraması tek başına ağı çalıştırmaz.
+  // Tutucu (güvenlik denetçisi 2026-12-21): yalnızca tek turlu konuşmada (takip sorusu önceki işin parametresi olabilir, K1);
+  // alıntıda her talimat cümlesi sayılır, iş fiili listesine bakılmaz (Ö5).
+  const degerCevabi =
+    !!deps.uyariBilgiSuzgeci &&
+    grounded &&
+    earlier.length === 0 &&
+    !seciliParcaRiskli &&
+    degerSorusu(req.question) &&
+    (llmYazdi ? cevapTalimatlari : cumleler(body).filter((c) => talimatMi(c, loaded.manualLocale))).length === 0;
   const ag =
-    questionRisk ||
+    (questionRisk && !degerCevabi) ||
     seciliParcaRiskli ||
     kodBolumleri.length > 0 ||
     (llmYazdi ? cevapRiskli(taranan) || cevapTalimatlari.some((c) => detectRisk(c) || soruRiskli(c)) : alintiUyarisizTehlike) ||
@@ -1573,17 +1586,21 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Cevap metninin kendisi bir tehlike türü anlatıyorsa ("relieve all internal pressure"), aynı türdeki uyarı ilgilidir
   // (canlı ölçüm: EMAX yağ tankı, "basıncı boşaltın" uyarısı başka bölümde ve seyrek sözcük ortak değildi).
   const cevapTurleri = suzgecAcik ? riskTurleri(body) : [];
-  // Ölçüm adayı (AnswerDeps.uyariBilgiSuzgeci, varsayılan kapalı): bilgi cevabında atıf muafiyeti kalkar.
-  const bilgiCevabi = !!deps.uyariBilgiSuzgeci && cevapTalimatlari.length === 0 && !ag;
   const ilgili = (u: KilavuzUyarisi) =>
     !suzgecAcik ||
-    (atifli.has(u.parcaId) && !bilgiCevabi) ||
+    atifli.has(u.parcaId) ||
     u.turler.some((t) => cevapTurleri.includes(t)) ||
     uyariIlgili(u.metin, [req.question, ...earlier, body].join(" "), loaded.chunks, cevapTalimatlari.length > 0);
   const llmIlgili = llmUyarilari.filter(ilgili);
   const llmSuzulen = llmUyarilari.filter((u) => !ilgili(u));
   if (llmSuzulen.length > 0) deps.izle?.("uyari_suzuldu");
   let gosterilen = tekil([...llmIlgili, ...yankilanan, ...alintiUyarilari, ...seciliUyarilar]);
+  // Ölçüm adayı: değer cevabında kılavuz uyarısı yalnızca soruyla ilgiliyse kalır (seçili parçanın ve cevaba aynen yazılan
+  // uyarı her zaman); alıntıda uyarı cümlesi metnin içinde yine görünür.
+  if (degerCevabi)
+    gosterilen = gosterilen.filter(
+      (u) => seciliUyarilar.includes(u) || yankilanan.includes(u) || uyariIlgili(u.metin, req.question, loaded.chunks, false),
+    );
   // Ağ çalıştı, LLM uyarı seçmedi: kullanılan parçaların uyarılarından, cevabın/sorunun risk türüyle örtüşenler. Süzgeç
   // ağ çalışınca hiçbir uyarıyı kaybettirmez: ilgili olan yoksa aynı türden olan gösterilir ("kılavuzda uyarı yok" demek
   // yerine, kılavuzda uyarı varken).

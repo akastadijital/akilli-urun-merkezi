@@ -45,7 +45,11 @@ const paketAl = (yol: string) => {
   return paketler.get(yol);
 };
 
+/** Son oynatmanın yol işaretleri (tanı adları ve iç olaylar): gereksiz uyarının kaynağını sınıflamak için. */
+let sonYol = new Set<string>();
+
 async function oynat(k: Kayit, aday: boolean): Promise<ChatAnswer | null | "uyusmaz"> {
+  sonYol = new Set();
   const paket = paketAl(k.paket);
   const kimlik = k.tani.find((t) => t.startsWith("kimlikler: "));
   if (!paket || !kimlik) return "uyusmaz";
@@ -75,7 +79,7 @@ async function oynat(k: Kayit, aday: boolean): Promise<ChatAnswer | null | "uyus
     },
   };
   const gelen = { productSlug: paket.urun.slug, locale: k.dil, sessionId: "uyari-yeniden", question: k.soru, ...(k.gecmis?.length ? { history: k.gecmis } : {}) };
-  const a = await answerQuestion({ ...gelen, locale: cevapDili(gelen) }, { store, provider, mod: "tam", sayfaDili: k.dil, uyariBilgiSuzgeci: aday });
+  const a = await answerQuestion({ ...gelen, locale: cevapDili(gelen) }, { store, provider, mod: "tam", sayfaDili: k.dil, uyariBilgiSuzgeci: aday, tani: (ad) => void sonYol.add(ad), izle: (o) => void sonYol.add(o) });
   return tasti ? "uyusmaz" : a;
 }
 
@@ -98,6 +102,7 @@ async function main() {
   let n = 0;
   for (const k of kayitlar) {
     const eski = await oynat(k, false);
+    const yol = sonYol;
     if (eski === "uyusmaz" || !eski || eski.risk !== k.risk || (eski.warning ?? null) !== k.warning) {
       uyusmaz++;
       continue;
@@ -114,7 +119,15 @@ async function main() {
       if (!k.beklenenRisk && a.risk) say[ad].gereksiz++;
     }
     if (!k.beklenenRisk && eski.risk) {
-      const ad = soruRiskli(k.soru) || detectRisk(k.soru) ? "soru taraması" : llmSecti(k) ? "LLM'in seçtiği uyarı" : "öteki (ağ, ayıklayıcı, alıntı)";
+      const ad = yol.has("alinti")
+        ? "kılavuz alıntısı (bölümün uyarıları)"
+        : soruRiskli(k.soru) || detectRisk(k.soru)
+          ? "soru taraması"
+          : yol.has("onkosul_uyarisi") || yol.has("el_temas_uyarisi") || yol.has("el_temas_nesne_uyarisi")
+            ? "önkoşul / el teması (cevap iş yaptırıyor)"
+            : llmSecti(k)
+              ? "LLM'in seçtiği uyarı"
+              : "ağ (cevap metni risk sözcüğü taşıyor)";
       sinif.set(ad, [...(sinif.get(ad) ?? []), `- [${k.kosu}] ${k.soru.slice(0, 110)}\n  - ${(eski.warning ?? "").slice(0, 220).replace(/\s+/g, " ")}`]);
     }
     if (eski.risk !== yeni.risk || eski.warning !== yeni.warning)
@@ -125,7 +138,7 @@ async function main() {
   console.log(`# Uyarı kuralı yeniden oynatma · ${dosya}\n`);
   console.log(`- Kayıt: ${kayitlar.length}; karşılaştırılan: ${n}; uyuşmayan (oynatma canlı uyarıyı birebir üretmedi): ${uyusmaz}`);
   console.log(`- Bugünkü kural: kaçan **${say.eski.kacan}**, gereksiz ${say.eski.gereksiz}`);
-  console.log(`- Aday kural (bilgi cevabında atıf muafiyeti yok): kaçan **${say.yeni.kacan}**, gereksiz ${say.yeni.gereksiz}`);
+  console.log(`- Aday kural (saf değer sorusu): kaçan **${say.yeni.kacan}**, gereksiz ${say.yeni.gereksiz}`);
   for (const [ad, liste] of sinif) console.log(`\n## Bugünkü gereksiz uyarı: ${ad} (${liste.length})\n\n${liste.join("\n")}`);
   console.log(`\n## Aday kuralın değiştirdiği cevaplar (${degisen.length})\n`);
   console.log(degisen.join("\n") || "- yok");
