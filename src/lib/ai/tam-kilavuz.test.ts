@@ -300,21 +300,22 @@ describe("tam kılavuz modu (deney)", () => {
       expect(a.warning).toContain("trap fingers");
     });
 
-    it("ölçüm adayı uyariBilgiSuzgeci: bilgi cevabında atıf yapılan bölümün ilgisiz uyarısı düşer, ilgili kalır; kapalıyken değişmez", async () => {
-      const e9 = en("e9", 14, "Specifications", "WARNING: Never reach under the rotor while the tiller is running. The 5 ft model has 24 tines.");
-      const store2: ChunkStore = { load: async () => ({ productId: "p2", chunks: [...kilavuz, e9], manualLocale: "en" }) };
-      const bos = sahte('{"answer":"","sourceIds":[]}');
-      await answerQuestion(req("x", { locale: "en" }), { store: store2, provider: bos.p, mod: "tam" });
-      const u = bos.cagrilar[0].system.match(/\[(U\d+) \| page \d+\] [^\n]*reach under the rotor/)?.[1];
-      expect(u).toBeTruthy();
-      const cevap = `{"answer":"The 5 ft model has 24 tines.","sourceIds":["e9"],"warnings":["${u}"]}`;
-      const sor2 = (q: string, aday: boolean) =>
-        answerQuestion(req(q, { locale: "en" }), { store: store2, provider: sahte(cevap).p, mod: "tam", uyariBilgiSuzgeci: aday });
-      expect((await sor2("how many tines does the 5 ft model have", false))?.risk).toBe(true);
-      const duser = await sor2("how many tines does the 5 ft model have", true);
-      expect(duser?.risk).toBe(false);
-      expect(duser?.answer).toContain("24 tines");
-      expect((await sor2("how many tines are on the rotor", true))?.warning).toContain("reach under the rotor");
+    it("ölçüm adayı: saf değer sorusunda soru taraması uyarı çıkarmaz; iş yaptıran cevap ve iş soran soru uyarılı kalır", async () => {
+      const e10 = en("e10", 15, "Safety valve", "WARNING: Never open the tank while it is under pressure. The tank is rated for 150 psi.");
+      const store3: ChunkStore = { load: async () => ({ productId: "p2", chunks: [...kilavuz, e10], manualLocale: "en" }) };
+      const sor3 = (q: string, cevap: string, aday: boolean) =>
+        answerQuestion(req(q, { locale: "en" }), { store: store3, provider: sahte(cevap).p, mod: "tam", uyariBilgiSuzgeci: aday });
+      const bilgi = '{"answer":"The tank is rated for 150 psi.","sourceIds":["e10"],"warnings":[]}';
+      const q = "how much pressure is the tank rated for";
+      expect((await sor3(q, bilgi, false))?.risk).toBe(true); // bugünkü kural: soru taraması (basınç)
+      const a = await sor3(q, bilgi, true);
+      expect(a?.risk).toBe(false);
+      expect(a?.answer).toContain("150 psi");
+      // Cevap iş yaptırıyor: uyarı kalır.
+      const is = '{"answer":"Open the tank and check that it is rated for 150 psi.","sourceIds":["e10"],"warnings":[]}';
+      expect((await sor3(q, is, true))?.risk).toBe(true);
+      // Soru iş söylüyor (değer sorusu değil): uyarı kalır.
+      expect((await sor3("how do I drain the pressure from the tank, what psi is safe", bilgi, true))?.risk).toBe(true);
     });
 
     it("başka bölümden seçilen uyarı, cevap aynı tehlikeyi anlatıyorsa gösterilir (canlı ölçüm: EMAX basınç)", async () => {
