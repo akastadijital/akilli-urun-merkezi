@@ -21,7 +21,7 @@ import {
 } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
-import { kilavuzMetni, kodMetni, konusmadaYabanciModel } from "./model-kodu";
+import { kilavuzMetni, kodMetni, konusmadaYabanciModel, modelKodlari } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
 import { degerSorusu } from "./deger-sorusu";
 import { sohbetCumlesi } from "./sohbet";
@@ -568,7 +568,8 @@ function kimlikCoz(id: string, alinti: string | undefined, hits: Scored[]): stri
   }
   const a = alinti ? sadeMetin(alinti) : "";
   if (a.split(" ").length < 5) return undefined;
-  const uyan = hits.filter((h) => sadeParca(h.chunk).includes(a));
+  // Sözcük sınırıyla (sözcük ortasından kesilmiş alıntı başka parçaya bağlanmasın; güvenlik denetçisi 2026-12-21, B2).
+  const uyan = hits.filter((h) => ` ${sadeParca(h.chunk)} `.includes(` ${a} `));
   return uyan.length === 1 ? uyan[0].chunk.id : undefined;
 }
 
@@ -600,10 +601,41 @@ function parseProviderAnswer(
   // yüksek hızı sınırlayabilir miyim": iki tur da reddedildi, alıntıya düşüldü). Alıntı yine o parçada birebir aranır.
   const uyariParcasi = new Map(uyarilar.map((u) => [u.no.toUpperCase(), u.parcaId]));
   const byId = new Map(hits.map((h) => [h.chunk.id, h.chunk]));
+  /** Alıntısı başka parçada bulunduğu için çevrilen kimlikler (sourceIds'te de aynı çevrilir). */
+  const cevrilen = new Map<string, Set<string>>();
   const kimlik = (id: string, alinti?: string) => {
     const u = uyariParcasi.get(id.trim().toUpperCase());
     if (u) return u;
-    return byId.has(id) ? id : (kimlikCoz(id, alinti, hits) ?? id);
+    const c = byId.get(id);
+    if (!c) return kimlikCoz(id, alinti, hits) ?? id;
+    // Alıntı gösterilen parçada yok ama kılavuzda tek bir parçada birebir geçiyor: kimlik o parçaya çevrilir (canlı ölçüm
+    // v0.1.73, RIDGID 220 V: LLM "Can this unit be converted to 220 volt? | Solution: No" alıntısına bir önceki parçanın
+    // kimliğini yazdı, "220" kaynakta bulunamadı, doğru cevap reddedildi). Alıntı birebir kılavuz metnidir; cümle yine o
+    // alıntıyla denetlenir. Alıntı birden çok parçada geçiyorsa ya da hiç geçmiyorsa kimlik değişmez.
+    if (alinti && !sadeParca(c).includes(sadeMetin(alinti))) {
+      // Kısa alıntı (3-4 sözcük: "Nozzle temperature: 240 °C") yalnızca aynı bölümün parçaları arasında, tek parçada geçiyorsa
+      // (canlı ölçüm v0.1.73, Prusa PETG: alıntı "8.2. PET/PETG" bölümünün devam parçasındaydı).
+      const as = sadeMetin(alinti);
+      const bolum = bolumAdi(c.sectionTitle);
+      // Hedef parça gösterilen parçada olmayan bir model kodu taşıyorsa çevrilmez (başka modelin değeri; güvenlik denetçisi
+      // 2026-12-21, ikinci tur).
+      const kodlar = new Set(modelKodlari(c.content));
+      const ayniBolum =
+        as.split(" ").length >= 3 && as.split(" ").length < 5
+          ? hits.filter(
+              (h) =>
+                bolumAdi(h.chunk.sectionTitle) === bolum &&
+                ` ${sadeParca(h.chunk)} `.includes(` ${as} `),
+            )
+          : [];
+      const yer = kimlikCoz("", alinti, hits) ?? (ayniBolum.length === 1 ? ayniBolum[0].chunk.id : undefined);
+      const hedef = yer ? byId.get(yer) : undefined;
+      if (yer && hedef && modelKodlari(hedef.content).every((k) => kodlar.has(k))) {
+        cevrilen.set(id, new Set([...(cevrilen.get(id) ?? []), yer]));
+        return yer;
+      }
+    }
+    return id;
   };
   const parcalar: CevapParcasi[] = alintili
     ? (parts as unknown[]).flatMap((x) => {
@@ -631,10 +663,14 @@ function parseProviderAnswer(
     // sourceIds'teki öneki çözülen kimlik yalnızca bir cümlenin (alıntısıyla) de gösterdiği parçaysa kabul edilir (güvenlik incelemesi
     // 2026-12-20): alıntısız atıf, sayı dayanağı olarak kullanılacak parçayı genişletmesin.
     ...(Array.isArray(sourceIds)
-      ? sourceIds.map((x) => {
-          if (typeof x !== "string" || byId.has(x)) return x;
+      ? sourceIds.flatMap((x) => {
+          if (typeof x !== "string") return [x];
+          // Kimliği alıntıya göre çevrilen ve hiçbir cümlenin kendi alıntısıyla göstermediği atıf da çevrilir (aynı yanlış kimlik
+          // iki cümlede farklı parçalara çevrildiyse hepsine; güvenlik denetçisi 2026-12-21, B1).
+          if (cevrilen.has(x) && !parcalar.some((p) => p.id === x)) return [...cevrilen.get(x)!];
+          if (byId.has(x)) return [x];
           const c = kimlikCoz(x, undefined, hits);
-          return c && parcalar.some((p) => p.id === c) ? c : x;
+          return [c && parcalar.some((p) => p.id === c) ? c : x];
         })
       : []),
     ...parcalar.map((x) => x.id),
@@ -1340,6 +1376,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         /** Cevap reddinde tek düzeltme hakkı: sayı turu yapıldıysa dayanak turu yapılmaz. */
         let cevapDuzeltmesi = false;
         if (eksik.length > 0 && !duzeltildi && duzeltmeVakti()) {
+          deps.tani?.("red", `kaynakta olmayan sayı (sayı turu): ${eksik.join(", ")}`);
           cevapDuzeltmesi = true;
           // Tek düzeltme turu (canlı deneme 2026-12-10: doğru cevaplar, sayısı kaynak gösterilmeyen parçadan geldiği için
           // alıntıya düşüyordu). Sistem metni aynı, önbellekten okunur. Yine dayanaksızsa alıntı; sağlayıcı hatası da alıntı.
