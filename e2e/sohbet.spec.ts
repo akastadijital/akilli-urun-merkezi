@@ -376,6 +376,6 @@ for (const locale of ["tr-TR", "en-US", "de-DE"])
       return { metin: e.placeholder, tasma: c.measureText(e.placeholder).width - yer };
     });
     expect(metin).not.toMatch(/E-?\d/);
-    expect(tasma).toBeLessThanOrEqual(0);
+    expect(tasma).toBeLessThanOrEqual(-10); // telefonların yazı tipi genişliği farklı: pay bırak
     await ctx.close();
   });
