@@ -50,6 +50,12 @@ describe("cevaptaki adım el teması uyarısının parçasına dokunuyor", () =>
     expect(r.risk).toBe(true);
     expect(r.warning).toContain("contact with the hook");
   });
+  // Canlı ölçüm v0.1.71: LLM yalnız süreyi kancayı anarak yazdı; "Complete …" talimat sayılmıyordu, uyarı kaçtı.
+  it("kancayı anan süre adımı (\"Complete the hook oil … check\") kanca uyarısını alır", async () => {
+    const r = (await sor(yazan([{ ...SURE, text: "Complete the hook oil amount check within five seconds, timed with a watch." }])))!;
+    expect(r.risk).toBe(true);
+    expect(r.warning).toContain("contact with the hook");
+  });
   it("parçaya dokunmayan adım uyarı almaz (yalnız süre)", async () => {
     const r = (await sor(yazan([SURE])))!;
     expect(r.risk).toBe(false);
