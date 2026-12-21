@@ -822,7 +822,9 @@ function kontrolleriKur(
     bekleyen = [];
     // Önlem cümlesi numaralı bir maddede olsa da girişe de yazılır: maddelere başlamadan okunur, kılavuzda adımdan sonra
     // dursa bile (güvenlik incelemesi 2026-12-14, K-b).
-    if (!s.giris && onlemMi(s.metin)) giris.push(s.metin);
+    // İstisna: riskli konuyu yalnızca anan "neden: çözüm" maddesi (canlı v0.1.75, EMAX düşük basınç: üç kontrol girişte de
+    // yazıyordu). Madde yerinde kalır, uyarı şeridi değişmez.
+    if (!s.giris && onlemMi(s.metin) && !yalinNedenCozum(s.metin)) giris.push(s.metin);
     // Maddenin kılavuzdaki yeri: numaralı ilk dayanaklı parçası (önlem/giriş değil).
     if (!m.yer && s.kaynak) m.yer = [sira.get(s.kaynak.id) ?? -1, p.alinti ? alintiKonumu(s.kaynak, p.alinti) : -1];
     ekle(m, m.metin.length === 0 ? kontrolMetni(s.metin) : s.metin, s.kaynak);
@@ -848,6 +850,12 @@ function kontrolleriKur(
 /** Cümle bir önlem/risk ifadesi mi (enerji kesme, kılavuz risk sözlüğü, soru kalıbı, cevap önlem sözlüğü). */
 const riskliMetin = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
 const onlemMi = (t: string) => enerjiKesmeUyarisi(t) || riskliMetin(t);
+/** Önlem, yasak ya da uyarı işareti: basınç boşaltma, soğuma, koruyucu donanım dahil (tr/en/de, normalize metin; güvenlik incelemesi 2026-12-21). */
+const ONLEM_SOZU =
+  /\b(?:never|not|cannot|don'?t|can'?t|mustn'?t|shouldn'?t|avoid|before|until|warning|caution|danger|important|reliev\w*|releas\w*|depressur\w*|vent|bleed|drain\w*|cool\w*|hot|wear|gloves?|glasses|goggles|qualified|nicht|niemals|nie|kein\w*|bevor|vor|bis|warnung|achtung|vorsicht|gefahr|wichtig|entlast\w*|ablassen|abkuhl\w*|heiss\w*|handschuh\w*|schutz\w*|fachkraft|asla|sakin|once|kadar|uyari|dikkat|tehlike|onemli|bosalt\w*|tahliye|sogu\w*|sicak\w*|eldiven\w*|gozluk\w*|koruyucu\w*|yasak\w*|yetkili)\b|\p{L}+m[ae](?:y[iu]n(?:[iu]z)?|m[ae]l[iu]\w*)\b/u;
+/** "Neden: çözüm" biçiminde, önlem söylemeyen arıza maddesi. Şüphede false: cümle girişte de gösterilir. */
+const yalinNedenCozum = (t: string) =>
+  /^[^:]{3,90}: \S/.test(t.trim()) && !enerjiKesmeUyarisi(t) && !cevapRiskli(t) && !ONLEM_SOZU.test(normalize(t));
 
 /**
  * Zorunluluk kipi (sadeleştirilmiş metin): edilgen enerji kesme talimatı da talimattır ("Power must be turned off before

@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
+import { ORNEK_YOL } from "@/lib/ornek-demo";
 import { MARKA, SITE_URL } from "./site";
 
 const barlow = Barlow({
@@ -56,7 +57,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
               Paketler
             </a>
             <Link
-              href="/p/pk-200"
+              href={ORNEK_YOL}
               className="rounded-md bg-[var(--makine)] px-4 py-2.5 font-medium text-white hover:bg-[var(--makine-koyu)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--makine)]"
             >
               Örneği aç
@@ -74,8 +75,8 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
             bilgisini sayar. Servise yazışma kullanıcının kendi WhatsApp&apos;ından ya da e-postasından yapılır.
           </p>
           <p>
-            <Link href="/p/pk-200" className="underline underline-offset-2 hover:text-[var(--grafit)]">
-              Örnek ürün sayfası
+            <Link href={ORNEK_YOL} className="underline underline-offset-2 hover:text-[var(--grafit)]">
+              Örnek ürün demosu
             </Link>
             {" · "}
             <Link href="/gizlilik" className="underline underline-offset-2 hover:text-[var(--grafit)]">

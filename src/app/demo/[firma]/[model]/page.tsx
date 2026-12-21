@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getDemoPage } from "@/lib/data";
 import { dict, pickLocale } from "@/lib/i18n";
+import { ORNEK_SLUG } from "@/lib/ornek-demo";
 import type { Locale } from "@/lib/types";
 import { ornekModel } from "@/modules/viewer3d/katalog";
 import { DemoAsistan } from "./DemoAsistan";
@@ -14,6 +15,13 @@ const DEMO_NOTU: Record<Locale, string> = {
   tr: "Bu bir tanıtım demosudur, firmanın resmi kılavuzu değildir.",
   en: "This is a demonstration, not the manufacturer's official manual.",
   de: "Dies ist eine Demo, nicht die offizielle Betriebsanleitung des Herstellers.",
+};
+
+// Örnek kılavuzda (musteriler/ornek-makine/pk-200) cevabı olan sorular.
+const ORNEK_SORULAR: Record<Locale, string[]> = {
+  tr: ["E-12 hatası ne demek?", "Basınç sensörünü nasıl değiştiririm?", "Makineyi her gün nasıl temizlemeliyim?"],
+  en: ["What does error E-12 mean?", "How do I replace the pressure sensor?", "How do I clean the machine every day?"],
+  de: ["Was bedeutet Fehler E-12?", "Wie wechsle ich den Drucksensor?", "Wie reinige ich die Maschine täglich?"],
 };
 
 export const metadata = { robots: { index: false, follow: false } };
@@ -68,6 +76,7 @@ async function DemoContent({ params }: { params: Promise<{ firma: string; model:
         locale={locale}
         title={t.assistantTitle}
         serviceHref={serviceHref}
+        ornekSorular={product.slug === ORNEK_SLUG ? ORNEK_SORULAR[locale] : undefined}
       />
     </div>
   );

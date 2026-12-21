@@ -4,6 +4,7 @@ import { bugunTr } from "@/lib/tarih";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoChunks, demoProducts } from "@/lib/demo-data";
 import { defaultLocale } from "@/lib/i18n";
+import { ornekDemoKilavuzu } from "@/lib/ornek-demo";
 import type { Locale } from "@/lib/types";
 import type { LlmToplam } from "./kullanim";
 
@@ -55,7 +56,9 @@ export function sayfaSonu(bas: number | null | undefined, son: number | null | u
 /** Örnek veri modu (Supabase hiç ayarlı değilken): src/lib/demo-data.ts. */
 export function createDemoStore(): ChunkStore {
   return {
-    async load(productSlug, locale) {
+    async load(productSlug, locale, opts) {
+      const ornek = opts?.demo === true ? ornekDemoKilavuzu(productSlug, locale) : null;
+      if (ornek) return ornek;
       const product = demoProducts.find((p) => p.slug === productSlug);
       if (!product) return null;
       const available = product.manuals.map((m) => m.locale);
@@ -76,7 +79,8 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
         .eq("slug", productSlug)
         .maybeSingle();
       if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
-      if (!product) return null;
+      // Kurgusal örnek ürün (tanıtım sitesi): veritabanında kaydı yoksa yalnızca demo isteğinde dosyadaki örnek kılavuz.
+      if (!product) return opts?.demo === true ? ornekDemoKilavuzu(productSlug, locale) : null;
 
       // Demo istisnası: yalnızca açıkça istenirse VE ürün yayında değilse VE demo süresi dolmamışsa taslak kılavuz okunur.
       // Yayında olmayan ve demosu olmayan ürün (ya da demo bayrağı olmayan istek) her zaman 404/boş: onay kilidi korunur.

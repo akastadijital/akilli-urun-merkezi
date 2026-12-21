@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { TipEtiketi, TipEtiketiYer } from "./TipEtiketi";
+import { ORNEK_YOL } from "@/lib/ornek-demo";
 import { iletisimBaglantisi } from "./site";
 
 const SORUNLAR: [string, string][] = [
@@ -11,7 +12,7 @@ const SORUNLAR: [string, string][] = [
     "Makineyle giden kâğıt kılavuz birkaç ay içinde kayboluyor ya da çevirisi operatörün işine yaramıyor.",
   ],
   [
-    "Servisle aynı dili konuşulmuyor",
+    "Servisle aynı dil konuşulmuyor",
     "Almanya'daki operatör bir hata kodu aldığında Türkiye'deki servis ustasıyla WhatsApp'ta anlaşamıyor; basit bir ayar için bile telefon trafiği başlıyor.",
   ],
   [
@@ -55,23 +56,23 @@ const PAKETLER: { ad: string; kime: string; icerik: string }[] = [
   {
     ad: "AI Servis",
     kime: "Düzenli ihracat yapan üretici",
-    icerik: "Dijital Kılavuz'a ek olarak sınırsız dil, 7/24 kaynaklı asistan, Türkçe servis aktarımı, aylık arıza raporu.",
+    icerik: "Dijital Kılavuz'a ek olarak Türkçe, İngilizce ve Almanca 7/24 kaynaklı asistan, hazır mesajla servise aktarma, aylık arıza raporu.",
   },
   {
     ad: "Tam Ürün Merkezi",
     kime: "Çok modelli ya da karmaşık makine",
-    icerik: "AI Servis'e ek olarak 3D ve AR, parçaya dokunarak arıza seçimi, yedek parça teklifi, firmanıza özel alan adı.",
+    icerik: "AI Servis'e ek olarak 3D ve AR, parçaya dokunarak arıza seçimi ve seçilen parça için teklif isteme.",
   },
 ];
 
 const SORULAR: [string, string][] = [
   [
     "Asistan yanlış bilgi verirse ne olur?",
-    "Asistan yalnızca sizin onayladığınız kılavuzdan cevap verir ve her cevabın altında kaynak sayfayı gösterir. Kılavuzda olmayanı uydurmaz, kullanıcıyı servisinize yönlendirir. Yüksek voltaj, basınç ya da emniyet sensörü gibi riskli konularda kırmızı uyarı verir ve yetkili teknisyen ister.",
+    "Asistan yalnızca sizin onayladığınız kılavuzdan cevap verir ve her cevabın altında kaynak sayfayı gösterir. Kılavuzda bulamadığı soruda tahmin yürütmek yerine kullanıcıyı servisinize yönlendirir; yüksek voltaj, basınç ya da emniyet sensörü gibi riskli konularda kırmızı uyarı verir. Yapay zekâ yine de hata yapabilir: bağlayıcı olan kılavuzdur, bu yüzden kaynak sayfa hep görünür ve sayfada bu açıkça yazar.",
   ],
   [
     "Siz kapanırsanız QR'lar ne olur?",
-    "Kendi alan adınızı kullanabilirsiniz. Sözleşmede veri taşınabilirlik garantisi vardır: ayrılırsanız ya da hizmet durursa tüm kılavuzlar HTML ve PDF paketi olarak size teslim edilir.",
+    "Sözleşmede veri taşınabilirlik maddesi vardır: ayrılırsanız ya da hizmet durursa tüm kılavuzlar HTML ve PDF olarak size teslim edilir, QR adresinin yönlendirmesi de sözleşmede düzenlenir.",
   ],
   [
     "Zaten bir kılavuzumuz var.",
@@ -107,21 +108,21 @@ export default function SiteAnaSayfa() {
             sorar; çözemezse servisinize hazır bir mesajla ulaşır.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/p/pk-200" className={BIRINCIL}>
-              Örnek makinenin sayfasını aç
+            <Link href={ORNEK_YOL} className={BIRINCIL}>
+              Örnek makineyi deneyin
             </Link>
             {iletisim ? (
               <a href={iletisim} className={IKINCIL}>
                 Pilot için yazın
               </a>
             ) : (
-              <Link href="/demo/ornek-makine/pk-200" className={IKINCIL}>
-                3D parça seçiciyi dene
-              </Link>
+              <a href="#nasil" className={IKINCIL}>
+                Nasıl çalışır
+              </a>
             )}
           </div>
           <p className="mt-4 text-sm text-[var(--grafit-2)]">
-            Yeni Makine Emniyeti Yönetmeliği (2023/1230) 20 Ocak 2027&apos;den itibaren uygulanıyor.
+            Yeni Makine Emniyeti Yönetmeliği (2023/1230) 20 Ocak 2027&apos;de uygulanmaya başlıyor.
           </p>
         </div>
         <Suspense fallback={<TipEtiketiYer />}>
@@ -150,37 +151,42 @@ export default function SiteAnaSayfa() {
       <section aria-labelledby="senaryo" className="mx-auto grid max-w-6xl gap-12 px-5 py-16 md:grid-cols-2 md:items-center md:py-24">
         <div className="max-w-[34rem]">
           <h2 id="senaryo" className="font-[family-name:var(--font-plaka)] text-3xl leading-tight font-semibold sm:text-4xl">
-            Hamburg&apos;daki operatör E-14 hatası aldığında
+            Hamburg&apos;daki operatör E-12 hatası aldığında
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-[var(--grafit-2)]">
             QR&apos;ı okutur, sayfa Almanca açılır. Hata kodunu yazar; cevap sizin kılavuzunuzdan, sayfa numarasıyla gelir.
-            Adım elektrik panosunu açmayı gerektiriyorsa sayfa durur ve yetkili teknisyen ister.
+            Adım tehlikeliyse cevabın en üstünde kırmızı güvenlik uyarısı çıkar.
           </p>
           <p className="mt-4 leading-relaxed text-[var(--grafit-2)]">
-            Sorun çözülmezse operatör tek dokunuşla servisinize yazar. Mesajda makine modeli, hata kodu ve denenen adımlar
-            Türkçe özetle hazırdır.
+            Sorun çözülmezse operatör tek dokunuşla servisinize yazar. Mesajda makine modeli, sorduğu soru ve varsa hata kodu
+            hazırdır; servisiniz baştan sormaz.
           </p>
         </div>
         <figure aria-label="Örnek sohbet: Almanca hata kodu sorusu ve kaynaklı cevap" className="mx-auto w-full max-w-sm">
           <div className="rounded-[2rem] border-[10px] border-[var(--grafit)] bg-white p-4 shadow-[0_24px_50px_-24px_rgba(30,35,40,.5)]">
-            <p className="text-xs text-[var(--grafit-2)]">Paketleme Makinesi PK-200, Rev. 1.0</p>
+            <p className="text-xs text-[var(--grafit-2)]">Paketleme Makinesi PK-200, örnek</p>
             <div className="mt-3 flex flex-col gap-3 text-[15px] leading-snug" lang="de">
               <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-[var(--makine)] px-3.5 py-2.5 text-white">
-                Fehler E-14, was tun?
+                Fehler E-12, was tun?
               </p>
-              <div className="max-w-[92%] rounded-2xl rounded-bl-sm bg-[var(--zemin)] px-3.5 py-2.5">
-                <p>E-14 ist eine Warnung des Drucksensors. Prüfen Sie zuerst den Luftdruck der Versorgungsleitung.</p>
-                <p className="mt-2 text-xs text-[var(--grafit-2)]">Quelle: Betriebsanleitung, S. 42</p>
-              </div>
               <div role="note" className="max-w-[92%] rounded-lg border-l-4 border-[var(--risk)] bg-[#fbeaea] px-3.5 py-2.5">
-                <p className="font-semibold text-[var(--risk)]">Nur durch autorisierte Fachkraft</p>
-                <p className="mt-1">Der nächste Schritt erfordert das Öffnen des Schaltschranks.</p>
+                <p className="font-semibold text-[var(--risk)]">Sicherheitswarnung</p>
+                <p className="mt-1">Die Betriebsanleitung warnt (Seite 20): „Stoppen Sie die Maschine und sperren Sie die Energie (LOTO).“ Nicht
+                  ohne Fachkraft ausführen.</p>
               </div>
-              <p className="rounded-lg border border-[var(--grafit)]/25 py-2.5 text-center font-medium">An den Service senden</p>
+              <div className="max-w-[92%] rounded-2xl rounded-bl-sm bg-[var(--zemin)] px-3.5 py-2.5">
+                <p>
+                  E-12: Bandstau. Stoppen Sie die Maschine und sperren Sie die Energie (LOTO). Entfernen Sie die
+                  Produktreste und drehen Sie das Band von Hand, um zu prüfen, dass es frei läuft. Heben Sie die Sperre
+                  erst auf und starten Sie neu, nachdem sich alle entfernt haben.
+                </p>
+                <p className="mt-2 text-xs text-[var(--grafit-2)]">Quelle: Seite 20</p>
+              </div>
+              <p className="rounded-lg border border-[var(--grafit)]/25 py-2.5 text-center font-medium">Service kontaktieren</p>
             </div>
           </div>
           <figcaption className="mt-3 text-center text-sm text-[var(--grafit-2)]">
-            Kırmızı uyarı yalnızca riskli adımlarda çıkar.
+            Örnek görünüm. Riskli adımlarda kırmızı uyarı çıkar.
           </figcaption>
         </figure>
       </section>
@@ -212,8 +218,8 @@ export default function SiteAnaSayfa() {
             2023/1230 dijital kılavuza izin veriyor, şartlarıyla.
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-[var(--grafit-2)]">
-            Kâğıt kılavuz yasal olmaya devam ediyor. Dijitale geçerseniz baskı maliyetinden kurtulursunuz; yönetmeliğin
-            Madde 10(7) şartlarını biz karşılarız.
+            Kâğıt kılavuz yasal olmaya devam ediyor. Dijitali seçerseniz Madde 10(7) şartları için gereken
+            sayfayı, dosyaları ve kayıtları biz hazırlarız; kılavuzun içeriği ve uygunluk beyanı üreticinin sorumluluğundadır.
           </p>
         </div>
         <dl className="mt-10 border-t-2 border-[var(--grafit)]">
@@ -289,7 +295,7 @@ export default function SiteAnaSayfa() {
                 Pilot için yazın
               </a>
             )}
-            <Link href="/p/pk-200" className={iletisim ? IKINCIL : BIRINCIL}>
+            <Link href={ORNEK_YOL} className={iletisim ? IKINCIL : BIRINCIL}>
               Örnek sayfayı aç
             </Link>
           </div>

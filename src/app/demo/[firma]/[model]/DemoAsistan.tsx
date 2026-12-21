@@ -14,6 +14,7 @@ export function DemoAsistan({
   locale,
   title,
   serviceHref,
+  ornekSorular,
 }: {
   /** null: ürünün 3D modeli yok, yalnızca sohbet gösterilir */
   model: Model3D | null;
@@ -21,6 +22,8 @@ export function DemoAsistan({
   locale: Locale;
   title: string;
   serviceHref: string | null;
+  /** Boş sohbette tek dokunuşla sorulan hazır sorular (tanıtım sitesinin örnek ürünü). */
+  ornekSorular?: string[];
 }) {
   const [part, setPart] = useState<PartTag | null>(null);
   const labels = useMemo(() => new Map((model?.parts ?? []).map((p) => [p.tag, p.label])), [model]);
@@ -40,6 +43,7 @@ export function DemoAsistan({
           partLabel={part ? (labels.get(part) ?? null) : null}
           onClearPart={() => setPart(null)}
           serviceHref={serviceHref}
+          ornekSorular={ornekSorular}
         />
       </section>
     </>
