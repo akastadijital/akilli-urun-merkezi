@@ -180,7 +180,7 @@ const ATLATMA =
  * "Turn nut 2 clockwise" cümlesi reddediliyordu. Noktasız "no 2" olumsuz kalır (şüphede yasak).
  */
 const OLUMSUZ =
-  /\b(?:not|no(?!\.\s*(?:[a-z]\s+)?\d)|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|(?:is|are|was|were|did|wo|would|should|could|need|has|have|had)n'?t|without|avoid|refrain|prohibited|forbidden|stay (?:clear|away)|keep (?:(?:your|hands?|fingers?|hair|body|clothing|feet|face|children|bystanders|people|others|yourself|loose|long|all)\s+){0,3}(?:away|clear|out)|nicht|kein\w*|nie|niemals|ohne|verboten|untersagt|vermeid\w*|unterlass\w*|fernhalten|fernzuhalten|fern halten|degil|asla|hicbir|yasak\w*|kacinin\w*|sakinin\w*|uzak (?:durun|durunuz|tutun|tutunuz))\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z(?:s[ae](?:n[ıi]z)?)?|mal[ıi](?:d[ıiu]r)?|mel[ıi](?:d[ıiu]r)?|y[ıi]n[ıi]z|s[ıi]n|m[ae]s[ıi](?:n(?:[ıi]|[ae]|d[ae]n?))?|m[ae]k(?:t[ae]n?|l[ae])?|y[ae]c[ae]k\p{L}*|m[ıiuü][sş]\p{L}*)\b|\p{L}{2,}m[ıiuü]yor\p{L}*/u;
+  /\b(?:not|no(?!\.\s*(?:[a-z]\s+)?\d)|never|don'?t|doesn'?t|mustn'?t|cannot|can'?t|(?:is|are|was|were|did|wo|would|should|could|need|has|have|had)n'?t|without|avoid|refrain|prohibited|forbidden|stay (?:clear|away)|keep (?:(?:your|hands?|fingers?|hair|body|clothing|feet|face|children|bystanders|people|others|yourself|loose|long|all)\s+){0,3}(?:away|clear|out)|nicht|kein\w*|nie|niemals|ohne|verboten|untersagt|vermeid\w*|unterlass\w*|fernhalten|fernzuhalten|fern halten|degil|asla|hicbir|yasak\w*|kacinin\w*|sakinin\w*|uzak (?:durun|durunuz|tutun|tutunuz))\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|d[ae]n|z(?:s[ae](?:n[ıi]z)?)?|m[ae]n[ıi]z\p{L}*|m[ae]l[ıi](?:d[ıiu]r|y[ıi][mz]|s[ıi]n(?:[ıi]z)?|l[ae]r\p{L}*)?|y[ıi]n[ıi]z|s[ıi]n|m[ae]s[ıi](?:n(?:[ıi]|[ae]|d[ae]n?))?|m[ae]k(?:t[ae]n?|l[ae])?|y[ae]c[ae]k\p{L}*|m[ıiuü][sş]\p{L}*)\b|\p{L}{2,}m[ıiuü]yor\p{L}*/u;
 /**
  * Amaç yan cümlesi ("To avoid serious personal injury, be sure to relieve all system pressure …") yasak değildir: önlemi
  * anlatan cümle olumsuzlama taşımak zorunda kalmaz (canlı t2a, EMAX kayış: doğru önlem cümlesi reddedilip cevap yanlış sayfaya
@@ -202,7 +202,20 @@ function amacSil(n: string): string {
     return eylem ? tam : `${bas} `;
   });
 }
-const olumsuz = (t: string) => OLUMSUZ.test(amacSil(normalize(t).replace(/[’]/g, "'")));
+/**
+ * Türkçede olumsuz ek ya da "no" taşıyıp yasak olmayan öbekler (satış demosu 2026-12-22: Bosfor ve Cancan kılavuzlarında LLM'in
+ * doğru cevapları reddedilip tablo alıntısına düşülüyordu):
+ * - "paslanmaz", "sızdırmaz", "kaymaz" sıfattır ("Paslanmaz sac gövdeli, 25 kg kapasiteli").
+ * - "Parça No 12", "Referans No 70157" numaradır (yalnızca numara adlarının ardında; "no 2 operators" olumsuz kalır).
+ * - "üründeki yağın dökülmemesi için … tapayı takın" istenmeyen SONUCU anlatan amaçtır. Yalnızca sonuç bildiren fiiller; "dokunmamanız
+ *   için", "girmemesi için" gibi eylem yasağı kalır (İngilizce "To avoid touching," kuralıyla aynı ayrım).
+ */
+const TR_SIFAT = /\b(?:paslanmaz|sizdirmaz|kaymaz|yapismaz)\b/g;
+const NUMARA_ADI = /(?<=\b(?:parca|referans|seri|siparis|stok|katalog|sekil|tablo|part|reference|ref|serial|order|catalog)\s)no\s*:?\s*(?=\d)/g;
+const TR_SONUC_AMAC =
+  /\b(?:dokul|sikis|devril|tas|bozul|paslan|tikan|asin|yipran|kirlen|kiril|catla|kay|isin|don|yaralan|(?:hasar|zarar) gor)m[ae]m[ae](?:s[ıi]|n[ıi]z) icin\b/g;
+const yasakSayilmayan = (n: string) => n.replace(TR_SIFAT, " ").replace(NUMARA_ADI, "nr ").replace(TR_SONUC_AMAC, " ");
+const olumsuz = (t: string) => OLUMSUZ.test(yasakSayilmayan(amacSil(normalize(t).replace(/[’]/g, "'"))));
 /**
  * "setting No. 47", "nut No.2", "No. i 1" → "nr 47". Yalnızca önünde bir sözcük varsa: cümle başındaki "No. 240 V units are
  * unsupported" evet/hayır cevabıdır, olumsuz kalır (güvenlik denetçisi 2026-12-21, ikinci tur).
@@ -236,7 +249,7 @@ export function olumsuzSinif(t: string): Set<OlumsuzSinif> {
   // Numara kısaltması ("setting No. 47") yan cümle sınırı ve olumsuzluk değildir: noktası koşul yan cümlesini "no"da kesiyor,
   // kalan "no" yasak sayılıyordu (canlı ölçüm v0.1.73, JUKI "when the time set with the setting No. 47 has passed": doğru cevap
   // reddedildi).
-  let n = numarasiz(amacSil(normalize(t).replace(/[’]/g, "'"))).replace(TR_ONCE, " ");
+  let n = yasakSayilmayan(numarasiz(amacSil(normalize(t).replace(/[’]/g, "'")))).replace(TR_ONCE, " ");
   n = n.replace(KOSUL_YAN, (yan) => {
     if (KOSUL_KENDI.test(yan) || OLUMSUZ.test(yan) || SIZ_VAR.test(yan)) s.add("kosul");
     return " ";
@@ -301,6 +314,16 @@ export function alintiBaglamiSinif(alinti: string, c: ChunkRecord, hucreSiniri =
     const ara = metin.slice(toklar[j - 1].son, toklar[j].bas);
     return (hucreSiniri ? /[.!?;:,|]/ : /[.!?;:,]/).test(ara) || (/\n/.test(ara) && !/^\p{Ll}/u.test(toklar[j].ham));
   };
+  // Alıntı arıza tablosunun ortasından başlıyorsa ("Neden: Zaman saatinin süresi bitmiş olabilir. | Çözüm: …") solundaki belirti
+  // hücresinin olumsuzluğu ("Arıza: Makine çalışmıyor |") onun yasağı değildir. Neden/Çözüm hücresi, etiketsiz hücre ve yasak söyleyen hücre
+  // ("Problem: Never open … |") bağlamda kalır.
+  const etiketliHucreSonu = (j: number) => {
+    const ara = metin.slice(toklar[j - 1].son, toklar[j].bas);
+    if (!ara.includes("|")) return false;
+    const once = metin.slice(0, toklar[j - 1].son);
+    const hucre = normalize(once.slice(Math.max(once.lastIndexOf("\n"), once.lastIndexOf("|")) + 1));
+    return BELIRTI_ETIKETI.test(hucre) && !HUCRE_YASAK.test(hucre.replace(BELIRTI_ETIKETI, ""));
+  };
   const sinif = new Set<OlumsuzSinif>();
   let bulundu = false;
   for (let i = 0; i + q.length <= toklar.length; i++) {
@@ -309,7 +332,7 @@ export function alintiBaglamiSinif(alinti: string, c: ChunkRecord, hucreSiniri =
     if (!tutar) continue;
     bulundu = true;
     let bas = i;
-    while (bas > 0 && i - bas < 40 && !sinir(bas)) bas--;
+    while (bas > 0 && i - bas < 40 && !sinir(bas) && !etiketliHucreSonu(bas)) bas--;
     let son = i + q.length - 1;
     for (let k = 0; k < 2 && son + 1 < toklar.length && !sinir(son + 1) && !BAGLAC.has(toklar[son + 1].n); k++) son++;
     // "-madan önce" bir bütündür ("önce" bağlaç listesinde): "Kapağı açmadan" alıntısı "önce" ile olumsuzluk değildir.
@@ -323,6 +346,9 @@ export function alintiBaglamiSinif(alinti: string, c: ChunkRecord, hucreSiniri =
 /** Tablo hücresi etiketi ("Problem:", "Possible cause 2:", "Resolution 1:", "Ursache:"). */
 const HUCRE_ETIKETI =
   /^\s*(?:problem|symptom|fault|trouble|(?:possible\s+)?cause(?:\s*\d{1,2})?|resolution(?:\s*\d{1,2})?|solution|remedy|correction|storung|fehler|ursache|abhilfe|ariza|belirti|sorun|neden|cozum)\s*:\s*/;
+/** Tablo hücresi bir belirti/neden değil yasak söylüyor ("Do not operate with this code", "Asla açmayın", "Kapağı açmayınız"). */
+const HUCRE_YASAK =
+  /^\s*(?:do not|don'?t|must not|nicht)\b|\b(?:do not|never|must not|niemals|asla|kesinlikle|yasak\w*|verboten|prohibited|forbidden)\b|\p{L}{2,}m[ae](?:y[ıi]n(?:[ıi]z)?|m[ae]l[ıi](?:d[ıi]r|s[ıi]n(?:[ıi]z)?)?)\b/u;
 /** Alıntı parçadaki bir tablo hücresinin ("|" ile ayrılmış satırın) etiketsiz tamamı mı. */
 function tabloHucresi(alinti: string, c: ChunkRecord): boolean {
   const a = duz(alinti);
@@ -649,6 +675,75 @@ function oduncGuvenli(metin: string, alinti: string, icerenler: string[]): boole
   return true;
 }
 
+/**
+ * Cümle, alıntıladığı satırın değil aynı tablonun/listenin KOMŞU satırının sayısını mı taşıyor: alıntı "Parça No 12: Referans No
+ * 70157, Nar Büyük Süzgeç", cümle "Büyük süzgecin referans numarası 76039" (13. satırın değeri). Sayı aynı parçada geçtiği için
+ * sayı denetimi (answer.ts) bunu göremez. Komşu satır: alıntının satırıyla aynı sözcükle başlayan başka satır. Soruda geçen sayı
+ * (kullanıcının modeli/değeri) sayılmaz. Farklı dilde de uygulanır.
+ */
+function komsuSatirSayisi(metin: string, alinti: string, c: ChunkRecord, soru?: string): boolean {
+  const a = duz(alinti);
+  const satirlar = c.content.split("\n").filter((x) => x.trim());
+  const kendi = satirlar.filter((x) => duz(x).includes(a) || (sozcukSayisi(x) >= 2 && a.includes(duz(x))));
+  if (kendi.length === 0) return false;
+  const bas = (x: string) => /^[^\p{L}\p{N}]*(\p{L}{2,})/u.exec(normalize(x))?.[1];
+  const baslar = new Set(kendi.map(bas).filter(Boolean));
+  const bilinen = new Set([alinti, soru ?? "", ...kendi].flatMap((x) => [...sayilar(x)]));
+  const komsu = satirlar.filter((x) => !kendi.includes(x) && baslar.has(bas(x)));
+  return [...sayilar(maddesiz(metin))].some((n) => !bilinen.has(n) && komsu.some((x) => sayilar(x).has(n)));
+}
+
+/** Kılavuz işi yalnızca bir koşulda ya da yalnızca bir şeyle yaptırıyor ("only when…", "yalnızca orijinal parça"). */
+const YALNIZ = /\b(?:only|yalniz\w*|sadece|ancak|nur|erst)\b/;
+/** YALNIZ alıntının doğru olumsuz aktarımı: "Do not … while …" ya da "non-genuine / başka / olmayan". */
+const YALNIZ_TERSI = /\b(?:while|when|if|wenn|solange|wahrend|other|non-\w+|andere\w*|olmayan|baska)\b|\bnon\b/;
+/** Kılavuz işi bir sıraya bağlıyor ("After the blade stops, open…", "…durduktan sonra açın"). */
+const SIRALI = /\b(?:only|after|once|then|sonra|yalniz\w*|sadece|ancak|nur|erst|nachdem|dann)\b/;
+const ONCE_BAGLACI = /\b(?:until|unless|without|before|bis|bevor|ohne)\b([^.,;:!?\n]*)/;
+const MADAN = /\p{L}{2,}m[ae]d[ae]n\b(?! (?:once|evvel)\b)|\bkadar\b/u;
+/**
+ * Olumsuz emir, koşullu bir talimatın doğru aktarımı mı: "Open only when stopped" → "Do not open until stopped". "until/before"
+ * yan cümlesinin sözcükleri alıntıdan gelmeli: "After stopping, disconnect power" → "Do not disconnect power before servicing"
+ * doğru aktarım değildir (güvenlik denetçisi 2026-12-22, ikinci tur).
+ */
+function kosulluAktarim(m: string, a: string): boolean {
+  if (YALNIZ.test(a) && YALNIZ_TERSI.test(m)) return true;
+  if (!SIRALI.test(a)) return false;
+  if (MADAN.test(m)) return true;
+  const yan = ONCE_BAGLACI.exec(m)?.[1];
+  return yan !== undefined && ortusme(yan, new Set(kokler(a))) >= 0.5;
+}
+
+/**
+ * Cümle, alıntının YAPTIRDIĞI eylemi yasaklıyor mu: "Disconnect power before servicing" → "Do not disconnect power…", "delikli
+ * tapayı takın" → "takmayın", "Schalten Sie … aus" → "Schalten Sie … nicht aus" (güvenlik denetçisi 2026-12-22, kritik: önlem
+ * tersine dönüyor, sözcük örtüşmesi aynı kaldığı için geçiyordu). Dar kural: aynı fiil alıntıda olumlu emir olmalı ve o fiili
+ * yasaklayan alıntı cümlesi olmamalı. Koşullu aktarım ("Open only when stopped" → "Do not open until stopped") sayılmaz.
+ */
+function emirTersine(metin: string, alinti: string): boolean {
+  const duzle = (t: string) => normalize(t).replace(/[’]/g, "'");
+  const m = duzle(metin).replace(KOSUL_YAN, " ");
+  const a = duzle(alinti);
+  if (kosulluAktarim(duzle(metin), a)) return false;
+  const kaliplar: RegExp[] = [];
+  for (const [, v] of duzle(metin).matchAll(/(?<!\b(?:if|when|unless|because) (?:you|it|they)\s)\b(?:do not|don't|never|must not|should not)\s+(?:ever\s+)?(?!be\b)([a-z]{2,})\b/g))
+    kaliplar.push(new RegExp(`(?:^|[,:]|\\b(?:and|then|or|always|please|must|should|first|to|you))\\s*(?:\\d{1,2}[.)]\\s*)?${v}\\b(?!\\s+of\\b)`));
+  for (const [, k] of m.matchAll(/(?<!\p{L})(\p{L}{2,}?)m[ae](?:y[ıi]n(?:[ıi]z)?|m[ae]l[ıi]\p{L}*)(?!\p{L})/gu)) {
+    const govde = k.endsWith("t") ? `${k.slice(0, -1)}[td]` : k;
+    kaliplar.push(new RegExp(`(?<!\\p{L})${govde}(?:y?[ıiuü]n(?:[ıiuü]z)?|m[ae]l[ıi]\\p{L}*)(?!\\p{L})`, "u"));
+  }
+  // Edilgen talimat: "fişi çekilir / çekilmelidir" → "çekilmez" (yalnızca edilgen gövde; "çalışmaz" bir durumdur).
+  for (const [, k] of m.matchAll(/(?<!\p{L})(\p{L}{2,}?[ıiuü][ln])m[ae]z(?!\p{L})/gu))
+    kaliplar.push(new RegExp(`(?<!\\p{L})${k}(?:[ıiuüae]r|m[ae]l[ıi]\\p{L}*)(?!\\p{L})`, "u"));
+  for (const [, v] of m.matchAll(/\b(\p{L}{3,})\s+sie\b[^.,;:!?\n]*\bnicht\b/gu)) kaliplar.push(new RegExp(`\\b${v}\\s+sie\\b`));
+  if (kaliplar.length === 0) return false;
+  const cumleler = a.split(/[.!?;|\n]+/).map((x) => x.trim()).filter(Boolean);
+  return kaliplar.some((k) => {
+    const gecen = cumleler.filter((x) => k.test(x));
+    return gecen.length > 0 && gecen.every((x) => !olumsuzSinif(x).has("ana"));
+  });
+}
+
 /** Birebir olmayan (yakın) alıntı en az bu kadar kök taşımalı ve gösterilen parçada olmalı. */
 const MIN_YAKIN_KOK = 6;
 /** Alıntısız (eski biçim) cümle, kullanılan parçaların köklerinin en az bu oranını paylaşmalı (aynı dil). */
@@ -726,6 +821,7 @@ export function dayanakDenetle(
       sonuclar.push({ metin, tutuldu: true, giris: true });
       continue;
     }
+    let celisir = false;
     let tamam = false;
     let dayandigi: ChunkRecord | undefined;
     let dogrulananAlinti: string | undefined;
@@ -824,12 +920,15 @@ export function dayanakDenetle(
           }
         }
       }
+      // Alıntısıyla çelişen cümle (ters çevrilmiş emir, komşu satırın sayısı) aşağıdaki alıntısız yedekten de geçemez.
+      celisir = emirTersine(metin, dayanakMetni) || (kaynak !== undefined && komsuSatirSayisi(metin, alinti, kaynak, soru));
       const icerikTamam =
         (!ayniDil || ortusme(metin, referans) >= esik) &&
         (!riskli(metin) || riskDayanakli(metin, dayanakMetni, kaynak)) &&
         yasakKorunur(alintiSinifi, olumsuzSinif(metin)) &&
         !(aKok0.length < MIN_ALINTI_KOK && olumsuzlukEklendi(alintiSinifi, olumsuzSinif(metin), dayanakMetni, kaynak)) &&
-        !karsitDegisim(metin, dayanakMetni);
+        !karsitDegisim(metin, dayanakMetni) &&
+        !celisir;
       // Karışık okunmuş sayı tablosundan (manual/tablo.ts) alınan değer başka satıra ait olabilir: sayı taşıyan cümle dayanak
       // sayılmaz (atılınca cevap reddedilir, alıntı tabloyu göstermez, PDF sayfasına yönlendirir).
       const tablodan =
@@ -846,7 +945,7 @@ export function dayanakDenetle(
     // Alıntısız ya da alıntısı tutmayan cümle: aynı dilde, gösterilen parçalarla güçlü sözcük örtüşmesi yeterli (eski biçim
     // ve LLM'in alıntıyı biraz değiştirdiği durum). Farklı dilde ölçülemez: atılır.
     // Eski biçimde cümle TEK bir parçayla örtüşmeli (parçaların birleşik sözcük torbası değil) ve riskli cümle alıntı ister.
-    if (!tamam && !alintiZorunlu && ayniDil && !riskli(metin)) {
+    if (!tamam && !celisir && !alintiZorunlu && ayniDil && !riskli(metin)) {
       dayandigi = kullanilan.find((c) => ortusme(metin, parcaKok(c)) >= ALINTISIZ_ESIK);
       tamam = dayandigi !== undefined;
     }

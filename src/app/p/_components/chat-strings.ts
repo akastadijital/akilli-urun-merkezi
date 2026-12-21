@@ -11,6 +11,8 @@ export interface ChatStrings {
   selectedPart: string;
   clearPart: string;
   privacy: string;
+  /** Satış demosunda: kılavuz firmanın herkese açık belgesi ya da kurgusal örnektir, üretici onayı yoktur. */
+  privacyDemo: string;
   error: string;
   rateLimited: string;
   /** Cihaz çevrimdışı: asistan bağlantı ister, cevap uydurmaz */
@@ -63,6 +65,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     selectedPart: "Seçili parça",
     clearPart: "Parça seçimini kaldır",
     privacy: "Cevapları yapay zekâ, yalnızca üreticinin onaylı kılavuzundan hazırlar; hata yapabilir, kaynak sayfayı kontrol edin. Ad, telefon veya e-posta yazmayın.",
+    privacyDemo: "Cevapları yapay zekâ, yalnızca bu demodaki kılavuzdan hazırlar; kılavuz bu demo için üreticiye onaylatılmamıştır. Yapay zekâ hata yapabilir, kaynak sayfayı kontrol edin. Ad, telefon veya e-posta yazmayın.",
     error: "Şu an cevap veremiyorum. Lütfen yetkili servise başvurun.",
     rateLimited: "Çok fazla soru sordunuz. Biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
     offline: "Çevrimdışısınız: asistan için internet gerekir. Cihaza kaydedilen kılavuzu yukarıdan açabilirsiniz. Acil bir tehlike varsa makineyi acil durdurma butonuyla durdurun.",
@@ -93,6 +96,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     selectedPart: "Selected part",
     clearPart: "Clear part selection",
     privacy: "AI answers only from the manufacturer's approved manual. It can make mistakes; check the source page. Do not enter your name, phone or email.",
+    privacyDemo: "AI answers only from the manual in this demo, which the manufacturer has not approved for this demo. AI can make mistakes; check the source page. Do not enter your name, phone or email.",
     error: "I cannot answer right now. Please contact an authorized service.",
     rateLimited: "Too many questions. Try again shortly or contact an authorized service.",
     offline: "You are offline: the assistant needs an internet connection. You can open the manual saved on this device above. If there is immediate danger, stop the machine with the emergency stop button.",
@@ -124,6 +128,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     selectedPart: "Ausgewähltes Teil",
     clearPart: "Teileauswahl entfernen",
     privacy: "Eine KI antwortet nur anhand der freigegebenen Betriebsanleitung des Herstellers. Sie kann Fehler machen; prüfen Sie die Quellseite. Geben Sie weder Namen noch Telefonnummer oder E-Mail ein.",
+    privacyDemo: "Eine KI antwortet nur anhand der Betriebsanleitung in dieser Demo, die der Hersteller dafür nicht freigegeben hat. Die KI kann Fehler machen; prüfen Sie die Quellseite. Geben Sie weder Namen noch Telefonnummer oder E-Mail ein.",
     error: "Ich kann gerade nicht antworten. Bitte wenden Sie sich an den autorisierten Service.",
     rateLimited: "Zu viele Fragen. Versuchen Sie es gleich erneut oder wenden Sie sich an den autorisierten Service.",
     offline: "Sie sind offline: der Assistent braucht eine Internetverbindung. Die auf diesem Gerät gespeicherte Betriebsanleitung können Sie oben öffnen. Bei unmittelbarer Gefahr stoppen Sie die Maschine mit dem Not-Halt-Taster.",
