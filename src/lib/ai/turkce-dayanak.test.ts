@@ -4,6 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { answerQuestion } from "./answer";
 import { alintiBaglamiSinif, dayanakDenetle, olumsuzSinif } from "./dayanak";
+import { uyariCumleleri } from "./kilavuz-uyarisi";
+import { detectRisk, riskTurleri } from "./risk";
 import type { ChunkRecord } from "./store";
 
 const parca = (id: string, sectionTitle: string, content: string): ChunkRecord => ({
@@ -249,5 +251,35 @@ describe("tablo satırı başlığıyla birlikte ölçülür (satış demosu 202
     expect(kg("The UPS 25 machine has a maximum capacity of 25 kg potatoes.")).toBe(false);
     const uzak = parca("u", "Veriler", `Maksimum kapasiteler:\nBu bölüm bilgi amaçlıdır.\n${satir}`);
     expect(tr(uzak, "UPS 25 modelinin maksimum kapasitesi 25 kg patatestir.", satir).red).toBe(true);
+  });
+});
+
+describe("\"çalışır durumdayken\" da hareketli parça riskidir (Mateka demosu, canlı v0.1.76)", () => {
+  const yasak = "Makineniz çalışır durumdayken kazana kesinlikle un, su veya başka malzeme koymaya çalışmayınız.";
+  const kullanim = parca("u", "Kullanım talimatı", `- Bir sonraki kullanımdan önce makinenizi temizleyiniz.\n${yasak} Kazana malzeme koymadan önce mutlaka makinenizi durdurunuz.`);
+
+  it.each([
+    ["Hayır, makine çalışırken kazana un eklemeyin.", false],
+    ["Makine çalışırken kazana kesinlikle un koymaya çalışmayın.", false],
+    ["Makine çalışırken kazana un koyabilirsiniz.", true],
+    ["Makine çalışırken kazana un ekleyin.", true],
+  ])("%s → red %s", (metin, red) => {
+    expect(tr(kullanim, metin, yasak).red).toBe(red);
+  });
+
+  it("yasak cümlesi kılavuz uyarısı olarak ayıklanır", () => {
+    expect(uyariCumleleri(kullanim.content)).toContain(yasak);
+  });
+
+  it.each(["çalışır durumdayken", "çalışır durumda iken", "çalışır haldeyken", "çalışıyor iken", "çalışır iken", "çalışma halindeyken", "çalışır halde", "çalışma sırasında"])(
+    "%s",
+    (x) => {
+      expect(riskTurleri(`Makine ${x} dokunmayınız.`)).toContain("hareketli");
+    },
+  );
+
+  it("çalışır durumda olduğunu denetlemek hareketli parça riski değildir", () => {
+    expect(detectRisk("Fanın çalışır durumda olduğunu kontrol ediniz.")).toBe(false);
+    expect(detectRisk("Fan çalışır durumdaysa sorun yoktur.")).toBe(false);
   });
 });
