@@ -413,9 +413,11 @@ export function cumleler(metin: string): string[] {
     .filter((c) => c.length >= 12);
 }
 
+// "complete/finish/perform/repeat": işi süre ya da tekrarla anlatan adım ("Complete the hook oil amount check within five
+// seconds"); canlı ölçüm v0.1.71'de talimat sayılmadığı için el teması uyarısı kaçtı.
 /** Talimat cümlesi mi: emir kipi (tr -In/-ın…, de "… Sie", en cümle ya da yan cümle başı fiil, "please check") ya da "you must". */
 const EN_FIIL =
-  "open|remove|disconnect|connect|replace|check|clean|adjust|loosen|tighten|insert|push|pull|heat|touch|lift|unscrew|screw|install|uninstall|detach|attach|reach|turn|switch|press|hold|drain|refill|fill|grease|oil|lubricate|cut|unload|load|place|put|take|release|bleed|reset|start|run|operate|power|plug|unplug|disassemble|assemble|wipe|spray|apply|use|set|move|slide|rotate|bend|change|repair|inspect|service|wait|let|keep|make|raise|lower|clamp|measure|mark|allow|align|secure|fasten|mount|dismount|unclamp|sharpen|grind|saw|drill|weld|tilt|feed|thread|wind|tension|cool|clear|flush|empty|refit|reinstall|reassemble|realign|shorten|trim|swap|stop|shut|close|relieve|vent|depressurize|discharge|isolate|lock|unlock|engage|disengage|block|support|chain|wash|hose|rinse|blow|dry|tip|carry|ground|earth";
+  "open|remove|disconnect|connect|replace|check|clean|adjust|loosen|tighten|insert|push|pull|heat|touch|lift|unscrew|screw|install|uninstall|detach|attach|reach|turn|switch|press|hold|drain|refill|fill|grease|oil|lubricate|cut|unload|load|place|put|take|release|bleed|reset|start|run|operate|power|plug|unplug|disassemble|assemble|wipe|spray|apply|use|set|move|slide|rotate|bend|change|repair|inspect|service|wait|let|keep|make|raise|lower|clamp|measure|mark|allow|align|secure|fasten|mount|dismount|unclamp|sharpen|grind|saw|drill|weld|tilt|feed|thread|wind|tension|cool|clear|flush|empty|refit|reinstall|reassemble|realign|shorten|trim|swap|stop|shut|close|relieve|vent|depressurize|discharge|isolate|lock|unlock|engage|disengage|block|support|chain|wash|hose|rinse|blow|dry|tip|carry|ground|earth|complete|finish|perform|repeat";
 /** Fiilden önceki zarf ("Slightly open the drain valve", "Then close it", "First relieve the pressure"). */
 const EN_ZARF = "(?:(?:slightly|carefully|gently|firmly|slowly|then|first|now|always|next|finally|again|also)\\s+)?";
 const EN_TALIMAT = new RegExp(`(^|[,;:]\\s*)(please\\s+)?${EN_ZARF}(${EN_FIIL})\\b`);
