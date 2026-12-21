@@ -1061,7 +1061,9 @@ describe("ilgisizUcuAt: alıntının cümlenin değinmediği uç olumsuz cümlec
 
   it("cümle belirti hücresinin bir köküne değiniyorsa hücre kalır", () => {
     const a = "Problem: Drive belts do not turn | Cause: Drive belt tension too low | Correction: Adjust belt tension";
-    expect(ilgisizUcuAt(a, "Drive belt tension too low: adjust the belt tension.")).toBeUndefined();
+    expect(ilgisizUcuAt(a, "The motor and the belt turn: adjust the belt tension.")).toBeUndefined();
+    // Paylaşılan kökler ("drive belt") satırın Neden/Çözüm hücresinde de varsa cümle belirtiden söz etmiyordur (2026-12-22).
+    expect(ilgisizUcuAt(a, "Drive belt tension too low: adjust the belt tension.")).toBe("Cause: Drive belt tension too low | Correction: Adjust belt tension");
   });
 
   it("emniyet: etiketsiz hücredeki ve düz metindeki yasak hiç atılmaz (güvenlik incelemesi 2026-12-21)", () => {

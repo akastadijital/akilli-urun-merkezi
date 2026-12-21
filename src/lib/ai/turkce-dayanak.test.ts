@@ -2,6 +2,7 @@
 // "paslanmaz", "Referans No 70157", "dökülmemesi için" ve arıza tablosunun "çalışmıyor" belirtisi yüklem yasağı sayılıyordu.
 // Ret sonrası tablo alıntısı "UPS 25 kaç kilo?" sorusuna ağırlık yerine kapasite gösterdi. Gerçek yasaklar korunmalı.
 import { describe, expect, it } from "vitest";
+import { answerQuestion } from "./answer";
 import { alintiBaglamiSinif, dayanakDenetle, olumsuzSinif } from "./dayanak";
 import type { ChunkRecord } from "./store";
 
@@ -134,5 +135,68 @@ describe("güvenlik denetçisi 2026-12-22: yasak ile talimatın yer değiştirme
   it("sonuç amacı ve sıfat: kaymaz, ısınmaması için, yaralanmamanız için yasak değildir", () => {
     for (const t of ["Kaymaz ayakları takın.", "Motorun aşırı ısınmaması için kapağı kapatın.", "Yaralanmamanız için eldiven takın."])
       expect([...olumsuzSinif(t)]).toEqual([]);
+  });
+});
+
+describe("arıza tablosu: neden hücresindeki olumsuz durum yasak değildir (satış demosu, canlı ham cevaplar 2026-12-22)", () => {
+  const satir = (dil: "tr" | "en" | "de", alinti: string, metin: string) => {
+    const c = parca("s", "Tablo", `${alinti}\n`);
+    return dayanakDenetle([{ metin, alinti, id: "s" }], [c], [c], true, true, dil).red;
+  };
+  const de = "Fehler: Maschine läuft nicht | Ursache: Stecker nicht eingesteckt | Abhilfe: Stecken Sie den Stecker ein";
+  const en = "Problem: Machine is not working | Possible cause: No Voltage | Solution: Check Power Outlet";
+  const tr =
+    "Arıza: Makine çalışmıyor | Neden: Zaman saatinin süresi bitmiş olabilir. | Çözüm: Zaman saatini, makineyi çalıştırmak istediğiniz süreye ayarlayınız.";
+
+  it.each([
+    ["de", de, "Prüfen Sie, ob der Stecker eingesteckt ist. Stecken Sie ihn gegebenenfalls ein."],
+    ["en", en, "If there is no voltage, check the power outlet."],
+    ["tr", tr, "Neden: Zaman saatinin süresi bitmiş olabilir. Çözüm: Zaman saatini, makineyi çalıştırmak istediğiniz süreye ayarlayınız."],
+  ] as const)("%s geçer: %s → %s", (dil, alinti, metin) => expect(satir(dil, alinti, metin)).toBe(false));
+
+  it.each([
+    ["en", en, "If there is voltage, check the power outlet."],
+    ["de", de, "Der Stecker ist eingesteckt, stecken Sie den Stecker ein."],
+    ["en", "Problem: Motor does not start | Possible cause: Fuse blown | Solution: Do not reset the fuse, call service", "Check whether the fuse is blown, then reset the fuse and call service."],
+    ["de", "Fehler: Motor steht | Ursache: Schaltschrank nicht öffnen | Abhilfe: Sicherung im Schaltschrank prüfen", "Prüfen Sie im Schaltschrank, ob die Sicherung defekt ist, und öffnen Sie den Schaltschrank."],
+    ["en", "Problem: Motor does not start | Possible cause: Loose cable | Solution: Tighten the cable", "Motor starts: tighten the loose cable."],
+  ] as const)("%s reddedilir: %s → %s", (dil, alinti, metin) => expect(satir(dil, alinti, metin)).toBe(true));
+});
+
+describe("tam mod: maddesi atılan kontrol listesi bir kez düzeltilir", () => {
+  const tablo = parca(
+    "t1",
+    "Arıza bulma",
+    "Arıza: Makine çalışmıyor | Neden: Fiş takılı olmayabilir | Çözüm: Fişi prize takınız\n" +
+      "Arıza: Makine çalışmıyor | Neden: Zaman saatinin süresi bitmiş olabilir | Çözüm: Zaman saatini istediğiniz süreye ayarlayınız\n" +
+      "Arıza: Makine çalışmıyor | Neden: Start tuşuna basılmamış olabilir | Çözüm: Start tuşuna basarak makinenizi çalıştırınız",
+  );
+  const [fis, saat, start] = tablo.content.split("\n");
+  const liste = (...m: [string, string][]) =>
+    JSON.stringify({ mode: "answer", kind: "checks", parts: m.map(([text, quote], i) => ({ text, quote, id: "t1", check: i + 1 })), warnings: [] });
+  const fisM: [string, string] = ["Fiş takılı olmayabilir. Fişi prize takınız.", fis];
+  const saatM: [string, string] = ["Zaman saatinin süresi bitmiş olabilir. Zaman saatini istediğiniz süreye ayarlayınız.", saat];
+  const startM: [string, string] = ["Start tuşuna basılmamış olabilir. Start tuşuna basarak makinenizi çalıştırınız.", start];
+  const uydurma: [string, string] = ["Kumanda kartındaki yazılım sürümünü güncelleyin.", saat];
+  const sor = async (...yanit: string[]) => {
+    let n = 0;
+    const provider = { name: "sahte", complete: async () => yanit[Math.min(n++, yanit.length - 1)] };
+    const store = { load: async () => ({ productId: null, manualLocale: "tr" as const, chunks: [tablo] }) };
+    const a = await answerQuestion(
+      { productSlug: "x", locale: "tr", sessionId: "s", question: "Makine çalışmıyor, neye bakmalıyım?" },
+      { store, provider, mod: "tam" },
+    );
+    return { metin: a?.answer ?? "", n };
+  };
+
+  it("düzeltme eksiksizse alınır, yine eksikse ilk liste kalır; eksiksiz listede ek çağrı yok", async () => {
+    const tamam = await sor(liste(fisM, uydurma, startM), liste(fisM, saatM, startM));
+    expect(tamam.n).toBe(2);
+    expect(tamam.metin).toContain("Zaman saatini istediğiniz süreye");
+    const eksik = await sor(liste(fisM, uydurma, startM));
+    expect(eksik.n).toBe(2);
+    expect(eksik.metin).toContain("Fişi prize takınız");
+    expect(eksik.metin).not.toContain("yazılım");
+    expect((await sor(liste(fisM, saatM, startM))).n).toBe(1);
   });
 });

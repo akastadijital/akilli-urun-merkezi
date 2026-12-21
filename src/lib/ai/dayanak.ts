@@ -385,8 +385,33 @@ export function ilgisizUcuAt(alinti: string, metin: string): string | undefined 
   if (/^\s*(?:do not|don'?t|never|must not|nicht|niemals)\b|\p{L}{2,}m[ae]y[ıi]n(?:[ıi]z)?\b/u.test(govde)) return undefined;
   const k = kokler(hucreler[0].replace(BELIRTI_ETIKETI, ""));
   const metinKok = new Set(kokler(metin));
-  if (k.length === 0 || k.some((w) => metinKok.has(w))) return undefined;
+  // Cümlenin belirtiyle paylaştığı kök satırın öbür hücrelerinde de varsa cümle belirtiden değil onlardan söz ediyor olabilir
+  // ("Arıza: Makine çalışmıyor | … | Çözüm: Zaman saatini, makineyi çalıştırmak istediğiniz süreye ayarlayınız.").
+  const kalan = new Set(kokler(hucreler.slice(1).join(" ")));
+  if (k.length === 0 || k.some((w) => metinKok.has(w) && !kalan.has(w))) return undefined;
   return hucreler.slice(1).join("|").trim();
+}
+
+const NEDEN_ETIKETI = /^\s*(?:(?:possible\s+)?cause(?:\s*\d{1,2})?|ursache|neden)\s*:\s*/;
+/** "olup olmadığına bakın", "check whether/if …", "prüfen Sie, ob …": durumu sorar, olumlu ya da olumsuz iddia etmez. */
+const DURUM_SORUSU = /\b(?:check|see|verify)\s+(?:whether|if)\b|\bob\b|\p{L}{2,}[ıiuü]p \p{L}{2,}m[ae]d[ıi]g\p{L}*/u;
+/**
+ * Arıza tablosunun NEDEN hücresindeki olumsuzluk yasak değil, aranacak durumdur ("Ursache: Stecker nicht eingesteckt", "Possible
+ * cause: No Voltage"). Cümle durumu soruyorsa ("Prüfen Sie, ob der Stecker eingesteckt ist") ya da olumsuzluğu koşulda taşıyorsa
+ * ("If there is no voltage, …") hücre yasak denetimine girmez; "If there is voltage, …" ve düz iddia girer. Yalnızca hepsi
+ * etiketli en az iki hücrede ve hücre yasak söylemiyorsa (Almanca mastar "nicht öffnen" dahil). Satış demosu 2026-12-22: arıza
+ * listesinden "fişi kontrol edin" maddesi düşüyordu. Neden hücresi atıldıysa kalan hücreleri, atılmadıysa undefined döndürür.
+ */
+function nedensizHucreler(alinti: string, metin: string): string[] | undefined {
+  const hucreler = alinti.split("|").map((x) => x.trim());
+  if (hucreler.length < 2 || !hucreler.every((h) => HUCRE_ETIKETI.test(normalize(h)))) return undefined;
+  if (!DURUM_SORUSU.test(normalize(metin)) && !olumsuzSinif(metin).has("kosul")) return undefined;
+  const kalan = hucreler.filter((h) => {
+    const n = normalize(h);
+    const govde = n.replace(NEDEN_ETIKETI, "");
+    return !NEDEN_ETIKETI.test(n) || HUCRE_YASAK.test(govde) || /\bnicht\s+\p{L}+en\b/u.test(govde);
+  });
+  return kalan.length > 0 && kalan.length < hucreler.length ? kalan : undefined;
 }
 
 /** Alıntının yan cümlesinde herhangi bir olumsuzluk var mı (sınıfı ne olursa olsun). */
@@ -443,7 +468,8 @@ const BAGLAC = new Set(
 
 /** Cümlenin içerik köklerinin kaçta kaçı referansta geçiyor (0-1). */
 function ortusme(metin: string, referans: Set<string>): number {
-  const k = kokler(maddesiz(metin));
+  // "olup olmadığına bakın" durumu sorar, içerik taşımaz: "Fişin prize takılı olup olmadığına bakın; …" (Çözüm: "Fişi prize takınız").
+  const k = kokler(normalize(maddesiz(metin)).replace(/\bolup olmadig\p{L}*(?:\s+(?:bakin|kontrol edin)(?:iz)?)?/gu, " "));
   if (k.length === 0) return 1;
   return k.filter((w) => referans.has(w)).length / k.length;
 }
@@ -858,8 +884,11 @@ export function dayanakDenetle(
       // Kırpılan alıntının bağlamı "|" hücre sınırında biter (atılan belirti hücresi yan cümle bağlamına geri girmesin).
       const kirpik = ayniDil ? ilgisizUcuAt(alinti, maddesiz(metin)) : undefined;
       const yasakAlinti = kirpik ?? alinti;
-      let alintiSinifi =
-        kaynak && birebir(kaynak) ? alintiBaglamiSinif(yasakAlinti, kaynak, kirpik !== undefined) : olumsuzSinif(yasakAlinti);
+      const nedensiz = ayniDil ? nedensizHucreler(yasakAlinti, maddesiz(metin)) : undefined;
+      const sinifi = (q: string, hucre: boolean) => (kaynak && birebir(kaynak) ? alintiBaglamiSinif(q, kaynak, hucre) : olumsuzSinif(q));
+      let alintiSinifi = nedensiz
+        ? new Set(nedensiz.flatMap((h) => [...sinifi(h, true)]))
+        : sinifi(yasakAlinti, kirpik !== undefined);
       let referans = new Set(aKok);
       let esik = ALINTI_ESIK;
       // Zamirle başlayan alıntı ("It causes uneven tension.", "It is lengthened by …"): göndermesi öncül cümlededir. Öncülün yasağı

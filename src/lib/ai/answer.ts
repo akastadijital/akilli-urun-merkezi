@@ -1279,6 +1279,15 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     llmYazdi = true;
     return { ok: true, d };
   };
+  /**
+   * Kabul edilen kontrol listesinden numaralı bir madde atıldıysa liste eksiktir: kalan maddeler başka bir duruma ait olabilir
+   * (canlı t4a, JUKI EN "top speed": doğru madde dayanaksız sayılıp atıldı, kalan madde yanlış sayfaydı).
+   */
+  const eksikMadde = (cc: LlmCevabi, kk: Kabul) =>
+    kk.ok &&
+    cc.mod === "answer" &&
+    cc.tur === "checks" &&
+    kk.d.parcalar.some((s, i) => !s.tutuldu && !s.giris && s.metin !== "" && (cc.parcalar[i]?.kontrol ?? 0) > 0);
   /** Kabul edilen cevap "checks" ise maddeleri kurar (en az 2 dayanaklı madde; yoksa düz metin kalır). */
   const parcaSirasi = new Map(loaded.chunks.map((c, i) => [c.id, i]));
   const kontrolKur = (c: Extract<LlmCevabi, { mod: "answer" }>, k: Kabul) => {
@@ -1454,6 +1463,36 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
           }
         }
+        /**
+         * Eksik kontrol listesi (parça modundaki kural): madde atılarak kabul edilen listeye bir düzeltme turu. Düzeltme ancak
+         * madde atmadan ve ilk cevabın önlemlerini düşürmeden geçerse alınır; yoksa ilk cevap aynen kalır. Satış demosu
+         * 2026-12-22: "makine çalışmıyor" listesinden "fişi kontrol edin" sessizce düşüyordu.
+         */
+        if (k.ok && eksikMadde(c, k) && !cevapDuzeltmesi && !duzeltildi && c === ilkCevap && duzeltmeVakti()) {
+          deps.izle?.("duzeltme_turu");
+          const ilkKabul = { body, used, llmUyarilari, llmYazdi };
+          const ilkK = k;
+          try {
+            const raw2 = await provider.complete({
+              system,
+              user: `${kullanici(false)}${duzeltNotu(raw, { atilan: k.d.atilan, sayilar: [] })}`,
+              onbellek: true,
+              sema: CEVAP_SEMA,
+            });
+            const p2 = llmCevabiOku(raw2, tumu, uyarilar);
+            if (p2.mod === "answer" && dayanaksizSayilar(p2.answer, p2.used).length === 0) {
+              const k2 = dayanakliKabul(p2, loaded.chunks);
+              if (k2.ok && !eksikMadde(p2, k2) && onlemlerKorunur(ilkK.d.parcalar, k2.d.parcalar)) {
+                c = p2;
+                k = k2;
+                deps.izle?.("cevap_duzeltildi");
+              } else ({ body, used, llmUyarilari, llmYazdi } = ilkKabul);
+            }
+          } catch (err) {
+            ({ body, used, llmUyarilari, llmYazdi } = ilkKabul);
+            console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
+          }
+        }
         // Düzeltme kabul edildiyse ya da LLM vazgeçtiyse ilk cevabın seçtiği kılavuz uyarıları da gösterilir (güvenlik denetçisi
         // 2026-12-21, Ö1): düzeltme önlemsiz bir adım listesine dönerse uyarı şeritten düşmesin, "kılavuzda ayrı uyarı yok"
         // yanlış yazılmasın. Yalnız ekler.
@@ -1512,13 +1551,6 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
           let k = dayanakliKabul(c, adaylar);
           /** Düzeltme turunda LLM "kılavuzda yok" dedi: ilk cevabın alıntısı gösterilmez, servise aktarılır (uydurma yerine). */
           let vazgecti = false;
-          // Kabul edilen kontrol listesinden numaralı bir madde atıldıysa liste eksiktir: kalan maddeler başka bir duruma ait
-          // olabilir (canlı t4a, JUKI EN "top speed": doğru madde dayanaksız sayılıp atıldı, kalan madde yanlış sayfaydı).
-          const eksikMadde = (cc: typeof c, kk: Kabul) =>
-            kk.ok &&
-            cc.mod === "answer" &&
-            cc.tur === "checks" &&
-            kk.d.parcalar.some((s, i) => !s.tutuldu && !s.giris && s.metin !== "" && (cc.parcalar[i]?.kontrol ?? 0) > 0);
           if ((!k.ok || eksikMadde(c, k)) && duzeltmeVakti()) {
             // Cevapta dayanaksız cümle, kaynakta olmayan sayı ya da atılmış kontrol maddesi: LLM'e nedeniyle bir kez geri
             // bildirilir. Düzeltilmiş cevap da aynı denetimden geçer. İlk cevap reddedildiyse geçen düzeltme alınır, geçmezse ilk
