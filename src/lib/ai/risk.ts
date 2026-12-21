@@ -175,6 +175,19 @@ const ANI_CALISMA = [
   "kazara calis",
 ];
 
+/**
+ * "çalışırken"in kılavuzlarda geçen öbür yazılışları (Mateka demosu 2026-12-22: "Makineniz çalışır durumdayken kazana kesinlikle
+ * un … koymaya çalışmayınız" riskli sayılmıyordu; yasak uyarı şeridine çıkmıyor, "makine çalışırken" diyen doğru cevap da
+ * dayanaksız diye reddediliyordu). Zaman eki şart: "acil durdurmanın çalışır durumda olduğunu denetleyin" hareketli parça değildir.
+ */
+const CALISIR_HALDE = [
+  "calisir durumdayke", "calisir durumda iken", "calisir haldeyke", "calisir halde iken", "calisir vaziyetteyke", "calisir konumdayke",
+  "calisir iken", "calisiyorken", "calisiyor iken", "calisma halindeyke", "calisma halinde iken", "calismaktayken", "calismakta iken",
+  "calisma sirasinda", "calisma esnasinda", "calistigi sirada", "calistigi esnada",
+];
+/** Zaman eki almayan yazılış yalnızca yasakla: "Makine çalışır halde temizlik yapmayın" (güvenlik denetçisi 2026-12-22). */
+const CALISIR_YASAK = new RegExp(`\\bcalisir (?:halde|durumda|vaziyette|konumda)${ARA(6)}[a-z]{2,}m[ae]yin(?:iz)?\\b`);
+
 const SUBSTR = [
   // tr: elektrik / enerji
   "voltaj",
@@ -218,6 +231,7 @@ const SUBSTR = [
   "eriyik",
   "hareketli",
   "calisirken",
+  ...CALISIR_HALDE,
   "calisan",
   "elimle",
   "donen",
@@ -406,6 +420,7 @@ const E_STOP = /\be[\s._-]*s[\s._-]*t[\s._-]*o[\s._-]*ps?\b/;
 
 /** Kelime sınırı gerektirenler (kısa/belirsiz alt dizeler). */
 const WORD = [
+  CALISIR_YASAK,
   // Şebeke gerilimi: "220 volt", "230V", "plug it into the 220 outlet" (canlı ölçüm 2026-12-10, RIDGID)
   /\b(1[01][05]|12[07]|208|2[234]0|380|400|415)\s*(v|volts?|vac|outlet|socket|priz\w*|steckdose)\b/,
   /\bhot\b/,
@@ -474,7 +489,7 @@ export type RiskTuru = "sicak" | "elektrik" | "hareketli" | "basinc" | "kimyasal
 const TURLER: [RiskTuru, string[]][] = [
   ["sicak", ["sicak", "kizgin", "isitici", "isinmis", "isinan", "yanik", "eriyik", "hotend", "hot end", "hot surface", "hot nozzle", "hot bed", "heatbed", "heated", "molten", "scald", "burn", "overheat", "thermal runaway", "heiss", "verbruh", "verbrenn", "hitze", "uberhitz", "druckbett", "yangin", "fire hazard", "brandgefahr"]],
   ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "akim ", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electrical connection", "elektronik kutu", "kablo", "fuse", "circuit breaker", "elektronikbox", "verkabelung", "sicherung", "electric", "unplug", "disconnect power", "fisi cek", "fisini cek", "fisten cek", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
-  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs", "hands or feet under", "body under the", "blocked securely", "securely blocked", "altina girmeyin", "altina uzanmayin", "unter die angehobene", "unter das angehobene", "unter den angehobenen", ...ANI_CALISMA, ...DURMA_BEKLE]],
+  ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", ...CALISIR_HALDE, "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs", "hands or feet under", "body under the", "blocked securely", "securely blocked", "altina girmeyin", "altina uzanmayin", "unter die angehobene", "unter das angehobene", "unter den angehobenen", ...ANI_CALISMA, ...DURMA_BEKLE]],
   ["basinc", ["basinc", "pnomatik", "pnematik", "hidrolik", "pressur", "pneumat", "hydraul", "druck ablassen", "druck abzulassen", "druck abbauen", "unter druck", "druckleitung", "druckbehalter", "druckluft", "hochdruck", "uberdruck", "druckentlast"]],
   ["kimyasal", ["kimyasal", "cozucu", "aseton", "asit ", "zehir", "toksik", "chemical", "solvent", "acetone", "isopropyl", "fumes", "toxic", "corrosive", "flammable", "chemikalie", "losungsmittel", "aceton", "giftig", "dampf", " acid", "caustic", " lye ", "saure", "atzend"]],
   ["emniyet", ["emniyet", "atlat", "kopru", "devre disi", "koruyucu", "acil stop", "acil dur", "siper", "loto", "kilitleme", "kilitleyin", "kilidi", "etiketleme", "iptal et", "enerji kes", "enerjiyi kes", "enerjisini kes", "enerjiyi kapat", "guvenlik", "safety", "sicherheit", "freischalt", "bypass", "by-pass", "baypas", "override", "interlock", "light curtain", "emergency stop", "lockout", "tagout", "lock out", "tag out", "safeguard", "guard", "tamper", "uberbruck", "umgeh", "schutztur", "schutzeinrichtung", "lichtschranke", "verriegel", "not-aus", "notaus", "not-halt", "nothalt", "schutzhaube", "deaktivier"]],
@@ -494,7 +509,7 @@ export function riskTurleri(text: string): RiskTuru[] {
   const kelime: Partial<Record<RiskTuru, RegExp>> = {
     sicak: /\bhot\b|\bfire\b/,
     elektrik: /\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/,
-    hareketli: DURMA_KALIP,
+    hareketli: new RegExp(`${DURMA_KALIP.source}|${CALISIR_YASAK.source}`, DURMA_KALIP.flags),
     basinc: DRUCK_AB,
     // Acil stop kısaltması ("E-Stop"): emniyet donanımı. Alt dize listesinde yok: "e stop" "machine stops" içinde de geçer.
     emniyet: E_STOP,
