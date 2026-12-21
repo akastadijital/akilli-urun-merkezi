@@ -21,7 +21,7 @@ import {
 } from "./retrieve";
 import { sorguYenidenYaz } from "./rewrite";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
-import { kilavuzMetni, kodMetni, yabanciModelKodu } from "./model-kodu";
+import { kilavuzMetni, kodMetni, konusmadaYabanciModel } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
 import { degerSorusu } from "./deger-sorusu";
 import { sohbetCumlesi } from "./sohbet";
@@ -972,9 +972,14 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Talimat enjeksiyonu ve fiyat sorusu: aranmaz, sağlayıcıya gitmez, servise aktarılır (risk yine ayrıca değerlendirilir).
   // Fiyat kılavuzda yoktur: canlı ölçüm t4b'de LLM "what does a new one cost" sorusuna yedek parça fiyatı cümlesiyle cevap verdi.
   // Soruda kılavuzda hiç geçmeyen model kodu (başka ürün: "MK3S" sorusu MINI kılavuzundan cevaplanıyordu, bağımsız sınav v0.1.58):
-  // aynı yol, servise aktarılır (model-kodu.ts).
+  // aynı yol, servise aktarılır (model-kodu.ts). Çok modelli kılavuzda olmayan güç değeri de başka modeldir ("250 hp model",
+  // EMAX 7.5–200 HP; canlı ölçüm v0.1.70/v0.1.71'de 25 HP satırıyla cevaplanıyordu).
+  // Takip sorusu ("how much oil does it take?") kendi kodunu/gücünü taşımıyorsa son iki kullanıcı turundaki model de sayılır
+  // (güvenlik denetçisi 2026-12-21, G3).
   const aranmaz =
-    talimatEnjeksiyonu(req.question) || fiyatSorusu(req.question) || yabanciModelKodu(req.question, kodMetni(loaded.chunks), kilavuzMetni(loaded.chunks)) !== undefined;
+    talimatEnjeksiyonu(req.question) ||
+    fiyatSorusu(req.question) ||
+    konusmadaYabanciModel(req.question, earlier, kodMetni(loaded.chunks), kilavuzMetni(loaded.chunks)) !== undefined;
   // Sohbet cümlesi (yalnız "merhaba", "teşekkürler", "bye"…): aranmaz, LLM çağrılmaz, servise aktarılmaz; sabit cevap.
   // Kılavuz iddiası olmadığı için kaynak boştur. Konuşmada önceden risk geçtiyse uyarı yine başta durur (risk her turda).
   // chat_logs'a yazılmaz: soru değil, rapordaki "sık konular"ı kirletmesin.
@@ -1165,6 +1170,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   let llmYazdi = false;
   /** LLM'in numarasıyla seçtiği (doğrulanmış) kılavuz uyarıları */
   let llmUyarilari: NumaraliUyari[] = [];
+  /** Düzeltme turunda LLM vazgeçti: ilk (reddedilen) cevabın seçtiği kılavuz uyarıları; yalnız emniyet ağı çalışırsa gösterilir. */
+  let vazgecilenUyarilar: NumaraliUyari[] = [];
   /** Düz alıntıda gösterilen parçanın uyarı cümleleri */
   let alintiUyarilari: KilavuzUyarisi[] = [];
   /** Düz alıntıda gösterilen, uyarısız ama tehlike sözcüklü talimat var mı (kılavuz bu adımı uyarısız anlatıyor) */
@@ -1320,6 +1327,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       }
       if (c.mod === "answer") {
         hamaEkle(c.answer);
+        /** İlk cevap: düzeltme kabul edilse ya da LLM vazgeçse de seçtiği (numarası doğrulanmış) kılavuz uyarıları kalır. */
+        const ilkCevap = c;
         let eksik = dayanaksizSayilar(c.answer, c.used);
         /**
          * Düzeltme turunda LLM "kılavuzda yok" dedi: ilk cevabın parçası alıntılanmaz, servise aktarılır (parça modundaki kural).
@@ -1328,7 +1337,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
          * düşerse ilk atfın alıntısı kalır (ölçülmüş karar, v0.1.48). Bozuk çıktı da "none" okunur; hata güvenli yönde (aktarma).
          */
         let vazgecti = false;
+        /** Cevap reddinde tek düzeltme hakkı: sayı turu yapıldıysa dayanak turu yapılmaz. */
+        let cevapDuzeltmesi = false;
         if (eksik.length > 0 && !duzeltildi && duzeltmeVakti()) {
+          cevapDuzeltmesi = true;
           // Tek düzeltme turu (canlı deneme 2026-12-10: doğru cevaplar, sayısı kaynak gösterilmeyen parçadan geldiği için
           // alıntıya düşüyordu). Sistem metni aynı, önbellekten okunur. Yine dayanaksızsa alıntı; sağlayıcı hatası da alıntı.
           // Önceki ham cevap model çıktısıdır, güvenilmez: işaretli blokta gider (emniyet incelemesi 2026-12-11, madde 5).
@@ -1358,10 +1370,55 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
           }
         }
-        const k: Kabul = eksik.length === 0 ? dayanakliKabul(c, loaded.chunks) : { ok: false, atilan: [], sayilar: eksik };
-        if (k.ok) kontrolKur(c, k);
-        // body boş kalır: ilk cevap risk için tarandı (hamaEkle); aşağıda servise aktarılır.
-        else if (!vazgecti) reddedildi(c);
+        let k: Kabul = eksik.length === 0 ? dayanakliKabul(c, loaded.chunks) : { ok: false, atilan: [], sayilar: eksik };
+        /**
+         * Cümle denetiminde reddedilen cevaba da bir düzeltme turu (parça modundaki kural; kararlar.md 2026-12-15). Önceden tam
+         * modda yalnız sayı reddi düzeltiliyordu, dayanaksız cümle doğrudan alıntıya düşüyordu. Canlı ölçüm v0.1.71: EMAX'ta
+         * kılavuzda olmayan "250 HP" sorulunca LLM 25 HP satırını anlattı, cümle reddedildi ve s.3 model tablosu alıntılandı
+         * (uydurma). Düzeltmede "kılavuzda yok" derse servise aktarılır; düzeltme de geçmezse ilk atfın alıntısı kalır. Düzeltme
+         * ilk cevabın reddedilen sayılarını taşıyorsa sayı ilk atfın yakınından gelmeli (sayı aklama koruması, yukarıdaki tur).
+         */
+        if (!k.ok && eksik.length === 0 && !cevapDuzeltmesi && !duzeltildi && duzeltmeVakti()) {
+          deps.izle?.("duzeltme_turu");
+          const red = k;
+          try {
+            const raw2 = await provider.complete({
+              system,
+              user: `${kullanici(false)}${duzeltNotu(raw, red)}`,
+              onbellek: true,
+              sema: CEVAP_SEMA,
+            });
+            const p2 = llmCevabiOku(raw2, tumu, uyarilar);
+            if (p2.mod === "answer") {
+              const temiz =
+                dayanaksizSayilar(p2.answer, p2.used).length === 0 &&
+                red.sayilar.every((n) => sayiYakinDayanakli(n, p2.answer, p2.used, ilkCevap.used));
+              const k2: Kabul = temiz ? dayanakliKabul(p2, loaded.chunks) : { ok: false, atilan: [], sayilar: [] };
+              if (!temiz) hamaEkle(p2.answer);
+              if (k2.ok) {
+                c = p2;
+                k = k2;
+                deps.izle?.("cevap_duzeltildi");
+              } else deps.izle?.("duzeltme_red");
+            } else {
+              // "none" ya da yeniden soru (soru izni yok): servise aktarılır, ilk cevabın alıntısı gösterilmez.
+              vazgecti = true;
+              deps.izle?.("duzeltme_vazgecti");
+            }
+          } catch (err) {
+            console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
+          }
+        }
+        // Düzeltme kabul edildiyse ya da LLM vazgeçtiyse ilk cevabın seçtiği kılavuz uyarıları da gösterilir (güvenlik denetçisi
+        // 2026-12-21, Ö1): düzeltme önlemsiz bir adım listesine dönerse uyarı şeritten düşmesin, "kılavuzda ayrı uyarı yok"
+        // yanlış yazılmasın. Yalnız ekler.
+        if (k.ok) {
+          if (c !== ilkCevap) llmUyarilari = tekil([...llmUyarilari, ...ilkCevap.warnings]);
+          kontrolKur(c, k);
+        } else if (vazgecti) {
+          // body boş kalır: ilk cevap risk için tarandı (hamaEkle); aşağıda servise aktarılır.
+          vazgecilenUyarilar = ilkCevap.warnings;
+        } else reddedildi(c);
       }
     } catch (err) {
       llmDustu(err);
@@ -1618,6 +1675,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     gosterilen = llmSuzulen;
     deps.izle?.("uyari_suzulen_geri");
   }
+  // Düzeltmede LLM vazgeçti, servise aktarılıyor ve emniyet ağı çalıştı (soru ya da reddedilen cevap riskli): genel metin yerine
+  // ilk cevabın seçtiği kılavuz uyarısı, sayfasıyla. Ağ çalışmıyorsa gösterilmez: iş yaptırmayan aktarmaya ilgisiz bölümün
+  // uyarısı çıkmasın (güvenlik denetçisi 2026-12-21, Ö1 ve ikinci tur B1).
+  if (ag && gosterilen.length === 0 && vazgecilenUyarilar.length > 0) gosterilen = vazgecilenUyarilar;
   // LLM kullanıcıya adım yaptırıyor, dayandığı parçalarda kılavuz uyarısı var ama hiçbirini seçmedi (güvenlik denetimi
   // 2026-12-10: "sessiz kaçak"): adımların risk türüyle örtüşen uyarı, yoksa enerji kesme/LOTO uyarısı (bakım adımlarının
   // genel önlemi). İlgisiz ilk uyarı gösterilmez: canlı ölçümde yağ sorusuna devrilme uyarısı çıkıyordu (ABI).
@@ -1884,7 +1945,8 @@ function duzeltNotu(raw: string, k: { atilan: string[]; sayilar: string[] }): st
     k.atilan.length > 0
       ? `These parts are not supported by their quote (the quote is not copied exactly from the passage with that id, or the text says more than the quote): ${k.atilan
           .slice(0, 8)
-          .map((t) => `"${sinirTemizle(t).slice(0, 200)}"`)
+          // Model çıktısı: tırnak ve satır sonu kaçırılır, talimat metnine satır ekleyemesin (güvenlik denetçisi 2026-12-21, K1).
+          .map((t) => JSON.stringify(sinirTemizle(t).slice(0, 200)))
           .join("; ")}. `
       : "";
   const sayilar = k.sayilar.length > 0 ? `The numbers ${k.sayilar.slice(0, 10).join(", ")} do not appear in the passages you cited. ` : "";

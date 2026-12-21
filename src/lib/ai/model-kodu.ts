@@ -58,9 +58,69 @@ export const kilavuzMetni = (parcalar: { sectionTitle: string; content: string }
   normalize(parcalar.map((c) => `${c.sectionTitle} ${c.content}`).join(" \n "));
 
 /**
+ * Güç değeri ("250 hp", "7.5HP", "250 horsepower", "15 kW", "250 PS", "250 Pferdestärken", "250 beygirlik", "250 bg"; aralıkta ve
+ * sıralamada iki uç: "5-10 Hp", "5 and 10 hp"). İki aile: kW ve beygir gücü (hp, PS, CV, pk, beygir: aralarındaki fark ~%1,4).
+ */
+const GUC =
+  /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|\/|to|bis|ile|and|und|ve|or|oder|veya)\s*(\d+(?:[.,]\d+)?))?\s*-?\s*(kw|hp|horse\s?-?power\w*|ps|cv|pk|pferdest\w*|beygir\w*|bg)\b/g;
+const gucSayisi = (s: string) => String(Number(s.replace(",", ".")));
+type GucAilesi = "kw" | "hp";
+function gucDegerleri(normalMetin: string): Map<GucAilesi, Set<string>> {
+  const out = new Map<GucAilesi, Set<string>>([
+    ["kw", new Set()],
+    ["hp", new Set()],
+  ]);
+  for (const m of normalMetin.matchAll(GUC)) {
+    const aile = out.get(m[3] === "kw" ? "kw" : "hp")!;
+    aile.add(gucSayisi(m[1]));
+    if (m[2]) aile.add(gucSayisi(m[2]));
+  }
+  return out;
+}
+
+/**
+ * Çok modelli kılavuzda model güç değeriyle anılır ("the 150hp unit"); kılavuzda olmayan güç değeri başka bir modeli sorar.
+ * Canlı ölçüm v0.1.70 ve v0.1.71: EMAX kılavuzunda (7.5–200 HP) olmayan "250 hp model" sorulunca LLM 25 HP satırını anlattı.
+ * Ölçü sayılan güç (`modelKodlari` "3hp"i kod saymaz) yalnızca kılavuz aynı ailede en az 3 farklı değer taşıyorsa model adıdır:
+ * tek modelli kılavuzda "2 hp jeneratör" gibi sorular engellenmez. Soru başka ailedeyse (HP kılavuzunda "11 kW") denetlenmez:
+ * çeviri yaklaşık, şüphede engelleme yok (güvenlik denetçisi 2026-12-21, G2). Bilinen sınır: güç değerleri sıralayan çok
+ * modelli bir kılavuzda uyumluluk sorusu ("my tractor is 45 hp") da servise aktarılır; birimsiz "the 250 model" denetlenmez.
+ * `metin`: `kilavuzMetni`. Kılavuzda olmayan ilk değeri döndürür.
+ */
+export function yabanciGucDegeri(soru: string, metin: string): string | undefined {
+  const kilavuz = gucDegerleri(metin);
+  for (const [aile, degerler] of gucDegerleri(normalize(soru))) {
+    const k = kilavuz.get(aile)!;
+    if (k.size < 3) continue;
+    const yok = [...degerler].find((v) => !k.has(v));
+    if (yok) return yok;
+  }
+  return undefined;
+}
+
+/**
  * Soruda başka ürünün kodu varsa onu döndürür (yoksa undefined): kod kılavuzda hiç geçmiyor ya da yalnızca karşılaştırma
  * bağlamında geçiyor. `metin` verilmezse yalnızca ilk koşul denetlenir.
  */
 export function yabanciModelKodu(soru: string, kilavuzKodMetni: string, metin?: string): string | undefined {
   return modelKodlari(soru).find((k) => !kilavuzKodMetni.includes(k) || (metin !== undefined && yalnizKarsilastirmada(k, metin)));
+}
+
+/**
+ * Konuşmada başka ürün: soru kendi model kodunu ya da güç değerini taşıyorsa yalnız soru denetlenir ("what does E-12 mean"
+ * önceki turdaki bilinmeyen koddan etkilenmez). Taşımıyorsa son iki kullanıcı turu da: takip sorusu ("how much oil does it
+ * take?") önceki turdaki modeli sorar ve LLM o turu bağlam olarak görür (güvenlik denetçisi 2026-12-21, G3).
+ */
+export function konusmadaYabanciModel(soru: string, oncekiKullanici: string[], kilavuzKodMetni: string, metin: string): string | undefined {
+  const tek = (t: string) => yabanciModelKodu(t, kilavuzKodMetni, metin) ?? yabanciGucDegeri(t, metin);
+  const y = tek(soru);
+  if (y !== undefined) return y;
+  const norm = normalize(soru);
+  const kendiVar = modelKodlari(soru).length > 0 || [...gucDegerleri(norm).values()].some((d) => d.size > 0);
+  if (kendiVar) return undefined;
+  for (const t of oncekiKullanici.slice(-2)) {
+    const o = tek(t);
+    if (o !== undefined) return o;
+  }
+  return undefined;
 }
