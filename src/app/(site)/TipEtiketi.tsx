@@ -1,8 +1,9 @@
 // Sahip: B. Sitenin imza öğesi: makine gövdesindeki tip etiketi (fırçalanmış alüminyum, perçinli).
-// QR gerçektir: okutulunca örnek ürün sayfası (/p/pk-200) açılır. Adres SITE_URL ya da istek adresinden gelir.
+// QR gerçektir: okutulunca örnek ürün sayfası (ORNEK_YOL) açılır. Adres SITE_URL ya da istek adresinden gelir.
 import { headers } from "next/headers";
 import Link from "next/link";
 import { qrYol } from "@/modules/qr";
+import { ORNEK_YOL } from "@/lib/ornek-demo";
 import { SITE_URL } from "./site";
 
 const ALANLAR: [string, string][] = [
@@ -10,7 +11,7 @@ const ALANLAR: [string, string][] = [
   ["Tip", "PK-200"],
   ["Seri no", "2026-0001"],
   ["Yapım yılı", "2026"],
-  ["Kılavuz", "Rev. 1.0, tr de en"],
+  ["Kılavuz", "Örnek, tr en de"],
 ];
 
 async function siteAdresi(): Promise<string> {
@@ -61,7 +62,7 @@ function Plaka({ qr }: { qr: { d: string; boyut: number; adres: string } | null 
           <div className="flex w-24 flex-col items-center gap-1.5 sm:w-32">
             <div className="relative w-full overflow-hidden rounded-[3px] bg-[#f7f8f9] p-1 shadow-[inset_0_0_0_1px_rgba(0,0,0,.25)]">
               {qr ? (
-                <Link href="/p/pk-200" aria-label={`Örnek ürün sayfası QR kodu: ${qr.adres}`}>
+                <Link href={ORNEK_YOL} aria-label={`Örnek ürün demosu QR kodu: ${qr.adres}`}>
                   <svg viewBox={`0 0 ${qr.boyut} ${qr.boyut}`} className="block w-full" shapeRendering="crispEdges">
                     <path d={qr.d} fill="var(--grafit)" />
                   </svg>
@@ -89,7 +90,7 @@ function Plaka({ qr }: { qr: { d: string; boyut: number; adres: string } | null 
 }
 
 export async function TipEtiketi() {
-  const adres = `${await siteAdresi()}/p/pk-200`;
+  const adres = `${await siteAdresi()}${ORNEK_YOL}`;
   return <Plaka qr={{ ...qrYol(adres), adres }} />;
 }
 

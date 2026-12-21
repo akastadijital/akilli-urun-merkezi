@@ -1,5 +1,6 @@
 import { bugunTr } from "./tarih";
 import { demoCompanies, demoProducts } from "./demo-data";
+import { ornekDemoSayfasi } from "./ornek-demo";
 import { getServiceSupabase, getSupabase as supabase } from "./supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "./zaman-asimi";
 import type { Company, Locale, ManualVersion, Product } from "./types";
@@ -128,6 +129,9 @@ export async function getDemoProduct(slug: string): Promise<Product | null> {
 export async function getDemoPage(slug: string): Promise<{ product: Product; company: Company | null } | null> {
   const yayinda = await getProductPage(slug);
   if (yayinda) return yayinda;
+  // Kurgusal örnek ürün: CANLI veritabanında kaydı yok, tanıtım sitesinin örneği yine açılır.
+  const ornek = ornekDemoSayfasi(slug);
+  if (ornek) return ornek;
   const db = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (!db) return null;
   const { data, error } = await db

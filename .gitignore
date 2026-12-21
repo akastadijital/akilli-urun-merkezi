@@ -38,3 +38,6 @@ canli-kurulum*.sql
 
 # Canlı LLM ölçüm raporları (npm run ai-test-toplu)
 olcum-cikti/
+
+# Satış belgeleri (fiyat, sözleşme taslağı, hedef firmalar): depo herkese açık, yalnızca yerelde
+satis/ozel/

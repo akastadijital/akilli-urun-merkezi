@@ -24,6 +24,8 @@ export interface ChatPanelProps {
   onClearPart?: () => void;
   /** Servise ulaş bağlantısı (WhatsApp vb.); bilmiyor/hata durumunda gösterilir */
   serviceHref?: string | null;
+  /** Boş sohbette tek dokunuşla sorulan hazır sorular (yalnızca tanıtım demosu) */
+  ornekSorular?: string[];
 }
 
 /** Kullanıcı mesajında `parca`: soru sorulurken seçili parçanın görünen adı (servis özetine girer; sunucuya gitmez). */
@@ -51,7 +53,7 @@ export function ServisDugmesi({ href, etiket }: { href: string; etiket: string }
   );
 }
 
-export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, onClearPart, serviceHref }: ChatPanelProps) {
+export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, onClearPart, serviceHref, ornekSorular }: ChatPanelProps) {
   const t = chatStrings[locale];
   const inputId = useId();
   const [question, setQuestion] = useState("");
@@ -175,6 +177,22 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
             </button>
           )}
         </p>
+      )}
+
+      {ornekSorular && messages.length === 0 && (
+        <div data-testid="sohbet-ornek-sorular" className="flex flex-col gap-2">
+          {ornekSorular.map((q) => (
+            <button
+              key={q}
+              type="button"
+              disabled={busy}
+              onClick={() => void ask(q)}
+              className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-left text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
       )}
 
       <div aria-live="polite" className="flex flex-col gap-3">

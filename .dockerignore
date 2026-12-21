@@ -1,0 +1,16 @@
+.git
+.next
+node_modules
+.env
+.env.*
+testverisi
+musteriler/*/*/kaynak
+olcum-cikti
+reports
+research_notes
+satis
+masaustu
+test-results
+playwright-report
+canli-kurulum*.sql
+*.zip

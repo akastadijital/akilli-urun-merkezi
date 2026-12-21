@@ -3,7 +3,8 @@ import { cspBaslik } from "./src/lib/csp";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  output: process.env.MASAUSTU_DERLEME === "1" ? "standalone" : undefined,
+  // Masaüstü paketi ve barındırma imajı (Dockerfile) bağımsız sunucu çıktısı kullanır.
+  output: process.env.MASAUSTU_DERLEME === "1" || process.env.KONTEYNER_DERLEME === "1" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

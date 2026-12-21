@@ -30,6 +30,7 @@ const SAGLAM: Record<string, Yanit> = {
   "/p/makine-1": { durum: 200, govde: "<html><head></head></html>" },
   "/p/olmayan": { durum: 200, govde: NOINDEX },
   "/p/pk-200": { durum: 200, govde: NOINDEX },
+  "/demo/ornek-makine/pk-200": { durum: 200, govde: "<html>PK-200</html>" },
   "/admin": { durum: 401 },
   "/robots.txt": { durum: 200, govde: "User-agent: *" },
   "/sitemap.xml": { durum: 200, govde: "<urlset><url><loc>https://ornek.com/</loc></url></urlset>" },

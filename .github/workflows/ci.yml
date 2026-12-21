@@ -65,3 +65,19 @@ jobs:
       - run: npm ci --prefix masaustu
       - run: npm test --prefix masaustu
       - run: npm run derle --prefix masaustu
+
+  konteyner:
+    name: barındırma imajı derlenir ve açılır
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg SITE_URL=https://ornek.test -t urun-merkezi .
+      - name: Çalıştır ve denetle
+        run: |
+          docker run -d --name um -p 3000:3000 urun-merkezi
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/saglik && break; sleep 1; done
+          curl -fsS -o /dev/null http://127.0.0.1:3000/api/saglik || (docker logs um; exit 1)
+          curl -fsS http://127.0.0.1:3000/demo/ornek-makine/pk-200 | grep -q "PK-200"
+          curl -fsS http://127.0.0.1:3000/sitemap.xml | grep -q "https://ornek.test"
+          curl -fsS -H 'content-type: application/json' -d '{"productSlug":"pk-200","locale":"tr","sessionId":"00000000-0000-4000-8000-000000000000","question":"E-12","demo":true}' http://127.0.0.1:3000/api/chat | grep -q '"pageStart":20'

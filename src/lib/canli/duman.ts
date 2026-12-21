@@ -116,6 +116,10 @@ export async function dumanTesti(adres: string, secenek: DumanSecenek = {}, geti
     }
   }
 
+  // Tanıtım sitesinin örneği: veritabanından bağımsız, her ortamda açılmalı (site düğmesi ve QR'ı buraya gider)
+  const or = await istek("/demo/ornek-makine/pk-200");
+  if (or) ekle("Örnek demo", or.r.status === 200 && or.metin.includes("PK-200") ? "tamam" : "hata", `durum ${or.r.status}`);
+
   // 8. İsteğe bağlı sohbet: sabit cevap ("merhaba"), LLM'e gitmez
   if (secenek.sohbet) {
     if (!secenek.urun) ekle("Sohbet", "uyari", "denetlenmedi: --urun gerekli");

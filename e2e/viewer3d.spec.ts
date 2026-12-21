@@ -22,7 +22,7 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     expect(Object.keys(body).sort()).toEqual(["event", "locale", "productSlug", "sessionId"]);
     expect(body).toMatchObject({ event: "view_3d", productSlug: "pk-200" });
 
-    const sensor = page.getByRole("button", { name: "Basınç sensörü" });
+    const sensor = page.getByRole("button", { name: "Basınç sensörü", exact: true });
     await sensor.click();
     await expect(sensor).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
@@ -51,7 +51,7 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     await page.goto("/demo/ornek-makine/pk-200");
     await expect(page.getByTestId("demo-notu")).toHaveText("Bu bir tanıtım demosudur, firmanın resmi kılavuzu değildir.");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-    await page.getByRole("button", { name: "Basınç sensörü" }).click();
+    await page.getByRole("button", { name: "Basınç sensörü", exact: true }).click();
     await expect(page.getByTestId("sohbet-parca")).toContainText("Basınç sensörü");
 
     const istek = page.waitForRequest((r) => r.url().endsWith("/api/chat"));
@@ -67,7 +67,7 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     await expect(page.getByTestId("sohbet-parca")).toHaveCount(0);
     // 3D tarafı da seçimi bırakır: vurgu, "seçili parça" ve teklif düğmesi kalkar.
     await expect(page.getByTestId("secili-parca")).toHaveText("");
-    await expect(page.getByRole("button", { name: "Basınç sensörü" })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "Basınç sensörü", exact: true })).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByText("Bu parça için teklif iste")).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -91,7 +91,7 @@ test("model dosyası yüklenemezse boş kutu yerine açıklama; parça listesi v
   await page.goto("/demo/ornek-makine/pk-200");
   await expect(page.getByTestId("3d-yuklenemedi")).toHaveText(/3D görünüm yüklenemedi/);
   await expect(page.locator("model-viewer")).toHaveCount(0);
-  const sensor = page.getByRole("button", { name: "Basınç sensörü" });
+  const sensor = page.getByRole("button", { name: "Basınç sensörü", exact: true });
   await sensor.click();
   await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
   await expect(page.getByRole("link", { name: "Bu parça için teklif iste" })).toBeVisible();
@@ -172,7 +172,7 @@ test("model yüklenmeden seçilen parça, model gelince vurgulanır", async ({ b
   });
   await page.goto("/demo/ornek-makine/pk-200");
   await expect(page.locator("model-viewer")).toBeAttached();
-  const sensor = page.getByRole("button", { name: "Basınç sensörü" });
+  const sensor = page.getByRole("button", { name: "Basınç sensörü", exact: true });
   await sensor.click();
   await expect(sensor).toHaveAttribute("aria-pressed", "true");
   birak();
@@ -214,7 +214,7 @@ test("hazırlanmış model (npm run 3d -- hazirla çıktısı) açılır; malzem
     (document.querySelector("model-viewer") as unknown as { model: { materials: { name: string }[] } }).model.materials.map((m) => m.name).sort(),
   );
   expect(adlar).toEqual(["acil_stop", "basinc_sensoru", "govde", "kontrol_paneli", "konveyor"]);
-  await page.getByRole("button", { name: "Basınç sensörü" }).click();
+  await page.getByRole("button", { name: "Basınç sensörü", exact: true }).click();
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -278,7 +278,7 @@ test.describe("3D sağlamlık", () => {
     await page.goto("/demo/ornek-makine/pk-200");
     await expect(page.getByTestId("3d-yuklenemedi")).toHaveText(/3D görünüm yüklenemedi/);
     await expect(page.locator("model-viewer")).toHaveCount(0);
-    await page.getByRole("button", { name: "Basınç sensörü" }).click();
+    await page.getByRole("button", { name: "Basınç sensörü", exact: true }).click();
     await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
     await page.waitForTimeout(1000);
     expect(olaylar.some((o) => o.includes('"view_3d"'))).toBe(false);

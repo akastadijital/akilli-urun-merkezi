@@ -7,7 +7,7 @@ test("ana sayfa: başlık, okutulabilir QR'lı tip etiketi, örnek sayfaya geçi
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kılavuz makinenin üstünde, kullanıcının dilinde.");
 
   // QR gerçek adresi taşır ve örnek ürün sayfasına bağlanır.
-  const qr = page.getByRole("link", { name: /Örnek ürün sayfası QR kodu: http:\/\/localhost:\d+\/p\/pk-200/ });
+  const qr = page.getByRole("link", { name: /Örnek ürün demosu QR kodu: http:\/\/localhost:\d+\/demo\/ornek-makine\/pk-200/ });
   await expect(qr).toBeVisible();
   await expect(qr.locator("svg path")).toHaveAttribute("d", /^M\d/);
 
@@ -19,9 +19,15 @@ test("ana sayfa: başlık, okutulabilir QR'lı tip etiketi, örnek sayfaya geçi
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 
-  await page.getByRole("link", { name: "Örnek makinenin sayfasını aç" }).click();
-  await expect(page).toHaveURL(/\/p\/pk-200$/);
+  await page.getByRole("link", { name: "Örnek makineyi deneyin" }).click();
+  await expect(page).toHaveURL(/\/demo\/ornek-makine\/pk-200$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Paketleme Makinesi");
+
+  // Hazır soru tek dokunuşla sorulur; cevap örnek kılavuzdan, sitede gösterilen sayfayla gelir.
+  await page.getByTestId("sohbet-ornek-sorular").getByRole("button").first().click();
+  await expect(page.getByTestId("sohbet-risk")).toBeVisible();
+  await expect(page.getByText(/(sayfa|page) 20/).first()).toBeVisible();
+  await expect(page.getByTestId("sohbet-ornek-sorular")).toHaveCount(0);
 });
 
 test("SSS açılır kapanır", async ({ page }) => {

@@ -702,6 +702,34 @@ describe("adım adım kontrol", () => {
     expect(a?.checks?.items[1].text).toContain("Turn the power switch OFF before replacing the needle.");
   });
 
+  it("riskli konuyu yalnızca anan kontrol maddesi girişte tekrarlanmaz (canlı v0.1.75, EMAX düşük basınç)", async () => {
+    const parca = (id: string, content: string) => ({ id, pageStart: 34, sectionTitle: "Troubleshooting Chart", partTag: null, isRisk: false, content });
+    const maddeler = ["Improperly adjusted pressure regulator: adjust the pressure regulator to the proper settings.", "V-belts slipping: adjust the belt tension of the compressor."];
+    const depo = { load: async () => ({ productId: "p", manualLocale: "en" as const, chunks: [parca("e1", maddeler.join(" "))] }) };
+    const { provider } = sahte([cevap(maddeler.map((text, i) => ({ text, quote: text, id: "e1", check: i + 1 })), "checks")], ["Troubleshooting Chart"], ["pressure", "belt"]);
+    const a = await answerQuestion(req("air pressure is low, what should i check"), { store: depo, provider });
+    expect(a?.checks?.items).toHaveLength(2);
+    expect(a?.checks?.intro ?? "").toBe("");
+  });
+
+  it("maddedeki gerçek önlem girişte kalır: basınç boşaltma, soğuma, koruyucu donanım, yasak (güvenlik incelemesi 2026-12-21)", async () => {
+    const parca = (content: string) => ({ id: "e1", pageStart: 34, sectionTitle: "Troubleshooting Chart", partTag: null, isRisk: false, content });
+    const ilk = "Loose fitting: tighten the fitting by hand.";
+    for (const onlem of [
+      "Leaking pressure line: relieve the tank pressure first, then replace the line.",
+      "Pressure too high: depressurize the system and adjust the regulator.",
+      "Clogged hot nozzle: let the nozzle cool down and clean it.",
+      "Damaged pressure hose: wear safety glasses and replace the hose.",
+      "Worn drive belt: do not reach into the drive belt, replace the belt.",
+      "Depressurize the system and then adjust the regulator.",
+    ]) {
+      const depo = { load: async () => ({ productId: "p", manualLocale: "en" as const, chunks: [parca(`${ilk} ${onlem}`)] }) };
+      const { provider } = sahte([cevap([ilk, onlem].map((text, i) => ({ text, quote: text, id: "e1", check: i + 1 })), "checks")], ["Troubleshooting Chart"], ["pressure", "fitting"]);
+      const a = await answerQuestion(req("air pressure is low, what should i check"), { store: depo, provider });
+      expect(a?.checks?.intro, onlem).toContain(onlem);
+    }
+  });
+
   it("maddeler kılavuz sırasında değilse ya da numara geçersizse kart kurulmaz (düz cevap kalır)", async () => {
     const ters = [
       { text: "The needle may be too thin for the thread: use a thicker needle.", quote: "The needle is too thin for the thread. Use a thicker needle", id: "t3", check: 1 },
