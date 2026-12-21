@@ -86,9 +86,12 @@ const duz = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").tri
  * sözcüğü ve numarası alıntıda yoktur. Örtüşmeyi düşürüyor, numarası da cümleyi "değer taşıyan" gösterip bütün cevabı
  * reddettiriyordu (canlı t4a: EMAX "Check 1: V-belts loose. Adjust the belt tension.", JUKI EN "Cause 1: …"). Ayracın ardından
  * rakam geliyorsa etiket değil ölçüdür ("Check 10-15 mm belt deflection", "Check 1.5 mm gap"): dokunulmaz.
+ * Durum etiketi ("Situation 1, air pressure is too low. Checks:", "Fall 2:", "Durum 1,"): istem belirsiz soruda uyan durumların
+ * hepsini adlandırarak yazdırır; etiket reddettiriyordu (canlı ölçüm v0.1.73, EMAX "air pressure is low": iki durumu kapsayan
+ * cevap alıntıya düştü).
  */
 const MADDE_ETIKETI =
-  /^(?:(?:possible\s+)?(?:check|cause|step)|kontrolle|prüfung|(?:mögliche\s+)?ursache|schritt|kontrol|(?:olası\s+)?neden|adım)\s*\d{1,2}\s*[:.)–-](?!\s*\d)\s*/iu;
+  /^(?:(?:possible\s+)?(?:check|cause|step)|kontrolle|prüfung|(?:mögliche\s+)?ursache|schritt|kontrol|(?:olası\s+)?neden|adım)\s*\d{1,2}\s*[:.)–-](?!\s*\d)\s*|^(?:situation|case|fall|durum)\s*\d{1,2}\s*[:.),–-](?!\s*\d)\s*/iu;
 
 /**
  * Baştaki madde işareti/numarası ("1)", "2.", "-", "•", "- 2."; tek başına "2." de); tire ardından sayı geliyorsa eksi
@@ -103,8 +106,12 @@ const MADDE_BASI = /^(?:[\s>*•]|[-–](?=\s*(?:[^\s\d]|\d{1,2}[.)](?:\s|$)|$))
 const maddesiz = (t: string) => {
   const m = t.replace(MADDE_BASI, "").trim();
   const e = m.replace(MADDE_ETIKETI, "");
-  return (e === m ? m : e.replace(/^[*_\s]+/u, "")).trim();
+  return (e === m ? m : e.replace(/^[*_\s]+/u, "")).trim().replace(DURUM_KUYRUGU, ":");
 };
+/** Durum etiketi ("Situation 1,", "Fall 2:", "Durum 1,"). */
+const DURUM_ETIKETI = /^(?:situation|case|fall|durum)\s*\d{1,2}\s*[:.),–-]/iu;
+/** Durum başlığının sonundaki liste etiketi ("Air pressure is too low. Checks:", "… Kontroller:"): içerik değildir. */
+const DURUM_KUYRUGU = /[.,;]\s*(?:checks|fixes|fix|steps|what to do|kontroller|yapilacaklar|prufungen|abhilfe|massnahmen)\s*:\s*$/iu;
 
 /** Cümle bir risk/önlem ifadesi taşıyor mu (kılavuz sözlüğü, soru kalıbı ya da cevap önlem sözlüğü; dilden bağımsız). */
 const riskli = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
@@ -116,6 +123,10 @@ const riskli = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
  * kısa giriş alıntı ister (güvenlik incelemesi 2026-12-14, Ü1).
  */
 function girisMi(metin: string, dil?: Dil): boolean {
+  // Durum adlandıran satır ("Situation 2, air pressure is too high. Checks:") giriş değildir: bir kılavuz durumu iddia eder,
+  // alıntıyla denetlenir.
+  const b = metin.replace(MADDE_BASI, "").trim();
+  if (DURUM_ETIKETI.test(b) || DURUM_KUYRUGU.test(b)) return false;
   const m = maddesiz(metin);
   if (!/:\s*$/.test(m) || /\d/.test(m) || riskli(m)) return false;
   const k = kokler(m);
@@ -192,6 +203,11 @@ function amacSil(n: string): string {
   });
 }
 const olumsuz = (t: string) => OLUMSUZ.test(amacSil(normalize(t).replace(/[’]/g, "'")));
+/**
+ * "setting No. 47", "nut No.2", "No. i 1" → "nr 47". Yalnızca önünde bir sözcük varsa: cümle başındaki "No. 240 V units are
+ * unsupported" evet/hayır cevabıdır, olumsuz kalır (güvenlik denetçisi 2026-12-21, ikinci tur).
+ */
+const numarasiz = (n: string) => n.replace(/(?<=\p{L}\s)no\.\s*((?:i{1,3}|iv)\s+)?(?=\d)/gu, "nr $1");
 
 /**
  * Olumsuzluğun yeri (dördüncü güvenlik incelemesi, 2026-12-15): "ana" yüklemin yasağıdır ("Do not open", "açmayın", "nicht
@@ -217,7 +233,10 @@ const SIZ_VAR = /\b(?:without|ohne)\b|\p{L}{2,}m[ae]d[ae]n\b/u;
 
 export function olumsuzSinif(t: string): Set<OlumsuzSinif> {
   const s = new Set<OlumsuzSinif>();
-  let n = amacSil(normalize(t).replace(/[’]/g, "'")).replace(TR_ONCE, " ");
+  // Numara kısaltması ("setting No. 47") yan cümle sınırı ve olumsuzluk değildir: noktası koşul yan cümlesini "no"da kesiyor,
+  // kalan "no" yasak sayılıyordu (canlı ölçüm v0.1.73, JUKI "when the time set with the setting No. 47 has passed": doğru cevap
+  // reddedildi).
+  let n = numarasiz(amacSil(normalize(t).replace(/[’]/g, "'"))).replace(TR_ONCE, " ");
   n = n.replace(KOSUL_YAN, (yan) => {
     if (KOSUL_KENDI.test(yan) || OLUMSUZ.test(yan) || SIZ_VAR.test(yan)) s.add("kosul");
     return " ";
@@ -233,6 +252,21 @@ export function olumsuzSinif(t: string): Set<OlumsuzSinif> {
  * öbeğindeki olumsuzluk aynı yerde ya da yüklem yasağıyla karşılanır ("Reach in only if the motor is not running" → "Do not
  * reach in while the motor is running" geçer, "Reach in only if the motor is running" geçmez).
  */
+/**
+ * Cümle, alıntının ve onu içeren kılavuz cümlesinin söylemediği bir yasak/olumsuzluk ekliyor mu ("Air pressure is too low"
+ * alıntısıyla "Air pressure is not too low", "… automatically lowers …" alıntısıyla "… never lowers …"): anlam terse döner
+ * (güvenlik denetçisi 2026-12-21, B3). Yüklem olumsuzluğu alıntıda ya da içeren cümlede yoksa red. Koşul ve "without" öbeği
+ * sayılmaz (cümle kendi koşulunu anlatabilir). Yalnızca kısa alıntıda (en çok 2 içerik kökü: tablo hücresi) uygulanır: uzun
+ * alıntıda örtüşme eşiği anlamı zaten sınırlar, genel kural ölçümde doğru cevapları da reddetti ("No. If the bolt … is sheared,
+ * replace it with a Grade 2 bolt only.", "… tek tek değiştirmeyin.").
+ */
+export function olumsuzlukEklendi(alinti: Set<OlumsuzSinif>, metin: Set<OlumsuzSinif>, dayanakMetni: string, kaynak?: ChunkRecord): boolean {
+  if (!metin.has("ana") || alinti.size > 0) return false;
+  if (olumsuzSinif(dayanakMetni).size > 0) return false;
+  if (kaynak && icerenCumleler(dayanakMetni, kaynak, false).some((m) => olumsuzSinif(m).size > 0)) return false;
+  return true;
+}
+
 export function yasakKorunur(alinti: Set<OlumsuzSinif>, metin: Set<OlumsuzSinif>): boolean {
   if (alinti.has("ana") && !metin.has("ana")) return false;
   if (alinti.has("kosul") && !metin.has("kosul") && !metin.has("ana")) return false;
@@ -283,6 +317,18 @@ export function alintiBaglamiSinif(alinti: string, c: ChunkRecord, hucreSiniri =
   }
   return bulundu ? sinif : olumsuzSinif(alinti);
 }
+/** Tablo hücresi etiketi ("Problem:", "Possible cause 2:", "Resolution 1:", "Ursache:"). */
+const HUCRE_ETIKETI =
+  /^\s*(?:problem|symptom|fault|trouble|(?:possible\s+)?cause(?:\s*\d{1,2})?|resolution(?:\s*\d{1,2})?|solution|remedy|correction|storung|fehler|ursache|abhilfe|ariza|belirti|sorun|neden|cozum)\s*:\s*/;
+/** Alıntı parçadaki bir tablo hücresinin ("|" ile ayrılmış satırın) etiketsiz tamamı mı. */
+function tabloHucresi(alinti: string, c: ChunkRecord): boolean {
+  const a = duz(alinti);
+  return c.content
+    .split("\n")
+    .filter((satir) => satir.includes("|"))
+    .some((satir) => satir.split("|").some((h) => duz(normalize(h).replace(HUCRE_ETIKETI, "")) === a));
+}
+
 /** Arıza tablosunun belirti hücresi etiketi ("Problem:", "Symptom:", "Störung:", "Arıza:"). */
 const BELIRTI_ETIKETI = /^\s*(?:problem|symptom|fault|trouble|storung|fehler|ariza|belirti|sorun)\s*[:\-–]/;
 
@@ -402,7 +448,9 @@ function zamirOnculleri(alinti: string, c: ChunkRecord): string[] {
   }
   return yerler.map((yer) => {
     // Alıntının satırındaki madde numarası/işareti ve önceki cümlenin bitiş noktası atılır; öncül son cümle sınırından başlar.
-    const once = metin.slice(0, yer).replace(/[\s•*\-–]*(?:\(?\d{1,2}[.)])?[\s•*\-–]*$/u, "");
+    // "(Function setting No. 47) This function …": "47)" ayar numarasıdır, madde numarası değil; atılırsa öncül "No" ile biter
+    // ve olumsuz sayılır (canlı ölçüm v0.1.73, JUKI).
+    const once = metin.slice(0, yer).replace(/[\s•*\-–]*(?:(?<!\b(?:[Nn][Oo]|[Nn][Rr])\.?\s*)\(?\d{1,2}[.)])?[\s•*\-–]*$/u, "");
     const govde = once.replace(/[.!?]+\s*$/u, "");
     let bas = 0;
     // Cümle sınırı: noktanın ardından büyük harf ya da madde numarası ("2)", "(2)"; "No. 1", "Nr. 2" kısaltmadır), ya da
@@ -675,7 +723,13 @@ export function dayanakDenetle(
     // Kısa tablo hücresi ("Overload relay set too low": 3 harfli "set/too/low" kök sayılmaz, 2 içerik kökü) yalnızca birebir
     // alıntıysa ve en az 4 sözcükse dayanaktır (canlı t4b, EMAX "it keeps tripping": hücreyi anlatan madde atıldı, risk sözcüğü
     // taşıdığı için bütün cevap reddedildi ve yanlış sayfanın alıntısına düşüldü). Yakın eşleşme zaten en az 6 kök ister.
-    const kisaAlinti = aKok0.length === MIN_ALINTI_KOK - 1 && sozcukSayisi(alinti) >= KISA_ALINTI_SOZCUK;
+    // Arıza tablosunun tam hücresi ("Problem: Air pressure is too low": "air/too/low" kök sayılmaz, tek içerik kökü) de öyle:
+    // yalnızca gösterilen parçada hücrenin tamamıysa (canlı ölçüm v0.1.73, EMAX "air pressure is low": iki durumu adlandıran
+    // cevap bu hücreyle reddedildi, alıntıya düşüldü).
+    const once0 = p.id ? byId.get(p.id) : undefined;
+    const kisaAlinti =
+      sozcukSayisi(alinti) >= KISA_ALINTI_SOZCUK &&
+      (aKok0.length === MIN_ALINTI_KOK - 1 || (aKok0.length >= 1 && once0 !== undefined && tabloHucresi(alinti, once0)));
     if (alinti && (aKok0.length >= MIN_ALINTI_KOK || kisaAlinti)) {
       const a = duz(alinti);
       // Önce gösterilen parça, yoksa LLM'e verilen herhangi bir parça (LLM kimliği karıştırmış olabilir).
@@ -744,6 +798,7 @@ export function dayanakDenetle(
         (!ayniDil || ortusme(metin, referans) >= esik) &&
         (!riskli(metin) || riskDayanakli(metin, dayanakMetni, kaynak)) &&
         yasakKorunur(alintiSinifi, olumsuzSinif(metin)) &&
+        !(aKok0.length < MIN_ALINTI_KOK && olumsuzlukEklendi(alintiSinifi, olumsuzSinif(metin), dayanakMetni, kaynak)) &&
         !karsitDegisim(metin, dayanakMetni);
       // Karışık okunmuş sayı tablosundan (manual/tablo.ts) alınan değer başka satıra ait olabilir: sayı taşıyan cümle dayanak
       // sayılmaz (atılınca cevap reddedilir, alıntı tabloyu göstermez, PDF sayfasına yönlendirir).

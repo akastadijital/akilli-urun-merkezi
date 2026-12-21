@@ -214,6 +214,10 @@ const TABLO_SONU_ETIKET =
   /(?:\b(?:WARNING|CAUTION|DANGER|NOTICE|IMPORTANT|WARNUNG|VORSICHT|GEFAHR|ACHTUNG|HINWEIS|WICHTIG|UYARI|DİKKAT|DIKKAT|TEHLİKE|TEHLIKE|ÖNEMLİ|ONEMLI)\b[\s:!–—-]*)+/gu;
 
 /** Bir metnin uyarı cümleleri (özgün biçimiyle, sırayla, yinelenmeden). */
+/** Arıza tablosu satırında yasak ("never touch", "do not open", "nicht berühren", "asla"). */
+const TABLO_YASAK = /\b(?:do not|don'?t|never|must not|nicht|niemals|asla)\b/;
+/** Arıza tablosu satırının belirti hücresi ("Problem:", "Symptom:", "Störung:", "Arıza:"), satır başında. */
+const ARIZA_SATIRI = /^(?:[^|]{0,60}\s)?(?:problem|symptom|fault|trouble|störung|fehler|arıza|sorun|belirti)\s*:/iu;
 export function uyariCumleleri(metin: string): string[] {
   const goruldu = new Set<string>();
   const sonuc: string[] = [];
@@ -235,6 +239,16 @@ export function uyariCumleleri(metin: string): string[] {
       if (tabloBlogu(c)) continue;
     }
     if (c.length < 12) continue;
+    // Arıza tablosu satırı ("Problem: Black residue on belt guards | Possible cause 3: … | Resolution 3: Replace belts") uyarı
+    // değil, belirti-neden-çözüm satırıdır; işaret sözcüğü (WARNING, CAUTION…) taşımıyorsa sayılmaz (canlı ölçüm v0.1.73: EMAX
+    // "air pressure is low" cevabının şeridinde bu satır kılavuz uyarısı diye gösterildi). Satırın adımı önkoşul ve tehlikeli
+    // adım denetiminde yine görülür.
+    // Sonuç (yanık, çarpılma, yaralanma), yasak ya da enerji kesme söyleyen satır uyarı olarak kalır (güvenlik denetçisi
+    // 2026-12-21, B4: "Resolution: Let cool; never touch, burns may result").
+    if (ARIZA_SATIRI.test(c) && c.includes("|")) {
+      const na = ` ${normalize(c)} `;
+      if (!ISARET.test(na) && !SONUC.test(na) && !enerjiKes(na) && !TABLO_YASAK.test(na)) continue;
+    }
     // "thermal shock" malzeme gerilmesidir, elektrik çarpması değil ("The heated bed … reduce the thermal shock on the filament").
     // Cam/seramik kırılması ya da sıcak yüzey söz konusuysa kesilme/yanık riskidir, değiştirilmez (emniyet incelemesi 2026-12-11).
     const n0 = ` ${normalize(c)} `;
