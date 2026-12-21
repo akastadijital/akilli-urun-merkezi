@@ -58,7 +58,7 @@ const sayfaListesi = (pages: number[], tekil: string, cogul: string) =>
 export const chatStrings: Record<Locale, ChatStrings> = {
   tr: {
     label: "Sorunuz",
-    placeholder: "Örn. E-12 hatası ne demek?",
+    placeholder: "Örn. Nasıl temizlenir?",
     send: "Gönder",
     sending: "Kılavuz taranıyor…",
     source: (p, end) => `Kaynak: sayfa ${aralik(p, end)}`,
@@ -89,7 +89,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
   },
   en: {
     label: "Your question",
-    placeholder: "e.g. What does error E-12 mean?",
+    placeholder: "e.g. How do I clean it?",
     send: "Send",
     sending: "Searching the manual…",
     source: (p, end) => `Source: ${cok(p, end) ? "pages" : "page"} ${aralik(p, end)}`,
@@ -121,7 +121,7 @@ export const chatStrings: Record<Locale, ChatStrings> = {
   },
   de: {
     label: "Ihre Frage",
-    placeholder: "z. B. Was bedeutet Fehler E-12?",
+    placeholder: "z. B. Wie reinigen?",
     send: "Senden",
     sending: "Betriebsanleitung wird durchsucht…",
     source: (p, end) => `Quelle: ${cok(p, end) ? "Seiten" : "Seite"} ${aralik(p, end)}`,

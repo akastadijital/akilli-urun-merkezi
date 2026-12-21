@@ -359,3 +359,23 @@ test("sayfa etkileşimli olmadan yazılan soru kaybolmaz, gönderilebilir", asyn
   await expect(girdi).toHaveValue("");
   await ctx.close();
 });
+
+for (const locale of ["tr-TR", "en-US", "de-DE"])
+  test(`örnek soru metni kutuya sığar, hata kodu varsaymaz (${locale})`, async ({ browser }) => {
+    const ctx = await browser.newContext({ locale, viewport: { width: 375, height: 812 } });
+    const page = await ctx.newPage();
+    await page.goto("/p/pk-200");
+    const kutu = page.locator("section[aria-labelledby=assistant] input");
+    // Akışlı sayfada bölüm önce gizli gelir; gizliyken genişlik 0 ölçülür.
+    await expect(kutu).toBeVisible();
+    const { metin, tasma } = await kutu.evaluate((e: HTMLInputElement) => {
+      const s = getComputedStyle(e);
+      const c = document.createElement("canvas").getContext("2d")!;
+      c.font = s.font;
+      const yer = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      return { metin: e.placeholder, tasma: c.measureText(e.placeholder).width - yer };
+    });
+    expect(metin).not.toMatch(/E-?\d/);
+    expect(tasma).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
