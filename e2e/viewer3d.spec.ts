@@ -15,6 +15,9 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
       { timeout: 20_000 },
     );
     await page.goto("/demo/ornek-makine/pk-200");
+    // Demo kılavuzunda üretici onayı yoktur: sohbet notu "onaylı kılavuz" demez.
+    await expect(page.getByText(/üreticiye onaylatılmamıştır/)).toBeVisible();
+    await expect(page.getByText(/üreticinin onaylı kılavuzundan/)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "3D görünüm" })).toBeVisible();
     await expect(page.locator("model-viewer")).toBeAttached();
 

@@ -306,7 +306,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
             {t.send}
           </button>
         </div>
-        <p className="text-xs text-neutral-500">{t.privacy}</p>
+        <p className="text-xs text-neutral-500">{demo ? t.privacyDemo : t.privacy}</p>
       </form>
     </div>
   );
