@@ -255,15 +255,18 @@ export function olumsuzSinif(t: string): Set<OlumsuzSinif> {
 /**
  * Cümle, alıntının ve onu içeren kılavuz cümlesinin söylemediği bir yasak/olumsuzluk ekliyor mu ("Air pressure is too low"
  * alıntısıyla "Air pressure is not too low", "… automatically lowers …" alıntısıyla "… never lowers …"): anlam terse döner
- * (güvenlik denetçisi 2026-12-21, B3). Yüklem olumsuzluğu alıntıda ya da içeren cümlede yoksa red. Koşul ve "without" öbeği
- * sayılmaz (cümle kendi koşulunu anlatabilir). Yalnızca kısa alıntıda (en çok 2 içerik kökü: tablo hücresi) uygulanır: uzun
+ * (güvenlik denetçisi 2026-12-21, B3). Yüklem ya da koşul olumsuzluğu alıntıda ya da içeren cümlede yoksa red; "without" öbeği
+ * sayılmaz. Yalnızca kısa alıntıda (en çok 2 içerik kökü: tablo hücresi) uygulanır: uzun
  * alıntıda örtüşme eşiği anlamı zaten sınırlar, genel kural ölçümde doğru cevapları da reddetti ("No. If the bolt … is sheared,
  * replace it with a Grade 2 bolt only.", "… tek tek değiştirmeyin.").
  */
 export function olumsuzlukEklendi(alinti: Set<OlumsuzSinif>, metin: Set<OlumsuzSinif>, dayanakMetni: string, kaynak?: ChunkRecord): boolean {
-  if (!metin.has("ana") || alinti.size > 0) return false;
+  // Koşuldaki olumsuzluk da ("If pressure is not too low at the pump:") kısa hücreyi terse çevirir.
+  if ((!metin.has("ana") && !metin.has("kosul")) || alinti.size > 0) return false;
   if (olumsuzSinif(dayanakMetni).size > 0) return false;
-  if (kaynak && icerenCumleler(dayanakMetni, kaynak, false).some((m) => olumsuzSinif(m).size > 0)) return false;
+  // Tablo hücresinde yalnızca hücrenin kendisi: satırın başka hücresindeki "Do not …" bu hücrenin yasağı değildir.
+  if (kaynak && !tabloHucresi(dayanakMetni, kaynak) && icerenCumleler(dayanakMetni, kaynak, false).some((m) => olumsuzSinif(m).size > 0))
+    return false;
   return true;
 }
 
@@ -327,6 +330,14 @@ function tabloHucresi(alinti: string, c: ChunkRecord): boolean {
     .split("\n")
     .filter((satir) => satir.includes("|"))
     .some((satir) => satir.split("|").some((h) => duz(normalize(h).replace(HUCRE_ETIKETI, "")) === a));
+}
+
+/** Alıntıyı (etiketsiz) tam hücre olarak taşıyan tablo satırları. */
+function hucreSatirlari(alinti: string, c: ChunkRecord): string[] {
+  const a = duz(normalize(alinti).replace(HUCRE_ETIKETI, ""));
+  return c.content
+    .split("\n")
+    .filter((satir) => satir.includes("|") && satir.split("|").some((h) => duz(normalize(h).replace(HUCRE_ETIKETI, "")) === a));
 }
 
 /** Arıza tablosunun belirti hücresi etiketi ("Problem:", "Symptom:", "Störung:", "Arıza:"). */
@@ -777,6 +788,25 @@ export function dayanakDenetle(
       // denetimi de içeren cümleyle yapılır; alıntı birden çok yerde geçiyorsa hepsinin olumsuzluğu (şüphede yasak). Cümle
       // alıntının köklerinin en az yarısını taşımalı ve içeren cümle ICEREN_CUMLE_SINIR'dan kısa olmalı.
       let dayanakMetni = alinti;
+      // Tablo hücresini adlandıran koşul başlığı ("If air pressure is too low at the compressor:" ← "Problem: Air pressure is too
+      // low"): hücrenin bütün köklerini taşıyorsa, fazla sözcükleri hücrenin kendi tablo satırında aranır (canlı ölçüm v0.1.74,
+      // EMAX: başlık atılınca cevap alıntıya düştü). Başka satırın durumu ("… at the storage tank:") geçmez.
+      if (kaynak && once0 === kaynak && ayniDil && aKok0.length < MIN_ALINTI_KOK && /:\s*$/.test(maddesiz(metin)) && ortusme(metin, referans) < esik) {
+        const metinKok = new Set(kokler(maddesiz(metin)));
+        const satirlar = hucreSatirlari(alinti, kaynak);
+        const hucreKok = kokler(normalize(alinti).replace(HUCRE_ETIKETI, ""));
+        // Fazla kökler TEK bir satırda olmalı (aynı belirtinin iki satırı birleştirilip bir satırın nedeni öbürünün çözümüyle
+        // bağlanmasın; güvenlik denetçisi 2026-12-21).
+        const fazla = [...metinKok].filter((w) => !hucreKok.includes(w));
+        const satir = satirlar.find((r) => {
+          const rk = new Set(kokler(r));
+          return fazla.every((w) => rk.has(w));
+        });
+        if (satir && hucreKok.length > 0 && hucreKok.every((w) => metinKok.has(w))) {
+          // Karşıt sözcük ve risk dayanağı hücrenin kendisiyle ölçülür (satırın öbür hücreleri "too high" gibi karşıtı taşıyabilir).
+          referans = new Set([...aKok, ...kokler(satir)]);
+        }
+      }
       if (kaynak && birebir(kaynak) && ayniDil && esik === ALINTI_ESIK && ortusme(metin, referans) < esik) {
         const metinKok = new Set(kokler(maddesiz(metin)));
         const pay = aKok.filter((w) => metinKok.has(w)).length / aKok.length;
