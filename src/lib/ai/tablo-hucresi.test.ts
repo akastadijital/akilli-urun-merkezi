@@ -56,6 +56,50 @@ describe("tablo hücresi alıntısı ve durum etiketi", () => {
   });
 });
 
+describe("hücreyi adlandıran koşul başlığı: fazla sözcük aynı satırda", () => {
+  const pompa = parca(
+    "t2",
+    20,
+    "Troubleshooting Chart",
+    "Problem: Pressure is too low | Possible cause 1: Pump demand too high | Resolution 1: Reduce the number of open outlets at the pump\n" +
+      "Problem: Low pressure in the hose while pump keeps rated pressure | Possible cause 1: Hose kinked | Resolution 1: Straighten the hose",
+  );
+  const denetle = (metin: string) =>
+    dayanakDenetle(
+      [
+        { metin, alinti: "Problem: Pressure is too low", id: pompa.id },
+        { metin: "Reduce the number of open outlets.", alinti: "Reduce the number of open outlets at the pump", id: pompa.id },
+      ],
+      [pompa],
+      [pompa],
+      true,
+      true,
+      "en",
+    );
+  it("satırdaki sözcükle daraltılan başlık geçer", () => {
+    const t = "If pressure is too low at the pump:";
+    expect(denetle(t).atilan, t).not.toContain(t);
+  });
+  it("iki satırın sözcükleri birleştirilemez; başka hücredeki yasak eklenen yasağı karşılamaz", () => {
+    const iki = parca(
+      "t3",
+      21,
+      "Troubleshooting Chart",
+      "Problem: Pressure is too low | Possible cause 1: Worn seal | Resolution 1: Replace the seal; do not run the pump dry\n" +
+        "Problem: Pressure is too low | Possible cause 2: Clogged strainer | Resolution 2: Clean the strainer",
+    );
+    const d = (metin: string) =>
+      dayanakDenetle([{ metin, alinti: "Problem: Pressure is too low", id: iki.id }], [iki], [iki], true, true, "en").atilan;
+    expect(d("If pressure is too low with a worn seal:")).toEqual([]);
+    for (const t of ["If pressure is too low with a worn strainer:", "If pressure is too low, do not run the pump:"])
+      expect(d(t), t).toContain(t);
+  });
+  it("başka satırın durumu ve satırda olmayan sözcük geçmez", () => {
+    for (const t of ["If pressure is too low in the hose:", "If pressure is too low at the valve:", "If pressure is not too low at the pump:"])
+      expect(denetle(t).atilan, t).toContain(t);
+  });
+});
+
 describe("arıza tablosu satırı uyarı değildir", () => {
   it("işaret sözcüğü yoksa sayılmaz", () => {
     expect(uyariCumleleri("Problem: Black residue on belt guards | Possible cause 3: Excessive belt wear | Resolution 3: Replace belts")).toEqual([]);
