@@ -200,3 +200,54 @@ describe("tam mod: maddesi atılan kontrol listesi bir kez düzeltilir", () => {
     expect((await sor(liste(fisM, saatM, startM))).n).toBe(1);
   });
 });
+
+describe("tablo satırı başlığıyla birlikte ölçülür (satış demosu 2026-12-22)", () => {
+  const kap = parca(
+    "k",
+    "Çalışma kapasiteleri",
+    "Maksimum kapasiteler (Tablo 4):\nUPS 25: 25 kg patates; soyma süresi 3-5 dakika; > 500 öğün / saat\nUPS 50: 50 kg patates; soyma süresi 3-5 dakika; > 500 öğün / saat",
+  );
+  const satir = "UPS 25: 25 kg patates; soyma süresi 3-5 dakika; > 500 öğün / saat";
+
+  it("ölçüyü başlıktaki adıyla söyleyen cümle geçer", () => {
+    expect(tr(kap, "UPS 25 modelinin maksimum kapasitesi 25 kg patatestir.", satir).red).toBe(false);
+  });
+
+  it.each([
+    "UPS 25 modelinin net ağırlığı 25 kg'dır.",
+    "UPS 25 modelinin maksimum kapasitesi 50 kg patatestir.",
+    "UPS 50 modelinin maksimum kapasitesi 25 kg patatestir.",
+    "UPS 25 modelinin minimum kapasitesi 25 kg patatestir.",
+  ])("reddedilir: %s", (m) => expect(tr(kap, m, satir).red).toBe(true));
+
+  it("birimle anlatılan ölçü adlandırılabilir: 'Motor (kW)' güç, 'RPM' devirdir", () => {
+    const motor = parca("mo", "Motor özellikleri", "Motor özellikleri (Tablo 3):\nUPS 25: Motor (kW) 1,1; RPM 1400; Gerilim 220");
+    const alinti = "UPS 25: Motor (kW) 1,1; RPM 1400; Gerilim 220";
+    expect(tr(motor, "UPS 25 motor gücü 1,1 kW, devri 1400 RPM, gerilimi 220 V'tur.", alinti).red).toBe(false);
+    expect(tr(motor, "UPS 25 motorunun basıncı 220 V, devri 1400 RPM'dir.", alinti).red).toBe(true);
+  });
+
+  it("litreyle verilen kapasite hacim diye, besleme gerilimi 'power supply' diye anlatılabilir", () => {
+    const tank = parca("kz", "Tank", "Capacities:\nDrum tank: 25 l");
+    const olcu = (metin: string) => dayanakDenetle([{ metin, alinti: "Drum tank: 25 l", id: "kz" }], [tank], [tank], true, true, "en").red;
+    expect(olcu("The drum tank volume is 25 l.")).toBe(false);
+    expect(olcu("The drum tank pressure is 25 l.")).toBe(true);
+    const besleme = parca("bs", "Data", "Electrical data:\nSupply: 230 V 50 Hz");
+    const sonuc = dayanakDenetle([{ metin: "The power supply is 230 V, 50 Hz.", alinti: "Supply: 230 V 50 Hz", id: "bs" }], [besleme], [besleme], true, true, "en");
+    expect(sonuc.red).toBe(false);
+  });
+
+  it("başlığın yasağı korunur; araya düz cümle giren başlık sayılmaz", () => {
+    const yasak = parca("y", "Cleaning agents", "Do not use these cleaning agents:\nAcetone: strong solvent\nThinner: strong solvent");
+    expect(dayanakDenetle([{ metin: "Use acetone, a strong solvent, as cleaning agent.", alinti: "Acetone: strong solvent", id: "y" }], [yasak], [yasak], true, true, "en").red).toBe(true);
+    const uygunsuz = parca("w", "Cleaning", "Unsuitable cleaning agents:\nSolvent: acetone, thinner");
+    expect(dayanakDenetle([{ metin: "Use acetone solvent as cleaning agent.", alinti: "Solvent: acetone, thinner", id: "w" }], [uygunsuz], [uygunsuz], true, true, "en").red).toBe(true);
+    const en = parca("m", "Data", "Maximum capacities:\nUPS 25: 25 kg potatoes");
+    const kg = (metin: string) => dayanakDenetle([{ metin, alinti: "UPS 25: 25 kg potatoes", id: "m" }], [en], [en], true, true, "en").red;
+    expect(kg("The UPS 25 has a minimum capacity of 25 kg potatoes.")).toBe(true);
+    expect(kg("The UPS 25 has a net weight of 25 kg.")).toBe(true);
+    expect(kg("The UPS 25 machine has a maximum capacity of 25 kg potatoes.")).toBe(false);
+    const uzak = parca("u", "Veriler", `Maksimum kapasiteler:\nBu bölüm bilgi amaçlıdır.\n${satir}`);
+    expect(tr(uzak, "UPS 25 modelinin maksimum kapasitesi 25 kg patatestir.", satir).red).toBe(true);
+  });
+});

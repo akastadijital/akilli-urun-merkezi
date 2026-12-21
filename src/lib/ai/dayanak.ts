@@ -597,7 +597,10 @@ const KARSIT: [string[], string[]][] = [
   [["open", "opens", "opened"], ["close", "closes", "closed"]],
   [["upper", "above"], ["lower", "below"]],
   [["left"], ["right"]],
-  [["maximum"], ["minimum"]],
+  [
+    ["maximum", "maximal", "maximale", "maximalen", "maksimum", "azami"],
+    ["minimum", "minimal", "minimale", "minimalen", "asgari"],
+  ],
   [["start", "starts"], ["stop", "stops"]],
   [["uhrzeigersinn"], ["gegen"]],
   [["erhohen", "erhoht", "vergrossern", "vergrossert", "mehr", "grosser", "hoher", "langer", "schneller", "fester"],
@@ -717,6 +720,54 @@ function komsuSatirSayisi(metin: string, alinti: string, c: ChunkRecord, soru?: 
   const bilinen = new Set([alinti, soru ?? "", ...kendi].flatMap((x) => [...sayilar(x)]));
   const komsu = satirlar.filter((x) => !kendi.includes(x) && baslar.has(bas(x)));
   return [...sayilar(maddesiz(metin))].some((n) => !bilinen.has(n) && komsu.some((x) => sayilar(x).has(n)));
+}
+
+/**
+ * Tek satırlık tablo/liste alıntısının ("UPS 25: 25 kg patates; …") parçadaki başlık satırı ("Maksimum kapasiteler (Tablo 4):"):
+ * alıntıdan önceki, ":" ile biten en yakın satır; araya düz cümle girdiyse yok. Alıntı birden çok satırda geçiyorsa yok (hangi
+ * tablo olduğu belirsiz).
+ */
+function tabloBasligi(alinti: string, c: ChunkRecord): string | undefined {
+  const a = duz(alinti);
+  const satirlar = c.content.split("\n").map((x) => x.trim()).filter(Boolean);
+  const yerler = satirlar.flatMap((x, i) => (duz(x).includes(a) ? [i] : []));
+  if (yerler.length !== 1) return undefined;
+  const satirMi = (x: string) => /^[^:.!?]{1,60}:\s*\S/.test(x);
+  if (!satirMi(satirlar[yerler[0]])) return undefined;
+  for (let i = yerler[0] - 1; i >= 0; i--) {
+    if (/:$/.test(satirlar[i])) return satirlar[i];
+    if (!satirMi(satirlar[i])) return undefined;
+  }
+  return undefined;
+}
+
+/** Satırları kullanılmaması gereken şeyleri sayan başlık ("Unsuitable cleaning agents:", "Uygun olmayan …:"). */
+const UYGUNSUZ = /\b(?:unsuitable|improper|incorrect|wrong|ungeeignet\w*|unzulassig\w*|falsch\w*|uygunsuz|uygun (?:olmayan|degil)|yanlis|hatali)\b/;
+/** Ürünü adlandıran, ölçü taşımayan sözcük. */
+const URUN_ADI = /^(?:model\p{L}*|makine\p{L}*|cihaz\p{L}*|urun\p{L}*|machine|unit|appliance|maschine|gerat\p{L}*)$/u;
+
+/** Ölçü adları (tr/en/de, sadeleştirilmiş) ve o ölçüyü tek başına anlatan birimler. "kg" ağırlık da kapasite de olabilir: yok. */
+const OLCU_ADI: RegExp[] = [
+  /\b(?:agirli\w*|weigh\w*|gewicht\w*)\b/,
+  /\b(?:kapasite\w*|capacit\w*|kapazitat\w*|fassungsvermogen\w*)\b/,
+  /\b(?:basinc\w*|basinci\w*|pressure\w*|druck|bar|psi)\b/,
+  /\b(?:hacim\w*|hacmi\w*|volume\w*|volumen\w*)\b/,
+  /\b(?:sicakli\w*|temperatur\w*)\b|°\s?[cf]\b/,
+  /\b(?:gerilim\w*|voltaj\w*|voltage\w*|volt|nennspannung\w*)\b|\d\s?v\b/,
+  /\b(?:guc|gucu\w*|power|leistung\w*|kw|hp|ps)\b/,
+  /\b(?:devir\w*|devri\w*|hiz|hizi\w*|speed\w*|drehzahl\w*|rpm)\b/,
+];
+/**
+ * Cümle tablo satırındaki değere satırın ve başlığın söylediğinden BAŞKA bir ölçü adı veriyor mu ("Maksimum kapasiteler:" / "UPS 25:
+ * 25 kg patates" → "UPS 25'in net ağırlığı 25 kg"). Satır ve başlık hiçbir ölçü adı ya da birimi taşımıyorsa karar verilmez.
+ */
+function baskaOlcu(metin: string, dayanakMetni: string): boolean {
+  // "power supply/cord" besleme hattıdır, güç değeri değil; litreyle verilen kapasite hacimdir.
+  const m = normalize(metin).replace(/\bpower (?:supply|cord|cable|outlet|source|switch)\b/g, " ");
+  const litre = /\b\d*(?:lt|ltr|l|litre|liter)\b/.test(normalize(dayanakMetni));
+  const d = normalize(dayanakMetni) + (litre ? " hacim kapasite" : "");
+  const olan = OLCU_ADI.filter((x) => x.test(d));
+  return olan.length > 0 && OLCU_ADI.some((x) => x.test(m) && !olan.includes(x));
 }
 
 /** Kılavuz işi yalnızca bir koşulda ya da yalnızca bir şeyle yaptırıyor ("only when…", "yalnızca orijinal parça"). */
@@ -906,6 +957,25 @@ export function dayanakDenetle(
           esik = ZAMIR_ORTUSME_ESIK;
         }
       }
+      // Tablo satırı: ölçülen şeyin adı satırda değil tablonun başlığındadır ("Maksimum kapasiteler (Tablo 4):" / "UPS 25: 25 kg
+      // patates"). Cümlenin her sayısı satırın kendisinde, her içerik kökü satırda ya da başlıkta olmalı ("ağırlığı 25 kg" geçmez),
+      // karşıt sözcük başlıkla da ölçülür ("Maximum capacities" → "minimum capacity" geçmez).
+      // Satış demosu 2026-12-22: "UPS 25 modelinin maksimum kapasitesi 25 kg patatestir" reddedilip bütün tablo gösteriliyordu.
+      const baslik = kaynak && birebir(kaynak) ? tabloBasligi(alinti, kaynak) : undefined;
+      // Başlık yasak söylüyorsa ("Do not use these cleaning agents:") satır her dilde ve her örtüşmede o yasağı taşır.
+      if (baslik && (HUCRE_YASAK.test(normalize(baslik)) || UYGUNSUZ.test(normalize(baslik)))) alintiSinifi = new Set([...alintiSinifi, "ana"]);
+      if (baslik && ayniDil && ortusme(metin, referans) < esik) {
+        const satirSayilari = sayilar(alinti);
+        if ([...sayilar(maddesiz(metin))].every((n) => satirSayilari.has(n))) {
+          const genis = new Set([...referans, ...kokler(baslik)]);
+          const icerik = (normalize(maddesiz(metin)).match(/\p{L}{4,}/gu) ?? []).filter((w) => !URUN_ADI.test(w));
+          if (icerik.every((w) => kokler(w).every((k) => genis.has(k))) && !karsitDegisim(metin, `${baslik} ${alinti}`)) {
+            // URUN_ADI sözcükleri ("modelinin") ölçü değildir; kalan bütün kökler tutuyor.
+            referans = new Set([...genis, ...kokler(maddesiz(metin))]);
+            alintiSinifi = new Set([...alintiSinifi, ...olumsuzSinif(baslik)]);
+          }
+        }
+      }
       // İçeren cümle: LLM kılavuz cümlesinin bir parçasını alıntılayıp cümlenin tamamını anlatmışsa ("DDL-8700AH-7 : 0.06 to
       // 0.17mm" alıntısıyla "For the DDL-8700AH-7, the clearance between the needle and the hook is 0.06 to 0.17 mm"), ölçüm
       // alıntıyı içeren kılavuz cümlesiyle yapılır: LLM o cümlenin tamamını alıntılasaydı da aynı denetim geçerdi (canlı kayıt
@@ -950,7 +1020,9 @@ export function dayanakDenetle(
         }
       }
       // Alıntısıyla çelişen cümle (ters çevrilmiş emir, komşu satırın sayısı) aşağıdaki alıntısız yedekten de geçemez.
-      celisir = emirTersine(metin, dayanakMetni) || (kaynak !== undefined && komsuSatirSayisi(metin, alinti, kaynak, soru));
+      celisir =
+        (baslik !== undefined && /\d/.test(maddesiz(metin)) && (baskaOlcu(metin, `${kaynak?.sectionTitle} ${baslik} ${alinti}`) || karsitDegisim(metin, `${baslik} ${alinti}`))) ||
+        emirTersine(metin, dayanakMetni) || (kaynak !== undefined && komsuSatirSayisi(metin, alinti, kaynak, soru));
       const icerikTamam =
         (!ayniDil || ortusme(metin, referans) >= esik) &&
         (!riskli(metin) || riskDayanakli(metin, dayanakMetni, kaynak)) &&
