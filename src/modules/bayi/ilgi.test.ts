@@ -24,11 +24,11 @@ import { ilgiIsle } from "./ilgi";
 
 const olay = (ek: Partial<TrackEvent> = {}): TrackEvent => ({ event: "view_ar", productSlug: "d-1", locale: "de", sessionId: "oturum-gizli", dealer: "berlin", ...ek });
 const gonder = vi.fn<(adres: string, istek: RequestInit) => Promise<Response>>(async () => new Response("{}", { status: 200 }));
-const govde = (n: number) => JSON.parse(gonder.mock.calls[n][1].body as string) as { to: string[]; from: string; subject: string; text: string };
+const govde = (n: number) => JSON.parse(gonder.mock.calls[n][1].body as string) as { to: string[]; from: string; subject: string; text: string; html: string };
 
 beforeEach(() => {
   Object.assign(s, {
-    urun: { id: "u1", name: "Pergola\nX", model: "D-1", company_id: "f1", companies: { name: "Firma", lead_contacts: { email: "satis@firma.example" } } },
+    urun: { id: "u1", name: "Pergola\n<X>", model: "D-1", company_id: "f1", companies: { name: "Firma", lead_contacts: { email: "satis@firma.example" } } },
     bayi: { id: "b1", name: "Berlin GmbH", email: "info@berlin.example", locale: "de" }, rpc: [], rpcSonuc: 7, guncel: [], bayiSorgu: [],
   });
   gonder.mockClear();
@@ -48,7 +48,8 @@ describe("ilgi bildirimi", () => {
     expect(s.rpc[0]).toMatchObject({ p_urun: "u1", p_oturum: "oturum-gizli", p_bayi: "b1", p_tur: "ar", p_ulke: "DE", p_dil: "de", p_sinir: 20 });
     expect(s.bayiSorgu).toEqual([["company_id", "f1"], ["code", "berlin"], ["active", true]]);
     expect(gonder.mock.calls.map((_, i) => govde(i).to)).toEqual([["info@berlin.example"], ["satis@firma.example"]]);
-    expect(govde(0)).toMatchObject({ from: "Merkez <bildirim@merkez.example>", subject: "Interesse an Pergola X D-1" });
+    expect(govde(0)).toMatchObject({ from: "Merkez <bildirim@merkez.example>", subject: "Interesse an Pergola <X> D-1" });
+    expect(govde(0).html).toContain("&lt;X&gt;");
     expect(govde(0).text).toMatch(/Land: Deutschland/);
     expect(govde(1).text).toMatch(/Bayi: Berlin GmbH[^]*Ülke: Almanya[^]*Sayfa dili: Almanca/);
     expect(JSON.stringify(gonder.mock.calls)).not.toContain("oturum-gizli");

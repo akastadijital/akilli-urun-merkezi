@@ -1,6 +1,7 @@
 // Sahip: A. Potansiyel müşteri kaydı ve bildirimi (sunucu): AR'da yerleştirme ve teklif isteği. Kişisel veri yok (oturum, ürün, dil, ülke).
 // E-posta yalnızca EPOSTA_API_KEY (Resend) ve EPOSTA_GONDEREN tanımlıysa gider; yoksa ilgi yine kaydedilir, panelde görünür.
 import type { TrackEvent } from "@/lib/contracts";
+import { esc } from "@/lib/export/html";
 import { getServiceSupabase } from "@/lib/supabase";
 import type { SayfaDili } from "@/lib/types";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
@@ -26,7 +27,7 @@ async function epostaGonder(alici: string, m: { konu: string; metin: string }, a
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.EPOSTA_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": anahtar },
       // Konu tek satır: ürün adından satır sonu başlığa geçmesin.
-      body: JSON.stringify({ from: process.env.EPOSTA_GONDEREN, to: [alici], subject: m.konu.replace(/\s+/g, " ").slice(0, 200), text: m.metin }),
+      body: JSON.stringify({ from: process.env.EPOSTA_GONDEREN, to: [alici], subject: m.konu.replace(/\s+/g, " ").slice(0, 200), text: m.metin, html: `<p dir="auto" style="white-space:pre-line">${esc(m.metin)}</p>` }),
       signal: AbortSignal.timeout(GONDERIM_MS),
     });
     if (!r.ok) console.error("[ilgi] e-posta reddedildi:", r.status);
