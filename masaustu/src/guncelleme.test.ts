@@ -1,5 +1,32 @@
-import { describe, expect, it } from "vitest";
-import { guncellemeKarari } from "./guncelleme";
+import { EventEmitter } from "node:events";
+import { describe, expect, it, vi } from "vitest";
+import { guncellemeKarari, indir } from "./guncelleme";
+
+describe("indir", () => {
+  const kur = (indirme: () => Promise<string[]>) => Object.assign(new EventEmitter(), { downloadUpdate: vi.fn(indirme) }) as unknown as Parameters<typeof indir>[0] & EventEmitter;
+  it("veri gelmezse iptal eder ve hata fırlatır; dinleyici bırakmaz", async () => {
+    const u = kur(() => new Promise(() => undefined));
+    const jeton = { cancel: vi.fn() };
+    await expect(indir(u, jeton, 20)).rejects.toThrow("takıldı");
+    expect(jeton.cancel).toHaveBeenCalledOnce();
+    expect(u.listenerCount("download-progress")).toBe(0);
+  });
+  it("yavaş ama ilerleyen indirme kesilmez", async () => {
+    const u: ReturnType<typeof kur> = kur(async () => {
+      for (let i = 0; i < 6; i++) {
+        await new Promise((x) => setTimeout(x, 40));
+        u.emit("download-progress");
+      }
+      return ["x.exe"];
+    });
+    const jeton = { cancel: vi.fn() };
+    await indir(u, jeton, 150);
+    expect(jeton.cancel).not.toHaveBeenCalled();
+  });
+  it("indirme hatası aynen döner", async () => {
+    await expect(indir(kur(async () => Promise.reject(new Error("404"))), { cancel: vi.fn() }, 1000)).rejects.toThrow("404");
+  });
+});
 
 describe("guncellemeKarari", () => {
   it("daha yeni sürüm varsa guncelle", () => {

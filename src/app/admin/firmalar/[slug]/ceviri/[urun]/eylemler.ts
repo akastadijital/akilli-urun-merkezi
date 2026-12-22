@@ -7,12 +7,13 @@ import { SITE_URL } from "@/app/(site)/site";
 import { ButceAsildi, onbelleksizCalistir } from "@/lib/ai/butce";
 import { pickProvider } from "@/lib/ai/provider";
 import { metinleriCevir } from "@/lib/ceviri/cevir";
+import { gecenTerimler, terimGecerli, terimListesiCikar, type UrunTerimi } from "@/lib/ceviri/terim-listesi";
 import { kaynakDiliMi, sayfaDiliMi } from "@/lib/i18n";
 import type { Paket } from "@/lib/manual/paket";
 import { bugunTr } from "@/lib/tarih";
 import type { SayfaDili } from "@/lib/types";
 import { ceviriPaketi, dagit, insanKusurlari, kalanKusurlar, metinListesi, nedenTr, siradakiler, type Metinler, type Oge } from "@/modules/ceviri/oge";
-import { ANAHTAR_YOK, ceviriBaglami, ceviriOgeleri, ceviriSil, insanYaz, makineYaz, taslakDurumu, type CeviriBaglami } from "@/modules/ceviri/veri";
+import { ANAHTAR_YOK, ceviriBaglami, ceviriOgeleri, ceviriSil, insanYaz, makineYaz, taslakDurumu, terimOku, terimYaz, type CeviriBaglami } from "@/modules/ceviri/veri";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { kilavuzAktar, kilavuzYayinla, servisVar } from "@/modules/kurulum/cekirdek";
 import { dosyaYukle } from "@/modules/kurulum/dosya";
@@ -67,10 +68,23 @@ export async function ceviriIlerlet(a: CeviriAdresi): Promise<IlerlemeSonucu> {
   if (secilen.length > 0) {
     const llm = pickProvider();
     if (!llm) return { tamam: false, neden: "Yapay zekâ anahtarı yok; çeviri başlatılamaz." };
+    const liste = await terimOku(y.kaynak.id, y.dil);
+    if (liste.durum === "yok") return { tamam: false, neden: liste.neden };
+    const urun = `${y.b.urun.ad} (${y.b.urun.model})`;
     let sonuclar;
     try {
+      let terimler = liste.veri;
+      if (!terimler) {
+        // Çeviriden önce, bütün kılavuza bakarak: makinenin ve parçaların adı her bölümde aynı olsun.
+        const ilk = await onbelleksizCalistir(() => terimListesiCikar(llm, urun, metinListesi(y.ogeler), y.kaynak.dil, y.dil));
+        const k = await terimYaz(y.kaynak.id, y.dil, ilk, true);
+        if (!k.tamam) return k;
+        const son = await terimOku(y.kaynak.id, y.dil);
+        terimler = son.durum === "tamam" && son.veri ? son.veri : ilk;
+      }
+      const bilgi = { urun, terimler };
       // Önbelleksiz: "yeniden çevir" aynı reddedilen cevabı geri getirmesin.
-      sonuclar = dagit(secilen, await onbelleksizCalistir(() => metinleriCevir(llm, metinListesi(secilen), y.kaynak.dil, y.dil)));
+      sonuclar = dagit(secilen, await onbelleksizCalistir(() => metinleriCevir(llm, metinListesi(secilen), y.kaynak.dil, y.dil, bilgi)));
     } catch (e) {
       console.error("kılavuz çevirisi:", e instanceof Error ? e.message : e);
       return { tamam: false, neden: e instanceof ButceAsildi ? "Bugünkü yapay zekâ çağrı sınırı doldu; yarın kaldığı yerden sürer." : "Yapay zekâ hizmetine ulaşılamadı. Yapılan bölümler kayıtlı; yeniden deneyin." };
@@ -119,6 +133,36 @@ export async function yenidenCevir(a: CeviriAdresi, ogeId: string | null): Promi
   const o = ogeId === null ? null : y.ogeler.find((x) => x.id === ogeId);
   if (o === undefined) return { tamam: false, neden: "Bölüm bulunamadı; sayfayı yenileyin." };
   return ceviriSil(y.kaynak.id, y.dil, o);
+}
+
+export type TerimSonucu = { tamam: true; yeniden: number; elle: number } | { tamam: false; neden: string };
+
+/**
+ * İnsanın düzelttiği terimler. Değişen terimi geçen makine çevirileri silinir (yeniden çevrilir); elle onaylanan bölüme
+ * dokunulmaz, sayısı söylenir. Terim eklenmez: yalnızca listedeki karşılıklar değişir.
+ */
+export async function terimKaydet(a: CeviriAdresi, gelen: UrunTerimi[]): Promise<TerimSonucu> {
+  const y = await yukle(a);
+  if ("neden" in y) return { tamam: false, neden: y.neden };
+  const l = await terimOku(y.kaynak.id, y.dil);
+  if (l.durum === "yok") return { tamam: false, neden: l.neden };
+  if (!l.veri) return { tamam: false, neden: "Terim listesi henüz yok; önce çeviriyi başlatın." };
+  if (!Array.isArray(gelen)) return { tamam: false, neden: "Geçersiz istek." };
+  const yeni = new Map(gelen.filter((t) => typeof t?.kaynak === "string" && typeof t.hedef === "string").map((t) => [t.kaynak, t.hedef.replace(/\s+/g, " ").trim()]));
+  const liste = l.veri.map((t) => ({ ...t, hedef: yeni.get(t.kaynak) ?? t.hedef }));
+  const bozuk = liste.find((t) => !terimGecerli(t.hedef));
+  if (bozuk) return { tamam: false, neden: `"${bozuk.kaynak}" için geçerli bir karşılık yazın (en çok 60 karakter).` };
+  const degisen = liste.filter((t, i) => t.hedef !== l.veri![i].hedef);
+  if (degisen.length === 0) return { tamam: true, yeniden: 0, elle: 0 };
+  const etkilenen = y.ogeler.filter((o) => o.ceviri && gecenTerimler(metinListesi([o]).join("\n"), degisen, y.kaynak.dil).length > 0);
+  const k = await terimYaz(y.kaynak.id, y.dil, liste, false);
+  if (!k.tamam) return k;
+  const makine = etkilenen.filter((o) => o.durum !== "human");
+  for (const o of makine) {
+    const s = await ceviriSil(y.kaynak.id, y.dil, o);
+    if (!s.tamam) return s;
+  }
+  return { tamam: true, yeniden: makine.length, elle: etkilenen.length - makine.length };
 }
 
 /** Çevirinin PDF'ini yükler ve kılavuzu TASLAK olarak hazırlar (onay bekler). */

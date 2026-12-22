@@ -8,11 +8,12 @@ import type { Bolum } from "@/modules/gelisim/veri";
 import { tumunuOku } from "@/modules/kurulum/oku";
 import { SLUG } from "@/modules/panel/model3d";
 import type { CeviriKusuru } from "@/lib/ceviri/cevir";
+import type { UrunTerimi } from "@/lib/ceviri/terim-listesi";
 import { ceviriRevizyonu, type Metinler, type Oge, type OgeDurumu } from "./oge";
 
 export const ANAHTAR_YOK = "Sunucu anahtarı yok; kaydedilemez.";
 const ULASILAMADI = "Veritabanına ulaşılamadı";
-const MIGRATION_YOK = "Çeviri tabloları veritabanında yok: core_ceviri migration'ı uygulanmamış.";
+const MIGRATION_YOK = "Çeviri tabloları veritabanında yok: core_ceviri ya da core_ceviri_terimleri migration'ı uygulanmamış.";
 type Sb = NonNullable<ReturnType<typeof getServiceSupabase>>;
 
 export interface CeviriKilavuzu {
@@ -269,6 +270,25 @@ export async function ceviriSil(kaynakId: string, dil: SayfaDili, oge: Oge | nul
   return r.error ? { tamam: false, neden: hataNedeni(r.error) } : { tamam: true };
 }
 
+/** Bu kılavuzun bu dildeki terim listesi; henüz çıkarılmadıysa null. */
+export async function terimOku(kaynakId: string, dil: SayfaDili): Promise<Bolum<UrunTerimi[] | null>> {
+  const sb = getServiceSupabase();
+  if (!sb) return { durum: "tamam", veri: dil === "fr" ? ORNEK_TERIMLER : null };
+  const r = await sb.from("translation_terms").select("terms").eq("manual_id", kaynakId).eq("locale", dil).maybeSingle();
+  if (r.error) return { durum: "yok", neden: hataNedeni(r.error) };
+  return { durum: "tamam", veri: Array.isArray(r.data?.terms) ? (r.data.terms as UrunTerimi[]) : null };
+}
+
+/** `ilk`: listeyi başka oturum az önce yazdıysa ona dokunmaz (bütün bölümler aynı listeyle çevrilsin). */
+export async function terimYaz(kaynakId: string, dil: SayfaDili, terimler: UrunTerimi[], ilk: boolean): Promise<Sonuc> {
+  const sb = getServiceSupabase();
+  if (!sb) return { tamam: false, neden: ANAHTAR_YOK };
+  const r = await sb
+    .from("translation_terms")
+    .upsert([{ manual_id: kaynakId, locale: dil, terms: terimler, updated_at: new Date().toISOString() }], { onConflict: "manual_id,locale", ignoreDuplicates: ilk });
+  return r.error ? { tamam: false, neden: hataNedeni(r.error) } : { tamam: true };
+}
+
 /**
  * Hazırlanacak revizyon ve taslağın durumu. `eski`: taslak hazırlandıktan sonra çeviri değişti; onaya taslağın kendisi
  * gideceği için önce yeniden hazırlanmalı.
@@ -287,6 +307,8 @@ export async function taslakDurumu(b: CeviriBaglami, dil: SayfaDili, ogeler: Oge
 }
 
 // ---------- örnek (veritabanı yokken: geliştirme ve e2e) ----------
+
+const ORNEK_TERIMLER: UrunTerimi[] = [{ kaynak: "Basınç sensörü", hedef: "Capteur de pression" }];
 
 function ornekBaglam(firma: string, urun: string, kaynakDil: string | null): Bolum<CeviriBaglami> | null {
   const u = demoProducts.find((p) => p.slug === urun && p.companySlug === firma);

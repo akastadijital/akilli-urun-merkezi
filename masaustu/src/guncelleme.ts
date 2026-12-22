@@ -28,6 +28,37 @@ export function guncellemeKarari(d: { mevcut: string; enYeni: string | null; hat
   return karsilastir(d.enYeni, d.mevcut) > 0 ? "guncelle" : "baslat";
 }
 
+type Indiren = Pick<AppUpdater, "downloadUpdate"> & {
+  on(olay: "download-progress", f: () => void): unknown;
+  removeListener(olay: "download-progress", f: () => void): unknown;
+};
+
+/**
+ * Güncellemeyi indirir. `sessizMs` boyunca veri gelmezse iptal eder ve hata fırlatır: takılan indirme sonsuza kadar bekliyor,
+ * electron-updater da yeni denemede aynı takılı indirmeyi geri veriyordu (2026-12-22, v0.1.80).
+ */
+export async function indir(u: Indiren, jeton: { cancel(): void }, sessizMs = 60_000): Promise<void> {
+  let kur: () => void = () => undefined;
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const takildi = new Promise<never>((_, red) => {
+    kur = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        jeton.cancel();
+        red(new Error("güncelleme indirmesi takıldı"));
+      }, sessizMs);
+    };
+  });
+  u.on("download-progress", kur);
+  kur();
+  try {
+    await Promise.race([u.downloadUpdate(jeton as Parameters<AppUpdater["downloadUpdate"]>[0]), takildi]);
+  } finally {
+    clearTimeout(t);
+    u.removeListener("download-progress", kur);
+  }
+}
+
 /**
  * Özel GitHub deposundan güncelleme. Belirteç kullanıcının kasasından gelir; derlemeye/yml'e yazılmaz.
  * `electron-updater` tembel yüklenir ki saf fonksiyon testleri Electron olmadan çalışsın.

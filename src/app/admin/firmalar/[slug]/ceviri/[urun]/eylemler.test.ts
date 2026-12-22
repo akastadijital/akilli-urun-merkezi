@@ -77,7 +77,7 @@ const istemci = {
   },
 };
 
-import { ceviriIlerlet, ceviriOnayBaglantisi, ceviriYayinla, ogeKaydet, taslakHazirla, yenidenCevir } from "./eylemler";
+import { ceviriIlerlet, ceviriOnayBaglantisi, ceviriYayinla, ogeKaydet, taslakHazirla, terimKaydet, yenidenCevir } from "./eylemler";
 
 /** "FR …"; `bozuk` sözcüğünü taşıyan cümlede sayıyı değiştirir. */
 const llm = (bozuk: string | null): LlmProvider => ({
@@ -85,6 +85,7 @@ const llm = (bozuk: string | null): LlmProvider => ({
   async complete(i) {
     if (i.system.startsWith("You are the safety reviewer"))
       return JSON.stringify({ items: [...i.user.matchAll(/^\d+\. SOURCE/gm)].map((_, n) => ({ n: n + 1, same: true, difference: "" })) });
+    if (i.system.startsWith("You are a terminologist")) return JSON.stringify({ terms: [{ source: "belt", target: "belt" }] });
     const c = [...i.user.split("\n\nA previous")[0].matchAll(/^\d+\. (.*)$/gm)].map((x) => x[1]);
     return JSON.stringify({ items: c.map((x, n) => ({ n: n + 1, text: `FR ${bozuk && x.includes(bozuk) ? x.replace(/6/, "60") : x}` })) });
   },
@@ -120,6 +121,7 @@ beforeEach(() => {
     ],
     error_codes: [{ id: "e1", manual_id: "m1", code: "E-12", meaning: "Belt jam", cause: null, solution_steps: "Clear the belt.", page: 9 }],
     translation_items: [],
+    translation_terms: [],
   };
 });
 
@@ -190,6 +192,29 @@ describe("çeviri akışı", () => {
     expect((await ceviriYayinla(BOS, fd())).hatalar).toMatchObject({ ad: expect.any(String), unvan: expect.any(String) });
     expect(await ceviriYayinla(BOS, fd({ ad: "Ada", unvan: "Müdür" }))).toEqual({ hatalar: {} });
     expect(s.rpc.at(-1)).toMatchObject({ ad: "kilavuz_yayinla", arg: { dil: "fr", revizyon: "R1", onaylayan: "TEST — üretici onayı değildir: Ada, Müdür" } });
+  });
+
+  it("terim listesi çeviriden önce bir kez çıkarılır; karşılığı değişince yalnızca o terimi geçen makine çevirileri yenilenir", async () => {
+    const asil = llm(null);
+    const cagri: string[] = [];
+    s.llm = { name: "sahte", complete: async (i: Parameters<LlmProvider["complete"]>[0]) => (cagri.push(i.system), asil.complete(i)) };
+    expect((await terimKaydet(A, [])).tamam).toBe(false);
+    expect(await ceviriIlerlet(A)).toMatchObject({ hazir: 3, kontrol: 0 });
+    expect(cagri[0]).toMatch(/^You are a terminologist/);
+    expect(cagri[1]).toMatch(/Ürün \(M-1\)[\s\S]*belt = belt/);
+    expect(s.tablolar.translation_terms).toMatchObject([{ manual_id: "m1", locale: "fr", terms: [{ kaynak: "belt", hedef: "belt" }] }]);
+    expect(await terimKaydet(A, [{ kaynak: "belt", hedef: " " }])).toMatchObject({ tamam: false });
+    expect(await terimKaydet(A, [{ kaynak: "belt", hedef: "belt" }])).toEqual({ tamam: true, yeniden: 0, elle: 0 });
+    await ogeKaydet(A, "c1", { baslik: "Nettoyage", metin: "Nettoyez la courroie.", neden: null, cozum: null }, false);
+    // c1 insanın (dokunulmaz), c2'de terim geçmez, e1 yeniden çevrilir; listede olmayan terim eklenmez.
+    expect(await terimKaydet(A, [{ kaynak: "belt", hedef: "courroie" }, { kaynak: "yok", hedef: "x" }])).toEqual({ tamam: true, yeniden: 1, elle: 1 });
+    expect(ogeler().map((o) => o.chunk_id ?? o.error_code_id).sort()).toEqual(["c1", "c2"]);
+    expect(s.tablolar.translation_terms[0].terms).toEqual([{ kaynak: "belt", hedef: "courroie" }]);
+    // Sahte çevirmen "belt" yazar: yeni terime uymadığı için kontrole düşer, liste yeniden çıkarılmaz.
+    expect(await ceviriIlerlet(A)).toMatchObject({ hazir: 2, kontrol: 1 });
+    expect(cagri.filter((c) => c.startsWith("You are a terminologist"))).toHaveLength(1);
+    s.yetki = null;
+    expect(await terimKaydet(A, [])).toEqual({ tamam: false, neden: "Yetkisiz." });
   });
 
   it("taslaktan sonra değişen çeviri onaya gidemez; taslak yenilenince gider", async () => {
