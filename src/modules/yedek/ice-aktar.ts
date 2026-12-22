@@ -197,10 +197,26 @@ async function urunEkle(
   }
 
   if (u.parcalar.length) {
-    const p = await sb.from("parts").upsert(
-      u.parcalar.map((x) => ({ product_id: urunId, tag: x.tag, label: x.label, sku: x.sku })),
-      { onConflict: "product_id,tag", ignoreDuplicates: true },
+    const temel = u.parcalar.map((x) => ({ product_id: urunId, tag: x.tag, label: x.label, sku: x.sku }));
+    const secenek = { onConflict: "product_id,tag", ignoreDuplicates: true };
+    // Çeviri ve stok yalnızca yedekte varsa yazılır: migration'sız hedefte ya da bozuk değerde parça temel alanlarıyla yine gelir.
+    const ekli = u.parcalar.some((x) => x.labels || x.stok);
+    let p = await sb.from("parts").upsert(
+      ekli
+        ? u.parcalar.map((x, i) => ({
+            ...temel[i],
+            labels: x.labels ?? {},
+            stock_status: x.stok?.durum ?? null,
+            lead_days: x.stok?.gun ?? null,
+            stock_date: x.stok?.tarih ?? null,
+          }))
+        : temel,
+      secenek,
     );
+    if (p.error && ekli) {
+      sorun(r, `${u.slug}: parça çevirileri ve stok yazılamadı (${p.error.message}).`);
+      p = await sb.from("parts").upsert(temel, secenek);
+    }
     if (p.error) sorun(r, `${u.slug}: parçalar yazılamadı: ${p.error.message}`);
   }
   if (u.varliklar3d.length) {

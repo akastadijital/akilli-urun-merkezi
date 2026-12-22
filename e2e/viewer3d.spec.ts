@@ -30,9 +30,15 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     await expect(sensor).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
 
+    // Parça numarası ve stok; numara talep mesajına da girer.
+    await expect(page.getByTestId("parca-bilgisi")).toContainText("200-PS-01");
+    await expect(page.getByTestId("parca-bilgisi")).toContainText("Stokta");
+    await expect(page.getByTestId("parca-bilgisi")).toContainText("2 iş günü");
+
     // Teklif: örnek firmada yalnızca e-posta var → mailto; tıklama quote_click olayı gönderir.
-    const teklif = page.getByRole("link", { name: "Bu parça için teklif iste" });
+    const teklif = page.getByRole("link", { name: "Yedek parça talebi" });
     await expect(teklif).toHaveAttribute("href", /^mailto:servis@example\.com\?subject=/);
+    expect(decodeURIComponent((await teklif.getAttribute("href"))!)).toContain("Parça no: 200-PS-01");
     const quote = page.waitForRequest(
       (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"quote_click"'),
     );
@@ -73,7 +79,7 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     await page.getByRole("tab", { name: "3D & AR" }).click();
     await expect(page.getByTestId("secili-parca")).toHaveText("");
     await expect(page.getByRole("button", { name: "Basınç sensörü", exact: true })).toHaveAttribute("aria-pressed", "false");
-    await expect(page.getByText("Bu parça için teklif iste")).toHaveCount(0);
+    await expect(page.getByText("Yedek parça talebi")).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await ctx.close();
@@ -99,7 +105,7 @@ test("model dosyası yüklenemezse boş kutu yerine açıklama; parça listesi v
   const sensor = page.getByRole("button", { name: "Basınç sensörü", exact: true });
   await sensor.click();
   await expect(page.getByTestId("secili-parca")).toContainText("Basınç sensörü");
-  await expect(page.getByRole("link", { name: "Bu parça için teklif iste" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Yedek parça talebi" })).toBeVisible();
   await ctx.close();
 });
 

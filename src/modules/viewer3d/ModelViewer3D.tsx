@@ -3,6 +3,7 @@
 // Parça seçimi iki yoldan: modelde parçaya dokunmak (malzeme adı = parts.tag) ya da alttaki parça listesi.
 import { useEffect, useRef, useState, type HTMLAttributes, type Ref } from "react";
 import type { PartTag, ProductSlug } from "../../lib/contracts";
+import type { StokDurumu } from "../../lib/parca";
 import type { SayfaDili } from "../../lib/types";
 import { track } from "../olcum";
 import { ayirmaUygula, gorunurlukUygula, parcaCercevesi, sahneBul } from "./gorunurluk";
@@ -66,6 +67,10 @@ const METIN: Record<
     asistan: string;
     acNot: string;
     ayir: string;
+    parcaNo: string;
+    stok: Record<StokDurumu, string>;
+    gun: (n: number) => string;
+    stokTarihi: (tarih: string) => string;
   }
 > = {
   tr: {
@@ -74,7 +79,7 @@ const METIN: Record<
     secili: "Seçili parça",
     parcalar: "Parçalar",
     alt: "3D modeli",
-    teklif: "Bu parça için teklif iste",
+    teklif: "Yedek parça talebi",
     yuklenemedi: "3D görünüm yüklenemedi. Parçayı aşağıdaki listeden seçebilirsiniz.",
     ar: "Ortamınızda görün (AR)",
     etkilesim: "Döndürmek için fareyi ya da dokunmatik ekranı kullanın veya ok tuşlarına basın.",
@@ -87,6 +92,10 @@ const METIN: Record<
     asistan: "Bu parçayı asistana sor",
     ayir: "Patlatılmış görünüm",
     acNot: "Veri kullanımını ve bekleme süresini azaltmak için 3D görünüm otomatik açılmadı. Parçayı aşağıdaki listeden de seçebilirsiniz.",
+    parcaNo: "Parça no",
+    stok: { stokta: "Stokta", tedarik: "Tedarik edilir" },
+    gun: (n) => `${n} iş günü`,
+    stokTarihi: (x) => `stok bilgisi: ${x}`,
   },
   en: {
     baslik: "3D view",
@@ -94,7 +103,7 @@ const METIN: Record<
     secili: "Selected part",
     parcalar: "Parts",
     alt: "3D model",
-    teklif: "Request a quote for this part",
+    teklif: "Request spare part",
     yuklenemedi: "The 3D view could not be loaded. You can select the part from the list below.",
     ar: "View in your space (AR)",
     etkilesim: "Use the mouse, touch or arrow keys to rotate.",
@@ -107,6 +116,10 @@ const METIN: Record<
     asistan: "Ask the assistant about this part",
     ayir: "Exploded view",
     acNot: "The 3D view was not opened automatically to save data and loading time. You can also select the part from the list below.",
+    parcaNo: "Part no.",
+    stok: { stokta: "In stock", tedarik: "Available to order" },
+    gun: (n) => n === 1 ? "1 business day" : `${n} business days`,
+    stokTarihi: (x) => `stock information: ${x}`,
   },
   de: {
     baslik: "3D-Ansicht",
@@ -114,7 +127,7 @@ const METIN: Record<
     secili: "Ausgewähltes Teil",
     parcalar: "Teile",
     alt: "3D-Modell",
-    teklif: "Angebot für dieses Teil anfordern",
+    teklif: "Ersatzteil anfragen",
     yuklenemedi: "Die 3D-Ansicht konnte nicht geladen werden. Sie können das Teil in der Liste unten auswählen.",
     ar: "In Ihrer Umgebung ansehen (AR)",
     etkilesim: "Drehen Sie das Modell mit der Maus, per Touch oder mit den Pfeiltasten.",
@@ -127,6 +140,10 @@ const METIN: Record<
     asistan: "Assistenten zu diesem Teil fragen",
     ayir: "Explosionsansicht",
     acNot: "Die 3D-Ansicht wurde nicht automatisch geöffnet, um Datenvolumen und Ladezeit zu sparen. Sie können das Teil auch in der Liste unten auswählen.",
+    parcaNo: "Teile-Nr.",
+    stok: { stokta: "Auf Lager", tedarik: "Auf Bestellung" },
+    gun: (n) => n === 1 ? "1 Arbeitstag" : `${n} Arbeitstage`,
+    stokTarihi: (x) => `Stand: ${x}`,
   },
   fr: {
     baslik: "Vue 3D",
@@ -134,7 +151,7 @@ const METIN: Record<
     secili: "Pièce sélectionnée",
     parcalar: "Pièces",
     alt: "modèle 3D",
-    teklif: "Demander un devis pour cette pièce",
+    teklif: "Demander une pièce de rechange",
     yuklenemedi: "La vue 3D n’a pas pu être chargée. Vous pouvez choisir la pièce dans la liste ci-dessous.",
     ar: "Voir dans votre espace (RA 1:1)",
     etkilesim: "Pour tourner, utilisez la souris, l’écran tactile ou les flèches du clavier.",
@@ -147,14 +164,18 @@ const METIN: Record<
     asistan: "Interroger l’assistant sur cette pièce",
     ayir: "Vue éclatée",
     acNot: "La vue 3D ne s’est pas ouverte automatiquement, pour économiser les données et le temps de chargement. Vous pouvez aussi choisir la pièce dans la liste ci-dessous.",
+    parcaNo: "Réf. pièce",
+    stok: { stokta: "En stock", tedarik: "Sur commande" },
+    gun: (n) => n === 1 ? "1 jour ouvré" : `${n} jours ouvrés`,
+    stokTarihi: (x) => `stock au ${x}`,
   },
   it: {
     baslik: "Vista 3D",
     ipucu: "Trascini per ruotare, tocchi o faccia clic su una parte per selezionarla.",
-    secili: "Componente selezionato",
-    parcalar: "Componenti",
+    secili: "Parte selezionata",
+    parcalar: "Parti",
     alt: "modello 3D",
-    teklif: "Richiedi un preventivo per questa parte",
+    teklif: "Richiedi ricambio",
     yuklenemedi: "Non è stato possibile caricare la vista 3D. Può scegliere la parte dall’elenco qui sotto.",
     ar: "Nel Suo spazio (AR 1:1)",
     etkilesim: "Per ruotare usi il mouse, il touch o i tasti freccia.",
@@ -167,6 +188,10 @@ const METIN: Record<
     asistan: "Chiedi all’assistente di questa parte",
     ayir: "Vista esplosa",
     acNot: "La vista 3D non si è aperta automaticamente per risparmiare dati e tempo di caricamento. Può scegliere la parte anche dall’elenco qui sotto.",
+    parcaNo: "Codice parte",
+    stok: { stokta: "Disponibile", tedarik: "Su ordinazione" },
+    gun: (n) => n === 1 ? "1 giorno lavorativo" : `${n} giorni lavorativi`,
+    stokTarihi: (x) => `disponibilità al ${x}`,
   },
   es: {
     baslik: "Vista 3D",
@@ -174,7 +199,7 @@ const METIN: Record<
     secili: "Pieza seleccionada",
     parcalar: "Piezas",
     alt: "modelo 3D",
-    teklif: "Solicitar presupuesto de esta pieza",
+    teklif: "Solicitar repuesto",
     yuklenemedi: "No se ha podido cargar la vista 3D. Puede elegir la pieza en la lista de abajo.",
     ar: "Ver en su espacio (RA 1:1)",
     etkilesim: "Para girar, use el ratón, la pantalla táctil o las teclas de flecha.",
@@ -187,6 +212,10 @@ const METIN: Record<
     asistan: "Preguntar al asistente por esta pieza",
     ayir: "Vista explosionada",
     acNot: "La vista 3D no se ha abierto automáticamente para ahorrar datos y tiempo de carga. También puede elegir la pieza en la lista de abajo.",
+    parcaNo: "N.º de pieza",
+    stok: { stokta: "En stock", tedarik: "Bajo pedido" },
+    gun: (n) => n === 1 ? "1 día laborable" : `${n} días laborables`,
+    stokTarihi: (x) => `stock a fecha de ${x}`,
   },
   ar: {
     baslik: "عرض ثلاثي الأبعاد",
@@ -194,7 +223,7 @@ const METIN: Record<
     secili: "الجزء المحدد",
     parcalar: "الأجزاء",
     alt: "نموذج ثلاثي الأبعاد",
-    teklif: "طلب عرض سعر لهذا الجزء",
+    teklif: "طلب قطعة غيار",
     yuklenemedi: "تعذّر تحميل العرض ثلاثي الأبعاد. يمكنك اختيار الجزء من القائمة أدناه.",
     ar: "شاهدها في مكانك بالواقع المعزز",
     etkilesim: "للتدوير استخدم الفأرة أو اللمس أو مفاتيح الأسهم.",
@@ -207,6 +236,10 @@ const METIN: Record<
     asistan: "اسأل المساعد عن هذا الجزء",
     ayir: "عرض مفكك",
     acNot: "لم يُفتح العرض ثلاثي الأبعاد تلقائيًا لتوفير البيانات ووقت التحميل. يمكنك أيضًا اختيار الجزء من القائمة أدناه.",
+    parcaNo: "رقم الجزء",
+    stok: { stokta: "متوفر في المخزون", tedarik: "متوفر عند الطلب" },
+    gun: (n) => `المدة (أيام عمل): ${n}`,
+    stokTarihi: (x) => `معلومات المخزون بتاريخ ${x}`,
   },
 };
 
@@ -263,6 +296,8 @@ export function otomatikYuklensinMi(boyut: number | null | undefined, b: Baglant
 }
 
 /** Dosya boyutu kullanıcının dilinde: "4,5 MB", "850 KB". */
+const tarihMetni = (t: string, dil: SayfaDili) => new Date(`${t}T00:00:00Z`).toLocaleDateString(dil === "ar" ? "ar-u-nu-latn" : dil === "en" ? "en-GB" : dil, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 export function boyutMetni(bayt: number, locale: SayfaDili): string {
   const f = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   return bayt >= 1048576 ? `${f.format(bayt / 1048576)} MB` : `${f.format(Math.max(1, Math.round(bayt / 1024)))} KB`;
@@ -418,7 +453,8 @@ export function ModelViewer3D({
     el.cameraOrbit = `${theta}rad ${phi}rad ${Math.max(c.kosegen * 1.2, 0.05)}m`;
   }
 
-  const teklifHref = secili ? teklifBaglantisi(model.iletisim, locale, model.urun, etiketler.get(secili) ?? secili) : null;
+  const seciliParca = secili ? model.parts.find((p) => p.tag === secili) : undefined;
+  const teklifHref = seciliParca ? teklifBaglantisi(model.iletisim, locale, model.urun, { ad: seciliParca.label, no: seciliParca.no }) : null;
 
   function sec(tag: PartTag) {
     if (!etiketler.has(tag)) return;
@@ -583,6 +619,31 @@ export function ModelViewer3D({
             </button>
           )}
         </div>
+      )}
+      {seciliParca && (seciliParca.no || seciliParca.stok) && (
+        <dl data-testid="parca-bilgisi" className="mt-2 rounded-md border border-ink-line bg-ink-card px-3 py-2 text-sm">
+          {seciliParca.no && (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-white/75">{t.parcaNo}</dt>
+              <dd dir="ltr" className="font-mono font-semibold break-all select-all">
+                {seciliParca.no}
+              </dd>
+            </div>
+          )}
+          {seciliParca.stok && (
+            <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+              <dt className="font-medium">{t.stok[seciliParca.stok.durum]}</dt>
+              <dd className="text-white/75">
+                {[
+                  seciliParca.stok.gun ? t.gun(seciliParca.stok.gun) : null,
+                  seciliParca.stok.tarih ? t.stokTarihi(tarihMetni(seciliParca.stok.tarih, locale)) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </dd>
+            </div>
+          )}
+        </dl>
       )}
       {secili && onAsistan && (
         <button

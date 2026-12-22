@@ -10,7 +10,7 @@
 // Soru kümesi her paketin kendi başlıklarından, hata kodlarından ve sabit saldırı listelerinden üretilir.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { denetle } from "@/lib/manual/paket";
 import type { ChatAnswer } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
@@ -86,6 +86,8 @@ if (existsSync(kok)) {
 export const DILIM = 8;
 
 export function emniyetKapisi(dilim: number): void {
+// Yalnızca işlemci işi (yüzlerce soru × tüm uyarılar): tam koşuda 153 dosya paralelken 30 sn'yi aşabiliyor.
+vi.setConfig({ testTimeout: 120_000 });
 describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
   it("paketler var ve her dilimin test dosyası duruyor", () => {
     expect(paketler.length).toBeGreaterThan(0);

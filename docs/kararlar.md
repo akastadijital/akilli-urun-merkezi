@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-22 | **Parça numarası, stok ve çok dilli parça adı** (`parts.sku/labels/stock_status/lead_days/stock_date`). Stok elle girilir, girildiği günün tarihiyle gösterilir, **30 gün sonra kendiliğinden gizlenir**. "Bu parça için teklif iste" → "Yedek parça talebi": kullanıcının kendi WhatsApp/e-postası, parça numarası hazır, makine seri no satırını kendisi doldurur; kişisel veri bize gelmez. | Site vaadi; eski stok bilgisi müşteriyi yanıltır | A |
 | 2026-12-22 | **Ürün, tanıtım sitesinin (yigittopuz/mechadux) vaat ettiği her işlevi sunacak; site değişmez, ürün ona yetişir.** Görünüm birebir olmak zorunda değil, önce işlev. | Kullanıcı kararı: satış MVP'si | A |
 | 2026-12-22 | **Ürün sayfası 7 dil: tr, en, de, fr, it, es, ar** (`SayfaDili`; `?dil=` ile seçilir, çerez yok, Arapça sağdan sola). **Asistanın kaynağı yine yalnızca tr/en/de kılavuz** (`Locale`): emniyet ve dayanak denetimleri yalnızca bu dillerde koşar; fr/it/es/ar kılavuz sayfada okunur, asistan kaynak kılavuzdan o dilde cevap verir ve sayfa numarasının hangi kılavuza ait olduğu yazılır. | Site 7 dil vaat ediyor; denetimsiz dilde cevap üretmek "sıfır yanlış" kuralını bozar | A |
 | 2026-12-22 | **Kılavuz sayfada okunur** (Kılavuz / AI Destek / 3D & AR sekmeleri; `/api/export?format=json`). Metin kısaltılmaz; satış demosunda onaysız metin gösterilmez, yalnızca içindekiler. | Site vaadi; onaysız yayın yok kuralı sürer | A |

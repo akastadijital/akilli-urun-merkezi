@@ -42,7 +42,14 @@ export interface YedekUrun {
   /** GS1 GTIN-14 (products.gtin). İsteğe bağlı: eski yedeklerde yok. */
   gtin?: string | null;
   durum: "draft" | "published" | "archived";
-  parcalar: { tag: string; label: string; sku: string | null }[];
+  parcalar: {
+    tag: string;
+    label: string;
+    sku: string | null;
+    /** Ad çevirileri ve stok (core_parca_bilgisi). İsteğe bağlı: eski yedeklerde yok. */
+    labels?: Record<string, string>;
+    stok?: { durum: string; gun: number | null; tarih: string };
+  }[];
   varliklar3d: { glb_url: string; usdz_url: string | null; size_bytes: number | null }[];
   kilavuzlar: YedekKilavuz[];
 }

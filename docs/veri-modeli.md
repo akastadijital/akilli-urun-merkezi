@@ -22,7 +22,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 
 **B, `<zaman>_ext_*.sql`**
 - `analytics_events`: yeni olay adları gerekirse kısıtı genişlet (`TRACK_EVENT_NAMES` ile birlikte).
-- `parts`: görünen ad için dil kırılımı (şu an tek `label`).
+- `parts`: `label` ana ad; `labels` (jsonb: en, de, fr, it, es, ar) isteğe bağlı çeviriler; `sku` parça numarası; `stock_status`/`lead_days`/`stock_date` stok (30 günden eskisi gösterilmez).
 - Demo motoru tablosu (firma, kaynak URL'ler, demo URL, silinme tarihi = +30 gün).
 
 **A**
