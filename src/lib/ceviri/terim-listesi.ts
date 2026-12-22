@@ -34,7 +34,8 @@ const SEMA = {
 
 const SYSTEM = [
   "You are a terminologist for machine operating manuals. You build the term list of one manual before it is translated, so that every section uses the same word for the same thing.",
-  'List first the name of the machine itself, including the short form the manual uses for it (for example "Grinder" in the manual of a meat grinder), then the parts, accessories, tools and materials the manual names more than once.',
+  'List first the name of the machine itself, including the short form the manual uses for it (for example "Grinder" in the manual of a meat grinder), then the parts, accessories, tools and materials the manual names more than once, then the operations that name its sections, as nouns (for example "Sausage Stuffing").',
+  "Two different parts never share a target term. Read the whole parts list first: if the usual translation of one part is also the only correct name of another part in it, give each a name that a technician cannot confuse with the other.",
   "For each term give the one correct technical term that technicians in the target language use for this part of THIS machine. Think of what the machine does: the same source word can name a completely different machine in another trade, and that translation would be wrong.",
   '"source": exactly as the manual writes it, singular, without an article. "target": singular base form, without an article, without alternatives or parentheses.',
   "Leave out verbs, adjectives, general words, brand names, model names, codes, units and signal words (danger, warning, caution). Leave out a word that the manual uses in more than one sense.",
@@ -66,7 +67,7 @@ export function gecenTerimler(metin: string, terimler: UrunTerimi[], dil: Locale
     });
 }
 
-const sade = (s: string, dil: string) => kucuk(s, dil).normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/ß/g, "ss");
+export const sade = (s: string, dil: string) => kucuk(s, dil).normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/ß/g, "ss");
 const BAGLAC = new Set("des les aux une und der die das den dem con per del dei una los las por para pour avec sur the for and ile için".split(" "));
 /** Çekimde değişen son harfler atılır: "hachoir" ↔ "hachoirs", "Fleischwolf" ↔ "Fleischwölfe", "bıçak" ↔ "bıçağı". */
 const govde = (s: string) => (s.length <= 3 ? s : s.slice(0, Math.max(3, s.length - (s.length > 5 ? 2 : 1))));

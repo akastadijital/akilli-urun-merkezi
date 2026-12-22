@@ -7,6 +7,7 @@ import { SITE_URL } from "@/app/(site)/site";
 import { ButceAsildi, onbelleksizCalistir } from "@/lib/ai/butce";
 import { pickProvider } from "@/lib/ai/provider";
 import { metinleriCevir } from "@/lib/ceviri/cevir";
+import { adCiftleri } from "@/lib/ceviri/parca-adi";
 import { gecenTerimler, terimGecerli, terimListesiCikar, type UrunTerimi } from "@/lib/ceviri/terim-listesi";
 import { kaynakDiliMi, sayfaDiliMi } from "@/lib/i18n";
 import type { Paket } from "@/lib/manual/paket";
@@ -82,7 +83,8 @@ export async function ceviriIlerlet(a: CeviriAdresi): Promise<IlerlemeSonucu> {
         const son = await terimOku(y.kaynak.id, y.dil);
         terimler = son.durum === "tamam" && son.veri ? son.veri : ilk;
       }
-      const bilgi = { urun, terimler };
+      const adlar = y.ogeler.flatMap((o) => (o.ceviri ? adCiftleri(o.kaynak.metin, o.ceviri.metin) : []));
+      const bilgi = { urun, terimler, adlar };
       // Önbelleksiz: "yeniden çevir" aynı reddedilen cevabı geri getirmesin.
       sonuclar = dagit(secilen, await onbelleksizCalistir(() => metinleriCevir(llm, metinListesi(secilen), y.kaynak.dil, y.dil, bilgi)));
     } catch (e) {
