@@ -32,7 +32,8 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Rastgele bir oturum numarası: tarayıcı sekmesinde durur ve sekme kapanınca tarayıcıdan silinir. Aynı numara aşağıdaki işlem kayıtlarıyla birlikte veritabanında da saklanır; adınızla ya da başka bir kimlik bilginizle ilişkilendirilmez.",
           "Hangi ürün sayfasının açıldığı, sayfanın dili ve iki harfli ülke kodu (IP adresinden o an türetilir, IP saklanmaz).",
-          "Yapılan işlemin türü ve zamanı: sayfa açıldı, kılavuz indirildi, soru soruldu, servise aktarıldı, 3D görüntülendi, teklif istendi.",
+          "Yapılan işlemin türü ve zamanı: sayfa açıldı, kılavuz indirildi, soru soruldu, servise aktarıldı, 3D görüntülendi, artırılmış gerçeklik düğmesine dokunuldu, teklif ya da yedek parça düğmesine dokunuldu.",
+          "Artırılmış gerçeklik (AR), teklif ya da yedek parça düğmesine dokunursanız bu, ürün adı, ülke kodu ve sayfa diliyle birlikte üreticiye bildirilebilir; sayfayı bir bayinin bağlantısından açtıysanız o bayi kayda geçer ve ona da bildirilebilir. Kim olduğunuz bilinmez ve bildirimde yer almaz.",
           "Asistana sorulan sorularda sorunun metni değil, yalnızca konu özeti (örneğin bir hata kodu ya da kılavuzun bölüm başlığı) ve cevabın kılavuzdan gelip gelmediği, risk içerip içermediği, servise aktarılıp aktarılmadığı; yapay zekâ çağrısının sayısı ve boyutu (kullanılan jeton sayısı).",
         ],
       },
@@ -56,7 +57,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
       {
         baslik: "Amaç ve yer",
         maddeler: [
-          "Bilgiler, üreticinin kılavuzunu ve servisini iyileştirmesi için kişiye bağlanamayan istatistik olarak kullanılır (sayfa kaç kez açıldı, hangi konular soruldu).",
+          "Bilgiler, üreticinin kılavuzunu ve servisini iyileştirmesi için kişiye bağlanamayan istatistik olarak kullanılır (sayfa kaç kez açıldı, hangi konular soruldu). AR, teklif ve yedek parça düğmesine dokunma, satış ekibinin haberi olsun diye üreticiye ve bayiye de bildirilebilir.",
           "Kötüye kullanımı önlemek için IP adresi, soru ve indirme sayısını sınırlamakta kısa süre kullanılır. IP adresinin kendisi kaydedilmez; soru sayacı için IP adresinin ve oturum numarasının gizli bir anahtarla oluşturulan, geri çevrilemez özetleri (ayrı ayrı) veritabanında tutulur. Bir günden eski sayaçlar, yeni sorular geldikçe ara sıra kendiliğinden silinir.",
           "Veriler Avrupa Birliği'ndeki sunucularda tutulur (yapay zekâ hizmetine iletilen soru için yukarıya bakın).",
         ],
@@ -84,7 +85,8 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "A random session number: it stays in the browser tab and is deleted from the browser when the tab is closed. The same number is also stored in the database together with the action records below; it is not linked to your name or any other identifying information.",
           "Which product page was opened, the page language and a two-letter country code (derived from the IP address at that moment; the IP is not stored).",
-          "The type and time of the action: page opened, manual downloaded, question asked, passed to service, 3D viewed, quote requested.",
+          "The type and time of the action: page opened, manual downloaded, question asked, passed to service, 3D viewed, augmented reality button tapped, quote or spare part button tapped.",
+          "If you tap the augmented reality (AR), quote or spare part button, the manufacturer may be notified with the product name, country code and page language; if you opened the page from a dealer’s link, that dealer is recorded and may be notified too. Who you are is not known and is not part of the notification.",
           "For questions to the assistant, not the question text but only a topic summary (for example an error code or a section title of the manual), and whether the answer came from the manual, involved a risk, or was passed to service; and the number and size of AI calls (tokens used).",
         ],
       },
@@ -108,7 +110,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
       {
         baslik: "Purpose and location",
         maddeler: [
-          "The information is used as statistics that cannot be linked to a person, so the manufacturer can improve its manual and service (how often the page was opened, which topics were asked).",
+          "The information is used as statistics that cannot be linked to a person, so the manufacturer can improve its manual and service (how often the page was opened, which topics were asked). Taps on the AR, quote and spare part buttons may also be reported to the manufacturer and the dealer to inform their sales team.",
           "To prevent abuse, the IP address is used briefly to limit the number of questions and downloads. The IP address itself is not recorded; for the question counter, irreversible hashes of the IP address and of the session number, made with a secret key, are kept in the database. Counters older than one day are deleted automatically from time to time as new questions come in.",
           "Data is kept on servers in the European Union (for questions sent to the AI service, see above).",
         ],
@@ -136,7 +138,8 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Eine zufällige Sitzungsnummer: Sie bleibt im Browser-Tab und wird beim Schließen des Tabs im Browser gelöscht. Dieselbe Nummer wird zusammen mit den unten genannten Aktionsdaten auch in der Datenbank gespeichert; sie wird nicht mit Ihrem Namen oder anderen Identifikationsmerkmalen verknüpft.",
           "Welche Produktseite geöffnet wurde, die Sprache der Seite und ein zweistelliger Ländercode (im Moment aus der IP-Adresse abgeleitet; die IP wird nicht gespeichert).",
-          "Art und Zeitpunkt der Aktion: Seite geöffnet, Anleitung heruntergeladen, Frage gestellt, an den Service übergeben, 3D angesehen, Angebot angefragt.",
+          "Art und Zeitpunkt der Aktion: Seite geöffnet, Anleitung heruntergeladen, Frage gestellt, an den Service übergeben, 3D angesehen, auf Augmented Reality getippt, auf Angebot oder Ersatzteil getippt.",
+          "Wenn Sie auf die Schaltfläche für Augmented Reality (AR), Angebot oder Ersatzteil tippen, kann der Hersteller mit Produktname, Ländercode und Seitensprache benachrichtigt werden; haben Sie die Seite über den Link eines Händlers geöffnet, wird dieser Händler erfasst und kann ebenfalls benachrichtigt werden. Wer Sie sind, ist nicht bekannt und nicht Teil der Benachrichtigung.",
           "Bei Fragen an den Assistenten nicht der Fragetext, sondern nur eine Themenzusammenfassung (zum Beispiel ein Fehlercode oder eine Abschnittsüberschrift der Anleitung) sowie, ob die Antwort aus der Anleitung kam, ein Risiko betraf oder an den Service übergeben wurde; außerdem Anzahl und Umfang der KI-Aufrufe (verwendete Tokens).",
         ],
       },
@@ -160,7 +163,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
       {
         baslik: "Zweck und Speicherort",
         maddeler: [
-          "Die Informationen dienen als nicht personenbeziehbare Statistik, damit der Hersteller Anleitung und Service verbessern kann (wie oft die Seite geöffnet wurde, welche Themen gefragt wurden).",
+          "Die Informationen dienen als nicht personenbeziehbare Statistik, damit der Hersteller Anleitung und Service verbessern kann (wie oft die Seite geöffnet wurde, welche Themen gefragt wurden). Das Tippen auf die Schaltflächen für AR, Angebot und Ersatzteil kann außerdem dem Hersteller und dem Händler gemeldet werden, um deren Vertrieb zu informieren.",
           "Zum Schutz vor Missbrauch wird die IP-Adresse kurzzeitig genutzt, um die Zahl der Fragen und Downloads zu begrenzen. Die IP-Adresse selbst wird nicht gespeichert; für den Fragenzähler werden nicht umkehrbare, mit einem geheimen Schlüssel gebildete Hashwerte der IP-Adresse und der Sitzungsnummer in der Datenbank gespeichert. Zähler, die älter als einen Tag sind, werden bei neuen Fragen von Zeit zu Zeit automatisch gelöscht.",
           "Die Daten werden auf Servern in der Europäischen Union gespeichert (zu Fragen, die an den KI-Dienst übermittelt werden, siehe oben).",
         ],
@@ -188,7 +191,8 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Un numéro de session aléatoire : il reste dans l’onglet du navigateur et il est supprimé du navigateur à la fermeture de l’onglet. Le même numéro est aussi enregistré dans la base de données avec les actions ci-dessous ; il n’est associé ni à votre nom ni à une autre information d’identité.",
           "La page de produit ouverte, la langue de la page et un code pays à deux lettres (déduit de l’adresse IP à cet instant ; l’IP n’est pas enregistrée).",
-          "Le type et l’heure de l’action : page ouverte, notice téléchargée, question posée, transmission au service, vue 3D, demande de devis.",
+          "Le type et l’heure de l’action : page ouverte, notice téléchargée, question posée, transmission au service, vue 3D, bouton de réalité augmentée touché, bouton de devis ou de pièce de rechange touché.",
+          "Si vous touchez le bouton de réalité augmentée (RA), de devis ou de pièce de rechange, le fabricant peut en être informé avec le nom du produit, le code pays et la langue de la page ; si vous avez ouvert la page depuis le lien d’un revendeur, celui-ci est enregistré et peut aussi être informé. Votre identité n’est pas connue et ne figure pas dans la notification.",
           "Pour les questions posées à l’assistant, non pas le texte de la question mais seulement un résumé du sujet (par exemple un code d’erreur ou un titre de chapitre de la notice), et si la réponse provenait de la notice, comportait un risque ou a été transmise au service ; ainsi que le nombre et le volume des appels à l’IA (jetons utilisés).",
         ],
       },
@@ -212,7 +216,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
       {
         baslik: "Finalité et lieu",
         maddeler: [
-          "Les informations servent de statistiques qui ne peuvent pas être reliées à une personne, afin que le fabricant améliore sa notice et son service (nombre d’ouvertures de la page, sujets des questions).",
+          "Les informations servent de statistiques qui ne peuvent pas être reliées à une personne, afin que le fabricant améliore sa notice et son service (nombre d’ouvertures de la page, sujets des questions). L’appui sur les boutons RA, devis et pièce de rechange peut aussi être signalé au fabricant et au revendeur pour informer leur service commercial.",
           "Pour éviter les abus, l’adresse IP est utilisée brièvement afin de limiter le nombre de questions et de téléchargements. L’adresse IP elle-même n’est pas enregistrée ; pour le compteur de questions, des empreintes irréversibles de l’adresse IP et du numéro de session, calculées avec une clé secrète, sont conservées dans la base de données. Les compteurs de plus d’un jour sont supprimés automatiquement de temps à autre, à mesure que de nouvelles questions arrivent.",
           "Les données sont conservées sur des serveurs situés dans l’Union européenne (pour les questions transmises au service d’IA, voir ci-dessus).",
         ],
@@ -240,7 +244,8 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Un numero di sessione casuale: resta nella scheda del browser e viene eliminato dal browser alla chiusura della scheda. Lo stesso numero viene salvato anche nel database insieme alle azioni indicate sotto; non viene associato al Suo nome né ad altri dati identificativi.",
           "Quale pagina del prodotto è stata aperta, la lingua della pagina e un codice paese di due lettere (ricavato in quel momento dall’indirizzo IP; l’IP non viene salvato).",
-          "Il tipo e l’ora dell’azione: pagina aperta, manuale scaricato, domanda posta, passaggio all’assistenza, vista 3D, preventivo richiesto.",
+          "Il tipo e l’ora dell’azione: pagina aperta, manuale scaricato, domanda posta, passaggio all’assistenza, vista 3D, pulsante della realtà aumentata toccato, pulsante del preventivo o del ricambio toccato.",
+          "Se tocca il pulsante della realtà aumentata (AR), del preventivo o del ricambio, il fabbricante può esserne informato con nome del prodotto, codice del paese e lingua della pagina; se ha aperto la pagina dal link di un rivenditore, questo viene registrato e può essere informato a sua volta. La Sua identità non è nota e non compare nella notifica.",
           "Per le domande all’assistente, non il testo della domanda ma solo una sintesi dell’argomento (per esempio un codice di errore o il titolo di una sezione del manuale) e se la risposta proveniva dal manuale, comportava un rischio o è stata passata all’assistenza; inoltre il numero e la dimensione delle chiamate all’IA (token usati).",
         ],
       },
@@ -264,7 +269,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
       {
         baslik: "Finalità e luogo",
         maddeler: [
-          "Le informazioni servono come statistiche non riconducibili a una persona, affinché il fabbricante migliori il manuale e l’assistenza (quante volte è stata aperta la pagina, quali argomenti sono stati chiesti).",
+          "Le informazioni servono come statistiche non riconducibili a una persona, affinché il fabbricante migliori il manuale e l’assistenza (quante volte è stata aperta la pagina, quali argomenti sono stati chiesti). Il tocco dei pulsanti AR, preventivo e ricambio può essere segnalato anche al fabbricante e al rivenditore per informare il loro reparto vendite.",
           "Per evitare abusi, l’indirizzo IP viene usato per breve tempo per limitare il numero di domande e di download. L’indirizzo IP in sé non viene registrato; per il contatore delle domande si conservano nel database impronte irreversibili dell’indirizzo IP e del numero di sessione, create con una chiave segreta. I contatori più vecchi di un giorno vengono eliminati automaticamente di tanto in tanto, con l’arrivo di nuove domande.",
           "I dati sono conservati su server nell’Unione europea (per le domande trasmesse al servizio di IA, vedi sopra).",
         ],
@@ -292,7 +297,8 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Un número de sesión aleatorio: permanece en la pestaña del navegador y se borra del navegador al cerrarla. El mismo número se guarda también en la base de datos junto con las acciones indicadas más abajo; no se vincula a su nombre ni a otros datos de identidad.",
           "Qué página de producto se ha abierto, el idioma de la página y un código de país de dos letras (se deduce en ese momento de la dirección IP; la IP no se guarda).",
-          "El tipo y la hora de la acción: página abierta, manual descargado, pregunta realizada, transferencia al servicio, vista 3D, presupuesto solicitado.",
+          "El tipo y la hora de la acción: página abierta, manual descargado, pregunta realizada, transferencia al servicio, vista 3D, botón de realidad aumentada pulsado, botón de presupuesto o de repuesto pulsado.",
+          "Si toca el botón de realidad aumentada (RA), de presupuesto o de repuesto, se puede avisar al fabricante con el nombre del producto, el código del país y el idioma de la página; si abrió la página desde el enlace de un distribuidor, este queda registrado y también puede recibir el aviso. No se sabe quién es usted y no figura en el aviso.",
           "En las preguntas al asistente, no el texto de la pregunta, sino solo un resumen del tema (por ejemplo, un código de error o el título de un apartado del manual), y si la respuesta procedía del manual, implicaba un riesgo o se transfirió al servicio; además, el número y el tamaño de las llamadas a la IA (tokens usados).",
         ],
       },
@@ -316,7 +322,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
       {
         baslik: "Finalidad y lugar",
         maddeler: [
-          "La información se usa como estadística que no puede vincularse a una persona, para que el fabricante mejore su manual y su servicio (cuántas veces se ha abierto la página, qué temas se han preguntado).",
+          "La información se usa como estadística que no puede vincularse a una persona, para que el fabricante mejore su manual y su servicio (cuántas veces se ha abierto la página, qué temas se han preguntado). La pulsación de los botones de RA, presupuesto y repuesto también puede comunicarse al fabricante y al distribuidor para informar a su equipo de ventas.",
           "Para evitar abusos, la dirección IP se usa brevemente para limitar el número de preguntas y descargas. La propia dirección IP no se registra; para el contador de preguntas se guardan en la base de datos resúmenes irreversibles de la dirección IP y del número de sesión, creados con una clave secreta. Los contadores de más de un día se borran automáticamente de vez en cuando, a medida que llegan nuevas preguntas.",
           "Los datos se guardan en servidores de la Unión Europea (para las preguntas enviadas al servicio de IA, véase más arriba).",
         ],
@@ -344,7 +350,8 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "رقم جلسة عشوائي: يبقى في علامة تبويب المتصفح ويُحذف من المتصفح عند إغلاقها. ويُحفظ الرقم نفسه أيضًا في قاعدة البيانات مع سجلات الإجراءات أدناه؛ ولا يُربط باسمك ولا بأي بيانات هوية أخرى.",
           "صفحة المنتج التي فُتحت ولغة الصفحة ورمز البلد المكوّن من حرفين (يُستنتج من عنوان IP في تلك اللحظة؛ ولا يُحفظ العنوان).",
-          "نوع الإجراء ووقته: فتح الصفحة، تنزيل الدليل، طرح سؤال، التحويل إلى الخدمة، العرض ثلاثي الأبعاد، طلب عرض سعر.",
+          "نوع الإجراء ووقته: فتح الصفحة، تنزيل الدليل، طرح سؤال، التحويل إلى الخدمة، العرض ثلاثي الأبعاد، لمس زر الواقع المعزز، لمس زر عرض السعر أو قطعة الغيار.",
+          "إذا لمست زر الواقع المعزز (AR) أو عرض السعر أو قطعة الغيار فقد تُبلَّغ الشركة المصنّعة بذلك مع اسم المنتج ورمز البلد ولغة الصفحة؛ وإذا فتحت الصفحة من رابط موزّع فيُسجَّل ذلك الموزّع وقد يُبلَّغ هو أيضًا. هويتك غير معروفة ولا تظهر في الإشعار.",
           "في الأسئلة الموجهة إلى المساعد لا يُحفظ نص السؤال، بل ملخص الموضوع فقط (مثل رمز خطأ أو عنوان قسم في الدليل)، وما إذا كانت الإجابة من الدليل أو تتضمن خطرًا أو حُوّلت إلى الخدمة؛ وكذلك عدد استدعاءات الذكاء الاصطناعي وحجمها (عدد الرموز المستخدمة).",
         ],
       },
@@ -368,7 +375,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
       {
         baslik: "الغرض والمكان",
         maddeler: [
-          "تُستخدم المعلومات كإحصاءات لا يمكن ربطها بشخص، كي تحسّن الشركة المصنّعة دليلها وخدمتها (عدد مرات فتح الصفحة والموضوعات التي سُئل عنها).",
+          "تُستخدم المعلومات كإحصاءات لا يمكن ربطها بشخص، كي تحسّن الشركة المصنّعة دليلها وخدمتها (عدد مرات فتح الصفحة والموضوعات التي سُئل عنها). وقد يُبلَّغ أيضًا كل من الشركة المصنّعة والموزّع بلمس أزرار الواقع المعزز وعرض السعر وقطعة الغيار لإعلام فريق المبيعات لديهما.",
           "لمنع إساءة الاستخدام، يُستخدم عنوان IP لفترة قصيرة للحد من عدد الأسئلة والتنزيلات. لا يُسجَّل عنوان IP نفسه؛ وتُحفظ في قاعدة البيانات لعدّاد الأسئلة بصمات لا يمكن عكسها لعنوان IP ولرقم الجلسة، تُنشأ بمفتاح سري. وتُحذف العدّادات الأقدم من يوم واحد تلقائيًا من حين إلى آخر مع ورود أسئلة جديدة.",
           "تُحفظ البيانات على خوادم في الاتحاد الأوروبي (بالنسبة إلى الأسئلة المرسلة إلى خدمة الذكاء الاصطناعي، انظر أعلاه).",
         ],

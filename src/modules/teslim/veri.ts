@@ -6,7 +6,7 @@ import type { SayfaDili } from "@/lib/types";
 import { qrPng } from "@/modules/demo/qr-png";
 import { qrMetni } from "@/modules/kurulum/onay";
 import { firmaKoku } from "@/modules/panel/firma-koku";
-import { GLB_YOLU as MODEL_YOLU } from "@/modules/panel/model3d";
+import { GLB_YOLU as MODEL_YOLU } from "@/lib/glb-yolu";
 import type { TeslimFirmasi, TeslimUrunu } from "./paket";
 
 /** Okunamayan dosya paketi durdurur: müşteriye eksik kılavuz teslim edilmesin. */

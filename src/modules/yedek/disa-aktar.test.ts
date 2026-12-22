@@ -123,6 +123,16 @@ describe("yedekOlustur", () => {
     expect(yedek.taslaklar).toEqual([{ firma_slug: "firma", adim: 3, veri: { a: 1 } }]);
   });
 
+  it("bayiler ve satış adresi yedeklenir; denetimden geçer", async () => {
+    const k = temel();
+    k.tablolar.dealers = [{ company_id: "f1", code: "berlin", name: "Berlin", whatsapp: null, email: "x@y.example", locale: "de", active: false }];
+    k.tablolar.lead_contacts = [{ company_id: "f1", email: "satis@y.example" }];
+    const { zip } = await yedekOlustur(sahteDb(k).sb, false);
+    const d = yedekDenetle(JSON.parse(strFromU8(unzipSync(zip)["yedek.json"])));
+    expect(d.hatalar).toEqual([]);
+    expect(d.yedek!.firmalar[0]).toMatchObject({ satisEposta: "satis@y.example", bayiler: [{ kod: "berlin", ad: "Berlin", whatsapp: null, eposta: "x@y.example", dil: "de", acik: false }] });
+  });
+
   it("bin satırı aşan kılavuz bölümleri eksiksiz ve sırasıyla okunur", async () => {
     const k = temel();
     k.tablolar.manual_chunks = Array.from({ length: 2345 }, (_, i) => bolum(i));
@@ -160,6 +170,8 @@ describe("yedekOlustur", () => {
           { yol: "firma/0123456789ab-kilavuz.pdf", tip: "application/pdf", icerik: "kopya" },
           { yol: "firma/0123456789ab-beyan.pdf", icerik: "beyan" },
           { yol: "../kacak.pdf", tip: "application/pdf" },
+          { yol: "firma/3d/0123456789ab-model.glb", tip: "model/gltf-binary", icerik: "glTF" },
+          { yol: "firma/3d/0123456789ab-model.exe", tip: "model/gltf-binary" },
         ],
       },
     };
@@ -174,7 +186,8 @@ describe("yedekOlustur", () => {
     expect(strFromU8(z["dosyalar/firma/0123456789ab-beyan.pdf"])).toBe("beyan");
     expect(yedek.dosyalar.find((d) => d.yol.endsWith("kilavuz.pdf"))?.kovalar).toEqual(["kaynak", "yayin"]);
     expect(sayac.indirilen).not.toContain("yayin/firma/0123456789ab-kilavuz.pdf");
-    expect(atlananDosya.sort()).toEqual(["kaynak/firma/0123456789ab-betik.html", "yayin/../kacak.pdf"]);
+    expect(atlananDosya.sort()).toEqual(["kaynak/firma/0123456789ab-betik.html", "yayin/../kacak.pdf", "yayin/firma/3d/0123456789ab-model.exe"]);
+    expect(strFromU8(z["dosyalar/firma/3d/0123456789ab-model.glb"])).toBe("glTF");
     expect(Object.keys(z).some((a) => a.includes("betik") || a.includes("kacak"))).toBe(false);
     expect(yedekDenetle(JSON.parse(strFromU8(z["yedek.json"]))).hatalar).toEqual([]);
   });

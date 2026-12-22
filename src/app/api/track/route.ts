@@ -1,5 +1,6 @@
 // Sahip: B. Anonim ölçüm uç noktası. Kişisel veri alınmaz; geçersiz istek 400, büyük gövde 413, sınır aşımı 429.
 // Tabloya yalnızca bu uç nokta (servis rolüyle) yazar; anon rolün doğrudan yazma izni yok (migration 20261208100000).
+import { ilgiIsle } from "@/modules/bayi/ilgi";
 import { recordEvent } from "@/modules/olcum/server";
 import { sinirliGovdeOku } from "@/lib/govde";
 import { AZAMI_GOVDE, istemciAnahtari, izinVar, olcumSinirlari } from "@/modules/olcum/hiz";
@@ -36,6 +37,12 @@ export async function POST(request: Request) {
   } catch (err) {
     // Ölçüm hatası kullanıcıya yansımaz; sunucu günlüğüne yazılır.
     console.error("[track]", err instanceof Error ? err.message : err);
+  }
+  try {
+    // Potansiyel müşteri (AR yerleştirme, teklif): kaydet ve bildir. Ölçüm yazımından bağımsız.
+    await ilgiIsle(event, country);
+  } catch (err) {
+    console.error("[ilgi]", err instanceof Error ? err.message : err);
   }
   return new Response(null, { status: 204 });
 }

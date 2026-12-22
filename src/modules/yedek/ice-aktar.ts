@@ -95,6 +95,20 @@ async function dosyalariYukle(sb: SupabaseClient, y: Yedek, baytlar: Map<string,
   }
 }
 
+/** Hedefte olmayan bayiler eklenir (kod aynıysa dokunulmaz); satış adresi yalnızca boşsa yazılır. */
+async function bayileriEkle(sb: SupabaseClient, firmaId: string, f: YedekFirma, r: Rapor) {
+  const e1 = f.bayiler?.length
+    ? (
+        await sb.from("dealers").upsert(
+          f.bayiler.map((b) => ({ company_id: firmaId, code: b.kod, name: b.ad, whatsapp: b.whatsapp, email: b.eposta, locale: b.dil, active: b.acik })),
+          { onConflict: "company_id,code", ignoreDuplicates: true },
+        )
+      ).error
+    : null;
+  const e2 = f.satisEposta ? (await sb.from("lead_contacts").upsert({ company_id: firmaId, email: f.satisEposta }, { onConflict: "company_id", ignoreDuplicates: true })).error : null;
+  if (e1 || e2) sorun(r, `${f.slug}: bayiler alınamadı: ${(e1 ?? e2)!.message}`);
+}
+
 async function firmaEkle(sb: SupabaseClient, f: YedekFirma, r: Rapor): Promise<string | null> {
   const var_ = await sb
     .from("companies")
@@ -367,6 +381,7 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
       try {
         const firmaId = await firmaEkle(sb, f, r);
         if (!firmaId) continue;
+        await bayileriEkle(sb, firmaId, f, r);
         for (const u of f.urunler) {
           try {
             const urun = await urunEkle(sb, firmaId, u, r);
