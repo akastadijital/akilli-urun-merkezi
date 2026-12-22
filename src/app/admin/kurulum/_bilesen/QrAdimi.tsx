@@ -12,16 +12,18 @@ export function QrAdimi({
   firma,
   urun,
   test,
-  siteVar,
+  kok,
   geri,
 }: {
   firma: string;
   urun: { slug: string; ad: string; model: string };
   test: boolean;
-  siteVar: boolean;
+  /** QR'ın taşıdığı kök adres: müşterinin doğrulanmış alan adı ya da site; yoksa null */
+  kok: string | null;
   geri: string;
 }) {
   const png = `/admin/kurulum/${firma}/qr/${urun.slug}`;
+  const siteVar = kok !== null;
   return (
     <div className="mt-8 flex max-w-xl flex-col gap-6 print:mt-0">
       <A4Stili />
@@ -46,7 +48,9 @@ export function QrAdimi({
         <figcaption className="mt-2 min-w-0">
           <p className={`${BASLIK_YAZISI} text-lg leading-tight font-semibold break-words`}>{urun.ad}</p>
           <p className="text-sm break-words">Model: {urun.model}</p>
-          <p className="mt-1 text-xs break-all text-[#3d4a57]">/p/{urun.slug}</p>
+          <p className="mt-1 text-xs break-all text-[#3d4a57]">
+            {kok ? new URL(kok).host : ""}/p/{urun.slug}
+          </p>
           {!siteVar && <p className="mt-1 text-xs font-semibold text-[#b3261e]">Site adresi yok: QR geçici</p>}
         </figcaption>
       </figure>

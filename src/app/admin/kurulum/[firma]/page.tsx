@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { SITE_URL } from "@/app/(site)/site";
+import { firmaKoku } from "@/modules/panel/firma-koku";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { kaliteDegerlendir } from "@/lib/manual/kalite";
 import { kaliteGirdisi, kontrolMaddeleri } from "@/modules/kurulum/akis";
@@ -154,7 +155,7 @@ function FirmaSaltOkunur({ t }: { t: KurulumTaslagi }) {
   );
 }
 
-function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: number }) {
+async function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: number }) {
   const baglanti = (n: number) => (n <= 2 ? yol(t.firmaSlug, `?adim=${n}`) : yol(t.firmaSlug, `?urun=${u.slug}&adim=${n}`));
   return (
     <>
@@ -204,7 +205,7 @@ function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; adim: nu
           firma={t.firmaSlug}
           urun={{ slug: u.slug, ad: u.ad, model: u.model }}
           test={ortamBilgisi().ortam !== "CANLI"}
-          siteVar={SITE_URL !== null}
+          kok={await firmaKoku(t.firmaSlug, SITE_URL)}
           geri={baglanti(7)}
         />
       )}

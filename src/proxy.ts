@@ -1,8 +1,10 @@
 // ORTAK dosya: Next.js projede tek bir proxy (eski adıyla middleware) dosyasına izin verir.
-// /admin (B) korumasını ve /admin dışındaki (herkese açık) sunucu eylemlerinin gövde sınırını yapar; başka yol
+// /admin (B) korumasını, /admin dışındaki (herkese açık) sunucu eylemlerinin gövde sınırını ve müşteri alan adını
+// (qr.firma.com, src/lib/alan-adi.ts) yapar; başka yol
 // eklenecekse matcher'a ekleyip dallandırın.
 import { type NextRequest, NextResponse } from "next/server";
 import { adminYetkisi } from "./app/admin/yetki";
+import { alanAdiFirmasi, FIRMA_BASLIGI, yabanciAlan } from "./lib/alan-adi";
 import { allowRequest, createRateLimiter, recentCount } from "./lib/ai/ratelimit";
 import { istemciIp } from "./lib/hiz-siniri";
 
@@ -66,7 +68,31 @@ function parolaKilidi(
   return YETKI_GEREKLI();
 }
 
-export function proxy(request: NextRequest) {
+/** Müşterinin alan adında yalnızca o firma vardır: kök adres firma sayfası; panel, demo ve başka firmanın sayfası yok. */
+async function alanAdiKapisi(request: NextRequest, alan: string): Promise<NextResponse> {
+  const firma = await alanAdiFirmasi(alan);
+  if (!firma) return kapi(request);
+  const yol = request.nextUrl.pathname;
+  const basliklar = new Headers(request.headers);
+  basliklar.set(FIRMA_BASLIGI, firma);
+  if (yol === "/") {
+    const hedef = request.nextUrl.clone();
+    hedef.pathname = `/c/${firma}`;
+    return NextResponse.rewrite(hedef, { request: { headers: basliklar } });
+  }
+  if (adminYolu(yol) || yol.startsWith("/demo/") || (yol.startsWith("/c/") && yol.replace(/\/$/, "") !== `/c/${firma}`))
+    return new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  // Ürünün bu firmanın olup olmadığına sayfa bakar (ürünü zaten okuyor).
+  if (yol.startsWith("/p/")) return NextResponse.next({ request: { headers: basliklar } });
+  return kapi(request);
+}
+
+export function proxy(request: NextRequest): NextResponse | Promise<NextResponse> {
+  const alan = yabanciAlan(request.headers.get("host"));
+  return alan ? alanAdiKapisi(request, alan) : kapi(request);
+}
+
+export function kapi(request: NextRequest): NextResponse {
   if (olasiEylem(request)) {
     const ham = request.headers.get("content-length");
     const n = ham === null ? Number.NaN : Number(ham);
@@ -102,6 +128,11 @@ export const config = {
   matcher: [
     "/admin",
     "/admin/:path*",
+    // Müşteri alan adı (qr.firma.com): sayfa istekleri. Sitenin kendi adresinde yalnızca başlık karşılaştırılır.
+    "/",
+    "/p/:path*",
+    "/c/:path*",
+    "/demo/:path*",
     // Herkese açık sunucu eylemi istekleri (gövde sınırı); sayfa ve statik dosya istekleri proxy'den geçmez.
     { source: "/((?!admin|_next/static|_next/image).*)", has: [{ type: "header", key: "next-action" }] },
     // Başlıksız form gövdesi de Next'te olası eylemdir (olasiEylem): aynı sınır. Next de türü küçük harfle

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { TEMA, YUZEY } from "@/app/_tema/tema";
+import { FIRMA_BASLIGI } from "@/lib/alan-adi";
 import { getProductPage } from "@/lib/data";
 import { sayfaDiliSec } from "@/lib/i18n";
 import { sayfaBasligi } from "@/lib/sayfa-basligi";
@@ -42,6 +43,9 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/p/[slug
   const sayfa = await urunSayfasi(slug);
   if (!sayfa) notFound();
   const { product, company } = sayfa;
+  // Müşterinin alan adında (qr.firma.com) yalnızca o firmanın ürünü açılır.
+  const alanFirmasi = h.get(FIRMA_BASLIGI);
+  if (alanFirmasi && alanFirmasi !== product.companySlug) notFound();
   // 3D isteğe bağlı: okunamazsa sekme çıkmaz, kılavuz ve asistan çalışır.
   const model = product.model3dUrl ? await modelGetir(slug, dil).catch(() => null) : null;
 

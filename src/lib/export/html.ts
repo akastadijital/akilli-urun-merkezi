@@ -20,6 +20,8 @@ export interface ExportManual {
   revision: string;
   publishedAt: string | null;
   pdfUrl: string | null;
+  /** Teslim paketinde: HTML ile aynı klasördeki PDF dosyasının adı (adres yerine) */
+  pdfDosya?: string | null;
   /** Boş: henüz onaylanmamış (çevirinin onaya giden PDF'i; panel) */
   approvedBy: string;
   approvedAt: string | null;
@@ -171,7 +173,7 @@ export function exportFileName(slug: string, m: Pick<ExportManual, "locale" | "r
 
 export function renderManualHtml(m: ExportManual): string {
   const t = L[m.locale];
-  const pdf = safeHttpUrl(m.pdfUrl);
+  const pdf = m.pdfDosya && /^[\w.-]+\.pdf$/.test(m.pdfDosya) ? m.pdfDosya : safeHttpUrl(m.pdfUrl);
   const sections = m.chunks
     .map((c, i) => {
       // İşlemenin böldüğü bölüm ("Temizlik (part 2)") tek başlık altında akar; sayfası değiştiyse yazılır.

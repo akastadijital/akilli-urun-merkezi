@@ -25,6 +25,9 @@ export interface FirmaDetay {
   /** Servis kanalları (companies.service_whatsapp / service_email); yoksa null */
   whatsapp: string | null;
   eposta: string | null;
+  /** Müşterinin kendi alan adı (qr.firma.com) ve bu sunucuya geldiği doğrulandı mı */
+  alanAdi: string | null;
+  alanDogrulandi: boolean;
   urunler: UrunSatiri[];
 }
 
@@ -33,6 +36,8 @@ export interface FirmaSatiri {
   name: string;
   service_whatsapp?: string | null;
   service_email?: string | null;
+  custom_domain?: string | null;
+  domain_verified_at?: string | null;
 }
 export interface UrunKaydi {
   id: string;
@@ -111,6 +116,8 @@ export function firmaDetayEsle(
     ad: firma.name,
     whatsapp: firma.service_whatsapp ?? null,
     eposta: firma.service_email ?? null,
+    alanAdi: firma.custom_domain ?? null,
+    alanDogrulandi: Boolean(firma.domain_verified_at),
     urunler: satirlar,
   };
 }
@@ -124,7 +131,7 @@ export async function firmaDetay(
   try {
     const f = await sb
       .from("companies")
-      .select("id, slug, name, service_whatsapp, service_email")
+      .select("id, slug, name, service_whatsapp, service_email, custom_domain, domain_verified_at")
       .eq("slug", slug)
       .maybeSingle();
     if (f.error) throw f.error;

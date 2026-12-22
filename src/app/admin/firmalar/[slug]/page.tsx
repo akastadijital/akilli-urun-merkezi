@@ -6,6 +6,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { firmaDetay, type UrunSatiri } from "@/modules/panel/firma-detay";
 import { Bos, Yok } from "../../_panel/Parcalar";
+import { SITE_URL } from "@/app/(site)/site";
+import { AlanAdiFormu } from "./AlanAdiFormu";
 import { IletisimFormu } from "./IletisimFormu";
 import {
   AYRAC,
@@ -82,9 +84,15 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
         >
           Ürün ekle
         </Link>
+        {yayinda > 0 && (
+          <a href={`/admin/firmalar/${encodeURIComponent(slug)}/teslim`} className={`mt-3 ml-5 inline-block rounded-[2px] text-sm underline-offset-4 hover:underline ${VURGU} ${ODAK}`}>
+            Teslim paketini indir
+          </a>
+        )}
       </header>
       <section className={`mt-6 rounded-xl px-6 pb-6 ${YUZEY}`}>
         <IletisimFormu firma={f.slug} whatsapp={f.whatsapp} eposta={f.eposta} />
+        <AlanAdiFormu firma={f.slug} alan={f.alanAdi} dogrulandi={f.alanDogrulandi} siteAlani={SITE_URL ? new URL(SITE_URL).host : null} />
       </section>
       {f.urunler.length === 0 ? (
         <Bos>Bu firmaya henüz ürün eklenmemiş.</Bos>
@@ -128,6 +136,15 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
               </ul>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 {u.uc3d && <span className={SOLUK}>3D var</span>}
+                {u.durum === "yayında" && (
+                  <a
+                    href={`/admin/kurulum/${encodeURIComponent(slug)}/qr/${encodeURIComponent(u.slug)}`}
+                    download={`${u.slug}-qr.png`}
+                    className={`rounded-[2px] underline-offset-4 hover:underline ${VURGU} ${ODAK}`}
+                  >
+                    QR indir
+                  </a>
+                )}
                 <Link
                   href={`/admin/firmalar/${encodeURIComponent(slug)}/3d/${encodeURIComponent(u.slug)}`}
                   className={`rounded-[2px] underline-offset-4 hover:underline ${VURGU} ${ODAK}`}
