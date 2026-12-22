@@ -133,6 +133,8 @@ test.describe("/p/pk-200 servis asistanı", () => {
         },
       }),
     );
+    // Türkçe servis özeti hazırlanamazsa sabit özet ve bağlantı kalır.
+    await page.route("**/api/servis-ozeti", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
     await page.goto("/p/pk-200");
     // Hidrasyon bitsin, efektler çalışsın; hiçbir etkileşim olmadan sayfa kaymamalı (boş sohbette scrollIntoView yok).
     await page.waitForFunction(() => {
@@ -301,7 +303,7 @@ test.describe("etkileşimli teşhis (375px)", () => {
     const olay = page.waitForRequest((r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"chat_escalation"'));
     await kart.getByRole("button", { name: "Sorun sürüyor" }).click();
     await expect(page.getByTestId("sohbet-kontrol-sonuc")).toContainText("yetkili servise");
-    await expect(kart.getByRole("button")).toHaveCount(0);
+    await expect(kart.getByRole("button", { name: "Sorun sürüyor" })).toHaveCount(0);
     await expect(maddeler).toHaveCount(3);
     await olay;
     expect(await taşma(page)).toBeLessThanOrEqual(0);
@@ -365,7 +367,7 @@ for (const locale of ["tr-TR", "en-US", "de-DE"])
     const ctx = await browser.newContext({ locale, viewport: { width: 375, height: 812 } });
     const page = await ctx.newPage();
     await page.goto("/p/pk-200");
-    const kutu = page.locator("section[aria-labelledby=assistant] input");
+    const kutu = page.locator("section[aria-labelledby=assistant] input:not([type=file])");
     // Akışlı sayfada bölüm önce gizli gelir; gizliyken genişlik 0 ölçülür.
     await expect(kutu).toBeVisible();
     const { metin, tasma } = await kutu.evaluate((e: HTMLInputElement) => {
@@ -379,3 +381,154 @@ for (const locale of ["tr-TR", "en-US", "de-DE"])
     expect(tasma).toBeLessThanOrEqual(-10); // telefonların yazı tipi genişliği farklı: pay bırak
     await ctx.close();
   });
+
+// Saha standartları (kararlar.md 2026-12-22): operatörün dili, servise Türkçe özet, fotoğraf, 3D parça soruları.
+async function yabanciSayfa(browser: import("@playwright/test").Browser, dil: string) {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: dil, extraHTTPHeaders: { "accept-language": dil } });
+  return { ctx, page: await ctx.newPage() };
+}
+
+const LEHCE_CEVAP = {
+  answer: "1. Zatrzymaj taśmę.\n2. Usuń resztki produktu.",
+  lang: "pl",
+  original: { lang: "tr", text: "1. Bandı durdurun.\n2. Ürün kalıntısını temizleyin." },
+  steps: [
+    { no: 1, text: "Zatrzymaj taśmę.", sources: [{ chunkId: "c2", pageStart: 20, sectionTitle: "Hata kodları" }] },
+    { no: 2, text: "Usuń resztki produktu.", sources: [{ chunkId: "c3", pageStart: 21, sectionTitle: "Hata kodları" }] },
+  ],
+  sources: [
+    { chunkId: "c2", pageStart: 20, sectionTitle: "Hata kodları" },
+    { chunkId: "c3", pageStart: 21, sectionTitle: "Hata kodları" },
+  ],
+  risk: false,
+  handoff: false,
+};
+const OZET = "Makine: Paketleme Makinesi PK-200\nBelirti / kod: Makine durdu, ekranda E-12\nDenenenler: Bant durduruldu\nServise aktarma nedeni: Operatör servise ulaşmak istedi.";
+
+test.describe("saha standartları (375px)", () => {
+  test("Lehçe operatör: arayüz ve adımlar Lehçe, her adımda sayfa, özgün metin bir dokunuşta; servise Türkçe özet WhatsApp ve e-postayla", async ({ browser }) => {
+    const { ctx, page } = await yabanciSayfa(browser, "pl-PL");
+    await page.route("**/api/chat", (r) => r.fulfill({ json: LEHCE_CEVAP }));
+    const ozetIstegi = page.waitForRequest("**/api/servis-ozeti");
+    await page.route("**/api/servis-ozeti", (r) => r.fulfill({ json: { metin: OZET, kaynak: "llm" } }));
+    await page.goto("/p/pk-200");
+    await page.getByLabel("Twoje pytanie").fill("maszyna stoi, E-12");
+    await page.getByRole("button", { name: "Wyślij" }).click();
+    const adimlar = page.getByTestId("sohbet-adimlar").getByRole("listitem");
+    await expect(adimlar).toHaveCount(2);
+    await expect(adimlar.nth(0)).toContainText("1.");
+    await expect(adimlar.nth(0)).toContainText("(s. 20)");
+    await expect(adimlar.nth(1)).toContainText("(s. 21)");
+    await page.getByText("Tekst oryginalny w języku instrukcji").click();
+    await expect(page.getByText("Bandı durdurun.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Przekaż do serwisu" }).click();
+    const govde = JSON.parse((await ozetIstegi).postData() ?? "{}");
+    expect(govde).toMatchObject({ productSlug: "pk-200", neden: "request" });
+    expect(govde.history.map((h: { text: string }) => h.text)).toEqual(["maszyna stoi, E-12", LEHCE_CEVAP.original.text]);
+    await expect(page.getByTestId("servis-ozeti")).toHaveText(OZET);
+    const kart = page.getByTestId("servis-karti");
+    await expect(kart.getByRole("button", { name: "Kopiuj" })).toBeVisible();
+    for (const b of await kart.locator("a, button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
+  test("Arapça operatör: panel sağdan sola, taşma yok", async ({ browser }) => {
+    const { ctx, page } = await yabanciSayfa(browser, "ar");
+    await page.route("**/api/chat", (r) =>
+      r.fulfill({ json: { answer: "أوقف السير.", lang: "ar", original: { lang: "tr", text: "Bandı durdurun." }, sources: [{ chunkId: "c2", pageStart: 20 }], risk: false, handoff: false } }),
+    );
+    await page.goto("/p/pk-200");
+    await page.getByLabel("سؤالك").fill("الآلة توقفت E-12");
+    await page.getByRole("button", { name: "إرسال" }).click();
+    const cevap = page.getByText("أوقف السير.");
+    await expect(cevap).toBeVisible();
+    expect(await cevap.evaluate((el) => getComputedStyle(el).direction)).toBe("rtl");
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
+  test("çevrilmiş seçeneğe dokununca kılavuz dilindeki seçenek ve cevabın dili gider", async ({ browser }) => {
+    const { ctx, page } = await yabanciSayfa(browser, "fr-FR");
+    const govdeler: { question: string; lang?: string }[] = [];
+    await page.route("**/api/chat", async (r) => {
+      govdeler.push(JSON.parse(r.request().postData() ?? "{}"));
+      await r.fulfill({
+        json: { answer: "Où ?", followUp: "Où ?", choices: ["À gauche", "À droite"], choiceSources: [null, null], lang: "fr", original: { lang: "tr", text: "Nerede?", choices: ["Solda", "Sağda"] }, sources: [], risk: false, handoff: false },
+      });
+    });
+    await page.goto("/p/pk-200");
+    await page.getByLabel("Votre question").fill("ça fuit");
+    await page.getByRole("button", { name: "Envoyer" }).click();
+    await page.getByRole("button", { name: "À droite" }).click();
+    await expect.poll(() => govdeler.length).toBe(2);
+    expect(govdeler[1]).toMatchObject({ question: "Sağda", lang: "fr" });
+    await ctx.close();
+  });
+
+  // 40×30 düz gri PNG: tarayıcı çözer, küçültür ve JPEG olarak gönderir.
+  const resim = async (page: Page) =>
+    Buffer.from(
+      await page.evaluate(() => {
+        const c = document.createElement("canvas");
+        c.width = 400;
+        c.height = 300;
+        c.getContext("2d")!.fillRect(0, 0, 200, 300);
+        return c.toDataURL("image/png").split(",")[1];
+      }),
+      "base64",
+    );
+
+  test("fotoğraf: okunan kod onaylanmadan soru olmaz; onaylanınca soru gider", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const sorular: string[] = [];
+    await page.route("**/api/chat", async (r) => {
+      sorular.push(JSON.parse(r.request().postData() ?? "{}").question);
+      await r.fulfill({ json: { answer: "Bandı durdurun.", lang: "tr", sources: [{ chunkId: "c2", pageStart: 20 }], risk: false, handoff: false } });
+    });
+    const foto = page.waitForRequest("**/api/foto");
+    await page.route("**/api/foto", (r) => r.fulfill({ json: { yeterli: true, kodlar: ["E-12"], ekran: "", gorulen: "Kırmızı lamba yanıyor." } }));
+    await page.goto("/p/pk-200");
+    await expect(page.getByRole("button", { name: "Fotoğraf çek" })).toBeVisible();
+    await page.getByTestId("foto-girdi").setInputFiles({ name: "ekran.png", mimeType: "image/png", buffer: await resim(page) });
+    const govde = JSON.parse((await foto).postData() ?? "{}");
+    expect(govde.gorsel.tur).toBe("image/jpeg");
+    expect(govde.gorsel.veri).toMatch(/^\/9j\//);
+    await expect(page.getByTestId("foto-kod")).toHaveText("E-12");
+    await expect(page.getByTestId("foto-karti")).toContainText("Makinenin ekranıyla karşılaştırın");
+    expect(sorular).toEqual([]);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "Doğru, devam et" }).click();
+    await expect(page.getByText("Bandı durdurun.")).toBeVisible();
+    expect(sorular).toEqual(["Ekranda şu kod yazıyor: E-12. Kırmızı lamba yanıyor."]);
+    await ctx.close();
+  });
+
+  test("bulanık fotoğraf: kod gösterilmez, nasıl yeniden çekileceği söylenir", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.route("**/api/foto", (r) => r.fulfill({ json: { yeterli: false, sorun: "blurry", kodlar: [], ekran: "", gorulen: "" } }));
+    await page.goto("/p/pk-200");
+    await expect(page.getByRole("button", { name: "Fotoğraf çek" })).toBeVisible();
+    await page.getByTestId("foto-girdi").setInputFiles({ name: "ekran.png", mimeType: "image/png", buffer: await resim(page) });
+    await expect(page.getByTestId("foto-karti")).toContainText("Telefonu iki elle sabit tutun");
+    await expect(page.getByTestId("foto-kod")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Doğru, devam et" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Yazarak anlatacağım" }).click();
+    await expect(page.getByLabel("Sorunuz")).toBeFocused();
+    await ctx.close();
+  });
+
+  test("3D'de parçaya dokununca o parçanın soruları bir dokunuşta; soru parça bağlamıyla gider", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.goto("/p/pk-200");
+    await page.getByRole("button", { name: "Basınç sensörü" }).click();
+    const sorular = page.getByTestId("sohbet-parca-sorulari").getByRole("button");
+    await expect(sorular).toHaveCount(3);
+    const istek = page.waitForRequest((r) => r.url().endsWith("/api/chat"));
+    await sorular.nth(2).click();
+    expect(JSON.parse((await istek).postData() ?? "{}")).toMatchObject({ partContext: "basinc_sensoru", question: "Bu parçanın bakımı nasıl yapılır?" });
+    await expect(page.getByTestId("sohbet-parca-sorulari")).toHaveCount(0);
+    await ctx.close();
+  });
+});

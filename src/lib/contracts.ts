@@ -88,12 +88,54 @@ export interface ChatAnswer {
    * dilinde; servis baştan sormasın. Seçili 3D parçayı sunucu yazmaz: istemci kendi gösterdiği parça adıyla ekler.
    */
   serviceSummary?: string;
+  /** Yalnızca handoff'ta: neden servise aktarıldı. Türkçe servis özetine (`/api/servis-ozeti`) sabit cümle olarak girer. */
+  handoffReason?: HandoffReason;
+  /**
+   * Cevabın cümleleri, her biri dayandığı kılavuz sayfasıyla (`checks` yoksa). Arayüz her cümlenin yanında sayfasını gösterir;
+   * `answer` yine cevabın tam metnidir.
+   */
+  steps?: ChatStep[];
+  /** Cevabın dili (ISO 639-1): kullanıcı hangi dilde yazdıysa. Sayfa dilleri (tr/en/de) dışında da olabilir ("pl", "ar"). */
+  lang?: string;
+  /**
+   * Cevap çeviriyse kılavuzun dilindeki denetlenmiş özgün metni (uyarı dahil) ve özgün seçenekler. Arayüz "özgün metin" olarak
+   * açılır gösterir; sonraki istekte geçmişe ve seçilen seçeneğin sorusuna ÇEVİRİ değil bu metin gider.
+   */
+  original?: { lang: Locale; text: string; choices?: string[] };
+}
+
+/**
+ * Aktarma nedeni: kılavuzda yok · adımlar denendi, sürüyor · emniyet donanımını atlatma isteği · fiyat/yedek parça ·
+ * teknik sorun · kullanıcı kendisi servis istedi.
+ */
+export type HandoffReason = "not_found" | "tried" | "safety" | "price" | "technical" | "request";
+
+/** Fotoğraf neden güvenle okunamadı: bulanık, karanlık, yansıma, uzak, kadraj dışı, ilgisiz. Arayüz nasıl yeniden çekileceğini söyler. */
+export type FotoSorunu = "blurry" | "dark" | "glare" | "far" | "cut" | "unrelated";
+
+/**
+ * `POST /api/foto` cevabı: fotoğrafta KESİN okunanlar. `yeterli` false ise hiçbir içerik gelmez (yarım okunan kod gösterilmez).
+ * Kullanıcı onaylamadan soru olmaz; fotoğraf saklanmaz.
+ */
+export interface FotoOkuma {
+  yeterli: boolean;
+  sorun?: FotoSorunu;
+  kodlar: string[];
+  /** Ekrandaki öbür yazı, birebir */
+  ekran: string;
+  /** Kullanıcının dilinde tek cümle: yanan lamba, görünen parça */
+  gorulen: string;
 }
 
 /** Adım adım kontrolün bir maddesi: kullanıcının dilinde, kılavuzdan cümle cümle dayanaklı metin ve dayandığı sayfalar. */
 export interface ChatCheck {
   text: string;
   sources: ChatSource[];
+}
+
+/** Cevabın bir cümlesi, kendi kılavuz sayfasıyla. `no`: yapılacak iş adımıysa sıra numarası (açıklama ve önlemde yok). */
+export interface ChatStep extends ChatCheck {
+  no?: number;
 }
 
 /** Sohbet geçmişi turu. Yalnızca tarayıcıda tutulur; sunucu saklamaz. */
@@ -118,4 +160,6 @@ export interface ChatRequest {
    * o ürünün onaylı parçalarından biriyse LLM'e mutlaka gider; başka hiçbir etkisi yoktur.
    */
   choiceChunkId?: string;
+  /** Yalnızca çevrilmiş bir seçeneğe dokununca: cevabın dili (`ChatAnswer.lang`). `question` o zaman özgün seçenek metnidir. */
+  lang?: string;
 }

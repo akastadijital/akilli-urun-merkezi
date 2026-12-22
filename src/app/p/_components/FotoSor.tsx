@@ -1,0 +1,169 @@
+"use client";
+// Sahip: A. Fotoğrafla soru (kararlar.md 2026-12-22). Fotoğraftan yalnızca KESİN okunan gösterilir; kullanıcı ekranla karşılaştırıp
+// onaylamadan soru olmaz. Okunamıyorsa neden ve nasıl yeniden çekileceği söylenir. Fotoğraf saklanmaz.
+import { useEffect, useRef, useState } from "react";
+import type { FotoOkuma } from "@/lib/contracts";
+import { oturumKimligi } from "@/lib/oturum";
+import type { ChatStrings } from "./chat-strings";
+import { fotoKucult } from "./foto-kucult";
+
+const ZAMAN_ASIMI_MS = 40_000;
+
+type Durum = { tur: "okunuyor" } | { tur: "okundu"; okuma: FotoOkuma } | { tur: "hata"; mesaj: string };
+
+/** Onaylanan okumadan soru: kod, ekrandaki yazı ve gözlem (hepsi kullanıcının gördüğü ve onayladığı metin). */
+export function okumadanSoru(o: FotoOkuma, t: ChatStrings, yazilan = ""): string {
+  return [
+    o.kodlar.length > 0 ? t.photoCode(o.kodlar.join(", ")) : "",
+    o.ekran && !o.kodlar.includes(o.ekran) ? t.photoText(o.ekran) : "",
+    o.gorulen,
+    yazilan.trim(),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+const DUGME = "min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium disabled:opacity-40 dark:border-neutral-700";
+
+export function FotoSor({
+  t,
+  dil,
+  mesgul,
+  onOnay,
+  onYaz,
+}: {
+  t: ChatStrings;
+  /** Gözlem cümlesinin dili (ISO 639-1) */
+  dil: string;
+  mesgul: boolean;
+  /** Kullanıcı okunanı onayladı */
+  onOnay: (o: FotoOkuma) => void;
+  /** Kullanıcı elle yazacak: giriş kutusuna odaklan */
+  onYaz: () => void;
+}) {
+  const [durum, setDurum] = useState<Durum | null>(null);
+  const [onizleme, setOnizleme] = useState<string | null>(null);
+  const girdi = useRef<HTMLInputElement | null>(null);
+  const sira = useRef(0);
+
+  useEffect(() => {
+    if (!onizleme) return;
+    return () => URL.revokeObjectURL(onizleme);
+  }, [onizleme]);
+
+  function kapat() {
+    sira.current++;
+    setDurum(null);
+    setOnizleme(null);
+  }
+
+  async function oku(dosya: File) {
+    const benim = ++sira.current;
+    setDurum({ tur: "okunuyor" });
+    setOnizleme(URL.createObjectURL(dosya));
+    let sonuc: Durum;
+    const iptal = new AbortController();
+    const sure = setTimeout(() => iptal.abort(), ZAMAN_ASIMI_MS);
+    try {
+      const gorsel = await fotoKucult(dosya);
+      const res = await fetch("/api/foto", {
+        method: "POST",
+        signal: iptal.signal,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sessionId: oturumKimligi(), lang: dil, gorsel }),
+      });
+      const o = res.ok ? ((await res.json()) as FotoOkuma) : null;
+      sonuc =
+        o && typeof o.yeterli === "boolean" && Array.isArray(o.kodlar)
+          ? { tur: "okundu", okuma: o }
+          : { tur: "hata", mesaj: res.status === 429 ? t.rateLimited : t.photoFailed };
+    } catch {
+      sonuc = { tur: "hata", mesaj: navigator.onLine === false ? t.offline : t.photoFailed };
+    } finally {
+      clearTimeout(sure);
+    }
+    if (benim === sira.current) setDurum(sonuc);
+  }
+
+  const okuma = durum?.tur === "okundu" ? durum.okuma : null;
+  return (
+    <>
+      <input
+        ref={girdi}
+        type="file"
+        accept="image/*"
+        data-testid="foto-girdi"
+        className="hidden"
+        onChange={(e) => {
+          const d = e.target.files?.[0];
+          e.target.value = "";
+          if (d) void oku(d);
+        }}
+      />
+      {!durum && (
+        <button type="button" disabled={mesgul} onClick={() => girdi.current?.click()} className={`${DUGME} inline-flex items-center gap-2 self-start`}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+            <path d="M4 7h3.2l1.6-2.5h6.4L16.8 7H20a1 1 0 0 1 1 1v10.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
+            <circle cx="12" cy="13" r="3.8" />
+          </svg>
+          {t.photo}
+        </button>
+      )}
+      {durum && (
+        <div data-testid="foto-karti" role="status" className="flex flex-col gap-2 rounded-lg border border-neutral-300 px-3 py-3 text-sm dark:border-neutral-700">
+          {onizleme && (
+            // eslint-disable-next-line @next/next/no-img-element -- cihazdaki dosyanın önizlemesi (blob:), sunucudan gelmez
+            <img src={onizleme} alt="" className="max-h-48 w-full rounded object-contain" />
+          )}
+          {durum.tur === "okunuyor" && <p>{t.photoReading}</p>}
+          {durum.tur === "hata" && <p>{durum.mesaj}</p>}
+          {okuma && !okuma.yeterli && <p className="font-medium">{t.photoProblem[okuma.sorun ?? "blurry"]}</p>}
+          {okuma?.yeterli && (
+            <>
+              <p className="font-medium">{t.photoRead}</p>
+              {okuma.kodlar.length > 0 && (
+                <p data-testid="foto-kod" dir="ltr" className="font-mono text-2xl font-semibold tracking-wide break-words">
+                  {okuma.kodlar.join("  ")}
+                </p>
+              )}
+              {okuma.ekran && !okuma.kodlar.includes(okuma.ekran) && <p dir="auto" className="break-words [overflow-wrap:anywhere]">“{okuma.ekran}”</p>}
+              {okuma.gorulen && <p dir="auto" className="break-words">{okuma.gorulen}</p>}
+              <p className="text-neutral-600 dark:text-neutral-400">{t.photoCheck}</p>
+            </>
+          )}
+          {durum.tur !== "okunuyor" && (
+            <div className="flex flex-wrap gap-2">
+              {okuma?.yeterli ? (
+                <button
+                  type="button"
+                  disabled={mesgul}
+                  onClick={() => {
+                    kapat();
+                    onOnay(okuma);
+                  }}
+                  className="min-h-11 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+                >
+                  {t.photoConfirm}
+                </button>
+              ) : (
+                <button type="button" onClick={() => girdi.current?.click()} className={DUGME}>
+                  {t.photo}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  kapat();
+                  onYaz();
+                }}
+                className={DUGME}
+              >
+                {okuma?.yeterli ? t.photoWrong : t.photoWrite}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

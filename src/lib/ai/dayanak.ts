@@ -1148,7 +1148,12 @@ export const parcalariBirlestir = (parcalar: string[]) => birlestir(parcalar, fa
 function birlestir(parcalar: string[], yenidenSirala: boolean): string {
   let out = "";
   let no = 0;
+  let onceki = "";
   for (const ham of parcalar) {
+    // LLM aynı cümleyi art arda iki kez yazabiliyor ("Plug it into the socket. Plug it into the socket."): yinelenen gösterilmez.
+    const yalin = duz(maddesiz(ham));
+    if (yalin && yalin === onceki) continue;
+    onceki = yalin;
     const p = !yenidenSirala ? ham : ham.replace(/^(\s*)\d{1,2}([.)]\s)/, (_m, bas: string, ek: string) => `${bas}${++no}${ek}`);
     if (!out) out = p;
     else if (/^\s*(?:[-*•–]|\d{1,2}[.)])\s/.test(p) || /:$/.test(out)) out += `\n${p}`;

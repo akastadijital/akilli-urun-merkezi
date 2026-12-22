@@ -331,7 +331,7 @@ describe("tam kılavuz modu (deney)", () => {
       const olaylar: string[] = [];
       const logs: ChatLogEntry[] = [];
       const { p } = sahte(`{"answer":"Hold switch 3 and turn the power ON to see the last error code.","sourceIds":["e2"],"warnings":["${u}"]}`);
-      const a = await answerQuestion(req("can I bypass the safety switch to see the error", { locale: "en" }), {
+      const a = await answerQuestion(req("is there a high voltage risk when I look at the last error", { locale: "en" }), {
         store: enStore,
         provider: p,
         mod: "tam",
@@ -392,13 +392,14 @@ describe("tam kılavuz modu (deney)", () => {
     });
   });
 
-  it("3D'de seçilen parça tam modda LLM'e söylenir; kılavuzda olmayan etiket gitmez (Ö3)", async () => {
+  it("3D'de seçilen parça tam modda LLM'e söylenir; kılavuzda etiketsiz parçanın yalnızca adı gider, bölüm uydurulmaz (Ö3)", async () => {
     const { p, cagrilar } = sahte('{"answer":"","sourceIds":[],"warnings":[]}');
     await answerQuestion(req("bunu nasıl temizlerim", { partContext: "basinc_sensoru" }), { store, provider: p, mod: "tam" });
     expect(cagrilar[0].user).toContain('SELECTED PART (3D view): the user tapped the machine part "basinc_sensoru" (passages id=c1)');
     const b = sahte('{"answer":"","sourceIds":[],"warnings":[]}');
     await answerQuestion(req("bunu nasıl temizlerim", { partContext: "olmayan_parca" }), { store, provider: b.p, mod: "tam" });
-    expect(b.cagrilar[0].user).not.toContain("SELECTED PART");
+    expect(b.cagrilar[0].user).toContain('the user tapped the machine part "olmayan parca"');
+    expect(b.cagrilar[0].user).not.toContain("(passages");
   });
 
   describe("düzeltme turu: sayı aklama koruması (madde 2) ve güvenilmez blok (madde 5)", () => {

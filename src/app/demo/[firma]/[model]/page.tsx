@@ -76,6 +76,7 @@ async function DemoContent({ params }: { params: Promise<{ firma: string; model:
         locale={locale}
         title={t.assistantTitle}
         serviceHref={serviceHref}
+        serviceEmail={company?.serviceEmail || null}
         ornekSorular={product.slug === ORNEK_SLUG ? ORNEK_SORULAR[locale] : undefined}
       />
     </div>

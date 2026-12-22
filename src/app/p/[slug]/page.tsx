@@ -208,6 +208,7 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
         title={t.assistantTitle}
         show3d={Boolean(product.model3dUrl)}
         serviceHref={whatsappHref}
+        serviceEmail={company?.serviceEmail || null}
       />
 
       {whatsappHref && (
