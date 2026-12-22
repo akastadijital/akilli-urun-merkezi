@@ -57,6 +57,42 @@ describe("Türkçe: yasak olmayan olumsuz biçimler doğru cevabı reddettirmez"
   });
 });
 
+describe("tablo satırı: değer kendi sütununun adıyla (canlı deneme v0.1.78, Mateka SPK 800)", () => {
+  const kap = parca("k", "Kapasiteler", "Kapasiteler (Tablo 1):\nSPK 700: Un (kg) 50; Su (lt) 40; Hamur (kg) 90\nSPK 800: Un (kg) 70; Su (lt) 60; Hamur (kg) 130");
+  const a = "SPK 800: Un (kg) 70; Su (lt) 60; Hamur (kg) 130";
+  it.each(["SPK 800 modeli 70 kg un alır.", "SPK 800 modeli için un miktarı 70 kg'dır.", "SPK 800, 70 kg un, 60 lt su ve 130 kg hamur alır.", "SPK 800'ün hamur kapasitesi 130 kg'dır."])("geçer: %s", (m) => {
+    expect(tr(kap, m, a).red).toBe(false);
+  });
+  it.each(["SPK 800 modeli 60 kg un alır.", "SPK 800 modeli 70 lt su alır.", "SPK 800 modeli 130 kg un alır.", "SPK 800, 60 kg un ve 70 lt su alır.", "SPK 800 modeli 50 kg un alır.", "SPK 800'ün ağırlığı 130 kg'dır.", "SPK 800 modeli 70 kg alır.", "SPK 800 modeline 70 kg un verilmez.", "SPK 800 en az 70 kg un alır."])("reddedilir: %s", (m) => {
+    expect(tr(kap, m, a).red).toBe(true);
+  });
+  it("tek harfli sütun adı ve birim (Bosfor boyut tablosu)", () => {
+    const b = parca("b", "Boyutlar", "Boyutlar (Tablo 1, bilgilendirme amaçlıdır):\nUPS 35: A (mm) 520; B (mm) 850; C (mm) 1064\nUPS 50: A (mm) 630; B (mm) 810; C (mm) 1050");
+    const s50 = "UPS 50: A (mm) 630; B (mm) 810; C (mm) 1050";
+    expect(tr(b, "UPS 50 boyutları tabloda A 630 mm, B 810 mm, C 1050 mm olarak verilmiştir.", s50).red).toBe(false);
+    expect(tr(b, "UPS 50 boyutları tabloda A 810 mm, B 630 mm, C 1050 mm olarak verilmiştir.", s50).red).toBe(true);
+  });
+  it("yalnızca yetkili açar → kendiniz açmayın geçer; izin ve başka nesne geçmez", () => {
+    const e = parca("e", "Güvenlik", "Elektrik panosu yalnızca yetkili elektrik personeli tarafından açılmalıdır.");
+    expect(tr(e, "Hayır, elektrik panosunu kendiniz açmamalısınız.", e.content).red).toBe(false);
+    expect(tr(e, "Elektrik panosunu kendiniz açabilirsiniz.", e.content).red).toBe(true);
+    expect(tr(e, "Kapağı kendiniz açmayın.", e.content).red).toBe(true);
+    const f = parca("f", "Servis", "Cihaz yalnızca yetkili servis tarafından açılır ve önce fiş prizden çekilir.");
+    expect(tr(f, "Fişi prizden çekmeyin.", f.content).red).toBe(true);
+    const en = (alinti: string, metin: string) => dayanakDenetle([{ metin, alinti, id: "e" }], [parca("e", "Service", alinti)], [parca("e", "Service", alinti)], true, true, "en").red;
+    const kapak = "The cover may only be removed by qualified personnel after the power is switched off.";
+    expect(en(kapak, "Do not switch off the power.")).toBe(true);
+    expect(en(kapak, "Do not remove the cover yourself.")).toBe(false);
+    expect(en("Only trained operators may run the machine with the guard closed.", "Do not close the guard.")).toBe(true);
+  });
+  it("üç harfli yanlış sözcük geçmez", () => {
+    const p25 = parca("u", "Kapasite", "Maksimum kapasiteler (Tablo 4):\nUPS 25: 25 kg patates; 500 kg saat");
+    expect(tr(p25, "UPS 25 maksimum 25 kg nar alır.", "UPS 25: 25 kg patates; 500 kg saat").red).toBe(true);
+    expect(tr(p25, "UPS 25 maksimum 25 lt patates alır.", "UPS 25: 25 kg patates; 500 kg saat").red).toBe(true);
+    expect(tr(p25, "UPS 25 maksimum 25 kg patates alır.", "UPS 25: 25 kg patates; 500 kg saat").red).toBe(false);
+  });
+});
+
 describe("Türkçe: gerçek yasak korunur", () => {
   it.each([
     "Kapağı açmayınız.",

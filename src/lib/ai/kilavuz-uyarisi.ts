@@ -527,12 +527,14 @@ export function isEmriBasta(cumle: string, dil: "tr" | "en" | "de"): boolean {
 }
 
 /** Talimat cümlelerinin yaptırdığı elle iş türleri (yoksa boş küme). */
+/** "Fişi prize takın" parça takma/değiştirme değildir (yanında "önce fişi çekin" önkoşulu istemez). */
+const FISE_TAKMA = /\b(?:elektrik )?fis(?:i|ini)? (?:prize|prizine|yerine) tak\w*/g;
 export function isTurleri(talimatlar: string[]): Set<IsTuru> {
   const sonuc = new Set<IsTuru>();
   for (const t of talimatlar) {
     const n = ` ${normalize(t)} `;
     if (YAZILIM_ISI.test(n)) continue;
-    const kalan = n.replace(SARF_NESNE, " ");
+    const kalan = n.replace(SARF_NESNE, " ").replace(FISE_TAKMA, " ");
     for (const [tur, re] of IS_FIILLERI) if (re.test(kalan)) sonuc.add(tur);
   }
   return sonuc;
@@ -683,6 +685,7 @@ export function onkosulUyarisi(
   tum: ChunkRecord[],
   talimatlar: string[],
   nesne: NesneKaynagi = {},
+  uygun: (u: KilavuzUyarisi) => boolean = () => true,
 ): KilavuzUyarisi | undefined {
   const isler = isListesi(talimatlar, nesne);
   if (isler.length === 0 || used.length === 0) return undefined;
@@ -693,10 +696,10 @@ export function onkosulUyarisi(
     for (let j = i - 1; j >= 0 && j >= i - BOLUM_GERI && bolumAdi(tum[j].sectionTitle) === bolumAdi(u.sectionTitle); j--) bolum.unshift(tum[j]);
     for (const c of bolum)
       for (const metin of uyariCumleleri(c.content))
-        if (enerjiKesmeUyarisi(metin) && !VERI_KAYBI.test(` ${normalize(metin)} `) && onkosulIseUyar(metin, isler, true))
+        if (enerjiKesmeUyarisi(metin) && !VERI_KAYBI.test(` ${normalize(metin)} `) && onkosulIseUyar(metin, isler, true) && uygun(uyariNesnesi(c, metin)))
           return uyariNesnesi(c, metin);
   }
-  const adaylar = kapsamliOnkosullar(tum).filter((k) => onkosulIseUyar(k.uyari.metin, isler, false));
+  const adaylar = kapsamliOnkosullar(tum).filter((k) => onkosulIseUyar(k.uyari.metin, isler, false) && uygun(k.uyari));
   if (adaylar.length === 0) return undefined;
   const sayfa = Math.min(...used.map((c) => c.pageStart));
   const genel = (k: KapsamliOnkosul) => (k.kapsam === "hepsi" ? 1 : 0);

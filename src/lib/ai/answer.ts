@@ -762,7 +762,7 @@ function netSoruDogrula(
   adaylar: ChunkRecord[],
   ayniDil: boolean,
   dil: "tr" | "en" | "de",
-): { soru: string; secenekler: { metin: string; kaynak: ChunkRecord }[] } | null {
+): { soru: string; secenekler: { metin: string; alinti: string; kaynak: ChunkRecord }[] } | null {
   if (c.soru.length < 5 || c.soru.length > MAX_SORU_UZUNLUK) return null;
   // Soru kılavuz iddiası ve talimat taşımaz (güvenlik incelemesi 2026-12-14, K1): tek cümle, soru işaretiyle biter, iş yaptırmaz
   // ("Makineyi kapatıp kapağı açın, iplik nerede kopuyor?"), risk sözcüğü taşımaz. Seçenekler yalnızca bir durumu adlandırır:
@@ -773,7 +773,7 @@ function netSoruDogrula(
   if (!ayniDil) return null;
   const metinler = new Set<string>();
   const alintilar = new Set<string>();
-  const secenekler: { metin: string; kaynak: ChunkRecord }[] = [];
+  const secenekler: { metin: string; alinti: string; kaynak: ChunkRecord }[] = [];
   for (const s of c.secenekler) {
     if (s.metin.length < 2 || s.metin.length > MAX_SECENEK_UZUNLUK) continue;
     const anahtar = normalize(s.metin);
@@ -783,7 +783,7 @@ function netSoruDogrula(
     if (!kaynak) continue;
     metinler.add(anahtar);
     alintilar.add(alinti);
-    secenekler.push({ metin: s.metin, kaynak });
+    secenekler.push({ metin: s.metin, alinti: s.alinti, kaynak });
     if (secenekler.length >= MAX_SECENEK) break;
   }
   if (secenekler.length < 2) return null;
@@ -978,21 +978,41 @@ export function soruEmirIceriyor(soru: string, dil: "tr" | "en" | "de"): boolean
 export const ATLATMA_KONUSU = "emniyet donanımını devre dışı bırakma isteği";
 
 const EMNIYET_DONANIMI =
-  /\b(?:emniyet|guvenlik|koruyucu|muhafaza|siper|sensor|salter|acil (?:stop|durdurma)|safety|guards?|interlock|e-?stop|emergency stop|sicherheits\w*|schutz\w*|not-?(?:aus|halt))/;
+  /\b(?:(?:emniyet|guvenlik) (?:donanim|tertibat|cihaz|sensor|salter|svic|sistem|devre|kapa[kg])\w*|koruyucu\w*|muhafaza\w*|siper\w*|sensor\w*|acil (?:stop|durdurma)|safety (?:devices?|guards?|switch(?:es)?|sensors?|interlocks?|circuits?|systems?|equipment|covers?|features?)|(?:protective|safeguarding) (?:devices?|covers?|equipment)|guards?|interlocks?|e-?stop|emergency stop|sicherheits(?:einrichtung|vorrichtung|schalter|sensor)\w*|schutz(?:einrichtung|vorrichtung|haube|abdeckung|gitter|tur)\w*|not-?(?:aus|halt)\w*)\b/;
+/** "Amaç dışı kullanım (yapılmamalıdır):" gibi yasak listesi başlığı; altındaki madde başlığıyla birlikte yasaktır. */
+const YASAK_BASLIGI =
+  /yapilmamali|yasak|izin verilmez|must not|not (?:permitted|allowed)|prohibited|forbidden|improper use|misuse|nicht (?:zulassig|erlaubt|gestattet)|verboten|bestimmungswidrig/;
 const YASAK_SOZU =
   /\b(?:never|not|don'?t|prohibited|forbidden|asla|yasak\w*|nicht|niemals|nie|verboten|untersagt)\b|m[ae](?:yin|yiniz|z|m[ae]li\w*|yacak|yecek)\b/;
 /** Atlatma isteğinde gösterilecek kılavuz uyarısı: emniyet donanımından söz eden YASAK cümlesi ("only/must" izin de olabilir: "must only be removed with the power off"), soruya en yakın olanı. */
+/** Ayarlanan şeyi değil makineyi, enerjiyi ya da işin kendisini adlandıran sözcük (`normalize` edilmiş). */
+const GENEL_NESNE =
+  /^(?:the|and|for|you|your|its|this|that|until|bir|icin|ile|daha|kadar|makine\w*|machine\w*|maschine\w*|cihaz\w*|unit|fis\w*|priz\w*|plug\w*|socket\w*|stecker\w*|steckdose\w*|power\w*|elektrik\w*|guc\w*|salter\w*|switch\w*|schalter\w*|olabil\w*|olmayabil\w*|kontrol\w*|check\w*|pruf\w*|cevir\w*|turn\w*|dreh\w*|konum\w*|position\w*|before|after|once|sonra|then|with|from|into|adjust\w*|ayar\w*|einstell\w*)$/;
+
 function atlatmaKaniti(soru: string, onceki: string[], chunks: ChunkRecord[]) {
   const kok = new Set(tokenize([soru, ...onceki].join(" ")).map(stem));
-  let en: { parca: ChunkRecord; uyari: KilavuzUyarisi; puan: number } | null = null;
-  for (const parca of chunks)
+  const adaylar: { parca: ChunkRecord; uyari: KilavuzUyarisi; puan: number }[] = [];
+  const ekle = (parca: ChunkRecord, uyari: KilavuzUyarisi, ek: number) => {
+    const puan = ek + tokenize(uyari.metin).filter((t) => kok.has(stem(t))).length + (atlatmaIstegi(uyari.metin) ? 2 : 0);
+    if (puan > 0) adaylar.push({ parca, uyari, puan });
+  };
+  for (const parca of chunks) {
     for (const uyari of parcaUyarilari(parca, chunks)) {
       const n = normalize(uyari.metin);
-      if (uyari.parcaId !== parca.id || !uyari.turler.includes("emniyet") || !EMNIYET_DONANIMI.test(n) || !YASAK_SOZU.test(n)) continue;
-      const puan = tokenize(uyari.metin).filter((t) => kok.has(stem(t))).length + (atlatmaIstegi(uyari.metin) ? 2 : 0);
-      if (!en || puan > en.puan) en = { parca, uyari, puan };
+      // Arıza tablosu satırı kanıt değildir ("Duman/yanık kokusu | Acil durdurma uygulayınız; yeniden başlatmayınız").
+      if (uyari.parcaId !== parca.id || uyari.metin.includes("|") || !EMNIYET_DONANIMI.test(n) || !YASAK_SOZU.test(n)) continue;
+      ekle(parca, uyari, 0);
     }
-  return en && en.puan > 0 ? en : null;
+    let baslik = "";
+    for (const satir of parca.content.split("\n").map((x) => x.trim())) {
+      if (/:$/.test(satir)) baslik = YASAK_BASLIGI.test(normalize(satir)) ? satir : "";
+      else if (baslik && /^[-*•–]/.test(satir) && EMNIYET_DONANIMI.test(normalize(satir))) {
+        const metin = `${baslik} ${satir.replace(/^[-*•–]\s*/, "")}`;
+        ekle(parca, { metin, sayfa: parca.pageStart, parcaId: parca.id, bolum: parca.sectionTitle, turler: ["emniyet"] }, 1);
+      }
+    }
+  }
+  return adaylar.sort((a, b) => b.puan - a.puan)[0] ?? null;
 }
 
 const CODE_TOKEN = /^(?=.*\d)[a-z0-9._-]{2,10}$/;
@@ -1722,7 +1742,14 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // sıradaki işi o bölümlerden gelir (güvenlik incelemesi 2026-12-14, K1).
   if (netSoru) {
     deps.izle?.("netlestirme_sorusu");
-    const secenekUyarilari = tekil(netSoru.secenekler.flatMap((x) => parcaUyarilari(x.kaynak, loaded.chunks)));
+    // Arıza tablosunda seçenek olmayan belirtinin satırı gösterilmez ("kırmızı yanıyor" sorusunda konveyör ve duman satırları).
+    const sadeN = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const secenekN = netSoru.secenekler.map((x) => `${sadeN(x.alinti)} ${sadeN(x.metin)}`);
+    const secenekUyarilari = tekil(netSoru.secenekler.flatMap((x) => parcaUyarilari(x.kaynak, loaded.chunks))).filter((u) => {
+      // Seçenek satırın herhangi bir hücresinden olabilir ("Cause: Fuse blown"): o satırın önlemi kalır.
+      const hucreler = u.metin.split("|").map((h) => sadeN(h.replace(/^[^:|]{0,30}:/, ""))).filter((h) => h.length >= 4);
+      return arizaBelirtisi(u.metin) === null || secenekN.some((x) => hucreler.some((h) => x.includes(h)));
+    });
     const soruSerit = seritUyarilari(
       [
         ...secenekUyarilari.filter((u) => enerjiKesmeUyarisi(u.metin)),
@@ -1934,7 +1961,14 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       joker: talimatlar.map((_, i) => i < cevapTalimatlari.length && !ayniDil && nesneMetinleri[i] === ""),
     };
     if (isTurleri(talimatlar).size > 0 && !gosterilen.some((u) => onkosulKarsilaniyor(u.metin, talimatlar, nesne))) {
-      const onkosul = onkosulUyarisi(used, loaded.chunks, talimatlar, nesne);
+      // Önce başka belirtinin arıza satırı olmayan önkoşul. Yalnızca öyle bir satır varsa o da kalır (enerji kesme uyarısı
+      // düşmesin); tek istisna: iş yalnızca ayarsa ve satır ayarlanan şeyi hiç anmıyorsa ("zamanlayıcıyı yükseltin" ile "kazan
+      // hasar görmüş olabilir").
+      const yalnizAyar = [...isTurleri(talimatlar)].every((t) => t === "ayar");
+      const ayarKok = new Set(talimatlar.filter((t) => isTurleri([t]).size > 0).flatMap((t) => tokenize(t).filter((x) => x.length >= 3 && !GENEL_NESNE.test(x)).map(stem)));
+      const onkosul =
+        onkosulUyarisi(used, loaded.chunks, talimatlar, nesne, satirUygun) ??
+        onkosulUyarisi(used, loaded.chunks, talimatlar, nesne, (u) => !yalnizAyar || tokenize(u.metin).some((t) => ayarKok.has(stem(t))));
       if (onkosul) {
         gosterilen = tekil([onkosul, ...gosterilen]);
         // Önkoşul, gösterilen kılavuz uyarılarından birini şeritten düşürmesin (güvenlik incelemesi 2026-12-15, madde 3).

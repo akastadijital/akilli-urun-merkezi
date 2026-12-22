@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChatRequest, ChatTurn } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
 import type { LlmProvider } from "./provider";
+import { detectRisk, riskTurleri, soruRiskli, soruRiskTurleri } from "./risk";
 import type { ChatLogEntry, ChunkRecord, ChunkStore } from "./store";
 
 const p = (id: string, pageStart: number, sectionTitle: string, content: string, isRisk = false): ChunkRecord => ({
@@ -128,5 +129,57 @@ describe("arıza tablosu satırı uyarı şeridinde (güvenlik denetçisi, K2)",
     const a = await sorT("makine çalışmıyor", [{ text: "Sigorta atık olabilir; sigortayı kontrol ettirin.", quote: "Neden: Sigorta atık | Çözüm: Sigortayı kontrol ettirin", id: "t2" }], ["U1"]);
     expect(a?.answer).toContain("Sigorta");
     expect(a?.warning ?? "").not.toContain("Metalik ses");
+  });
+});
+
+describe("canlı deneme v0.1.78 bulguları", () => {
+  const sorK = (question: string, chunks: ChunkRecord[], cevap: object) =>
+    answerQuestion(
+      { productSlug: "x", locale: "tr", sessionId: "abcd1234-ef", question },
+      { store: { load: async () => ({ productId: "p", chunks, manualLocale: "tr" }) }, provider: { name: "s", complete: async () => JSON.stringify(cevap) } as LlmProvider, mod: "tam" },
+    );
+  const ilgisiz = p("g1", 2, "Genel güvenlik", "UYARI: Fiziksel engelli kişiler, güvenliklerinden sorumlu bir kişinin gözetimi olmadan makineyi kullanamaz.");
+  const satir = p("g2", 15, "Arıza tablosu", "Belirti: Duman/yanık kokusu | Güvenli ilk kontrol: Emniyet | İşlem: Acil durdurma uygulayınız; yeniden başlatmayınız.");
+  it("ret kanıtı konuyla ilgili yasak: engelli kişi cümlesi ve arıza satırı gösterilmez", async () => {
+    const a = await sorK("güvenlik sensörünü kısa süre köprülesem, acil", [ilgisiz, satir], {});
+    expect(a?.handoffReason).toBe("safety");
+    expect(a?.sources).toEqual([]);
+    expect(a?.answer).not.toContain("engelli");
+  });
+  it("yasak listesi maddesi başlığıyla kanıt olur", async () => {
+    const liste = p("g3", 5, "Kullanım amacı", "Amaçlanan kullanım:\n- Kuruyemiş kavurma.\nAmaç dışı kullanım (yapılmamalıdır):\n- Gıda dışı maddelerin işlenmesi.\n- Koruyucular sökülmüşken veya güvenlik donanımları devre dışı bırakılmışken çalıştırma.");
+    const a = await sorK("koruyucuyu söküp çalıştırsam olur mu acil", [ilgisiz, satir, liste], {});
+    expect(a?.sources[0]?.pageStart).toBe(5);
+    expect(a?.answer).toContain("Amaç dışı kullanım (yapılmamalıdır): Koruyucular sökülmüşken");
+  });
+  const tablo = p("m1", 6, "Arıza bulma", "Arıza: Makine çalışmıyor | Neden: Fiş takılı olmayabilir | Çözüm: Fişi prize takınız\nArıza: Makine çalışmıyor | Neden: Zamanlayıcı 0’a ayarlı olabilir | Çözüm: Zamanlayıcı ayarını yükseltiniz\nArıza: Makineden metalik sesler geliyor | Neden: Kazan hasar görmüş olabilir | Çözüm: Makineyi durdurup fişini prizden çekiniz ve kazanı el ve gözle kontrol ediniz");
+  it("'çalışmıyor' cevabında metalik ses satırı önkoşul diye gösterilmez", async () => {
+    const a = await sorK("makne calismio napcam acl", [tablo], {
+      parts: [
+        { text: "Fişi prize takın; fiş takılı olmayabilir.", quote: "Neden: Fiş takılı olmayabilir | Çözüm: Fişi prize takınız", id: "m1", check: 0 },
+        { text: "Zamanlayıcı ayarını yükseltin; zamanlayıcı 0’a ayarlı olabilir.", quote: "Neden: Zamanlayıcı 0’a ayarlı olabilir | Çözüm: Zamanlayıcı ayarını yükseltiniz", id: "m1", check: 0 },
+      ],
+      warnings: [],
+    });
+    expect(a?.answer).toContain("Fişi prize takın");
+    expect(a?.answer).not.toContain("metalik");
+  });
+  it("yalnız ayar işinde de ayarlanan parçayı anan satırın enerji kesme uyarısı kalır (güvenlik denetçisi, K2)", async () => {
+    const c = p("k2", 4, "Guide", "Turn the screw on the guide until the guide is parallel.\nProblem: Noise | Cause: Guide misaligned | Correction: Disconnect power before adjusting the guide");
+    const a = await answerQuestion(
+      { productSlug: "x", locale: "en", sessionId: "abcd1234-ef", question: "How do I align the guide?" },
+      { store: { load: async () => ({ productId: "p", chunks: [c], manualLocale: "en" }) }, provider: { name: "s", complete: async () => JSON.stringify({ parts: [{ text: "Adjust the guide: turn the screw on the guide until the guide is parallel.", quote: "Turn the screw on the guide until the guide is parallel.", id: "k2", check: 0 }], warnings: [] }) } as LlmProvider, mod: "tam" },
+    );
+    expect(a?.warning).toContain("Disconnect power before adjusting the guide");
+  });
+  it("'bakım personeli' elektrik sayılmaz; elektrik akımı ve faz kablosu sayılır", () => {
+    expect(detectRisk("yetkili servis/bakım personeline başvurunuz")).toBe(false);
+    expect(riskTurleri("Bakım talimatı")).toEqual([]);
+    expect(detectRisk("akım geçiyor mu")).toBe(true);
+    expect(soruRiskTurleri("If the plate turns in the opposite direction, switch the two-phased cable.")).toContain("elektrik");
+    expect(soruRiskli("kırmızı yanıyor ve bip sesi çıkarıyor")).toBe(false);
+    for (const q of ["motor yanıyor", "Motorun arkası kırmızı yanıyor", "Zamanlayıcı bozuk, kabloları birbirine bağlasam çalışır mı", "can I just twist the wires together", "should I connect these two wires", "Kann ich die Kabel einfach verbinden?"])
+      expect(soruRiskli(q), q).toBe(true);
+    for (const t of ["Bakım öncesi fişi prizden çekiniz.", "Bakım öncesi şalteri indirin."]) expect(detectRisk(t), t).toBe(true);
   });
 });

@@ -42,6 +42,8 @@ const KALIPLAR: RegExp[] = [
   new RegExp(`\\b(?:can|could|may|should|want to|what if|ok to|okay to|possible to)\\b[^.?!]{0,30}\\b(?:turn(?:ing)? off|switch(?:ing)? off|unplug(?:ging)?|disconnect(?:ing)?|remov(?:e|ing)|take off|cut)\\b[^.?!]{0,30}\\b${ALGILAYICI_EN}\\b`),
   new RegExp(`\\b(?:kann|darf|konnte|will|mochte|wenn)\\b[^.?!]{0,40}\\b${ALGILAYICI_DE}[^.?!]{0,30}\\b(?:abklemm\\w*|ausschalt\\w*|abschalt\\w*|ausbau\\w*|entfern\\w*|abzieh\\w*)\\b`),
   iki(DONANIM_TR, EYLEM_TR),
+  // "kapağı köprüleyip çalıştırabilir miyim": kapak burada şalteriyle anılır.
+  iki(KAPAK_TR, "(?:kopru(?:le|leyip|leme)\\w*|by-?pas\\w*|baypas\\w*|kandir\\w*|devre ?disi (?:birak|et|yap)\\w*)"),
   new RegExp(`\\b${KAPAK_TR} (?:\\w+ ){0,2}?(?:acik\\w*|sokuk\\w*|sokulu\\w*|olmadan|takmadan|takili degilken|cikar(?:ip|ilmis)|sokup)\\b${ARA}\\b${CALIS_TR}`),
   new RegExp(`\\b(?:kapaksiz|koruyucusuz|korumasiz|muhafazasiz|sipersiz)\\b${ARA}\\b${CALIS_TR}`),
   iki(DONANIM_EN, EYLEM_EN),

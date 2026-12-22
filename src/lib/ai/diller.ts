@@ -227,6 +227,44 @@ export const OLUMSUZ: Record<string, RegExp> = {
   hi: /(?:नहीं|बिना|निषिद्ध|(?<![\p{L}\p{M}])(?:न|मत)(?![\p{L}\p{M}]))/u,
   hu: sozcuk("nem|ne|soha|nélkül|tilos|sem|kerülje"),
 };
+/** Arayüz metni İngilizce kalan dillerde uyarı şeridinin başı (cümlenin kalanı çevrilir). */
+export const RISK_ONEK: Record<string, string> = {
+  pt: "⚠ AVISO DE SEGURANÇA:", ro: "⚠ AVERTISMENT DE SIGURANȚĂ:", nl: "⚠ VEILIGHEIDSWAARSCHUWING:", cs: "⚠ BEZPEČNOSTNÍ VAROVÁNÍ:",
+  sk: "⚠ BEZPEČNOSTNÉ VAROVANIE:", hu: "⚠ BIZTONSÁGI FIGYELMEZTETÉS:", bg: "⚠ ПРЕДУПРЕЖДЕНИЕ ЗА БЕЗОПАСНОСТ:", uk: "⚠ ПОПЕРЕДЖЕННЯ:",
+  el: "⚠ ΠΡΟΕΙΔΟΠΟΙΗΣΗ ΑΣΦΑΛΕΙΑΣ:", sr: "⚠ БЕЗБЕДНОСНО УПОЗОРЕЊЕ:", hr: "⚠ SIGURNOSNO UPOZORENJE:", bs: "⚠ SIGURNOSNO UPOZORENJE:",
+  sv: "⚠ SÄKERHETSVARNING:", da: "⚠ SIKKERHEDSADVARSEL:", no: "⚠ SIKKERHETSADVARSEL:", fi: "⚠ TURVALLISUUSVAROITUS:",
+  fa: "⚠ هشدار ایمنی:", he: "⚠ אזהרת בטיחות:", zh: "⚠ 安全警告：", ja: "⚠ 安全上の警告：", ko: "⚠ 안전 경고:", vi: "⚠ CẢNH BÁO AN TOÀN:", id: "⚠ PERINGATAN KESELAMATAN:",
+  hi: "⚠ सुरक्षा चेतावनी:", th: "⚠ คำเตือนด้านความปลอดภัย:", ka: "⚠ უსაფრთხოების გაფრთხილება:",
+};
+
+/**
+ * "might not be plugged in" (olmayabilir) ile "must not be" (olmamalı) karışması: çeviride yasak kipi. Kaynak yalnızca olasılık
+ * söylüyorsa bu kip yanlıştır (canlı deneme v0.1.78: "may not be moving in the direction of the arrow" -> "darf sich nicht … drehen").
+ */
+export const YASAK_KIPI: Record<string, RegExp> = {
+  tr: /m[ae]m[ae]l[ıi]|yasak|m[ae]y[ıi]n|m[ae]z(?!\p{L})/iu,
+  en: /\b(?:must not|mustn['’]t|should(?: not|n['’]t)|do not|don['’]t|never|shall not|not allowed|prohibited|forbidden)\b/iu,
+  de: /(?<!\p{L})(?:darf|dürfen|verboten|untersagt|unzulässig|keinesfalls|niemals|auf keinen fall|soll(?:te|ten|en)?(?= .{0,60}nicht))(?!\p{L})/iu,
+  fr: /(?<!\p{L})(?:ne (?:doi\p{L}+|dev\p{L}+|faut|peu\p{L}+ pas être)|(?<!(?:peut|peuvent|pourrait|pourraient|risque de|risquent de) )ne pas \p{L}+(?:er|ir|re)|interdit\p{L}*|défense de)(?!\p{L})/iu,
+  es: /(?<!\p{L})(?:no (?:se )?deb\p{L}+|nunca|prohibid\p{L}*)(?!\p{L})/iu,
+  it: /(?<!\p{L})(?:non (?:si )?(?:dev\p{L}+|dov\p{L}+)|vietat\p{L}*|proibit\p{L}*)(?!\p{L})/iu,
+  pl: /(?<!\p{L})(?:nie (?:wolno|należy|można|powin\p{L}+)|zabron\p{L}*|zabran\p{L}*|zakaz\p{L}*|niedozwolon\p{L}*)(?!\p{L})/iu,
+  ru: /(?<!\p{L})(?:нельзя|не (?:долж\p{L}+|следует|допуска\p{L}+|разреша\p{L}+)|запре\p{L}*)(?!\p{L})/iu,
+  ar: /لا (?:يجوز|تجوز|يجب|ينبغي)|يجب ألا|ممنوع|محظور|يُحظر|يُمنع|يمنع (?:استخدام|فتح|تشغيل|لمس)/iu,
+  pt: /(?<!\p{L})(?:não (?:se )?dev\p{L}+|proibid\p{L}*)(?!\p{L})/iu,
+  ro: /(?<!\p{L})(?:nu (?:trebuie|este permis\p{L}*)|interzis\p{L}*)(?!\p{L})/iu,
+  nl: /(?<!\p{L})(?:mag|mogen|verboden)(?!\p{L})/iu,
+  cs: /(?<!\p{L})(?:nesm\p{L}+|zak[aá]z\p{L}*)(?!\p{L})/iu,
+  sk: /(?<!\p{L})(?:nesm\p{L}+|zak[aá]z\p{L}*)(?!\p{L})/iu,
+  hu: /(?<!\p{L})(?:tilos|nem szabad)(?!\p{L})/iu,
+  bg: /(?<!\p{L})(?:не (?:бива|трябва)|забран\p{L}*)(?!\p{L})/iu,
+  uk: /(?<!\p{L})(?:не (?:можна|повин\p{L}+|слід)|заборон\p{L}*)(?!\p{L})/iu,
+  el: /(?<!\p{L})(?:δεν πρέπει|απαγορ\p{L}*)(?!\p{L})/iu,
+  sr: /(?<!\p{L})(?:не сме\p{L}*|забрањ\p{L}*|ne sm\p{L}+|zabranj\p{L}*)(?!\p{L})/iu,
+  hr: /(?<!\p{L})(?:ne smi\p{L}+|zabranj\p{L}*)(?!\p{L})/iu,
+  bs: /(?<!\p{L})(?:ne smi\p{L}+|zabranj\p{L}*)(?!\p{L})/iu,
+};
+
 /** Kaynakta (tr/en/de) açık olumsuzluk/yasak: çevirisi `OLUMSUZ` izi taşımalı. */
 export const KAYNAK_YASAK: Record<"tr" | "en" | "de", RegExp> = {
   tr: /m[ae](?:y[ıi]n(?:[ıi]z)?|m[ae]l[ıi]\p{L}*|z)(?!\p{L})|(?<!\p{L})(?:asla|hayır|yasaktır|değil\p{L}*)(?!\p{L})/iu,
