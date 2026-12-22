@@ -1,5 +1,6 @@
 // Electron ana süreci: kurulum → güncelleme denetimi → yerel Next sunucusu → panel penceresi.
 // Birim testi yok; parçalar (anahtarlar, sunucu, dogrula, guncelleme) ayrı test edilir.
+import { CancellationToken } from "builder-util-runtime";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -18,7 +19,7 @@ import type { AppUpdater } from "electron-updater";
 import { ANAHTAR_DOSYASI, anahtarKasasi, type Anahtarlar, type Sifreleyici } from "./anahtarlar";
 import { acilisKarari, anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
 import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa, pdfYolu, yerelAdres } from "./gezinme";
-import { guncellemeKarari, guncelleyiciKur } from "./guncelleme";
+import { guncellemeKarari, guncelleyiciKur, indir } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
 import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
 import { rastgeleYetki, yetkiBasligi } from "./yetki";
@@ -455,6 +456,8 @@ async function enYeniSurum(): Promise<{ enYeni: string | null; hata: boolean }> 
   }
 }
 
+const iptalJetonu = () => new CancellationToken();
+
 /** Açılışta denetler. true dönerse uygulama güncelleme için kapanıyordur. */
 async function acilisGuncellemesi(): Promise<boolean> {
   const d = await enYeniSurum();
@@ -471,7 +474,7 @@ async function acilisGuncellemesi(): Promise<boolean> {
   acilisPenceresiniKapat();
   const bekleme = beklemePenceresi("Güncelleniyor…", "Güncelleniyor… Uygulama birazdan yeniden açılacak.");
   try {
-    await guncelleyici.downloadUpdate();
+    await indir(guncelleyici, iptalJetonu());
     cikiyor = true;
     sunucuyuDurdur();
     guncelleyici.quitAndInstall();
@@ -486,17 +489,19 @@ async function acilisGuncellemesi(): Promise<boolean> {
   }
 }
 
-async function saatlikDenetim(): Promise<void> {
-  if (!guncelleyici || guncellemeHazir) return;
+/** İndirme başarısızsa false (saatlik denetimde sessizce, bir sonraki saatte yeniden denenir). */
+async function saatlikDenetim(): Promise<boolean> {
+  if (!guncelleyici || guncellemeHazir) return true;
   const d = await enYeniSurum();
-  if (guncellemeKarari({ mevcut: app.getVersion(), ...d }) !== "guncelle") return;
+  if (guncellemeKarari({ mevcut: app.getVersion(), ...d }) !== "guncelle") return true;
   try {
-    await guncelleyici.downloadUpdate();
+    await indir(guncelleyici, iptalJetonu());
     guncellemeHazir = true;
     menuyuKur();
     bildir("Yeni sürüm hazır — yeniden başlatın");
+    return true;
   } catch {
-    // bir sonraki saatte yeniden denenir
+    return false;
   }
 }
 
@@ -509,7 +514,9 @@ function elleDenetle(): void {
     const d = await enYeniSurum();
     if (d.hata) return bildir("Güncelleme denetlenemedi");
     if (guncellemeKarari({ mevcut: app.getVersion(), ...d }) !== "guncelle") return bildir("Uygulama güncel.");
-    await saatlikDenetim();
+    if (guncellemeHazir) return bildir("Yeni sürüm hazır — yeniden başlatın");
+    bildir("Yeni sürüm indiriliyor…");
+    if (!(await saatlikDenetim())) bildir("Güncelleme indirilemedi. Yeniden deneyin ya da uygulamayı kapatıp açın.");
   })();
 }
 

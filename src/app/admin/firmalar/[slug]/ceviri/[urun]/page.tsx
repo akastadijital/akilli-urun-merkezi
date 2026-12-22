@@ -8,12 +8,13 @@ import { SITE_URL } from "@/app/(site)/site";
 import { dilAdi, sayfaDiliMi } from "@/lib/i18n";
 import type { SayfaDili } from "@/lib/types";
 import { nedenTr } from "@/modules/ceviri/oge";
-import { ceviriBaglami, ceviriOgeleri, taslakDurumu, type CeviriBaglami, type DilDurumu } from "@/modules/ceviri/veri";
+import { ceviriBaglami, ceviriOgeleri, taslakDurumu, terimOku, type CeviriBaglami, type DilDurumu } from "@/modules/ceviri/veri";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { istekDurumu } from "@/modules/onay/deposu";
 import { Yok } from "../../../../_panel/Parcalar";
 import { ACIKLAMA, AYRAC, BAGLANTI, H1, H2, MUREKKEP, ODAK, SAYFA, SOLUK, YER_TUTUCU, YUZEY } from "../../../../_panel/stil";
 import { Ilerleme, OgeFormu, OnayBolumu, PdfFormu } from "./Ceviri";
+import { TerimFormu } from "./Terimler";
 
 export const metadata: Metadata = { title: "Panel · Kılavuz çevirisi", robots: { index: false, follow: false } };
 /** Bir çeviri isteği birkaç LLM çağrısı sürer. */
@@ -137,6 +138,7 @@ async function Dil({ b, dil }: { b: CeviriBaglami; dil: SayfaDili }) {
   const hazir = ogeler.filter((x) => x.durum === "auto" || x.durum === "human");
   const bitti = ogeler.length > 0 && hazir.length === ogeler.length;
   const t = bitti ? await taslakDurumu(b, dil, ogeler) : null;
+  const terimler = await terimOku(kaynak.id, dil);
   const yayinda = b.diller.find((d) => d.dil === dil)?.kilavuzlar.find((k) => k.durum === "published") ?? null;
   const istek = t?.taslak && !t.eski ? await istekDurumu({ urun: b.urun.slug, dil, revizyon: t.taslak.revizyon }) : null;
   const ogeProps = (x: (typeof ogeler)[number]) => ({
@@ -152,6 +154,18 @@ async function Dil({ b, dil }: { b: CeviriBaglami; dil: SayfaDili }) {
         </h2>
         <Ilerleme adres={a} toplam={ogeler.length} hazir={hazir.length} kontrol={kontrol.length} />
       </section>
+
+      {terimler.durum === "tamam" && terimler.veri && terimler.veri.length > 0 && (
+        <section aria-labelledby="terimler" className={`rounded-xl px-6 py-5 ${YUZEY}`}>
+          <h2 id="terimler" className={H2}>
+            Terimler ({terimler.veri.length})
+          </h2>
+          <p className={`mt-1 max-w-prose text-sm ${SOLUK}`}>
+            Makine ve parça adları bütün bölümlerde böyle geçer. Üretici başka bir ad kullanıyorsa burada değiştirin; adın geçtiği bölümler yeniden çevrilir.
+          </p>
+          <TerimFormu adres={a} terimler={terimler.veri} />
+        </section>
+      )}
 
       {kontrol.length > 0 && (
         <section aria-labelledby="kontrol">

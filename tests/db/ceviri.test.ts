@@ -165,6 +165,24 @@ describe("kılavuz çevirisi", () => {
     await expect(aktar(p)).rejects.toThrow(/kaynağı bulunamadı/);
   });
 
+  it("translation_terms: RLS açık, anon göremez; kılavuz + dil başına tek liste", async () => {
+    const m = (await d.query<{ id: string }>("select m.id from manuals m join products p on p.id = m.product_id where p.slug = 'ceviri-urun' and m.locale = 'tr' limit 1")).rows[0].id;
+    const ekle = (dil: string, t: string) => d.query("insert into translation_terms (manual_id, locale, terms) values ($1, $2, $3::jsonb)", [m, dil, t]);
+    await ekle("fr", '[{"kaynak":"Kapak","hedef":"capot"}]');
+    await expect(ekle("fr", "[]")).rejects.toThrow(/duplicate/);
+    await expect(ekle("pt", "[]")).rejects.toThrow();
+    await expect(ekle("it", "{}")).rejects.toThrow();
+    expect((await d.query<{ r: boolean }>("select relrowsecurity r from pg_class where relname = 'translation_terms'")).rows[0].r).toBe(true);
+    for (const rol of ["anon", "authenticated"]) {
+      await d.exec(`set role ${rol}`);
+      try {
+        await expect(d.query("select * from translation_terms")).rejects.toThrow(/permission denied/);
+      } finally {
+        await d.exec("reset role");
+      }
+    }
+  });
+
   it("translation_items: RLS açık, anon göremez; bir bölüm bir dilde bir kez; bölüm ya da hata kodu", async () => {
     const ids = (await d.query<{ m: string; c: string; e: string }>(
       `select m.id m, (select id from manual_chunks where manual_id = m.id limit 1) c, (select id from error_codes where manual_id = m.id limit 1) e

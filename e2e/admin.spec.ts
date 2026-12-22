@@ -152,11 +152,19 @@ test("/admin/firmalar/<firma>/ceviri/<ürün>: diller, kontrol bekleyen bölüm;
   await expect(page.getByRole("heading", { name: "Kontrol bekleyen bölümler (1)" })).toBeVisible();
   await expect(page.getByText("Kaynakta olmayan sayı: 60")).toBeVisible();
   await expect(page.getByRole("button", { name: "Kaydet ve kabul et" })).toBeVisible();
+  // Terim listesi: karşılık değişmeden kaydedilemez, anahtarsız kayıt reddedilir.
+  await page.getByText("Listeyi aç").click();
+  const terim = page.getByLabel("Basınç sensörü");
+  await expect(terim).toHaveValue("Capteur de pression");
+  await expect(page.getByRole("button", { name: "Terimleri kaydet" })).toBeDisabled();
+  await terim.fill("Sonde de pression");
+  await page.getByRole("button", { name: "Terimleri kaydet" }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Sunucu anahtarı yok");
   // Bitmemiş çeviriden PDF ve onay adımı açılmaz.
   await expect(page.getByRole("heading", { name: "PDF ve üretici onayı" })).toHaveCount(0);
   expect((await page.request.get("/admin/firmalar/ornek-makine/ceviri/pk-200/baski?kaynak=tr&dil=fr")).status()).toBe(409);
   await page.getByRole("button", { name: "Kontrol bekleyenleri yeniden çevir" }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText("Sunucu anahtarı yok");
+  await expect(page.locator("main").getByRole("alert").first()).toContainText("Sunucu anahtarı yok");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   // Kimliksiz istek baskı sayfasını göremez.
   const yok = await browser.newContext();

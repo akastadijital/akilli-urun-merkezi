@@ -300,12 +300,12 @@ const DENETIM_SYSTEM = [
 ].join("\n");
 
 /** İkinci göz: her çeviri özgünüyle anlamca aynı mı. Onaylanmayan (ya da cevapsız kalan) satır nedeniyle döner. */
-async function anlamFarklari(provider: LlmProvider, ciftler: [string, string][], kaynakDili: Locale, dil: string, sureMs = CEVIRI_DENETIM_MS): Promise<Map<string, string>> {
+async function anlamFarklari(provider: LlmProvider, ciftler: [string, string][], kaynakDili: Locale, dil: string, sureMs = CEVIRI_DENETIM_MS, baglam = ""): Promise<Map<string, string>> {
   const fark = new Map<string, string>();
   if (ciftler.length === 0) return fark;
   const ham = await provider.complete({
     system: DENETIM_SYSTEM,
-    user: `Source language: ${dilAdi(kaynakDili)}\nTranslation language: ${dilAdi(dil)}\n\n${ciftler.map(([k, h], i) => `${i + 1}. SOURCE: ${k}\n   TRANSLATION: ${h}`).join("\n")}`,
+    user: `Source language: ${dilAdi(kaynakDili)}\nTranslation language: ${dilAdi(dil)}${baglam ? `\n${baglam}` : ""}\n\n${ciftler.map(([k, h], i) => `${i + 1}. SOURCE: ${k}\n   TRANSLATION: ${h}`).join("\n")}`,
     sema: DENETIM_SEMA,
     sureMs,
   });
@@ -335,6 +335,8 @@ export interface SatirCevirSecenek {
   sureMs?: number;
   denetimMs?: number;
   system?: string;
+  /** Denetçiye bağlam (kılavuz çevirisi: makinenin ne olduğu) */
+  denetimBaglami?: string;
   /** Koddaki denetimlere ek kural (kılavuz çevirisi: uyarı sözcüğü düzeyi) */
   ekDenetim?: (kaynak: string, hedef: string) => string | null;
 }
@@ -345,7 +347,7 @@ export async function satirlariCevir(
   satirlar: string[],
   kaynakDili: Locale,
   dil: string,
-  { tekrarVakti, tani, sureMs = CIKIS_CEVIRI_MS, denetimMs, system = CIKIS_SYSTEM, ekDenetim }: SatirCevirSecenek = {},
+  { tekrarVakti, tani, sureMs = CIKIS_CEVIRI_MS, denetimMs, system = CIKIS_SYSTEM, denetimBaglami, ekDenetim }: SatirCevirSecenek = {},
 ): Promise<{ ceviri: Map<string, string>; kusurlu: SatirKusuru[] }> {
   const sonuc = new Map<string, string>();
   let kusurlu: SatirKusuru[] = [];
@@ -373,7 +375,7 @@ export async function satirlariCevir(
       if (neden) kusurlu.push({ satir: s, neden, ceviri: t });
       else sonuc.set(s, t);
     });
-    const farklar = await anlamFarklari(provider, kalan.filter((s) => sonuc.has(s)).map((s) => [s, sonuc.get(s)!]), kaynakDili, dil, denetimMs);
+    const farklar = await anlamFarklari(provider, kalan.filter((s) => sonuc.has(s)).map((s) => [s, sonuc.get(s)!]), kaynakDili, dil, denetimMs, denetimBaglami);
     for (const [satir, neden] of farklar) {
       kusurlu.push({ satir, neden, ceviri: sonuc.get(satir) ?? "" });
       sonuc.delete(satir);

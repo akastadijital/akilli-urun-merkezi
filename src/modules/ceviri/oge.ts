@@ -108,6 +108,8 @@ const NEDENLER: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^line count differs: (\d+) \/ (\d+)$/, (m) => `Satır sayısı farklı: kaynakta ${m[1]}, çeviride ${m[2]}.`],
   [/^sentence count differs/, () => "Yasak içeren satırda cümle sayısı farklı; her yasağın durduğunu kontrol edin."],
   [/^not written in the target language$/, () => "Hedef dilde yazılmamış."],
+  [/^the line must start with the number (.+)$/, (m) => `Satır başındaki ${m[1]} numarası yerinde değil.`],
+  [/^the term list was not followed: (.+)$/, (m) => `Terim listesine uymuyor: ${m[1].replaceAll(" must be ", " için ")}`],
   [/^the signal word must stay at the start as "(.+)"$/, (m) => `Uyarı sözcüğü değişmiş; "${m[1]}" olmalı.`],
   [/^meaning changed: not confirmed/, () => "İkinci denetim bu cümleyi doğrulamadı."],
   [/^meaning changed: (.+)$/, (m) => `Anlam farklı olabilir (denetçi notu, İngilizce): ${m[1]}`],

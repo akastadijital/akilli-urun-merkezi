@@ -8,6 +8,7 @@ import type { LlmProvider } from "@/lib/ai/provider";
 import { DEVAM } from "@/lib/manual/okuyucu";
 import { EK_UYARI_ISARETI, ekUyariAyir } from "@/lib/manual/eksik-uyari";
 import type { Locale, SayfaDili } from "@/lib/types";
+import { terimIstemi, terimKusuru, type UrunTerimi } from "./terim-listesi";
 import { duzeyKusuru, terimMetni } from "./terimler";
 
 /** Bir çağrıdaki kaynak metin (karakter) ve cümle sayısı üst sınırı; aynı anda en çok bu kadar çağrı. */
@@ -41,40 +42,82 @@ const YASAK_ADI: Record<Locale, RegExp> = {
   en: /\b(?:prohibited|forbidden|no (?:smoking|entry|access|open flames?|naked flames?|touching))\b/i,
   de: /(?<!\p{L})(?:verboten|untersagt|unzulässig)(?!\p{L})/iu,
 };
-/** Cümle düzeyinde kılavuza özgü denetim: uyarı düzeyi ve yasak adı. */
+/** Satır başındaki madde ya da parça numarası ("39 Hex Head Bolt", "3. Remove …") yerinde kalmalı: parça listesinde numara resimdeki yeridir. */
+const numaraKusuru = (kaynak: string, hedef: string): string | null => {
+  const no = kaynak.match(/^(\d+)[.)]?\s+(?=\p{Lu})/u)?.[1];
+  return no && !new RegExp(`^${no}(?!\\d)`).test(hedef.trim()) ? `the line must start with the number ${no}` : null;
+};
+/** Cümle düzeyinde kılavuza özgü denetim: uyarı düzeyi, satır başı numarası ve yasak adı. */
 export const kilavuzKusuru = (kaynak: string, hedef: string, kaynakDili: Locale, dil: SayfaDili): string | null =>
-  duzeyKusuru(kaynak, hedef, kaynakDili, dil) ?? (YASAK_ADI[kaynakDili].test(kaynak) && !OLUMSUZ[dil].test(hedef) ? "the prohibition or negation was lost" : null);
+  duzeyKusuru(kaynak, hedef, kaynakDili, dil) ?? numaraKusuru(kaynak, hedef) ?? (YASAK_ADI[kaynakDili].test(kaynak) && !OLUMSUZ[dil].test(hedef) ? "the prohibition or negation was lost" : null);
 /** Kaynak cümle yasak mı: insan düzeltmesinde cümle sayısı değişirse uyarılır. */
 export const yasakli = (s: string, dil: Locale): boolean => KAYNAK_YASAK[dil].test(s) || YASAK_ADI[dil].test(s);
 
 type Parca = { onEk: string; cumleler: string[]; sonEk: string };
 
+/**
+ * Bölüm metni başlığıyla başlıyorsa ("Safety Warnings NEVER operate …") başlık ayrı birimdir: başlıkla aynı çevrilir, cümleye
+ * karışıp düşmez. Tek sözcüklü başlık ("Power" / "Power Cord must …") cümlenin parçası olabilir, yalnızca numara izliyorsa ayrılır.
+ */
+function basligiAyir(satir: string, baslik: string | undefined): string[] {
+  const kalan = baslik && baslik.length <= 120 && satir.startsWith(`${baslik} `) ? satir.slice(baslik.length + 1).trim() : "";
+  if (!kalan || !(/\s/.test(baslik!) ? /^[\p{Lu}\d•]/u : /^[\d•]/u).test(kalan)) return cumleleri(satir);
+  return [...cumleleri(baslik!), ...cumleleri(kalan)];
+}
+
 /** Metin → satırlar → cümleler. Eklenmiş uyarı işareti ve "(part 2)" çevrilmez, dilin kendi biçimiyle geri konur. */
-function ayir(metin: string, kaynakDili: Locale, dil: SayfaDili): Parca[] {
-  return metin.split("\n").map((satir) => {
+function ayir(metin: string, onceki: string | undefined, kaynakDili: Locale, dil: SayfaDili): Parca[] {
+  return metin.split("\n").map((satir, i) => {
     const ek = ekUyariAyir(satir);
     const govde = ek ?? satir.trim();
     const devam = govde.match(DEVAM)?.[0] ?? "";
     const oz = devam ? govde.slice(0, -devam.length) : govde;
     return {
       onEk: ek !== null ? `${EK_UYARI_ISARETI[dil]} ` : "",
-      cumleler: oz ? cumleleri(oz) : [],
+      cumleler: oz ? (i === 0 ? basligiAyir(oz, onceki) : cumleleri(oz)) : [],
       sonEk: devam,
     };
   });
 }
 
-const system = (kaynakDili: Locale, dil: SayfaDili) =>
+/** Aynı kılavuzda tek hitap: gruplar ayrı çevrildiği için biri "Débrancher", öbürü "Débranchez" yazıyordu. */
+const HITAP: Record<SayfaDili, string> = {
+  tr: 'the polite imperative ("Fişi çekin", "Kapağı açmayın")',
+  en: 'the direct imperative ("Unplug the machine", "Do not open the cover")',
+  de: 'the Sie imperative ("Ziehen Sie den Netzstecker", "Öffnen Sie die Abdeckung nicht")',
+  fr: 'the vous imperative ("Débranchez la machine", "N’ouvrez jamais le capot"), not the infinitive',
+  it: 'the infinitive ("Scollegare la macchina", "Non aprire mai il coperchio")',
+  es: 'the usted imperative ("Desenchufe la máquina", "No abra nunca la tapa")',
+  ar: 'the formal imperative ("افصل الآلة", "لا تفتح الغطاء")',
+};
+
+export interface CeviriBilgisi {
+  /** Makinenin adı ve modeli: aynı sözcük başka makinede başka şey demektir */
+  urun?: string;
+  terimler?: UrunTerimi[];
+}
+
+const system = (kaynakDili: Locale, dil: SayfaDili, { urun, terimler = [] }: CeviriBilgisi) =>
   [
     CIKIS_SYSTEM.replace("You translate the numbered lines of a service answer for the operator standing at the machine.", "You translate numbered sentences of a machine manual. The manufacturer approves the result and publishes it as the official manual in the target language."),
+    urun ? `The manual is for this machine: ${urun}. Translate every machine and part name as it is used for this kind of machine.` : "",
+    `Write every instruction in ${HITAP[dil]}. Keep words in capital letters in capital letters.`,
+    "A line that starts with an item number keeps the number at its start.",
     "Headings stay short headings. Table rows and parts lists keep their separators (| ; :) and their order.",
     "Keep the level of signal words (danger, warning, caution); never raise, lower or drop them.",
     `Use exactly these terms:\n${terimMetni(kaynakDili, dil)}`,
-  ].join("\n");
+    terimIstemi(terimler),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+/** Fransızca ve İtalyancada tek kesme işareti: "l'eau" ve "l’eau" aynı kılavuzda karışmasın. */
+const kesme = (s: string, dil: SayfaDili) => (dil === "fr" || dil === "it" ? s.replace(/(?<=\p{L})'(?=\p{L})/gu, "’") : s);
 
 /** Metinleri çevirir (sırayla aynı sayıda sonuç). LLM çağrısı düşerse hata fırlatır: yarım iş kaydedilmez. */
-export async function metinleriCevir(provider: LlmProvider, metinler: string[], kaynakDili: Locale, dil: SayfaDili): Promise<CevrilenMetin[]> {
-  const yapilar = metinler.map((m) => ayir(m, kaynakDili, dil));
+export async function metinleriCevir(provider: LlmProvider, metinler: string[], kaynakDili: Locale, dil: SayfaDili, bilgi: CeviriBilgisi = {}): Promise<CevrilenMetin[]> {
+  const { urun, terimler = [] } = bilgi;
+  const yapilar = metinler.map((m, i) => ayir(m, metinler[i - 1], kaynakDili, dil));
   const hazirla = (c: string) => belirsizGider(c, kaynakDili);
   const cevrilecek = [...new Set(yapilar.flat().flatMap((p) => p.cumleler).filter((c) => HARF.test(c)).map(hazirla))];
 
@@ -94,17 +137,18 @@ export async function metinleriCevir(provider: LlmProvider, metinler: string[], 
   const sozluk = new Map<string, string>();
   const kusurlar = new Map<string, SatirKusuru>();
   const secenek = {
-    system: system(kaynakDili, dil),
+    system: system(kaynakDili, dil, bilgi),
+    denetimBaglami: urun ? `The manual is about this machine: ${urun}. If a translation names a different kind of machine or a different part than the source, "same" is false.` : undefined,
     sureMs: CEVIRI_MS,
     denetimMs: DENETIM_MS,
-    ekDenetim: (k: string, h: string) => kilavuzKusuru(k, h, kaynakDili, dil),
+    ekDenetim: (k: string, h: string) => kilavuzKusuru(k, h, kaynakDili, dil) ?? terimKusuru(k, h, terimler, kaynakDili, dil),
   };
   const kuyruk = [...gruplar];
   const isci = async () => {
     for (let g = kuyruk.shift(); g; g = kuyruk.shift()) {
       const r = await satirlariCevir(provider, g, kaynakDili, dil, secenek);
-      for (const [k, v] of r.ceviri) sozluk.set(k, v);
-      for (const k of r.kusurlu) kusurlar.set(k.satir, k);
+      for (const [k, v] of r.ceviri) sozluk.set(k, kesme(v, dil));
+      for (const k of r.kusurlu) kusurlar.set(k.satir, { ...k, ceviri: kesme(k.ceviri, dil) });
     }
   };
   await Promise.all(Array.from({ length: Math.min(PARALEL, gruplar.length) }, isci));
