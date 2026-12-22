@@ -54,6 +54,21 @@ describe("servise giden Türkçe özet", () => {
     expect(metin).toContain("maszyna stoi");
   });
 
+  it("çevrilmeden kalan sözcük bir kez düzeltilir; ikinci çağrı düşerse ilk özet kalır (canlı v0.1.79, Lehçe 'pisk')", async () => {
+    const h: ChatTurn[] = [{ role: "user", text: "maszyna stoi, słychać pisk, motor gorący, ekran CONVEYOR JAM" }];
+    const cevap = (gozlem: string) => JSON.stringify({ dil: "pl", belirti: "Makine duruyor, ekranda CONVEYOR JAM", gozlem, denenen: [] });
+    const complete = vi.fn<LlmProvider["complete"]>().mockResolvedValueOnce(cevap("Pisk sesi duyuluyor")).mockResolvedValueOnce(cevap("Tiz gıcırtı duyuluyor"));
+    const { metin } = await servisOzetiMetni({ history: h, neden: "not_found" }, "PK-200", { name: "s", complete } as LlmProvider);
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(complete.mock.calls[1][0].user).toContain("untranslated: pisk.");
+    expect(metin).toContain("Gözlem: Tiz gıcırtı duyuluyor");
+    const dusen = vi.fn<LlmProvider["complete"]>().mockResolvedValueOnce(cevap("Pisk sesi duyuluyor")).mockRejectedValueOnce(new Error("ağ"));
+    expect((await servisOzetiMetni({ history: h, neden: "not_found" }, "PK-200", { name: "s", complete: dusen } as LlmProvider)).metin).toContain("Belirti / kod: Makine duruyor");
+    const temiz = vi.fn<LlmProvider["complete"]>().mockResolvedValue(cevap("Motor sıcak"));
+    await servisOzetiMetni({ history: h, neden: "not_found" }, "PK-200", { name: "s", complete: temiz } as LlmProvider);
+    expect(temiz).toHaveBeenCalledTimes(1);
+  });
+
   it("sağlayıcı yoksa ve konuşma boşsa yalnızca makine ve neden", async () => {
     expect((await servisOzetiMetni({ history: [], neden: "request" }, "PK-200", null)).metin).toBe(
       "Makine: PK-200\nServise aktarma nedeni: Operatör servise ulaşmak istedi.",

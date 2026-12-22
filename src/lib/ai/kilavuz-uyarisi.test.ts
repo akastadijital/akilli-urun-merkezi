@@ -122,10 +122,18 @@ describe("uyariCumleleri: kılavuzun uyarı cümleleri", () => {
   it("sinyal sözcüğü tanımı ve 'talimatları saklayın' uyarı değildir", () => {
     for (const c of [
       "WARNING indicates a potentially hazardous situation which, if not avoided, could result in death or serious injury.",
+      "SIKIŞMA TEHLİKESİ BU İŞARETİ GÖRDÜĞÜNÜZ YERDE ELİNİZİN KAPAK İLE KAZAN ARASINA SIKIŞMA TEHLİKESİ VARDIR.",
       "CAUTION: Indicates a potentially hazardous situation that, if not avoided, may result in minor or moderate injury.",
       "WARNING: SAVE THESE INSTRUCTIONS.",
     ])
       expect(uyariCumleleri(c), c).toEqual([]);
+  });
+  it("işaret açıklamasıyla aynı cümledeki önlem uyarı kalır (güvenlik denetçisi)", () => {
+    for (const c of [
+      "Bu işareti gördüğünüz yerde elektrik çarpması tehlikesi vardır; kapağı açmadan önce fişi çekin.",
+      "Where you see this sign, disconnect the power before opening the cover.",
+    ])
+      expect(uyariCumleleri(c), c).toHaveLength(1);
   });
   it("veri kaybı kalıbına uyan ama basınç/gerilim/sıcaklık/kimyasal/beklenmedik çalışma söyleyen cümle uyarı kalır", () => {
     for (const c of [

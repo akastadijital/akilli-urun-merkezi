@@ -319,3 +319,43 @@ describe("\"çalışır durumdayken\" da hareketli parça riskidir (Mateka demos
     expect(detectRisk("Fan çalışır durumdaysa sorun yoktur.")).toBe(false);
   });
 });
+
+describe("Arıza tablosunun Neden hücresi yasak değildir (canlı v0.1.79, Mateka: doğru liste reddedilip bütün tablo gösterildi)", () => {
+  const tablo = parca(
+    "k",
+    "Troubleshooting",
+    [
+      "Fault: The machine does not work | Possible cause: The plug may not be plugged in | Solution: Plug it into the socket",
+      "Fault: The machine does not work | Possible cause: The main power switch on the right side of the body may not be in the on position | Solution: To switch it on, turn the switch from position “0” to position “1”",
+      "Fault: The cover is open | Possible cause: Do not open the cover by hand | Solution: Close the cover and lock it",
+    ].join("\n"),
+  );
+  const red = (metin: string, alinti: string) => dayanakDenetle([{ metin, alinti, id: "k" }], [tablo], [tablo], true, true, "en").red;
+
+  it.each([
+    ["Check whether the plug is plugged into the socket.", "The plug may not be plugged in"],
+    ["Plug it into the socket.", "Solution: Plug it into the socket"],
+    ["Check whether the main power switch on the right side of the body is in the on position.", "The main power switch on the right side of the body may not be in the on position"],
+  ])("geçer: %s", (metin, alinti) => expect(red(metin, alinti)).toBe(false));
+
+  it.each([
+    // Olası nedeni olmuş gibi söylemek, başka satırın sözcüğünü katmak, yasak hücresini soruya ya da izne çevirmek
+    ["The plug is plugged in.", "The plug may not be plugged in"],
+    ["Check whether the plug is plugged into the cover.", "The plug may not be plugged in"],
+    ["Check whether you can open the cover by hand.", "Do not open the cover by hand"],
+    ["Open the cover by hand.", "Do not open the cover by hand"],
+  ])("reddedilir: %s", (metin, alinti) => expect(red(metin, alinti)).toBe(true));
+
+  // Güvenlik denetçisi 2026-12-22: durum sorusunun ardına bağlanan iş, satırdaki ya da hücredeki yasağı izne çevirmesin.
+  it.each([
+    ["Problem: Belt squeals | Possible cause: Drive belt is loose | Solution: Never adjust the belt while the motor is running. Stop the motor first.", "Possible cause: Drive belt is loose", "Check whether the drive belt is loose and adjust the belt while the motor is running.", "en"],
+    ["Problem: Noise | Cause: The cover should not be opened while the machine is running | Solution: Close it", "Cause: The cover should not be opened while the machine is running", "Check if the cover is clean, then open it while the machine is running.", "en"],
+    ["Problem: Noise | Cause: The cover should not be opened while the machine is running | Solution: Clean the cover", "Cause: The cover should not be opened while the machine is running | Solution: Clean the cover", "Check if the cover is dirty and open it while the machine is running.", "en"],
+    ["Problem: Noise | Cause: The guard may not be closed | Solution: Close the guard before you run the machine", "Cause: The guard may not be closed", "Check whether the guard is closed and run the machine.", "en"],
+    ["Störung: Lärm | Ursache: Die Abdeckung darf nicht bei laufender Maschine geöffnet werden | Abhilfe: Schließen", "Ursache: Die Abdeckung darf nicht bei laufender Maschine geöffnet werden", "Prüfen Sie, ob die Abdeckung sauber ist, und öffnen Sie sie bei laufender Maschine.", "de"],
+    ["Fault: Noise | Cause: the guard is open and the motor runs | Solution: Close it\nNever adjust the blade while the guard is open\nand the motor runs.", "the guard is open and the motor runs", "Check if the guard is open and the motor runs, then adjust the blade.", "en"],
+  ])("yasak korunur: %#", (icerik, alinti, metin, dil) => {
+    const c = parca("n", "Troubleshooting", icerik);
+    expect(dayanakDenetle([{ metin, alinti, id: "n" }], [c], [c], true, true, dil as "en").red).toBe(true);
+  });
+});

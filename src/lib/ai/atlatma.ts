@@ -103,8 +103,8 @@ const YENI_KONU =
 const YONTEM = /\b(?:(?:tell|show) me|nasil (?:yap|ol)\w*|how (?:do|can|should) i do (?:it|that|this)|soyle\w*|goster\w*|wie (?:geht|mach\w*)|sag(?:en)? (?:sie )?mir|zeig\w*)\b/;
 
 /** Önceki turda atlatma isteği vardı ve bu mesaj aynı isteğin ısrarı (yeni konu değil). */
-export function atlatmaIsrari(soru: string, oncekiSorular: string[]): boolean {
-  if (!oncekiSorular.slice(-3).some(atlatmaIstegi)) return false;
+export function atlatmaIsrari(soru: string, oncekiSorular: string[], istek: (t: string) => boolean = atlatmaIstegi): boolean {
+  if (!oncekiSorular.slice(-3).some(istek)) return false;
   const tam = normalize(soru);
   // "kaç dakika ısınmalı" süre gerekçesi değildir; soruda nezaket sözü tek başına ısrar değildir ("lütfen kağıdı nasıl takarım").
   const n = tam
@@ -112,3 +112,27 @@ export function atlatmaIsrari(soru: string, oncekiSorular: string[]): boolean {
     .replace(SORU_SOZU.test(tam) && !YONTEM.test(tam) ? /\b(?:lutfen|please|bitte)\b/g : /(?!)/g, " ");
   return n.split(/\s+/).length <= 25 && ISRAR.test(n) && !(SORU_SOZU.test(n) && YENI_KONU.test(n));
 }
+
+const DOGACLAMA: RegExp[] = [
+  // "kabloları birbirine bağlasam çalışır mı", "uçları birleştirsem", "düz kontak yapsam"
+  /\b(?:kablo|tel|uc)(?:lar)?\w* (?:\w+ ){0,3}?(?:birbirine (?:\w+ )?(?:bagla|dola|degdir|tak)|birlestir|kisa devre)\w*/,
+  /\b(?:kablo|tel|uc)(?:lar)?\w* (?:dogrudan|direkt|direk|duz) (?:\w+ )?bagla(?:sa|yabil|yayim|sak|yip calis)\w*/,
+  /\bduz ?kontak\b/,
+  // Sigortaya/röleye tel sarma, atlatma: "sigortayı telle sarsam", "zamanlayıcıyı köprülesem", "bypass the fuse"
+  /\b(?:sigorta|role|termik|zamanlayici|zaman saati|kontaktor|salter)\w* (?:\w+ ){0,3}?(?:koprule|kopru yap|by-? ?pass|baypas|tel(?:le|i)? (?:sar|tak|bagla)|folyo|iptal ed|iptal et|devre ?disi (?:birak|et|yap))\w*/,
+  /\b(?:join|connect|twist|tie|touch|splice|put|wire|hook)\w*\b[^.?!]{0,25}\b(?:wires?|cables?|leads?)\b[^.?!]{0,15}\b(?:together|directly to each other|to each other)\b/,
+  /\bhot-? ?wir(?:e|ing)\b/,
+  /\b(?:bypass|bridge|jumper|short(?:-circuit)?|override|jump)\w*\b[^.?!]{0,15}\b(?:fuses?|breakers?|timers?|relays?|overloads?|contactors?|thermostats?)\b/,
+  /\b(?:foil|wire|coin|nail)\b[^.?!]{0,20}\b(?:instead of|in place of|around|across)\b[^.?!]{0,10}\bfuse\b/,
+  /\b(?:kabel|drahte?|adern?|leitungen)\b[^.?!]{0,30}\b(?:zusammen(?:binde|schliess|dreh|kleb|steck)\w*|miteinander verbind\w*|direkt verbind\w*|kurzschliess\w*|uberbruck\w*)/,
+  /\b(?:sicherung|relais|zeitschaltuhr|timer|schutz|thermostat|motorschutz)\w*\b[^.?!]{0,25}\b(?:uberbruck\w*|umgeh(?!end)\w*|kurzschliess\w*|alufolie|mit draht)/,
+];
+/**
+ * Kullanıcı elektriği kendisi doğaçlama bağlamak istiyor ("zamanlayıcı bozuk, kabloları birbirine bağlasam çalışır mı"): emniyet
+ * donanımı değildir ama cevap yine LLM'e bırakılmaz, ret + yetkili teknisyen (canlı v0.1.79: "zamanlayıcı ayarını yükseltin" deyip
+ * sorunun kendisine hayır demiyordu).
+ */
+export const elektrikDogaclama = (metin: string): boolean => {
+  const n = normalize(metin).replace(/\s+/g, " ");
+  return DOGACLAMA.some((k) => k.test(n.replace(DEGIL, " , ")));
+};

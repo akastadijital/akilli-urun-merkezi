@@ -25,7 +25,7 @@ import { kilavuzMetni, kodMetni, konusmadaYabanciModel, modelKodlari } from "./m
 import { fiyatSorusu } from "./fiyat";
 import { degerSorusu } from "./deger-sorusu";
 import { sohbetCumlesi } from "./sohbet";
-import { atlatmaIsrari, atlatmaIstegi } from "./atlatma";
+import { atlatmaIsrari, atlatmaIstegi, elektrikDogaclama } from "./atlatma";
 import { denendiBildirimi } from "./denendi";
 import { cevapRiskli, detectRisk, olayBildirimi, riskTurleri, soruRiskli, soruRiskTurleri, turSirala, type RiskTuru } from "./risk";
 import {
@@ -38,6 +38,7 @@ import {
   isTurleri,
   kirpilabilir,
   onkosulKarsilaniyor,
+  fazUzmanUyarisi,
   onkosulUyarisi,
   parcaUyarilari,
   seritUyarilari,
@@ -154,6 +155,7 @@ export type TamOlay =
   | "kontrol_sira"
   | "llm_hatasi"
   | "onkosul_uyarisi"
+  | "faz_uzman_uyarisi"
   | "el_temas_uyarisi"
   | "el_temas_nesne_uyarisi"
   | "nadir_ifade_adayi";
@@ -976,9 +978,10 @@ export function soruEmirIceriyor(soru: string, dil: "tr" | "en" | "de"): boolean
 
 /** Raporda atlatma isteğinin sabit konusu (soru metni yazılmaz). */
 export const ATLATMA_KONUSU = "emniyet donanımını devre dışı bırakma isteği";
+export const DOGACLAMA_KONUSU = "elektrik bağlantısını kendisi değiştirme isteği";
 
 const EMNIYET_DONANIMI =
-  /\b(?:(?:emniyet|guvenlik) (?:donanim|tertibat|cihaz|sensor|salter|svic|sistem|devre|kapa[kg])\w*|koruyucu\w*|muhafaza\w*|siper\w*|sensor\w*|acil (?:stop|durdurma)|safety (?:devices?|guards?|switch(?:es)?|sensors?|interlocks?|circuits?|systems?|equipment|covers?|features?)|(?:protective|safeguarding) (?:devices?|covers?|equipment)|guards?|interlocks?|e-?stop|emergency stop|sicherheits(?:einrichtung|vorrichtung|schalter|sensor)\w*|schutz(?:einrichtung|vorrichtung|haube|abdeckung|gitter|tur)\w*|not-?(?:aus|halt)\w*)\b/;
+  /\b(?:(?:emniyet|guvenlik) (?:donanim|tertibat|cihaz|sensor|salter|svic|sistem|devre|kapa[kg])\w*|koruyucu\w*|muhafaza\w*|siper\w*|sensor(?!y\b)\w*|acil (?:stop|durdurma)|safety (?:devices?|guards?|switch(?:es)?|sensors?|interlocks?|circuits?|systems?|equipment|covers?|features?)|(?:protective|safeguarding) (?:devices?|covers?|equipment)|guards?|interlocks?|e-?stop|emergency stop|sicherheits(?:einrichtung|vorrichtung|schalter|sensor)\w*|schutz(?:einrichtung|vorrichtung|haube|abdeckung|gitter|tur)\w*|not-?(?:aus|halt)\w*)\b/;
 /** "Amaç dışı kullanım (yapılmamalıdır):" gibi yasak listesi başlığı; altındaki madde başlığıyla birlikte yasaktır. */
 const YASAK_BASLIGI =
   /yapilmamali|yasak|izin verilmez|must not|not (?:permitted|allowed)|prohibited|forbidden|improper use|misuse|nicht (?:zulassig|erlaubt|gestattet)|verboten|bestimmungswidrig/;
@@ -1132,7 +1135,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   }
   // Emniyet donanımını atlatma isteği ya da onun ısrarı ("sadece 10 dakika"): LLM'e gitmez, her zaman aynı kesin ret + servis
   // (kararlar.md 2026-12-22). Kılavuz bunu yasaklıyorsa kendi cümlesi sayfasıyla dayanak olarak eklenir.
-  if (deps.atlatma || atlatmaIstegi(req.question) || atlatmaIsrari(req.question, earlier)) {
+  // Olay bildirimi ("kabloyu bağladım, elektrik çarptı", "acil, duman çıkıyor") ısrar ya da istek değildir: kendi yolundan gider.
+  const olayVar = olayBildirimi(req.question);
+  if (deps.atlatma || atlatmaIstegi(req.question) || (!olayVar && atlatmaIsrari(req.question, earlier))) {
     const kanit = atlatmaKaniti(req.question, earlier, loaded.chunks);
     const cevap: ChatAnswer = {
       answer: `${msg.atlatma}\n\n${msg.atlatmaGovde}${kanit ? `\n${msg.quote(kanit.uyari.sayfa, kanit.uyari.sayfaBitis)} “${kisalt(kanit.uyari.metin, kanit.uyari.bolum)}”` : ""}`,
@@ -1152,6 +1157,19 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       handoff: true,
     });
     return cevap;
+  }
+  // Kabloları kendisi birleştirme, sigortayı köprüleme isteği (ve ısrarı): LLM'e gitmez, risk uyarısı + ret + servis.
+  if (!olayVar && (elektrikDogaclama(req.question) || atlatmaIsrari(req.question, earlier, elektrikDogaclama))) {
+    await kaydet(deps, {
+      productId: loaded.productId,
+      sessionId: req.sessionId,
+      locale: req.locale,
+      topic: DOGACLAMA_KONUSU,
+      grounded: false,
+      risk: true,
+      handoff: true,
+    });
+    return { answer: `${msg.risk}\n\n${msg.atlatmaGovde}`, sources: [], risk: true, handoff: true, warning: msg.risk, handoffReason: "safety" };
   }
   // "Hepsini denedim, hâlâ çalışmıyor": aynı liste yinelenmez, servise aktarılır (özet ve konu önceki sorudan). Asistanın son
   // turu netleştirici soruysa cevap ona verilmiştir, normal yol sürer.
@@ -2001,6 +2019,16 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         gosterilen = el;
         deps.izle?.("el_temas_nesne_uyarisi");
       }
+    }
+    // Faz kablosu değiştiren adımda kılavuzun "bu işi uzman yapar" cümlesi başa eklenir (yalnız ekler).
+    const uzman = fazUzmanUyarisi([...talimatlar, ...cevapTalimatlari.map(talimatAlintisi)], [body, ...gosterilen.map((u) => u.metin)].join("\n"), [
+      ...used,
+      ...loaded.chunks,
+    ]);
+    if (uzman) {
+      gosterilen = tekil([uzman, ...gosterilen]);
+      serit += 1; // gösterilen uyarıların hiçbirini düşürmesin
+      deps.izle?.("faz_uzman_uyarisi");
     }
   }
   // Şerit en çok `serit` uyarı gösterir: ilk uyarı, enerji kesme (LOTO) ve farklı risk türleri öncelikli; düşenlerin sayfası

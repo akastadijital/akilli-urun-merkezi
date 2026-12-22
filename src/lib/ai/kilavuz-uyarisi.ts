@@ -61,9 +61,10 @@ const INSAN_TEHLIKESI =
 /** Bilgi notu ya da tanıtım cümlesi ("Note – The air valve has provisions for lock out", "our firmware goes through testing"). */
 const BILGI =
   /^\s*(note|notes|hinweis|bilgi)\b|\b(provisions? for|goes through|is equipped with|verfugt uber|save these instructions|bewahren sie diese|bu talimatlari saklayin)\b/;
-/** Sinyal sözcüğü tanımı ("WARNING indicates a potentially hazardous situation which … could result in death"): uyarı değil. */
+/** Sinyal sözcüğü tanımı ("WARNING indicates a potentially hazardous situation which … could result in death") ve işaret
+ * açıklaması ("BU İŞARETİ GÖRDÜĞÜNÜZ YERDE … TEHLİKESİ VARDIR"): uyarı değil. */
 const TANIM =
-  /\bindicates (an? |the )?(imminently |immediate |potentially )?hazardous situation\b|\b(bezeichnet|kennzeichnet) eine (moglich\w* |unmittelbar\w* )?gefahr/;
+  /\bindicates (an? |the )?(imminently |immediate |potentially )?hazardous situation\b|\b(bezeichnet|kennzeichnet) eine (moglich\w* |unmittelbar\w* )?gefahr|^[^;,]*\bbu isareti gordugunuz yerde\b[^;,]*\bvardir\W*$/;
 /**
  * Kurulum/arıza denetimi talimatı: "Check for correct voltage and make sure all fuses are functioning", "Make sure you
  * connected all the cables leading to the electronics box correctly". Tehlike sözcüğü (gerilim, kablo) ve "make sure" taşır
@@ -449,6 +450,8 @@ export function talimatMi(cumle: string, dil: "tr" | "en" | "de"): boolean {
   // de: "Öffnen Sie …", "… ist zu verwenden", mastarla biten adım ("Die Feststellschraube 1 lösen.")
   return (
     /^\p{L}+(en|n) sie\b/u.test(n) ||
+    // Koşulun ardından emir ("Wenn die Drehrichtung umgekehrt ist, ändern Sie …"; canlı v0.1.79, Bosfor DE); ", können Sie …" izindir.
+    /[,;:]\s*(?!(?:konnen|durfen|haben|sind|werden|wollen|mochten|konnten|wurden|hatten|waren) sie\b)\p{L}+(en|n) sie\b/u.test(n) ||
     /\b(mussen|sollten) sie\b/.test(n) ||
     /\bist zu \p{L}+en\b/u.test(n) ||
     /\p{L}{3,}(en|ern|eln)\s*[.:;!]?$/u.test(n)
@@ -468,6 +471,34 @@ export function tehlikeliTalimatlar(metin: string, dil: "tr" | "en" | "de"): str
     if (talimatMi(c, dil) && (detectRisk(c) || cevapRiskli(c))) sonuc.push(c);
   }
   return sonuc;
+}
+/** Faz kablosu değiştirme adımı (`normalize` edilmiş metin; "fazla" değil). */
+const FAZ_ISI = /\bfaz (?:kablo|uc|yer|sira)\w*|\bfazlarin\b|\bphased? (?:wire|cable|conductor|lead)s?\b|\b(?:two|2) phases\b|\bphasen(?:draht|leiter|kabel)?\w*/;
+const UZMAN_KISI = /\b(?:uzman|yetkili|yetkin|kalifiye|ehliyetli|qualified|authori[sz]ed|skilled|licensed|qualifiziert\w*|autorisiert\w*|fachpersonal|fachkraft|fachkrafte\w*|elektrofach\w*)\b/;
+const ELEKTRIK_SOZU = /\belektri\w*|\belectric\w*|\bpower (?:supply|connection)\w*|\bstrom\w*|\bwiring\b|\bnetzanschluss\w*/;
+/**
+ * Cevap kullanıcıya faz kablosu değiştirtiyor ama ne cevap ne de gösterilen uyarı bu işi uzmanın yapacağını söylüyor: kılavuzun
+ * elektrik bağlantısını uzmana veren cümlesi (uyarı etiketi olmasa da), sayfasıyla. Yoksa null. Canlı v0.1.79: Almanca cevap
+ * "ändern Sie die Position der zwei Phasendrähte" diyordu, kılavuzun "vom qualifizierten Fachpersonal" şartı görünmüyordu.
+ */
+export function fazUzmanUyarisi(talimatlar: string[], gosterilen: string, chunks: ChunkRecord[]): KilavuzUyarisi | null {
+  if (!talimatlar.some((t) => FAZ_ISI.test(normalize(t)))) return null;
+  const uzman = (t: string) => UZMAN_KISI.test(t) && ELEKTRIK_SOZU.test(t);
+  if (cumleler(gosterilen).some((c) => uzman(normalize(c)))) return null;
+  for (const c of chunks)
+    for (const ham of cumleler(c.content)) {
+      const metin = ham.replace(/^[-*•–]\s*/, "");
+      if (metin.includes("|") || !uzman(normalize(metin))) continue;
+      return {
+        metin,
+        sayfa: c.pageStart,
+        ...(c.pageEnd !== undefined && c.pageEnd > c.pageStart ? { sayfaBitis: c.pageEnd } : {}),
+        parcaId: c.id,
+        bolum: c.sectionTitle,
+        turler: ["elektrik"],
+      };
+    }
+  return null;
 }
 /**
  * Önkoşul uyarısı (2026-12-15; canlı ölçüm t1a, usta seti: 10 kaçan uyarının 5'i). Kılavuzlar enerji kesme önkoşulunu çoğu

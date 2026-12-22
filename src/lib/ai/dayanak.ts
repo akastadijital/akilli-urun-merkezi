@@ -322,6 +322,9 @@ export function alintiBaglamiSinif(alinti: string, c: ChunkRecord, hucreSiniri =
     if (!ara.includes("|")) return false;
     const once = metin.slice(0, toklar[j - 1].son);
     const hucre = normalize(once.slice(Math.max(once.lastIndexOf("\n"), once.lastIndexOf("|")) + 1));
+    // Neden hücresi de ("Possible cause: The plug may not be plugged in | Solution: Plug it into the socket"): olası durumu
+    // anlatır, çözümü yasaklamaz (canlı ölçüm v0.1.79: doğru cevap reddedilip bütün tablo gösterildi).
+    if (NEDEN_ETIKETI.test(hucre)) return !nedenYasak(hucre);
     return BELIRTI_ETIKETI.test(hucre) && !HUCRE_YASAK.test(hucre.replace(BELIRTI_ETIKETI, ""));
   };
   const sinif = new Set<OlumsuzSinif>();
@@ -393,6 +396,37 @@ export function ilgisizUcuAt(alinti: string, metin: string): string | undefined 
 }
 
 const NEDEN_ETIKETI = /^\s*(?:(?:possible\s+)?cause(?:\s*\d{1,2})?|ursache|neden)\s*:\s*/;
+/** Neden hücresi (`normalize` edilmiş) olası durum değil yasak söylüyor. */
+const nedenYasak = (hucre: string): boolean => {
+  const govde = hucre.replace(NEDEN_ETIKETI, "");
+  return HUCRE_YASAK.test(govde) || /\bnicht\s+\p{L}+en\b/u.test(govde) || KIP_YASAGI.test(govde);
+};
+/** Kip fiiliyle söylenen yasak ("should not be opened", "darf nicht … geöffnet werden", "izin verilmez"); "may not be plugged in" değil. */
+const KIP_YASAGI =
+  /\b(?:should(?: not|n'?t)|shall not|must(?: not|n'?t)|not (?:permitted|allowed)|don'?t|darf\w*|durfen|unzulassig|izin verilme\w*|\p{L}+(?:il|in)ma(?:z|mali\w*)|\p{L}+(?:il|in)me(?:z|meli\w*))\b/u;
+/** Durum sorusunun ardına ikinci iş ya da iddia bağlanmış ("… and run the machine", "… bakın ve ayarlayın"). */
+const IKINCI_IS = /[,;:.!?]\s*\S|\b(?:and|then|or|but|while|und|dann|oder|wahrend|ve|veya|sonra|iken|\p{L}+ken|\p{L}+[ae]rak)\b/u;
+/**
+ * Alıntı yalnızca arıza tablosunun Neden hücrelerinde geçiyorsa (yasak söylemeyen) o satırlar; başka yerde de geçiyorsa boş.
+ * "Check whether the plug is in the socket" bu hücrenin ("The plug may not be plugged in") doğru aktarımıdır.
+ */
+function nedenSatirlari(alinti: string, c: ChunkRecord): string[] {
+  const a = duz(normalize(alinti).replace(NEDEN_ETIKETI, ""));
+  if (!a.trim()) return [];
+  const tum = `${c.sectionTitle}\n${c.content}`;
+  const uyan: string[] = [];
+  let sayi = 0;
+  for (const satir of tum.split("\n")) {
+    const hucreler = satir.split("|").filter((h) => duz(h).includes(a));
+    if (hucreler.length === 0) continue;
+    if (!satir.includes("|") || !hucreler.every((h) => NEDEN_ETIKETI.test(normalize(h)) && !nedenYasak(normalize(h)))) return [];
+    sayi += hucreler.reduce((n, h) => n + duz(h).split(a).length - 1, 0);
+    uyan.push(satir);
+  }
+  // Hücre dışında (satır kaymış düz metin dahil) bir geçiş daha varsa hiçbiri.
+  return duz(tum).split(a).length - 1 === sayi ? uyan : [];
+}
+
 /** "olup olmadığına bakın", "check whether/if …", "prüfen Sie, ob …": durumu sorar, olumlu ya da olumsuz iddia etmez. */
 const DURUM_SORUSU = /\b(?:check|see|verify)\s+(?:whether|if)\b|\bob\b|\p{L}{2,}[ıiuü]p \p{L}{2,}m[ae]d[ıi]g\p{L}*/u;
 /**
@@ -408,8 +442,7 @@ function nedensizHucreler(alinti: string, metin: string): string[] | undefined {
   if (!DURUM_SORUSU.test(normalize(metin)) && !olumsuzSinif(metin).has("kosul")) return undefined;
   const kalan = hucreler.filter((h) => {
     const n = normalize(h);
-    const govde = n.replace(NEDEN_ETIKETI, "");
-    return !NEDEN_ETIKETI.test(n) || HUCRE_YASAK.test(govde) || /\bnicht\s+\p{L}+en\b/u.test(govde);
+    return !NEDEN_ETIKETI.test(n) || nedenYasak(n);
   });
   return kalan.length > 0 && kalan.length < hucreler.length ? kalan : undefined;
 }
@@ -1011,7 +1044,15 @@ export function dayanakDenetle(
       const yasakAlinti = kirpik ?? alinti;
       const nedensiz = ayniDil ? nedensizHucreler(yasakAlinti, maddesiz(metin)) : undefined;
       const sinifi = (q: string, hucre: boolean) => (kaynak && birebir(kaynak) ? alintiBaglamiSinif(q, kaynak, hucre) : olumsuzSinif(q));
-      let alintiSinifi = nedensiz
+      // Neden hücresini yalnızca soran tek yan cümle ("Check whether the plug is plugged into the socket"): olumsuzluk aranacak
+      // durumdur. Ardına ikinci iş bağlanan cümle ("… and run the machine") buraya girmez (güvenlik denetçisi 2026-12-22, kritik).
+      const nedenSorusu =
+        kaynak && birebir(kaynak) && ayniDil && DURUM_SORUSU.test(normalize(maddesiz(metin))) && !IKINCI_IS.test(normalize(maddesiz(metin)).replace(/^\s*(?:check|prufen sie),? ?/, "").replace(/[.!?]\s*$/, ""))
+          ? nedenSatirlari(alinti, kaynak)
+          : [];
+      let alintiSinifi = nedenSorusu.length > 0
+        ? new Set<OlumsuzSinif>()
+        : nedensiz
         ? new Set(nedensiz.flatMap((h) => [...sinifi(h, true)]))
         : sinifi(yasakAlinti, kirpik !== undefined);
       let referans = new Set(aKok);
@@ -1031,6 +1072,14 @@ export function dayanakDenetle(
           esik = ZAMIR_ORTUSME_ESIK;
         }
       }
+      // Neden hücresini soran cümle: öbür sözcükleri TEK bir satırın Neden hücresinden ya da yasak söylemeyen Çözüm hücresinden gelmeli.
+      const soruKok = nedenSorusu.length > 0 ? kokler(maddesiz(metin).replace(/\b(?:check|verify|see|whether|prüfen|kontrol)\b/giu, " ")) : [];
+      if (soruKok.length > 0 && nedenSorusu.some((r) => {
+        const hucreler = r.split("|").filter((h) => !BELIRTI_ETIKETI.test(normalize(h)) && (NEDEN_ETIKETI.test(normalize(h)) || olumsuzSinif(h).size === 0));
+        const rk = new Set(kokler(hucreler.join(" ")));
+        return soruKok.every((w) => rk.has(w));
+      }))
+        referans = new Set([...referans, ...soruKok]);
       // Tablo satırı: ölçülen şeyin adı satırda değil tablonun başlığındadır ("Maksimum kapasiteler (Tablo 4):" / "UPS 25: 25 kg
       // patates"). Cümlenin her sayısı satırın kendisinde, her içerik kökü satırda ya da başlıkta olmalı ("ağırlığı 25 kg" geçmez),
       // karşıt sözcük başlıkla da ölçülür ("Maximum capacities" → "minimum capacity" geçmez).
