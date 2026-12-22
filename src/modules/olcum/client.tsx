@@ -4,6 +4,7 @@
 import { useEffect, useRef, type ComponentProps } from "react";
 import type { TrackEvent } from "../../lib/contracts";
 import { oturumKimligi } from "../../lib/oturum";
+import { bayiKodu } from "../bayi/metin";
 
 // Sohbetle aynı oturum kimliği (src/lib/oturum.ts; http yerel ağda da çalışır).
 const sessionId = (): string => oturumKimligi();
@@ -12,11 +13,13 @@ const sessionId = (): string => oturumKimligi();
 export function track(e: Omit<TrackEvent, "sessionId">): void {
   if (typeof window === "undefined") return;
   try {
+    // Sayfa bir bayinin bağlantısıyla açıldıysa (?bayi=) ilgi o bayiye yazılır.
+    const dealer = bayiKodu(new URLSearchParams(window.location.search).get("bayi"));
     // keepalive: sayfa kapanırken/indirmeye geçerken de istek tamamlanır.
     void fetch("/api/track", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...e, sessionId: sessionId() }),
+      body: JSON.stringify({ ...e, sessionId: sessionId(), ...(dealer ? { dealer } : {}) }),
       keepalive: true,
     }).catch(() => {});
   } catch {

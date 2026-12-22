@@ -19,6 +19,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `20261210090000_core_kilavuz_fonksiyonlari.sql` (A): `kilavuz_aktar(paket, ek)` ve `kilavuz_yayinla(...)` fonksiyonları: `aktarimSql`/`yayinSql` ile aynı kural, panel ve CLI ortak kullanır; yalnızca servis rolü çağırır.
 - `20261223090000_core_ceviri.sql` (A): kılavuz çevirisi. `manuals.source_locale/source_revision`, `translation_items` (bölüm/hata kodu başına çeviri: `auto`, `review` = insan bakmalı, `human`), çeviri yayın kuralları, `kilavuz_aktar` 7 dil, `onay_istegi_oku` özgün metni de döner.
 - `20261224090000_core_alan_adi.sql` (A): `companies.custom_domain` biçim + tekillik, `domain_verified_at` (alan adı değişince düşer; doluysa QR o adresi taşır).
+- `20261225090000_core_bayi_ilgi.sql` (A): `dealers` (bayi; kod değişmez), `lead_contacts` (üreticinin satış adresi), `leads` (AR yerleştirme / teklif; kişisel veri yok), `ilgi_kaydet()`. Üç tablo da yalnızca servis rolüne açık.
 
 ## Planlanan eklemeler (henüz yok)
 

@@ -5,6 +5,7 @@ import { safeHttpUrl } from "@/lib/export/html";
 import { defaultLocale, dict, dilAdi, kaynakDiliMi, sayfaDilleri, yon } from "@/lib/i18n";
 import type { OkuyucuKilavuz } from "@/lib/manual/okuyucu";
 import type { Company, Locale, ManualVersion, Product, SayfaDili } from "@/lib/types";
+import { BAYI_METNI, bayiTeklifi, type Bayi } from "@/modules/bayi/metin";
 import { TrackedLink } from "@/modules/olcum";
 import type { Model3D } from "@/modules/viewer3d/katalog";
 import { CEVRIMDISI_YUVA, CevrimdisiKayit } from "./CevrimdisiKayit";
@@ -36,6 +37,7 @@ export function UrunEkrani({
   dilElle,
   sekme,
   model,
+  bayi = null,
   demo,
 }: {
   product: Product;
@@ -44,6 +46,8 @@ export function UrunEkrani({
   dilElle: boolean;
   sekme: SekmeAdi;
   model: Model3D | null;
+  /** Bayi bağlantısıyla açıldıysa: teklif ona gider. Servis, emniyet ve basılı kopya üreticide kalır. */
+  bayi?: Bayi | null;
   /** Satış demosu: üretici onayı yoktur; dışa aktarma ve çevrimdışı kayıt yapılmaz, uyarı notu gösterilir. */
   demo?: { not: string; kilavuz: { dil: Locale; icerik: OkuyucuKilavuz } | null; ornekSorular?: string[] };
 }) {
@@ -258,6 +262,23 @@ export function UrunEkrani({
             {demo.not}
           </p>
         )}
+        {bayi && (
+          <div data-testid="bayi" className="mt-3 flex items-center justify-between gap-3 rounded-md border border-line bg-canvas px-3 py-2">
+            <p className="min-w-0 text-sm break-words">
+              <span className="text-fg-muted">{BAYI_METNI[dil].bayi}: </span>
+              <bdi className="font-semibold">{bayi.ad}</bdi>
+            </p>
+            <TrackedLink
+              event="quote_click"
+              productSlug={product.slug}
+              locale={dil}
+              href={bayiTeklifi(bayi, dil, product) ?? undefined}
+              className="flex min-h-11 shrink-0 items-center rounded-md bg-fg px-4 text-sm font-semibold text-white"
+            >
+              {BAYI_METNI[dil].teklif}
+            </TrackedLink>
+          </div>
+        )}
       </header>
 
       <UrunSekmeleri
@@ -268,7 +289,9 @@ export function UrunEkrani({
         dilElle={dilElle}
         diller={sayfaDilleri.map((kod) => ({ kod, ad: dilAdi(kod, kod) }))}
         baslangic={sekme}
-        model={model}
+        model={model && bayi ? { ...model, iletisim: { whatsapp: bayi.whatsapp, email: bayi.eposta } } : model}
+        bayi={bayi?.kod ?? null}
+        urunAdi={`${product.name} ${product.model}`}
         kilavuz={kilavuz}
         metin={{
           sekmeler: { kilavuz: t.tabs.kilavuz, asistan: t.tabs.asistan, "3d": t.tabs.uc },

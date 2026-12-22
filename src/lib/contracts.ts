@@ -27,6 +27,8 @@ export interface TrackEvent {
   /** Sayfanın dili (7 sayfa dilinden biri) */
   locale: SayfaDili;
   sessionId: string; // rastgele, kişiyle ilişkilendirilmez
+  /** Sayfa bir bayinin bağlantısıyla açıldıysa bayi kodu (?bayi=) */
+  dealer?: string;
 }
 
 export interface Viewer3DProps {

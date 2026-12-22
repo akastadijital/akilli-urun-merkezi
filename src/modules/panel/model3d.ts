@@ -6,13 +6,13 @@ import { yayinOneki } from "@/lib/export/pdf-depo";
 import type { ParcaSatiri } from "@/lib/parca";
 import { getServiceSupabase } from "@/lib/supabase";
 import { demoCompanies, demoProducts } from "@/lib/demo-data";
+import { GLB_YOLU } from "@/lib/glb-yolu";
 import { AZAMI_BAYT, ozetCikar } from "@/modules/viewer3d/hazirlik";
 import { ornekModel } from "@/modules/viewer3d/katalog";
 import type { Bolum } from "@/modules/gelisim/veri";
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
-/** Panelin yüklediği GLB'lerin kovadaki yolu: <firma>/3d/<12 hex>-<güvenli ad>.glb */
-export const GLB_YOLU = /^[a-z0-9][a-z0-9-]{0,79}\/3d\/[0-9a-f]{12}-[a-z0-9.-]{1,120}\.glb$/;
+export { GLB_YOLU };
 
 export interface Urun3D {
   urun: { id: string; slug: string; ad: string; model: string; durum: string; firma: string; firmaAd: string };

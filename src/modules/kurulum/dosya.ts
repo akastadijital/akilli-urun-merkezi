@@ -49,7 +49,9 @@ export function icerikDenetle(b: Uint8Array, tip: string): string | null {
                   "^\\s*(\\<\\?xml[^>]*>\\s*)?(\\<!--[^]*?-->\\s*)*(\\<!DOCTYPE[^>]*>\\s*)?\\<svg[ \\t\\r\\n/>]",
                   "i",
                 ).test(new TextDecoder("utf-8").decode(b.subarray(0, 2048)).replace(/^\uFEFF/, ""))
-              : false;
+              : tip === "model/gltf-binary"
+                ? basi(0x67, 0x6c, 0x54, 0x46)
+                : false;
   if (!ok) return "Dosya içeriği türüyle uyuşmuyor.";
   if (tip === "image/svg+xml") {
     const m = new TextDecoder("utf-8").decode(b);

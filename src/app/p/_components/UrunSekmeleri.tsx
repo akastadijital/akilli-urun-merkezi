@@ -10,6 +10,7 @@ import type { Model3D } from "@/modules/viewer3d/katalog";
 import type { ModelViewer3D as ModelViewer3DTipi } from "@/modules/viewer3d/ModelViewer3D";
 import { ChatPanel } from "./ChatPanel";
 import { Ikon } from "./ikonlar";
+import { PaylasDugmesi } from "./PaylasDugmesi";
 
 // 3D görüntüleyici yalnızca 3D sekmesi açılınca iner. Yüklenemezse (zayıf ağ) yalnızca o sekme açıklama gösterir: React.lazy reddi en
 // yakın hata sınırına (src/app/error.tsx) çıkıp kılavuzu ve sohbeti silerdi.
@@ -42,6 +43,9 @@ export interface UrunSekmeleriProps {
   diller: { kod: SayfaDili; ad: string }[];
   baslangic: SekmeAdi;
   model: Model3D | null;
+  /** Bayi bağlantısıyla açıldıysa kodu: dil değişince ve paylaşınca korunur */
+  bayi: string | null;
+  urunAdi: string;
   kilavuz: ReactNode;
   metin: { sekmeler: Record<SekmeAdi, string>; sekmeListesi: string; dil: string; asistan: string; ucYuklenemedi: string };
   demo?: boolean;
@@ -82,7 +86,7 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
             <li key={d.kod} className="min-w-0 flex-1">
               {/* Yalnızca bu adres değişir (?dil=): çerez yok. Yumuşak geçiş: açık sekme ve konuşma korunur. */}
               <Link
-                href={`?dil=${d.kod}`}
+                href={`?dil=${d.kod}${p.bayi ? `&bayi=${p.bayi}` : ""}`}
                 replace
                 scroll={false}
                 prefetch={false}
@@ -151,7 +155,8 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
       {p.model && (
         <div id="panel-3d" role="tabpanel" aria-labelledby="sekme-3d" hidden={sekme !== "3d"}>
           {ucAcildi && (
-            <ModelViewer3D
+            <>
+              <ModelViewer3D
               model={p.model}
               productSlug={p.productSlug}
               locale={p.sayfaDili}
@@ -160,6 +165,8 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
               onAsistan={() => ac("asistan")}
               yuklenemedi={p.metin.ucYuklenemedi}
             />
+            {!p.demo && <PaylasDugmesi dil={p.sayfaDili} bayi={p.bayi} urun={p.urunAdi} />}
+            </>
           )}
         </div>
       )}

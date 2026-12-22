@@ -7,6 +7,8 @@ import { FIRMA_BASLIGI } from "@/lib/alan-adi";
 import { getProductPage } from "@/lib/data";
 import { sayfaDiliSec } from "@/lib/i18n";
 import { sayfaBasligi } from "@/lib/sayfa-basligi";
+import { bayiKodu } from "@/modules/bayi/metin";
+import { bayiGetir } from "@/modules/bayi/veri";
 import { TrackOnMount } from "@/modules/olcum";
 import { modelGetir } from "@/modules/viewer3d/katalog";
 import { sekmeAdi, UrunEkrani, UrunIskeleti } from "../_components/UrunEkrani";
@@ -47,12 +49,15 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/p/[slug
   const alanFirmasi = h.get(FIRMA_BASLIGI);
   if (alanFirmasi && alanFirmasi !== product.companySlug) notFound();
   // 3D isteğe bağlı: okunamazsa sekme çıkmaz, kılavuz ve asistan çalışır.
-  const model = product.model3dUrl ? await modelGetir(slug, dil).catch(() => null) : null;
+  const [model, bayi] = await Promise.all([
+    product.model3dUrl ? modelGetir(slug, dil).catch(() => null) : null,
+    bayiGetir(product.companySlug, bayiKodu(q.bayi)).catch(() => null),
+  ]);
 
   return (
     <>
       <TrackOnMount event="open" productSlug={product.slug} locale={dil} />
-      <UrunEkrani product={product} company={company} dil={dil} dilElle={elle} sekme={sekmeAdi(q.sekme) ?? "kilavuz"} model={model} />
+      <UrunEkrani product={product} company={company} dil={dil} dilElle={elle} sekme={sekmeAdi(q.sekme) ?? (bayi && model ? "3d" : "kilavuz")} model={model} bayi={bayi} />
     </>
   );
 }

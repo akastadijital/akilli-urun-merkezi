@@ -5,6 +5,8 @@
 // Zip içeriği: `yedek.json` + `dosyalar/<yol>` (Storage'daki PDF/görseller). Dışarı ALINMAYANLAR (bilerek):
 // analytics_events ve chat_logs (ölçüm verisi ortama aittir), approval_requests (jeton özetleri gizlidir),
 // demo ürünleri (süreli, satış demosu).
+import { GLB_YOLU } from "@/lib/glb-yolu";
+import { BAYI_KODU } from "@/modules/bayi/metin";
 import { gtinGecerli } from "@/lib/gs1/gtin";
 import type { Paket } from "@/lib/manual/paket";
 
@@ -17,6 +19,10 @@ export const IZINLI_TIPLER = ["application/pdf", "image/png", "image/jpeg", "ima
 
 /** dosya.ts'teki yükleme yolu biçimiyle aynı: <firma>/<12 hex>-<güvenli ad>. Başka yol içeri alınmaz. */
 export const DOSYA_YOLU = /^[a-z0-9][a-z0-9-]{0,79}\/[0-9a-f]{12}-[a-z0-9.-]+$/;
+const GLB = "model/gltf-binary";
+/** Yedeğe girebilen dosya: yükleme yolu + izinli tür, ya da panelin yüklediği 3D model. */
+export const yedeklenir = (yol: string, tip: string): boolean =>
+  (DOSYA_YOLU.test(yol) && (IZINLI_TIPLER as readonly string[]).includes(tip)) || (GLB_YOLU.test(yol) && tip === GLB);
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
 export type KilavuzDurumu = "draft" | "published" | "superseded";
@@ -54,6 +60,15 @@ export interface YedekUrun {
   kilavuzlar: YedekKilavuz[];
 }
 
+export interface YedekBayi {
+  kod: string;
+  ad: string;
+  whatsapp: string | null;
+  eposta: string | null;
+  dil: string;
+  acik: boolean;
+}
+
 export interface YedekFirma {
   slug: string;
   ad: string;
@@ -61,6 +76,9 @@ export interface YedekFirma {
   whatsapp: string | null;
   eposta: string | null;
   alanAdi: string | null;
+  /** Potansiyel müşteri bildirimi adresi ve bayiler (core_bayi_ilgi). İsteğe bağlı: eski yedeklerde yok. */
+  satisEposta?: string | null;
+  bayiler?: YedekBayi[];
   urunler: YedekUrun[];
 }
 
@@ -108,6 +126,8 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
       ekle(`Firma ${i + 1} geçersiz.`);
       continue;
     }
+    if (f.bayiler !== undefined && !(Array.isArray(f.bayiler) && f.bayiler.every((b) => nesne(b) && metin(b.kod) && BAYI_KODU.test(b.kod) && metin(b.ad) && metin(b.dil))))
+      ekle(`${f.slug}: bayi listesi geçersiz.`);
     for (const u of f.urunler as unknown[]) {
       if (!nesne(u) || !metin(u.slug) || !SLUG.test(u.slug) || !metin(u.ad) || !metin(u.model)) {
         ekle(`${f.slug}: geçersiz ürün.`);
@@ -168,11 +188,10 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
     if (
       !nesne(d) ||
       !metin(d.yol) ||
-      !DOSYA_YOLU.test(d.yol) ||
+      !yedeklenir(d.yol, String(d.tip)) ||
       !Array.isArray(d.kovalar) ||
       d.kovalar.length === 0 ||
-      !d.kovalar.every((k) => (KOVALAR as readonly unknown[]).includes(k)) ||
-      !(IZINLI_TIPLER as readonly unknown[]).includes(d.tip)
+      !d.kovalar.every((k) => (KOVALAR as readonly unknown[]).includes(k))
     ) {
       ekle(`Geçersiz dosya kaydı: ${nesne(d) ? String(d.yol) : "?"}`);
     }

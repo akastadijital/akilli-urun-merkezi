@@ -167,7 +167,7 @@ export async function getCompanyProducts(companySlug: string): Promise<Product[]
 
   const { data, error } = await db
     .from("products")
-    .select("slug, name, model, image_url, companies!inner(slug)")
+    .select("slug, name, model, image_url, model_3d_url, companies!inner(slug)")
     .eq("companies.slug", companySlug)
     .eq("status", "published")
     .order("name");
@@ -180,7 +180,7 @@ export async function getCompanyProducts(companySlug: string): Promise<Product[]
     model: p.model,
     serialRange: null,
     imageUrl: p.image_url,
-    model3dUrl: null,
+    model3dUrl: p.model_3d_url,
     manuals: [],
   }));
 }

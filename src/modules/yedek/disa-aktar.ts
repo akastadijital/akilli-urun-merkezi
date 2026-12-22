@@ -6,9 +6,8 @@ import type { Paket } from "@/lib/manual/paket";
 import { tumunuOku } from "@/modules/kurulum/oku";
 import {
   KOVALAR,
-  DOSYA_YOLU,
-  IZINLI_TIPLER,
   YEDEK_BICIMI,
+  yedeklenir,
   YEDEK_SURUMU,
   type Kova,
   type Yedek,
@@ -103,6 +102,26 @@ async function gtinler(sb: SupabaseClient): Promise<Map<string, string>> {
   }
 }
 
+/** Bayiler ve satış adresi (core_bayi_ilgi uygulanmamış ortamda yedek yine alınır). */
+async function bayileri(sb: SupabaseClient): Promise<(firmaId: string) => Pick<YedekFirma, "bayiler" | "satisEposta">> {
+  try {
+    const [d, a] = await Promise.all([
+      oku(sb, "dealers", "company_id, code, name, whatsapp, email, locale, active", ["company_id", "code"]),
+      oku(sb, "lead_contacts", "company_id, email", ["company_id"]),
+    ]);
+    const firma = grupla(d, "company_id");
+    const adres = new Map(a.map((x) => [s(x.company_id), sn(x.email)]));
+    return (id) => ({
+      satisEposta: adres.get(id) ?? null,
+      bayiler: (firma.get(id) ?? []).map((b) => ({ kod: s(b.code), ad: s(b.name), whatsapp: sn(b.whatsapp), eposta: sn(b.email), dil: s(b.locale), acik: b.active === true })),
+    });
+  } catch (e) {
+    // Yalnızca tablo yoksa; başka hata yedeği durdurur (eksik yedek sessizce verilmesin).
+    if (!["42P01", "PGRST205"].includes((e as { code?: string }).code ?? "")) throw e;
+    return () => ({});
+  }
+}
+
 /** Açık `yayin` kovasının adres öneki (sonu `/`). */
 export function yayinOnegi(sb: SupabaseClient): string {
   const adres = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl;
@@ -113,7 +132,8 @@ export function yayinOnegi(sb: SupabaseClient): string {
 export async function veritabaniYedegi(
   sb: SupabaseClient,
 ): Promise<Omit<Yedek, "dosyalar" | "olusturma" | "yayinOnek" | "bicim" | "surum">> {
-  const [hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+  const [bayi, hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+    bayileri(sb),
     hedefDilleri(sb),
     beyanlar(sb),
     gtinler(sb),
@@ -229,6 +249,7 @@ export async function veritabaniYedegi(
       whatsapp: sn(f.service_whatsapp),
       eposta: sn(f.service_email),
       alanAdi: sn(f.custom_domain),
+      ...bayi(s(f.id)),
       urunler: urunListesi,
     };
   });
@@ -246,6 +267,7 @@ const UZANTI_TIPI: Record<string, string> = {
   jpeg: "image/jpeg",
   webp: "image/webp",
   svg: "image/svg+xml",
+  glb: "model/gltf-binary",
 };
 
 /** Bir kovadaki bütün dosyaların yolu (alt klasörler dahil). */
@@ -294,7 +316,7 @@ export async function yedekOlustur(sb: SupabaseClient, dosyalarla: boolean, an =
     for (const kova of KOVALAR) {
       for (const { yol, tip } of await kovaYollari(sb, kova)) {
         // İçeri alırken de geçerli sayılacak dosyalar: yükleme yolu biçimi ve izinli tür.
-        if (!DOSYA_YOLU.test(yol) || !(IZINLI_TIPLER as readonly string[]).includes(tip)) {
+        if (!yedeklenir(yol, tip)) {
           atlanan.push(`${kova}/${yol}`);
           continue;
         }

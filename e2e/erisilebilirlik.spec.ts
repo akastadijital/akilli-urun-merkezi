@@ -96,6 +96,11 @@ test("sohbet: netleştirici soru (sayfalı seçenekler) ve adım adım kontrol k
 test("firma sayfası /c/ornek-makine", async ({ page }) => {
   await page.goto("/c/ornek-makine");
   await denetle(page, "/c/ornek-makine");
+  await page.goto("/c/ornek-makine?bayi=ornek-bayi");
+  await denetle(page, "bayi rafı");
+  await page.goto("/p/pk-200?bayi=ornek-bayi");
+  await expect(page.getByTestId("bayi")).toBeVisible();
+  await denetle(page, "bayi ürün sayfası");
 });
 
 test("olmayan ürün sayfası", async ({ page }) => {
@@ -127,6 +132,7 @@ test.describe("panel ekranları", () => {
     "/admin/firmalar/ornek-makine/3d/pk-200",
     "/admin/firmalar/ornek-makine/ceviri/pk-200?kaynak=tr&dil=fr",
     "/admin/gelen-kutusu",
+    "/admin/ilgi",
     "/admin/uyum",
     "/admin/uyum/dosya?urun=pk-200",
     "/admin/rapor?firma=ornek-makine&ay=2026-11",

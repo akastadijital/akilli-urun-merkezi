@@ -1,4 +1,5 @@
 // Sözleşme tipleri için çalışma zamanı doğrulaması (API'ler dışarıdan gelen veriye güvenmez).
+import { bayiKodu } from "@/modules/bayi/metin";
 import {
   TRACK_EVENT_NAMES,
   type ChatRequest,
@@ -30,7 +31,7 @@ function asLocale(v: unknown): Locale | null {
 /** Geçerliyse TrackEvent, değilse null. Bilinmeyen alanlar atılır (serbest metin geçmez). */
 export function parseTrackEvent(input: unknown): TrackEvent | null {
   if (!isRecord(input)) return null;
-  const { event, productSlug, locale, sessionId } = input;
+  const { event, productSlug, locale, sessionId, dealer } = input;
   if (
     typeof event !== "string" ||
     !(TRACK_EVENT_NAMES as readonly string[]).includes(event) ||
@@ -43,7 +44,8 @@ export function parseTrackEvent(input: unknown): TrackEvent | null {
   ) {
     return null;
   }
-  return { event: event as TrackEventName, productSlug, locale, sessionId };
+  const bayi = bayiKodu(dealer);
+  return { event: event as TrackEventName, productSlug, locale, sessionId, ...(bayi ? { dealer: bayi } : {}) };
 }
 
 function gecmisOku(history: unknown): ChatTurn[] | null {
