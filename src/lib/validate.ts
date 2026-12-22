@@ -7,7 +7,7 @@ import {
   type TrackEvent,
   type TrackEventName,
 } from "./contracts";
-import { locales } from "./i18n";
+import { locales, sayfaDiliMi } from "./i18n";
 import type { Locale } from "./types";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -31,19 +31,19 @@ function asLocale(v: unknown): Locale | null {
 export function parseTrackEvent(input: unknown): TrackEvent | null {
   if (!isRecord(input)) return null;
   const { event, productSlug, locale, sessionId } = input;
-  const loc = asLocale(locale);
   if (
     typeof event !== "string" ||
     !(TRACK_EVENT_NAMES as readonly string[]).includes(event) ||
     typeof productSlug !== "string" ||
     !SLUG.test(productSlug) ||
-    !loc ||
+    typeof locale !== "string" ||
+    !sayfaDiliMi(locale) ||
     typeof sessionId !== "string" ||
     !SESSION.test(sessionId)
   ) {
     return null;
   }
-  return { event: event as TrackEventName, productSlug, locale: loc, sessionId };
+  return { event: event as TrackEventName, productSlug, locale, sessionId };
 }
 
 function gecmisOku(history: unknown): ChatTurn[] | null {
@@ -118,7 +118,7 @@ export function parseFoto(input: unknown): FotoGovdesi | null {
 /** Geçerliyse ChatRequest, değilse null. */
 export function parseChatRequest(input: unknown): ChatRequest | null {
   if (!isRecord(input)) return null;
-  const { productSlug, locale, sessionId, question, partContext, demo, history, choiceChunkId, lang } = input;
+  const { productSlug, locale, sessionId, question, partContext, demo, history, choiceChunkId, lang, pageLang } = input;
   const loc = asLocale(locale);
   if (
     typeof productSlug !== "string" ||
@@ -138,6 +138,7 @@ export function parseChatRequest(input: unknown): ChatRequest | null {
   if (demo !== undefined && typeof demo !== "boolean") return null;
   if (choiceChunkId !== undefined && (typeof choiceChunkId !== "string" || !CHUNK_ID.test(choiceChunkId))) return null;
   if (lang !== undefined && (typeof lang !== "string" || !/^[a-z]{2}$/.test(lang))) return null;
+  if (pageLang !== undefined && (typeof pageLang !== "string" || !sayfaDiliMi(pageLang))) return null;
   const turns = history === undefined ? [] : gecmisOku(history);
   if (!turns) return null;
   return {
@@ -150,5 +151,6 @@ export function parseChatRequest(input: unknown): ChatRequest | null {
     ...(demo === true ? { demo: true } : {}),
     ...(choiceChunkId !== undefined ? { choiceChunkId } : {}),
     ...(lang !== undefined ? { lang } : {}),
+    ...(pageLang !== undefined ? { pageLang } : {}),
   };
 }

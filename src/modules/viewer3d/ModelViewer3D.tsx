@@ -3,7 +3,7 @@
 // Parça seçimi iki yoldan: modelde parçaya dokunmak (malzeme adı = parts.tag) ya da alttaki parça listesi.
 import { useEffect, useRef, useState, type HTMLAttributes, type Ref } from "react";
 import type { PartTag, ProductSlug } from "../../lib/contracts";
-import type { Locale } from "../../lib/types";
+import type { SayfaDili } from "../../lib/types";
 import { track } from "../olcum";
 import { ayirmaUygula, gorunurlukUygula, parcaCercevesi, sahneBul } from "./gorunurluk";
 import type { Model3D } from "./katalog";
@@ -46,7 +46,7 @@ declare module "react" {
 }
 
 const METIN: Record<
-  Locale,
+  SayfaDili,
   {
     baslik: string;
     ipucu: string;
@@ -63,6 +63,7 @@ const METIN: Record<
     yalniz: string;
     tumu: (n: number) => string;
     ac: string;
+    asistan: string;
     acNot: string;
     ayir: string;
   }
@@ -83,6 +84,7 @@ const METIN: Record<
     yalniz: "Yalnız bunu göster",
     tumu: (n) => `Tümünü göster (${n} gizli)`,
     ac: "3D modeli aç",
+    asistan: "Bu parçayı asistana sor",
     ayir: "Patlatılmış görünüm",
     acNot: "Veri kullanımını ve bekleme süresini azaltmak için 3D görünüm otomatik açılmadı. Parçayı aşağıdaki listeden de seçebilirsiniz.",
   },
@@ -102,6 +104,7 @@ const METIN: Record<
     yalniz: "Show only this part",
     tumu: (n) => `Show all (${n} hidden)`,
     ac: "Open 3D model",
+    asistan: "Ask the assistant about this part",
     ayir: "Exploded view",
     acNot: "The 3D view was not opened automatically to save data and loading time. You can also select the part from the list below.",
   },
@@ -121,8 +124,89 @@ const METIN: Record<
     yalniz: "Nur dieses Teil anzeigen",
     tumu: (n) => `Alle einblenden (${n} ausgeblendet)`,
     ac: "3D-Modell öffnen",
+    asistan: "Assistenten zu diesem Teil fragen",
     ayir: "Explosionsansicht",
     acNot: "Die 3D-Ansicht wurde nicht automatisch geöffnet, um Datenvolumen und Ladezeit zu sparen. Sie können das Teil auch in der Liste unten auswählen.",
+  },
+  fr: {
+    baslik: "Vue 3D",
+    ipucu: "Faites glisser pour tourner, touchez une pièce ou cliquez dessus pour la sélectionner.",
+    secili: "Pièce sélectionnée",
+    parcalar: "Pièces",
+    alt: "modèle 3D",
+    teklif: "Demander un devis pour cette pièce",
+    yuklenemedi: "La vue 3D n’a pas pu être chargée. Vous pouvez choisir la pièce dans la liste ci-dessous.",
+    ar: "Voir dans votre espace (RA 1:1)",
+    etkilesim: "Pour tourner, utilisez la souris, l’écran tactile ou les flèches du clavier.",
+    sifirla: "Réinitialiser la vue",
+    gizle: "Masquer",
+    goster: "Afficher",
+    yalniz: "Afficher seulement cette pièce",
+    tumu: (n) => `Tout afficher (masquées : ${n})`,
+    ac: "Ouvrir le modèle 3D",
+    asistan: "Interroger l’assistant sur cette pièce",
+    ayir: "Vue éclatée",
+    acNot: "La vue 3D ne s’est pas ouverte automatiquement, pour économiser les données et le temps de chargement. Vous pouvez aussi choisir la pièce dans la liste ci-dessous.",
+  },
+  it: {
+    baslik: "Vista 3D",
+    ipucu: "Trascini per ruotare, tocchi o faccia clic su una parte per selezionarla.",
+    secili: "Componente selezionato",
+    parcalar: "Componenti",
+    alt: "modello 3D",
+    teklif: "Richiedi un preventivo per questa parte",
+    yuklenemedi: "Non è stato possibile caricare la vista 3D. Può scegliere la parte dall’elenco qui sotto.",
+    ar: "Nel Suo spazio (AR 1:1)",
+    etkilesim: "Per ruotare usi il mouse, il touch o i tasti freccia.",
+    sifirla: "Ripristina vista",
+    gizle: "Nascondi",
+    goster: "Mostra",
+    yalniz: "Mostra solo questa parte",
+    tumu: (n) => `Mostra tutto (nascoste: ${n})`,
+    ac: "Apri il modello 3D",
+    asistan: "Chiedi all’assistente di questa parte",
+    ayir: "Vista esplosa",
+    acNot: "La vista 3D non si è aperta automaticamente per risparmiare dati e tempo di caricamento. Può scegliere la parte anche dall’elenco qui sotto.",
+  },
+  es: {
+    baslik: "Vista 3D",
+    ipucu: "Arrastre para girar; toque una pieza o haga clic en ella para seleccionarla.",
+    secili: "Pieza seleccionada",
+    parcalar: "Piezas",
+    alt: "modelo 3D",
+    teklif: "Solicitar presupuesto de esta pieza",
+    yuklenemedi: "No se ha podido cargar la vista 3D. Puede elegir la pieza en la lista de abajo.",
+    ar: "Ver en su espacio (RA 1:1)",
+    etkilesim: "Para girar, use el ratón, la pantalla táctil o las teclas de flecha.",
+    sifirla: "Restablecer vista",
+    gizle: "Ocultar",
+    goster: "Mostrar",
+    yalniz: "Mostrar solo esta pieza",
+    tumu: (n) => `Mostrar todo (ocultas: ${n})`,
+    ac: "Abrir el modelo 3D",
+    asistan: "Preguntar al asistente por esta pieza",
+    ayir: "Vista explosionada",
+    acNot: "La vista 3D no se ha abierto automáticamente para ahorrar datos y tiempo de carga. También puede elegir la pieza en la lista de abajo.",
+  },
+  ar: {
+    baslik: "عرض ثلاثي الأبعاد",
+    ipucu: "اسحب للتدوير، والمس جزءًا أو انقر عليه لاختياره.",
+    secili: "الجزء المحدد",
+    parcalar: "الأجزاء",
+    alt: "نموذج ثلاثي الأبعاد",
+    teklif: "طلب عرض سعر لهذا الجزء",
+    yuklenemedi: "تعذّر تحميل العرض ثلاثي الأبعاد. يمكنك اختيار الجزء من القائمة أدناه.",
+    ar: "شاهدها في مكانك بالواقع المعزز",
+    etkilesim: "للتدوير استخدم الفأرة أو اللمس أو مفاتيح الأسهم.",
+    sifirla: "إعادة ضبط العرض",
+    gizle: "إخفاء",
+    goster: "إظهار",
+    yalniz: "إظهار هذا الجزء فقط",
+    tumu: (n) => `إظهار الكل (المخفي: ${n})`,
+    ac: "فتح النموذج ثلاثي الأبعاد",
+    asistan: "اسأل المساعد عن هذا الجزء",
+    ayir: "عرض مفكك",
+    acNot: "لم يُفتح العرض ثلاثي الأبعاد تلقائيًا لتوفير البيانات ووقت التحميل. يمكنك أيضًا اختيار الجزء من القائمة أدناه.",
   },
 };
 
@@ -130,29 +214,29 @@ const METIN: Record<
  * Model bilgisi gelene kadar aynı yerde aynı boyutta duran yer tutucu: 3D bölümü sonradan eklenince sohbet ve
  * alttaki her şey aşağı kaymasın (CLS). Başlık ve kutu gerçek bölümle aynı; parça listesi tek satır yer ayırır.
  */
-export function Viewer3DIskelet({ locale }: { locale: Locale }) {
+export function Viewer3DIskelet({ locale }: { locale: SayfaDili }) {
   const t = METIN[locale];
   return (
     <section
       aria-labelledby="viewer3d"
       aria-busy="true"
       data-testid="3d-yer-tutucu"
-      className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
+      className="bg-ink p-4 text-white"
     >
-      <h2 id="viewer3d" className="text-lg font-semibold">
+      <h2 id="viewer3d" className="font-semibold">
         {t.baslik}
       </h2>
-      <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{t.ipucu}</p>
-      <div className="mt-3 aspect-square w-full animate-pulse rounded-md bg-neutral-100 motion-reduce:animate-none dark:bg-neutral-900" />
+      <p className="mt-1 text-sm text-white/75">{t.ipucu}</p>
+      <div className="mt-3 aspect-square w-full animate-pulse rounded-md bg-ink-card motion-reduce:animate-none" />
       <p className="mt-3 min-h-6" />
-      <h3 className="mt-2 text-sm font-medium">{t.parcalar}</h3>
+      <h3 className="etiket mt-3 text-white/75">{t.parcalar}</h3>
       <div className="mt-2 min-h-11" />
     </section>
   );
 }
 
 const IKINCIL =
-  "min-h-11 rounded-full border border-neutral-300 px-4 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900";
+  "min-h-11 rounded-md border border-white/25 px-3 text-sm font-medium hover:border-white/50";
 const VURGU: RGB = [0.35, 0.3, 0];
 const SIFIR: RGB = [0, 0, 0];
 const ILK_YORUNGE = "35deg 70deg auto";
@@ -179,7 +263,7 @@ export function otomatikYuklensinMi(boyut: number | null | undefined, b: Baglant
 }
 
 /** Dosya boyutu kullanıcının dilinde: "4,5 MB", "850 KB". */
-export function boyutMetni(bayt: number, locale: Locale): string {
+export function boyutMetni(bayt: number, locale: SayfaDili): string {
   const f = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   return bayt >= 1048576 ? `${f.format(bayt / 1048576)} MB` : `${f.format(Math.max(1, Math.round(bayt / 1024)))} KB`;
 }
@@ -202,10 +286,11 @@ export function ModelViewer3D({
   selectedPart,
   olcum = true,
   hemenYukle = false,
+  onAsistan,
 }: {
   model: Model3D;
   productSlug: ProductSlug;
-  locale: Locale;
+  locale: SayfaDili;
   onPartSelect?: (tag: PartTag) => void;
   /** Verilirse seçim dışarıdan denetlenir (null = seçim yok); sohbetteki "kaldır" 3D'yi de temizler. */
   selectedPart?: PartTag | null;
@@ -213,6 +298,8 @@ export function ModelViewer3D({
   olcum?: boolean;
   /** true: bağlantıya bakmadan hemen yüklenir (panel önizlemesi: yöneticinin işi modeli görmek). */
   hemenYukle?: boolean;
+  /** Verilirse seçili parçada "asistana sor" düğmesi çıkar (sohbet başka sekmede). */
+  onAsistan?: () => void;
 }) {
   const t = METIN[locale];
   const ref = useRef<MvElement | null>(null);
@@ -342,28 +429,28 @@ export function ModelViewer3D({
   }
 
   return (
-    <section aria-labelledby="viewer3d" className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-      <h2 id="viewer3d" className="text-lg font-semibold">
+    <section aria-labelledby="viewer3d" className="bg-ink p-4 text-white">
+      <h2 id="viewer3d" className="font-semibold">
         {t.baslik}
       </h2>
-      <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{t.ipucu}</p>
+      <p className="mt-1 text-sm text-white/75">{t.ipucu}</p>
 
-      <div className="relative mt-3 aspect-square w-full overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-900">
+      <div className="relative mt-3 aspect-square w-full overflow-hidden rounded-md border border-ink-line bg-ink-card">
         {yukle === false && !yuklenemedi && (
           <div data-testid="3d-ac" className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
             <button
               type="button"
               onClick={() => setYukle(true)}
-              className="min-h-11 rounded-full bg-white px-5 text-sm font-medium text-neutral-900 shadow ring-1 ring-neutral-300"
+              className="min-h-11 rounded-md bg-white px-5 text-sm font-semibold text-fg"
             >
               {t.ac}
               {model.boyut ? ` (${boyutMetni(model.boyut, locale)})` : ""}
             </button>
-            <p className="text-sm text-neutral-700 dark:text-neutral-300">{t.acNot}</p>
+            <p className="text-sm text-white/80">{t.acNot}</p>
           </div>
         )}
         {yuklenemedi && (
-          <p role="status" data-testid="3d-yuklenemedi" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-700 dark:text-neutral-300">
+          <p role="status" data-testid="3d-yuklenemedi" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">
             {t.yuklenemedi}
           </p>
         )}
@@ -401,6 +488,8 @@ export function ModelViewer3D({
               if (p) el.cameraTarget = `${p.x}m ${p.y}m ${p.z}m`;
             }}
           >
+            {/* Hazır kaydırma imi modelin tam ortasında 8 px'lik bir ölü nokta bırakır (oradan başlayan sürükleme döndürmez). */}
+            <span slot="pan-target" className="pointer-events-none" />
             {/* Kendi AR düğmemiz: metin kullanıcının dilinde ve dokunuş her AR yolunda (WebXR, Scene Viewer, Quick
                 Look) sayılır. model-viewer düğmeyi yalnızca cihaz AR açabiliyorsa gösterir, dokununca AR'ı kendisi açar. */}
             <button
@@ -413,7 +502,7 @@ export function ModelViewer3D({
                 arSayildi.current = true;
                 if (olcum) track({ event: "view_ar", productSlug, locale });
               }}
-              className="absolute right-3 bottom-3 min-h-11 rounded-full bg-white/95 px-4 text-sm font-medium text-neutral-900 shadow ring-1 ring-neutral-300"
+              className="absolute inset-x-3 bottom-3 min-h-11 rounded-md bg-white px-4 text-sm font-semibold text-fg"
             >
               {t.ar}
             </button>
@@ -437,7 +526,7 @@ export function ModelViewer3D({
               // (önce atlanırsa eski hedefe atlar, yeni hedefe yavaş cihazda saniyelerce kayar).
               void el.updateComplete.then(() => el.jumpCameraToGoal());
             }}
-            className="absolute top-3 left-3 min-h-11 rounded-full bg-white/95 px-4 text-sm font-medium text-neutral-900 shadow ring-1 ring-neutral-300"
+            className="absolute top-2 left-2 min-h-11 rounded-md bg-ink/70 px-3 text-sm font-medium text-white"
           >
             {t.sifirla}
           </button>
@@ -462,7 +551,7 @@ export function ModelViewer3D({
             value={ayirma}
             aria-valuetext={`${ayirma}%`}
             onChange={(e) => setAyirma(Number(e.target.value))}
-            className="h-11 min-w-0 flex-1 accent-amber-500"
+            className="h-11 min-w-0 flex-1 accent-accent-bright"
           />
         </label>
       )}
@@ -495,29 +584,42 @@ export function ModelViewer3D({
           )}
         </div>
       )}
+      {secili && onAsistan && (
+        <button
+          type="button"
+          onClick={onAsistan}
+          data-testid="3d-asistan"
+          className="mt-2 min-h-11 w-full rounded-md bg-white px-4 text-center text-sm font-semibold text-fg"
+        >
+          {t.asistan}
+        </button>
+      )}
       {teklifHref && (
         <a
           href={teklifHref}
           target={teklifHref.startsWith("https:") ? "_blank" : undefined}
           rel="noopener noreferrer"
           onClick={() => olcum && track({ event: "quote_click", productSlug, locale })}
-          className="mt-2 flex min-h-11 items-center justify-center rounded-lg bg-amber-500 px-4 text-center font-medium text-neutral-950 hover:bg-amber-400"
+          className="mt-2 flex min-h-11 items-center justify-center rounded-md border border-white/25 px-4 text-center text-sm font-semibold hover:border-white/50"
         >
           {t.teklif}
         </a>
       )}
 
-      <h3 className="mt-2 text-sm font-medium">{t.parcalar}</h3>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {model.parts.map((p) => (
+      <h3 className="etiket mt-3 text-white/75">{t.parcalar}</h3>
+      <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {model.parts.map((p, i) => (
           <li key={p.tag}>
             <button
               type="button"
               aria-pressed={secili === p.tag}
               onClick={() => sec(p.tag)}
-              className="min-h-11 rounded-full border border-neutral-300 px-4 text-sm aria-pressed:border-amber-500 aria-pressed:bg-amber-50 dark:border-neutral-700 dark:aria-pressed:bg-amber-950"
+              className="flex min-h-11 w-full items-center gap-2 rounded-[4px] border border-white/25 px-2.5 py-1.5 text-start text-sm leading-tight aria-pressed:border-accent-bright aria-pressed:bg-accent/30"
             >
-              {p.label}
+              <span aria-hidden className="etiket text-accent-bright">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span className="min-w-0 break-words">{p.label}</span>
             </button>
           </li>
         ))}

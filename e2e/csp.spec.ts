@@ -40,10 +40,11 @@ test("site, ürün sayfası, firma sayfası, gizlilik: CSP ihlali yok", async ({
 
 test("3D model yüklenir ve sohbet çalışır: CSP ihlali yok", async ({ page }) => {
   const ihlaller = await ihlalTopla(page);
-  await page.goto("/demo/ornek-makine/pk-200");
+  await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
   await page.waitForFunction(() => (document.querySelector("model-viewer") as { loaded?: boolean } | null)?.loaded === true, null, {
     timeout: 30_000,
   });
+  await page.locator("#sekme-asistan").click();
   const kutu = page.getByRole("textbox").first();
   await kutu.fill("merhaba");
   const cevap = page.waitForResponse((r) => r.url().endsWith("/api/chat") && r.request().method() === "POST");
@@ -66,7 +67,7 @@ test("panel (/admin): CSP ihlali yok", async ({ browser }) => {
 
 test("denetim gerçekten yakalar: dışarıdan betik engellenir ve ihlal kaydedilir", async ({ page }) => {
   const ihlaller = await ihlalTopla(page);
-  await page.goto("/p/pk-200");
+  await page.goto("/p/pk-200?sekme=3d");
   await page.evaluate(() => {
     const s = document.createElement("script");
     s.src = "https://example.com/kotu.js";

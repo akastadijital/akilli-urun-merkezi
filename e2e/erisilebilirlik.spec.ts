@@ -18,8 +18,12 @@ test.use({ locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0
 
 test("ürün sayfası /p/pk-200", async ({ page }) => {
   await page.goto("/p/pk-200");
+  await expect(page.getByTestId("okuyucu")).toBeVisible();
+  await page.getByTestId("okuyucu").locator("summary").first().click();
+  await denetle(page, "/p/pk-200 kılavuz");
+  await page.getByRole("tab", { name: "AI Destek" }).click();
   await expect(page.getByLabel("Sorunuz")).toBeVisible();
-  await denetle(page, "/p/pk-200");
+  await denetle(page, "/p/pk-200 asistan");
 });
 
 test("ürün sayfası İngilizce /p/pk-200?lang=en", async ({ browser }) => {
@@ -35,7 +39,7 @@ test("ürün sayfası İngilizce /p/pk-200?lang=en", async ({ browser }) => {
 });
 
 test("sohbet: riskli cevap, kaynak ve servis bağlantısı", async ({ page }) => {
-  await page.goto("/p/pk-200");
+  await page.goto("/p/pk-200?sekme=asistan");
   await page.getByLabel("Sorunuz").fill("basınç sensörünü nasıl değiştiririm");
   await page.getByRole("button", { name: "Gönder" }).click();
   await expect(page.getByTestId("sohbet-risk")).toBeVisible();
@@ -78,7 +82,7 @@ test("sohbet: netleştirici soru (sayfalı seçenekler) ve adım adım kontrol k
         },
       });
   });
-  await page.goto("/p/pk-200");
+  await page.goto("/p/pk-200?sekme=asistan");
   await page.getByLabel("Sorunuz").fill("iplik kopuyor");
   await page.getByRole("button", { name: "Gönder" }).click();
   await expect(page.getByTestId("sohbet-secenekler")).toBeVisible();
@@ -107,7 +111,7 @@ test("tanıtım sitesi ve gizlilik", async ({ page }) => {
 });
 
 test("demo sayfası /demo/ornek-makine/pk-200", async ({ page }) => {
-  await page.goto("/demo/ornek-makine/pk-200");
+  await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
   await denetle(page, "/demo");
 });
 

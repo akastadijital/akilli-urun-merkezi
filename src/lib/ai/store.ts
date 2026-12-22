@@ -3,7 +3,7 @@
 import { bugunTr } from "@/lib/tarih";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoChunks, demoProducts } from "@/lib/demo-data";
-import { defaultLocale } from "@/lib/i18n";
+import { defaultLocale, kaynakDiliMi } from "@/lib/i18n";
 import { ornekDemoKilavuzu } from "@/lib/ornek-demo";
 import type { Locale } from "@/lib/types";
 import type { LlmToplam } from "./kullanim";
@@ -62,7 +62,7 @@ export function createDemoStore(): ChunkStore {
       if (ornek) return ornek;
       const product = demoProducts.find((p) => p.slug === productSlug);
       if (!product) return null;
-      const available = product.manuals.map((m) => m.locale);
+      const available = product.manuals.map((m) => m.locale).filter(kaynakDiliMi);
       const manualLocale = available.includes(locale) ? locale : available.includes(defaultLocale) ? defaultLocale : (available[0] ?? locale);
       const chunks = (demoChunks[productSlug]?.[manualLocale] ?? []).map((c) => ({ ...c }));
       return { productId: null, chunks, manualLocale };
@@ -94,7 +94,8 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
       const okunabilir = demoAcik ? "draft" : "published";
 
       const published = ((product.manuals ?? []) as { id: string; locale: Locale; status: string }[]).filter(
-        (m) => m.status === okunabilir,
+        // Çeviri kılavuzlar (fr, it, es, ar) yalnızca okunur: asistanın emniyet ve dayanak denetimleri kaynak dillerde koşar.
+        (m) => m.status === okunabilir && kaynakDiliMi(m.locale),
       );
       // Ürün sayfasıyla aynı sıra (src/app/p/[slug]/page.tsx): istenen dil, yoksa varsayılan dil (en), o da yoksa ilk kılavuz.
       // Önce ilk kılavuza düşülüyordu: asistan sayfada gösterilenden başka dildeki kılavuzdan cevap verebilirdi (A'nın denetimi

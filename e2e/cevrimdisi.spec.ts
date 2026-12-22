@@ -46,6 +46,7 @@ test("ürün sayfası cihaza kaydedilir; çevrimdışıyken uyarı, açılan say
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   // Asistan: istek atmadan açıklar (uydurmaz), servise yönlendirir
+  await page.getByRole("tab", { name: "AI Destek" }).click();
   await page.getByLabel("Sorunuz").fill("bant takıldı");
   await page.getByRole("button", { name: "Gönder" }).click();
   await expect(page.getByText("asistan için internet gerekir")).toBeVisible();
@@ -112,6 +113,7 @@ test("cihaz ağda ama sunucuya ulaşılamıyor: kayıtlı sayfada uyarı çubuğ
   await expect(page.getByTestId("cevrimdisi-uyari")).toContainText("Sunucuya şu an ulaşılamıyor");
   expect(await page.evaluate(() => navigator.onLine)).toBe(true);
 
+  await page.getByRole("tab", { name: "AI Destek" }).click();
   await page.getByLabel("Sorunuz").fill("bant takıldı");
   await page.getByRole("button", { name: "Gönder" }).click();
   await expect(page.getByText("Sunucuya şu an ulaşılamıyor; biraz sonra tekrar deneyin")).toBeVisible();

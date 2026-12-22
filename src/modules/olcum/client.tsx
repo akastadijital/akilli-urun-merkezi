@@ -1,7 +1,7 @@
 "use client";
 // Sahip: B. İstemci tarafı ölçüm: oturum kimliği, track(), sayfa açılışı ve tıklama bileşenleri.
 // Kişisel veri YOK: yalnızca rastgele oturum kimliği, ürün slug'ı, dil ve olay adı.
-import { useEffect, type ComponentProps } from "react";
+import { useEffect, useRef, type ComponentProps } from "react";
 import type { TrackEvent } from "../../lib/contracts";
 import { oturumKimligi } from "../../lib/oturum";
 
@@ -24,10 +24,14 @@ export function track(e: Omit<TrackEvent, "sessionId">): void {
   }
 }
 
-/** Sayfa gösterilince bir olay gönderir (örn. QR açılışı: event="open"). */
+/** Sayfa gösterilince bir olay gönderir (örn. QR açılışı: event="open"). Aynı ziyarette dil değiştirmek yeni açılış sayılmaz. */
 export function TrackOnMount(props: Omit<TrackEvent, "sessionId">) {
   const { event, productSlug, locale } = props;
+  const gonderildi = useRef<string | null>(null);
   useEffect(() => {
+    const anahtar = `${event}:${productSlug}`;
+    if (gonderildi.current === anahtar) return;
+    gonderildi.current = anahtar;
     track({ event, productSlug, locale });
   }, [event, productSlug, locale]);
   return null;

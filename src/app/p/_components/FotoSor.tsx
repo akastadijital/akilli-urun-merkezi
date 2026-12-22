@@ -23,7 +23,7 @@ export function okumadanSoru(o: FotoOkuma, t: ChatStrings, yazilan = ""): string
     .join(" ");
 }
 
-const DUGME = "min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium disabled:opacity-40 dark:border-neutral-700";
+const DUGME = "min-h-11 rounded-md border border-line px-3 py-2 text-sm font-medium disabled:opacity-40";
 
 export function FotoSor({
   t,
@@ -110,7 +110,7 @@ export function FotoSor({
         </button>
       )}
       {durum && (
-        <div data-testid="foto-karti" role="status" className="flex flex-col gap-2 rounded-lg border border-neutral-300 px-3 py-3 text-sm dark:border-neutral-700">
+        <div data-testid="foto-karti" role="status" className="flex flex-col gap-2 rounded-md border border-line px-3 py-3 text-sm">
           {onizleme && (
             // eslint-disable-next-line @next/next/no-img-element -- cihazdaki dosyanın önizlemesi (blob:), sunucudan gelmez
             <img src={onizleme} alt="" className="max-h-48 w-full rounded object-contain" />
@@ -128,7 +128,7 @@ export function FotoSor({
               )}
               {okuma.ekran && !okuma.kodlar.includes(okuma.ekran) && <p dir="auto" className="break-words [overflow-wrap:anywhere]">“{okuma.ekran}”</p>}
               {okuma.gorulen && <p dir="auto" className="break-words">{okuma.gorulen}</p>}
-              <p className="text-neutral-600 dark:text-neutral-400">{t.photoCheck}</p>
+              <p className="text-fg-muted">{t.photoCheck}</p>
             </>
           )}
           {durum.tur !== "okunuyor" && (
@@ -141,7 +141,7 @@ export function FotoSor({
                     kapat();
                     onOnay(okuma);
                   }}
-                  className="min-h-11 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+                  className="min-h-11 rounded-md bg-fg px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
                 >
                   {t.photoConfirm}
                 </button>

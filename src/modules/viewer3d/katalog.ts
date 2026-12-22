@@ -2,7 +2,7 @@
 import { demoCompanies, demoProducts } from "../../lib/demo-data";
 import { getSupabase } from "../../lib/supabase";
 import type { PartTag, ProductSlug } from "../../lib/contracts";
-import type { Locale } from "../../lib/types";
+import type { SayfaDili } from "../../lib/types";
 import type { Iletisim } from "./teklif";
 
 export interface Part3D {
@@ -23,22 +23,22 @@ export interface Model3D {
 }
 
 // Örnek veri: gerçek müşteri modeli değildir. GLB: scripts/3d/ornek-model.mjs üretir.
-const ORNEK: Record<string, { glbUrl: string; boyut: number; parts: { tag: PartTag; label: Record<Locale, string> }[] }> = {
+const ORNEK: Record<string, { glbUrl: string; boyut: number; parts: { tag: PartTag; label: Record<SayfaDili, string> }[] }> = {
   "pk-200": {
     glbUrl: "/3d/ornek-pk-200.glb",
     boyut: 7164,
     parts: [
-      { tag: "basinc_sensoru", label: { tr: "Basınç sensörü", en: "Pressure sensor", de: "Drucksensor" } },
-      { tag: "kontrol_paneli", label: { tr: "Kontrol paneli", en: "Control panel", de: "Bedienfeld" } },
-      { tag: "acil_stop", label: { tr: "Acil stop butonu", en: "Emergency stop", de: "Not-Halt-Taster" } },
-      { tag: "konveyor", label: { tr: "Konveyör", en: "Conveyor", de: "Förderband" } },
-      { tag: "govde", label: { tr: "Gövde", en: "Housing", de: "Gehäuse" } },
+      { tag: "basinc_sensoru", label: { tr: "Basınç sensörü", en: "Pressure sensor", de: "Drucksensor", fr: "Capteur de pression", it: "Sensore di pressione", es: "Sensor de presión", ar: "مستشعر الضغط" } },
+      { tag: "kontrol_paneli", label: { tr: "Kontrol paneli", en: "Control panel", de: "Bedienfeld", fr: "Panneau de commande", it: "Pannello di comando", es: "Panel de control", ar: "لوحة التحكم" } },
+      { tag: "acil_stop", label: { tr: "Acil stop butonu", en: "Emergency stop", de: "Not-Halt-Taster", fr: "Bouton d’arrêt d’urgence", it: "Pulsante di arresto di emergenza", es: "Botón de parada de emergencia", ar: "زر التوقف الطارئ" } },
+      { tag: "konveyor", label: { tr: "Konveyör", en: "Conveyor", de: "Förderband", fr: "Convoyeur", it: "Nastro trasportatore", es: "Cinta transportadora", ar: "السير الناقل" } },
+      { tag: "govde", label: { tr: "Gövde", en: "Housing", de: "Gehäuse", fr: "Carter", it: "Carcassa", es: "Carcasa", ar: "الهيكل الخارجي" } },
     ],
   },
 };
 
 /** Örnek katalogdan model (demo sayfası ve Supabase'siz geliştirme için). */
-export function ornekModel(slug: ProductSlug, locale: Locale): Model3D | null {
+export function ornekModel(slug: ProductSlug, locale: SayfaDili): Model3D | null {
   const m = ORNEK[slug];
   if (!m) return null;
   const urun = demoProducts.find((p) => p.slug === slug);
@@ -56,7 +56,7 @@ export function ornekModel(slug: ProductSlug, locale: Locale): Model3D | null {
  * Ürünün 3D modelini ve parçalarını getirir. Supabase bağlıysa yalnızca oradan (yayınlanmış ürün, RLS);
  * değilse örnek katalogdan. Model yoksa null.
  */
-export async function modelGetir(slug: ProductSlug, locale: Locale): Promise<Model3D | null> {
+export async function modelGetir(slug: ProductSlug, locale: SayfaDili): Promise<Model3D | null> {
   const db = getSupabase();
   if (!db) return ornekModel(slug, locale);
 

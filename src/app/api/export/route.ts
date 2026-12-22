@@ -1,5 +1,6 @@
-// Sahip: A. Tek tıkla dışa aktarma: GET /api/export?slug=<ürün>&locale=<tr|en|de>&format=html|pdf|guvenlik
+// Sahip: A. Tek tıkla dışa aktarma: GET /api/export?slug=<ürün>&locale=<sayfa dili>&format=html|json|pdf|guvenlik
 //  - html: onaylı kılavuzun tek dosyalık, yazdırılabilir HTML'i (indirme)
+//  - json: sayfa içi okuyucunun verisi (aynı onaylı metin, bölüm bölüm)
 //  - guvenlik: riskli bölümlerden baskıya hazır güvenlik föyü (tarayıcıda açılır, yazdırılır; 2023/1230)
 //  - pdf : onaylı kılavuzun PDF'ine yönlendirir: bizim depodaki dosyaya kısa ömürlü imzalı adresle (özel kovada durur,
 //          onaydan önce açık adresi yoktur; `@/lib/export/pdf-depo`), üreticinin kendi sitesindekine doğrudan
@@ -11,13 +12,14 @@ import { exportHatasi } from "@/lib/export/hata";
 import { exportFileName, renderManualHtml, safeHttpUrl } from "@/lib/export/html";
 import { imzaliYonlendir, kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { createDemoExportStore, createSupabaseExportStore, type ExportStore } from "@/lib/export/store";
-import { locales, pickLocale } from "@/lib/i18n";
+import { pickLocale, sayfaDiliMi } from "@/lib/i18n";
+import { bolumlereAyir, type OkuyucuKilavuz } from "@/lib/manual/okuyucu";
 import { istemciIp } from "@/lib/hiz-siniri";
 import { getServiceSupabase } from "@/lib/supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
-import type { Locale } from "@/lib/types";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const BICIMLER = ["html", "json", "pdf", "guvenlik"];
 const REVISION = /^[\p{L}\p{N} ._()\-/]{1,40}$/u;
 
 // Herkese açık ve her istekte kılavuzun tamamını veritabanından okur: bellek içi sınır (örnek başına).
@@ -41,10 +43,10 @@ export async function GET(request: Request) {
   const format = q.get("format") ?? "html";
   const revParam = q.get("revision");
   const revision = revParam === null || revParam === "" ? undefined : revParam;
-  if (!SLUG.test(slug) || !(locales as string[]).includes(locale) || (format !== "html" && format !== "pdf" && format !== "guvenlik") || (revision !== undefined && !REVISION.test(revision))) {
+  if (!SLUG.test(slug) || !sayfaDiliMi(locale) || !BICIMLER.includes(format) || (revision !== undefined && !REVISION.test(revision))) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
-  const dil = locale as Locale;
+  const dil = locale;
   // Tarayıcıda açılan bağlantıya kısa sayfa, diğer istemcilere JSON (src/lib/export/hata.ts). Sayfa kullanıcının
   // dilinde (ürün sayfasıyla aynı seçim): bağlantı kılavuzun dilini taşır, Türkçe telefona İngilizce kılavuz
   // gösterilebilir; hata ve acil durdurma notu yine Türkçe olmalı.
@@ -63,6 +65,15 @@ export async function GET(request: Request) {
     return hata(503, "unavailable");
   }
   if (!manual) return hata(404, "not_found");
+
+  if (format === "json") {
+    const govde: OkuyucuKilavuz = {
+      revizyon: manual.revision,
+      bolumler: bolumlereAyir(manual.chunks),
+      hataKodlari: manual.errorCodes.map((e) => ({ kod: e.code, anlam: e.meaning ?? "", sayfa: e.page })),
+    };
+    return Response.json(govde, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  }
 
   const service = getServiceSupabase();
   const kendiYol = service ? kendiPdfYolu(manual.pdfUrl, yayinOneki(service)) : null;

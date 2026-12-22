@@ -78,10 +78,10 @@ export function dilTahmini(metin: string): { dil: string | null; kesin: boolean 
 }
 
 /** LLM'siz dil kararı (hız sınırı, arıza metni): soru, sonra önceki kullanıcı turları, sonra sayfa dili. */
-export function kullaniciDili(req: Pick<ChatRequest, "question" | "history" | "locale" | "lang">): string {
+export function kullaniciDili(req: Pick<ChatRequest, "question" | "history" | "locale" | "lang" | "pageLang">): string {
   if (req.lang) return req.lang;
   const onceki = (req.history ?? []).filter((t) => t.role === "user").map((t) => t.text).join(" ");
-  return dilTahmini(req.question).dil ?? (onceki ? dilTahmini(onceki).dil : null) ?? req.locale;
+  return dilTahmini(req.question).dil ?? (onceki ? dilTahmini(onceki).dil : null) ?? req.pageLang ?? req.locale;
 }
 
 // ---- Çeviri ----

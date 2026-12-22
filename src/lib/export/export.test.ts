@@ -35,7 +35,7 @@ describe("renderManualHtml", () => {
     expect(html).toContain("Sayfa 12");
     expect(html).toContain("E-12");
     expect(html).toContain('role="alert"');
-    expect(html).toContain('<html lang="tr">');
+    expect(html).toContain('<html lang="tr" dir="ltr">');
   });
   it("dış kaynak ve betik yok", () => {
     expect(html).not.toMatch(/<script|<link |<img |@import/);

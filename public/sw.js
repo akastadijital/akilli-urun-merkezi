@@ -5,7 +5,7 @@
  * çevrimdışıyken servise yönlendirir.
  *
  * Kurallar (değişmez):
- *  - Yalnızca şu adresler: /p/<slug> (sayfa), /api/export?format=html|guvenlik (kılavuz, föy), /_next/static/ (derleme dosyaları).
+ *  - Yalnızca şu adresler: /p/<slug> (sayfa), /api/export?format=html|json|guvenlik (kılavuz, sayfa içi okuyucu, föy), /_next/static/ (derleme dosyaları).
  *  - /admin, /api/chat, /api/track, /onay, POST, Authorization başlıklı ve Range istekleri asla dokunulmaz.
  *  - Çevrimiçiyken ağ önceliklidir (revizyon güncel kalır); önbellek yalnızca ağ yokken, 4 sn'de cevap gelmezse ya da
  *    sunucu 5xx dönerse devreye girer.
@@ -38,7 +38,7 @@ function dosyaTuru(u) {
   if (u.pathname === "/api/export") {
     const p = u.searchParams;
     const bicim = p.get("format");
-    if ((bicim === "html" || bicim === "guvenlik") && SLUG.test(p.get("slug") || "") && DIL.test(p.get("locale") || "")) {
+    if ((bicim === "html" || bicim === "json" || bicim === "guvenlik") && SLUG.test(p.get("slug") || "") && DIL.test(p.get("locale") || "")) {
       return "export";
     }
   }
@@ -63,6 +63,15 @@ function sinif(istek, kok) {
   return tur;
 }
 
+/**
+ * Sayfa kaydının anahtarı: yol + (varsa) seçilen dil. İzleme parametreleri (?utm=...) ve sekme atılır; her dil ayrı kaydedilir.
+ */
+function sayfaAnahtari(adres) {
+  const u = new URL(adres);
+  const dil = u.searchParams.get("dil");
+  return u.origin + u.pathname + (dil && DIL.test(dil) ? "?dil=" + dil : "");
+}
+
 function cevrimdisiYanit() {
   const html =
     '<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -70,7 +79,11 @@ function cevrimdisiYanit() {
     '<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5">' +
     "<h1>Çevrimdışısınız</h1><p>Bu sayfa bu cihaza kaydedilmemiş. İnternete bağlanınca bir kez açın; kılavuz bu cihaza kaydedilir.</p>" +
     '<div lang="en"><h2>You are offline</h2><p>This page is not saved on this device. Open it once while online and the manual will be saved here.</p></div>' +
-    '<div lang="de"><h2>Sie sind offline</h2><p>Diese Seite ist auf diesem Gerät nicht gespeichert. Öffnen Sie sie einmal mit Internetverbindung, dann wird die Anleitung hier gespeichert.</p></div></body></html>';
+    '<div lang="de"><h2>Sie sind offline</h2><p>Diese Seite ist auf diesem Gerät nicht gespeichert. Öffnen Sie sie einmal mit Internetverbindung, dann wird die Anleitung hier gespeichert.</p></div>' +
+    '<div lang="fr"><h2>Vous êtes hors ligne</h2><p>Cette page n’est pas enregistrée sur cet appareil. Ouvrez-la une fois en étant connecté : la notice sera enregistrée ici.</p></div>' +
+    '<div lang="it"><h2>È offline</h2><p>Questa pagina non è salvata su questo dispositivo. La apra una volta con la connessione attiva: il manuale verrà salvato qui.</p></div>' +
+    '<div lang="es"><h2>No tiene conexión</h2><p>Esta página no está guardada en este dispositivo. Ábrala una vez con conexión y el manual se guardará aquí.</p></div>' +
+    '<div lang="ar" dir="rtl"><h2>أنت غير متصل بالإنترنت</h2><p>هذه الصفحة غير محفوظة على هذا الجهاز. افتحها مرة واحدة أثناء الاتصال وسيُحفظ الدليل هنا.</p></div></body></html>';
   return new Response(html, {
     status: 503,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
@@ -81,6 +94,10 @@ const KAYIT_NOTU = {
   tr: "Bu kopya cihazınızda kayıtlı olduğu ve sunucuya ulaşılamadığı bir sırada açıldığı için güncel revizyon olmayabilir. Basmadan ya da talimatları uygulamadan önce revizyonu ürün sayfasındakiyle karşılaştırın. Farklıysa bu kopyayı kullanmayın.",
   en: "This copy was opened from your device while the server could not be reached, so it may not be the current revision. Before printing or following it, compare the revision with the one on the product page. If they differ, do not use this copy.",
   de: "Diese Kopie wurde von Ihrem Gerät geöffnet, während der Server nicht erreichbar war. Sie ist daher möglicherweise nicht die aktuelle Revision. Vergleichen Sie vor dem Drucken oder Befolgen die Revision mit der auf der Produktseite. Weicht sie ab, verwenden Sie diese Kopie nicht.",
+  fr: "Cette copie a été ouverte depuis votre appareil alors que le serveur était injoignable ; ce n’est peut-être pas la révision en vigueur. Avant de l’imprimer ou de la suivre, comparez la révision avec celle de la page du produit. Si elles diffèrent, n’utilisez pas cette copie.",
+  it: "Questa copia è stata aperta dal dispositivo mentre il server non era raggiungibile: potrebbe non essere la revisione attuale. Prima di stamparla o di seguirla, confronti la revisione con quella nella pagina del prodotto. Se sono diverse, non usi questa copia.",
+  es: "Esta copia se ha abierto desde su dispositivo mientras no se podía acceder al servidor; puede que no sea la revisión vigente. Antes de imprimirla o seguirla, compare la revisión con la de la página del producto. Si son distintas, no use esta copia.",
+  ar: "فُتحت هذه النسخة من جهازك أثناء تعذّر الوصول إلى الخادم، لذلك قد لا تكون المراجعة الحالية. قبل طباعتها أو اتباعها، قارن المراجعة بالمراجعة الموجودة في صفحة المنتج. إذا اختلفتا، فلا تستخدم هذه النسخة.",
 };
 
 /**
@@ -98,6 +115,7 @@ async function kayitNotuEkle(kayit) {
   const ek =
     '<p role="note" data-cihaz-kaydi lang="' +
     notDili +
+    (notDili === "ar" ? '" dir="rtl' : "") +
     '" style="margin:0 0 1rem;padding:.6rem .8rem;border:2px solid #b45309;background:#fffbeb;color:#78350f;font-weight:600">' +
     not +
     "</p>";
@@ -164,9 +182,11 @@ function olustur(ortam) {
       return yanit;
     }
     const c = await caches.open(SAYFA_ONBELLEK);
-    // Sayfa adresine eklenen izleme parametreleri (?utm=...) kayıtla eşleşsin; export'ta tam adres eşleşir.
-    const secenek = tur === "sayfa" ? { ignoreVary: true, ignoreSearch: true } : { ignoreVary: true };
-    const kayit = await c.match(istek.url, secenek);
+    // Sayfada önce seçilen dilin kaydı, yoksa aynı ürünün başka dildeki kaydı (hiç açılmamasından iyi); export'ta tam adres.
+    const kayit =
+      tur === "sayfa"
+        ? (await c.match(sayfaAnahtari(istek.url), { ignoreVary: true })) || (await c.match(istek.url, { ignoreVary: true, ignoreSearch: true }))
+        : await c.match(istek.url, { ignoreVary: true });
     try {
       const yanit = kayit ? await agiDene(istek, AG_ZAMAN_ASIMI) : await ag(istek);
       // Sunucu ayakta ama hata veriyor (5xx; örn. veritabanı zaman aşımında /api/export 503): cihazdaki kayıt hata
@@ -200,6 +220,7 @@ function olustur(ortam) {
         const tur = dosyaTuru(u);
         if (!tur) return;
         u.hash = "";
+        if (tur === "sayfa") u = new URL(sayfaAnahtari(u.href));
         if (tur === "export") exportIstenen++;
         const c = await caches.open(tur === "varlik" ? VARLIK_ONBELLEK : SAYFA_ONBELLEK);
         const eldeki = tur === "varlik" ? await c.match(u.href, { ignoreVary: true }) : undefined;

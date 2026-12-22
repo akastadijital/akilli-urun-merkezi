@@ -5,7 +5,7 @@ describe("pickLocale", () => {
   it("başlık yoksa varsayılan dili döner", () => expect(pickLocale(null)).toBe(defaultLocale));
   it("q değerine göre seçer", () => expect(pickLocale("en;q=0.5, de;q=0.9")).toBe("de"));
   it("bölge kodunu yok sayar", () => expect(pickLocale("tr-TR,tr;q=0.9")).toBe("tr"));
-  it("desteklenmeyen dilde varsayılana düşer", () => expect(pickLocale("fr-FR,ja;q=0.8")).toBe(defaultLocale));
+  it("desteklenmeyen dilde varsayılana düşer", () => expect(pickLocale("ja-JP,ko;q=0.8")).toBe(defaultLocale));
 });
 
 describe("dict", () => {
@@ -20,6 +20,6 @@ describe("pickLocale: kalite değerleri", () => {
     expect(pickLocale("tr;q=0, de")).toBe("de");
     expect(pickLocale("en; q=0.4, tr; q=0.9")).toBe("tr");
     expect(pickLocale("de, tr")).toBe("de");
-    expect(pickLocale("fr, tr;q=abc")).toBe(defaultLocale);
+    expect(pickLocale("ja, tr;q=abc")).toBe(defaultLocale);
   });
 });

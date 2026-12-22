@@ -2,10 +2,11 @@
 // Makinenin yanına asılır / basılı verilir; tam kılavuzun yerine geçmez, ona QR adresiyle bağlanır.
 // Metin ÜRETİLMEZ ve KISALTILMAZ: yalnızca onaylı parçaların kendi metni (risk bilgisi kesilmez). Betik yok, dış kaynak yok.
 import { esc, safeHttpUrl, type ExportManual } from "./html";
-import type { Locale } from "@/lib/types";
+import { yon } from "@/lib/i18n";
+import type { SayfaDili } from "@/lib/types";
 
 const T: Record<
-  Locale,
+  SayfaDili,
   {
     title: string;
     general: string;
@@ -54,6 +55,54 @@ const T: Record<
     full: "Vollständige Anleitung, aktuelle Revision und Service-Assistent",
     superseded: "Dieses Blatt gehört zu einer ersetzten Revision; das aktuelle Blatt finden Sie auf der Produktseite.",
   },
+  fr: {
+    title: "Informations de sécurité essentielles",
+    general:
+      "Avant toute maintenance, tout nettoyage ou tout dépannage, arrêtez la machine et consignez ses énergies (LOTO). Les interventions sur l’électricité, la pression, les surfaces chaudes, les pièces en mouvement et les dispositifs de sécurité sont réservées à un technicien qualifié. Ne neutralisez jamais les dispositifs de sécurité.",
+    revision: "Révision de la notice",
+    approved: "Approbation du fabricant",
+    page: "Page de la notice",
+    none: "Aucun chapitre de la notice n’est signalé comme risque. Respectez les avertissements de la notice complète.",
+    notReplace: "Cette fiche ne remplace pas la notice ; elle contient le texte approuvé de ses chapitres à risque.",
+    full: "Notice complète, révision en vigueur et assistant de service",
+    superseded: "Cette fiche appartient à une révision qui n’est plus valable ; prenez la fiche à jour sur la page du produit.",
+  },
+  it: {
+    title: "Informazioni essenziali di sicurezza",
+    general:
+      "Prima di manutenzione, pulizia o ricerca guasti, arrestare la macchina e bloccarne le fonti di energia (LOTO). Gli interventi su elettricità, pressione, superfici calde, parti in movimento e dispositivi di sicurezza sono riservati a un tecnico qualificato. Non disattivare mai i dispositivi di sicurezza.",
+    revision: "Revisione del manuale",
+    approved: "Approvazione del fabbricante",
+    page: "Pagina del manuale",
+    none: "Nessuna sezione del manuale è contrassegnata come rischio. Rispettare le avvertenze del manuale completo.",
+    notReplace: "Questa scheda non sostituisce il manuale; contiene il testo approvato delle sue sezioni a rischio.",
+    full: "Manuale completo, revisione attuale e assistente di servizio",
+    superseded: "Questa scheda appartiene a una revisione non più valida; prendere la scheda attuale dalla pagina del prodotto.",
+  },
+  es: {
+    title: "Información de seguridad esencial",
+    general:
+      "Antes del mantenimiento, la limpieza o la solución de averías, pare la máquina y bloquee sus fuentes de energía (LOTO). Los trabajos en electricidad, presión, superficies calientes, piezas en movimiento y dispositivos de seguridad solo debe realizarlos un técnico cualificado. No anule nunca los dispositivos de seguridad.",
+    revision: "Revisión del manual",
+    approved: "Aprobación del fabricante",
+    page: "Página del manual",
+    none: "Ningún apartado del manual está marcado como riesgo. Respete las advertencias del manual completo.",
+    notReplace: "Esta hoja no sustituye al manual; contiene el texto aprobado de sus apartados de riesgo.",
+    full: "Manual completo, revisión vigente y asistente de servicio",
+    superseded: "Esta hoja pertenece a una revisión que ya no es válida; obtenga la hoja actual en la página del producto.",
+  },
+  ar: {
+    title: "معلومات السلامة الأساسية",
+    general:
+      "قبل الصيانة أو التنظيف أو إصلاح الأعطال، أوقف الآلة واعزل مصادر طاقتها مع القفل (LOTO). يجب ألا يقوم بأعمال الكهرباء والضغط والأسطح الساخنة والأجزاء المتحركة وتجهيزات السلامة إلا فني مؤهل. لا تعطّل تجهيزات السلامة أبدًا.",
+    revision: "مراجعة الدليل",
+    approved: "اعتماد الشركة المصنّعة",
+    page: "صفحة الدليل",
+    none: "لا يوجد في الدليل قسم مصنّف كخطر. التزم بتحذيرات الدليل الكامل.",
+    notReplace: "هذه الورقة لا تحل محل الدليل؛ فهي تحتوي على النص المعتمد لأقسام الخطر فيه.",
+    full: "الدليل الكامل والمراجعة الحالية ومساعد الخدمة",
+    superseded: "هذه الورقة تخص مراجعة لم تعد سارية؛ احصل على الورقة الحالية من صفحة المنتج.",
+  },
 };
 
 /** İsteğin kökü; yerel/geri döngü adresiyse null. */
@@ -90,7 +139,7 @@ export function renderSafetySheetHtml(m: ExportManual, productUrl: string | null
     ` · ${esc(t.approved)}: ${esc(m.approvedBy)}` +
     (m.approvedAt ? ` (${esc(m.approvedAt.slice(0, 10))})` : "");
   return `<!doctype html>
-<html lang="${m.locale}">
+<html lang="${m.locale}" dir="${yon(m.locale)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

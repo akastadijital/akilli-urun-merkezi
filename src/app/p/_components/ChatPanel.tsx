@@ -3,8 +3,9 @@
 // Kişisel veri: soru metni yalnızca /api/chat'e gider; ölçüme (track) metin GİTMEZ.
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { ChatAnswer, HandoffReason, PartTag } from "@/lib/contracts";
-import type { Locale } from "@/lib/types";
+import type { Locale, SayfaDili } from "@/lib/types";
 import { track } from "@/modules/olcum";
+import { Ikon } from "./ikonlar";
 import { chatStrings, type ChatStrings } from "./chat-strings";
 import { FotoSor, okumadanSoru } from "./FotoSor";
 import { ServisKarti } from "./ServisKarti";
@@ -18,7 +19,16 @@ export interface ChatPanelProps {
   productSlug: string;
   /** Yalnızca demo sayfası true verir (docs/kararlar.md: demo kılavuz istisnası) */
   demo?: boolean;
+  /** Kaynak kılavuzun dili (sayfada gösterilen kılavuzla aynı) */
   locale: Locale;
+  /** Sayfanın dili; verilmezse `locale` */
+  sayfaDili?: SayfaDili;
+  /** true: dili kullanıcı dil seçiciden seçti, telefonun diline bakılmaz */
+  dilElle?: boolean;
+  /** Cevap kartının üst etiketi (ör. "AI · PK-200"); süs, cevabın parçası değil */
+  kartEtiketi?: string;
+  /** Kaynak kılavuz sayfada gösterilenden farklı dildeyse kodu ("EN"): kaynak etiketinde yazar */
+  kaynakKodu?: string;
   /** 3D'de seçilen parça (parts.tag); sohbete bağlam olur */
   partContext?: PartTag | null;
   /** Seçili parça etiketini göstermek için (yoksa tag okunur hale getirilir) */
@@ -50,7 +60,7 @@ export function ServisDugmesi({ href, etiket }: { href: string; etiket: string }
     <a
       href={href}
       data-testid="sohbet-servis"
-      className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium dark:border-neutral-700"
+      className="mt-2 inline-flex min-h-11 items-center rounded-md border border-line px-3 py-2 text-sm font-semibold"
     >
       {etiket}
     </a>
@@ -59,11 +69,13 @@ export function ServisDugmesi({ href, etiket }: { href: string; etiket: string }
 
 /** Sayfa dilleri dışında arayüz metni olan diller (chat-strings-ek.ts; gerekince indirilir). */
 const EK_ARAYUZ = ["fr", "es", "it", "pl", "ru", "ar"];
+/** Dil seçicide olmayan, telefonun dilinden tanınan arayüz dilleri. */
+const YALNIZ_TELEFON = ["pl", "ru"];
 const abonelikYok = () => () => {};
-/** Telefonun dili ek dillerden biriyse kodu, değilse null (sunucuda bilinmez). */
+/** Telefonun dili dil seçicide olmayan bir arayüz diliyse kodu, değilse null (sunucuda bilinmez). */
 const telefonEkDili = (): string | null => {
   const ilk = (navigator.language ?? "").slice(0, 2).toLowerCase();
-  return EK_ARAYUZ.includes(ilk) ? ilk : null;
+  return YALNIZ_TELEFON.includes(ilk) ? ilk : null;
 };
 const yon = (dil: string) => (["ar", "fa", "he", "ur"].includes(dil) ? "rtl" : "ltr");
 
@@ -75,27 +87,30 @@ function Bekleyis({ t }: { t: ChatStrings }) {
     return () => z.forEach(clearTimeout);
   }, []);
   return (
-    <div className="text-sm text-neutral-500">
+    <div className="text-sm text-fg-muted">
       <p>{t.sending}</p>
       {adim > 0 && <p>{t.sendingLong[adim - 1]}</p>}
     </div>
   );
 }
 
-export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, onClearPart, serviceHref, serviceEmail, ornekSorular }: ChatPanelProps) {
-  // Arayüz dili: telefonun dili ek dillerden biriyse o; kullanıcı başka dilde yazarsa son cevabın dili. İlk çizim sayfa dilinde.
+export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilElle = false, kartEtiketi, kaynakKodu, partContext, partLabel, onClearPart, serviceHref, serviceEmail, ornekSorular }: ChatPanelProps) {
+  // Arayüz dili: sayfanın dili (Lehçe/Rusça telefonda o dil); kullanıcı başka dilde yazarsa son cevabın dili.
   const [ek, setEk] = useState<Record<string, ChatStrings> | null>(null);
   const telefonDili = useSyncExternalStore(abonelikYok, telefonEkDili, () => null);
   /** "Servise aktar"a basıldığında konuşmanın uzunluğu; yeni soru sorulunca kapanır. */
   const [talep, setTalep] = useState<number | null>(null);
   const metinler = (dil: string | null | undefined): ChatStrings =>
     dil && Object.hasOwn(chatStrings, dil) ? chatStrings[dil as Locale] : ((dil && ek?.[dil]) || chatStrings[locale]);
+  // Konuşma ortasında dil seçiciden dil değişirse o andan sonra seçilen dil geçerlidir.
+  const [dilSecimi, setDilSecimi] = useState({ dil: sayfaDili, bas: 0 });
   const inputId = useId();
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
-  const sonDil = [...messages].reverse().find((m): m is Extract<Msg, { role: "assistant" }> => m.role === "assistant" && !!m.answer?.lang)?.answer?.lang;
-  const dil = sonDil ?? telefonDili ?? locale;
+  if (dilSecimi.dil !== sayfaDili) setDilSecimi({ dil: sayfaDili, bas: messages.length });
+  const sonDil = messages.slice(dilSecimi.bas).reverse().find((m): m is Extract<Msg, { role: "assistant" }> => m.role === "assistant" && !!m.answer?.lang)?.answer?.lang;
+  const dil = sonDil ?? (dilElle ? null : telefonDili) ?? sayfaDili;
   const t = metinler(dil);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -141,7 +156,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     setMessages((m) => [...m, { role: "user", text: q, ...(parca ? { parca } : {}) }]);
     setTalep(null);
     setBusy(true);
-    track({ event: "chat_question", productSlug, locale });
+    track({ event: "chat_question", productSlug, locale: sayfaDili });
 
     let reply: Msg;
     const iptal = new AbortController();
@@ -156,6 +171,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
         body: JSON.stringify({
           productSlug,
           locale,
+          ...(sayfaDili !== locale ? { pageLang: sayfaDili } : {}),
           sessionId: sessionId(),
           question: ozgun?.metin ?? q,
           ...(ozgun ? { lang: ozgun.dil } : {}),
@@ -176,7 +192,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
         const data = (await res.json().catch(() => null)) as ChatAnswer | null;
         if (data && typeof data.answer === "string" && Array.isArray(data.sources)) {
           reply = { role: "assistant", text: data.answer, answer: data };
-          if (data.handoff) track({ event: "chat_escalation", productSlug, locale });
+          if (data.handoff) track({ event: "chat_escalation", productSlug, locale: sayfaDili });
         } else {
           reply = { role: "assistant", text: t.error, failed: true };
         }
@@ -241,7 +257,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
   return (
     <div className="flex flex-col gap-3" lang={dil} dir={yon(dil)}>
       {partContext && (
-        <p data-testid="sohbet-parca" className="flex items-center justify-between gap-2 rounded-lg bg-neutral-100 px-3 py-2 text-sm dark:bg-neutral-900">
+        <p data-testid="sohbet-parca" className="flex items-center justify-between gap-2 rounded-md border border-line bg-canvas px-3 py-2 text-sm">
           <span>
             {t.selectedPart}: <strong>{partLabel ?? partContext.replace(/_/g, " ")}</strong>
           </span>
@@ -260,7 +276,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
               key={q}
               type="button"
               onClick={() => void ask(q)}
-              className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-start text-sm font-medium dark:border-neutral-700"
+              className="min-h-11 rounded-md border border-line px-3 py-2 text-start text-sm font-medium"
             >
               {q}
             </button>
@@ -276,7 +292,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
               type="button"
               disabled={busy}
               onClick={() => void ask(q)}
-              className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-start text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
+              className="min-h-11 rounded-md border border-line bg-surface px-3 py-2 text-start text-sm font-medium disabled:opacity-40"
             >
               {q}
             </button>
@@ -291,7 +307,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
             <div
               key={i}
               dir="auto"
-              className="ms-8 max-w-full self-end rounded-lg bg-neutral-900 px-3 py-2 text-sm break-words text-white [overflow-wrap:anywhere] dark:bg-white dark:text-neutral-900"
+              className="ms-8 max-w-full self-end rounded-md rounded-ee-[2px] bg-fg px-3 py-2 text-sm break-words text-white [overflow-wrap:anywhere]"
             >
               <span className="sr-only">{t.you}: </span>
               {m.text}
@@ -308,8 +324,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
               dir={yon(cevapDili)}
               className={
                 m.answer?.risk
-                  ? "me-4 overflow-hidden rounded-lg border border-red-700 text-sm dark:border-red-400"
-                  : "me-4 rounded-lg border border-neutral-200 px-3 py-2 text-sm dark:border-neutral-800"
+                  ? "overflow-hidden rounded-md border border-danger bg-canvas text-sm leading-relaxed"
+                  : "rounded-md border border-line bg-canvas px-3 py-3 text-sm leading-relaxed"
               }
             >
               {m.answer?.risk && (
@@ -318,13 +334,18 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                 <p
                   role="alert"
                   data-testid="sohbet-risk"
-                  className="bg-red-700 px-3 py-2 leading-snug font-semibold break-words text-white dark:bg-red-800"
+                  className="bg-danger px-3 py-2 leading-snug font-semibold break-words text-white"
                 >
                   {uyariMetni(m.answer)}
                 </p>
               )}
-              <div className={m.answer?.risk ? "px-3 py-2" : undefined}>
+              <div className={m.answer?.risk ? "px-3 py-3" : undefined}>
               <span className="sr-only">{ct.assistant}: </span>
+              {kartEtiketi && m.answer && (
+                <p aria-hidden dir="ltr" className="etiket mb-1.5 text-fg-muted rtl:text-end">
+                  {kartEtiketi}
+                </p>
+              )}
               {m.answer?.checks && !m.answer.handoff ? (
                 // Adım adım kontrol: maddeler tek tek açılır (her biri kendi sayfasıyla); genel kaynak listesi gösterilmez.
                 <KontrolKarti
@@ -339,11 +360,11 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                 <ul data-testid="sohbet-adimlar" className="flex flex-col gap-2">
                   {adimlar.map((a, k) => (
                     <li key={k} className="flex gap-2">
-                      {a.no !== undefined && <span className="min-w-5 font-semibold tabular-nums">{a.no}.</span>}
+                      {a.no !== undefined && <span className="etiket mt-[3px] min-w-5 text-accent tabular-nums">{String(a.no).padStart(2, "0")}</span>}
                       <span className="min-w-0 break-words [overflow-wrap:anywhere]">
                         {a.text}{" "}
                         {a.sources.map((k2) => (
-                          <span key={k2.chunkId} className="whitespace-nowrap text-xs text-neutral-600 dark:text-neutral-400">
+                          <span key={k2.chunkId} className="whitespace-nowrap text-xs text-fg-muted">
                             ({ct.pageChip(k2.pageStart, k2.pageEnd)})
                           </span>
                         ))}
@@ -355,11 +376,15 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                 <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">{m.answer ? cevapGovdesi(m.answer, m.text) : m.text}</p>
               )}
               {m.answer && !m.answer.checks && m.answer.sources.length > 0 && (
-                <ul className="mt-2 flex flex-col gap-1 text-xs opacity-80">
+                <ul className="mt-2.5 flex flex-col items-start gap-1.5 text-xs">
                   {m.answer.sources.map((s) => (
-                    <li key={s.chunkId}>
-                      {ct.source(s.pageStart, s.pageEnd)}
-                      {s.sectionTitle ? ` · ${s.sectionTitle}` : ""}
+                    <li key={s.chunkId} className="flex max-w-full items-start gap-1.5 rounded-[4px] border border-line bg-surface px-1.5 py-1">
+                      <Ikon ad="belge" className="mt-0.5 size-3" />
+                      <span className="min-w-0 break-words">
+                        {ct.source(s.pageStart, s.pageEnd)}
+                        {kaynakKodu ? ` (${kaynakKodu})` : ""}
+                        {s.sectionTitle ? ` · ${s.sectionTitle}` : ""}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -378,7 +403,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                           const oz = m.answer?.original?.choices?.[k];
                           void ask(c, kaynak?.chunkId, oz && m.answer?.lang ? { metin: oz, dil: m.answer.lang } : undefined);
                         }}
-                        className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-start text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
+                        className="min-h-11 rounded-md border border-line bg-surface px-3 py-2 text-start text-sm font-medium disabled:opacity-40"
                       >
                         {c}
                         {kaynak && <span className="ms-2 text-xs font-normal opacity-70">{ct.choicePage(kaynak.pageStart, kaynak.pageEnd)}</span>}
@@ -408,7 +433,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
             type="button"
             onClick={() => {
               setTalep(messages.length);
-              track({ event: "chat_escalation", productSlug, locale });
+              track({ event: "chat_escalation", productSlug, locale: sayfaDili });
             }}
             className="min-h-11 self-start text-sm font-medium underline"
           >
@@ -434,12 +459,12 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
             autoComplete="off"
             dir="auto"
             enterKeyHint="send"
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-transparent px-3 text-base dark:border-neutral-700"
+            className="min-h-11 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-base"
           />
           <button
             type="submit"
             disabled={busy || question.trim() === ""}
-            className="min-h-11 rounded-lg bg-neutral-900 px-4 font-medium text-white disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+            className="min-h-11 rounded-md bg-fg px-4 font-semibold text-white disabled:opacity-40"
           >
             {t.send}
           </button>
@@ -451,7 +476,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
           onOnay={(o) => void ask(okumadanSoru(o, t, question))}
           onYaz={() => inputRef.current?.focus()}
         />
-        <p className="text-xs text-neutral-500">{demo ? t.privacyDemo : t.privacy} {t.photoPrivacy}</p>
+        <p className="text-xs text-fg-muted">{demo ? t.privacyDemo : t.privacy} {t.photoPrivacy}</p>
       </form>
     </div>
   );

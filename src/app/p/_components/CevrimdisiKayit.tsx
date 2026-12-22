@@ -6,9 +6,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { sunucuyaUlasiliyor, type BaglantiDurumu } from "@/lib/cevrimdisi/ulasim";
-import type { Locale } from "@/lib/types";
+import type { SayfaDili } from "@/lib/types";
 
-const METIN: Record<Locale, { hazir: string; uyari: string; ulasilamiyor: string }> = {
+const METIN: Record<SayfaDili, { hazir: string; uyari: string; ulasilamiyor: string }> = {
   tr: {
     hazir: "✓ Bu kılavuz çevrimdışı kullanım için cihazınıza kaydedildi.",
     uyari:
@@ -30,6 +30,34 @@ const METIN: Record<Locale, { hazir: string; uyari: string; ulasilamiyor: string
     ulasilamiyor:
       "Der Server ist gerade nicht erreichbar. Angezeigt wird die auf diesem Gerät gespeicherte Anleitung: die zuletzt gespeicherte Revision (Revision oben auf der Seite). Laden Sie die Seite etwas später neu. Der Service-Assistent funktioniert gerade nicht.",
   },
+  fr: {
+    hazir: "✓ Cette notice est enregistrée sur votre appareil pour une utilisation hors ligne.",
+    uyari:
+      "Vous êtes hors ligne. La notice enregistrée sur cet appareil est affichée : c’est la révision enregistrée lors de votre dernière connexion (révision en haut de la page). Rechargez la page une fois connecté. L’assistant de service a besoin d’Internet.",
+    ulasilamiyor:
+      "Le serveur est injoignable pour le moment. La notice enregistrée sur cet appareil est affichée : c’est la dernière révision enregistrée (révision en haut de la page). Rechargez la page un peu plus tard. L’assistant de service ne fonctionne pas pour le moment.",
+  },
+  it: {
+    hazir: "✓ Questo manuale è salvato sul dispositivo per l’uso offline.",
+    uyari:
+      "È offline. Viene mostrato il manuale salvato su questo dispositivo: è la revisione salvata durante l’ultima connessione (revisione in alto nella pagina). Ricarichi la pagina quando è connesso. L’assistente di servizio richiede Internet.",
+    ulasilamiyor:
+      "Al momento il server non è raggiungibile. Viene mostrato il manuale salvato su questo dispositivo: è l’ultima revisione salvata (revisione in alto nella pagina). Ricarichi la pagina un po’ più tardi. L’assistente di servizio al momento non funziona.",
+  },
+  es: {
+    hazir: "✓ Este manual está guardado en su dispositivo para usarlo sin conexión.",
+    uyari:
+      "No tiene conexión. Se muestra el manual guardado en este dispositivo: es la revisión guardada en su última conexión (revisión en la parte superior de la página). Vuelva a cargar la página cuando tenga conexión. El asistente de servicio necesita Internet.",
+    ulasilamiyor:
+      "No se puede acceder al servidor en este momento. Se muestra el manual guardado en este dispositivo: es la última revisión guardada (revisión en la parte superior de la página). Vuelva a cargar la página un poco más tarde. El asistente de servicio no funciona en este momento.",
+  },
+  ar: {
+    hazir: "✓ تم حفظ هذا الدليل على جهازك لاستخدامه دون اتصال.",
+    uyari:
+      "أنت غير متصل بالإنترنت. يُعرض الدليل المحفوظ على هذا الجهاز: وهو المراجعة المحفوظة عند آخر اتصال (المراجعة في أعلى الصفحة). أعد تحميل الصفحة عند عودة الاتصال. يحتاج مساعد الخدمة إلى الإنترنت.",
+    ulasilamiyor:
+      "لا يمكن الوصول إلى الخادم الآن. يُعرض الدليل المحفوظ على هذا الجهاز: وهو آخر مراجعة محفوظة (المراجعة في أعلى الصفحة). أعد تحميل الصفحة بعد قليل. مساعد الخدمة لا يعمل الآن.",
+  },
 };
 
 /** Ürün sayfasının en üstündeki boş yuvanın id'si: çevrimdışı uyarı çubuğu buraya çizilir. */
@@ -40,7 +68,7 @@ function portalla(dugum: React.ReactElement) {
   return yuva ? createPortal(dugum, yuva) : dugum;
 }
 
-export function CevrimdisiKayit({ locale, adresler }: { locale: Locale; adresler: string[] }) {
+export function CevrimdisiKayit({ locale, adresler }: { locale: SayfaDili; adresler: string[] }) {
   const [hazir, setHazir] = useState(false);
   const [durum, setDurum] = useState<BaglantiDurumu>("cevrimici");
   const anahtar = adresler.join("|");
@@ -96,7 +124,8 @@ export function CevrimdisiKayit({ locale, adresler }: { locale: Locale; adresler
         reg.active.postMessage({
           tip: "onbellege-al",
           sayfa: window.location.pathname,
-          adresler: [window.location.pathname, ...anahtar.split("|").filter(Boolean), ...dosyalar],
+          // Seçilen dil (?dil=fr) ayrı kaydedilir; izleme parametrelerini hizmet çalışanı atar.
+          adresler: [window.location.pathname + window.location.search, ...anahtar.split("|").filter(Boolean), ...dosyalar],
         });
       } catch {
         /* kayıt başarısız: çevrimdışı özelliği yok, sayfa normal çalışır */
@@ -106,7 +135,7 @@ export function CevrimdisiKayit({ locale, adresler }: { locale: Locale; adresler
       iptal = true;
       navigator.serviceWorker.removeEventListener("message", mesaj);
     };
-  }, [anahtar]);
+  }, [anahtar, locale]);
 
   const t = METIN[locale];
   const cubuk =
@@ -114,7 +143,7 @@ export function CevrimdisiKayit({ locale, adresler }: { locale: Locale; adresler
       <p
         role="status"
         data-testid="cevrimdisi-uyari"
-        className="sticky top-0 z-50 -mx-4 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+        className="sticky top-0 z-50 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden"
       >
         {durum === "cevrimdisi" ? t.uyari : t.ulasilamiyor}
       </p>
@@ -123,7 +152,7 @@ export function CevrimdisiKayit({ locale, adresler }: { locale: Locale; adresler
     <>
       {cubuk && portalla(cubuk)}
       {hazir && durum === "cevrimici" && (
-        <p data-testid="cevrimdisi-hazir" className="text-center text-xs text-neutral-500 print:hidden">
+        <p data-testid="cevrimdisi-hazir" className="text-center text-xs text-fg-muted print:hidden">
           {t.hazir}
         </p>
       )}

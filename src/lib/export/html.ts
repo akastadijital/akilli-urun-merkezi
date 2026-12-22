@@ -1,6 +1,7 @@
 // Sahip: A. Yayınlanmış, onaylı kılavuzun tek dosyalık HTML dışa aktarması (indirilir, yazdırılır, PDF'e çevrilir).
 // Dış kaynak yok (CSS satır içi, betik yok): dosya kopyalanıp saklanabilir. Tüm metin kaçışlanır.
-import type { Locale } from "@/lib/types";
+import { yon } from "@/lib/i18n";
+import type { SayfaDili } from "@/lib/types";
 
 export interface ExportChunk {
   pageStart: number;
@@ -13,7 +14,7 @@ export interface ExportManual {
   productName: string;
   model: string;
   companyName: string;
-  locale: Locale;
+  locale: SayfaDili;
   revision: string;
   publishedAt: string | null;
   pdfUrl: string | null;
@@ -26,7 +27,7 @@ export interface ExportManual {
 }
 
 const L: Record<
-  Locale,
+  SayfaDili,
   { superseded: string; manual: string; revision: string; published: string; approved: string; page: string; risk: string; codes: string; code: string; meaning: string; empty: string }
 > = {
   tr: {
@@ -67,6 +68,58 @@ const L: Record<
     code: "Code",
     meaning: "Bedeutung",
     empty: "Diese Anleitung enthält keine Abschnitte.",
+  },
+  fr: {
+    superseded: "Cette révision n’est plus valable ; utilisez la dernière révision sur la page du produit.",
+    manual: "Notice d’instructions",
+    revision: "Révision",
+    published: "Date de publication",
+    approved: "Approbation du fabricant",
+    page: "Page",
+    risk: "RISQUE : n’intervenez pas sans technicien qualifié.",
+    codes: "Codes d’erreur",
+    code: "Code",
+    meaning: "Signification",
+    empty: "Cette notice ne contient aucun chapitre.",
+  },
+  it: {
+    superseded: "Questa revisione non è più valida; usare l’ultima revisione nella pagina del prodotto.",
+    manual: "Istruzioni per l’uso",
+    revision: "Revisione",
+    published: "Data di pubblicazione",
+    approved: "Approvazione del fabbricante",
+    page: "Pagina",
+    risk: "RISCHIO: non procedere senza un tecnico qualificato.",
+    codes: "Codici di errore",
+    code: "Codice",
+    meaning: "Significato",
+    empty: "Questo manuale non contiene sezioni.",
+  },
+  es: {
+    superseded: "Esta revisión ya no es válida; use la última revisión de la página del producto.",
+    manual: "Manual de instrucciones",
+    revision: "Revisión",
+    published: "Fecha de publicación",
+    approved: "Aprobación del fabricante",
+    page: "Página",
+    risk: "RIESGO: no continúe sin un técnico cualificado.",
+    codes: "Códigos de error",
+    code: "Código",
+    meaning: "Significado",
+    empty: "Este manual no contiene apartados.",
+  },
+  ar: {
+    superseded: "هذه المراجعة لم تعد سارية؛ استخدم أحدث مراجعة في صفحة المنتج.",
+    manual: "دليل التشغيل",
+    revision: "المراجعة",
+    published: "تاريخ النشر",
+    approved: "اعتماد الشركة المصنّعة",
+    page: "صفحة",
+    risk: "خطر: لا تنفّذ أي عمل من دون فني مؤهل.",
+    codes: "رموز الخطأ",
+    code: "الرمز",
+    meaning: "المعنى",
+    empty: "لا يحتوي هذا الدليل على أقسام.",
   },
 };
 
@@ -116,7 +169,7 @@ export function renderManualHtml(m: ExportManual): string {
     (m.approvedAt ? ` (${esc(m.approvedAt.slice(0, 10))})` : "") +
     (pdf ? ` · <a href="${esc(pdf)}">PDF</a>` : "");
   return `<!doctype html>
-<html lang="${m.locale}">
+<html lang="${m.locale}" dir="${yon(m.locale)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -125,9 +178,9 @@ export function renderManualHtml(m: ExportManual): string {
 body{font:16px/1.55 system-ui,sans-serif;max-width:48rem;margin:0 auto;padding:1rem;color:#111;overflow-wrap:anywhere}
 h1{font-size:1.6rem;margin:.2rem 0}h2{font-size:1.15rem;margin:1.6rem 0 .4rem}h2 small{font-weight:400;color:#555;font-size:.8rem}
 .meta{color:#444;font-size:.9rem;border-bottom:1px solid #ccc;padding-bottom:.8rem}
-section.risk{border-left:4px solid #b00020;padding-left:.8rem;background:#fff5f5}
+section.risk{border-inline-start:4px solid #b00020;padding-inline-start:.8rem;background:#fff5f5}
 .uyari{color:#b00020;font-weight:700}
-table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.3rem .5rem;text-align:left}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.3rem .5rem;text-align:start}
 @media print{body{max-width:none}section{break-inside:avoid}}
 </style>
 </head>

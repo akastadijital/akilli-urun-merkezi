@@ -12,7 +12,7 @@ describe("ürün sayfası istemci bileşenleri", () => {
   const dosyalar = readdirSync(KLASOR).filter((d) => /\.tsx?$/.test(d) && !d.includes(".test."));
 
   it("dosyalar bulunur", () => {
-    expect(dosyalar).toContain("ProductAssistant.tsx");
+    expect(dosyalar).toContain("UrunSekmeleri.tsx");
   });
 
   it.each(dosyalar)("%s 3D'yi ya da Supabase'i statik içe aktarmaz", (d) => {
