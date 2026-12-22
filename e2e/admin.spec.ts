@@ -164,3 +164,23 @@ test("/admin/firmalar/<firma>/ceviri/<ürün>: diller, kontrol bekleyen bölüm;
   await yok.close();
   await ctx.close();
 });
+
+test("müşteri alan adı: kök firma listesini, /p kendi ürününü açar; panel görünmez; denetim adresi firmayı söyler", async ({ request }) => {
+  const al = (yol: string, host = "qr.ornek-makine.example") => request.get(yol, { headers: { host }, maxRedirects: 0 });
+  const kok = await al("/");
+  expect(kok.status()).toBe(200);
+  const liste = await kok.text();
+  expect(liste).toContain("Örnek Makine A.Ş.");
+  expect(liste).toContain("/p/pk-200");
+  expect(await (await al("/p/pk-200")).text()).toContain("PK-200");
+  expect((await al("/admin")).status()).toBe(404);
+  expect(await (await al("/api/alan-adi")).json()).toEqual({ firma: "ornek-makine" });
+  expect((await al("/api/alan-adi", "baska.example")).status()).toBe(404);
+});
+
+test("teslim paketi: kimliksiz 401, sunucu anahtarı yokken 503", async ({ request, browser }) => {
+  expect((await request.get("/admin/firmalar/ornek-makine/teslim")).status()).toBe(401);
+  const ctx = await browser.newContext({ httpCredentials: KIMLIK });
+  expect((await ctx.request.get("/admin/firmalar/ornek-makine/teslim")).status()).toBe(503);
+  await ctx.close();
+});

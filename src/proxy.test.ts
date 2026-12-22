@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AZAMI_ACIK_EYLEM, proxy } from "./proxy";
+import { AZAMI_ACIK_EYLEM, kapi as proxy, proxy as tamProxy } from "./proxy";
 
 const basic = (k: string, p: string) => `Basic ${btoa(`${k}:${p}`)}`;
 const istek = (ip: string, auth?: string) =>
@@ -109,5 +109,31 @@ describe("proxy: herkese açık sunucu eylemi gövde sınırı", () => {
 
   it("/admin eylemleri bu sınıra girmez (PDF yükleme), Basic Auth sürer", () => {
     expect(proxy(eylem("/admin/kurulum", String(50 * 1024 * 1024))).status).toBe(401);
+  });
+});
+
+describe("proxy: müşteri alan adı", () => {
+  const git = async (host: string, yol: string) => tamProxy(new NextRequest(`https://${host}${yol}`, { headers: { host } }));
+  const M = "qr.ornek-makine.example";
+  it("kök adres firma sayfasını açar; adres çubuğu değişmez (rewrite)", async () => {
+    const r = await git(M, "/?dil=de");
+    expect(r.headers.get("x-middleware-rewrite")).toBe(`https://${M}/c/ornek-makine?dil=de`);
+    expect(r.headers.get("x-middleware-request-x-alan-adi-firmasi")).toBe("ornek-makine");
+  });
+  it("ürün sayfası hangi firmanın adresinden açıldığını bilir", async () => {
+    const r = await git(M, "/p/pk-200");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("x-middleware-request-x-alan-adi-firmasi")).toBe("ornek-makine");
+  });
+  it("panel, demo ve başka firmanın listesi bu adreste yok; kendi listesi var", async () => {
+    for (const yol of ["/admin", "/admin/firmalar", "/demo/a/b", "/c/baska"]) expect((await git(M, yol)).status, yol).toBe(404);
+    expect((await git(M, "/c/ornek-makine")).status).toBe(200);
+  });
+  it("sitenin kendi adresi, yerel makine, IP ve tanınmayan alan adı eskisi gibi", async () => {
+    vi.stubEnv("SITE_URL", "https://merkez.example.com");
+    for (const h of ["merkez.example.com", "www.merkez.example.com", "localhost:3000", "192.168.1.5:3000", "onizleme.platform.dev"]) {
+      expect((await git(h, "/")).headers.get("x-middleware-rewrite"), h).toBeNull();
+      expect((await git(h, "/admin")).status, h).toBe(401);
+    }
   });
 });

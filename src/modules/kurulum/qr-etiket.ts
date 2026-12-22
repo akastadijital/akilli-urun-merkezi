@@ -4,6 +4,7 @@
 import { qrPng } from "@/modules/demo/qr-png";
 import { SLUG_KALIBI } from "./adres";
 import { cekirdekUrunFirmasi, servisVar } from "./cekirdek";
+import { firmaKoku } from "@/modules/panel/firma-koku";
 import { qrMetni } from "./onay";
 import { taslakOku } from "./taslak";
 
@@ -24,7 +25,7 @@ export async function qrYaniti(firma: string, urun: string, site: string | null)
       if (sahip.veri !== firma) return metinYanit(404, "Bu firmada böyle bir ürün yok.");
     }
   }
-  const png = qrPng(qrMetni(site, urun), { olcek: 12, kenar: 4 });
+  const png = qrPng(qrMetni(await firmaKoku(firma, site), urun), { olcek: 12, kenar: 4 });
   return new Response(new Uint8Array(png), {
     status: 200,
     headers: {

@@ -6,6 +6,7 @@
 //          onaydan önce açık adresi yoktur; `@/lib/export/pdf-depo`), üreticinin kendi sitesindekine doğrudan
 //  - revision (isteğe bağlı): yerini yenisine bırakmış onaylı eski revizyon; dosyada "geçersiz" uyarısı olur
 // Yalnızca yayınlanmış + onay kaydı olan kılavuz çıkar; aksi halde 404.
+import { musteriKoku } from "@/lib/alan-adi";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { kaliciKok, renderSafetySheetHtml } from "@/lib/export/guvenlik";
 import { exportHatasi } from "@/lib/export/hata";
@@ -93,7 +94,7 @@ export async function GET(request: Request) {
     // Depodaki dosyanın açık adresi yok: indirilen HTML'deki PDF bağlantısı bu uç noktaya gider. Yalnızca kalıcı kök:
     // yerel makinede (masaüstü paneli rastgele port, localhost) yazılan adres uygulama kapanınca ölür; o zaman bağlantı
     // hiç yazılmaz (indirilen dosya üreticiye teslim edilir).
-    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || kaliciKok(new URL(request.url));
+    const kok = (await musteriKoku(request.headers.get("host"))) || process.env.SITE_URL?.replace(/\/+$/, "") || kaliciKok(new URL(request.url));
     const p = new URLSearchParams({ slug, locale, format: "pdf" });
     if (revision !== undefined) p.set("revision", revision);
     manual = { ...manual, pdfUrl: kok ? `${kok}/api/export?${p}` : null };
@@ -102,7 +103,7 @@ export async function GET(request: Request) {
   if (format === "guvenlik") {
     // Föydeki adres basılıp makineye asılır: yalnızca kalıcı adres yazılır. Üretimde SITE_URL; yoksa isteğin kökü,
     // ama yerel makine (masaüstü paneli, geliştirme: localhost/127.0.0.1) ise HİÇ yazılmaz (basılınca işe yaramaz).
-    const kok = process.env.SITE_URL?.replace(/\/+$/, "") || kaliciKok(new URL(request.url));
+    const kok = (await musteriKoku(request.headers.get("host"))) || process.env.SITE_URL?.replace(/\/+$/, "") || kaliciKok(new URL(request.url));
     return new Response(renderSafetySheetHtml(manual, kok ? `${kok}/p/${slug}` : null), {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
