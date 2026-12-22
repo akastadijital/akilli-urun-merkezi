@@ -7,11 +7,27 @@ import { bolumAdi, tehlikeliTalimatlar, uyariCumleleri } from "@/lib/ai/kilavuz-
 export { talimatMi } from "@/lib/ai/kilavuz-uyarisi";
 import { riskTurleri, type RiskTuru } from "@/lib/ai/risk";
 import { normalize } from "@/lib/ai/text";
+import type { SayfaDili } from "@/lib/types";
 import type { Paket } from "./paket";
 
 /** Eklenen uyarının işareti (kılavuz dilinde). Ayıklayıcı bunu uyarı cümlesi sayar; onay sayfası ayrıca gösterir. */
-export const EK_UYARI_ISARETI = { tr: "⚠ EK UYARI:", en: "⚠ ADDED WARNING:", de: "⚠ ERGÄNZTER WARNHINWEIS:" } as const;
-const EK_UYARI_KALIP = /^⚠ (EK UYARI|ADDED WARNING|ERGÄNZTER WARNHINWEIS):\s*(.+)$/;
+export const EK_UYARI_ISARETI: Record<SayfaDili, string> = {
+  tr: "⚠ EK UYARI:",
+  en: "⚠ ADDED WARNING:",
+  de: "⚠ ERGÄNZTER WARNHINWEIS:",
+  // Kılavuz çevirileri (src/lib/ceviri): işaret çevrilmez, dilin kendi biçimi yazılır.
+  fr: "⚠ AVERTISSEMENT AJOUTÉ :",
+  it: "⚠ AVVERTENZA AGGIUNTA:",
+  es: "⚠ ADVERTENCIA AÑADIDA:",
+  ar: "⚠ تحذير مضاف:",
+};
+
+/** Satır eklenmiş uyarıysa işaretsiz metni, değilse null. */
+export function ekUyariAyir(satir: string): string | null {
+  const s = satir.trim();
+  const isaret = Object.values(EK_UYARI_ISARETI).find((i) => s.startsWith(i));
+  return (isaret && s.slice(isaret.length).trim()) || null;
+}
 
 export interface EksikUyariAdayi {
   /** paket.parcalar içindeki sıra */
@@ -69,7 +85,7 @@ function ekUyariyla(metin: string, cumle: string): boolean {
   const yer = metin.indexOf(cumle);
   if (yer <= 0) return false;
   const onceki = metin.slice(0, yer).replace(/\s+$/, "").split("\n").at(-1) ?? "";
-  return EK_UYARI_KALIP.test(onceki.trim());
+  return ekUyariAyir(onceki) !== null;
 }
 
 /** Belirleyici aday listesi: uyarısız parçalardaki tehlike sözcüklü talimatlar. Uyarı metni boş başlar. */
@@ -175,7 +191,7 @@ export function uyarilariEkle(p: Paket, adaylar: EksikUyariAdayi[]): { paket: Pa
 export function ekUyarilar(metin: string): string[] {
   return metin
     .split("\n")
-    .map((s) => s.trim().match(EK_UYARI_KALIP)?.[2]?.trim())
+    .map(ekUyariAyir)
     .filter((s): s is string => !!s);
 }
 

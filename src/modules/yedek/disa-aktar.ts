@@ -128,7 +128,7 @@ export async function veritabaniYedegi(
     ),
     oku(sb, "parts", "product_id, tag, label, sku", ["product_id", "tag"]),
     oku(sb, "assets_3d", "product_id, glb_url, usdz_url, size_bytes", ["product_id", "created_at", "id"]),
-    oku(sb, "manuals", "id, product_id, locale, revision, published_at, pdf_url, status, created_at", [
+    oku(sb, "manuals", "id, product_id, locale, revision, published_at, pdf_url, status, created_at, source_locale, source_revision", [
       "product_id",
       "locale",
       "revision",
@@ -136,7 +136,6 @@ export async function veritabaniYedegi(
     oku(sb, "manual_chunks", "id, manual_id, section_title, page_start, page_end, part_tag, is_risk, content", [
       "manual_id",
       "page_start",
-      "page_end",
       "ord",
     ]),
     oku(sb, "error_codes", "manual_id, code, meaning, cause, solution_steps, page", ["manual_id", "code"]),
@@ -177,6 +176,7 @@ export async function veritabaniYedegi(
               revizyon: s(k.revision),
               yayinTarihi: sn(k.published_at) ?? s(k.created_at).slice(0, 10),
               pdfUrl: s(k.pdf_url),
+              ...(sn(k.source_locale) ? { kaynakDil: s(k.source_locale) as Paket["kilavuz"]["dil"], kaynakRevizyon: s(k.source_revision) } : {}),
             },
             parcalar: (kilavuzBolum.get(s(k.id)) ?? []).map((b) => ({
               baslik: s(b.section_title),

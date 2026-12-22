@@ -237,9 +237,25 @@ export function kilavuzSirasi(
       return { kilavuz: k, yol: "eski" as const };
     return { kilavuz: k, yol: "yayinla" as const };
   });
-  // Eski ve taslaklar önce, yayınlanacak sonda; kendi içinde tarihe göre.
+  // Çeviri yalnızca kaynağı yayındayken yayınlanır (veritabanı kuralı): kaynak eski yoluna düştüyse çevirisi de eskidir.
+  const cevirisi = (k: YedekKilavuz) => k.paket.kilavuz.kaynakDil;
+  for (const a of adimlar) {
+    const dil = cevirisi(a.kilavuz);
+    if (!dil || a.yol !== "yayinla") continue;
+    const rev = a.kilavuz.paket.kilavuz.kaynakRevizyon;
+    const kaynakYayinda =
+      hedefYayinli.get(dil)?.revizyon === rev ||
+      adimlar.some((k) => !cevirisi(k.kilavuz) && k.yol === "yayinla" && dilin(k.kilavuz) === dil && k.kilavuz.paket.kilavuz.revizyon === rev);
+    if (!kaynakYayinda) a.yol = "eski";
+  }
+  // Önce özgün kılavuzlar (çeviri kaynağını arar), sonra çeviriler. İçinde eski ve taslaklar önce, yayınlanacak sonda; tarihe göre.
   const sira = { taslak: 0, eski: 1, yayinla: 2 } as const;
-  return adimlar.sort((a, b) => sira[a.yol] - sira[b.yol] || tarih(a.kilavuz).localeCompare(tarih(b.kilavuz)));
+  return adimlar.sort(
+    (a, b) =>
+      Number(Boolean(cevirisi(a.kilavuz))) - Number(Boolean(cevirisi(b.kilavuz))) ||
+      sira[a.yol] - sira[b.yol] ||
+      tarih(a.kilavuz).localeCompare(tarih(b.kilavuz)),
+  );
 }
 
 /** Onay notu: asıl not korunur, geri yükleme izi eklenir (asıl onay tarihi dahil). */

@@ -51,7 +51,7 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
     async load(slug, locale, revision) {
       const { data: product, error } = await db
         .from("products")
-        .select("id, name, model, companies(name), manuals(id, locale, revision, published_at, pdf_url, status)")
+        .select("id, name, model, companies(name), manuals(id, locale, revision, published_at, pdf_url, status, source_locale, source_revision)")
         .eq("slug", slug)
         .eq("status", "published")
         .maybeSingle();
@@ -66,6 +66,8 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
           published_at: string | null;
           pdf_url: string | null;
           status: string;
+          source_locale: string | null;
+          source_revision: string | null;
         }[]
       ).find(
         (m) =>
@@ -102,7 +104,7 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
         if ((c.data ?? []).length < 1000) break;
       }
       const chunks = { data: chunkRows, error: null as null };
-      const codes = await db.from("error_codes").select("code, meaning, page").eq("manual_id", manual.id).order("code");
+      const codes = await db.from("error_codes").select("code, meaning, cause, solution_steps, page").eq("manual_id", manual.id).order("code");
       if (codes.error) throw new Error(`error_codes sorgusu başarısız: ${codes.error.message}`);
 
       const company = product.companies as unknown as { name: string } | null;
@@ -117,6 +119,7 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
         approvedBy: approval.approved_by as string,
         approvedAt: approval.approved_at as string | null,
         superseded: manual.status === "superseded",
+        source: manual.source_locale ? { locale: manual.source_locale, revision: manual.source_revision ?? "" } : null,
         chunks: (chunks.data ?? []).map((c) => ({
           pageStart: (c.page_start as number | null) ?? 0,
           sectionTitle: (c.section_title as string | null) ?? "",
@@ -127,6 +130,8 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
           code: e.code as string,
           meaning: (e.meaning as string | null) ?? null,
           page: (e.page as number | null) ?? null,
+          cause: (e.cause as string | null) ?? null,
+          remedy: (e.solution_steps as string | null) ?? null,
         })),
       };
     },

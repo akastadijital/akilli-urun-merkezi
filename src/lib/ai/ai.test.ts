@@ -312,7 +312,7 @@ describe("demo istisnası (taslak kılavuz yalnızca demo:true + süreli demo)",
 });
 
 describe("kılavuz dili yedeği ürün sayfasıyla aynı (A'nın denetimi 2026-12-15)", () => {
-  function db(manuals: { id: string; locale: string; status: string }[]) {
+  function db(manuals: { id: string; locale: string; status: string; source_locale?: string | null }[]) {
     const row = { id: "p1", status: "published", demo_until: null, manuals };
     return {
       from(table: string) {
@@ -331,6 +331,11 @@ describe("kılavuz dili yedeği ürün sayfasıyla aynı (A'nın denetimi 2026-1
       },
     } as never;
   }
+  it("çeviri kılavuz istenen dilde olsa bile asistanın kaynağı olmaz", async () => {
+    const k = [{ id: "m-en", locale: "en", status: "published", source_locale: "tr" }, { id: "m-tr", locale: "tr", status: "published", source_locale: null }];
+    const r = await createSupabaseStore(db(k)).load("x", "en");
+    expect([r?.manualLocale, r?.chunks.map((c) => c.id)]).toEqual(["tr", ["m-tr"]]);
+  });
   it("istenen dil yoksa önce varsayılan dil (en), o da yoksa ilk yayınlı kılavuz", async () => {
     const ucDil = [
       { id: "m-de", locale: "de", status: "published" },

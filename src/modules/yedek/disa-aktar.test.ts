@@ -1,6 +1,7 @@
 // Sahip: A. Tek tıkla yedek, dışa aktarma (disa-aktar.ts). Asıl kural: alınan yedek içe aktarmanın denetiminden
 // (yedekDenetle) aynen geçer; bin satırı aşan tablo eksiksiz okunur; satış demosu ve geçersiz dosya yedeğe girmez;
 // migration'ı uygulanmamış isteğe bağlı sütun yedeği bozmaz.
+import { denetle } from "@/lib/manual/paket";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -94,6 +95,17 @@ const temel = (): Kurulum => ({
 });
 
 describe("yedekOlustur", () => {
+  it("kılavuz çevirisi kaynağıyla yedeklenir ve içe aktarma denetiminden geçer; başka yoldan aktarılamaz", async () => {
+    const k = temel();
+    k.tablolar.manuals.push({ id: "m3", product_id: "p1", locale: "ar", revision: "1", published_at: "2026-12-02", pdf_url: `${YAYIN}firma/0123456789ab-ar.pdf`, status: "published", created_at: "2026-12-02T00:00:00Z", source_locale: "tr", source_revision: "1" });
+    k.tablolar.manual_chunks.push({ ...bolum(0), id: "ar0", manual_id: "m3", section_title: "تنظيف", content: "نظّف" });
+    const { yedek } = await yedekOlustur(sahteDb(k).sb, false, new Date("2026-12-12T00:00:00Z"));
+    const paket = yedek.firmalar[0].urunler[0].kilavuzlar.map((x) => x.paket).find((x) => (x.kilavuz.dil as string) === "ar")!;
+    expect(paket.kilavuz).toMatchObject({ kaynakDil: "tr", kaynakRevizyon: "1" });
+    expect(denetle(paket, { ceviri: true }).hatalar).toEqual([]);
+    expect(denetle(paket).hatalar.join(" ")).toMatch(/Kılavuzu çevir/);
+    expect(denetle({ ...paket, kilavuz: { ...paket.kilavuz, kaynakDil: undefined, kaynakRevizyon: undefined } }, { ceviri: true }).paket).toBeNull();
+  });
   it("yedek içe aktarma denetiminden aynen geçer; satış demosu girmez; onay, hedef diller, beyan taşınır", async () => {
     const { sb } = sahteDb(temel());
     const { yedek, zip } = await yedekOlustur(sb, false, new Date("2026-12-12T00:00:00Z"));

@@ -138,3 +138,29 @@ test("/admin/firmalar/<firma>/3d/<ürün>: örnek katalogda olmayan ürün ve ba
   }
   await ctx.close();
 });
+
+test("/admin/firmalar/<firma>/ceviri/<ürün>: diller, kontrol bekleyen bölüm; 375px'te taşmaz; anahtarsız kayıt reddedilir", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  const page = await ctx.newPage();
+  await page.goto("/admin/firmalar/ornek-makine/ceviri/pk-200");
+  await expect(page.getByRole("heading", { level: 1, name: "Kılavuz çevirisi · Paketleme Makinesi" })).toBeVisible();
+  // Örnek üründe tr/en/de özgün kılavuz: yalnızca kalan dört dil çevrilir.
+  await expect(page.getByRole("link", { name: /Almanca.*başlanmadı/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Arapça.*başlanmadı/ })).toBeVisible();
+  await page.getByRole("link", { name: /Fransızca/ }).click();
+  await expect(page).toHaveURL(/kaynak=tr&dil=fr$/);
+  await expect(page.getByRole("heading", { name: "Kontrol bekleyen bölümler (1)" })).toBeVisible();
+  await expect(page.getByText("Kaynakta olmayan sayı: 60")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kaydet ve kabul et" })).toBeVisible();
+  // Bitmemiş çeviriden PDF ve onay adımı açılmaz.
+  await expect(page.getByRole("heading", { name: "PDF ve üretici onayı" })).toHaveCount(0);
+  expect((await page.request.get("/admin/firmalar/ornek-makine/ceviri/pk-200/baski?kaynak=tr&dil=fr")).status()).toBe(409);
+  await page.getByRole("button", { name: "Kontrol bekleyenleri yeniden çevir" }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Sunucu anahtarı yok");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Kimliksiz istek baskı sayfasını göremez.
+  const yok = await browser.newContext();
+  expect((await yok.request.get("/admin/firmalar/ornek-makine/ceviri/pk-200/baski?kaynak=tr&dil=fr")).status()).toBe(401);
+  await yok.close();
+  await ctx.close();
+});

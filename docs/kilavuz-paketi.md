@@ -55,6 +55,8 @@ npm run kilavuz -- yayinla --urun <slug> --dil tr --revizyon "Rev. 1.1" --onayla
 - **yayinla:** `approvals` kaydı (onaylayan zorunlu) + kılavuzu ve ürünü `published` yapar; aynı dilin önceki yayını `superseded` olur (erişilebilir kalır). Üretici onayı olmadan SQL üretilmez.
 - Sıra: PDF işle → `denetle` → `uyari-denetimi` (+ `uyari-ekle`) → soru dosyası → CI (`npm run check`, kalite testi) → `aktar` → üreticiye önizleme/onay → `yayinla`.
 
+- **Çeviri:** yayındaki kılavuz panelde çevrilir (Firmalar → ürün → "Kılavuzu çevir"; 7 dil). fr/it/es/ar için paket dosyası hazırlanmaz.
+
 ## Kalite testi
 `src/lib/manual/kalite.test.ts`, `musteriler/*/*/islenmis/paket.*.json` dosyalarının hepsini bulur; yanındaki `test-sorulari.<dil>.json` ile asistana (arama + risk + kaynak sayfa) karşı sınar. Her kılavuzda en az 20 soru: ≥8 hata kodu, ≥4 risk konusu, ≥3 kılavuz dışı (beklenen: servise aktarma). Biçim: `{ "soru", "beklenenSayfa": 20 | null, "risk": false, "handoff": false }`. Test geçmeden aktarım yapılmaz.
 

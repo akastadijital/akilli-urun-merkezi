@@ -30,6 +30,11 @@ export function panelDisiSayfa(url: string, adres: string): boolean {
   return !(u.pathname === "/admin" || u.pathname.startsWith("/admin/"));
 }
 
+/** PDF'e dökülebilecek tek sayfa: panelin yazdırılabilir kılavuz çevirisi. Başka yol (başka köken, `..`, parça) reddedilir. */
+export function pdfYolu(yol: unknown): yol is string {
+  return typeof yol === "string" && /^\/admin\/firmalar\/[a-z0-9][a-z0-9-]{0,79}\/ceviri\/[a-z0-9][a-z0-9-]{0,79}\/baski\?kaynak=[a-z]{2}&dil=[a-z]{2}$/.test(yol);
+}
+
 /** Sayfaya düğmeyi ekler (zaten varsa dokunmaz). Geri gidilecek yer yoksa Firmalar açılır. */
 export const PANELE_DON_EKLE = `(() => {
   if (document.getElementById(${JSON.stringify(PANELE_DON_ID)})) return;

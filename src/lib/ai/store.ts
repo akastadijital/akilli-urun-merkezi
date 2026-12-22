@@ -76,7 +76,7 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
     async load(productSlug, locale, opts) {
       const { data: product, error } = await db
         .from("products")
-        .select("id, status, demo_until, manuals(id, locale, status)")
+        .select("id, status, demo_until, manuals(id, locale, status, source_locale)")
         .eq("slug", productSlug)
         .maybeSingle();
       if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
@@ -93,9 +93,9 @@ export function createSupabaseStore(db: SupabaseClient): ChunkStore {
       if (product.status !== "published" && !demoAcik) return null;
       const okunabilir = demoAcik ? "draft" : "published";
 
-      const published = ((product.manuals ?? []) as { id: string; locale: Locale; status: string }[]).filter(
-        // Çeviri kılavuzlar (fr, it, es, ar) yalnızca okunur: asistanın emniyet ve dayanak denetimleri kaynak dillerde koşar.
-        (m) => m.status === okunabilir && kaynakDiliMi(m.locale),
+      const published = ((product.manuals ?? []) as { id: string; locale: Locale; status: string; source_locale: string | null }[]).filter(
+        // Çeviri kılavuz (tr/en/de olsa da) yalnızca okunur: asistanın cevabı ve uyarıları üreticinin özgün metninden gelir.
+        (m) => m.status === okunabilir && kaynakDiliMi(m.locale) && !m.source_locale,
       );
       // Ürün sayfasıyla aynı sıra (src/app/p/[slug]/page.tsx): istenen dil, yoksa varsayılan dil (en), o da yoksa ilk kılavuz.
       // Önce ilk kılavuza düşülüyordu: asistan sayfada gösterilenden başka dildeki kılavuzdan cevap verebilirdi (A'nın denetimi

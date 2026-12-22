@@ -15,6 +15,8 @@ export interface Company {
 
 export interface ManualVersion {
   locale: SayfaDili;
+  /** Çeviriyse kaynak kılavuzun dili: asistan yalnızca özgün kılavuzdan cevap verir. */
+  sourceLocale?: Locale | null;
   revision: string;
   publishedAt: string;
   pdfUrl: string;

@@ -344,7 +344,7 @@ export const dict: Record<SayfaDili, Dict> = {
     contents: "المحتويات",
     page: "صفحة",
     errorCodes: "رموز الخطأ",
-    riskSection: "خطر: لا تنفّذ أي عمل من دون فني مؤهل.",
+    riskSection: "مخاطر: لا تنفّذ أي عمل من دون فني مؤهل.",
     manualLoading: "جارٍ فتح الدليل…",
     manualFailed: "تعذّر فتح نص الدليل الآن. يمكنك تنزيله من الروابط أدناه.",
     view3dFailed: "تعذّر تحميل العرض ثلاثي الأبعاد. لا يزال الدليل والمساعد يعملان.",

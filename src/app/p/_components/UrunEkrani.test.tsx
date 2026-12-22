@@ -22,6 +22,12 @@ describe("kılavuz ve kaynak dili seçimi", () => {
     expect(kaynakDiliSec([...k, m("en")], "fr")).toBe("en");
     expect(kaynakDiliSec(k, "tr")).toBe("tr");
   });
+  it("çevirinin kaynağı, yayındaki başka özgün kılavuza yeğlenir; tr/en/de çeviri de kaynak olmaz", () => {
+    const k = [{ ...m("fr"), sourceLocale: "tr" as const }, m("en"), m("tr"), { ...m("de"), sourceLocale: "tr" as const }];
+    expect(kaynakDiliSec(k, "fr")).toBe("tr");
+    expect(kaynakDiliSec(k, "de")).toBe("tr");
+    expect(kaynakDiliSec(k, "it")).toBe("en");
+  });
 });
 
 describe("asistanın sayfa numaraları hangi belgeye ait", () => {

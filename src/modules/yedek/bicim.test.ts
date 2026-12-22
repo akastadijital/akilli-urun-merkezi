@@ -137,6 +137,24 @@ describe("kilavuzSirasi", () => {
   });
 });
 
+describe("kilavuzSirasi: çeviriler", () => {
+  const cev = (durum: YedekKilavuz["durum"], dil: string, rev: string, tarih: string) => {
+    const k = kil(durum, dil as "tr", rev, tarih);
+    k.paket.kilavuz = { ...k.paket.kilavuz, kaynakDil: "tr", kaynakRevizyon: "r1" };
+    return k;
+  };
+  const sirali = (k: YedekKilavuz[], h = new Map()) => kilavuzSirasi(k, h).map((a) => `${a.kilavuz.paket.kilavuz.dil}:${a.yol}`);
+  it("özgün kılavuz çevirisinden önce gelir (veritabanı kaynağı arar)", () => {
+    expect(sirali([cev("draft", "fr", "r1", "2026-01-01"), cev("published", "ar", "r1", "2026-01-01"), kil("published", "tr", "r1", "2026-06-01")])).toEqual([
+      "tr:yayinla", "fr:taslak", "ar:yayinla",
+    ]);
+  });
+  it("kaynağı eski yoluna düşen çeviri yayınlanmaz", () => {
+    const h = new Map([["tr", { revizyon: "r9", tarih: "2026-12-01" }]]);
+    expect(sirali([cev("published", "fr", "r1", "2026-06-02"), kil("published", "tr", "r1", "2026-06-01")], h)).toEqual(["tr:eski", "fr:eski"]);
+  });
+});
+
 describe("geriYuklemeNotu / yedekDosyaAdi", () => {
   it("asıl notu korur, iz ekler", () => {
     expect(geriYuklemeNotu({ onaylayan: "A", not: "tamam", tarih: "T" })).toBe(

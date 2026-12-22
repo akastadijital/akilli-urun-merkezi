@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PANELE_DON_EKLE, PANELE_DON_ID, PANELE_DON_KALDIR, panelDisiSayfa, yerelAdres } from "./gezinme";
+import { PANELE_DON_EKLE, PANELE_DON_ID, PANELE_DON_KALDIR, panelDisiSayfa, pdfYolu, yerelAdres } from "./gezinme";
 
 const adres = "http://127.0.0.1:4321";
 
@@ -26,6 +26,19 @@ describe("gezinme", () => {
     expect(panelDisiSayfa("bozuk", adres)).toBe(false);
     // "/administrator" gibi bir yol panel sayılmaz
     expect(panelDisiSayfa(`${adres}/administrator`, adres)).toBe(true);
+  });
+  it("PDF'e yalnızca panelin çeviri baskı sayfası dökülür", () => {
+    expect(pdfYolu("/admin/firmalar/ornek-makine/ceviri/pk-200/baski?kaynak=tr&dil=ar")).toBe(true);
+    for (const y of [
+      "/admin/veri",
+      "//kotu.test/admin/firmalar/a/ceviri/b/baski?kaynak=tr&dil=fr",
+      "https://kotu.test/admin/firmalar/a/ceviri/b/baski?kaynak=tr&dil=fr",
+      "/admin/firmalar/../ceviri/b/baski?kaynak=tr&dil=fr",
+      "/admin/firmalar/a/ceviri/b/baski?kaynak=tr&dil=fr&x=1",
+      "/admin/firmalar/a/ceviri/b/baski",
+      5,
+      null,
+    ]) expect(pdfYolu(y), String(y)).toBe(false);
   });
   it("betikler geçerli JS ve aynı kimliği kullanır", () => {
     expect(() => new Function(PANELE_DON_EKLE)).not.toThrow();
