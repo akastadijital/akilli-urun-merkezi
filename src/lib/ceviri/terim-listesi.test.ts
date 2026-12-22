@@ -32,6 +32,34 @@ describe("terim denetimi", () => {
     expect(terimKusuru("Bıçakları temizleyin.", "Pulire le lame.", [{ kaynak: "Bıçak", hedef: "lama" }], "tr", "it")).toBeNull();
     expect(terimKusuru("Clean the grinder.", "نظف المفارم.", [{ kaynak: "Grinder", hedef: "مفرمة" }], "en", "ar")).toBeNull();
   });
+  it("canlı denemedeki yanlış alarm: tamlamada terim, listedeki tamlamanın verdiği biçimle de karşılanır", () => {
+    const L: UrunTerimi[] = [
+      { kaynak: "Grinder", hedef: "Hachoir" },
+      { kaynak: "Grinder Head", hedef: "Tête de hachage" },
+      { kaynak: "Grinding Plate", hedef: "Grille de hachage" },
+    ];
+    expect(terimKusuru("Not Shown Grinder Plates: Replacement Part # 177MG1243", "Grilles de hachage non représentées : Pièce de rechange n° 177MG1243", L, "en", "fr")).toBeNull();
+    expect(terimKusuru("Not Shown Grinder Plates", "Grilles de meuleuse non représentées", L, "en", "fr")).not.toBeNull();
+    // Makinenin kendisi: yalnızca kendi adı.
+    expect(terimKusuru("Clean the grinder.", "Nettoyez le hachage.", L, "en", "fr")).not.toBeNull();
+    expect(terimKusuru("Grinder Plates fit the grinder.", "Les grilles de hachage vont sur la machine.", L, "en", "fr")).not.toBeNull();
+    expect(terimKusuru("Be sure the grinder is unplugged.", "Assurez-vous que le hachage est débranché.", L, "en", "fr")).not.toBeNull();
+    // Listede örneği yoksa gevşemez.
+    expect(terimKusuru("Not Shown Grinder Plates", "Grilles de hachage non représentées", [L[0], L[2]], "en", "fr")).not.toBeNull();
+  });
+  it("canlı denemedeki hata: ünsüz önünde kesme işareti (qu’commerciales) reddedilir; doğru kısaltma, kod ve öbür diller geçer", () => {
+    const k = "Equipment used for residential or other non-commercial purposes";
+    expect(kilavuzKusuru(k, "Les équipements utilisés à des fins résidentielles ou autres qu’commerciales", "en", "fr")).toMatch(/qu’commerciales/);
+    expect(kilavuzKusuru("Clean the unit.", "Nettoyez l'machine.", "en", "fr")).toMatch(/l'machine/);
+    expect(kilavuzKusuru("Clean the unit.", "Pulire dell’macchina.", "en", "it")).toMatch(/dell’macchina/);
+    // Doğru kısaltmanın ardındaki hata ve kısa sözcük de görülür; büyük harfli cümle dahil.
+    expect(kilavuzKusuru("Clean the unit.", "Retirez l’écrou puis l’vis.", "en", "fr")).toMatch(/l’vis/);
+    expect(kilavuzKusuru("CLEAN THE UNIT.", "NETTOYEZ L’MACHINE.", "en", "fr")).toMatch(/L’MACHINE/);
+    for (const h of ["Les équipements utilisés à des fins autres que commerciales", "N’UTILISEZ JAMAIS l’appareil jusqu’à l’arrêt", "Aujourd’hui, l’huile et l’humidité", "Raccordez l’M12 et l’RCD", "Il y a : allez-y, l’yttrium", "S’il s’arrête, qu’il refroidisse d’abord"])
+      expect(kilavuzKusuru("Clean the unit.", h, "en", "fr"), h).toBeNull();
+    for (const h of ["Pulire l’unità dell’impianto", "Un po’ d’olio nell’ingranaggio, c’è", "Un po’ di grasso"]) expect(kilavuzKusuru("Clean the unit.", h, "en", "it"), h).toBeNull();
+    expect(kilavuzKusuru("Clean the unit.", "E-12'nin nedenini PK-200'den okuyun, d'ler", "en", "tr")).toBeNull();
+  });
   it("satır başındaki parça numarası yerinde kalır", () => {
     expect(kilavuzKusuru("39 Hex Head Bolt", "Boulon à tête hexagonale 39", "en", "fr")).toMatch(/start with the number 39/);
     expect(kilavuzKusuru("39 Hex Head Bolt", "39 Boulon à tête hexagonale", "en", "fr")).toBeNull();
@@ -78,6 +106,16 @@ describe("kılavuz çevirisinde terimler", () => {
     expect(cagri[0].system).toMatch(/Meat Grinder \(177MG12\)[\s\S]*vous imperative[\s\S]*Grinder = hachoir/);
     expect(cagri.find((c) => c.user.includes("must be"))).toBeDefined();
     expect(cagri.find((c) => c.system.startsWith("You are the safety reviewer"))!.user).toMatch(/Meat Grinder/);
+  });
+  it("denetçi kararlaştırılan terimleri bilir: tek sözcüklü karşılık eksik sayılmaz, yanlış makine yine bildirilir", async () => {
+    const cagri: LlmIstek[] = [];
+    await metinleriCevir(cevirmen(cagri), ["Clean."], "en", "fr", { urun: "Meat Grinder", terimler: [{ kaynak: "Sausage Stuffing", hedef: "Embossage" }] });
+    const denetci = cagri.find((c) => c.system.startsWith("You are the safety reviewer"))!.user;
+    expect(denetci).toMatch(/Sausage Stuffing = Embossage/);
+    expect(denetci).toMatch(/different kind of machine[\s\S]*"same" is false/);
+    const bos: LlmIstek[] = [];
+    await metinleriCevir(cevirmen(bos), ["Clean."], "en", "fr");
+    expect(bos.find((c) => c.system.startsWith("You are the safety reviewer"))!.user).not.toMatch(/terms/i);
   });
   it("metnin başındaki bölüm başlığı ayrı çevrilir; tek sözcüklü başlık cümleyi bölmez", async () => {
     const giden = async (m: string[]) => {

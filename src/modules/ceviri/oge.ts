@@ -114,6 +114,7 @@ const NEDENLER: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^the term list was not followed: (.+)$/, (m) => `Terim listesine uymuyor: ${m[1].replaceAll(" must be ", " için ")}`],
   [/^"(.+)" is already the name of a different part: (.+)$/, (m) => `"${m[1]}" adı başka bir parçada da kullanılmış (${m[2]}); iki parçanın adı farklı olmalı.`],
   [/^the signal word must stay at the start as "(.+)"$/, (m) => `Uyarı sözcüğü değişmiş; "${m[1]}" olmalı.`],
+  [/^wrong elision before a consonant: (.+)$/, (m) => `Kesme işaretli kısaltma ünsüz önünde olmaz: ${m[1]}`],
   [/^meaning changed: not confirmed/, () => "İkinci denetim bu cümleyi doğrulamadı."],
   [/^meaning changed: (.+)$/, (m) => `Anlam farklı olabilir (denetçi notu, İngilizce): ${m[1]}`],
 ];
