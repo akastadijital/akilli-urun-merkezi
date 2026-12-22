@@ -72,13 +72,31 @@ const BAGLAC = new Set("des les aux une und der die das den dem con per del dei 
 /** Çekimde değişen son harfler atılır: "hachoir" ↔ "hachoirs", "Fleischwolf" ↔ "Fleischwölfe", "bıçak" ↔ "bıçağı". */
 const govde = (s: string) => (s.length <= 3 ? s : s.slice(0, Math.max(3, s.length - (s.length > 5 ? 2 : 1))));
 
+/** İngilizcede terimden sonra gelip tamlama kurmayan sözcükler ("the grinder is …", "the grinder before …"). */
+const TAMLAMA_DEGIL =
+  "is|are|was|were|be|has|have|had|does|do|did|can|could|may|might|must|shall|should|will|would|not|never|only|and|or|but|if|unless|when|while|until|before|after|during|from|to|into|onto|in|on|off|with|without|for|by|at|of|as|than|that|which|using|unattended|immediately|again|it|you|the|a|an|this|your";
+/** Terim cümlede yalnızca tamlamada mı geçiyor ("Grinder Plates"); tek başına geçen terim makinenin kendisidir. */
+function yalnizTamlamada(metin: string, terim: string): boolean {
+  return !new RegExp(`${kalip(terim, "en").source}(?!\\s+(?!(?:${TAMLAMA_DEGIL})(?!\\p{L}))\\p{L})`, "u").test(kucuk(metin, "en"));
+}
+const ORTAK_KOK = 4;
+/**
+ * Tamlamada terimin öbür biçimi: listede "Grinder = Hachoir" ve "Grinder Head = Tête de hachage" varsa "Grinder Plates" için
+ * "hachage" da doğrudur (canlı deneme 2026-12-23: doğru çeviri boşuna insana düştü). Örnek listeden gelir, tahmin edilmez.
+ */
+const tamlamaBicimleri = (t: UrunTerimi, terimler: UrunTerimi[], kaynakDili: Locale, dil: string): string[] =>
+  terimler
+    .filter((u) => u.kaynak.length > t.kaynak.length && kucuk(u.kaynak, kaynakDili).startsWith(`${kucuk(t.kaynak, kaynakDili)} `))
+    .flatMap((u) => sade(u.hedef, dil).match(/\p{L}+/gu) ?? []);
+
 /** Kaynak cümledeki terim çeviride kararlaştırılan adıyla mı; değilse neden (düzeltme turuna gider). Arapçada çoğul kökü değiştiği için aranmaz. */
 export function terimKusuru(kaynak: string, hedef: string, terimler: UrunTerimi[], kaynakDili: Locale, dil: SayfaDili): string | null {
   if (dil === "ar") return null;
   const h = sade(hedef, dil);
   const eksik = gecenTerimler(kaynak, terimler, kaynakDili).filter((t) => {
     const s = (sade(t.hedef, dil).match(/\p{L}+/gu) ?? []).filter((x) => x.length > 2 && !BAGLAC.has(x));
-    return !s.every((x) => h.includes(govde(x)));
+    const oteki = kaynakDili === "en" && yalnizTamlamada(kaynak, t.kaynak) ? tamlamaBicimleri(t, terimler, kaynakDili, dil) : [];
+    return !s.every((x) => h.includes(govde(x)) || oteki.some((y) => y.length > ORTAK_KOK && y.slice(0, ORTAK_KOK) === x.slice(0, ORTAK_KOK) && h.includes(govde(y))));
   });
   return eksik.length > 0 ? `the term list was not followed: ${eksik.map((t) => `"${t.kaynak}" must be "${t.hedef}"`).join("; ")}` : null;
 }
@@ -125,5 +143,11 @@ export async function terimListesiCikar(provider: LlmProvider, urun: string, met
   return sonuc;
 }
 
+const terimSatirlari = (terimler: UrunTerimi[]): string => terimler.map((t) => `${t.kaynak} = ${t.hedef}`).join("\n");
+/** Denetçiye: kararlaştırılan karşılık ("Sausage Stuffing = Embossage") eksik ya da fazla sözcük sayılmaz; yanlış makine/parça yine bildirilir. */
+export const terimBaglami = (terimler: UrunTerimi[]): string =>
+  terimler.length > 0
+    ? `Terms agreed for this manual (source = translation). A translation that uses the agreed term, or a form of it, neither omits nor adds anything by doing so:\n${terimSatirlari(terimler)}`
+    : "";
 export const terimIstemi = (terimler: UrunTerimi[]): string =>
-  terimler.length > 0 ? `Terminology of this manual. Wherever a source term occurs, use its target term and no synonym (inflect it as the grammar needs):\n${terimler.map((t) => `${t.kaynak} = ${t.hedef}`).join("\n")}` : "";
+  terimler.length > 0 ? `Terminology of this manual. Wherever a source term occurs, use its target term and no synonym (inflect it as the grammar needs):\n${terimSatirlari(terimler)}` : "";
