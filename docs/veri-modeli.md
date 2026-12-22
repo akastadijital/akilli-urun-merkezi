@@ -17,6 +17,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `20261208090000_ext_huni.sql` (B): `huni_ozet(baslangic, bitis)` ve `olay_gunluk(baslangic, bitis)` fonksiyonları: `/admin` paneli için yalnızca oturum SAYILARI döner; yalnızca servis rolü çağırır (anon/authenticated'dan EXECUTE kaldırıldı).
 - `20261218090000_core_llm_kullanim.sql` (A): `chat_logs`a soru başına LLM jeton sütunları (model, çağrı, giriş, çıkış, önbellek okuma/yazma; LLM çağrısı yoksa boş) ve `llm_kullanim_gunluk(gun_sayisi)` günlük özet (yalnızca service_role). Maliyet ölçümü; cevabı etkilemez, kişisel veri değil.
 - `20261210090000_core_kilavuz_fonksiyonlari.sql` (A): `kilavuz_aktar(paket, ek)` ve `kilavuz_yayinla(...)` fonksiyonları: `aktarimSql`/`yayinSql` ile aynı kural, panel ve CLI ortak kullanır; yalnızca servis rolü çağırır.
+- `20261223090000_core_ceviri.sql` (A): kılavuz çevirisi. `manuals.source_locale/source_revision`, `translation_items` (bölüm/hata kodu başına çeviri: `auto`, `review` = insan bakmalı, `human`), çeviri yayın kuralları, `kilavuz_aktar` 7 dil, `onay_istegi_oku` özgün metni de döner.
 
 ## Planlanan eklemeler (henüz yok)
 

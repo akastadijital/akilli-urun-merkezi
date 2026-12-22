@@ -132,7 +132,7 @@ const GIRIS_SYSTEM = [
   "Return JSON only.",
 ].join("\n");
 
-const CIKIS_SYSTEM = [
+export const CIKIS_SYSTEM = [
   "You are a senior technical translator for machine operating manuals (EN ISO 20607, IEC 82079-1 style). You translate the numbered lines of a service answer for the operator standing at the machine.",
   "Write the way an experienced service technician speaks in the target language: short, natural, idiomatic shop-floor language, correct technical terms, the polite imperative that is usual in manuals of that language. No word-for-word calques.",
   "Accuracy comes first: translate everything, add nothing, drop nothing, merge nothing. Never change a direction (open/close, loosen/tighten, clockwise/counterclockwise, before/after, on/off), a quantity, a condition or a prohibition. A prohibition stays a prohibition, a warning stays a warning.",
@@ -300,14 +300,14 @@ const DENETIM_SYSTEM = [
 ].join("\n");
 
 /** İkinci göz: her çeviri özgünüyle anlamca aynı mı. Onaylanmayan (ya da cevapsız kalan) satır nedeniyle döner. */
-async function anlamFarklari(provider: LlmProvider, ciftler: [string, string][], kaynakDili: Locale, dil: string): Promise<Map<string, string>> {
+async function anlamFarklari(provider: LlmProvider, ciftler: [string, string][], kaynakDili: Locale, dil: string, sureMs = CEVIRI_DENETIM_MS): Promise<Map<string, string>> {
   const fark = new Map<string, string>();
   if (ciftler.length === 0) return fark;
   const ham = await provider.complete({
     system: DENETIM_SYSTEM,
     user: `Source language: ${dilAdi(kaynakDili)}\nTranslation language: ${dilAdi(dil)}\n\n${ciftler.map(([k, h], i) => `${i + 1}. SOURCE: ${k}\n   TRANSLATION: ${h}`).join("\n")}`,
     sema: DENETIM_SEMA,
-    sureMs: CEVIRI_DENETIM_MS,
+    sureMs,
   });
   const items = jsonOku(ham)?.items;
   const karar = new Map<number, { same: boolean; neden: string }>();
@@ -321,7 +321,71 @@ async function anlamFarklari(provider: LlmProvider, ciftler: [string, string][],
   return fark;
 }
 
-/** Satırları hedef dile çevirir ve denetler; kusurlu satırlar bir kez yeniden istenir. Yine kusurlu kalan varsa null. */
+export interface SatirKusuru {
+  satir: string;
+  neden: string;
+  /** Reddedilen çeviri (insan düzeltsin diye; son kullanıcıya gösterilmez) */
+  ceviri: string;
+}
+export interface SatirCevirSecenek {
+  /** false dönerse kusurlu satırlar yeniden istenmez */
+  tekrarVakti?: () => boolean;
+  tani?: (neden: string) => void;
+  /** Çeviri ve anlam denetimi çağrılarının süre payı */
+  sureMs?: number;
+  denetimMs?: number;
+  system?: string;
+  /** Koddaki denetimlere ek kural (kılavuz çevirisi: uyarı sözcüğü düzeyi) */
+  ekDenetim?: (kaynak: string, hedef: string) => string | null;
+}
+
+/** Satırları hedef dile çevirir ve denetler; kusurlu satırlar bir kez yeniden istenir. Yine kusurlu kalanlar nedeniyle döner. */
+export async function satirlariCevir(
+  provider: LlmProvider,
+  satirlar: string[],
+  kaynakDili: Locale,
+  dil: string,
+  { tekrarVakti, tani, sureMs = CIKIS_CEVIRI_MS, denetimMs, system = CIKIS_SYSTEM, ekDenetim }: SatirCevirSecenek = {},
+): Promise<{ ceviri: Map<string, string>; kusurlu: SatirKusuru[] }> {
+  const sonuc = new Map<string, string>();
+  let kusurlu: SatirKusuru[] = [];
+  let kalan = satirlar;
+  let notlar = "";
+  for (let tur = 0; tur < 2 && kalan.length > 0; tur++) {
+    if (tur > 0 && tekrarVakti && !tekrarVakti()) break;
+    const ham = await provider.complete({
+      system,
+      user: `Source language: ${dilAdi(kaynakDili)}\nTarget language: ${dilAdi(dil)}\n\n${kalan.map((s, i) => `${i + 1}. ${s}`).join("\n")}${notlar}`,
+      sema: CIKIS_SEMA,
+      sureMs,
+    });
+    const items = jsonOku(ham)?.items;
+    const gelen = new Map<number, string>();
+    if (Array.isArray(items))
+      for (const x of items as { n?: unknown; text?: unknown }[])
+        if (typeof x?.n === "number" && typeof x.text === "string") gelen.set(x.n, x.text.trim());
+    kusurlu = [];
+    kalan.forEach((s, i) => {
+      // Model satır numarasını metne de yazabilir ("3. Tighten…"): kaynak satır öyle başlamıyorsa atılır.
+      let t = gelen.get(i + 1) ?? "";
+      if (new RegExp(`^${i + 1}[.)]\\s`).test(t) && !/^\d+[.)]\s/.test(s)) t = t.replace(/^\d+[.)]\s+/, "");
+      const neden = ceviriKusuru(s, t, kaynakDili, dil) ?? ekDenetim?.(s, t) ?? null;
+      if (neden) kusurlu.push({ satir: s, neden, ceviri: t });
+      else sonuc.set(s, t);
+    });
+    const farklar = await anlamFarklari(provider, kalan.filter((s) => sonuc.has(s)).map((s) => [s, sonuc.get(s)!]), kaynakDili, dil, denetimMs);
+    for (const [satir, neden] of farklar) {
+      kusurlu.push({ satir, neden, ceviri: sonuc.get(satir) ?? "" });
+      sonuc.delete(satir);
+    }
+    if (kusurlu.length > 0) tani?.(JSON.stringify(kusurlu));
+    kalan = kusurlu.map((k) => k.satir);
+    notlar = `\n\nA previous translation of these lines was rejected:\n${kusurlu.map((k, i) => `${i + 1}: ${k.neden}`).join("\n")}\nTranslate them again without these errors.`;
+  }
+  return { ceviri: sonuc, kusurlu };
+}
+
+/** Cevap çevirisi: tek satır bile kusurlu kalırsa null (kılavuz dilindeki metin gösterilir). */
 async function cikisCevir(
   provider: LlmProvider,
   satirlar: string[],
@@ -330,41 +394,8 @@ async function cikisCevir(
   tekrarVakti: () => boolean,
   tani?: (neden: string) => void,
 ): Promise<Map<string, string> | null> {
-  const sonuc = new Map<string, string>();
-  let kalan = satirlar;
-  let notlar = "";
-  for (let tur = 0; tur < 2 && kalan.length > 0; tur++) {
-    if (tur > 0 && !tekrarVakti()) return null;
-    const ham = await provider.complete({
-      system: CIKIS_SYSTEM,
-      user: `Source language: ${dilAdi(kaynakDili)}\nTarget language: ${dilAdi(dil)}\n\n${kalan.map((s, i) => `${i + 1}. ${s}`).join("\n")}${notlar}`,
-      sema: CIKIS_SEMA,
-      sureMs: CIKIS_CEVIRI_MS,
-    });
-    const items = jsonOku(ham)?.items;
-    const gelen = new Map<number, string>();
-    if (Array.isArray(items))
-      for (const x of items as { n?: unknown; text?: unknown }[])
-        if (typeof x?.n === "number" && typeof x.text === "string") gelen.set(x.n, x.text.trim());
-    const kusurlu: { satir: string; neden: string }[] = [];
-    kalan.forEach((s, i) => {
-      // Model satır numarasını metne de yazabilir ("3. Tighten…"): kaynak satır öyle başlamıyorsa atılır.
-      let t = gelen.get(i + 1) ?? "";
-      if (new RegExp(`^${i + 1}[.)]\\s`).test(t) && !/^\d+[.)]\s/.test(s)) t = t.replace(/^\d+[.)]\s+/, "");
-      const neden = ceviriKusuru(s, t, kaynakDili, dil);
-      if (neden) kusurlu.push({ satir: s, neden });
-      else sonuc.set(s, t);
-    });
-    const farklar = await anlamFarklari(provider, kalan.filter((s) => sonuc.has(s)).map((s) => [s, sonuc.get(s)!]), kaynakDili, dil);
-    for (const [satir, neden] of farklar) {
-      sonuc.delete(satir);
-      kusurlu.push({ satir, neden });
-    }
-    if (kusurlu.length > 0) tani?.(JSON.stringify(kusurlu));
-    kalan = kusurlu.map((k) => k.satir);
-    notlar = `\n\nA previous translation of these lines was rejected:\n${kusurlu.map((k, i) => `${i + 1}: ${k.neden}`).join("\n")}\nTranslate them again without these errors.`;
-  }
-  return kalan.length === 0 ? sonuc : null;
+  const r = await satirlariCevir(provider, satirlar, kaynakDili, dil, { tekrarVakti, tani });
+  return r.kusurlu.length === 0 ? r.ceviri : null;
 }
 
 const SABIT_ANAHTAR = ["risk", "handoff", "atlatma", "atlatmaGovde", "denendi", "teknikSorun", "clarify", "teshis", "teshisHicbiri", "soruOnek"] as const;

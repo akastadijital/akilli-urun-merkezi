@@ -17,9 +17,10 @@ export interface OnayIcerigi {
   karar: { zaman: string; ad: string; unvan: string; not: string | null } | null;
   firma: { slug: string; ad: string };
   urun: { slug: string; ad: string; model: string };
-  kilavuz: { dil: string; revizyon: string; tarih: string | null; pdf: string; durum: string };
-  parcalar: { baslik: string | null; bas: number | null; bit: number | null; etiket: string | null; risk: boolean; metin: string }[];
-  hata_kodlari: { kod: string; anlam: string | null; neden: string | null; cozum: string | null; sayfa: number | null }[];
+  /** kaynakDil doluysa bu kılavuz bir çeviridir; özgün metin parçalarda ve hata kodlarında `kaynak` alanında gelir. */
+  kilavuz: { dil: string; revizyon: string; tarih: string | null; pdf: string; durum: string; kaynakDil?: string | null; kaynakRevizyon?: string | null };
+  parcalar: { baslik: string | null; bas: number | null; bit: number | null; etiket: string | null; risk: boolean; metin: string; kaynak?: { baslik: string | null; metin: string } | null }[];
+  hata_kodlari: { kod: string; anlam: string | null; neden: string | null; cozum: string | null; sayfa: number | null; kaynak?: string | null }[];
 }
 
 export interface IstekOzeti {

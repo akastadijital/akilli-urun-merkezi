@@ -4,6 +4,7 @@
 // Güvenlik ilkesi: paket ÖNCE taslak (draft) olarak girer; yalnızca üretici onayı kaydıyla (approvals)
 // yayınlanır. Kılavuzda risk içeren ama risk:true işaretlenmemiş parça aktarımı DURDURUR.
 import { detectRisk } from "@/lib/ai/risk";
+import { sayfaDiliMi } from "@/lib/i18n";
 
 export const PAKET_SURUMU = 1;
 export const DILLER = ["tr", "en", "de"] as const;
@@ -32,7 +33,8 @@ export interface Paket {
   surum: number;
   firma: { slug: string; ad: string };
   urun: { slug: string; ad: string; model: string; seriAraligi?: string };
-  kilavuz: { dil: (typeof DILLER)[number]; revizyon: string; yayinTarihi: string; pdfUrl: string };
+  /** kaynakDil/kaynakRevizyon: yalnızca panelin yaptığı çevirilerde (yedek); işlenen kılavuzda yoktur. */
+  kilavuz: { dil: (typeof DILLER)[number]; revizyon: string; yayinTarihi: string; pdfUrl: string; kaynakDil?: (typeof DILLER)[number]; kaynakRevizyon?: string };
   parcalar: PaketParca[];
   hataKodlari: PaketHataKodu[];
 }
@@ -63,8 +65,11 @@ function gercekTarih(t: string): boolean {
   return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d;
 }
 
-/** Paketi doğrular. `hatalar` boşsa `paket` güvenle aktarılabilir. */
-export function denetle(girdi: unknown): Denetim {
+/**
+ * Paketi doğrular. `hatalar` boşsa `paket` güvenle aktarılabilir. `ceviri`: yedekten gelen kılavuz çevirisi de kabul edilir
+ * (7 dil); risk işareti orada sözlükle değil, kilavuz_aktar'da kaynak kılavuzla karşılaştırılarak denetlenir.
+ */
+export function denetle(girdi: unknown, { ceviri = false }: { ceviri?: boolean } = {}): Denetim {
   const hatalar: string[] = [];
   const uyarilar: string[] = [];
   const fail = () => ({ paket: null, hatalar, uyarilar });
@@ -84,7 +89,10 @@ export function denetle(girdi: unknown): Denetim {
     hatalar.push("urun.seriAraligi metin olmalı.");
   }
   const k = girdi.kilavuz;
-  if (!isRec(k) || !(DILLER as readonly unknown[]).includes(k.dil) || !str(k.revizyon) || !str(k.pdfUrl)) {
+  const cevrilmis = isRec(k) && (k.kaynakDil !== undefined || k.kaynakRevizyon !== undefined);
+  if (cevrilmis && (!ceviri || !(DILLER as readonly unknown[]).includes(k.kaynakDil) || !str(k.kaynakRevizyon)))
+    hatalar.push("Kılavuz çevirisi bu yoldan aktarılamaz; panelde Firmalar → ürün → Kılavuzu çevir ekranında yapılır.");
+  if (!isRec(k) || !(cevrilmis ? sayfaDiliMi(String(k.dil)) : (DILLER as readonly unknown[]).includes(k.dil)) || !str(k.revizyon) || !str(k.pdfUrl)) {
     hatalar.push("kilavuz: {dil (tr|en|de), revizyon, yayinTarihi, pdfUrl} gerekli.");
   } else if (!str(k.yayinTarihi) || !TARIH.test(k.yayinTarihi) || !gercekTarih(k.yayinTarihi)) {
     hatalar.push("kilavuz.yayinTarihi geçerli bir YYYY-AA-GG tarihi olmalı.");
@@ -120,7 +128,7 @@ export function denetle(girdi: unknown): Denetim {
     if (!isRec(raw)) return void hatalar.push(`${yer}: nesne olmalı.`);
     const { baslik, sayfaBaslangic, sayfaBitis, metin, parcaEtiketi, risk, riskGozdenGecirildi } = raw;
     if (!str(baslik)) hatalar.push(`${yer}: baslik gerekli.`);
-    if (!str(metin) || metin.trim().length < 10) hatalar.push(`${yer}: metin gerekli (en az 10 karakter).`);
+    if (!str(metin) || (!cevrilmis && metin.trim().length < 10)) hatalar.push(`${yer}: metin gerekli (en az 10 karakter).`);
     if (!sayfa(sayfaBaslangic) || !sayfa(sayfaBitis) || sayfaBitis < sayfaBaslangic) {
       hatalar.push(
         `${yer}: sayfaBaslangic/sayfaBitis geçerli sayfa numarası olmalı (bitiş ≥ başlangıç). Kaynak sayfa her cevapta gösterilir.`,
@@ -135,7 +143,7 @@ export function denetle(girdi: unknown): Denetim {
     }
     if (typeof risk !== "boolean") hatalar.push(`${yer}: risk true/false olmalı.`);
     if (str(metin)) {
-      if (risk === false && detectRisk(`${baslik ?? ""} ${metin}`) && riskGozdenGecirildi !== true) {
+      if (!cevrilmis && risk === false && detectRisk(`${baslik ?? ""} ${metin}`) && riskGozdenGecirildi !== true) {
         hatalar.push(
           `${yer} ("${String(baslik)}", sayfa ${String(sayfaBaslangic)}): risk içerikli sözcük var ama risk:false. risk:true yap ya da insan gözden geçirdiyse riskGozdenGecirildi:true ekle.`,
         );
@@ -144,7 +152,7 @@ export function denetle(girdi: unknown): Denetim {
         uyarilar.push(`${yer}: metinde "EKSİK/ÜRETİCİYE SOR" işareti var; üreticiyle netleştirin.`);
     }
     if (risk === true) riskliBolumler.add(bolumAdi(baslik));
-    else if (risk === false && riskGozdenGecirildi !== true && riskliBolumler.has(bolumAdi(baslik))) {
+    else if (!cevrilmis && risk === false && riskGozdenGecirildi !== true && riskliBolumler.has(bolumAdi(baslik))) {
       hatalar.push(
         `${yer} ("${String(baslik)}"): aynı bölümün önceki parçası riskli ama bu devam parçası risk:false. risk:true yap ya da riskGozdenGecirildi:true ekle.`,
       );

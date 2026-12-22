@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
 import { istemciIp } from "@/lib/hiz-siniri";
+import { dilAdi, sayfaDiliMi, yon } from "@/lib/i18n";
 import { ekUyarilar } from "@/lib/manual/eksik-uyari";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { istekOku, type OnayIcerigi } from "@/modules/onay/deposu";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 const sinir = createRateLimiter({ limit: 60, windowMs: 10 * 60_000 });
-const DIL: Record<string, string> = { tr: "Türkçe", en: "İngilizce", de: "Almanca" };
+const dilTr = (d: string) => (sayfaDiliMi(d) ? dilAdi(d, "tr") : d);
 
 const tarih = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date(iso)) : "";
@@ -57,8 +58,13 @@ async function Icerik({ params }: { params: Promise<{ jeton: string }> }) {
           {o.urun.ad} <span className="font-normal text-[#5a6672] dark:text-[#9aa6b2]">{o.urun.model}</span>
         </h1>
         <p className="mt-1 text-[15px]">
-          Kullanım kılavuzu · {DIL[o.kilavuz.dil] ?? o.kilavuz.dil} · {o.kilavuz.revizyon}
+          Kullanım kılavuzu · {dilTr(o.kilavuz.dil)} · {o.kilavuz.revizyon}
         </p>
+        {o.kilavuz.kaynakDil && (
+          <p className="mt-1 text-[15px]">
+            Bu kılavuz, {dilTr(o.kilavuz.kaynakDil)} kılavuzunuzun ({o.kilavuz.kaynakRevizyon}) çevirisidir. Her bölümde özgün metin çevirinin üstünde yazar.
+          </p>
+        )}
       </header>
       <Durum o={o} />
       {o.durum === "open" && !o.icerik_degisti && (
@@ -124,6 +130,23 @@ function Durum({ o }: { o: OnayIcerigi }) {
   return <Mesaj baslik="Bağlantı yenilendi" metin="Bu bağlantı iptal edildi; daha yeni bir bağlantı gönderilmiş olmalı." />;
 }
 
+/** Bölüm metni; çeviride özgün metin üstte, çeviri altında. */
+function Metin({ o, p }: { o: OnayIcerigi; p: OnayIcerigi["parcalar"][number] }) {
+  return (
+    <div className="flex flex-col gap-2 pb-3 text-sm leading-relaxed">
+      {p.kaynak && (
+        <p lang={o.kilavuz.kaynakDil ?? undefined} className="border-s-2 border-current/30 ps-3 break-words whitespace-pre-line">
+          {p.kaynak.baslik && <strong className="block">{p.kaynak.baslik}</strong>}
+          {p.kaynak.metin}
+        </p>
+      )}
+      <p lang={o.kilavuz.dil} dir={yon(o.kilavuz.dil)} className="break-words whitespace-pre-line">
+        {p.metin}
+      </p>
+    </div>
+  );
+}
+
 function Icindekiler({ o, jeton }: { o: OnayIcerigi; jeton: string }) {
   const riskli = o.parcalar.filter((p) => p.risk);
   // Yayın öncesi eksik uyarı denetiminde eklenen uyarılar (kararlar.md 2026-12-10): PDF'te yoktur, üretici ayrıca görüp onaylar.
@@ -153,7 +176,8 @@ function Icindekiler({ o, jeton }: { o: OnayIcerigi; jeton: string }) {
           <a href={`/onay/${jeton}/pdf`} rel="noreferrer noopener" target="_blank" className="underline underline-offset-4">
             kılavuzu aç
           </a>
-          . Aşağıdaki metin bu PDF&apos;ten çıkarılmıştır; farklılık görürseniz değişiklik isteyin.
+          . {o.kilavuz.kaynakDil ? "Kullanıcı bu PDF'i indirir: açıp aşağıdaki metinle karşılaştırın" : "Aşağıdaki metin bu PDF'ten çıkarılmıştır"}; farklılık görürseniz
+          değişiklik isteyin.
         </p>
       </section>
 
@@ -196,7 +220,7 @@ function Icindekiler({ o, jeton }: { o: OnayIcerigi; jeton: string }) {
                   <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-medium">
                     {p.baslik} <span className="font-normal">{sayfa(p.bas, p.bit)}</span>
                   </summary>
-                  <p lang={o.kilavuz.dil} className="pb-2 text-sm leading-relaxed break-words whitespace-pre-line">{p.metin}</p>
+                  <Metin o={o} p={p} />
                 </details>
               </li>
             ))}
@@ -215,7 +239,12 @@ function Icindekiler({ o, jeton }: { o: OnayIcerigi; jeton: string }) {
                 <p className="font-semibold break-words">
                   {k.kod} <span className="font-normal text-[#5a6672] dark:text-[#9aa6b2]">{sayfa(k.sayfa, k.sayfa)}</span>
                 </p>
-                {k.anlam && <p className="mt-1 break-words">{k.anlam}</p>}
+                {k.kaynak && (
+                  <p lang={o.kilavuz.kaynakDil ?? undefined} className="mt-1 text-sm break-words whitespace-pre-line text-[#5a6672] dark:text-[#9aa6b2]">
+                    {k.kaynak}
+                  </p>
+                )}
+                {k.anlam && <p lang={o.kilavuz.dil} dir={yon(o.kilavuz.dil)} className="mt-1 break-words">{k.anlam}</p>}
                 {k.neden && <p className="mt-1 text-sm break-words">Olası neden: {k.neden}</p>}
                 {k.cozum && <p className="mt-1 text-sm break-words">Çözüm: {k.cozum}</p>}
               </li>
@@ -236,7 +265,7 @@ function Icindekiler({ o, jeton }: { o: OnayIcerigi; jeton: string }) {
                   {p.baslik} <span className="text-[#5a6672] dark:text-[#9aa6b2]">{sayfa(p.bas, p.bit)}</span>
                   {p.risk && <span className="ml-2 text-xs font-medium text-[#b3261e] dark:text-[#f2b8b5]">riskli</span>}
                 </summary>
-                <p lang={o.kilavuz.dil} className="pb-3 text-sm leading-relaxed break-words whitespace-pre-line">{p.metin}</p>
+                <Metin o={o} p={p} />
               </details>
             </li>
           ))}

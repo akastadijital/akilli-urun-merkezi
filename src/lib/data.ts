@@ -3,7 +3,7 @@ import { demoCompanies, demoProducts } from "./demo-data";
 import { ornekDemoSayfasi } from "./ornek-demo";
 import { getServiceSupabase, getSupabase as supabase } from "./supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "./zaman-asimi";
-import type { Company, Locale, ManualVersion, Product } from "./types";
+import type { Company, Locale, ManualVersion, Product, SayfaDili } from "./types";
 
 // Supabase ortam değişkenleri yoksa (src/lib/supabase.ts) örnek veriyle çalışır.
 // Veritabanı HATASI "ürün yok" sayılmaz: kalıcı QR sayfası 404 yerine hata sayfası gösterir.
@@ -65,7 +65,7 @@ export async function getProductPage(slug: string): Promise<{ product: Product; 
     return product ? { product, company: demoCompanies.find((c) => c.slug === product.companySlug) ?? null } : null;
   }
 
-  const ALANLAR = `slug, name, model, serial_range, image_url, model_3d_url, companies(${FIRMA_ALANLARI}), manuals(locale, revision, published_at, pdf_url, status)`;
+  const ALANLAR = `slug, name, model, serial_range, image_url, model_3d_url, companies(${FIRMA_ALANLARI}), manuals(locale, revision, published_at, pdf_url, status, source_locale)`;
   const sorgu = (alanlar: string) =>
     db.from("products").select(alanlar).eq("slug", slug).eq("status", "published").maybeSingle<UrunSatiri>();
   let { data, error } = await sorgu(`${ALANLAR}, declaration_url`);
@@ -76,7 +76,8 @@ export async function getProductPage(slug: string): Promise<{ product: Product; 
 
   const company = data.companies as unknown as FirmaSatiri | null;
   const manuals = (data.manuals ?? []) as {
-    locale: Locale;
+    locale: SayfaDili;
+    source_locale: Locale | null;
     revision: string;
     published_at: string;
     pdf_url: string;
@@ -96,6 +97,7 @@ export async function getProductPage(slug: string): Promise<{ product: Product; 
       .filter((m) => m.status === "published")
       .map<ManualVersion>((m) => ({
         locale: m.locale,
+        sourceLocale: m.source_locale,
         revision: m.revision,
         publishedAt: m.published_at,
         pdfUrl: m.pdf_url,
@@ -105,6 +107,7 @@ export async function getProductPage(slug: string): Promise<{ product: Product; 
       .sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""))
       .map<ManualVersion>((m) => ({
         locale: m.locale,
+        sourceLocale: m.source_locale,
         revision: m.revision,
         publishedAt: m.published_at,
         pdfUrl: m.pdf_url,

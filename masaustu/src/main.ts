@@ -17,7 +17,7 @@ import {
 import type { AppUpdater } from "electron-updater";
 import { ANAHTAR_DOSYASI, anahtarKasasi, type Anahtarlar, type Sifreleyici } from "./anahtarlar";
 import { acilisKarari, anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
-import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa, yerelAdres } from "./gezinme";
+import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa, pdfYolu, yerelAdres } from "./gezinme";
 import { guncellemeKarari, guncelleyiciKur } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
 import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
@@ -37,6 +37,8 @@ const DUMAN = process.argv.includes("--duman-testi");
 const KANAL_HATA_BILGI = "hata:bilgi";
 const KANAL_HATA_YENIDEN = "hata:yeniden-dene";
 const KANAL_HATA_ANAHTAR = "hata:anahtarlari-degistir";
+// Panel penceresi (src/panel/preload.ts ile aynı olmalı).
+const KANAL_PANEL_PDF = "panel:pdf";
 
 // ---------- yollar ----------
 
@@ -208,7 +210,12 @@ function anaPencereyiAc(adres: string): void {
       minWidth: 1024,
       minHeight: 640,
       show: false,
-      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        preload: join(__dirname, "panel", "preload.js"),
+      },
     });
     pencere.on("page-title-updated", (e) => e.preventDefault());
     pencere.once("ready-to-show", () => {
@@ -603,9 +610,28 @@ function hataKanallari(): void {
   });
 }
 
+/** Panel: tamamlanan kılavuz çevirisini gizli pencerede açıp A4 PDF'e döker (Arapça dahil tarayıcının kendi dizgisi). */
+function panelKanallari(): void {
+  ipcMain.handle(KANAL_PANEL_PDF, async (e, yol: unknown) => {
+    if (e.sender !== pencere?.webContents || !panelAdresi) throw new Error("izin yok");
+    if (!pdfYolu(yol)) throw new Error("geçersiz yol");
+    const w = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } });
+    try {
+      let durum = 0;
+      w.webContents.on("did-navigate", (_o, _u, kod) => void (durum = kod));
+      await w.loadURL(`${panelAdresi}${yol}`);
+      if (durum !== 200) throw new Error("çeviri hazır değil");
+      return await w.webContents.printToPDF({ pageSize: "A4", preferCSSPageSize: true, printBackground: true, generateTaggedPDF: true, generateDocumentOutline: true });
+    } finally {
+      w.destroy();
+    }
+  });
+}
+
 async function calistir(): Promise<void> {
   kurulumKanallari();
   hataKanallari();
+  panelKanallari();
   menuyuKur();
   gecis++;
   try {

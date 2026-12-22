@@ -670,7 +670,7 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     await expect(aktar(d, q)).rejects.toThrow(/başka bir firmaya ait/);
     // giriş doğrulamaları
     const bad = JSON.parse(JSON.stringify(p)) as Paket;
-    (bad.kilavuz as { dil: string }).dil = "fr";
+    (bad.kilavuz as { dil: string }).dil = "pt";
     await expect(aktar(d, bad)).rejects.toThrow(/kilavuz\.dil/);
     const bad2 = JSON.parse(JSON.stringify(p)) as Paket;
     bad2.kilavuz.yayinTarihi = "2026-02-31";

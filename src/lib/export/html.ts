@@ -1,6 +1,8 @@
 // Sahip: A. Yayınlanmış, onaylı kılavuzun tek dosyalık HTML dışa aktarması (indirilir, yazdırılır, PDF'e çevrilir).
 // Dış kaynak yok (CSS satır içi, betik yok): dosya kopyalanıp saklanabilir. Tüm metin kaçışlanır.
+import { CEVIRI_IBARESI } from "@/lib/ceviri/terimler";
 import { yon } from "@/lib/i18n";
+import { DEVAM } from "@/lib/manual/okuyucu";
 import type { SayfaDili } from "@/lib/types";
 
 export interface ExportChunk {
@@ -18,17 +20,20 @@ export interface ExportManual {
   revision: string;
   publishedAt: string | null;
   pdfUrl: string | null;
+  /** Boş: henüz onaylanmamış (çevirinin onaya giden PDF'i; panel) */
   approvedBy: string;
   approvedAt: string | null;
   /** true: bu revizyon yerini yenisine bırakmış; dosyada açıkça yazar */
   superseded?: boolean;
   chunks: ExportChunk[];
-  errorCodes: { code: string; meaning: string | null; page: number | null }[];
+  errorCodes: { code: string; meaning: string | null; page: number | null; cause?: string | null; remedy?: string | null }[];
+  /** Bu kılavuz çeviriyse kaynağı: "Orijinal talimatların çevirisi (TR, Rev. 1.0)" yazar (2023/1230 Ek III 1.7.4) */
+  source?: { locale: string; revision: string } | null;
 }
 
 const L: Record<
   SayfaDili,
-  { superseded: string; manual: string; revision: string; published: string; approved: string; page: string; risk: string; codes: string; code: string; meaning: string; empty: string }
+  { superseded: string; manual: string; revision: string; published: string; approved: string; page: string; risk: string; codes: string; code: string; meaning: string; empty: string; cause: string; remedy: string; pageNote: string }
 > = {
   tr: {
     superseded: "Bu revizyon geçersizdir; güncel kılavuz için ürün sayfasındaki en son revizyonu kullanın.",
@@ -42,6 +47,9 @@ const L: Record<
     code: "Kod",
     meaning: "Anlamı",
     empty: "Bu kılavuzda parça yok.",
+    cause: "Olası neden",
+    remedy: "Çözüm",
+    pageNote: "Sayfa numaraları özgün kılavuza aittir",
   },
   en: {
     superseded: "This revision has been superseded; use the latest revision on the product page.",
@@ -55,6 +63,9 @@ const L: Record<
     code: "Code",
     meaning: "Meaning",
     empty: "This manual has no sections.",
+    cause: "Possible cause",
+    remedy: "Remedy",
+    pageNote: "Page numbers refer to the original manual",
   },
   de: {
     superseded: "Diese Revision ist ersetzt worden; verwenden Sie die aktuelle Revision auf der Produktseite.",
@@ -68,6 +79,9 @@ const L: Record<
     code: "Code",
     meaning: "Bedeutung",
     empty: "Diese Anleitung enthält keine Abschnitte.",
+    cause: "Mögliche Ursache",
+    remedy: "Abhilfe",
+    pageNote: "Die Seitenzahlen beziehen sich auf die Originalbetriebsanleitung",
   },
   fr: {
     superseded: "Cette révision n’est plus valable ; utilisez la dernière révision sur la page du produit.",
@@ -81,6 +95,9 @@ const L: Record<
     code: "Code",
     meaning: "Signification",
     empty: "Cette notice ne contient aucun chapitre.",
+    cause: "Cause possible",
+    remedy: "Solution",
+    pageNote: "Les numéros de page renvoient à la notice originale",
   },
   it: {
     superseded: "Questa revisione non è più valida; usare l’ultima revisione nella pagina del prodotto.",
@@ -94,6 +111,9 @@ const L: Record<
     code: "Codice",
     meaning: "Significato",
     empty: "Questo manuale non contiene sezioni.",
+    cause: "Possibile causa",
+    remedy: "Rimedio",
+    pageNote: "I numeri di pagina si riferiscono alle istruzioni originali",
   },
   es: {
     superseded: "Esta revisión ya no es válida; use la última revisión de la página del producto.",
@@ -107,6 +127,9 @@ const L: Record<
     code: "Código",
     meaning: "Significado",
     empty: "Este manual no contiene apartados.",
+    cause: "Causa posible",
+    remedy: "Solución",
+    pageNote: "Los números de página corresponden al manual original",
   },
   ar: {
     superseded: "هذه المراجعة لم تعد سارية؛ استخدم أحدث مراجعة في صفحة المنتج.",
@@ -115,11 +138,14 @@ const L: Record<
     published: "تاريخ النشر",
     approved: "اعتماد الشركة المصنّعة",
     page: "صفحة",
-    risk: "خطر: لا تنفّذ أي عمل من دون فني مؤهل.",
+    risk: "مخاطر: لا تنفّذ أي عمل من دون فني مؤهل.",
     codes: "رموز الخطأ",
     code: "الرمز",
     meaning: "المعنى",
     empty: "لا يحتوي هذا الدليل على أقسام.",
+    cause: "السبب المحتمل",
+    remedy: "الحل",
+    pageNote: "أرقام الصفحات تشير إلى الدليل الأصلي",
   },
 };
 
@@ -147,17 +173,24 @@ export function renderManualHtml(m: ExportManual): string {
   const t = L[m.locale];
   const pdf = safeHttpUrl(m.pdfUrl);
   const sections = m.chunks
-    .map((c) => {
+    .map((c, i) => {
+      // İşlemenin böldüğü bölüm ("Temizlik (part 2)") tek başlık altında akar; sayfası değiştiyse yazılır.
+      const baslik = c.sectionTitle.replace(DEVAM, "");
+      const onceki = m.chunks[i - 1];
+      const devam = baslik !== c.sectionTitle && onceki?.sectionTitle.replace(DEVAM, "") === baslik;
+      const ust = devam
+        ? onceki.pageStart === c.pageStart ? "" : `<p class="devam">${esc(t.page)} ${c.pageStart}</p>\n`
+        : `<h2>${esc(baslik || "—")} <small>${esc(t.page)} ${c.pageStart}</small></h2>\n`;
       const paras = c.content
         .split(/\n{2,}/)
         .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`)
         .join("\n");
       const warn = c.isRisk ? `<p class="uyari" role="alert">${esc(t.risk)}</p>\n` : "";
-      return `<section class="${c.isRisk ? "risk" : ""}">\n<h2>${esc(c.sectionTitle || "—")} <small>${esc(t.page)} ${c.pageStart}</small></h2>\n${warn}${paras}\n</section>`;
+      return `<section class="${c.isRisk ? "risk" : ""}">\n${ust}${warn}${paras}\n</section>`;
     })
     .join("\n");
   const rows = m.errorCodes
-    .map((e) => `<tr><td>${esc(e.code)}</td><td>${esc(e.meaning ?? "")}</td><td>${e.page ?? ""}</td></tr>`)
+    .map((e) => `<tr><td>${esc(e.code)}</td><td>${[esc(e.meaning ?? ""), e.cause && `${esc(t.cause)}: ${esc(e.cause)}`, e.remedy && `${esc(t.remedy)}: ${esc(e.remedy)}`].filter(Boolean).join("<br>").replace(/\n/g, "<br>")}</td><td>${e.page ?? ""}</td></tr>`)
     .join("\n");
   const codes = m.errorCodes.length
     ? `<section><h2>${esc(t.codes)}</h2><table><thead><tr><th>${esc(t.code)}</th><th>${esc(t.meaning)}</th><th>${esc(t.page)}</th></tr></thead><tbody>\n${rows}\n</tbody></table></section>`
@@ -165,7 +198,7 @@ export function renderManualHtml(m: ExportManual): string {
   const meta =
     `${esc(t.manual)} · ${esc(t.revision)}: ${esc(m.revision)}` +
     (m.publishedAt ? ` · ${esc(t.published)}: ${esc(m.publishedAt)}` : "") +
-    ` · ${esc(t.approved)}: ${esc(m.approvedBy)}` +
+    (m.approvedBy ? ` · ${esc(t.approved)}: ${esc(m.approvedBy)}` : "") +
     (m.approvedAt ? ` (${esc(m.approvedAt.slice(0, 10))})` : "") +
     (pdf ? ` · <a href="${esc(pdf)}">PDF</a>` : "");
   return `<!doctype html>
@@ -177,18 +210,21 @@ export function renderManualHtml(m: ExportManual): string {
 <style>
 body{font:16px/1.55 system-ui,sans-serif;max-width:48rem;margin:0 auto;padding:1rem;color:#111;overflow-wrap:anywhere}
 h1{font-size:1.6rem;margin:.2rem 0}h2{font-size:1.15rem;margin:1.6rem 0 .4rem}h2 small{font-weight:400;color:#555;font-size:.8rem}
+.devam{color:#555;font-size:.8rem}
 .meta{color:#444;font-size:.9rem;border-bottom:1px solid #ccc;padding-bottom:.8rem}
 section.risk{border-inline-start:4px solid #b00020;padding-inline-start:.8rem;background:#fff5f5}
 .uyari{color:#b00020;font-weight:700}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.3rem .5rem;text-align:start}
-@media print{body{max-width:none}section{break-inside:avoid}}
+@page{size:A4;margin:16mm 16mm 18mm}
+@media print{body{max-width:none;padding:0;font-size:11pt}h2{break-after:avoid}.uyari{break-after:avoid}p{orphans:3;widows:3}tr{break-inside:avoid}}
 </style>
 </head>
 <body>
 <header>
 <p>${esc(m.companyName)}</p>
 <h1>${esc(m.productName)} ${esc(m.model)}</h1>
-<p class="meta">${meta}</p>
+${m.source ? `<p><strong>${esc(CEVIRI_IBARESI[m.locale])}</strong> (${esc(m.source.locale.toUpperCase())}, ${esc(m.source.revision)}). ${esc(t.pageNote)}.</p>
+` : ""}<p class="meta">${meta}</p>
 ${m.superseded ? `<p class="uyari" role="alert">${esc(t.superseded)}</p>
 ` : ""}</header>
 <main>

@@ -16,9 +16,10 @@ import { UrunSekmeleri, type SekmeAdi } from "./UrunSekmeleri";
 export const kilavuzSec = (kilavuzlar: ManualVersion[], dil: SayfaDili): ManualVersion | null =>
   kilavuzlar.find((m) => m.locale === dil) ?? kilavuzlar.find((m) => m.locale === defaultLocale) ?? kilavuzlar[0] ?? null;
 
-/** Asistanın kaynağı: gösterilen kılavuz tr/en/de ise o; çeviri kılavuzda (fr, it, es, ar) yayındaki kaynak kılavuz. */
+/** Asistanın kaynağı: gösterilen kılavuz özgünse o; çeviriyse çevrildiği kılavuz (sayfa numaraları onun). Çeviri kaynak olmaz. */
 export const kaynakDiliSec = (kilavuzlar: ManualVersion[], dil: SayfaDili): Locale => {
-  const k = kilavuzSec(kilavuzlar.filter((m) => kaynakDiliMi(m.locale)), dil)?.locale;
+  const ozgun = kilavuzlar.filter((m) => !m.sourceLocale && kaynakDiliMi(m.locale));
+  const k = (ozgun.find((m) => m.locale === kilavuzSec(kilavuzlar, dil)?.sourceLocale) ?? kilavuzSec(ozgun, dil))?.locale;
   return k && kaynakDiliMi(k) ? k : kaynakDiliMi(dil) ? dil : defaultLocale;
 };
 

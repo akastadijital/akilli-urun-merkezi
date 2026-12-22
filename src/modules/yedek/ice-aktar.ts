@@ -280,7 +280,7 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
         continue;
       }
       if (k.paket.parcalar.length === 0) throw new Error("kılavuzda bölüm yok (boş kılavuz içeri alınmaz)");
-      const dn = denetle(k.paket);
+      const dn = denetle(k.paket, { ceviri: true });
       if (!dn.paket) throw new Error(`paket geçersiz: ${dn.hatalar.slice(0, 2).join(" ")}`);
       if (k.paket.firma.slug !== firmaSlug || k.paket.urun.slug !== u.slug) {
         throw new Error("paketin firma/ürün adresi yedekteki kayıtla uyuşmuyor");

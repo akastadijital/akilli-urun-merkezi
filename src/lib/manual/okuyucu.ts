@@ -13,7 +13,7 @@ export interface OkuyucuKilavuz {
   hataKodlari: { kod: string; anlam: string; sayfa: number | null }[];
 }
 
-const DEVAM = /\s*\(part \d+\)\s*$/i;
+export const DEVAM = /\s*\(part \d+\)\s*$/i;
 
 export function bolumlereAyir(parcalar: { pageStart: number; sectionTitle: string; isRisk: boolean; content: string }[]): OkuyucuBolum[] {
   const bolumler: OkuyucuBolum[] = [];
