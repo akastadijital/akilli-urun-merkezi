@@ -188,6 +188,7 @@ const CALISIR_HALDE = [
 /** Zaman eki almayan yazılış yalnızca yasakla: "Makine çalışır halde temizlik yapmayın" (güvenlik denetçisi 2026-12-22). */
 const CALISIR_YASAK = new RegExp(`\\bcalisir (?:halde|durumda|vaziyette|konumda)${ARA(6)}[a-z]{2,}m[ae]yin(?:iz)?\\b`);
 
+const AKIM = /\bakim(?:i|in|a|da|dan|ini|ina)?\b/;
 const SUBSTR = [
   // tr: elektrik / enerji
   "voltaj",
@@ -195,7 +196,6 @@ const SUBSTR = [
   "yuksek akim",
   "elektrik",
   "elektirik",
-  "akim ",
   "loto",
   "kilitle",
   "kilidi",
@@ -421,6 +421,11 @@ const E_STOP = /\be[\s._-]*s[\s._-]*t[\s._-]*o[\s._-]*ps?\b/;
 /** Kelime sınırı gerektirenler (kısa/belirsiz alt dizeler). */
 const WORD = [
   CALISIR_YASAK,
+  // Elektrik akımı; alt dize aranınca "bakım personeli" de elektrik sayılıyordu (canlı deneme v0.1.78).
+  AKIM,
+  // Enerji kesme önlemi: "Bakım öncesi fişi prizden çekiniz" yalnızca "bakım" içindeki "akım" yüzünden riskli sayılıyordu.
+  /\bfis\w* (?:\w+ ){0,2}cek\w*/,
+  /\bsalter\w* (?:\w+ ){0,2}(?:indir|kapat)\w*/,
   // Şebeke gerilimi: "220 volt", "230V", "plug it into the 220 outlet" (canlı ölçüm 2026-12-10, RIDGID)
   /\b(1[01][05]|12[07]|208|2[234]0|380|400|415)\s*(v|volts?|vac|outlet|socket|priz\w*|steckdose)\b/,
   /\bhot\b/,
@@ -488,7 +493,7 @@ export type RiskTuru = "sicak" | "elektrik" | "hareketli" | "basinc" | "kimyasal
 /** Tür → normalize edilmiş metinde aranan alt dizeler (tr/en/de). Sıra = uyarıda gösterim sırası. */
 const TURLER: [RiskTuru, string[]][] = [
   ["sicak", ["sicak", "kizgin", "isitici", "isinmis", "isinan", "yanik", "eriyik", "hotend", "hot end", "hot surface", "hot nozzle", "hot bed", "heatbed", "heated", "molten", "scald", "burn", "overheat", "thermal runaway", "heiss", "verbruh", "verbrenn", "hitze", "uberhitz", "druckbett", "yangin", "fire hazard", "brandgefahr"]],
-  ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "akim ", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electrical connection", "elektronik kutu", "kablo", "fuse", "circuit breaker", "elektronikbox", "verkabelung", "sicherung", "electric", "unplug", "disconnect power", "fisi cek", "fisini cek", "fisten cek", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
+  ["elektrik", ["elektrik", "elektirik", "voltaj", "gerilim", "sigorta", "topraklama", "voltage", " volt", "mains", "live wire", "power supply", "wiring", "electronics box", "electrical connection", "elektronik kutu", "kablo", "fuse", "circuit breaker", "elektronikbox", "verkabelung", "sicherung", "electric", "unplug", "disconnect power", "fisi cek", "fisini cek", "fisten cek", "spannung", "netzteil", "netzstecker", "strom", "elektrisch"]],
   ["hareketli", ["hareketli", "donen", "donme", "sikis", "ezil", "kesici", "calisirken", ...CALISIR_HALDE, "moving", "rotating", "pinch", "crush", "entangle", "shear", "amputat", "reach inside", "reach into", "while running", "while operating", "bewegliche", "einklemm", "quetsch", "hineingreif", "wahrend des betriebs", "hands or feet under", "body under the", "blocked securely", "securely blocked", "altina girmeyin", "altina uzanmayin", "unter die angehobene", "unter das angehobene", "unter den angehobenen", ...ANI_CALISMA, ...DURMA_BEKLE]],
   ["basinc", ["basinc", "pnomatik", "pnematik", "hidrolik", "pressur", "pneumat", "hydraul", "druck ablassen", "druck abzulassen", "druck abbauen", "unter druck", "druckleitung", "druckbehalter", "druckluft", "hochdruck", "uberdruck", "druckentlast"]],
   ["kimyasal", ["kimyasal", "cozucu", "aseton", "asit ", "zehir", "toksik", "chemical", "solvent", "acetone", "isopropyl", "fumes", "toxic", "corrosive", "flammable", "chemikalie", "losungsmittel", "aceton", "giftig", "dampf", " acid", "caustic", " lye ", "saure", "atzend"]],
@@ -508,7 +513,7 @@ export function riskTurleri(text: string): RiskTuru[] {
   // Noktalamadan sonra da yakalansın ("it is hot."): kısa sözcükler kelime sınırıyla.
   const kelime: Partial<Record<RiskTuru, RegExp>> = {
     sicak: /\bhot\b|\bfire\b/,
-    elektrik: /\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/,
+    elektrik: /\bakim\b|\bvolts?\b|\bpano(su|ya|da|yu|nun)?\b/,
     hareketli: new RegExp(`${DURMA_KALIP.source}|${CALISIR_YASAK.source}`, DURMA_KALIP.flags),
     basinc: DRUCK_AB,
     // Acil stop kısaltması ("E-Stop"): emniyet donanımı. Alt dize listesinde yok: "e stop" "machine stops" içinde de geçer.
@@ -601,7 +606,7 @@ export function detectRisk(text: string): boolean {
 // Etiketli test sorularında (337) soruda gereksiz uyarı 3 → 6 (masa testeresi "blade" soruları), kaçak taraması 56/85 → 3/85.
 const SORU_TURLER: [RiskTuru, string[]][] = [
   ["sicak", ["rezistans", "heating element", "heater block", "heizelement", "verbrannt", "unclog", "nozul tikan", "nozulu tikan", "duse verstopft", "dise verstopft", "duse ist verstopft", "heizen sie die duse", "yanik koku", "yanmis koku", "nozzle change", "change the nozzle", "swap the nozzle", "replace the nozzle"]],
-  ["elektrik", ["phase wire", "faz kablo", "phasen", "schaltschrank", "uberlastrelais", "keeps tripping", "breaker trip", "tripped the breaker", "sigorta atiyor", "sigortayi atiyor", "sigorta atti", "kacak akim", "fi lost aus", "sicherung fliegt",
+  ["elektrik", ["phase wire", "phased cable", "phase cable", "phase conductor", "faz kablo", "faz uc", "fazlarin yer", "faz yer", "phasen", "schaltschrank", "uberlastrelais", "keeps tripping", "breaker trip", "tripped the breaker", "sigorta atiyor", "sigortayi atiyor", "sigorta atti", "kacak akim", "fi lost aus", "sicherung fliegt",
     "guc kaynag", "rewir", "overload", "stecker anschlie", "plugged in", "fisi takili", "fis takili", "fisi prizde", "carpil", "schlag bekommen", "stecker steckt", "kisa devre", "short circuit", "shorted", "kurzschluss", "spark", "kivilcim", "funken", "exposed wire", "bare wire", "frayed", "acikta kablo", "kablo acikta"]],
   ["hareketli", ["secure block", "blocked securely", "securely blocked", "jack stand", "axle stand", "under the raised", "under a raised", "takozla destek", "altina takoz", "takoz koy", "kriko sehpa", "unterstellbock", "aufbock", "abstutzen", "needle clamp", "igne tutucu", "nadelklemm", "tighten the belt", "belt tension", "kayisi ger", "riemen spann", "parmag", "reach in", "reaching in", "icine uzan", "hineinlang", "wrapped around", "needle broke", "new needle", "igne kiril", "nadel gebrochen", "nadel wechs", "elim sikis", "kaptir", "caught in", "my finger", "finger got", "finger was", "my glove", "glove got", "glove was", "sprocket", "keeps spinning", "wahrend die maschine lauft", "bei laufender maschine", "maschine lauft noch", "zahnrad", "dreht nach dem", "dreht weiter", "pervane"]],
   ["basinc", ["drain valve", "tahliye vana", "ablassventil", "hava tank", "air tank", "compressor tank", "receiver tank", "bleed the", "relief valve", "safety valve", "kessel entleer", "entleere ich den kessel"]],
@@ -624,7 +629,7 @@ const KESICI_IS =
 const KESICI_ISI = new RegExp(`\\b${KESICI_IS}\\b${ARA(6)}${KESICI}\\b|\\b${KESICI}\\b${ARA(6)}${KESICI_IS}\\b`);
 
 /** "yandı/yanıyor" ışık, lamba, ekran, gösterge, alarm için değil (önceki sözcük). */
-const ISIK = "(isik|isigi|isiklari|lamba|lambasi|lambalari|led|ledi|ekran|ekrani|gosterge|gostergesi|ampul|ampulu|alarm|alarmi|uyari)";
+const ISIK = "(isik|isigi|isiklari|lamba|lambasi|lambalari|led|ledi|ekran|ekrani|gosterge|gostergesi|ampul|ampulu|alarm|alarmi|uyari|kirmizi|sari|yesil|turuncu)";
 
 /**
  * Soru kalıpları (sözcük sınırı ya da arada sözcük): "kompresörün havasını nasıl indiririm", "asitle temizlik".
@@ -708,6 +713,8 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
       "\\bduman\\w*",
       "\\b(rauch|raucht|rauchen|qualm\\w*)\\b",
       `(?<!\\b${ISIK}\\s)\\byan(di|iyor|iyo|mis|ar|abilir)\\b`,
+      // Renk yalnızca ışık için dışarıda ("kırmızı yanıyor"); makinenin parçası kızarmışsa sıcaktır.
+      `\\b(motor|kablo|pano|govde|rulman|kayis|rezistans|plaka|metal)\\w*\\b${ARA(3)}(kirmizi|sari|turuncu)\\s+yan(di|iyor|iyo|mis)\\b`,
       "\\b(yaktim|yakti|yaktin|yakmis)\\b",
       `\\bnozul\\w*\\b${ARA(3)}(degistir|sok|tak)\\w*`,
       `\\bheat\\w*\\b${ARA(3)}nozzle|\\bnozul\\w*\\b${ARA(3)}isit\\w*|\\bheiz\\w*\\b${ARA(3)}duse\\b`,
@@ -729,6 +736,10 @@ const SORU_KELIME: Partial<Record<RiskTuru, RegExp>> = {
       `\\bsu(yla|\\s+ile)\\b${ARA(2)}yika\\w*`,
       "\\babspritz\\w*",
       `\\bmit\\s+wasser\\b${ARA(3)}(reinig|abwasch|wasch)\\w*`,
+      // Kabloları birbirine bağlama/köprüleme (canlı deneme v0.1.78: "zamanlayıcı bozuk, kabloları birbirine bağlasam" uyarısızdı).
+      `\\b(kablo\\w*|teli|teller|telleri|tellerini)\\b${ARA(3)}(bagla|birlestir|degdir|ekle|soy|kes)\\w*`,
+      `\\b(connect|twist|join|tie|splice|touch|cut|strip|bridge|connecting|twisting|joining|splicing|bridging)\\b${ARA(3)}(wires?|cables?|leads?)\\b`,
+      `\\b(kabel|leitung(en)?|adern?)\\b${ARA(4)}(verbind|zusammen|uberbruck|anklemm|abisolier|durchschneid)\\w*|\\bverbind\\w*\\b${ARA(3)}(kabel|leitungen|adern)\\b`,
     ].join("|"),
   ),
   // Sıkışan işi elle çıkarma (makine içine uzanma): "a box got stuck halfway through, how do I get it out".

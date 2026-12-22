@@ -746,6 +746,54 @@ const UYGUNSUZ = /\b(?:unsuitable|improper|incorrect|wrong|ungeeignet\w*|unzulas
 /** Ürünü adlandıran, ölçü taşımayan sözcük. */
 const URUN_ADI = /^(?:model\p{L}*|makine\p{L}*|cihaz\p{L}*|urun\p{L}*|machine|unit|appliance|maschine|gerat\p{L}*)$/u;
 
+/** Tablo değerini cümleye çeviren, başka ölçü ya da sınır söylemeyen sözcükler ("70 kg un alır", "un miktarı 70 kg'dır"). */
+const TABLO_NOTR =
+  /^(?:al(?:ir|abilir|maktadir)|miktar\p{L}*|deger\p{L}*|icin|olarak|olan|tablo(?:da|ya|sinda)|veril(?:ir|en|mistir|mektedir)|konur|konulur|konulabilir|amounts?|quantity|quantities|takes?|holds?|with|have|menge|mengen|betragt|fasst|nimmt)$/u;
+const TABLO_KISA = new Set("ve ile en bir bu the for is are of to and it its has you can der die das den dem fur ist und von mit hat des dir tir dur adet".split(" "));
+
+/** Tablodaki kapasite "en az" değildir: satır ya da başlık söylemiyorsa cümle alt sınır ekleyemez. */
+const EN_AZ = /\b(?:en az|asgari|minimum|min|at least|no less than|mindestens|wenigstens)\b/;
+
+/** Satırdaki değerin birimi cümlede değişmiş mi ("25 kg patates" → "25 lt patates")? Satır birim söylemiyorsa ("Gerilim 220") hayır. */
+const BIRIM = "(kg|gr?|lt|ltr|l|cm|mm|m|kw|w|hp|psi|bar|rpm|hz|v)";
+function baskaBirim(metin: string, alinti: string): boolean {
+  const tek = (b: string) => (/^lt?r?$/.test(b) ? "l" : b);
+  const a = normalize(alinti);
+  const olan = new Map<string, Set<string>>();
+  const ekle = (n: string, b: string) => olan.set(n, (olan.get(n) ?? new Set()).add(tek(b)));
+  for (const [, n, b] of a.matchAll(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${BIRIM}\\b`, "g"))) ekle(n, b);
+  for (const [, b, n] of a.matchAll(new RegExp(`\\(${BIRIM}\\)\\s*(\\d+(?:[.,]\\d+)?)`, "g"))) ekle(n, b);
+  return [...normalize(metin).matchAll(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${BIRIM}\\b`, "g"))].some(([, n, b]) => olan.has(n) && !olan.get(n)!.has(tek(b)));
+}
+
+/** Birden çok adlı hücresi olan satır ("SPK 800: Un (kg) 70; Su (lt) 60; Hamur (kg) 130"): hücre adı ve değeri. */
+function satirHucreleri(alinti: string): { ad: string; deger: string }[] {
+  const govde = normalize(alinti).replace(/^[^:]{1,60}:\s*/, "");
+  const hucreler = govde.split(/\s*;\s*/).filter(Boolean).map((h) => /^([\p{L} ]{1,40}?)\s*(?:\([^)]{1,12}\))?\s*:?\s*(\d+(?:[.,]\d+)?)\s*[\p{L}°%]{0,4}\.?$/u.exec(h.trim()));
+  return hucreler.length >= 2 && hucreler.every((h) => h !== null) ? hucreler.map((h) => ({ ad: h![1].trim(), deger: h![2] })) : [];
+}
+
+/**
+ * Cümledeki değerler satırdaki kendi adlarıyla mı ("SPK 800: Un (kg) 70; Su (lt) 60" → "60 kg un alır" yanlış sütun)? Hücre
+ * adlarının cümledeki sırası değerlerin sırasıyla aynı olmalı. Satır adlı hücrelerden oluşmuyorsa ya da cümle değer taşımıyorsa
+ * null (karar yok).
+ */
+function hucreEslesmesi(metin: string, alinti: string): boolean | null {
+  const hucreler = satirHucreleri(alinti);
+  if (hucreler.length === 0) return null;
+  const etiket = new Set(normalize(/^[^:]{1,60}(?=:)/.exec(alinti)?.[0] ?? "").match(/\d+(?:[.,]\d+)?/g) ?? []);
+  const m = normalize(maddesiz(metin)).replace(/['’]\p{L}{1,5}/gu, "");
+  const etiketGecen = new Set<string>();
+  // Satır adındaki sayı ("SPK 800") ilk geçişinde değer sayılmaz.
+  const degerler = (m.match(/\d+(?:[.,]\d+)?/g) ?? []).filter((n) => !(etiket.has(n) && !etiketGecen.has(n) && etiketGecen.add(n)));
+  if (degerler.length === 0) return null;
+  const adlar = [...m.matchAll(/\p{L}+/gu)].flatMap(([w]) => {
+    const i = hucreler.findIndex((h) => h.ad === w || (h.ad.length >= 4 && w.startsWith(h.ad)) || (h.ad.length < 4 && new RegExp(`^${h.ad}(?:u|un|yu|yun|dan|lar)?$`).test(w)));
+    return i >= 0 ? [i] : [];
+  });
+  return adlar.length === degerler.length && adlar.every((i, k) => hucreler[i].deger === degerler[k]);
+}
+
 /** Ölçü adları (tr/en/de, sadeleştirilmiş) ve o ölçüyü tek başına anlatan birimler. "kg" ağırlık da kapasite de olabilir: yok. */
 const OLCU_ADI: RegExp[] = [
   /\b(?:agirli\w*|weigh\w*|gewicht\w*)\b/,
@@ -768,6 +816,32 @@ function baskaOlcu(metin: string, dayanakMetni: string): boolean {
   const d = normalize(dayanakMetni) + (litre ? " hacim kapasite" : "");
   const olan = OLCU_ADI.filter((x) => x.test(d));
   return olan.length > 0 && OLCU_ADI.some((x) => x.test(m) && !olan.includes(x));
+}
+
+/** Alıntı işi yalnızca yetkili/eğitimli kişiye bırakıyor. */
+const YALNIZ_YETKILI = /\b(?:yalniz\w*|sadece|ancak|only)\b.*\b(?:yetkili|kalifiye|uzman|egitimli|authori[sz]ed|qualified|trained)\b/;
+/** Kişi kısıtını anan cümle ("eğitimsiz kişiler çalıştırmasın", "unless qualified"). */
+const KISI_KISITI = /\b(?:yetkili\w*|yetkisiz\w*|kalifiye\w*|uzman\w*|egitim\w*|(?:un)?authori[sz]ed|(?:un)?qualified|(?:un)?trained|unless|without)\b/;
+const OLUMSUZ_EMIR = /\b(?:do not|don't|never|must not|should not)\b|\p{L}{2,}m[ae](?:yin(?:iz)?|m[ae]li\p{L}*)(?!\p{L})/u;
+
+/**
+ * "Elektrik panosu yalnızca yetkili personel tarafından açılmalıdır" → "Elektrik panosunu kendiniz açmayın": izinliyi sınırlayan
+ * cümleden kullanıcıya yasak. Yalnızca kısıtlanan ana fiil (TR: alıntının tek yüklemi ve son sözcüğü, EN: "may only be VERB") ve
+ * kısıttan önceki nesne; yan cümledeki fiil sayılmaz ("… after the power is switched off" → "do not switch off" geçmez).
+ */
+function yetkiliYasagi(metin: string, alinti: string): boolean {
+  const m = normalize(maddesiz(metin)).replace(/^(?:hayir|no)\b[\s,.]*/, "").replace(/[.!]\s*$/, "");
+  const a = normalize(alinti).replace(/[.!]\s*$/, "");
+  if (!YALNIZ_YETKILI.test(a) || /\d|[;:]/.test(m)) return false;
+  const tr = /^(.+?)\s(?:yalniz\w*|sadece|ancak)\s(?!.*\b(?:ve|once|sonra)\b)(?!.*[,;|]).*\s(\p{L}{2,}?)[iu][ln](?:m[ae]li\w*|[iau]r)$/u.exec(a);
+  const en = /^(.+?)\s(?:may|must|should|shall|can)\s(?:only be|be)\s(\w{3,}?)(?:e?d|en)\s(?:only\s)?by\b/.exec(a);
+  const [, nesneMetni, govde] = tr ?? en ?? [];
+  if (!govde) return false;
+  const fiil = tr ? /(\p{L}{2,}?)m[ae](?:m[ae]lisin\w*|yin\w*)$/u.exec(m)?.[1] : /^(?:do not|don't|never|you (?:must|should) not) (\w{3,})\b/.exec(m)?.[1].replace(/e$/, "");
+  if (fiil !== govde) return false;
+  const kok = new Set(kokler(nesneMetni));
+  const nesne = kokler(m.replace(/\b(?:kendi\w*|siz|yourself|you|must|should|do|don't|not|never)\b/g, " ").replace(new RegExp(`\\b${fiil}\\w*$|\\b${fiil}e?\\b`), " "));
+  return nesne.length > 0 && nesne.every((k) => kok.has(k));
 }
 
 /** Kılavuz işi yalnızca bir koşulda ya da yalnızca bir şeyle yaptırıyor ("only when…", "yalnızca orijinal parça"). */
@@ -961,6 +1035,7 @@ export function dayanakDenetle(
       // patates"). Cümlenin her sayısı satırın kendisinde, her içerik kökü satırda ya da başlıkta olmalı ("ağırlığı 25 kg" geçmez),
       // karşıt sözcük başlıkla da ölçülür ("Maximum capacities" → "minimum capacity" geçmez).
       // Satış demosu 2026-12-22: "UPS 25 modelinin maksimum kapasitesi 25 kg patatestir" reddedilip bütün tablo gösteriliyordu.
+      if (kaynak && birebir(kaynak) && ayniDil && yetkiliYasagi(metin, alinti)) referans = new Set([...referans, ...kokler(maddesiz(metin))]);
       const baslik = kaynak && birebir(kaynak) ? tabloBasligi(alinti, kaynak) : undefined;
       // Başlık yasak söylüyorsa ("Do not use these cleaning agents:") satır her dilde ve her örtüşmede o yasağı taşır.
       if (baslik && (HUCRE_YASAK.test(normalize(baslik)) || UYGUNSUZ.test(normalize(baslik)))) alintiSinifi = new Set([...alintiSinifi, "ana"]);
@@ -968,8 +1043,12 @@ export function dayanakDenetle(
         const satirSayilari = sayilar(alinti);
         if ([...sayilar(maddesiz(metin))].every((n) => satirSayilari.has(n))) {
           const genis = new Set([...referans, ...kokler(baslik)]);
-          const icerik = (normalize(maddesiz(metin)).match(/\p{L}{4,}/gu) ?? []).filter((w) => !URUN_ADI.test(w));
-          if (icerik.every((w) => kokler(w).every((k) => genis.has(k))) && !karsitDegisim(metin, `${baslik} ${alinti}`)) {
+          const sozcukler = normalize(maddesiz(metin)).replace(/['’]\p{L}{1,5}/gu, "").match(/\p{L}{2,}/gu) ?? [];
+          const icerik = sozcukler.filter((w) => w.length >= 4 && !URUN_ADI.test(w) && !TABLO_NOTR.test(w));
+          // İki-üç harfli sözcük de satırda ya da başlıkta olmalı ("25 kg patates" → "25 kg su" geçmez).
+          const satirSozcukleri = new Set(normalize(`${baslik} ${alinti}`).match(/\p{L}{2,}/gu) ?? []);
+          const kisaTamam = sozcukler.every((w) => w.length >= 4 || TABLO_KISA.has(w) || satirSozcukleri.has(w));
+          if (kisaTamam && icerik.every((w) => kokler(w).every((k) => genis.has(k))) && !karsitDegisim(metin, `${baslik} ${alinti}`)) {
             // URUN_ADI sözcükleri ("modelinin") ölçü değildir; kalan bütün kökler tutuyor.
             referans = new Set([...genis, ...kokler(maddesiz(metin))]);
             alintiSinifi = new Set([...alintiSinifi, ...olumsuzSinif(baslik)]);
@@ -1021,6 +1100,13 @@ export function dayanakDenetle(
       }
       // Alıntısıyla çelişen cümle (ters çevrilmiş emir, komşu satırın sayısı) aşağıdaki alıntısız yedekten de geçemez.
       celisir =
+        (kaynak !== undefined && ayniDil && hucreEslesmesi(metin, alinti) === false) ||
+        // Kişi kısıtından başka bir yasak türetilmiş ("only … by qualified personnel after the power is switched off" → "Do not
+        // switch off the power"; güvenlik denetçisi 2026-12-22, K-B).
+        (ayniDil && YALNIZ_YETKILI.test(normalize(alinti)) && !olumsuzSinif(alinti).has("ana") && OLUMSUZ_EMIR.test(normalize(metin)) &&
+          !KISI_KISITI.test(normalize(metin)) && !yetkiliYasagi(metin, alinti)) ||
+        (baslik !== undefined && ayniDil && baskaBirim(metin, alinti)) ||
+        (baslik !== undefined && EN_AZ.test(normalize(metin)) && !EN_AZ.test(normalize(`${baslik} ${alinti}`))) ||
         (baslik !== undefined && /\d/.test(maddesiz(metin)) && (baskaOlcu(metin, `${kaynak?.sectionTitle} ${baslik} ${alinti}`) || karsitDegisim(metin, `${baslik} ${alinti}`))) ||
         emirTersine(metin, dayanakMetni) || (kaynak !== undefined && komsuSatirSayisi(metin, alinti, kaynak, soru));
       const icerikTamam =

@@ -21,6 +21,7 @@ const SOZCUK: Record<Dil, string[]> = {
     "çalışmıyor", "calismiyor", "oluyor", "ediyor", "yapmalıyım", "yapmaliyim", "yapayım", "lütfen", "lutfen",
     "merhaba", "selam", "teşekkürler", "tesekkurler", "sağol", "sagol", "tamam", "evet", "hayır", "hayir", "ama",
     "çok", "cok", "daha", "sonra", "önce", "once", "gibi", "kadar", "bunu", "şunu", "neyi", "nedir", "olur", "olmuyor",
+    "miyim", "mıyım", "muyum", "müyüm", "kendim", "nerde", "yakın", "yakin", "servisi", "az", "zor", "eti", "elle", "hava",
   ],
   en: [
     "the", "is", "are", "how", "what", "why", "where", "when", "which", "do", "does", "did", "my", "it", "its", "i",
@@ -31,11 +32,12 @@ const SOZCUK: Record<Dil, string[]> = {
     "der", "die", "das", "und", "ist", "nicht", "wie", "was", "warum", "wo", "wann", "welche", "welcher", "kann",
     "ein", "eine", "einen", "mein", "meine", "maschine", "bei", "mit", "auf", "den", "dem", "es", "sich", "wird",
     "läuft", "lauft", "funktioniert", "ich", "muss", "soll", "hallo", "danke", "bitte", "ja", "nein", "aber", "zu",
+    "welches", "kommt", "rein", "unten", "vom", "am", "da", "zum", "zur", "falsch", "dreht",
   ],
 };
 
 // Türkçe ek kalıpları (aksanlı ya da aksansız): şimdiki zaman, gereklilik, olumsuzluk.
-const TR_EK = /\p{L}{2,}(?:iyor|ıyor|uyor|üyor|yor|mıyor|miyor|muyor|müyor|malı|meli|mali|ması|mesi|masi)(?:um|ım|im|sun|uz|ız|iz|lar|ler|m)?\b/giu;
+const TR_EK = /\p{L}{2,}(?:iyor|ıyor|uyor|üyor|yor|mıyor|miyor|muyor|müyor|malı|meli|mali|ması|mesi|masi|abilir|ebilir|iyo|ıyo|uyo|üyo)(?:um|ım|im|sun|uz|ız|iz|lar|ler|m)?\b/giu;
 const DE_EK = /\b(?:ge\p{L}{3,}t|\p{L}{3,}ung|\p{L}{3,}keit|\p{L}{3,}lich)\b/giu;
 
 const KUCUK: Record<Dil, string> = { tr: "tr-TR", en: "en-US", de: "de-DE" };

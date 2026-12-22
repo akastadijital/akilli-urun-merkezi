@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatRequest } from "@/lib/contracts";
-import { CEVIRI_DENETIM_MS, ceviriKusuru, CEVIRILI_DUZELTME_SON_MS, CIKIS_CEVIRI_MS, cokDilliCevap, dilTahmini, GIRIS_CEVIRI_MS, sabitMetin } from "./cok-dilli";
+import { belirsizGider, CEVIRI_DENETIM_MS, ceviriKusuru, cumlelere, CEVIRILI_DUZELTME_SON_MS, CIKIS_CEVIRI_MS, cokDilliCevap, dilTahmini, GIRIS_CEVIRI_MS, sabitMetin } from "./cok-dilli";
 import { EK_DILLER, OLUMSUZ, SABIT } from "./diller";
 import type { LlmIstek, LlmProvider } from "./provider";
 import type { ChatLogEntry, ChunkRecord, ChunkStore } from "./store";
@@ -100,6 +100,47 @@ describe("çeviri denetimi", () => {
     expect(ceviriKusuru("Leave a gap of 5 mm.", "Оставьте зазор 5 см.", "en", "ru")).toContain("unit of 5");
     expect(ceviriKusuru("Leave a gap of 5 mm.", "Оставьте зазор 5 мм.", "en", "ru")).toBeNull();
     expect(ceviriKusuru("Basınç 6 bar, boşluk 5 mm olmalı.", "Ciśnienie 5 bar, szczelina 6 mm.", "tr", "pl")).toContain("unit of");
+  });
+  it("olasılık yasağa dönmez: 'may not be' (canlı deneme v0.1.78, Mateka DE)", () => {
+    const k = "The mixing fork may not be moving in the direction of the arrow on the body.";
+    const g = belirsizGider(k, "en");
+    expect(g).toBe("The mixing fork might not be moving in the direction of the arrow on the body.");
+    expect(ceviriKusuru(g, "Die Rührgabel darf sich nicht in Pfeilrichtung am Gehäuse drehen.", "en", "de")).toContain("possibly");
+    expect(ceviriKusuru(g, "Die Rührgabel dreht sich möglicherweise nicht in Pfeilrichtung am Gehäuse.", "en", "de")).toBeNull();
+    expect(ceviriKusuru(g, "La fourche ne doit pas tourner dans le sens de la flèche du corps.", "en", "fr")).toContain("possibly");
+    expect(ceviriKusuru("Fiş takılı olmayabilir.", "The plug must not be plugged in.", "tr", "en")).toContain("possibly");
+    expect(ceviriKusuru("Fiş takılı olmayabilir.", "The plug may not be plugged in.", "tr", "en")).toBeNull();
+    expect(ceviriKusuru(g, "La fourche peut ne pas tourner dans le sens de la flèche du corps.", "en", "fr")).toBeNull();
+    expect(ceviriKusuru("The plug might not be plugged in.", "La fiche peut ne pas être branchée.", "en", "fr")).toBeNull();
+    expect(ceviriKusuru(g, "Ne pas tourner la fourche dans le sens de la flèche du corps.", "en", "fr")).toContain("possibly");
+    // Gerçek yasak değişmez, çevirisi yasak kalır.
+    const y = "The machine may not be operated by children.";
+    expect(belirsizGider(y, "en")).toBe(y);
+    expect(ceviriKusuru(y, "Die Maschine darf nicht von Kindern bedient werden.", "en", "de")).toBeNull();
+    for (const yasak of [
+      "The guard may not be open while the machine is running.",
+      "The machine may not be set above 8 bar.",
+      "The machine may not be switched on until the guard is fitted.",
+      "Persons under 18 may not be in the danger zone.",
+      "Children may not have access to the machine.",
+      "Persons with pacemakers may not bring metal parts near the magnet.",
+      "Operators may not be standing in the danger zone.",
+      "Visitors may not be standing near the machine.",
+      "The mixer may not be operating when you add flour.",
+    ])
+      expect(belirsizGider(yasak, "en"), yasak).toBe(yasak);
+    expect(belirsizGider("Cause: Guard open. The machine may not be operated with the guard open.", "en")).toContain("may not be operated");
+    expect(belirsizGider("Possible cause: The plug may not be plugged in", "en")).toContain("might not be plugged in");
+    expect(ceviriKusuru("The plug might not be in. Do not touch it.", "Der Stecker steckt eventuell nicht. Sie dürfen ihn nicht berühren.", "en", "de")).toBeNull();
+  });
+  it.each([["Elektrik panosunu kendim açabilir miyim", "tr"], ["Izmir'de en yakin JUKI servisi nerde", "tr"], ["sucuk makinesinden et zor cikiyo", "tr"], ["tokmak kayboldu eti elle itebilir miyim", "tr"], ["welches öl kommt da rein", "de"], ["Mașina nu pornește", "ro"], ["La macchina non parte", "it"], ["Mogę otworzyć pokrywę?", "pl"]])("dil: %s → %s", (q, d) => {
+    expect(dilTahmini(q).dil).toBe(d);
+  });
+  it("uzun satır cümle cümle çevrilir; 'No. 47' ve sayfa atfı bölünmez", () => {
+    expect(cumlelere("Kısa. Cümle.")).toEqual(["Kısa. Cümle."]);
+    const u = "The plug might not be plugged in. Plug it into the socket. To switch it on, turn the switch from “0” to “1”. Set parameter No. 47 to 2. Increase the timer setting.";
+    expect(cumlelere(u)).toHaveLength(5);
+    expect(cumlelere(u).join(" ")).toBe(u);
   });
   it("yasak düşemez ('never' -> 'only'), eklenemez; olumsuzluğu denetlenemeyen dilde yasak çevrilmez", () => {
     expect(ceviriKusuru("Kapak açıkken asla çalıştırmayın.", "Only run it with the cover open.", "tr", "en")).toContain("negation");
