@@ -2,14 +2,14 @@
 // hata olunca son kullanıcı ham JSON ({"error":"unavailable"}) görmesin; kendi dilinde kısa sayfa ve ürün sayfasına dönüş.
 // Tarayıcı dışı istemci (fetch, hizmet çalışanı, test) JSON almaya devam eder. Kişisel veri yok; sayfa dizinlenmez.
 import { yon } from "@/lib/i18n";
+import { SISTEM_METNI } from "@/lib/sistem-metni";
 import type { SayfaDili } from "@/lib/types";
 
 export type ExportHataKodu = "not_found" | "pdf_not_available" | "rate_limited" | "unavailable";
 
 type Metin = { baslik: string; metin: string; geri: string };
 
-// Her hata sayfasında kılavuza erişim yok: acil durumda ilk iş makineyi durdurmaktır, servisi aramak değil (çeviri denetimi).
-const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin; acil: string }> = {
+const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin }> = {
   tr: {
     yok: {
       baslik: "Kılavuz dosyası bulunamadı",
@@ -27,7 +27,6 @@ const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin; acil: 
         "Teknik bir sorun var. Biraz sonra tekrar deneyin; bu sırada makinede basılı kılavuz varsa onu kullanabilirsiniz. Sorun sürerse yetkili servise başvurun.",
       geri: "Ürün sayfasına dön",
     },
-    acil: "Acil bir tehlike varsa makineyi acil durdurma butonuyla durdurun.",
   },
   en: {
     yok: {
@@ -46,7 +45,6 @@ const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin; acil: 
         "There is a technical problem. Please try again a little later; meanwhile, if a printed manual is available on the machine, you can use it. If the problem continues, contact an authorized service.",
       geri: "Back to the product page",
     },
-    acil: "If there is immediate danger, stop the machine with the emergency stop button.",
   },
   de: {
     yok: {
@@ -66,7 +64,6 @@ const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin; acil: 
         "Es gibt ein technisches Problem. Bitte versuchen Sie es etwas später erneut; falls an der Maschine eine gedruckte Betriebsanleitung vorhanden ist, können Sie in der Zwischenzeit diese verwenden. Wenn das Problem weiterhin besteht, wenden Sie sich an den autorisierten Service.",
       geri: "Zurück zur Produktseite",
     },
-    acil: "Bei unmittelbarer Gefahr stoppen Sie die Maschine mit dem Not-Halt-Taster.",
   },
   fr: {
     yok: {
@@ -85,7 +82,6 @@ const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin; acil: 
         "Il y a un problème technique. Réessayez un peu plus tard ; en attendant, si une notice imprimée se trouve sur la machine, vous pouvez l’utiliser. Si le problème persiste, contactez le service après-vente agréé.",
       geri: "Retour à la page du produit",
     },
-    acil: "En cas de danger immédiat, arrêtez la machine avec le bouton d’arrêt d’urgence.",
   },
   it: {
     yok: {
@@ -104,7 +100,6 @@ const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin; acil: 
         "Si è verificato un problema tecnico. Riprovi un po’ più tardi; nel frattempo, se sulla macchina è presente un manuale stampato, può usare quello. Se il problema persiste, contatti il servizio di assistenza autorizzato.",
       geri: "Torna alla pagina del prodotto",
     },
-    acil: "In caso di pericolo immediato, arresti la macchina con il pulsante di arresto di emergenza.",
   },
   es: {
     yok: {
@@ -123,7 +118,6 @@ const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin; acil: 
         "Hay un problema técnico. Inténtelo de nuevo un poco más tarde; mientras tanto, si hay un manual impreso en la máquina, puede usarlo. Si el problema continúa, contacte con el servicio técnico autorizado.",
       geri: "Volver a la página del producto",
     },
-    acil: "Si hay peligro inmediato, pare la máquina con el botón de parada de emergencia.",
   },
   ar: {
     yok: {
@@ -142,7 +136,6 @@ const METIN: Record<SayfaDili, { yok: Metin; sinir: Metin; gecici: Metin; acil: 
         "توجد مشكلة تقنية. حاول مرة أخرى بعد قليل؛ وفي هذه الأثناء، إذا كان هناك دليل مطبوع على الآلة، فيمكنك استخدامه. إذا استمرت المشكلة، فتواصل مع مركز الخدمة المعتمد.",
       geri: "العودة إلى صفحة المنتج",
     },
-    acil: "في حالة وجود خطر مباشر، أوقف الآلة بزر التوقف الطارئ.",
   },
 };
 
@@ -187,7 +180,7 @@ export function hataSayfasi(durum: number, lang: string, baslik: string, paragra
 export function exportHatasi(request: Request, durum: number, kod: ExportHataKodu, locale: SayfaDili, slug: string): Response {
   if (!tarayicidan(request)) return Response.json({ error: kod }, { status: durum, headers: hataBasliklari(durum) });
   const m = METIN[locale][tur(kod)];
-  return hataSayfasi(durum, locale, m.baslik, [m.metin, `<strong>${METIN[locale].acil}</strong>`, `<a href="/p/${slug}">${m.geri}</a>`]);
+  return hataSayfasi(durum, locale, m.baslik, [m.metin, `<strong>${SISTEM_METNI[locale].acil}</strong>`, `<a href="/p/${slug}">${m.geri}</a>`]);
 }
 
 /**
@@ -197,5 +190,5 @@ export function exportHatasi(request: Request, durum: number, kod: ExportHataKod
 export function geciciHata(request: Request, locale: SayfaDili): Response {
   if (!tarayicidan(request)) return Response.json({ error: "unavailable" }, { status: 503, headers: hataBasliklari(503) });
   const m = METIN[locale].gecici;
-  return hataSayfasi(503, locale, m.baslik, [m.metin, `<strong>${METIN[locale].acil}</strong>`]);
+  return hataSayfasi(503, locale, m.baslik, [m.metin, `<strong>${SISTEM_METNI[locale].acil}</strong>`]);
 }

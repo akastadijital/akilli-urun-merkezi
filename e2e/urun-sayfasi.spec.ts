@@ -41,6 +41,23 @@ test.describe("/p/pk-200 (ürün QR sayfası)", () => {
     await page.goto("/p/yok-boyle-urun");
     await expect(page.getByText(/404|could not be found|not found/i).first()).toBeVisible();
   });
+
+  test("bulunamadı sayfası yalnızca telefonun ya da seçilen dilde; makine sayfasında acil durum satırı var", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "fr-FR" });
+    const page = await ctx.newPage();
+    await page.goto("/p/yok-boyle-urun");
+    await expect(page.getByText("Page introuvable.")).toBeVisible();
+    await expect(page.getByText("bouton d’arrêt d’urgence")).toBeVisible();
+    await expect(page.getByText("Page not found")).toHaveCount(0);
+    await page.goto("/p/yok-boyle-urun?dil=ar");
+    await expect(page.locator('main [lang="ar"][dir="rtl"]')).toBeVisible();
+    await expect(page.locator("main [lang]")).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.goto("/boyle-bir-sayfa-yok");
+    await expect(page.getByText("Page introuvable.")).toBeVisible();
+    await expect(page.getByText("arrêt d’urgence")).toHaveCount(0);
+    await ctx.close();
+  });
 });
 
 test("/c/ornek-makine firma QR'ı ürünü listeler ve ürün sayfasına götürür", async ({ page }) => {
