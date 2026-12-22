@@ -7,6 +7,9 @@
  */
 export const AZAMI_SOHBET_GOVDE = 64 * 1024;
 
+/** /api/foto gövde sınırı: tarayıcı fotoğrafı 1568 px JPEG'e küçültür (≲1 MB); base64 ile pay bırakılır. */
+export const AZAMI_FOTO_GOVDE = 3 * 1024 * 1024;
+
 export type GovdeSonucu = { tur: "tamam"; metin: string } | { tur: "buyuk" } | { tur: "hata" };
 
 export async function sinirliGovdeOku(request: Request, azamiBayt: number): Promise<GovdeSonucu> {

@@ -3,6 +3,7 @@ import {
   TRACK_EVENT_NAMES,
   type ChatRequest,
   type ChatTurn,
+  type HandoffReason,
   type TrackEvent,
   type TrackEventName,
 } from "./contracts";
@@ -45,10 +46,79 @@ export function parseTrackEvent(input: unknown): TrackEvent | null {
   return { event: event as TrackEventName, productSlug, locale: loc, sessionId };
 }
 
+function gecmisOku(history: unknown): ChatTurn[] | null {
+  if (!Array.isArray(history) || history.length > MAX_HISTORY) return null;
+  const turns: ChatTurn[] = [];
+  for (const t of history) {
+    if (!isRecord(t) || (t.role !== "user" && t.role !== "assistant") || typeof t.text !== "string") return null;
+    if (t.text.length > MAX_TURN_LENGTH) return null;
+    turns.push({ role: t.role, text: t.text });
+  }
+  return turns;
+}
+
+const NEDENLER: HandoffReason[] = ["not_found", "tried", "safety", "price", "technical", "request"];
+
+export interface ServisOzetiGovdesi {
+  productSlug: string;
+  sessionId: string;
+  history: ChatTurn[];
+  neden: HandoffReason;
+  denenen?: string[];
+  parca?: string;
+  demo?: boolean;
+}
+
+/** `POST /api/servis-ozeti` gövdesi; geçersizse null. */
+export function parseServisOzeti(input: unknown): ServisOzetiGovdesi | null {
+  if (!isRecord(input)) return null;
+  const { productSlug, sessionId, history, neden, denenen, parca, demo } = input;
+  if (typeof productSlug !== "string" || !SLUG.test(productSlug) || typeof sessionId !== "string" || !SESSION.test(sessionId)) return null;
+  const turns = gecmisOku(history);
+  if (!turns || !NEDENLER.includes(neden as HandoffReason)) return null;
+  if (denenen !== undefined && (!Array.isArray(denenen) || denenen.length > 12 || !denenen.every((d) => typeof d === "string" && d.length <= MAX_TURN_LENGTH)))
+    return null;
+  if (parca !== undefined && (typeof parca !== "string" || parca.length > 100)) return null;
+  return {
+    productSlug,
+    sessionId,
+    history: turns,
+    neden: neden as HandoffReason,
+    ...(denenen ? { denenen: denenen as string[] } : {}),
+    ...(parca ? { parca } : {}),
+    ...(demo === true ? { demo: true } : {}),
+  };
+}
+
+export interface FotoGovdesi {
+  sessionId: string;
+  lang: string;
+  gorsel: { tur: "image/jpeg" | "image/png" | "image/webp"; veri: string };
+}
+
+/** Dosya imzası (base64'ün başı): bildirilen türle aynı olmalı. */
+const IMZA: Record<FotoGovdesi["gorsel"]["tur"], RegExp> = {
+  "image/jpeg": /^\/9j\//,
+  "image/png": /^iVBORw0KGgo/,
+  "image/webp": /^UklGR/,
+};
+
+/** `POST /api/foto` gövdesi; geçersizse null. */
+export function parseFoto(input: unknown): FotoGovdesi | null {
+  if (!isRecord(input) || !isRecord(input.gorsel)) return null;
+  const { sessionId, lang } = input;
+  const { tur, veri } = input.gorsel;
+  if (typeof sessionId !== "string" || !SESSION.test(sessionId) || typeof lang !== "string" || !/^[a-z]{2}$/.test(lang)) return null;
+  if (typeof tur !== "string" || !Object.hasOwn(IMZA, tur) || typeof veri !== "string") return null;
+  const t = tur as FotoGovdesi["gorsel"]["tur"];
+  if (veri.length < 100 || !IMZA[t].test(veri) || !/^[A-Za-z0-9+/]+={0,2}$/.test(veri)) return null;
+  return { sessionId, lang, gorsel: { tur: t, veri } };
+}
+
 /** Geçerliyse ChatRequest, değilse null. */
 export function parseChatRequest(input: unknown): ChatRequest | null {
   if (!isRecord(input)) return null;
-  const { productSlug, locale, sessionId, question, partContext, demo, history, choiceChunkId } = input;
+  const { productSlug, locale, sessionId, question, partContext, demo, history, choiceChunkId, lang } = input;
   const loc = asLocale(locale);
   if (
     typeof productSlug !== "string" ||
@@ -67,15 +137,9 @@ export function parseChatRequest(input: unknown): ChatRequest | null {
   }
   if (demo !== undefined && typeof demo !== "boolean") return null;
   if (choiceChunkId !== undefined && (typeof choiceChunkId !== "string" || !CHUNK_ID.test(choiceChunkId))) return null;
-  const turns: ChatTurn[] = [];
-  if (history !== undefined) {
-    if (!Array.isArray(history) || history.length > MAX_HISTORY) return null;
-    for (const t of history) {
-      if (!isRecord(t) || (t.role !== "user" && t.role !== "assistant") || typeof t.text !== "string") return null;
-      if (t.text.length > MAX_TURN_LENGTH) return null;
-      turns.push({ role: t.role, text: t.text });
-    }
-  }
+  if (lang !== undefined && (typeof lang !== "string" || !/^[a-z]{2}$/.test(lang))) return null;
+  const turns = history === undefined ? [] : gecmisOku(history);
+  if (!turns) return null;
   return {
     productSlug,
     locale: loc,
@@ -85,5 +149,6 @@ export function parseChatRequest(input: unknown): ChatRequest | null {
     ...(partContext !== undefined ? { partContext } : {}),
     ...(demo === true ? { demo: true } : {}),
     ...(choiceChunkId !== undefined ? { choiceChunkId } : {}),
+    ...(lang !== undefined ? { lang } : {}),
   };
 }

@@ -218,6 +218,12 @@ const TABLO_SONU_ETIKET =
 const TABLO_YASAK = /\b(?:do not|don'?t|never|must not|nicht|niemals|asla)\b/;
 /** Arıza tablosu satırının belirti hücresi ("Problem:", "Symptom:", "Störung:", "Arıza:"), satır başında. */
 const ARIZA_SATIRI = /^(?:[^|]{0,60}\s)?(?:problem|symptom|fault|trouble|störung|fehler|arıza|sorun|belirti)\s*:/iu;
+/** Arıza tablosu satırının belirti hücresi ("Belirti: Metalik ses | Neden: …" -> "Metalik ses"); satır değilse null. */
+export function arizaBelirtisi(cumle: string): string | null {
+  const m = ARIZA_SATIRI.exec(cumle);
+  if (!m || !cumle.includes("|")) return null;
+  return cumle.slice(m.index + m[0].length).split("|")[0].trim();
+}
 export function uyariCumleleri(metin: string): string[] {
   const goruldu = new Set<string>();
   const sonuc: string[] = [];

@@ -2,7 +2,7 @@
 // yeni alan, sağlayıcı) bu metin aynı PR'da güncellenir. Hukuki görüş değildir: sözleşme öncesi avukata gösterilir.
 import type { Locale } from "./types";
 
-export const GIZLILIK_TARIHI = "2026-12-15";
+export const GIZLILIK_TARIHI = "2026-12-22";
 
 export interface GizlilikMetni {
   baslik: string;
@@ -41,12 +41,15 @@ export const gizlilik: Record<Locale, GizlilikMetni> = {
         maddeler: [
           "Sorunuz, yalnızca üreticinin onaylı kılavuzunda cevap aramak için işlenir; soru metni bu sistemde saklanmaz.",
           "Sistemde bir yapay zekâ hizmeti etkinse sorunuz ve aynı konuşmadaki önceki mesajlar, kılavuzda doğru bölümü bulmak ve cevabı yazmak için o hizmete iletilir; içindeki e-posta adresleri ve telefon numaraları maskelenir; ad ve adres gibi diğer bilgiler maskelenmez. Bu hizmet Avrupa Birliği dışındaki sunucularda çalışabilir ve iletilen metni kendi kurallarına göre işleyebilir.",
+          "Kılavuzun dilinden farklı bir dilde yazarsanız sorunuz ve cevap aynı hizmette çevrilir.",
+          "Fotoğraf gönderirseniz telefonunuzda küçültülür, konum gibi ek bilgileri silinir ve yalnızca ekrandaki yazıyı okumak ya da parçayı tanımak için aynı hizmete iletilir. Fotoğraf bu sistemde saklanmaz. Karede insan, belge ya da araç plakası olmasın.",
           "Lütfen sorunuza ad, telefon ya da e-posta yazmayın.",
         ],
       },
       {
         baslik: "Servise yazışma",
         maddeler: [
+          "Asistan sizi servise yönlendirdiğinde ya da siz \"Servise aktar\"a dokunduğunuzda konuşmanızdan kısa bir Türkçe özet hazırlanır (yapay zekâ hizmeti etkinse onunla). Özet saklanmaz; size gösterilir ve yalnızca siz gönderirseniz servise gider.",
           "\"Servise ulaşın\" ve \"Basılı kopya iste\" düğmeleri kendi WhatsApp'ınızı ya da e-posta uygulamanızı açar. Yazışma doğrudan üretici firmayla olur, bu sistemden geçmez ve burada saklanmaz.",
         ],
       },
@@ -90,12 +93,15 @@ export const gizlilik: Record<Locale, GizlilikMetni> = {
         maddeler: [
           "Your question is processed only to look for an answer in the manufacturer's approved manual; the question text is not stored in this system.",
           "If an AI service is enabled in the system, your question and the earlier messages of the same conversation are sent to that service to find the right section of the manual and to write the answer; any email addresses and phone numbers in them are masked; other details such as names or addresses are not. This service may run on servers outside the European Union and may handle the text under its own rules.",
+          "If you write in a language other than that of the manual, your question and the answer are translated by the same service.",
+          "If you send a photo, it is reduced in size on your phone, additional data such as the location is removed, and it is sent to the same service only to read the text on the display or to recognise the part. The photo is not stored in this system. Keep people, documents and vehicle number plates out of the picture.",
           "Please do not include your name, phone number or email in your question.",
         ],
       },
       {
         baslik: "Contacting service",
         maddeler: [
+          "When the assistant refers you to service, or you tap \"Hand over to service\", a short Turkish summary of your conversation is prepared (by the AI service, if enabled). The summary is not stored; it is shown to you and reaches the service only if you send it.",
           "The \"Contact service\" and \"Request a printed copy\" buttons open your own WhatsApp or email app. The conversation is directly with the manufacturer; it does not pass through or get stored in this system.",
         ],
       },
@@ -139,12 +145,15 @@ export const gizlilik: Record<Locale, GizlilikMetni> = {
         maddeler: [
           "Ihre Frage wird nur verarbeitet, um in der freigegebenen Betriebsanleitung des Herstellers nach einer Antwort zu suchen; der Fragetext wird in diesem System nicht gespeichert.",
           "Ist im System ein KI-Dienst aktiviert, werden Ihre Frage und die früheren Nachrichten desselben Gesprächs an diesen Dienst übermittelt, um den passenden Abschnitt der Anleitung zu finden und die Antwort zu formulieren; E-Mail-Adressen und Telefonnummern darin werden maskiert, andere Angaben wie Namen oder Anschriften nicht. Dieser Dienst kann auf Servern außerhalb der Europäischen Union laufen und den übermittelten Text nach eigenen Regeln verarbeiten.",
+          "Schreiben Sie in einer anderen Sprache als der der Betriebsanleitung, werden Ihre Frage und die Antwort von demselben Dienst übersetzt.",
+          "Senden Sie ein Foto, wird es auf Ihrem Telefon verkleinert, Zusatzdaten wie der Standort werden entfernt, und es wird nur zum Lesen der Anzeige oder zum Erkennen des Teils an denselben Dienst übermittelt. Das Foto wird in diesem System nicht gespeichert. Bitte keine Personen, Dokumente oder Kfz-Kennzeichen fotografieren.",
           "Bitte geben Sie in Ihrer Frage keinen Namen, keine Telefonnummer und keine E-Mail an.",
         ],
       },
       {
         baslik: "Kontakt zum Service",
         maddeler: [
+          "Wenn der Assistent Sie an den Service verweist oder Sie \"An den Service übergeben\" antippen, wird aus Ihrem Gespräch eine kurze türkische Zusammenfassung erstellt (vom KI-Dienst, falls aktiviert). Sie wird nicht gespeichert, sondern Ihnen angezeigt, und erreicht den Service nur, wenn Sie sie senden.",
           "Die Schaltflächen \"Service kontaktieren\" und \"Gedrucktes Exemplar anfordern\" öffnen Ihr eigenes WhatsApp bzw. Ihre E-Mail-App. Die Kommunikation erfolgt direkt mit dem Hersteller; sie läuft nicht über dieses System und wird hier nicht gespeichert.",
         ],
       },

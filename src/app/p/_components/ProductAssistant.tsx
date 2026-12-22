@@ -26,12 +26,14 @@ export function ProductAssistant({
   title,
   show3d,
   serviceHref,
+  serviceEmail,
 }: {
   productSlug: string;
   locale: Locale;
   title: string;
   show3d: boolean;
   serviceHref: string | null;
+  serviceEmail?: string | null;
 }) {
   const [part, setPart] = useState<PartTag | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
@@ -63,6 +65,7 @@ export function ProductAssistant({
           partLabel={part ? (labels[part] ?? null) : null}
           onClearPart={() => setPart(null)}
           serviceHref={serviceHref}
+          serviceEmail={serviceEmail}
         />
       </section>
     </>

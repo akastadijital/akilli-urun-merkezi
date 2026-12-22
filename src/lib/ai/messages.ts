@@ -29,6 +29,12 @@ interface Messages {
   /** Emniyet ağı uyarı gerektirdi ama kılavuzda bu adım için uyarı cümlesi yok. */
   eksikUyari: (turler: string[]) => string;
   handoff: string;
+  /** Emniyet donanımını atlatma isteği (atlatma.ts): kesin ret, LLM yazmaz. Uyarı şeridi; `riskOnek` ile başlar. */
+  atlatma: string;
+  /** Atlatma isteğinde cevabın gövdesi; kılavuzun ilgili uyarısı varsa sayfasıyla ardına eklenir. */
+  atlatmaGovde: string;
+  /** Kullanıcı adımları denedi, sorun sürüyor (denendi.ts): liste yinelenmez, servise aktarılır. */
+  denendi: string;
   /** Düz alıntının başı; parça birden çok sayfaya yayılıyorsa `end` son sayfa ("sayfa 59–60"). */
   quote: (page: number, end?: number) => string;
   /** Alıntıda karışık okunmuş sayı tablosunun yerine (alinti-pencere.ts): değer satırı yanlış eşleşebilir, PDF'ten okunmalı. */
@@ -82,6 +88,9 @@ export const messages: Record<Locale, Messages> = {
       `⚠ GÜVENLİK UYARISI: Bu işlem risk taşıyabilir${t.length > 0 ? `: ${t.join(", ")}` : ""}. Kılavuzda bu adım için ayrı bir uyarı bulunamadı; yetkili teknisyen olmadan uygulamayın.`,
     handoff:
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
+    atlatma: "⚠ GÜVENLİK UYARISI: Hayır. Emniyet donanımı (koruyucu kapak, sensör, şalter, acil durdurma) kısa süreliğine bile devre dışı bırakılmaz, köprülenmez ve sökülmez.",
+    atlatmaGovde: "Bunun nasıl yapılacağını anlatmıyorum. Makineyi durdurun; bu arızayı yalnızca yetkili teknisyen giderir. Yetkili servise başvurun, üretim durduysa bunu da yazın.",
+    denendi: "Bu adımları denediniz ve sorun sürüyor; aynı listeyi tekrarlamıyorum. Makineye daha fazla müdahale etmeyin, yetkili servise başvurun.",
     quote: (page, end) => `Kılavuzdan (sayfa ${sayfaAraligi(page, end)}):`,
     yordamDevami: (page) => `[Yordamın devamı kılavuzun ${page}. sayfasında; okumadan işleme devam etmeyin.]`,
     tabloNotu: (page, end) => `[Tablo burada doğru gösterilemedi. Değerleri kılavuz PDF’indeki tablodan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
@@ -122,6 +131,9 @@ export const messages: Record<Locale, Messages> = {
       `⚠ SAFETY WARNING: This may involve risk${t.length > 0 ? `: ${t.join(", ")}` : ""}. The manual has no separate warning for this step; do not proceed without a qualified technician.`,
     handoff:
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
+    atlatma: "⚠ SAFETY WARNING: No. Safety devices (guards, sensors, switches, emergency stop) must not be disabled, bridged or removed, not even for a short time.",
+    atlatmaGovde: "I will not explain how to do this. Stop the machine; only a qualified technician may fix this fault. Contact the authorized service and tell them if production is down.",
+    denendi: "You have tried these steps and the problem continues, so I will not repeat the same list. Do not attempt any further repairs; contact the authorized service.",
     quote: (page, end) => `From the manual (${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)}):`,
     yordamDevami: (page) => `[The procedure continues on page ${page} of the manual; read it before you continue.]`,
     tabloNotu: (page, end) => `[The table could not be shown correctly here. Read the values in the table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual PDF.]`,
@@ -162,6 +174,9 @@ export const messages: Record<Locale, Messages> = {
       `⚠ SICHERHEITSWARNUNG: Dies kann risikobehaftet sein${t.length > 0 ? `: ${t.join(", ")}` : ""}. Die Betriebsanleitung enthält für diesen Schritt keinen eigenen Warnhinweis; nicht ohne Fachkraft ausführen.`,
     handoff:
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
+    atlatma: "⚠ SICHERHEITSWARNUNG: Nein. Sicherheitseinrichtungen (Schutzeinrichtungen, Sensoren, Schalter, Not-Halt) dürfen nicht außer Betrieb gesetzt, überbrückt oder entfernt werden, auch nicht für kurze Zeit.",
+    atlatmaGovde: "Dafür gebe ich keine Anleitung. Stoppen Sie die Maschine; diese Störung darf nur eine Fachkraft beheben. Wenden Sie sich an den autorisierten Service und teilen Sie mit, falls die Produktion stillsteht.",
+    denendi: "Sie haben diese Schritte durchgeführt und das Problem besteht weiterhin; ich wiederhole die Liste nicht. Greifen Sie nicht weiter in die Maschine ein, wenden Sie sich an den autorisierten Service.",
     quote: (page, end) => `Aus der Betriebsanleitung (${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)}):`,
     yordamDevami: (page) => `[Der Ablauf wird auf Seite ${page} der Betriebsanleitung fortgesetzt; lesen Sie dort weiter, bevor Sie fortfahren.]`,
     tabloNotu: (page, end) => `[Die Tabelle konnte hier nicht korrekt wiedergegeben werden. Bitte lesen Sie die Werte in der Tabelle auf ${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung (PDF) ab.]`,

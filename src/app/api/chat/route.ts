@@ -2,12 +2,10 @@
 // Akış: doğrula -> hız sınırı -> onaylı kılavuz parçalarını getir -> ara -> (varsa LLM) -> kaynak sayfayla cevap.
 // Bilmiyorsa uydurmaz (handoff), riskte uyarı verir; chat_logs'a yalnızca konu özeti yazılır.
 import type { ChatAnswer, ChatRequest } from "@/lib/contracts";
-import { answerQuestion } from "@/lib/ai/answer";
-import { messages } from "@/lib/ai/messages";
+import { cokDilliCevap, kullaniciDili, sabitAktarma, sabitMetin } from "@/lib/ai/cok-dilli";
+import { ekDilMi } from "@/lib/ai/diller";
 import { pickProvider } from "@/lib/ai/provider";
-import { cevapDili } from "@/lib/ai/soru-dili";
 import { allowRequest, createRateLimiter } from "@/lib/ai/ratelimit";
-import { soruRiskli, soruRiskTurleri } from "@/lib/ai/risk";
 import { createDemoStore, createSupabaseLogger, createSupabaseStore, type ChatLogger, type ChunkStore } from "@/lib/ai/store";
 import { dagitikIzin, istemciIp } from "@/lib/hiz-siniri";
 import { AZAMI_SOHBET_GOVDE, sinirliGovdeOku } from "@/lib/govde";
@@ -44,34 +42,25 @@ const ULASILAMIYOR: Record<ChatRequest["locale"], string> = {
   de: "Der Assistent kann wegen eines technischen Problems gerade nicht auf die Betriebsanleitung zugreifen. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
 };
 
-// Hız sınırı: soru işlenmedi. Riskli soruda uyarı yine başta durur (aktarmaCevabi): kullanıcı tehlikeli işe uyarısız kalmaz.
-const HIZ_SINIRI: Record<ChatRequest["locale"], string> = {
-  tr: "Çok fazla soru sordunuz. Biraz sonra tekrar deneyin ya da yetkili servise başvurun.",
-  en: "You have asked too many questions. Please try again a little later or contact an authorized service.",
-  de: "Sie haben zu viele Fragen gestellt. Bitte versuchen Sie es etwas später erneut oder wenden Sie sich an den autorisierten Service.",
-};
-
-const hizSiniriCevabi = (req: ChatRequest) =>
-  Response.json({ error: "rate_limited", ...aktarmaCevabi(req, HIZ_SINIRI[req.locale]) }, { status: 429 });
-
 /**
- * Kılavuza ulaşılamadığında (servis anahtarı yok, iç hata, veritabanı zaman aşımı) cevap: uydurmaz, servise aktarır.
- * Riskli soruda kırmızı uyarı yine başta durur; normal yoldaki kural (src/lib/ai/answer.ts): risk konuşmanın HERHANGİ bir
- * kullanıcı turunda sayılır, uyarı riskin türünü söyler. Kılavuz okunamadığı için 3D'de seçili parçanın risk bayrağı bilinmez:
- * şüphede uyar, parça etiketinin kendisi de taranır (örn. basinc_sensoru, isitici, elektrik_panosu).
+ * Kılavuza sorulamadan verilen cevap (hız sınırı, servis anahtarı yok, iç hata, veritabanı zaman aşımı): uydurmaz, servise
+ * aktarır; kullanıcının dilinde. Riskli soruda kırmızı uyarı yine başta durur: risk konuşmanın HERHANGİ bir kullanıcı turunda
+ * sayılır, 3D'de seçili parçanın etiketi de taranır (örn. basinc_sensoru, isitici). tr/en/de dışındaki dilde risk okunamadığı
+ * için uyarı her zaman vardır (şüphede uyar).
  */
-function aktarmaCevabi(req: ChatRequest, metin: string = ULASILAMIYOR[req.locale]): ChatAnswer {
-  const msg = messages[req.locale];
-  const metinler = [
+function aktarmaCevabi(req: ChatRequest, metin?: string): ChatAnswer {
+  const dil = kullaniciDili(req);
+  const yerel = dil === "tr" || dil === "de" ? ULASILAMIYOR[dil] : ekDilMi(dil) ? sabitMetin(dil).teknikSorun : ULASILAMIYOR.en;
+  return sabitAktarma(dil, metin ?? yerel, [
     req.question,
     ...(req.history ?? []).filter((t) => t.role === "user").map((t) => t.text),
     ...(req.partContext ? [req.partContext.split("_").join(" ")] : []),
-  ];
-  if (!metinler.some((s) => soruRiskli(s))) return { answer: metin, sources: [], risk: false, handoff: true };
-  const turler = soruRiskTurleri(metinler.join(" "));
-  const uyari = turler.length > 0 ? msg.riskTurlu(turler.map((t) => msg.riskAdi[t])) : msg.risk;
-  return { answer: `${uyari}\n\n${metin}`, sources: [], risk: true, handoff: true, warning: uyari };
+  ]);
 }
+
+// Hız sınırı: soru işlenmedi; riskli soruda uyarı yine başta durur.
+const hizSiniriCevabi = (req: ChatRequest) =>
+  Response.json({ error: "rate_limited", ...aktarmaCevabi(req, sabitMetin(kullaniciDili(req)).hizSiniri) }, { status: 429 });
 
 /**
  * Tam kılavuzda en uzun yol ~105 sn (answer.ts DUZELTME_SON_MS + bir tam kılavuz çağrı payı, provider.ts); tarayıcı 120 sn bekler.
@@ -89,11 +78,9 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }
-  const gelen = parseChatRequest(body);
-  if (!gelen) return Response.json({ error: "invalid_request" }, { status: 400 });
-  // Cevap (ve aktarma/hız sınırı metinleri) sorunun dilinde; kılavuz ziyaretçinin açtığı sayfanın dilinden seçilir.
-  const sayfaDili = gelen.locale;
-  const req: ChatRequest = { ...gelen, locale: cevapDili(gelen) };
+  // Cevap (ve aktarma/hız sınırı metinleri) sorunun dilinde; kılavuz ziyaretçinin açtığı sayfanın dilinden (`locale`) seçilir.
+  const req = parseChatRequest(body);
+  if (!req) return Response.json({ error: "invalid_request" }, { status: 400 });
 
   if (!allowRequest(perSession, req.sessionId) || !allowRequest(perIp, clientIp(request)) || !allowRequest(globalCeiling, "tum")) {
     return hizSiniriCevabi(req);
@@ -120,11 +107,11 @@ export async function POST(request: Request) {
     const tanilar: string[] = [];
     const tani = taniAcik(request) ? (ad: string, veri: string) => void tanilar.push(`${ad}: ${veri}`) : undefined;
     const sor = () =>
-      answerQuestion(req, {
+      cokDilliCevap(req, {
         ...backend,
         log: req.demo ? undefined : backend.log,
         provider: pickProvider(),
-        sayfaDili,
+        sayfaDili: req.locale,
         // Ana yol tam kılavuz (kararlar.md 2026-12-20); AI_KILAVUZ_MODU=parca acil geri dönüş içindir.
         mod: process.env.AI_KILAVUZ_MODU === "parca" ? "parca" : "tam",
         ...(tani ? { tani } : {}),

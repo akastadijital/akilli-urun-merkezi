@@ -40,7 +40,8 @@ const DE_EK = /\b(?:ge\p{L}{3,}t|\p{L}{3,}ung|\p{L}{3,}keit|\p{L}{3,}lich)\b/giu
 
 const KUCUK: Record<Dil, string> = { tr: "tr-TR", en: "en-US", de: "de-DE" };
 
-export function soruDili(metin: string): Dil | null {
+/** Dil ve kanıt puanı (sözcük/harf sayısı): çeviri katmanı zayıf kanıtta (1) başka dil olasılığını da sorar (cok-dilli.ts). */
+export function soruDiliPuani(metin: string): { dil: Dil | null; puan: number } {
   const puan: Record<Dil, number> = { tr: 0, en: 0, de: 0 };
   for (const d of ["tr", "de"] as const) puan[d] += (metin.match(HARF[d]) ?? []).length * 2;
   for (const d of ["tr", "en", "de"] as const) {
@@ -55,9 +56,11 @@ export function soruDili(metin: string): Dil | null {
 
   const sirali = (Object.entries(puan) as [Dil, number][]).sort((a, b) => b[1] - a[1]);
   const [birinci, ikinci] = sirali;
-  if (birinci[1] < 1 || birinci[1] - ikinci[1] < 1) return null;
-  return birinci[0];
+  if (birinci[1] < 1 || birinci[1] - ikinci[1] < 1) return { dil: null, puan: birinci[1] };
+  return { dil: birinci[0], puan: birinci[1] };
 }
+
+export const soruDili = (metin: string): Dil | null => soruDiliPuani(metin).dil;
 
 // Sorunun dili belli değilse önceki kullanıcı turlarına bakılır; o da belli değilse sayfa dili kalır.
 export function cevapDili(req: Pick<ChatRequest, "question" | "history" | "locale">): Dil {

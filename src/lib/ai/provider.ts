@@ -14,6 +14,10 @@ export interface LlmIstek {
    * cevap kaybolmaz. Desteklemeyen sağlayıcı yok sayar; ayrıştırıcılar yine hoşgörülüdür (şemasız cevap da okunur).
    */
   sema?: Record<string, unknown>;
+  /** Çağrının süre payı (ms); verilmezse sağlayıcının kendi payı. Kısa yardımcı çağrılar (çeviri, özet) için. */
+  sureMs?: number;
+  /** Kullanıcının çektiği fotoğraf (tarayıcıda küçültülmüş, base64). Metinden önce gider; görüntü desteklemeyen sağlayıcı hata verir. */
+  gorsel?: { tur: "image/jpeg" | "image/png" | "image/webp"; veri: string };
 }
 
 export interface LlmProvider {
@@ -69,6 +73,7 @@ export function createClaudeProvider(
     onbellek: boolean | undefined,
     sema: Record<string, unknown> | undefined,
     sureMs: number,
+    gorsel: LlmIstek["gorsel"],
   ) =>
     fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -87,7 +92,17 @@ export function createClaudeProvider(
         max_tokens: 16000,
         // Tam kılavuz: kılavuz sistem metnindedir ve her soruda aynıdır; önbellekten okunur (~%10 fiyat, daha hızlı).
         system: onbellek ? [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] : system,
-        messages: [{ role: "user", content: user }],
+        messages: [
+          {
+            role: "user",
+            content: gorsel
+              ? [
+                  { type: "image", source: { type: "base64", media_type: gorsel.tur, data: gorsel.veri } },
+                  { type: "text", text: user },
+                ]
+              : user,
+          },
+        ],
         ...(sema ? { output_config: { format: { type: "json_schema", schema: sema } } } : {}),
       }),
       signal: AbortSignal.timeout(sureMs),
@@ -102,18 +117,19 @@ export function createClaudeProvider(
     onbellek: boolean | undefined,
     sema: Record<string, unknown> | undefined,
     bitis: number,
+    gorsel: LlmIstek["gorsel"],
   ): Promise<string> => {
     const kalan = () => Math.max(1, bitis - Date.now());
     const semali = sema && Date.now() >= semaKapaliBitis ? sema : undefined;
     let res: Response;
     try {
-      res = await istek(system, user, onbellek, semali, kalan());
+      res = await istek(system, user, onbellek, semali, kalan(), gorsel);
       if (!res.ok && res.status === 400 && semali) {
         const hata = await res.text().catch(() => "");
         if (!/output_config|json_schema|schema|format/i.test(hata)) throw new Error("Anthropic API 400");
         semaKapaliBitis = Date.now() + SEMA_ARA_MS;
         console.warn("Anthropic API yapılandırılmış çıktıyı reddetti (400); 10 dakika şemasız devam ediliyor.");
-        res = await istek(system, user, onbellek, undefined, kalan());
+        res = await istek(system, user, onbellek, undefined, kalan(), gorsel);
       }
     } catch (err) {
       // Ağ kopması (fetch TypeError) geçicidir; zaman aşımı (AbortSignal) değildir: pay zaten bitti.
@@ -157,10 +173,10 @@ export function createClaudeProvider(
   };
   return {
     name: `claude:${model}`,
-    async complete({ system, user, onbellek, sema }) {
-      const bitis = Date.now() + (onbellek ? TAM_CAGRI_PAYI_MS : CAGRI_PAYI_MS);
+    async complete({ system, user, onbellek, sema, sureMs, gorsel }) {
+      const bitis = Date.now() + (sureMs ?? (onbellek ? TAM_CAGRI_PAYI_MS : CAGRI_PAYI_MS));
       try {
-        return await dene(system, user, onbellek, sema, bitis);
+        return await dene(system, user, onbellek, sema, bitis, gorsel);
       } catch (err) {
         // Geçici hata bir kez, aynı süre payının kalanı içinde yeniden denenir: sohbetin en uzun süresi değişmez
         // (canlı ölçüm t2a: 152 sorudan birinde boş cevap, soru servise aktarıldı).
@@ -168,7 +184,7 @@ export function createClaudeProvider(
         if (bitis - Date.now() - err.bekle < YENIDEN_DENEME_ASGARI_MS) throw err;
         console.warn(`${err.message}; bir kez yeniden deneniyor.`);
         if (err.bekle > 0) await new Promise((r) => setTimeout(r, err.bekle));
-        return await dene(system, user, onbellek, sema, bitis);
+        return await dene(system, user, onbellek, sema, bitis, gorsel);
       }
     },
   };
@@ -178,7 +194,8 @@ export function createClaudeProvider(
 export function createGeminiProvider(apiKey: string, model = "gemini-3.8-flash"): LlmProvider {
   return {
     name: `gemini:${model}`,
-    async complete({ system, user }) {
+    async complete({ system, user, gorsel }) {
+      if (gorsel) throw new Error("Gemini sağlayıcısında görüntü desteği yok");
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {

@@ -34,7 +34,8 @@ export interface ChunkStore {
 export interface ChatLogEntry {
   productId: string | null;
   sessionId: string;
-  locale: Locale;
+  /** Kullanıcının yazdığı dil (ISO 639-1; sayfa dilleri dışında da olabilir: "pl") */
+  locale: string;
   /** Konu özeti (kılavuz bölüm başlığı); soru metni ASLA yazılmaz */
   topic: string | null;
   grounded: boolean;

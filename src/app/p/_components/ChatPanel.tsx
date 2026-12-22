@@ -1,11 +1,13 @@
 "use client";
 // Sahip: A. Servis asistanı paneli. Demo sayfası (B) da bunu import eder (docs/sozlesmeler.md bölüm 5); prop imzası değişirse B'ye haber.
 // Kişisel veri: soru metni yalnızca /api/chat'e gider; ölçüme (track) metin GİTMEZ.
-import { useEffect, useId, useRef, useState } from "react";
-import type { ChatAnswer, PartTag } from "@/lib/contracts";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import type { ChatAnswer, HandoffReason, PartTag } from "@/lib/contracts";
 import type { Locale } from "@/lib/types";
 import { track } from "@/modules/olcum";
-import { chatStrings } from "./chat-strings";
+import { chatStrings, type ChatStrings } from "./chat-strings";
+import { FotoSor, okumadanSoru } from "./FotoSor";
+import { ServisKarti } from "./ServisKarti";
 import { ozetBirlestir, servisBaglantisi } from "./servis-mesaji";
 import { cevapGovdesi, uyariMetni } from "./uyari";
 import { denenenOzeti, KontrolKarti } from "./KontrolKarti";
@@ -24,6 +26,8 @@ export interface ChatPanelProps {
   onClearPart?: () => void;
   /** Servise ulaş bağlantısı (WhatsApp vb.); bilmiyor/hata durumunda gösterilir */
   serviceHref?: string | null;
+  /** Firmanın servis e-postası: Türkçe servis özeti WhatsApp yanında e-postayla da gönderilebilir */
+  serviceEmail?: string | null;
   /** Boş sohbette tek dokunuşla sorulan hazır sorular (yalnızca tanıtım demosu) */
   ornekSorular?: string[];
 }
@@ -53,12 +57,46 @@ export function ServisDugmesi({ href, etiket }: { href: string; etiket: string }
   );
 }
 
-export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, onClearPart, serviceHref, ornekSorular }: ChatPanelProps) {
-  const t = chatStrings[locale];
+/** Sayfa dilleri dışında arayüz metni olan diller (chat-strings-ek.ts; gerekince indirilir). */
+const EK_ARAYUZ = ["fr", "es", "it", "pl", "ru", "ar"];
+const abonelikYok = () => () => {};
+/** Telefonun dili ek dillerden biriyse kodu, değilse null (sunucuda bilinmez). */
+const telefonEkDili = (): string | null => {
+  const ilk = (navigator.language ?? "").slice(0, 2).toLowerCase();
+  return EK_ARAYUZ.includes(ilk) ? ilk : null;
+};
+const yon = (dil: string) => (["ar", "fa", "he", "ur"].includes(dil) ? "rtl" : "ltr");
+
+/** Cevap beklenirken ne yapıldığı: uzun bekleyişte durum satırı ilerler (operatör donduğunu sanmasın). */
+function Bekleyis({ t }: { t: ChatStrings }) {
+  const [adim, setAdim] = useState(0);
+  useEffect(() => {
+    const z = [setTimeout(() => setAdim(1), 4000), setTimeout(() => setAdim(2), 12_000)];
+    return () => z.forEach(clearTimeout);
+  }, []);
+  return (
+    <div className="text-sm text-neutral-500">
+      <p>{t.sending}</p>
+      {adim > 0 && <p>{t.sendingLong[adim - 1]}</p>}
+    </div>
+  );
+}
+
+export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, onClearPart, serviceHref, serviceEmail, ornekSorular }: ChatPanelProps) {
+  // Arayüz dili: telefonun dili ek dillerden biriyse o; kullanıcı başka dilde yazarsa son cevabın dili. İlk çizim sayfa dilinde.
+  const [ek, setEk] = useState<Record<string, ChatStrings> | null>(null);
+  const telefonDili = useSyncExternalStore(abonelikYok, telefonEkDili, () => null);
+  /** "Servise aktar"a basıldığında konuşmanın uzunluğu; yeni soru sorulunca kapanır. */
+  const [talep, setTalep] = useState<number | null>(null);
+  const metinler = (dil: string | null | undefined): ChatStrings =>
+    dil && Object.hasOwn(chatStrings, dil) ? chatStrings[dil as Locale] : ((dil && ek?.[dil]) || chatStrings[locale]);
   const inputId = useId();
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
+  const sonDil = [...messages].reverse().find((m): m is Extract<Msg, { role: "assistant" }> => m.role === "assistant" && !!m.answer?.lang)?.answer?.lang;
+  const dil = sonDil ?? telefonDili ?? locale;
+  const t = metinler(dil);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -67,6 +105,16 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     if (messages.length === 0 && !busy) return;
     endRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [messages, busy]);
+
+  useEffect(() => {
+    if (ek || !EK_ARAYUZ.includes(dil)) return;
+    let birakildi = false;
+    // İndirilemezse (zayıf ağ) panel sayfa dilinde kalır; cevabın dili bundan etkilenmez.
+    import("./chat-strings-ek").then((m) => !birakildi && setEk(m.ekChatStrings)).catch(() => {});
+    return () => {
+      birakildi = true;
+    };
+  }, [dil, ek]);
 
   // Yavaş telefonda kullanıcı sayfa etkileşimli olmadan yazmaya başlayabilir. Giriş denetimsiz (defaultValue):
   // hidrasyon yazılanı silmez; burada state'e alınır, Gönder düğmesi açılır.
@@ -81,7 +129,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
   }
 
   /** `choiceChunkId`: kullanıcı bir seçeneğe dokunduysa o seçeneğin kılavuz parçası (sunucuya ipucu, docs/sozlesmeler.md). */
-  async function ask(text: string, choiceChunkId?: string) {
+  /** `ozgun`: çevrilmiş seçeneğe dokunulduysa kılavuz dilindeki seçenek metni ve cevabın dili (sunucuya o gider). */
+  async function ask(text: string, choiceChunkId?: string, ozgun?: { metin: string; dil: string }) {
     const q = text.trim();
     if (!q || busy) return;
     setQuestion("");
@@ -90,6 +139,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
     const history = gecmisKur(messages);
     const parca = partContext ? (partLabel ?? partContext.replace(/_/g, " ")) : undefined;
     setMessages((m) => [...m, { role: "user", text: q, ...(parca ? { parca } : {}) }]);
+    setTalep(null);
     setBusy(true);
     track({ event: "chat_question", productSlug, locale });
 
@@ -107,7 +157,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
           productSlug,
           locale,
           sessionId: sessionId(),
-          question: q,
+          question: ozgun?.metin ?? q,
+          ...(ozgun ? { lang: ozgun.dil } : {}),
           ...(history.length > 0 ? { history } : {}),
           ...(partContext ? { partContext } : {}),
           ...(demo ? { demo: true } : {}),
@@ -151,21 +202,44 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
       .find((x): x is Extract<Msg, { role: "user" }> => x.role === "user");
   }
 
-  function service(i: number, kontrolOzeti?: string) {
-    const m = messages[i];
-    let href = serviceHref ?? null;
-    if (href && m.role === "assistant" && (m.answer?.handoff || kontrolOzeti)) {
-      const soru = oncekiSoru(i);
-      const adres = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : undefined;
-      const ozet = ozetBirlestir(soru?.parca, kontrolOzeti ?? m.answer?.serviceSummary, t.summaryPart);
-      href = servisBaglantisi(href, { soru: soru?.text, ozet, adres, etiket: t.serviceLines });
-    }
-    if (!href) return null;
-    return <ServisDugmesi href={href} etiket={t.contactService} />;
+  /** Sabit servis bağlantısı: soru, arıza özeti ve ürün sayfası ekli (Türkçe özet hazırlanamazsa kullanılır). */
+  function sabitBaglanti(i: number, ozetMetni?: string): string | null {
+    const soru = oncekiSoru(i);
+    const adres = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : undefined;
+    return servisBaglantisi(serviceHref, { soru: soru?.text, ozet: ozetMetni, adres, etiket: t.serviceLines });
   }
 
+  /** Servise aktarma kartı: konuşmanın o ana kadarki Türkçe özeti, WhatsApp ve e-posta düğmesi. `i`: hangi cevaba kadar. */
+  function servis(i: number, neden: HandoffReason, ek?: { denenen?: string[]; sabitOzet?: string }) {
+    const m = messages[i];
+    const soru = oncekiSoru(i + 1);
+    const yedekOzet = ozetBirlestir(soru?.parca, ek?.sabitOzet ?? (m?.role === "assistant" ? m.answer?.serviceSummary : undefined), t.summaryPart);
+    return (
+      <ServisKarti
+        t={t}
+        productSlug={productSlug}
+        demo={demo}
+        neden={neden}
+        gecmis={gecmisKur(messages.slice(0, i + 1))}
+        denenen={ek?.denenen?.slice(0, 12).map((x) => x.slice(0, 500))}
+        parca={soru?.parca?.slice(0, 100)}
+        serviceHref={serviceHref}
+        serviceEmail={serviceEmail}
+        yedekHref={sabitBaglanti(i + 1, yedekOzet)}
+        yedekOzet={yedekOzet}
+      />
+    );
+  }
+
+  const son = messages.at(-1);
+  // Konuşma sürerken her an servise aktarılabilir (son cevap zaten aktarmaysa kart oradadır).
+  const aktarilabilir = !busy && talep === null && son?.role === "assistant" && !son.failed && !son.answer?.handoff && messages.some((m) => m.role === "user");
+  // 3D'de parçaya dokunuldu ve o parça için henüz soru sorulmadı: tek dokunuşluk sorular.
+  const parcaAdi = partContext ? (partLabel ?? partContext.replace(/_/g, " ")) : null;
+  const parcaSorulari = !busy && parcaAdi !== null && !messages.some((m) => m.role === "user" && m.parca === parcaAdi);
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" lang={dil} dir={yon(dil)}>
       {partContext && (
         <p data-testid="sohbet-parca" className="flex items-center justify-between gap-2 rounded-lg bg-neutral-100 px-3 py-2 text-sm dark:bg-neutral-900">
           <span>
@@ -179,7 +253,22 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
         </p>
       )}
 
-      {ornekSorular && messages.length === 0 && (
+      {parcaSorulari && (
+        <div data-testid="sohbet-parca-sorulari" className="flex flex-col gap-2">
+          {t.partQuestions.map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => void ask(q)}
+              className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-start text-sm font-medium dark:border-neutral-700"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {ornekSorular && messages.length === 0 && !parcaSorulari && (
         <div data-testid="sohbet-ornek-sorular" className="flex flex-col gap-2">
           {ornekSorular.map((q) => (
             <button
@@ -187,7 +276,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
               type="button"
               disabled={busy}
               onClick={() => void ask(q)}
-              className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-left text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
+              className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-start text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
             >
               {q}
             </button>
@@ -196,22 +285,31 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
       )}
 
       <div aria-live="polite" className="flex flex-col gap-3">
-        {messages.map((m, i) =>
-          m.role === "user" ? (
+        {messages.map((m, i) => {
+          if (m.role === "user")
+            return (
             <div
               key={i}
-              className="ml-8 max-w-full self-end rounded-lg bg-neutral-900 px-3 py-2 text-sm break-words text-white [overflow-wrap:anywhere] dark:bg-white dark:text-neutral-900"
+              dir="auto"
+              className="ms-8 max-w-full self-end rounded-lg bg-neutral-900 px-3 py-2 text-sm break-words text-white [overflow-wrap:anywhere] dark:bg-white dark:text-neutral-900"
             >
               <span className="sr-only">{t.you}: </span>
               {m.text}
             </div>
-          ) : (
+            );
+          // Cevabın etiketleri cevabın dilinde: konuşma ortasında dil değişirse eski cevaplar kendi dilinde kalır.
+          const cevapDili = m.answer?.lang ?? dil;
+          const ct = m.answer?.lang ? metinler(m.answer.lang) : t;
+          const adimlar = m.answer && !m.answer.checks ? m.answer.steps : undefined;
+          return (
             <div
               key={i}
+              lang={cevapDili}
+              dir={yon(cevapDili)}
               className={
                 m.answer?.risk
-                  ? "mr-4 overflow-hidden rounded-lg border border-red-700 text-sm dark:border-red-400"
-                  : "mr-4 rounded-lg border border-neutral-200 px-3 py-2 text-sm dark:border-neutral-800"
+                  ? "me-4 overflow-hidden rounded-lg border border-red-700 text-sm dark:border-red-400"
+                  : "me-4 rounded-lg border border-neutral-200 px-3 py-2 text-sm dark:border-neutral-800"
               }
             >
               {m.answer?.risk && (
@@ -226,16 +324,33 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                 </p>
               )}
               <div className={m.answer?.risk ? "px-3 py-2" : undefined}>
-              <span className="sr-only">{t.assistant}: </span>
+              <span className="sr-only">{ct.assistant}: </span>
               {m.answer?.checks && !m.answer.handoff ? (
                 // Adım adım kontrol: maddeler tek tek açılır (her biri kendi sayfasıyla); genel kaynak listesi gösterilmez.
                 <KontrolKarti
                   checks={m.answer.checks}
-                  t={t}
+                  t={ct}
                   onTukendi={() => track({ event: "chat_escalation", productSlug, locale })}
-                  servis={service(i, denenenOzeti(m.answer.checks, t))}
+                  servis={servis(i, "tried", { denenen: m.answer.checks.items.map((x) => x.text), sabitOzet: denenenOzeti(m.answer.checks, ct) })}
                   risk={m.answer.risk}
                 />
+              ) : adimlar && adimlar.length > 0 ? (
+                // Her cümle kendi kılavuz sayfasıyla; bölüm adları altta kaynak listesinde.
+                <ul data-testid="sohbet-adimlar" className="flex flex-col gap-2">
+                  {adimlar.map((a, k) => (
+                    <li key={k} className="flex gap-2">
+                      {a.no !== undefined && <span className="min-w-5 font-semibold tabular-nums">{a.no}.</span>}
+                      <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                        {a.text}{" "}
+                        {a.sources.map((k2) => (
+                          <span key={k2.chunkId} className="whitespace-nowrap text-xs text-neutral-600 dark:text-neutral-400">
+                            ({ct.pageChip(k2.pageStart, k2.pageEnd)})
+                          </span>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">{m.answer ? cevapGovdesi(m.answer, m.text) : m.text}</p>
               )}
@@ -243,7 +358,7 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                 <ul className="mt-2 flex flex-col gap-1 text-xs opacity-80">
                   {m.answer.sources.map((s) => (
                     <li key={s.chunkId}>
-                      {t.source(s.pageStart, s.pageEnd)}
+                      {ct.source(s.pageStart, s.pageEnd)}
                       {s.sectionTitle ? ` · ${s.sectionTitle}` : ""}
                     </li>
                   ))}
@@ -259,27 +374,48 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
                         key={c}
                         type="button"
                         disabled={busy}
-                        onClick={() => void ask(c, kaynak?.chunkId)}
-                        className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-left text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
+                        onClick={() => {
+                          const oz = m.answer?.original?.choices?.[k];
+                          void ask(c, kaynak?.chunkId, oz && m.answer?.lang ? { metin: oz, dil: m.answer.lang } : undefined);
+                        }}
+                        className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-start text-sm font-medium disabled:opacity-40 dark:border-neutral-700"
                       >
                         {c}
-                        {kaynak && <span className="ml-2 text-xs font-normal opacity-70">{t.choicePage(kaynak.pageStart, kaynak.pageEnd)}</span>}
+                        {kaynak && <span className="ms-2 text-xs font-normal opacity-70">{ct.choicePage(kaynak.pageStart, kaynak.pageEnd)}</span>}
                       </button>
                     );
                   })}
                 </div>
               )}
-              {m.answer?.handoff && ozetBirlestir(oncekiSoru(i)?.parca, m.answer.serviceSummary, t.summaryPart) && (
-                <p data-testid="sohbet-ozet" className="mt-2 text-xs break-words opacity-80 [overflow-wrap:anywhere]">
-                  {t.summary}: {ozetBirlestir(oncekiSoru(i)?.parca, m.answer.serviceSummary, t.summaryPart)}
-                </p>
+              {m.answer?.original && !m.answer.handoff && (
+                // Çeviri her zaman denetlenebilir: kılavuz dilindeki doğrulanmış metin bir dokunuş uzakta.
+                <details className="mt-2 text-xs">
+                  <summary className="flex min-h-11 cursor-pointer items-center underline">{ct.original}</summary>
+                  <p lang={m.answer.original.lang} dir={yon(m.answer.original.lang)} className="whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                    {m.answer.original.text}
+                  </p>
+                </details>
               )}
-              {(m.failed || m.answer?.handoff) && service(i)}
+              {m.answer?.handoff && servis(i, m.answer.handoffReason ?? "not_found")}
+              {m.failed && !m.answer?.handoff && serviceHref && <ServisDugmesi href={serviceHref} etiket={ct.contactService} />}
               </div>
             </div>
-          ),
+          );
+        })}
+        {busy && <Bekleyis t={t} />}
+        {aktarilabilir && (
+          <button
+            type="button"
+            onClick={() => {
+              setTalep(messages.length);
+              track({ event: "chat_escalation", productSlug, locale });
+            }}
+            className="min-h-11 self-start text-sm font-medium underline"
+          >
+            {t.toService}
+          </button>
         )}
-        {busy && <p className="text-sm text-neutral-500">{t.sending}</p>}
+        {talep !== null && servis(talep - 1, "request")}
         <div ref={endRef} />
       </div>
 
@@ -296,6 +432,8 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
             maxLength={500}
             placeholder={t.placeholder}
             autoComplete="off"
+            dir="auto"
+            enterKeyHint="send"
             className="min-h-11 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-transparent px-3 text-base dark:border-neutral-700"
           />
           <button
@@ -306,7 +444,14 @@ export function ChatPanel({ productSlug, demo, locale, partContext, partLabel, o
             {t.send}
           </button>
         </div>
-        <p className="text-xs text-neutral-500">{demo ? t.privacyDemo : t.privacy}</p>
+        <FotoSor
+          t={t}
+          dil={dil}
+          mesgul={busy}
+          onOnay={(o) => void ask(okumadanSoru(o, t, question))}
+          onYaz={() => inputRef.current?.focus()}
+        />
+        <p className="text-xs text-neutral-500">{demo ? t.privacyDemo : t.privacy} {t.photoPrivacy}</p>
       </form>
     </div>
   );

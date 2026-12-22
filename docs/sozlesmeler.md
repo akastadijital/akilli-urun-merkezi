@@ -54,6 +54,12 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 **Ek (2026-12-15, `sozlesme`, alan değişmedi; A'nın denetim isteği):** `serviceSummary` artık seçili parçayı taşımaz ve etiketleri sayfa dilindedir: tr `kod: … · ilgili bölüm: …`, en `code: … · related section: …`, de `Code: … · zugehöriger Abschnitt: …` (önce her dilde Türkçe etiket ve ham parça etiketi, örn. `basinc_sensoru`). İstemci, servis mesajına ve özet satırına kullanıcıya gösterdiği parça adını (`partLabel`) kendi dilindeki etiketle ekler (`parça` / `part` / `Teil`); parça adı sunucuya gitmez. Kılavuz dili yedeği ürün sayfasıyla aynı: istenen dil yoksa `defaultLocale`, o da yoksa ilk yayındaki dil (`store.ts`). `chat_logs.topic` (panel, Türkçe) değişmedi.
 
+**Ek (2026-12-22, `sozlesme`; hepsi isteğe bağlı, geriye uyumlu):** `ChatAnswer.lang?` (cevabın dili, ISO 639-1; kullanıcının yazdığı dil, tr/en/de dışında da olabilir), `ChatAnswer.original?: { lang, text, choices? }` (cevap çevrildiyse kılavuz dilindeki doğrulanmış metin; istemci geçmişte asistan turu olarak bunu gönderir), `ChatAnswer.steps?: ChatStep[]` (`{ no?, text, sources[] }`: cevabın cümleleri, her biri kendi sayfasıyla; `checks` yoksa; `answer` yine tam metin), `ChatAnswer.handoffReason?` (`not_found` · `tried` · `safety` · `price` · `technical`; istemci kendi "Servise aktar" isteğinde `request` kullanır). `ChatRequest.lang?` yalnızca çevrilmiş seçeneğe dokunulunca: `question` = `original.choices[i]`, `lang` = cevabın dili.
+
+**Yeni uçlar (2026-12-22, A):**
+- `POST /api/servis-ozeti`: gövde `{ productSlug, sessionId, history, neden, denenen?, parca?, demo? }` → `{ metin, kaynak: "llm"|"sabit" }`. `metin` her zaman Türkçe düz metin. Saklanmaz, günlüğe yazılmaz. 400 / 404 / 413 / 429 / 503.
+- `POST /api/foto`: gövde `{ sessionId, lang, gorsel: { tur, veri(base64) } }` (en çok 3 MB; dosya imzası denetlenir) → `FotoOkuma`. `yeterli: false` ise içerik gelmez, `sorun` nedeni taşır. Fotoğraf saklanmaz.
+
 ## 4. Veri (gerçek şema: `supabase/migrations/`)
 
 | Tablo / görünüm | Sahip | Diğer taraf |
@@ -71,4 +77,4 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 
 ## 5. Demo sayfası (B) ↔ çekirdek (A)
 
-`/demo/<firma>/<model>` B'nindir ama çekirdeğin bileşenlerini (sohbet paneli, kılavuz indirme) A'nın export ettiği haliyle kullanır; kopyalamaz. A bu bileşenlerin prop imzasını değiştirirse B'ye haber verir. Sohbet paneli: `src/app/p/_components/ChatPanel.tsx` (`ChatPanelProps`: productSlug, locale, partContext?, partLabel?, onClearPart?, serviceHref?).
+`/demo/<firma>/<model>` B'nindir ama çekirdeğin bileşenlerini (sohbet paneli, kılavuz indirme) A'nın export ettiği haliyle kullanır; kopyalamaz. A bu bileşenlerin prop imzasını değiştirirse B'ye haber verir. Sohbet paneli: `src/app/p/_components/ChatPanel.tsx` (`ChatPanelProps`: productSlug, locale, partContext?, partLabel?, onClearPart?, serviceHref?, serviceEmail?, ornekSorular?).

@@ -14,6 +14,7 @@ export function DemoAsistan({
   locale,
   title,
   serviceHref,
+  serviceEmail,
   ornekSorular,
 }: {
   /** null: ürünün 3D modeli yok, yalnızca sohbet gösterilir */
@@ -22,6 +23,7 @@ export function DemoAsistan({
   locale: Locale;
   title: string;
   serviceHref: string | null;
+  serviceEmail?: string | null;
   /** Boş sohbette tek dokunuşla sorulan hazır sorular (tanıtım sitesinin örnek ürünü). */
   ornekSorular?: string[];
 }) {
@@ -43,6 +45,7 @@ export function DemoAsistan({
           partLabel={part ? (labels.get(part) ?? null) : null}
           onClearPart={() => setPart(null)}
           serviceHref={serviceHref}
+          serviceEmail={serviceEmail}
           ornekSorular={ornekSorular}
         />
       </section>
