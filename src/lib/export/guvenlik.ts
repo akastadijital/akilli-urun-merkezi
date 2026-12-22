@@ -3,6 +3,7 @@
 // Metin ÜRETİLMEZ ve KISALTILMAZ: yalnızca onaylı parçaların kendi metni (risk bilgisi kesilmez). Betik yok, dış kaynak yok.
 import { esc, safeHttpUrl, type ExportManual } from "./html";
 import { yon } from "@/lib/i18n";
+import { DEVAM } from "@/lib/manual/okuyucu";
 import type { SayfaDili } from "@/lib/types";
 
 const T: Record<
@@ -123,7 +124,7 @@ export function riskliBolumSayisi(m: Pick<ExportManual, "chunks">): number {
 export function renderSafetySheetHtml(m: ExportManual, productUrl: string | null): string {
   const t = T[m.locale];
   const url = safeHttpUrl(productUrl);
-  // Parçalar store'dan sayfa + özgün sırayla gelir; devam parçaları ("(part 2)") kendi başlıklarıyla kalır.
+  // Parçalar store'dan sayfa + özgün sırayla gelir; devam parçası bölümün adını taşır, işlemenin "(part 2)" işareti basılmaz.
   const risky = m.chunks.filter((c) => c.isRisk);
   const items = risky
     .map((c) => {
@@ -131,7 +132,7 @@ export function renderSafetySheetHtml(m: ExportManual, productUrl: string | null
         .split(/\n{2,}/)
         .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`)
         .join("\n");
-      return `<section>\n<h2>⚠ ${esc(c.sectionTitle || "—")} <small>${esc(t.page)} ${c.pageStart}</small></h2>\n${paras}\n</section>`;
+      return `<section>\n<h2>⚠ ${esc(c.sectionTitle.replace(DEVAM, "") || "—")} <small>${esc(t.page)} ${c.pageStart}</small></h2>\n${paras}\n</section>`;
     })
     .join("\n");
   const meta =

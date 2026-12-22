@@ -8,7 +8,8 @@ import type { LlmProvider } from "@/lib/ai/provider";
 import { DEVAM } from "@/lib/manual/okuyucu";
 import { EK_UYARI_ISARETI, ekUyariAyir } from "@/lib/manual/eksik-uyari";
 import type { Locale, SayfaDili } from "@/lib/types";
-import { terimIstemi, terimKusuru, type UrunTerimi } from "./terim-listesi";
+import { adDefteri, listeSatirlari, parcaAdi, type ParcaAdi } from "./parca-adi";
+import { gecenTerimler, terimIstemi, terimKusuru, type UrunTerimi } from "./terim-listesi";
 import { duzeyKusuru, terimMetni } from "./terimler";
 
 /** Bir çağrıdaki kaynak metin (karakter) ve cümle sayısı üst sınırı; aynı anda en çok bu kadar çağrı. */
@@ -95,6 +96,8 @@ export interface CeviriBilgisi {
   /** Makinenin adı ve modeli: aynı sözcük başka makinede başka şey demektir */
   urun?: string;
   terimler?: UrunTerimi[];
+  /** Kılavuzun daha önce çevrilmiş bölümlerindeki parça adları: liste birkaç bölüme yayılabilir */
+  adlar?: ParcaAdi[];
 }
 
 const system = (kaynakDili: Locale, dil: SayfaDili, { urun, terimler = [] }: CeviriBilgisi) =>
@@ -116,7 +119,7 @@ const kesme = (s: string, dil: SayfaDili) => (dil === "fr" || dil === "it" ? s.r
 
 /** Metinleri çevirir (sırayla aynı sayıda sonuç). LLM çağrısı düşerse hata fırlatır: yarım iş kaydedilmez. */
 export async function metinleriCevir(provider: LlmProvider, metinler: string[], kaynakDili: Locale, dil: SayfaDili, bilgi: CeviriBilgisi = {}): Promise<CevrilenMetin[]> {
-  const { urun, terimler = [] } = bilgi;
+  const { urun, terimler = [], adlar = [] } = bilgi;
   const yapilar = metinler.map((m, i) => ayir(m, metinler[i - 1], kaynakDili, dil));
   const hazirla = (c: string) => belirsizGider(c, kaynakDili);
   const cevrilecek = [...new Set(yapilar.flat().flatMap((p) => p.cumleler).filter((c) => HARF.test(c)).map(hazirla))];
@@ -152,6 +155,33 @@ export async function metinleriCevir(provider: LlmProvider, metinler: string[], 
     }
   };
   await Promise.all(Array.from({ length: Math.min(PARALEL, gruplar.length) }, isci));
+
+  // Başka bir parçanın adını almış satırlar yeniden çevrilir; yine çakışırsa insana kalır. Terim listesindeki parça adını korur.
+  const defter = adDefteri(kaynakDili, dil);
+  const adKusuru = (k: string, h: string) => {
+    const [kaynak, hedef] = [parcaAdi(k), parcaAdi(h)];
+    return kaynak && hedef ? defter.kusur({ kaynak, hedef }) : null;
+  };
+  adlar.forEach((x) => defter.kusur(x));
+  const listeli = (s: string) => gecenTerimler(s, terimler, kaynakDili).length > 0;
+  const satirlar = [...new Set(metinler.flatMap(listeSatirlari).map(hazirla))].filter((s) => sozluk.has(s));
+  const cakisan = [...satirlar.filter(listeli), ...satirlar.filter((s) => !listeli(s))].flatMap((s) => {
+    const neden = adKusuru(s, sozluk.get(s)!);
+    return neden ? [{ s, neden }] : [];
+  });
+  for (let i = 0; i < cakisan.length; i += GRUP_CUMLE) {
+    const grup = cakisan.slice(i, i + GRUP_CUMLE);
+    const r = await satirlariCevir(provider, grup.map((x) => x.s), kaynakDili, dil, {
+      ...secenek,
+      system: `${secenek.system}\nThese lines come from a parts list. Different parts must have different names, otherwise the customer orders the wrong part. Give each the technical name that tells it apart:\n${grup.map((x) => `${x.s.slice(0, 80)}: ${x.neden}`).join("\n")}`,
+      ekDenetim: (k, h) => secenek.ekDenetim(k, h) ?? adKusuru(k, h),
+    });
+    for (const [k, v] of r.ceviri) sozluk.set(k, kesme(v, dil));
+    for (const k of r.kusurlu) {
+      sozluk.delete(k.satir);
+      kusurlar.set(k.satir, { ...k, ceviri: kesme(k.ceviri, dil) });
+    }
+  }
 
   return yapilar.map((parcalar) => {
     const bulunan: CeviriKusuru[] = [];

@@ -156,6 +156,11 @@ describe("güvenlik föyü (2023/1230: temel güvenlik bilgisi baskıya hazır)"
     expect(html).not.toMatch(/<script|<link|src=|@import/i);
     expect(riskliBolumSayisi(base)).toBe(1);
   });
+  it("devam parçası bölümün adını taşır; işlemenin (part N) işareti basılmaz", () => {
+    const h = renderSafetySheetHtml({ ...base, chunks: [{ pageStart: 5, sectionTitle: "APRÈS UTILISATION (part 2)", isRisk: true, content: "x" }] }, null);
+    expect(h).toContain("⚠ APRÈS UTILISATION <small>");
+    expect(h).not.toContain("(part 2)");
+  });
   it("riskli bölüm yoksa genel uyarı + açıklama; geçersiz adres yazılmaz; eski revizyon işaretli", () => {
     const html = renderSafetySheetHtml(
       { ...base, superseded: true, chunks: [{ pageStart: 1, sectionTitle: "Giriş", isRisk: false, content: "x" }] },

@@ -1,6 +1,7 @@
 // Sahip: A. Panelde kılavuz çevirisi: saf kurallar (veritabanı yok). Bir öğe = kaynak kılavuzun bir bölümü ya da hata kodu.
 import { ceviriKusuru } from "@/lib/ai/cok-dilli";
 import { cumleleri, kilavuzKusuru, yasakli, type CeviriKusuru, type CevrilenMetin } from "@/lib/ceviri/cevir";
+import { adCiftleri, adDefteri } from "@/lib/ceviri/parca-adi";
 import type { Locale, SayfaDili } from "@/lib/types";
 
 export type OgeDurumu = "bekliyor" | "auto" | "review" | "human";
@@ -85,7 +86,8 @@ export function insanKusurlari(kaynak: Metinler, ceviri: Metinler, kaynakDili: L
       return [bak(s, cs[i]) ?? [], kc.some((x) => yasakli(x, kaynakDili)) ? "sentence count differs in a line with a prohibition" : []].flat();
     });
   });
-  return [...new Set(nedenler)];
+  const defter = adDefteri(kaynakDili, dil);
+  return [...new Set([...nedenler, ...adCiftleri(kaynak.metin, ceviri.metin).flatMap((x) => defter.kusur(x) ?? [])])];
 }
 
 const sade = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -110,6 +112,7 @@ const NEDENLER: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^not written in the target language$/, () => "Hedef dilde yazılmamış."],
   [/^the line must start with the number (.+)$/, (m) => `Satır başındaki ${m[1]} numarası yerinde değil.`],
   [/^the term list was not followed: (.+)$/, (m) => `Terim listesine uymuyor: ${m[1].replaceAll(" must be ", " için ")}`],
+  [/^"(.+)" is already the name of a different part: (.+)$/, (m) => `"${m[1]}" adı başka bir parçada da kullanılmış (${m[2]}); iki parçanın adı farklı olmalı.`],
   [/^the signal word must stay at the start as "(.+)"$/, (m) => `Uyarı sözcüğü değişmiş; "${m[1]}" olmalı.`],
   [/^meaning changed: not confirmed/, () => "İkinci denetim bu cümleyi doğrulamadı."],
   [/^meaning changed: (.+)$/, (m) => `Anlam farklı olabilir (denetçi notu, İngilizce): ${m[1]}`],
