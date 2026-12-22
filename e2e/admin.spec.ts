@@ -111,6 +111,14 @@ test("/admin/firmalar/<firma>/3d/<ürün>: önizleme, parçalar ve yükleme form
   await page.getByLabel("Yeni model yükle (eskisinin yerine geçer)").setInputFiles("public/3d/ornek-pk-200.glb");
   await page.getByRole("button", { name: "Denetle ve yayınla" }).click();
   await expect(page.getByTestId("3d-yukleme-sonucu")).toContainText("Sunucu anahtarı yok");
+  // Parça no ve stok formu: açılır, taşmaz, anahtarsız kayıt açıkça reddedilir.
+  const parca = page.getByTestId("parca-basinc_sensoru");
+  await parca.locator("summary").first().click();
+  await expect(parca.getByLabel("Parça numarası")).toHaveValue("200-PS-01");
+  await parca.getByText("Diğer dillerde adı").click();
+  await parca.getByLabel("Arapça").fill("مستشعر الضغط");
+  await parca.getByRole("button", { name: "Kaydet" }).click();
+  await expect(parca.getByRole("status")).toContainText("Sunucu anahtarı yok");
   // Panel önizlemesi ölçüm olayı göndermez.
   expect(olaylar).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

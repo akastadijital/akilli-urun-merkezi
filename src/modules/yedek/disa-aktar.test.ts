@@ -80,7 +80,7 @@ const temel = (): Kurulum => ({
       { id: "p1", company_id: "f1", slug: "urun-1", name: "Ürün", model: "U-1", serial_range: null, image_url: null, model_3d_url: null, status: "published", demo_until: null, target_locales: ["tr", "en"], declaration_url: `${YAYIN}firma/0123456789ab-beyan.pdf`, gtin: "00012345678905" },
       { id: "p2", company_id: "f1", slug: "demo-1", name: "Demo", model: "D-1", serial_range: null, image_url: null, model_3d_url: null, status: "draft", demo_until: "2999-01-01", target_locales: [], declaration_url: null },
     ],
-    parts: [{ product_id: "p1", tag: "filtre", label: "Filtre", sku: null }],
+    parts: [{ product_id: "p1", tag: "filtre", label: "Filtre", sku: "F-10", labels: { en: "Filter" }, stock_status: "stokta", lead_days: 2, stock_date: "2026-12-10" }],
     assets_3d: [],
     manuals: [
       { id: "m1", product_id: "p1", locale: "tr", revision: "1", published_at: "2026-12-01T00:00:00Z", pdf_url: `${YAYIN}firma/0123456789ab-kilavuz.pdf`, status: "published", created_at: "2026-11-30T00:00:00Z" },
@@ -105,6 +105,7 @@ describe("yedekOlustur", () => {
     expect(urunler[0].hedefDiller).toEqual(["tr", "en"]);
     expect(urunler[0].beyan).toMatch(/beyan\.pdf$/);
     expect(urunler[0].gtin).toBe("00012345678905");
+    expect(urunler[0].parcalar).toEqual([{ tag: "filtre", label: "Filtre", sku: "F-10", labels: { en: "Filter" }, stok: { durum: "stokta", gun: 2, tarih: "2026-12-10" } }]);
     expect(urunler[0].kilavuzlar[0].onay?.onaylayan).toBe("Üretici A.Ş.");
     expect(urunler[0].kilavuzlar[0].paket.hataKodlari[0]).toMatchObject({ kod: "E-1", cozumAdimlari: "Filtreyi temizleyin." });
     expect(yedek.taslaklar).toEqual([{ firma_slug: "firma", adim: 3, veri: { a: 1 } }]);

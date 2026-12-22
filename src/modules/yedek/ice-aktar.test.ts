@@ -258,3 +258,35 @@ describe("yedek: GTIN", () => {
     expect((await yedegiYukle(sb, ziple(ileGtin(g)))).tamam).toBe(false);
   });
 });
+
+describe("yedek: parça çevirileri ve stok", () => {
+  const ek = { labels: { en: "Filter" }, stok: { durum: "stokta", gun: 2, tarih: "2026-12-10" } };
+  const calistir = async (parca: Record<string, unknown>, eskiHedef: boolean) => {
+    const y = yedek([kil("draft", "r1")]);
+    (y.firmalar[0].urunler[0] as unknown as Record<string, unknown>).parcalar = [{ tag: "filtre", label: "Filtre", sku: "F-10", ...parca }];
+    const { sb } = sahteIstemci();
+    const yazilan: Record<string, unknown>[][] = [];
+    const from = sb.from.bind(sb);
+    (sb as unknown as { from: unknown }).from = (tablo: string) =>
+      tablo !== "parts"
+        ? from(tablo)
+        : {
+            upsert: async (v: Record<string, unknown>[]) => {
+              yazilan.push(v);
+              return { error: eskiHedef && "labels" in v[0] ? { message: "column labels does not exist" } : null };
+            },
+          };
+    return { s: await yedegiYukle(sb, ziple(y)), yazilan };
+  };
+  it("yedekteyse yazılır; eski yedekte yalnızca temel alanlar", async () => {
+    const a = await calistir(ek, false);
+    expect(a.yazilan).toEqual([[expect.objectContaining({ sku: "F-10", labels: { en: "Filter" }, stock_status: "stokta", lead_days: 2, stock_date: "2026-12-10" })]]);
+    const b = await calistir({}, false);
+    expect(Object.keys(b.yazilan[0][0]).sort()).toEqual(["label", "product_id", "sku", "tag"]);
+  });
+  it("migration'sız hedefte parça temel alanlarıyla yine gelir, eksik rapora yazılır", async () => {
+    const { s, yazilan } = await calistir(ek, true);
+    expect(yazilan).toHaveLength(2);
+    expect(JSON.stringify(s)).toContain("parça çevirileri ve stok yazılamadı");
+  });
+});

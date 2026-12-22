@@ -6,7 +6,8 @@ import { ModelViewer3D } from "@/modules/viewer3d/ModelViewer3D";
 import type { Model3D } from "@/modules/viewer3d/katalog";
 import { ANA_DUGME, DOSYA, GIRDI, IKINCIL_DUGME } from "../../../../kurulum/_bilesen/alanlar";
 import { SOLUK } from "../../../../_panel/stil";
-import { modelKaldir, modelYukle, parcalariEkle, type ParcaDurumu, type YuklemeDurumu } from "./eylemler";
+import { PARCA_CEVIRI_DILLERI, parcaCevirileri, type ParcaSatiri } from "@/lib/parca";
+import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, type ParcaBilgiDurumu, type ParcaDurumu, type YuklemeDurumu } from "./eylemler";
 
 const BOS_Y: YuklemeDurumu = { adim: "bos" };
 const BOS_P: ParcaDurumu = { adim: "bos" };
@@ -118,5 +119,79 @@ export function ParcaFormu({ firma, urun, etiketler }: { firma: string; urun: st
         {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? `${durum.eklenen} parça eklendi.` : null}
       </p>
     </form>
+  );
+}
+
+const DIL_ADI = { en: "İngilizce", de: "Almanca", fr: "Fransızca", it: "İtalyanca", es: "İspanyolca", ar: "Arapça" } as const;
+const BOS_B: ParcaBilgiDurumu = { adim: "bos" };
+
+/** Bir parçanın numarası, stoku ve adları. Son kullanıcı parçaya dokununca görür; talep mesajına parça numarası girer. */
+export function ParcaBilgiFormu({ firma, urun, parca }: { firma: string; urun: string; parca: ParcaSatiri }) {
+  const [durum, gonder, bekliyor] = useActionState(parcaKaydet, BOS_B);
+  const id = useId();
+  const ceviri = parcaCevirileri(parca.labels);
+  const alan = (ad: string, etiket: string, deger: string, ek?: { ipucu?: string; tur?: string; dil?: string; azami?: number }) => (
+    <div className="min-w-0">
+      <label htmlFor={`${id}-${ad}`} className="text-sm font-medium">
+        {etiket}
+      </label>
+      <input
+        id={`${id}-${ad}`}
+        name={ad}
+        type={ek?.tur ?? "text"}
+        min={ek?.tur === "number" ? 1 : undefined}
+        max={ek?.tur === "number" ? 365 : undefined}
+        maxLength={ek?.azami ?? 80}
+        defaultValue={deger}
+        lang={ek?.dil}
+        dir={ek?.dil === "ar" ? "rtl" : undefined}
+        placeholder={ek?.ipucu}
+        className={GIRDI}
+      />
+    </div>
+  );
+  return (
+    <details className="border-b py-1" data-testid={`parca-${parca.tag}`}>
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 text-sm">
+        <span className="font-medium">{parca.label}</span>
+        <span className={`font-mono text-xs ${SOLUK}`}>{parca.sku ?? "parça no yok"}</span>
+      </summary>
+      <form onSubmit={gonderici(gonder)} aria-busy={bekliyor} className="flex flex-col gap-3 pt-1 pb-4">
+        <input type="hidden" name="firma" value={firma} />
+        <input type="hidden" name="urun" value={urun} />
+        <input type="hidden" name="tag" value={parca.tag} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          {alan("ad", "Parça adı (Türkçe)", parca.label)}
+          {alan("sku", "Parça numarası", parca.sku ?? "", { ipucu: "Örn. 420-PS-01", azami: 64 })}
+          <div className="min-w-0">
+            <label htmlFor={`${id}-stok`} className="text-sm font-medium">
+              Stok durumu
+            </label>
+            <select id={`${id}-stok`} name="stok" defaultValue={parca.stock_status ?? ""} className={GIRDI}>
+              <option value="">Gösterme</option>
+              <option value="stokta">Stokta</option>
+              <option value="tedarik">Tedarik edilir</option>
+            </select>
+          </div>
+          {alan("gun", "Teslim süresi (iş günü)", parca.lead_days ? String(parca.lead_days) : "", { tur: "number" })}
+        </div>
+        <p className={`text-xs ${SOLUK}`}>
+          Stok bilgisi kaydedildiği günün tarihiyle gösterilir ve 30 gün sonra kendiliğinden gizlenir.
+          {parca.stock_date ? ` Son güncelleme: ${parca.stock_date}.` : ""}
+        </p>
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Diğer dillerde adı</summary>
+          <div className="grid gap-3 sm:grid-cols-2">{PARCA_CEVIRI_DILLERI.map((d) => <div key={d}>{alan(`ad_${d}`, DIL_ADI[d], ceviri[d] ?? "", { dil: d })}</div>)}</div>
+        </details>
+        <div>
+          <button type="submit" disabled={bekliyor} className={ANA_DUGME}>
+            {bekliyor ? "Kaydediliyor…" : "Kaydet"}
+          </button>
+        </div>
+        <p role="status" className="text-sm">
+          {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? "Kaydedildi." : null}
+        </p>
+      </form>
+    </details>
   );
 }

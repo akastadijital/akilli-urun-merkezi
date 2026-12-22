@@ -4,7 +4,9 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { parcaDenetle } from "@/lib/parca";
 import { getServiceSupabase } from "@/lib/supabase";
+import { bugunTr } from "@/lib/tarih";
 import { guvenliAd } from "@/modules/kurulum/dosya";
 import { SLUG } from "@/modules/panel/model3d";
 import { AZAMI_BAYT, ETIKET } from "@/modules/viewer3d/hazirlik";
@@ -150,4 +152,38 @@ export async function parcalariEkle(_onceki: ParcaDurumu, fd: FormData): Promise
   }
   yenile(firma, urun);
   return { adim: "tamam", eklenen: r.data?.length ?? 0 };
+}
+
+export type ParcaBilgiDurumu = { adim: "bos" } | { adim: "hata"; neden: string } | { adim: "tamam" };
+
+/** Parçanın adı, çevirileri, numarası ve stok durumu. Stok her kayıtta bugünün tarihini alır (30 gün sonra gösterilmez). */
+export async function parcaKaydet(_onceki: ParcaBilgiDurumu, fd: FormData): Promise<ParcaBilgiDurumu> {
+  if (!(await yetkili())) return { adim: "hata", neden: "Yetkisiz." };
+  const al = (alan: string) => {
+    const v = fd.get(alan);
+    return typeof v === "string" ? v : "";
+  };
+  const [firma, urun, tag] = [al("firma"), al("urun"), al("tag")];
+  if (!SLUG.test(firma) || !SLUG.test(urun) || !ETIKET.test(tag)) return { adim: "hata", neden: "Geçersiz istek." };
+  const d = parcaDenetle(al);
+  if ("hata" in d) return { adim: "hata", neden: d.hata };
+  const { sb, id } = await urunBul(firma, urun);
+  if (!sb) return { adim: "hata", neden: "Sunucu anahtarı yok; kaydedilemez." };
+  if (!id) return { adim: "hata", neden: "Ürün bulunamadı." };
+  const r = await sb
+    .from("parts")
+    .update({ ...d.deger, stock_date: d.deger.stock_status ? bugunTr() : null })
+    .eq("product_id", id)
+    .eq("tag", tag)
+    .select("tag");
+  if (r.error) {
+    console.error("parça kaydı:", r.error.message);
+    return {
+      adim: "hata",
+      neden: r.error.code === "42703" || r.error.code === "PGRST204" ? "Veritabanı güncel değil: 20261222090000_core_parca_bilgisi migration'ı uygulanmalı." : "Parça kaydedilemedi.",
+    };
+  }
+  if (!r.data?.length) return { adim: "hata", neden: "Parça bulunamadı; sayfayı yenileyin." };
+  yenile(firma, urun);
+  return { adim: "tamam" };
 }

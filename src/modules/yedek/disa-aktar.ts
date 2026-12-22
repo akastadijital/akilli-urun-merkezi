@@ -1,5 +1,6 @@
 // Tek tıkla yedek: veritabanı + Storage'ı okuyup zip'e koyar (yalnızca sunucu, servis rolü).
 import { zipSync } from "fflate";
+import { parcaCevirileri } from "@/lib/parca";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Paket } from "@/lib/manual/paket";
 import { tumunuOku } from "@/modules/kurulum/oku";
@@ -59,6 +60,29 @@ async function hedefDilleri(sb: SupabaseClient): Promise<Map<string, string[]>> 
   }
 }
 
+/** parts.labels ve stok: ayrı okunur (core_parca_bilgisi uygulanmamış ortamda yedek yine alınır). */
+async function parcaEkleri(sb: SupabaseClient): Promise<Map<string, Pick<Yedek["firmalar"][number]["urunler"][number]["parcalar"][number], "labels" | "stok">>> {
+  try {
+    const r = await oku(sb, "parts", "product_id, tag, labels, stock_status, lead_days, stock_date", ["product_id", "tag"]);
+    return new Map(
+      r.map((x) => {
+        const labels = parcaCevirileri(x.labels);
+        return [
+          `${s(x.product_id)}/${s(x.tag)}`,
+          {
+            ...(Object.keys(labels).length ? { labels } : {}),
+            ...(x.stock_status && x.stock_date
+              ? { stok: { durum: s(x.stock_status), gun: typeof x.lead_days === "number" ? x.lead_days : null, tarih: s(x.stock_date) } }
+              : {}),
+          },
+        ];
+      }),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 /** products.declaration_url: hedefDilleri gibi ayrı okunur (core_uygunluk_beyani uygulanmamış ortamda yedek yine alınır). */
 async function beyanlar(sb: SupabaseClient): Promise<Map<string, string>> {
   try {
@@ -89,10 +113,11 @@ export function yayinOnegi(sb: SupabaseClient): string {
 export async function veritabaniYedegi(
   sb: SupabaseClient,
 ): Promise<Omit<Yedek, "dosyalar" | "olusturma" | "yayinOnek" | "bicim" | "surum">> {
-  const [hedef, beyan, gtin, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+  const [hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
     hedefDilleri(sb),
     beyanlar(sb),
     gtinler(sb),
+    parcaEkleri(sb),
     Promise.all([
     oku(sb, "companies", "id, slug, name, logo_url, service_whatsapp, service_email, custom_domain", ["slug"]),
     oku(
@@ -188,7 +213,7 @@ export async function veritabaniYedegi(
           ...(beyan.has(s(u.id)) ? { beyan: beyan.get(s(u.id)) } : {}),
           ...(gtin.has(s(u.id)) ? { gtin: gtin.get(s(u.id)) } : {}),
           durum: s(u.status) as YedekUrun["durum"],
-          parcalar: (urunParca.get(s(u.id)) ?? []).map((p) => ({ tag: s(p.tag), label: s(p.label), sku: sn(p.sku) })),
+          parcalar: (urunParca.get(s(u.id)) ?? []).map((p) => ({ tag: s(p.tag), label: s(p.label), sku: sn(p.sku), ...parcaEk.get(`${s(u.id)}/${s(p.tag)}`) })),
           varliklar3d: (urunVarlik.get(s(u.id)) ?? []).map((v) => ({
             glb_url: s(v.glb_url),
             usdz_url: sn(v.usdz_url),

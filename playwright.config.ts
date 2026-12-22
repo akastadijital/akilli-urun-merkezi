@@ -13,6 +13,8 @@ export default defineConfig({
   // Yerelde çok işçi + her sayfada yazılımla çizilen 3D işlemciyi doldurur, aynı makinedeki sunucu yavaşlar:
   // 10 sayfa açıkken /api/chat 15 sn'ye çıktı (boşta 15-80 ms). İşçi sayısı sınırlı, bekleme 10 sn.
   workers: process.env.CI ? undefined : 4,
+  // Dört 3D sayfası aynı anda yazılımla çizilince tek başına 4 sn süren test 30 sn'yi aşabiliyor (yerelde ölçüldü); CI'da sınır 30 sn.
+  timeout: process.env.CI ? 30_000 : 60_000,
   expect: { timeout: 10_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,

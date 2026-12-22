@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { urun3d } from "@/modules/panel/model3d";
 import { Yok } from "../../../../_panel/Parcalar";
 import { ACIKLAMA, BAGLANTI, H1, H2, SAYFA, SOLUK, YER_TUTUCU, YUZEY } from "../../../../_panel/stil";
-import { Onizleme, ParcaFormu, YuklemeFormu } from "./Formlar";
+import { Onizleme, ParcaBilgiFormu, ParcaFormu, YuklemeFormu } from "./Formlar";
 
 export const metadata: Metadata = { title: "Panel · 3D model", robots: { index: false, follow: false } };
 
@@ -44,7 +44,6 @@ async function Icerik({ params }: { params: Params }) {
       </>
     );
   const v = s.veri;
-  const parcaAdi = new Map(v.parcalar.map((p) => [p.tag, p.label]));
   return (
     <>
       {geri}
@@ -69,7 +68,7 @@ async function Icerik({ params }: { params: Params }) {
                   model={{
                     glbUrl: v.model.adres,
                     boyut: v.model.boyut,
-                    parts: v.parcalar.map((p) => ({ tag: p.tag, label: p.label })),
+                    parts: v.parcalar.map((p) => ({ tag: p.tag, label: p.label, no: p.sku })),
                     urun: { name: v.urun.ad, model: v.urun.model },
                     iletisim: null,
                   }}
@@ -87,13 +86,16 @@ async function Icerik({ params }: { params: Params }) {
             {v.parcalar.length === 0 ? (
               <p className={`mt-1 text-sm ${SOLUK}`}>Parça listesi boş: modeldeki parçalar dokunulunca seçilmez.</p>
             ) : (
-              <ul className="mt-2 flex flex-wrap gap-2 text-sm">
-                {v.parcalar.map((p) => (
-                  <li key={p.tag} className="rounded-md border px-2 py-1">
-                    {parcaAdi.get(p.tag)} <span className={`font-mono text-xs ${SOLUK}`}>{p.tag}</span>
-                  </li>
-                ))}
-              </ul>
+              <>
+                {!v.parcaBilgisiVar && (
+                  <p className={`mt-1 text-sm ${SOLUK}`}>Parça no ve stok için 20261222090000_core_parca_bilgisi migration&apos;ı uygulanmalı.</p>
+                )}
+                <div className="mt-2 border-t">
+                  {v.parcalar.map((p) => (
+                    <ParcaBilgiFormu key={p.tag} firma={v.urun.firma} urun={v.urun.slug} parca={p} />
+                  ))}
+                </div>
+              </>
             )}
             {v.model && v.modeldeFazla === null && (
               <p className={`mt-2 text-xs ${SOLUK}`}>Modelin parça adları okunamadı (bu sistemin deposunda değil).</p>

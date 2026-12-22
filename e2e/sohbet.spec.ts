@@ -112,7 +112,7 @@ test.describe("/p/pk-200 servis asistanı", () => {
     await page.getByRole("tab", { name: "3D & AR" }).click();
     await expect(page.getByTestId("secili-parca")).toHaveText("");
     await expect(page.getByRole("button", { name: "Basınç sensörü" })).toHaveAttribute("aria-pressed", "false");
-    await expect(page.getByText("Bu parça için teklif iste")).toHaveCount(0);
+    await expect(page.getByText("Yedek parça talebi")).toHaveCount(0);
     await ctx.close();
   });
 

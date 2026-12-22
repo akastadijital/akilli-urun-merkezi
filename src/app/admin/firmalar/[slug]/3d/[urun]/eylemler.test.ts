@@ -20,7 +20,7 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => db.istemci }));
 
-import { modelKaldir, modelYukle, parcalariEkle } from "./eylemler";
+import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle } from "./eylemler";
 
 function sorgu(tablo: string) {
   const k: Islem = { tablo, islem: "select", suzgec: [] };
@@ -28,6 +28,7 @@ function sorgu(tablo: string) {
     if (k.islem === "select" && tablo === "products") return { data: db.urunVar ? { id: "u1" } : null, error: null };
     if (k.islem === "select" && tablo === "parts") return { data: db.etiketler.map((tag) => ({ tag })), error: null };
     if (k.islem === "insert") return { data: null, error: db.insertHatasi };
+    if (k.islem === "update" && tablo === "parts") return { data: db.etiketler.includes(String(k.suzgec.find(([a]) => a === "tag")?.[1])) ? [{}] : [], error: db.insertHatasi };
     if (k.islem === "upsert") return { data: (k.deger as unknown[]).map(() => ({})), error: null };
     return { data: null, error: null };
   };
@@ -150,5 +151,29 @@ describe("modeldeki parçaları listeye ekleme", () => {
     expect((await parcalariEkle({ adim: "bos" }, form({ ...temel, tag: "Kötü Ad", "ad:Kötü Ad": "x" }))).adim).toBe("hata");
     expect((await parcalariEkle({ adim: "bos" }, form({ ...temel, tag: "fan", "ad:fan": "x".repeat(81) }))).adim).toBe("hata");
     expect((await parcalariEkle({ adim: "bos" }, form({ ...temel, tag: "fan", "ad:fan": "" }))).adim).toBe("hata");
+  });
+});
+
+describe("parça bilgisi eylemi", () => {
+  const f = { ...temel, tag: "konveyor", ad: "Konveyör", ad_en: "Conveyor", sku: "200-CB-04", stok: "tedarik", gun: "5" };
+  it("yalnızca bu ürünün bu parçası güncellenir; stok bugünün tarihini alır", async () => {
+    expect(await parcaKaydet({ adim: "bos" }, form(f))).toEqual({ adim: "tamam" });
+    expect(db.kayitlar).toHaveLength(1);
+    const k = db.kayitlar[0];
+    expect(k).toMatchObject({ tablo: "parts", islem: "update", suzgec: [["product_id", "u1"], ["tag", "konveyor"]] });
+    expect(k.deger).toMatchObject({ label: "Konveyör", labels: { en: "Conveyor" }, sku: "200-CB-04", stock_status: "tedarik", lead_days: 5 });
+    expect((k.deger as { stock_date: string }).stock_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await parcaKaydet({ adim: "bos" }, form({ ...f, stok: "", gun: "" }));
+    expect(db.kayitlar[1].deger).toMatchObject({ stock_status: null, lead_days: null, stock_date: null });
+  });
+  it("yetkisiz, bozuk girdi, olmayan parça ve eksik migration açıkça reddedilir", async () => {
+    baslik.authorization = null;
+    expect(await parcaKaydet({ adim: "bos" }, form(f))).toMatchObject({ neden: "Yetkisiz." });
+    baslik.authorization = basic("admin", "parola");
+    expect(await parcaKaydet({ adim: "bos" }, form({ ...f, sku: "<x>" }))).toMatchObject({ adim: "hata" });
+    expect(db.kayitlar).toEqual([]);
+    expect(await parcaKaydet({ adim: "bos" }, form({ ...f, tag: "yok_parca" }))).toMatchObject({ neden: expect.stringContaining("bulunamadı") });
+    db.insertHatasi = { message: "x", code: "PGRST204" } as never;
+    expect(await parcaKaydet({ adim: "bos" }, form(f))).toMatchObject({ neden: expect.stringContaining("core_parca_bilgisi") });
   });
 });

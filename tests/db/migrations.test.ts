@@ -1059,3 +1059,41 @@ describe("dağıtık hız sınırı (A): hiz_siniri_say", () => {
     });
   });
 });
+
+describe("yedek parça bilgisi (A): parts.sku, labels, stok", () => {
+  const yaz = (set: string) => db.exec(`update parts set ${set} where tag = 'basinc_sensoru' and product_id = (select id from products where slug = 'pk-200')`);
+  it("geçerli değerler yazılır; bozuk parça no, çeviri ve stok reddedilir", async () => {
+    await yaz(`sku = '200-PS-01', labels = '{"en":"Pressure sensor","ar":"مستشعر الضغط"}', stock_status = 'stokta', lead_days = 2, stock_date = '2026-12-22'`);
+    const r = await db.query<{ sku: string; en: string }>("select sku, labels->>'en' en from parts where stock_status = 'stokta'");
+    expect(r.rows).toEqual([{ sku: "200-PS-01", en: "Pressure sensor" }]);
+    for (const bozuk of [
+      "sku = ' 12'",
+      "sku = '<b>'",
+      "sku = ''",
+      "labels = '[]'",
+      `labels = '{"xx":"A"}'`,
+      `labels = '{"en":""}'`,
+      `labels = '{"en":" A"}'`,
+      `labels = '{"en":5}'`,
+      `labels = '{"en":"${"x".repeat(81)}"}'`,
+      "stock_status = 'var'",
+      "stock_date = null",
+      "lead_days = 0",
+      "lead_days = 366",
+      "stock_status = null",
+    ]) {
+      await expect(yaz(bozuk), bozuk).rejects.toThrow();
+    }
+    await yaz("sku = null, labels = '{}', stock_status = null, lead_days = null, stock_date = null");
+  });
+  it("anon yayındaki ürünün parça bilgisini okur, yazamaz", async () => {
+    await db.exec("set role anon");
+    try {
+      expect((await db.query("select sku, labels, stock_status from parts")).rows.length).toBeGreaterThan(0);
+      const r = await db.query("update parts set sku = 'X1' returning id").catch(() => ({ rows: [] }));
+      expect(r.rows).toEqual([]);
+    } finally {
+      await db.exec("reset role");
+    }
+  });
+});
