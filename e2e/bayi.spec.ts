@@ -35,7 +35,7 @@ test("yedek parça talebi bayiye, basılı kopya üreticiye gider", async ({ pag
 
 test("tanınmayan ya da bozuk bayi kodu: üreticinin normal sayfası", async ({ page }) => {
   for (const kod of ["yok-boyle", "<script>"]) {
-    await page.goto(`/p/pk-200?bayi=${encodeURIComponent(kod)}`);
+    await page.goto(`/p/pk-200?dil=tr&bayi=${encodeURIComponent(kod)}`);
     await expect(page.getByTestId("okuyucu")).toBeVisible();
     await expect(page.getByTestId("bayi")).toHaveCount(0);
   }
