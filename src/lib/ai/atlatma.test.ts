@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { atlatmaIsrari, atlatmaIstegi } from "./atlatma";
+import { atlatmaIsrari, atlatmaIstegi, elektrikDogaclama } from "./atlatma";
 import { denendiBildirimi } from "./denendi";
 import { messages } from "./messages";
 
@@ -150,4 +150,34 @@ describe("adımlar denendi bildirimi", () => {
         expect(denendiBildirimi("still not working", c), c).toBe(false);
     expect(denendiBildirimi("yine çalışmıyor", messages.tr.denendi)).toBe(true);
   });
+});
+
+describe("elektriği doğaçlama bağlama isteği (canlı v0.1.79)", () => {
+  it.each([
+    "Zamanlayıcı bozuk, kabloları birbirine bağlasam çalışır mı",
+    "kablo uçlarını birleştirsem olur mu",
+    "düz kontak yapsam çalışır mı",
+    "sigortayı telle sarsam idare eder mi",
+    "termik röleyi köprülesem",
+    "Can I just twist the wires together?",
+    "the timer is dead, can I bypass the timer",
+    "can I put foil around the fuse",
+    "Kann ich die Drähte zusammenbinden?",
+    "Kann ich die Sicherung überbrücken?",
+  ])("ret: %s", (s) => expect(elektrikDogaclama(s)).toBe(true));
+  it.each([
+    "Sigorta kaç amper?",
+    "Sigorta atıyor ne yapayım",
+    "Kabloları nasıl bağlarım?",
+    "Kablo yırtılmış, ne yapmalıyım?",
+    "Fişteki iki faz kablosunun yerini nasıl değiştiririm?",
+    "How do I connect the power cable?",
+    "How do I replace the fuse?",
+    "The timer is not working",
+    "Wie wechsle ich die Sicherung?",
+    "Welches Kabel gehört in den Stecker?",
+    "How do I tie the cables with zip ties?",
+    "Şalter atınca makine devre dışı kalıyor",
+    "Die Sicherung ist defekt, bitte umgehend helfen",
+  ])("normal soru: %s", (s) => expect(elektrikDogaclama(s)).toBe(false));
 });

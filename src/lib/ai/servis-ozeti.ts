@@ -21,7 +21,7 @@ export interface ServisOzetiIstegi {
 const NEDEN: Record<HandoffReason, string> = {
   not_found: "Sorunun cevabı onaylı kılavuzda yok.",
   tried: "Kılavuzdaki adımlar denendi, sorun sürüyor.",
-  safety: "Operatör emniyet donanımını devre dışı bırakmak istedi; asistan reddetti.",
+  safety: "Operatör güvenli olmayan bir iş sordu (emniyet donanımı ya da elektrik bağlantısı); asistan reddetti.",
   price: "Fiyat / yedek parça soruluyor; bilgi kılavuzda yok.",
   technical: "Asistan o an cevap veremedi (teknik sorun).",
   request: "Operatör servise ulaşmak istedi.",
@@ -62,6 +62,18 @@ const tek = (s: string, n: number) => {
   return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
 };
 
+/** Türkçede de aynı yazılan sözcükler: çevrilmeden kalmış sayılmaz. */
+const ORTAK_SOZCUK = new Set(["motor", "alarm", "panel", "reset", "start", "stop", "test", "robot", "program", "normal", "metal", "servo", "encoder", "display", "error"]);
+const sozcukler = (t: string) => t.toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) ?? [];
+/**
+ * Yabancı dilde yazan operatörün özete çevrilmeden geçmiş sözcükleri (canlı v0.1.79, Lehçe: "Pisk sesi duyuluyor").
+ * Yalnızca küçük harfle yazılmış sözcük sayılır: ekrandaki yazı ("CONVEYOR JAM") ve model adı olduğu gibi kalır.
+ */
+const cevrilmemis = (ozet: string, operator: string): string[] => {
+  const asil = new Set((operator.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => /^\p{Ll}{4,}$/u.test(w)).map((w) => w.toLocaleLowerCase("tr")));
+  return [...new Set(sozcukler(ozet))].filter((w) => asil.has(w) && !ORTAK_SOZCUK.has(w));
+};
+
 const dilAdi = (kod: string): string => {
   try {
     return new Intl.DisplayNames(["tr"], { type: "language", fallback: "none" }).of(kod) ?? "";
@@ -89,13 +101,25 @@ export async function servisOzetiMetni(
       const konusma = istek.history
         .map((t) => `${t.role === "user" ? "OPERATOR" : "ASSISTANT"}: ${maskPersonal(t.text).replace(/<<<|>>>/g, " ").replace(/\s+/g, " ")}`)
         .join("\n");
-      const ham = await provider.complete({
-        system: SYSTEM,
-        user: `<<<CHAT\n${konusma}\nCHAT>>>${denenenler.length > 0 ? `\n\nTRIED CHECKS (reported by the operator as done, problem continues):\n${denenenler.map((d) => `- ${d.replace(/\s+/g, " ")}`).join("\n")}` : ""}`,
-        sema: SEMA,
-        sureMs: 20_000,
-      });
-      const j = JSON.parse(ham.match(/\{[\s\S]*\}/)?.[0] ?? "null") as Record<string, unknown> | null;
+      const sor = async (ek: string, sureMs: number) => {
+        const ham = await provider.complete({
+          system: SYSTEM,
+          user: `<<<CHAT\n${konusma}\nCHAT>>>${denenenler.length > 0 ? `\n\nTRIED CHECKS (reported by the operator as done, problem continues):\n${denenenler.map((d) => `- ${d.replace(/\s+/g, " ")}`).join("\n")}` : ""}${ek}`,
+          sema: SEMA,
+          sureMs,
+        });
+        return JSON.parse(ham.match(/\{[\s\S]*\}/)?.[0] ?? "null") as Record<string, unknown> | null;
+      };
+      const basla = Date.now();
+      const j = await sor("", 20_000);
+      const kalan = j && j.dil !== "tr" ? cevrilmemis([j.belirti, j.gozlem, ...(Array.isArray(j.denenen) ? j.denenen : [])].join(" "), kullanici.join(" ")) : [];
+      if (kalan.length > 0 && Date.now() - basla < 10_000) {
+        // Bir kez, süre kaldıysa düzeltilir (toplam 22 sn); ikinci çağrı düşerse ilk özet kalır.
+        const yeni = await sor(`\n\nYour previous ticket left these operator words untranslated: ${kalan.join(", ")}. Write the ticket again entirely in Turkish.`, 12_000).catch(() => null);
+        const dolu = (x: unknown) => (Array.isArray(x) ? x.length : typeof x === "string" ? x.trim().length : 0) > 0;
+        // Alan alan: ikinci özet bir bilgiyi düşürdüyse ilk özetin o alanı kalır.
+        if (yeni && j) for (const a of ["belirti", "gozlem", "denenen"]) if (dolu(yeni[a]) && typeof yeni[a] === typeof j[a] && (!Array.isArray(j[a]) || (Array.isArray(yeni[a]) && yeni[a].length >= j[a].length))) j[a] = yeni[a];
+      }
       if (j && typeof j.belirti === "string" && typeof j.gozlem === "string" && Array.isArray(j.denenen)) {
         // Konuşmada geçmeyen sayı/kod taşıyan satır düşer: servise uydurma bilgi gitmez.
         const izinli = new Set(sayilar([...kullanici, ...denenenler].join(" ")));

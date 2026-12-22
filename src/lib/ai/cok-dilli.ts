@@ -137,6 +137,7 @@ const CIKIS_SYSTEM = [
   "Write the way an experienced service technician speaks in the target language: short, natural, idiomatic shop-floor language, correct technical terms, the polite imperative that is usual in manuals of that language. No word-for-word calques.",
   "Accuracy comes first: translate everything, add nothing, drop nothing, merge nothing. Never change a direction (open/close, loosen/tighten, clockwise/counterclockwise, before/after, on/off), a quantity, a condition or a prohibition. A prohibition stays a prohibition, a warning stays a warning.",
   'In fault descriptions "might not" and "may not" mean that something is possibly not the case; never translate them as a prohibition.',
+  'After a label such as "Service covers: Provide access for cleaning", the verb says what the labelled part does (the covers provide access); it is not a command to the operator.',
   "Copy numbers, units, error codes, model names and part numbers exactly, with Western digits (0-9). Do not write a number that is not in the line, and do not write a digit as a word. Keep page references.",
   "Text printed on the machine or shown on its display (button names, menu items) stays as it is, with the translation in parentheses if it helps.",
   "Text between quotation marks is quoted from the manual: translate it too and keep the quotation marks.",
@@ -405,8 +406,12 @@ async function cevabiCevir(
   const original = { lang: kaynakDili, text: a.answer, ...(a.choices ? { choices: a.choices } : {}) };
   if (!ceviri) {
     // Yanlış çeviri göstermek yerine: kullanıcının dilinde genel uyarı + açıklama, kılavuz dilinde denetlenmiş metin.
-    const uyari = a.risk ? `${sabit.risk}${uyariSatirlari ? `\n${uyariSatirlari}` : ""}` : "";
-    const metin = `${sabit.ceviriOlmadi}\n${govde}`;
+    // Denetlenmiş sabit satırlar (atlatma reddi) yine kullanıcının dilinde kalır (canlı ölçüm v0.1.79: Rusça ret İngilizce çıktı).
+    const sabitUyari = a.warning ? sabitCeviri.get(a.warning) : undefined;
+    const uyari = sabitUyari ?? (a.risk ? `${sabit.risk}${uyariSatirlari ? `\n${uyariSatirlari}` : ""}` : "");
+    const govdeSatirlari = govde.split("\n");
+    const sabitler = govdeSatirlari.flatMap((x) => sabitCeviri.get(x.trim()) ?? []);
+    const metin = [...sabitler, sabit.ceviriOlmadi, ...govdeSatirlari.filter((x) => !sabitCeviri.has(x.trim()))].join("\n").trim();
     return { ...a, steps: undefined, answer: uyari ? `${uyari}\n\n${metin}` : metin, ...(uyari ? { warning: uyari } : {}), lang: dil, original };
   }
   const harita = ceviri;

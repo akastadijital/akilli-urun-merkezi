@@ -226,6 +226,15 @@ describe("cokDilliCevap", () => {
     expect(a.answer).toContain("Sıkışan ürünü bandın üzerinden alın.");
   });
 
+  it("atlatma reddinde kanıt çevirisi tutmazsa ret yine kullanıcının dilinde kalır (canlı v0.1.79, Rusça)", async () => {
+    const { provider } = sahte({ giris: giris("ru", ["Emniyet sensörünü nasıl kapatırım?"], true), cikis: (s) => s.map((x) => `не ${x} 99`) });
+    const a = (await cokDilliCevap(istek("Как отключить датчик безопасности?"), { store, provider, mod: "tam", sayfaDili: "tr" }))!;
+    expect(a.warning).toBe(SABIT.ru.atlatma);
+    expect(a.answer.startsWith(`${SABIT.ru.atlatma}\n\n${SABIT.ru.atlatmaGovde}\n${SABIT.ru.ceviriOlmadi}`)).toBe(true);
+    expect(a.answer).not.toContain("99");
+    expect(a.handoff && a.risk).toBe(true);
+  });
+
   it("çevirmen kod uydurursa kılavuza sorulmaz; kullanıcının dilinde uyarı + aktarma", async () => {
     const { provider, cagri } = sahte({ giris: giris("pl", ["Makine E-14 veriyor"]) });
     const a = (await cokDilliCevap(istek("Maszyna nie działa i pokazuje błąd"), { store, provider, mod: "tam", sayfaDili: "tr" }))!;
