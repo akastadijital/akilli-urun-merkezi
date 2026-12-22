@@ -130,8 +130,7 @@ test("gizlenen parça dokunuşta seçilmez, arkasındaki seçilir; tümünü gö
   const kutu = (await page.locator("model-viewer").boundingBox())!;
   // Bir parçanın üstünde, arkasında başka parça olan nokta: gizleyince dokunuş arkadakine gitmeli.
   const p = { px: kutu.x + kutu.width / 2, py: kutu.y + kutu.height / 2 };
-  const on = await ortadaki(page);
-  expect(on).not.toBeNull();
+  expect(await ortadaki(page)).not.toBeNull();
   await page.mouse.click(p.px, p.py);
   await expect(page.getByTestId("secili-parca")).toContainText("Seçili parça");
   // Dokunulan nokta merkeze kayar: karşılaştırma kamera durduktan sonra alınır (yoksa kenardaki parça görünüp kaybolur).
@@ -143,6 +142,9 @@ test("gizlenen parça dokunuşta seçilmez, arkasındaki seçilir; tümünü gö
       return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
     })
     .toBeLessThan(0.0005);
+  // Dokunulan (seçilen) parça artık ortadadır. Dokunmadan önce ölçülmez: açılışta kamera oturmadan ortadaki parça başkadır.
+  const on = await ortadaki(page);
+  expect(on).not.toBeNull();
   const tumParcalar = await izgara(page);
 
   await page.getByRole("button", { name: "Gizle", exact: true }).click();
