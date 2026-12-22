@@ -1,6 +1,6 @@
 // Kulvarlar arası sözleşme tipleri. Ortak dosya: değişiklik iki ortağın onayıyla.
 // Açıklama: docs/sozlesmeler.md. Doğrulayıcılar: src/lib/validate.ts
-import type { Locale } from "./types";
+import type { Locale, SayfaDili } from "./types";
 
 /** Ürünün kalıcı kimliği: products.slug (/p/<slug>). Sunucu uuid'ye çevirir. */
 export type ProductSlug = string;
@@ -24,13 +24,14 @@ export type TrackEventName = (typeof TRACK_EVENT_NAMES)[number];
 export interface TrackEvent {
   event: TrackEventName;
   productSlug: ProductSlug;
-  locale: Locale;
+  /** Sayfanın dili (7 sayfa dilinden biri) */
+  locale: SayfaDili;
   sessionId: string; // rastgele, kişiyle ilişkilendirilmez
 }
 
 export interface Viewer3DProps {
   productSlug: ProductSlug;
-  locale: Locale;
+  locale: SayfaDili;
   /** Kullanıcı 3D'de bir parçaya dokununca; değer parts.tag. İstemci bileşeni içinden verilir. */
   onPartSelect?: (tag: PartTag) => void;
   /**
@@ -146,7 +147,10 @@ export interface ChatTurn {
 
 export interface ChatRequest {
   productSlug: ProductSlug;
+  /** Kaynak kılavuzun dili: sayfadaki kılavuzla aynı (sayfa fr/it/es/ar ise yayındaki tr/en/de kılavuz). */
   locale: Locale;
+  /** Sayfanın dili. Yalnızca sorunun dili anlaşılamadığında ("E-12") cevabın dilini belirler. */
+  pageLang?: SayfaDili;
   sessionId: string;
   question: string;
   /** Önceki turlar (en yeni sonda; en çok 10 mesaj, her biri ≤500 karakter). Sunucu saklamaz, her turda maskeler. */

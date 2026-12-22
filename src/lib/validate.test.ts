@@ -15,7 +15,7 @@ describe("parseTrackEvent", () => {
   });
   it.each([
     ["bilinmeyen olay", { ...track, event: "login" }],
-    ["geçersiz dil", { ...track, locale: "fr" }],
+    ["geçersiz dil", { ...track, locale: "ja" }],
     ["slug büyük harf/özel karakter", { ...track, productSlug: "PK 200;drop" }],
     ["kısa oturum kimliği", { ...track, sessionId: "abc" }],
     ["oturum kimliğinde boşluk", { ...track, sessionId: "abcd 1234 efgh" }],

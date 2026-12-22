@@ -1,6 +1,6 @@
-// Gizlilik sayfasının metni (TR/EN/DE). Yalnızca sistemin GERÇEKTEN yaptığını yazar; bir şey değişirse (yeni olay,
+// Gizlilik sayfasının metni (7 sayfa dili). Yalnızca sistemin GERÇEKTEN yaptığını yazar; bir şey değişirse (yeni olay,
 // yeni alan, sağlayıcı) bu metin aynı PR'da güncellenir. Hukuki görüş değildir: sözleşme öncesi avukata gösterilir.
-import type { Locale } from "./types";
+import type { SayfaDili } from "./types";
 
 export const GIZLILIK_TARIHI = "2026-12-22";
 
@@ -13,7 +13,7 @@ export interface GizlilikMetni {
   guncelleme: string;
 }
 
-export const gizlilik: Record<Locale, GizlilikMetni> = {
+export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   tr: {
     baslik: "Gizlilik",
     giris:
@@ -169,5 +169,213 @@ export const gizlilik: Record<Locale, GizlilikMetni> = {
     iletisim: (a) => `Fragen: ${a}`,
     iletisimYok: "Bei Fragen wenden Sie sich bitte an die Service-Adresse des Maschinenherstellers.",
     guncelleme: `Stand: ${GIZLILIK_TARIHI}`,
+  },
+  fr: {
+    baslik: "Confidentialité",
+    giris:
+      "Cette page explique quelles informations sont traitées sur la page du produit ouverte avec le QR code de la machine. En bref : nous ne demandons et n’enregistrons aucune information qui vous identifie directement, comme votre nom ou votre numéro de téléphone.",
+    bolumler: [
+      {
+        baslik: "Ce que nous ne collectons pas",
+        maddeler: [
+          "Votre nom, votre numéro de téléphone, votre adresse e-mail, votre adresse postale et votre position ne sont ni demandés ni enregistrés.",
+          "Il n’y a ni compte ni connexion. Aucun cookie n’est utilisé.",
+          "Votre adresse IP n’est pas enregistrée telle quelle (seule une empreinte irréversible est conservée pour limiter le nombre de demandes, voir ci-dessous).",
+        ],
+      },
+      {
+        baslik: "Ce que nous conservons",
+        maddeler: [
+          "Un numéro de session aléatoire : il reste dans l’onglet du navigateur et il est supprimé du navigateur à la fermeture de l’onglet. Le même numéro est aussi enregistré dans la base de données avec les actions ci-dessous ; il n’est associé ni à votre nom ni à une autre information d’identité.",
+          "La page de produit ouverte, la langue de la page et un code pays à deux lettres (déduit de l’adresse IP à cet instant ; l’IP n’est pas enregistrée).",
+          "Le type et l’heure de l’action : page ouverte, notice téléchargée, question posée, transmission au service, vue 3D, demande de devis.",
+          "Pour les questions posées à l’assistant, non pas le texte de la question mais seulement un résumé du sujet (par exemple un code d’erreur ou un titre de chapitre de la notice), et si la réponse provenait de la notice, comportait un risque ou a été transmise au service ; ainsi que le nombre et le volume des appels à l’IA (jetons utilisés).",
+        ],
+      },
+      {
+        baslik: "Assistant de service",
+        maddeler: [
+          "Votre question est traitée uniquement pour chercher une réponse dans la notice approuvée par le fabricant ; le texte de la question n’est pas enregistré dans ce système.",
+          "Si un service d’IA est activé dans le système, votre question et les messages précédents de la même conversation lui sont transmis pour trouver le bon chapitre de la notice et rédiger la réponse ; les adresses e-mail et les numéros de téléphone y sont masqués, mais pas les autres informations comme les noms ou les adresses. Ce service peut fonctionner sur des serveurs situés hors de l’Union européenne et traiter le texte selon ses propres règles.",
+          "Si vous écrivez dans une autre langue que celle de la notice, votre question et la réponse sont traduites par le même service.",
+          "Si vous envoyez une photo, elle est réduite sur votre téléphone, les données complémentaires comme la position sont supprimées, et elle est transmise au même service uniquement pour lire l’écran ou reconnaître la pièce. La photo n’est pas enregistrée dans ce système. Ne photographiez ni personnes, ni documents, ni plaques d’immatriculation.",
+          "N’indiquez ni nom, ni numéro de téléphone, ni adresse e-mail dans votre question.",
+        ],
+      },
+      {
+        baslik: "Contact avec le service",
+        maddeler: [
+          "Lorsque l’assistant vous oriente vers le service, ou lorsque vous touchez « Transmettre au service », un court résumé en turc de votre conversation est préparé (par le service d’IA s’il est activé). Le résumé n’est pas enregistré ; il vous est montré et n’arrive au service que si vous l’envoyez.",
+          "Les boutons « Contacter le service » et « Demander un exemplaire imprimé » ouvrent votre propre WhatsApp ou votre application e-mail. L’échange a lieu directement avec le fabricant ; il ne passe pas par ce système et n’y est pas enregistré.",
+        ],
+      },
+      {
+        baslik: "Finalité et lieu",
+        maddeler: [
+          "Les informations servent de statistiques qui ne peuvent pas être reliées à une personne, afin que le fabricant améliore sa notice et son service (nombre d’ouvertures de la page, sujets des questions).",
+          "Pour éviter les abus, l’adresse IP est utilisée brièvement afin de limiter le nombre de questions et de téléchargements. L’adresse IP elle-même n’est pas enregistrée ; pour le compteur de questions, des empreintes irréversibles de l’adresse IP et du numéro de session, calculées avec une clé secrète, sont conservées dans la base de données. Les compteurs de plus d’un jour sont supprimés automatiquement de temps à autre, à mesure que de nouvelles questions arrivent.",
+          "Les données sont conservées sur des serveurs situés dans l’Union européenne (pour les questions transmises au service d’IA, voir ci-dessus).",
+        ],
+      },
+    ],
+    iletisim: (a) => `Pour vos questions : ${a}`,
+    iletisimYok: "Pour vos questions, écrivez à l’adresse de service du fabricant de la machine.",
+    guncelleme: `Dernière mise à jour : ${GIZLILIK_TARIHI}`,
+  },
+  it: {
+    baslik: "Privacy",
+    giris:
+      "Questa pagina spiega quali informazioni vengono trattate nella pagina del prodotto aperta con il codice QR sulla macchina. In breve: non chiediamo e non salviamo informazioni che La identificano direttamente, come il nome o il numero di telefono.",
+    bolumler: [
+      {
+        baslik: "Che cosa non raccogliamo",
+        maddeler: [
+          "Nome, numero di telefono, indirizzo e-mail, indirizzo postale e posizione non vengono richiesti né salvati.",
+          "Non esistono account né accesso. Non vengono usati cookie.",
+          "Il Suo indirizzo IP non viene salvato in chiaro (si conserva solo un’impronta irreversibile per limitare il numero di richieste, vedi sotto).",
+        ],
+      },
+      {
+        baslik: "Che cosa conserviamo",
+        maddeler: [
+          "Un numero di sessione casuale: resta nella scheda del browser e viene eliminato dal browser alla chiusura della scheda. Lo stesso numero viene salvato anche nel database insieme alle azioni indicate sotto; non viene associato al Suo nome né ad altri dati identificativi.",
+          "Quale pagina del prodotto è stata aperta, la lingua della pagina e un codice paese di due lettere (ricavato in quel momento dall’indirizzo IP; l’IP non viene salvato).",
+          "Il tipo e l’ora dell’azione: pagina aperta, manuale scaricato, domanda posta, passaggio all’assistenza, vista 3D, preventivo richiesto.",
+          "Per le domande all’assistente, non il testo della domanda ma solo una sintesi dell’argomento (per esempio un codice di errore o il titolo di una sezione del manuale) e se la risposta proveniva dal manuale, comportava un rischio o è stata passata all’assistenza; inoltre il numero e la dimensione delle chiamate all’IA (token usati).",
+        ],
+      },
+      {
+        baslik: "Assistente di servizio",
+        maddeler: [
+          "La Sua domanda viene elaborata solo per cercare una risposta nel manuale approvato dal fabbricante; il testo della domanda non viene salvato in questo sistema.",
+          "Se nel sistema è attivo un servizio di IA, la Sua domanda e i messaggi precedenti della stessa conversazione vengono trasmessi a quel servizio per trovare la sezione giusta del manuale e scrivere la risposta; gli indirizzi e-mail e i numeri di telefono vengono mascherati, mentre altri dati come nomi o indirizzi no. Questo servizio può funzionare su server fuori dall’Unione europea e trattare il testo secondo le proprie regole.",
+          "Se scrive in una lingua diversa da quella del manuale, la domanda e la risposta vengono tradotte dallo stesso servizio.",
+          "Se invia una foto, questa viene ridotta sul Suo telefono, i dati aggiuntivi come la posizione vengono rimossi ed è trasmessa allo stesso servizio solo per leggere il display o riconoscere la parte. La foto non viene salvata in questo sistema. Non fotografi persone, documenti o targhe di veicoli.",
+          "Non inserisca nella domanda nome, numero di telefono o e-mail.",
+        ],
+      },
+      {
+        baslik: "Contatto con l’assistenza",
+        maddeler: [
+          "Quando l’assistente La indirizza all’assistenza, o quando tocca \"Passa all'assistenza\", viene preparata una breve sintesi in turco della conversazione (dal servizio di IA, se attivo). La sintesi non viene salvata; Le viene mostrata e arriva all’assistenza solo se la invia Lei.",
+          "I pulsanti \"Contatta l'assistenza\" e \"Richiedi una copia stampata\" aprono il Suo WhatsApp o la Sua app di posta. Lo scambio avviene direttamente con il fabbricante; non passa da questo sistema e non viene salvato qui.",
+        ],
+      },
+      {
+        baslik: "Finalità e luogo",
+        maddeler: [
+          "Le informazioni servono come statistiche non riconducibili a una persona, affinché il fabbricante migliori il manuale e l’assistenza (quante volte è stata aperta la pagina, quali argomenti sono stati chiesti).",
+          "Per evitare abusi, l’indirizzo IP viene usato per breve tempo per limitare il numero di domande e di download. L’indirizzo IP in sé non viene registrato; per il contatore delle domande si conservano nel database impronte irreversibili dell’indirizzo IP e del numero di sessione, create con una chiave segreta. I contatori più vecchi di un giorno vengono eliminati automaticamente di tanto in tanto, con l’arrivo di nuove domande.",
+          "I dati sono conservati su server nell’Unione europea (per le domande trasmesse al servizio di IA, vedi sopra).",
+        ],
+      },
+    ],
+    iletisim: (a) => `Per domande: ${a}`,
+    iletisimYok: "Per domande, scriva all’indirizzo di assistenza del fabbricante della macchina.",
+    guncelleme: `Ultimo aggiornamento: ${GIZLILIK_TARIHI}`,
+  },
+  es: {
+    baslik: "Privacidad",
+    giris:
+      "Esta página explica qué información se trata en la página del producto que se abre con el código QR de la máquina. En resumen: no pedimos ni guardamos información que le identifique directamente, como su nombre o su número de teléfono.",
+    bolumler: [
+      {
+        baslik: "Lo que no recogemos",
+        maddeler: [
+          "No se piden ni se guardan su nombre, su teléfono, su correo electrónico, su dirección ni su ubicación.",
+          "No hay cuenta ni inicio de sesión. No se usan cookies.",
+          "Su dirección IP no se guarda tal cual (solo se conserva un resumen criptográfico irreversible para limitar el número de solicitudes, véase más abajo).",
+        ],
+      },
+      {
+        baslik: "Lo que guardamos",
+        maddeler: [
+          "Un número de sesión aleatorio: permanece en la pestaña del navegador y se borra del navegador al cerrarla. El mismo número se guarda también en la base de datos junto con las acciones indicadas más abajo; no se vincula a su nombre ni a otros datos de identidad.",
+          "Qué página de producto se ha abierto, el idioma de la página y un código de país de dos letras (se deduce en ese momento de la dirección IP; la IP no se guarda).",
+          "El tipo y la hora de la acción: página abierta, manual descargado, pregunta realizada, transferencia al servicio, vista 3D, presupuesto solicitado.",
+          "En las preguntas al asistente, no el texto de la pregunta, sino solo un resumen del tema (por ejemplo, un código de error o el título de un apartado del manual), y si la respuesta procedía del manual, implicaba un riesgo o se transfirió al servicio; además, el número y el tamaño de las llamadas a la IA (tokens usados).",
+        ],
+      },
+      {
+        baslik: "Asistente de servicio",
+        maddeler: [
+          "Su pregunta se trata únicamente para buscar una respuesta en el manual aprobado por el fabricante; el texto de la pregunta no se guarda en este sistema.",
+          "Si en el sistema hay un servicio de IA activo, su pregunta y los mensajes anteriores de la misma conversación se envían a ese servicio para encontrar el apartado correcto del manual y redactar la respuesta; se ocultan las direcciones de correo y los números de teléfono, pero no otros datos como nombres o direcciones. Ese servicio puede funcionar en servidores fuera de la Unión Europea y tratar el texto según sus propias normas.",
+          "Si escribe en un idioma distinto al del manual, el mismo servicio traduce su pregunta y la respuesta.",
+          "Si envía una foto, se reduce en su teléfono, se eliminan los datos adicionales como la ubicación y se envía al mismo servicio solo para leer la pantalla o reconocer la pieza. La foto no se guarda en este sistema. No fotografíe personas, documentos ni matrículas de vehículos.",
+          "No escriba en la pregunta su nombre, su teléfono ni su correo electrónico.",
+        ],
+      },
+      {
+        baslik: "Contacto con el servicio",
+        maddeler: [
+          "Cuando el asistente le remite al servicio, o cuando usted toca \"Pasar al servicio técnico\", se prepara un breve resumen en turco de la conversación (con el servicio de IA, si está activo). El resumen no se guarda; se le muestra a usted y solo llega al servicio si usted lo envía.",
+          "Los botones \"Contactar con el servicio\" y \"Solicitar una copia impresa\" abren su propio WhatsApp o su aplicación de correo. La comunicación es directamente con el fabricante; no pasa por este sistema ni se guarda aquí.",
+        ],
+      },
+      {
+        baslik: "Finalidad y lugar",
+        maddeler: [
+          "La información se usa como estadística que no puede vincularse a una persona, para que el fabricante mejore su manual y su servicio (cuántas veces se ha abierto la página, qué temas se han preguntado).",
+          "Para evitar abusos, la dirección IP se usa brevemente para limitar el número de preguntas y descargas. La propia dirección IP no se registra; para el contador de preguntas se guardan en la base de datos resúmenes irreversibles de la dirección IP y del número de sesión, creados con una clave secreta. Los contadores de más de un día se borran automáticamente de vez en cuando, a medida que llegan nuevas preguntas.",
+          "Los datos se guardan en servidores de la Unión Europea (para las preguntas enviadas al servicio de IA, véase más arriba).",
+        ],
+      },
+    ],
+    iletisim: (a) => `Para preguntas: ${a}`,
+    iletisimYok: "Para preguntas, escriba a la dirección de servicio del fabricante de la máquina.",
+    guncelleme: `Última actualización: ${GIZLILIK_TARIHI}`,
+  },
+  ar: {
+    baslik: "الخصوصية",
+    giris:
+      "توضح هذه الصفحة المعلومات التي تُعالج في صفحة المنتج التي تُفتح برمز QR الموجود على الآلة. باختصار: لا نطلب ولا نحفظ معلومات تعرّف بك مباشرة، مثل اسمك أو رقم هاتفك.",
+    bolumler: [
+      {
+        baslik: "ما لا نجمعه",
+        maddeler: [
+          "لا يُطلب ولا يُحفظ اسمك أو رقم هاتفك أو بريدك الإلكتروني أو عنوانك أو موقعك.",
+          "لا يوجد حساب ولا تسجيل دخول. ولا تُستخدم ملفات تعريف الارتباط.",
+          "لا يُحفظ عنوان IP الخاص بك كما هو (تُحفظ فقط بصمة لا يمكن عكسها للحد من عدد الطلبات، انظر أدناه).",
+        ],
+      },
+      {
+        baslik: "ما نحتفظ به",
+        maddeler: [
+          "رقم جلسة عشوائي: يبقى في علامة تبويب المتصفح ويُحذف من المتصفح عند إغلاقها. ويُحفظ الرقم نفسه أيضًا في قاعدة البيانات مع سجلات الإجراءات أدناه؛ ولا يُربط باسمك ولا بأي بيانات هوية أخرى.",
+          "صفحة المنتج التي فُتحت ولغة الصفحة ورمز البلد المكوّن من حرفين (يُستنتج من عنوان IP في تلك اللحظة؛ ولا يُحفظ العنوان).",
+          "نوع الإجراء ووقته: فتح الصفحة، تنزيل الدليل، طرح سؤال، التحويل إلى الخدمة، العرض ثلاثي الأبعاد، طلب عرض سعر.",
+          "في الأسئلة الموجهة إلى المساعد لا يُحفظ نص السؤال، بل ملخص الموضوع فقط (مثل رمز خطأ أو عنوان قسم في الدليل)، وما إذا كانت الإجابة من الدليل أو تتضمن خطرًا أو حُوّلت إلى الخدمة؛ وكذلك عدد استدعاءات الذكاء الاصطناعي وحجمها (عدد الرموز المستخدمة).",
+        ],
+      },
+      {
+        baslik: "مساعد الخدمة",
+        maddeler: [
+          "يُعالج سؤالك فقط للبحث عن إجابة في الدليل المعتمد من الشركة المصنّعة؛ ولا يُحفظ نص السؤال في هذا النظام.",
+          "إذا كانت خدمة ذكاء اصطناعي مفعّلة في النظام، فيُرسل سؤالك والرسائل السابقة في المحادثة نفسها إلى تلك الخدمة لإيجاد القسم الصحيح في الدليل وكتابة الإجابة؛ وتُحجب عناوين البريد الإلكتروني وأرقام الهواتف، ولا تُحجب البيانات الأخرى مثل الأسماء والعناوين. وقد تعمل هذه الخدمة على خوادم خارج الاتحاد الأوروبي وتعالج النص وفق قواعدها الخاصة.",
+          "إذا كتبت بلغة مختلفة عن لغة الدليل، فتترجم الخدمة نفسها سؤالك والإجابة.",
+          "إذا أرسلت صورة، فتُصغَّر على هاتفك وتُحذف منها البيانات الإضافية مثل الموقع، ثم تُرسل إلى الخدمة نفسها فقط لقراءة الشاشة أو التعرف على الجزء. لا تُحفظ الصورة في هذا النظام. لا تصوّر أشخاصًا أو مستندات أو لوحات مركبات.",
+          "يُرجى عدم كتابة اسمك أو رقم هاتفك أو بريدك الإلكتروني في السؤال.",
+        ],
+      },
+      {
+        baslik: "التواصل مع الخدمة",
+        maddeler: [
+          "عندما يوجّهك المساعد إلى الخدمة أو عندما تلمس \"تحويل إلى مركز الخدمة\"، يُعد ملخص قصير باللغة التركية لمحادثتك (بواسطة خدمة الذكاء الاصطناعي إن كانت مفعّلة). لا يُحفظ الملخص؛ بل يُعرض عليك ولا يصل إلى الخدمة إلا إذا أرسلته بنفسك.",
+          "يفتح زرّا \"تواصل مع مركز الخدمة\" و\"طلب نسخة مطبوعة\" تطبيق واتساب أو البريد الإلكتروني الخاص بك. وتتم المراسلة مباشرة مع الشركة المصنّعة؛ ولا تمر عبر هذا النظام ولا تُحفظ فيه.",
+        ],
+      },
+      {
+        baslik: "الغرض والمكان",
+        maddeler: [
+          "تُستخدم المعلومات كإحصاءات لا يمكن ربطها بشخص، كي تحسّن الشركة المصنّعة دليلها وخدمتها (عدد مرات فتح الصفحة والموضوعات التي سُئل عنها).",
+          "لمنع إساءة الاستخدام، يُستخدم عنوان IP لفترة قصيرة للحد من عدد الأسئلة والتنزيلات. لا يُسجَّل عنوان IP نفسه؛ وتُحفظ في قاعدة البيانات لعدّاد الأسئلة بصمات لا يمكن عكسها لعنوان IP ولرقم الجلسة، تُنشأ بمفتاح سري. وتُحذف العدّادات الأقدم من يوم واحد تلقائيًا من حين إلى آخر مع ورود أسئلة جديدة.",
+          "تُحفظ البيانات على خوادم في الاتحاد الأوروبي (بالنسبة إلى الأسئلة المرسلة إلى خدمة الذكاء الاصطناعي، انظر أعلاه).",
+        ],
+      },
+    ],
+    iletisim: (a) => `للأسئلة: ${a}`,
+    iletisimYok: "للأسئلة، راسل عنوان خدمة الشركة المصنّعة للآلة.",
+    guncelleme: `آخر تحديث: ${GIZLILIK_TARIHI}`,
   },
 };

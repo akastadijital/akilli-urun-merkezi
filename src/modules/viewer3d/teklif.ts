@@ -1,13 +1,13 @@
 // Sahip: B. "Bu parça için teklif iste" bağlantısı. Kişisel veri toplamaz: kullanıcı kendi WhatsApp'ı ya da
 // e-postasıyla doğrudan üreticinin servisine yazar; biz yalnızca quote_click olayını sayarız.
-import type { Locale } from "../../lib/types";
+import type { SayfaDili } from "../../lib/types";
 
 export interface Iletisim {
   whatsapp: string | null;
   email: string | null;
 }
 
-const MESAJ: Record<Locale, { konu: (model: string, parca: string) => string; govde: (urun: string, model: string, parca: string) => string }> = {
+const MESAJ: Record<SayfaDili, { konu: (model: string, parca: string) => string; govde: (urun: string, model: string, parca: string) => string }> = {
   tr: {
     konu: (m, p) => `Teklif talebi: ${m} – ${p}`,
     govde: (u, m, p) => `Merhaba, ${u} (${m}) makinesindeki "${p}" parçası için teklif almak istiyorum.`,
@@ -20,6 +20,22 @@ const MESAJ: Record<Locale, { konu: (model: string, parca: string) => string; go
     konu: (m, p) => `Angebotsanfrage: ${m} – ${p}`,
     govde: (u, m, p) => `Hallo, ich hätte gerne ein Angebot für das Teil „${p}“ der Maschine ${u} (${m}).`,
   },
+  fr: {
+    konu: (m, p) => `Demande de devis : ${m} – ${p}`,
+    govde: (u, m, p) => `Bonjour, je souhaite un devis pour la pièce « ${p} » de la machine ${u} (${m}).`,
+  },
+  it: {
+    konu: (m, p) => `Richiesta di preventivo: ${m} – ${p}`,
+    govde: (u, m, p) => `Buongiorno, vorrei un preventivo per la parte "${p}" della macchina ${u} (${m}).`,
+  },
+  es: {
+    konu: (m, p) => `Solicitud de presupuesto: ${m} – ${p}`,
+    govde: (u, m, p) => `Hola, quisiera un presupuesto para la pieza "${p}" de la máquina ${u} (${m}).`,
+  },
+  ar: {
+    konu: (m, p) => `طلب عرض سعر: ${m} – ${p}`,
+    govde: (u, m, p) => `مرحبًا، أود الحصول على عرض سعر للجزء "${p}" في الآلة ${u} (${m}).`,
+  },
 };
 
 /**
@@ -27,7 +43,7 @@ const MESAJ: Record<Locale, { konu: (model: string, parca: string) => string; go
  */
 export function teklifBaglantisi(
   iletisim: Iletisim | null,
-  locale: Locale,
+  locale: SayfaDili,
   urun: { name: string; model: string },
   parca: string,
 ): string | null {

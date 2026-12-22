@@ -1,12 +1,13 @@
 // Sahip: A. Dışa aktarma verisi. YALNIZCA yayınlanmış VE onay kaydı olan kılavuz döner (onay kilidi, uygulama katmanı).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoChunks, demoCompanies, demoProducts } from "@/lib/demo-data";
-import type { Locale } from "@/lib/types";
+import { kaynakDiliMi } from "@/lib/i18n";
+import type { SayfaDili } from "@/lib/types";
 import type { ExportManual } from "./html";
 
 export interface ExportStore {
   /** Ürün/dil yayında değil ya da onaysızsa null. Dil yedeklemesi yapılmaz: istenen dilin kılavuzu ya da null. */
-  load(productSlug: string, locale: Locale, revision?: string): Promise<ExportManual | null>;
+  load(productSlug: string, locale: SayfaDili, revision?: string): Promise<ExportManual | null>;
 }
 
 export function createDemoExportStore(): ExportStore {
@@ -18,7 +19,7 @@ export function createDemoExportStore(): ExportStore {
       );
       if (!product || !manual) return null;
       const company = demoCompanies.find((c) => c.slug === product.companySlug);
-      const chunks = (demoChunks[slug]?.[locale] ?? []).map((c) => ({
+      const chunks = ((kaynakDiliMi(locale) && demoChunks[slug]?.[locale]) || []).map((c) => ({
         pageStart: c.pageStart,
         sectionTitle: c.sectionTitle,
         isRisk: c.isRisk,
@@ -60,7 +61,7 @@ export function createSupabaseExportStore(db: SupabaseClient): ExportStore {
       const manual = (
         (product.manuals ?? []) as {
           id: string;
-          locale: Locale;
+          locale: SayfaDili;
           revision: string;
           published_at: string | null;
           pdf_url: string | null;

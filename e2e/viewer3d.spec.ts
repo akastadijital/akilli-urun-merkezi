@@ -14,9 +14,9 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
       (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"view_3d"'),
       { timeout: 20_000 },
     );
-    await page.goto("/demo/ornek-makine/pk-200");
+    await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
     // Demo kılavuzunda üretici onayı yoktur: sohbet notu "onaylı kılavuz" demez.
-    await expect(page.getByText(/üreticiye onaylatılmamıştır/)).toBeVisible();
+    await expect(page.getByText(/üreticiye onaylatılmamıştır/)).toBeAttached();
     await expect(page.getByText(/üreticinin onaylı kılavuzundan/)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "3D görünüm" })).toBeVisible();
     await expect(page.locator("model-viewer")).toBeAttached();
@@ -51,10 +51,11 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
       extraHTTPHeaders: { "accept-language": "tr-TR,tr;q=0.9" },
     });
     const page = await ctx.newPage();
-    await page.goto("/demo/ornek-makine/pk-200");
+    await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
     await expect(page.getByTestId("demo-notu")).toHaveText("Bu bir tanıtım demosudur, firmanın resmi kılavuzu değildir.");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await page.getByRole("button", { name: "Basınç sensörü", exact: true }).click();
+    await page.getByTestId("3d-asistan").click();
     await expect(page.getByTestId("sohbet-parca")).toContainText("Basınç sensörü");
 
     const istek = page.waitForRequest((r) => r.url().endsWith("/api/chat"));
@@ -69,6 +70,7 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     await page.getByRole("button", { name: "Parça seçimini kaldır" }).click();
     await expect(page.getByTestId("sohbet-parca")).toHaveCount(0);
     // 3D tarafı da seçimi bırakır: vurgu, "seçili parça" ve teklif düğmesi kalkar.
+    await page.getByRole("tab", { name: "3D & AR" }).click();
     await expect(page.getByTestId("secili-parca")).toHaveText("");
     await expect(page.getByRole("button", { name: "Basınç sensörü", exact: true })).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByText("Bu parça için teklif iste")).toHaveCount(0);
@@ -91,7 +93,7 @@ test("model dosyası yüklenemezse boş kutu yerine açıklama; parça listesi v
   });
   const page = await ctx.newPage();
   await page.route("**/*.glb", (r) => r.fulfill({ status: 404, body: "" }));
-  await page.goto("/demo/ornek-makine/pk-200");
+  await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
   await expect(page.getByTestId("3d-yuklenemedi")).toHaveText(/3D görünüm yüklenemedi/);
   await expect(page.locator("model-viewer")).toHaveCount(0);
   const sensor = page.getByRole("button", { name: "Basınç sensörü", exact: true });
@@ -101,14 +103,9 @@ test("model dosyası yüklenemezse boş kutu yerine açıklama; parça listesi v
   await ctx.close();
 });
 
-// Sahip: A. 3D bölümü model bilgisi gelince sonradan eklenirse altındaki sohbet ekran dışına itiliyordu (CLS 0,21).
-// Yer tutucu aynı boyutta baştan durur; sayfa yüklenirken düzen kayması iyi sınırın (0,1) altında kalmalı.
-test("ürün sayfasında 3D bölümü sonradan eklenince sayfa kaymaz (CLS)", async ({ browser, request }) => {
-  // Kesin koşul: yer tutucu sunucunun HTML'inde (ilk boyamada) var; örnek veride model anında geldiği için
-  // kayma ölçümü tek başına yetmez.
-  const html = await (await request.get("/p/pk-200", { headers: { "accept-language": "tr-TR" } })).text();
-  expect(html).toContain('data-testid="3d-yer-tutucu"');
-
+// Sahip: A. 3D bölümü sonradan eklenince sohbeti ekran dışına itiyordu (CLS 0,21). Artık ayrı sekmede; sayfa yüklenirken
+// düzen kayması iyi sınırın (0,1) altında kalmalı.
+test("ürün sayfası yüklenirken düzen kaymaz (CLS): 3D ve kılavuz sekmesi", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR" });
   const page = await ctx.newPage();
   // Yavaş telefon: hidrasyon ilk boyamadan sonra biter, eski hatada kayma ölçülür.
@@ -120,12 +117,16 @@ test("ürün sayfasında 3D bölümü sonradan eklenince sayfa kaymaz (CLS)", as
         if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
     }).observe({ type: "layout-shift", buffered: true });
   });
-  await page.goto("/p/pk-200");
+  await page.goto("/p/pk-200?sekme=3d");
   await expect(page.locator("model-viewer")).toBeAttached();
-  await expect(page.getByTestId("3d-yer-tutucu")).toHaveCount(0);
-  await page.waitForTimeout(500);
-  const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-  expect(cls).toBeLessThan(0.1);
+  const cls = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+  };
+  expect(await cls()).toBeLessThan(0.1);
+  await page.goto("/p/pk-200");
+  await expect(page.getByTestId("okuyucu")).toBeVisible();
+  expect(await cls()).toBeLessThan(0.1);
   await ctx.close();
 });
 
@@ -146,12 +147,13 @@ test("3D modülünün JS parçası yüklenemezse ürün sayfası hata sayfasına
     }
     return route.fulfill({ response: cevap, body: govde });
   });
-  await page.goto("/p/pk-200");
+  await page.goto("/p/pk-200?sekme=3d");
   await expect.poll(() => kesilen).toBeGreaterThan(0);
-  // Hidrasyon bitti: 3D yer tutucusu kalktı (3D bölümü yüklenemeyince çizilmez).
-  await expect(page.getByTestId("3d-yer-tutucu")).toHaveCount(0);
+  await expect(page.getByTestId("3d-modul-yok")).toBeVisible();
   await expect(page.getByText("Geçici bir sorun oluştu", { exact: false })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Kılavuz" }).click();
   await expect(page.getByRole("link", { name: /\(PDF\)/ })).toBeVisible();
+  await page.getByRole("tab", { name: "AI Destek" }).click();
   await page.getByLabel("Sorunuz").fill("merhaba");
   await page.getByRole("button", { name: "Gönder" }).click();
   await expect(page.getByText(/servis asistanıyım/)).toBeVisible();
@@ -173,7 +175,7 @@ test("model yüklenmeden seçilen parça, model gelince vurgulanır", async ({ b
     await bekle;
     await r.continue();
   });
-  await page.goto("/demo/ornek-makine/pk-200");
+  await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
   await expect(page.locator("model-viewer")).toBeAttached();
   const sensor = page.getByRole("button", { name: "Basınç sensörü", exact: true });
   await sensor.click();
@@ -209,7 +211,7 @@ test("hazırlanmış model (npm run 3d -- hazirla çıktısı) açılır; malzem
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
   const page = await ctx.newPage();
   await page.route("**/ornek-pk-200.glb", (r) => r.fulfill({ status: 200, contentType: "model/gltf-binary", body: glb }));
-  await page.goto("/demo/ornek-makine/pk-200");
+  await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
   await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, {
     timeout: 20_000,
   });
@@ -250,7 +252,7 @@ test.describe("3D sağlamlık", () => {
 
   test("fareyle sürükleyip döndürmek parça seçmez; yerinde tıklamak seçer", async ({ browser }) => {
     const { ctx, page } = await sayfa(browser);
-    await page.goto("/demo/ornek-makine/pk-200");
+    await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
     await yuklendi(page);
     const kutu = (await page.locator("model-viewer").boundingBox())!;
     const x = kutu.x + kutu.width / 2;
@@ -278,7 +280,7 @@ test.describe("3D sağlamlık", () => {
     page.on("request", (r) => {
       if (r.url().endsWith("/api/track")) olaylar.push(r.postData() ?? "");
     });
-    await page.goto("/demo/ornek-makine/pk-200");
+    await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
     await expect(page.getByTestId("3d-yuklenemedi")).toHaveText(/3D görünüm yüklenemedi/);
     await expect(page.locator("model-viewer")).toHaveCount(0);
     await page.getByRole("button", { name: "Basınç sensörü", exact: true }).click();
@@ -290,7 +292,7 @@ test.describe("3D sağlamlık", () => {
 
   test("WebGL bağlamı kaybı 3D'yi kapatmaz; yalnızca yükleme hatası kapatır", async ({ browser }) => {
     const { ctx, page } = await sayfa(browser);
-    await page.goto("/demo/ornek-makine/pk-200");
+    await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
     await yuklendi(page);
     await page.evaluate(() =>
       document.querySelector("model-viewer")!.dispatchEvent(new CustomEvent("error", { detail: { type: "webglcontextlost" } })),
@@ -312,7 +314,7 @@ test.describe("3D sağlamlık", () => {
     ] as const) {
       const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: dil, extraHTTPHeaders: { "accept-language": dil } });
       const page = await ctx.newPage();
-      await page.goto("/demo/ornek-makine/pk-200");
+      await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
       const mv = page.locator("model-viewer");
       await expect(mv).toHaveAttribute("ar-scale", "fixed");
       // React 19 özel öğede tanımlı özelliği (alt) öznitelik yerine özellik olarak atar.

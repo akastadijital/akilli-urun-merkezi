@@ -3,8 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { TEMA, YUZEY } from "@/app/_tema/tema";
 import { getCompany, getCompanyProducts } from "@/lib/data";
-import { dict, pickLocale } from "@/lib/i18n";
+import { safeHttpUrl } from "@/lib/export/html";
+import { dict, sayfaDiliSec, yon } from "@/lib/i18n";
 
 const firmaOku = cache(getCompany);
 
@@ -18,43 +20,56 @@ export async function generateMetadata({ params }: PageProps<"/c/[firma]">): Pro
 // Firma QR'ı: /c/<firma>. Ürün seçici; seçilen ürün /p/<slug> sayfasını açar.
 export default function CompanyPage(props: PageProps<"/c/[firma]">) {
   return (
-    <main className="mx-auto w-full max-w-xl flex-1 px-4 py-6">
-      <Suspense fallback={<p className="text-neutral-500">…</p>}>
-        <CompanyContent params={props.params} />
-      </Suspense>
+    <main className={TEMA}>
+      <div className={YUZEY}>
+        <Suspense fallback={<p className="p-4 text-fg-muted">…</p>}>
+          <CompanyContent params={props.params} searchParams={props.searchParams} />
+        </Suspense>
+      </div>
     </main>
   );
 }
 
-async function CompanyContent({ params }: { params: Promise<{ firma: string }> }) {
-  const { firma } = await params;
-  const locale = pickLocale((await headers()).get("accept-language"));
-  const t = dict[locale];
+async function CompanyContent({ params, searchParams }: Pick<PageProps<"/c/[firma]">, "params" | "searchParams">) {
+  const [{ firma }, q, h] = await Promise.all([params, searchParams, headers()]);
+  const { dil, elle } = sayfaDiliSec(q.dil, h.get("accept-language"));
+  const t = dict[dil];
 
   // Birbirinden bağımsız: paralel (firma yoksa ürün listesi zaten boş döner).
   const [company, products] = await Promise.all([firmaOku(firma), getCompanyProducts(firma)]);
   if (!company) notFound();
   // Yayında ürünü olmayan firma (panelde kurulumu süren taslak) dışarıya görünmez.
   if (products.length === 0) notFound();
+  const logo = safeHttpUrl(company.logoUrl);
 
   return (
-    <div lang={locale} className="flex flex-col gap-4">
+    <div lang={dil} dir={yon(dil)} className="flex flex-col gap-4 px-4 py-5">
       <header>
-        <p className="text-sm text-neutral-500">{company.name}</p>
-        <h1 className="break-words text-2xl font-semibold">{t.chooseProduct}</h1>
+        {logo && (
+          // eslint-disable-next-line @next/next/no-img-element -- üretici logosu; alan adı firmaya göre değişir
+          <img src={logo} alt="" className="mb-3 h-8 max-w-40 object-contain" />
+        )}
+        <p className="text-sm text-fg-muted">{company.name}</p>
+        <h1 className="mt-1 text-xl font-semibold break-words">{t.chooseProduct}</h1>
       </header>
-      <ul className="flex flex-col gap-2">
-        {products.map((p) => (
-          <li key={p.slug}>
-            <Link
-              href={`/p/${p.slug}`}
-              className="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-3 dark:border-neutral-800"
-            >
-              <span className="font-medium">{p.name}</span>
-              <span className="text-sm text-neutral-500">{p.model}</span>
-            </Link>
-          </li>
-        ))}
+      <ul className="divide-y divide-line border-y border-line">
+        {products.map((p) => {
+          const gorsel = safeHttpUrl(p.imageUrl);
+          return (
+            <li key={p.slug}>
+              <Link href={`/p/${p.slug}${elle ? `?dil=${dil}` : ""}`} className="flex min-h-16 items-center gap-3 py-2">
+                {gorsel && (
+                  // eslint-disable-next-line @next/next/no-img-element -- üreticinin deposundaki görsel
+                  <img src={gorsel} alt="" width={48} height={48} className="size-12 shrink-0 rounded-md border border-line object-contain" />
+                )}
+                <span className="min-w-0 flex-1 font-semibold break-words">{p.name}</span>
+                <span dir="ltr" className="etiket shrink-0 text-fg-muted">
+                  {p.model}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

@@ -64,8 +64,8 @@ export function KontrolKarti({ checks, t, onTukendi, servis, risk }: KontrolKart
               // Denenmiş madde soluk görünür ama opaklıkla değil: küçük yazıda kontrast WCAG AA'nın altına düşüyordu.
               className={
                 denendi
-                  ? "rounded-lg border border-neutral-200 px-3 py-2 text-neutral-600 dark:border-neutral-800 dark:text-neutral-400"
-                  : "rounded-lg border border-neutral-400 px-3 py-2 dark:border-neutral-500"
+                  ? "rounded-md border border-line px-3 py-2 text-fg-muted"
+                  : "rounded-md border border-fg-muted px-3 py-2"
               }
             >
               <p className="text-xs font-semibold">
@@ -81,7 +81,7 @@ export function KontrolKarti({ checks, t, onTukendi, servis, risk }: KontrolKart
         })}
       </ol>
       {durum === "devam" && risk && (
-        <p data-testid="sohbet-kontrol-uyari" className="text-sm font-semibold text-red-700 dark:text-red-300">
+        <p data-testid="sohbet-kontrol-uyari" className="text-sm font-semibold text-danger">
           {t.checkRiskReminder}
         </p>
       )}
@@ -90,14 +90,14 @@ export function KontrolKarti({ checks, t, onTukendi, servis, risk }: KontrolKart
           <button
             type="button"
             onClick={() => setDurum("cozuldu")}
-            className="min-h-11 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium dark:border-neutral-700"
+            className="min-h-11 rounded-md border border-line px-3 py-2 text-sm font-medium"
           >
             {t.checkSolved}
           </button>
           <button
             type="button"
             onClick={devam}
-            className="min-h-11 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white dark:bg-white dark:text-neutral-900"
+            className="min-h-11 rounded-md bg-fg px-3 py-2 text-sm font-medium text-white"
           >
             {t.checkNext}
           </button>

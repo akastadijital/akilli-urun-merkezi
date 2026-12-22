@@ -65,6 +65,7 @@ describe("sinif: hangi istekler önbellek kuralına girer", () => {
     expect(s("/api/export?slug=pk-200&locale=tr&format=html")).toBe("export");
     expect(s("/api/export?slug=pk-200&locale=de&format=guvenlik")).toBe("export");
     expect(s("/api/export?slug=pk-200&locale=tr&revision=Rev.%201.0&format=html")).toBe("export");
+    expect(s("/api/export?slug=pk-200&locale=ar&format=json", { mode: "cors" })).toBe("export");
     expect(s("/_next/static/chunks/abc.js", { mode: "no-cors" })).toBe("varlik");
   });
   it.each([
@@ -128,7 +129,23 @@ describe("yanitla", () => {
     const yok = await k.yanitla(nav("/api/export?slug=pk-200&locale=de&format=html"), "export");
     expect(yok.status).toBe(503);
   });
-  it("ağ yok + kayıt yok: üç dilli 503 çevrimdışı sayfası, indekslenmez, saklanmaz", async () => {
+  it("ağ yok: seçilen dilin kaydı; o dil kaydedilmemişse ürünün eldeki kaydı", async () => {
+    const c = await caches.open(sw.SAYFA_ONBELLEK);
+    await c.put(KOK + "/p/pk-200", yanit("tr-kaydi"));
+    await c.put(KOK + "/p/pk-200?dil=fr", yanit("fr-kaydi"));
+    const k = kur(async () => {
+      throw new TypeError("offline");
+    });
+    expect(await (await k.yanitla(nav("/p/pk-200?dil=fr&sekme=asistan"), "sayfa")).text()).toBe("fr-kaydi");
+    expect(await (await k.yanitla(nav("/p/pk-200?sekme=3d"), "sayfa")).text()).toBe("tr-kaydi");
+    expect(await (await k.yanitla(nav("/p/pk-200?dil=es"), "sayfa")).text()).toMatch(/-kaydi$/);
+  });
+  it("kaydederken sekme ve izleme parametresi atılır, dil kalır", async () => {
+    const k = kur(async () => yanit("icerik"));
+    await k.onbellegeAl([KOK + "/p/pk-200?dil=ar&sekme=3d&utm_source=qr"]);
+    expect((await (await caches.open(sw.SAYFA_ONBELLEK)).keys()).map((x) => x.url)).toEqual([KOK + "/p/pk-200?dil=ar"]);
+  });
+  it("ağ yok + kayıt yok: yedi dilli 503 çevrimdışı sayfası, indekslenmez, saklanmaz", async () => {
     const k = kur(async () => {
       throw new TypeError("offline");
     });
@@ -139,6 +156,8 @@ describe("yanitla", () => {
     expect(g).toContain("Çevrimdışısınız");
     expect(g).toContain("You are offline");
     expect(g).toContain("Sie sind offline");
+    for (const d of ["fr", "it", "es"]) expect(g).toContain(`<div lang="${d}"><h2>`);
+    expect(g).toContain('<div lang="ar" dir="rtl">');
     expect(g).toContain('name="robots" content="noindex"');
   });
   it("ağ takılırsa (4 sn) ve kayıt varsa kayıt döner; kayıt yoksa ağı bekler", async () => {
@@ -306,6 +325,10 @@ describe("kayıttan verilen kılavuz/föy işaretlenir", () => {
       ["tr", "güncel revizyon olmayabilir"],
       ["en", "may not be the current revision"],
       ["de", "möglicherweise nicht die aktuelle Revision"],
+      ["fr", "la révision en vigueur"],
+      ["it", "potrebbe non essere la revisione attuale"],
+      ["es", "puede que no sea la revisión vigente"],
+      ["ar", "قد لا تكون المراجعة الحالية"],
     ]) {
       const caches = new FakeCaches();
       await (await caches.open(sw.SAYFA_ONBELLEK)).put(KOK + ADRES, foy(dil));

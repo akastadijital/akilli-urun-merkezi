@@ -1,8 +1,34 @@
 @import "tailwindcss";
 
+/* Koyu tema telefonun ayarını izler; ürün sayfaları (.mx) tanıtım sitesi gibi her zaman açık temadadır. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not(:where(.mx, .mx *)) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+}
+
+/* Mechadux renkleri (tanıtım sitesindeki tasarım değişkenleriyle aynı adlar ve değerler). */
+@theme {
+  --color-canvas: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-line: #dde3ea;
+  --color-ink: #0c1a2e;
+  --color-ink-card: #13243c;
+  --color-ink-line: rgb(255 255 255 / 0.12);
+  --color-fg: #0f172a;
+  --color-fg-muted: #475569;
+  --color-accent: #2563d9;
+  --color-accent-bright: #6b95e0;
+  --color-ok: #047857;
+  --color-danger: #b91c1c;
+  --ease-precise: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
@@ -21,4 +47,22 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+.mx {
+  color-scheme: light;
+  font-family: var(--font-plex-sans), var(--font-plex-arabic), system-ui, sans-serif;
+}
+
+/* Teknik etiket: revizyon, sayfa, parça no, hata kodu */
+.etiket {
+  font-family: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+[lang="ar"] .etiket {
+  font-family: var(--font-plex-arabic), var(--font-plex-sans), sans-serif;
+  letter-spacing: 0;
 }

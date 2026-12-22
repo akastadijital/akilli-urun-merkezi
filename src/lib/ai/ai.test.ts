@@ -348,6 +348,14 @@ describe("kılavuz dili yedeği ürün sayfasıyla aynı (A'nın denetimi 2026-1
     ];
     expect((await createSupabaseStore(db(enYok)).load("x", "tr"))?.manualLocale).toBe("de");
   });
+  // Emniyet ve dayanak denetimleri yalnızca tr/en/de'de koşar: çeviri kılavuz asistana kaynak olamaz.
+  it("yayındaki fr/it/es/ar kılavuz asistana kaynak olmaz; yalnızca o varsa cevap verilmez", async () => {
+    const ceviri = ["fr", "it", "es", "ar"].map((locale) => ({ id: `m-${locale}`, locale, status: "published" }));
+    const r = await createSupabaseStore(db([...ceviri, { id: "m-de", locale: "de", status: "published" }])).load("x", "tr");
+    expect(r?.manualLocale).toBe("de");
+    expect(r?.chunks.map((c) => c.id)).toEqual(["m-de"]);
+    expect((await createSupabaseStore(db(ceviri)).load("x", "tr"))?.chunks ?? []).toEqual([]);
+  });
 });
 
 describe("pickProvider", () => {

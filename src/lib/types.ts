@@ -1,4 +1,8 @@
+/** Servis asistanının kaynak aldığı kılavuz dilleri: emniyet ve dayanak denetimleri yalnızca bu dillerde koşar. */
 export type Locale = "tr" | "en" | "de";
+
+/** Ürün sayfasının dilleri (dil seçici) ve yayınlanabilen kılavuz dilleri. Asistan bunların hepsinde cevap verir; kaynağı `Locale`'dir. */
+export type SayfaDili = Locale | "fr" | "it" | "es" | "ar";
 
 export interface Company {
   slug: string;
@@ -10,7 +14,7 @@ export interface Company {
 }
 
 export interface ManualVersion {
-  locale: Locale;
+  locale: SayfaDili;
   revision: string;
   publishedAt: string;
   pdfUrl: string;

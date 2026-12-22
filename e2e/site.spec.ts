@@ -24,6 +24,7 @@ test("ana sayfa: başlık, okutulabilir QR'lı tip etiketi, örnek sayfaya geçi
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Paketleme Makinesi");
 
   // Hazır soru tek dokunuşla sorulur; cevap örnek kılavuzdan, sitede gösterilen sayfayla gelir.
+  await page.locator("#sekme-asistan").click();
   await page.getByTestId("sohbet-ornek-sorular").getByRole("button").first().click();
   await expect(page.getByTestId("sohbet-risk")).toBeVisible();
   await expect(page.getByText(/(sayfa|page) 20/).first()).toBeVisible();

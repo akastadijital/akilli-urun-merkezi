@@ -8,8 +8,8 @@ import { oturumKimligi } from "@/lib/oturum";
 import type { ChatStrings } from "./chat-strings";
 
 const ZAMAN_ASIMI_MS = 30_000;
-const DUGME = "inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium";
-const IKINCIL = `${DUGME} border border-neutral-300 dark:border-neutral-700`;
+const DUGME = "inline-flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium";
+const IKINCIL = `${DUGME} border border-line`;
 
 export interface ServisKartiProps {
   t: ChatStrings;
@@ -83,7 +83,7 @@ export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parc
 
   if (durum === "hazirlaniyor") {
     return (
-      <p data-testid="servis-karti" role="status" className="mt-2 rounded-lg bg-neutral-100 px-3 py-3 text-sm dark:bg-neutral-900">
+      <p data-testid="servis-karti" role="status" className="mt-2 rounded-md border border-line bg-surface px-3 py-3 text-sm">
         {t.summaryPreparing}
       </p>
     );
@@ -110,7 +110,7 @@ export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parc
   const konu = `Servis talebi: ${ozet.split("\n")[0].replace(/^Makine:\s*/, "")}`;
   const { whatsapp, eposta } = servisYollari({ metin, serviceHref, serviceEmail, demo, konu });
   return (
-    <section data-testid="servis-karti" aria-label={t.summaryTitle} className="mt-2 flex flex-col gap-2 rounded-lg bg-neutral-100 px-3 py-3 dark:bg-neutral-900">
+    <section data-testid="servis-karti" aria-label={t.summaryTitle} className="mt-2 flex flex-col gap-2 rounded-md border border-line bg-surface px-3 py-3">
       <p className="text-xs font-semibold">{t.summaryTitle}</p>
       {/* Servis Türkçe okur: metin sayfa dilinden bağımsız Türkçedir. */}
       <p lang="tr" dir="ltr" data-testid="servis-ozeti" className="text-sm whitespace-pre-line break-words [overflow-wrap:anywhere]">

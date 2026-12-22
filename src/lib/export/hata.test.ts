@@ -44,7 +44,7 @@ describe("exportHatasi", () => {
       expect(r.headers.get("retry-after")).toBe("30");
       expect(r.headers.get("content-security-policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
       const g = await r.text();
-      expect(g).toContain(`<html lang="${dil}">`);
+      expect(g).toContain(`<html lang="${dil}" dir="ltr">`);
       expect(g).toContain(beklenen[dil]);
       expect(g).toContain('href="/p/pk-200"');
       expect(g).toContain('name="robots" content="noindex"');
@@ -81,7 +81,7 @@ describe("GET /api/export hata yolları (örnek veri modu)", () => {
     const t = await al("slug=pk-200&locale=en&format=pdf", TARAYICI, "tr-TR,tr;q=0.9,en;q=0.8");
     expect(t.status).toBe(404);
     const html = await t.text();
-    expect(html).toContain('<html lang="tr">');
+    expect(html).toContain('<html lang="tr" dir="ltr">');
     expect(html).toContain("Kılavuz dosyası bulunamadı");
     expect(html).toContain("acil durdurma butonuyla");
   });
@@ -114,5 +114,25 @@ describe("GET /api/export hata yolları (örnek veri modu)", () => {
     const r = await al("slug=pk-200&locale=xx", TARAYICI);
     expect(r.status).toBe(400);
     expect(await r.json()).toEqual({ error: "invalid_request" });
+  });
+});
+
+describe("/api/export format=json (sayfa içi okuyucu)", () => {
+  it("örnek kılavuz: revizyon, bölümler ve hata kodları; saklanmaz", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    const r = await al("slug=pk-200&locale=tr&format=json");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    const g = await r.json();
+    expect(g.revizyon).toMatch(/\S/);
+    expect(g.bolumler.length).toBeGreaterThan(0);
+    expect(g.bolumler.every((b: { parcalar: { metin: string }[] }) => b.parcalar.every((p) => p.metin.length > 0))).toBe(true);
+  });
+  it("yayında olmayan dil 404; desteklenmeyen dil 400", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    expect((await al("slug=pk-200&locale=fr&format=json")).status).toBe(404);
+    expect((await al("slug=pk-200&locale=ja&format=json")).status).toBe(400);
   });
 });

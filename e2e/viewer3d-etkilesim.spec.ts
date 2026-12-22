@@ -8,7 +8,7 @@ type Mv = HTMLElement & {
 };
 
 const yukle = async (page: Page) => {
-  await page.goto("/demo/ornek-makine/pk-200");
+  await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
   await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as Mv | null)?.loaded === true, null, { timeout: 20_000 });
 };
 const hedef = (page: Page) => page.evaluate(() => (document.querySelector("model-viewer") as unknown as Mv).getCameraTarget());
@@ -53,7 +53,8 @@ test("parçaya dokununca o nokta merkeze gelir; sıfırla ilk görünüme döner
   await page.mouse.down();
   await page.mouse.move(kutu.x + kutu.width / 2 + 80, kutu.y + kutu.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(async () => Math.abs((await aci(page)) - ilkAci)).toBeGreaterThan(0.1);
+  // Kendiliğinden sallanma (dokunma ipucu) en çok ~0,2 rad oynatır: gerçek döndürme bunun belirgin üstünde olmalı.
+  await expect.poll(async () => Math.abs((await aci(page)) - ilkAci)).toBeGreaterThan(0.6);
   // Ataletin bitmesini bekle (yüklü makinede döndürme bırakıldıktan sonra da sürer).
   await expect
     .poll(async () => {
@@ -114,8 +115,13 @@ const izgara = (page: Page) =>
       }
     return [...adlar].sort();
   });
-const noktadaki = (page: Page, p: { px: number; py: number }) =>
-  page.evaluate(({ px, py }) => (document.querySelector("model-viewer") as unknown as MvSecim).materialFromPoint(px, py)?.name ?? null, p);
+/** Modelin ortasındaki parça (düğmelere dokununca sayfa kayabilir: nokta her seferinde yeniden hesaplanır). */
+const ortadaki = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.querySelector("model-viewer") as unknown as MvSecim;
+    const r = el.getBoundingClientRect();
+    return el.materialFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.name ?? null;
+  });
 
 test("gizlenen parça dokunuşta seçilmez, arkasındaki seçilir; tümünü göster geri getirir", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
@@ -124,21 +130,30 @@ test("gizlenen parça dokunuşta seçilmez, arkasındaki seçilir; tümünü gö
   const kutu = (await page.locator("model-viewer").boundingBox())!;
   // Bir parçanın üstünde, arkasında başka parça olan nokta: gizleyince dokunuş arkadakine gitmeli.
   const p = { px: kutu.x + kutu.width / 2, py: kutu.y + kutu.height / 2 };
-  const on = await noktadaki(page, p);
+  const on = await ortadaki(page);
   expect(on).not.toBeNull();
   await page.mouse.click(p.px, p.py);
   await expect(page.getByTestId("secili-parca")).toContainText("Seçili parça");
+  // Dokunulan nokta merkeze kayar: karşılaştırma kamera durduktan sonra alınır (yoksa kenardaki parça görünüp kaybolur).
+  await expect
+    .poll(async () => {
+      const a = await hedef(page);
+      await page.waitForTimeout(250);
+      const b = await hedef(page);
+      return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    })
+    .toBeLessThan(0.0005);
   const tumParcalar = await izgara(page);
 
   await page.getByRole("button", { name: "Gizle", exact: true }).click();
   await expect(page.getByRole("button", { name: "Tümünü göster (1 gizli)" })).toBeVisible();
-  await expect.poll(() => noktadaki(page, p)).not.toBe(on);
+  await expect.poll(() => ortadaki(page)).not.toBe(on);
   expect(await izgara(page)).not.toContain(on);
   // Gizli seçili parça için "Göster" geri alır.
   await expect(page.getByRole("button", { name: "Göster", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Tümünü göster (1 gizli)" }).click();
-  await expect.poll(() => noktadaki(page, p)).toBe(on);
+  await expect.poll(() => ortadaki(page)).toBe(on);
   expect(await izgara(page)).toEqual(tumParcalar);
   await ctx.close();
 });
@@ -189,7 +204,7 @@ test("veri tasarrufunda 3D kendiliğinden inmez: düğmede boyut, liste çalış
   const page = await ctx.newPage();
   const istekler: string[] = [];
   page.on("request", (r) => istekler.push(r.url()));
-  await page.goto("/demo/ornek-makine/pk-200");
+  await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
   const ac = page.getByRole("button", { name: "3D modeli aç (7 KB)" });
   await expect(ac).toBeVisible();
   await expect(page.getByTestId("3d-ac")).toContainText("3D görünüm otomatik açılmadı");
@@ -225,7 +240,7 @@ test("veri tasarrufunda 3D kendiliğinden inmez: düğmede boyut, liste çalış
 test("patlatılmış görünüm: kaydırıcı parçaları merkezden ayırır, 0 ve 'Görünümü sıfırla' özgüne döndürür", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR", extraHTTPHeaders: { "accept-language": "tr-TR" } });
   const page = await ctx.newPage();
-  await page.goto("/demo/ornek-makine/pk-200");
+  await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
   await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });
   const konumlar = () =>
     page.evaluate(() => {

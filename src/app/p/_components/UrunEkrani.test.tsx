@@ -1,0 +1,53 @@
+// @vitest-environment node
+// Ürün ekranı: hangi kılavuz gösterilir, asistan hangisini kaynak alır, uyarılar sayfanın dilinde mi.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { sayfaDilleri } from "@/lib/i18n";
+import type { ManualVersion, Product, SayfaDili } from "@/lib/types";
+import { KilavuzOkuyucu } from "./KilavuzOkuyucu";
+import { kaynakDiliSec, kilavuzSec, UrunEkrani } from "./UrunEkrani";
+
+const m = (locale: SayfaDili): ManualVersion => ({ locale, revision: "Rev. 2", publishedAt: "2026-12-01", pdfUrl: `https://ornek.example/${locale}.pdf` });
+const urun = (...diller: SayfaDili[]) =>
+  ({ slug: "x-1", companySlug: "x", name: "Makine", model: "X-1", serialRange: null, imageUrl: null, model3dUrl: null, manuals: diller.map(m) }) as unknown as Product;
+const ciz = (p: Product, dil: SayfaDili) =>
+  renderToStaticMarkup(createElement(UrunEkrani, { product: p, company: null, dil, dilElle: true, sekme: "asistan", model: null }));
+
+describe("kılavuz ve kaynak dili seçimi", () => {
+  it("çeviri kılavuz sayfada gösterilir ama asistanın kaynağı olmaz", () => {
+    const k = [m("fr"), m("de"), m("tr")];
+    expect(kilavuzSec(k, "fr")?.locale).toBe("fr");
+    expect(kaynakDiliSec(k, "fr")).toBe("de");
+    expect(kaynakDiliSec([...k, m("en")], "fr")).toBe("en");
+    expect(kaynakDiliSec(k, "tr")).toBe("tr");
+  });
+});
+
+describe("asistanın sayfa numaraları hangi belgeye ait", () => {
+  it("fr kılavuz gösterilirken asistan en kılavuzdan cevap verir: not ve o belgenin bağlantısı", () => {
+    const h = ciz(urun("fr", "en"), "fr");
+    expect(h).toContain('data-testid="asistan-kaynak-notu"');
+    expect(h).toContain("notice en anglais");
+    expect(h).toContain("slug=x-1&amp;locale=en&amp;format=pdf");
+  });
+  it("sayfa ve asistan aynı kılavuzu kullanıyorsa not yok", () => {
+    expect(ciz(urun("en"), "fr")).not.toContain("asistan-kaynak-notu");
+    expect(ciz(urun("tr", "en"), "tr")).not.toContain("asistan-kaynak-notu");
+  });
+  it.each(sayfaDilleri)("%s: emniyet kutusu her dilde dolu, sayfa kendi dili ve yönüyle", (dil) => {
+    const h = ciz(urun("en"), dil);
+    expect(h).toContain(`<div lang="${dil}" dir="${dil === "ar" ? "rtl" : "ltr"}"`);
+    expect(h).toContain("LOTO");
+    expect(h).not.toContain("undefined");
+  });
+});
+
+it("okuyucu: Arapça sayfada İngilizce kılavuz; uyarı Arapça ve sağdan sola, metin İngilizce", () => {
+  const t = { icindekiler: "i", sayfa: "صفحة", hataKodlari: "h", risk: "خطر", yukleniyor: "", yuklenemedi: "" };
+  const hazir = { revizyon: "", hataKodlari: [], bolumler: [{ baslik: "Blade", sayfa: 3, parcalar: [{ sayfa: 3, risk: true, metin: "" }] }] };
+  const h = renderToStaticMarkup(createElement(KilavuzOkuyucu, { hazir, revizyon: "", dil: "en", yon: "ltr", sayfaDili: "ar", sayfaYon: "rtl", t }));
+  expect(h).toContain('<ol lang="en" dir="ltr"');
+  // Metni olmayan (demo içindekiler) riskli bölüm de ekran okuyucuya söylenir.
+  expect(h).toContain('<span lang="ar" dir="rtl" class="sr-only">خطر</span>');
+});

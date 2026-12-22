@@ -40,7 +40,7 @@ describe("GS1 Digital Link çözümü", () => {
       expect(r.headers.get("retry-after")).toBe("30");
       expect(r.headers.get("cache-control")).toBe("no-store");
       const html = await r.text();
-      expect(html).toContain('<html lang="de">');
+      expect(html).toContain('<html lang="de" dir="ltr">');
       expect(html).toContain("Not-Halt-Taster");
       expect(html).not.toContain("fetch failed");
 

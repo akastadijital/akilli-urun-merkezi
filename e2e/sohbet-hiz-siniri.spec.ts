@@ -20,7 +20,7 @@ test("429 + riskli gövde: uyarı şeridi ve hız sınırı metni; risksiz 429: 
       ),
     }),
   );
-  await page.goto("/p/pk-200");
+  await page.goto("/p/pk-200?sekme=asistan");
   await page.getByLabel("Sorunuz").fill("basınç sensörünü nasıl değiştiririm");
   await page.getByRole("button", { name: "Gönder" }).click();
   await expect(page.getByTestId("sohbet-risk")).toContainText("yetkili teknisyen");
