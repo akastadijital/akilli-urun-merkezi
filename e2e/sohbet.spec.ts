@@ -495,7 +495,7 @@ test.describe("saha standartları (375px)", () => {
     const foto = page.waitForRequest("**/api/foto");
     await page.route("**/api/foto", (r) => r.fulfill({ json: { yeterli: true, kodlar: ["E-12"], ekran: "", gorulen: "Kırmızı lamba yanıyor." } }));
     await page.goto("/p/pk-200?sekme=asistan");
-    await expect(page.getByRole("button", { name: "Fotoğraf çek" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ekranın ya da parçanın fotoğrafını çek" })).toBeVisible();
     await page.getByTestId("foto-girdi").setInputFiles({ name: "ekran.png", mimeType: "image/png", buffer: await resim(page) });
     const govde = JSON.parse((await foto).postData() ?? "{}");
     expect(govde.gorsel.tur).toBe("image/jpeg");
@@ -510,11 +510,43 @@ test.describe("saha standartları (375px)", () => {
     await ctx.close();
   });
 
+  test("fotoğraftan parça: onaylanınca seçili parça olur, soruya bağlam gider; 3D'de numarası ve talebi", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const govdeler: { question: string; partContext?: string }[] = [];
+    await page.route("**/api/chat", async (r) => {
+      govdeler.push(JSON.parse(r.request().postData() ?? "{}"));
+      await r.fulfill({ json: { answer: "Sensörü yetkili teknisyen değiştirir.", lang: "tr", sources: [{ chunkId: "c2", pageStart: 12 }], risk: false, handoff: false } });
+    });
+    const foto = page.waitForRequest("**/api/foto");
+    await page.route("**/api/foto", (r) =>
+      r.fulfill({ json: { yeterli: true, kodlar: [], ekran: "", gorulen: "", parca: { tag: "basinc_sensoru", ad: "Basınç sensörü", no: "200-PS-01" } } }),
+    );
+    await page.goto("/p/pk-200?sekme=asistan");
+    await expect(page.getByRole("button", { name: "Ekranın ya da parçanın fotoğrafını çek" })).toBeVisible();
+    await page.getByTestId("foto-girdi").setInputFiles({ name: "parca.png", mimeType: "image/png", buffer: await resim(page) });
+    expect(JSON.parse((await foto).postData() ?? "{}").productSlug).toBe("pk-200");
+    await expect(page.getByTestId("foto-parca")).toHaveText("Bu parçaya benziyor: Basınç sensörü, parça no 200-PS-01");
+    await expect(page.getByTestId("foto-karti")).toContainText("Parçanın kendisiyle karşılaştırın");
+    await expect(page.getByTestId("foto-karti")).not.toContainText("Makinenin ekranıyla");
+    await expect(page.getByTestId("sohbet-parca")).toHaveCount(0);
+    await page.getByRole("button", { name: "Doğru, devam et" }).click();
+    await expect(page.getByTestId("sohbet-parca")).toContainText("Basınç sensörü");
+    expect(govdeler).toEqual([]);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await page.getByTestId("sohbet-parca-sorulari").getByRole("button").first().click();
+    await expect(page.getByText("Sensörü yetkili teknisyen değiştirir.")).toBeVisible();
+    expect(govdeler[0].partContext).toBe("basinc_sensoru");
+    await page.getByTestId("sohbet-parca").getByRole("button", { name: "3D & AR" }).click();
+    await expect(page.getByRole("tab", { name: "3D & AR" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#panel-3d")).toContainText("200-PS-01");
+    await ctx.close();
+  });
+
   test("bulanık fotoğraf: kod gösterilmez, nasıl yeniden çekileceği söylenir", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     await page.route("**/api/foto", (r) => r.fulfill({ json: { yeterli: false, sorun: "blurry", kodlar: [], ekran: "", gorulen: "" } }));
     await page.goto("/p/pk-200?sekme=asistan");
-    await expect(page.getByRole("button", { name: "Fotoğraf çek" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ekranın ya da parçanın fotoğrafını çek" })).toBeVisible();
     await page.getByTestId("foto-girdi").setInputFiles({ name: "ekran.png", mimeType: "image/png", buffer: await resim(page) });
     await expect(page.getByTestId("foto-karti")).toContainText("Telefonu iki elle sabit tutun");
     await expect(page.getByTestId("foto-kod")).toHaveCount(0);

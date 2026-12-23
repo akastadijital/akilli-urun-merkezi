@@ -109,6 +109,8 @@ export function parseServisOzeti(input: unknown): ServisOzetiGovdesi | null {
 export interface FotoGovdesi {
   sessionId: string;
   lang: string;
+  /** Verilirse fotoğraftaki parça bu ürünün parça listesinde aranır */
+  productSlug?: string;
   gorsel: { tur: "image/jpeg" | "image/png" | "image/webp"; veri: string };
 }
 
@@ -122,13 +124,14 @@ const IMZA: Record<FotoGovdesi["gorsel"]["tur"], RegExp> = {
 /** `POST /api/foto` gövdesi; geçersizse null. */
 export function parseFoto(input: unknown): FotoGovdesi | null {
   if (!isRecord(input) || !isRecord(input.gorsel)) return null;
-  const { sessionId, lang } = input;
+  const { sessionId, lang, productSlug } = input;
   const { tur, veri } = input.gorsel;
+  if (productSlug !== undefined && (typeof productSlug !== "string" || !SLUG.test(productSlug))) return null;
   if (typeof sessionId !== "string" || !SESSION.test(sessionId) || typeof lang !== "string" || !/^[a-z]{2}$/.test(lang)) return null;
   if (typeof tur !== "string" || !Object.hasOwn(IMZA, tur) || typeof veri !== "string") return null;
   const t = tur as FotoGovdesi["gorsel"]["tur"];
   if (veri.length < 100 || !IMZA[t].test(veri) || !/^[A-Za-z0-9+/]+={0,2}$/.test(veri)) return null;
-  return { sessionId, lang, gorsel: { tur: t, veri } };
+  return { sessionId, lang, ...(productSlug ? { productSlug } : {}), gorsel: { tur: t, veri } };
 }
 
 /** Geçerliyse ChatRequest, değilse null. */

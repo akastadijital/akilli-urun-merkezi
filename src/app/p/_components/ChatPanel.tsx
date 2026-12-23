@@ -34,6 +34,10 @@ export interface ChatPanelProps {
   /** Seçili parça etiketini göstermek için (yoksa tag okunur hale getirilir) */
   partLabel?: string | null;
   onClearPart?: () => void;
+  /** Fotoğrafta tanınan ve kullanıcının onayladığı parça. Parçanın sayfadaki adını döner. Verilmezse fotoğrafta parça aranmaz (ürünün parça listesi yok). */
+  onFotoParca?: (tag: PartTag) => string;
+  /** Seçili parçanın numarası, stoku ve talebi 3D sekmesindedir: oraya götüren düğme */
+  uc?: { etiket: string; ac: () => void };
   /** Servise ulaş bağlantısı (WhatsApp vb.); bilmiyor/hata durumunda gösterilir */
   serviceHref?: string | null;
   /** Firmanın servis e-postası: Türkçe servis özeti WhatsApp yanında e-postayla da gönderilebilir */
@@ -94,7 +98,7 @@ function Bekleyis({ t }: { t: ChatStrings }) {
   );
 }
 
-export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilElle = false, kartEtiketi, kaynakKodu, partContext, partLabel, onClearPart, serviceHref, serviceEmail, ornekSorular }: ChatPanelProps) {
+export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilElle = false, kartEtiketi, kaynakKodu, partContext, partLabel, onClearPart, onFotoParca, uc, serviceHref, serviceEmail, ornekSorular }: ChatPanelProps) {
   // Arayüz dili: sayfanın dili (Lehçe/Rusça telefonda o dil); kullanıcı başka dilde yazarsa son cevabın dili.
   const [ek, setEk] = useState<Record<string, ChatStrings> | null>(null);
   const telefonDili = useSyncExternalStore(abonelikYok, telefonEkDili, () => null);
@@ -145,14 +149,16 @@ export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilEl
 
   /** `choiceChunkId`: kullanıcı bir seçeneğe dokunduysa o seçeneğin kılavuz parçası (sunucuya ipucu, docs/sozlesmeler.md). */
   /** `ozgun`: çevrilmiş seçeneğe dokunulduysa kılavuz dilindeki seçenek metni ve cevabın dili (sunucuya o gider). */
-  async function ask(text: string, choiceChunkId?: string, ozgun?: { metin: string; dil: string }) {
+  /** `fotoParca`: fotoğraftan az önce onaylanan parça; seçim prop olarak dönmeden bu soruya bağlam olur. */
+  async function ask(text: string, choiceChunkId?: string, ozgun?: { metin: string; dil: string }, fotoParca?: { tag: PartTag; ad: string }) {
     const q = text.trim();
     if (!q || busy) return;
     setQuestion("");
     if (inputRef.current) inputRef.current.value = "";
     // Geçmiş yalnızca tarayıcıda tutulur, her istekte gönderilir (sunucu saklamaz). Kuralları: gecmis.ts.
     const history = gecmisKur(messages);
-    const parca = partContext ? (partLabel ?? partContext.replace(/_/g, " ")) : undefined;
+    const etiket = fotoParca?.tag ?? partContext;
+    const parca = fotoParca?.ad ?? (partContext ? (partLabel ?? partContext.replace(/_/g, " ")) : undefined);
     setMessages((m) => [...m, { role: "user", text: q, ...(parca ? { parca } : {}) }]);
     setTalep(null);
     setBusy(true);
@@ -176,7 +182,7 @@ export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilEl
           question: ozgun?.metin ?? q,
           ...(ozgun ? { lang: ozgun.dil } : {}),
           ...(history.length > 0 ? { history } : {}),
-          ...(partContext ? { partContext } : {}),
+          ...(etiket ? { partContext: etiket } : {}),
           ...(demo ? { demo: true } : {}),
           ...(choiceChunkId ? { choiceChunkId } : {}),
         }),
@@ -261,11 +267,18 @@ export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilEl
           <span>
             {t.selectedPart}: <strong>{partLabel ?? partContext.replace(/_/g, " ")}</strong>
           </span>
-          {onClearPart && (
-            <button type="button" onClick={onClearPart} aria-label={t.clearPart} className="min-h-11 min-w-11 text-lg leading-none">
-              ×
-            </button>
-          )}
+          <span className="flex shrink-0 items-center">
+            {uc && (
+              <button type="button" onClick={uc.ac} className="min-h-11 px-2 text-sm font-semibold underline underline-offset-2">
+                {uc.etiket}
+              </button>
+            )}
+            {onClearPart && (
+              <button type="button" onClick={onClearPart} aria-label={t.clearPart} className="min-h-11 min-w-11 text-lg leading-none">
+                ×
+              </button>
+            )}
+          </span>
         </p>
       )}
 
@@ -473,7 +486,11 @@ export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilEl
           t={t}
           dil={dil}
           mesgul={busy}
-          onOnay={(o) => void ask(okumadanSoru(o, t, question))}
+          productSlug={onFotoParca ? productSlug : undefined}
+          onOnay={(o) => {
+            const parca = o.parca && onFotoParca ? { tag: o.parca.tag, ad: onFotoParca(o.parca.tag) } : undefined;
+            void ask(okumadanSoru(o, t, question), undefined, undefined, parca);
+          }}
           onYaz={() => inputRef.current?.focus()}
         />
         <p className="text-xs text-fg-muted">{demo ? t.privacyDemo : t.privacy} {t.photoPrivacy}</p>

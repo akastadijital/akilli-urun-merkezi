@@ -20,6 +20,12 @@ describe("fotoğraf", () => {
     );
     expect(okumadanSoru({ yeterli: true, kodlar: ["E-12"], ekran: "E-12", gorulen: "" }, t)).toBe("Ekranda şu kod yazıyor: E-12.");
   });
+  it("yalnızca parça tanındıysa soru yoktur; hasar gözlemi ve yazılan metin soru olur", () => {
+    const o = { yeterli: true, kodlar: [], ekran: "", gorulen: "", parca: { tag: "basinc_sensoru", ad: "Basınç sensörü", no: null } };
+    expect(okumadanSoru(o, t)).toBe("");
+    expect(okumadanSoru(o, t, "nasıl sökerim")).toBe("nasıl sökerim");
+    expect(okumadanSoru({ ...o, gorulen: "Kablosu kopuk." }, t)).toBe("Kablosu kopuk.");
+  });
 });
 
 describe("servis yolları", () => {
@@ -51,6 +57,8 @@ describe("arayüz metinleri dokuz dilde eksiksiz", () => {
     expect(s.source(12, 13)).toContain("12–13");
     expect(s.pageChip(12)).toContain("12");
     expect(s.photoCode("E-12")).toContain("E-12");
+    expect(s.photoPart("Pompa", "P-100")).toMatch(/Pompa.*P-100/);
+    expect(s.photoPart("Pompa", null)).toMatch(/Pompa\u2069?$/);
     expect(s.checkLabel(1, 3)).toMatch(/1.*3/);
     expect(s.checksTriedSummary(3, [4, 5])).toMatch(/3.*4.*5/);
   });
