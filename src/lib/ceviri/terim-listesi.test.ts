@@ -60,6 +60,32 @@ describe("terim denetimi", () => {
     for (const h of ["Pulire l’unità dell’impianto", "Un po’ d’olio nell’ingranaggio, c’è", "Un po’ di grasso"]) expect(kilavuzKusuru("Clean the unit.", h, "en", "it"), h).toBeNull();
     expect(kilavuzKusuru("Clean the unit.", "E-12'nin nedenini PK-200'den okuyun, d'ler", "en", "tr")).toBeNull();
   });
+  it("canlı denemedeki hata: ünlü önünde kısaltılmamış sözcük (PLUS QUE À LA MAIN) reddedilir", () => {
+    const k = "DO NOT TIGHTEN MORE THAN HAND-TIGHT.";
+    expect(kilavuzKusuru(k, "NE SERREZ PAS LA BAGUE PLUS QUE À LA MAIN.", "en", "fr")).toBe("missing elision before a vowel: QUE À");
+    expect(kilavuzKusuru(k, "NE SERREZ PAS LA BAGUE PLUS QU’À LA MAIN.", "en", "fr")).toBeNull();
+    for (const [h, x] of [["Débranchez le appareil.", "le appareil"], ["Un litre de huile", "de huile"], ["Il faut que ils sèchent", "que ils"], ["Il ne y a rien", "ne y"], ["Attendez jusque à demain", "jusque à"], ["Coupez si il fume", "si il"], ["Ce est chaud", "Ce est"], ["La étape", "La étape"]])
+      expect(kilavuzKusuru("Clean the unit.", h, "en", "fr"), h).toBe(`missing elision before a vowel: ${x}`);
+    for (const [h, x] of [["Pulire il ingranaggio", "il ingranaggio"], ["Lo stato della unità", "della unità"], ["IL OLIO È CALDO", "IL OLIO"]])
+      expect(kilavuzKusuru("Clean the unit.", h, "en", "it"), h).toBe(`missing elision before a vowel: ${x}`);
+    // Emir + zamir, "ou/et", h aspiré, onze, marka, kod ve öbür diller doğrudur.
+    for (const h of ["Placez-le à plat et retirez-la avec soin", "Le ou les capots, la hauteur, la haute tension", "Le onze et le oui", "de Avantco", "JOINT DE EPDM", "Ce à quoi il sert", "Si elle fume", "Presque arrêté, quelque effort", "le yaourt", "RÉGLEZ LE 8 DE A À Z"])
+      expect(kilavuzKusuru("EPDM SEAL Avantco 8 A", h, "en", "fr"), h).toBeNull();
+    for (const h of ["Della o delle", "Lo apre", "Una alla volta", "Di olio", "Il e la", "Lo iodio"]) expect(kilavuzKusuru("Clean the unit.", h, "en", "it"), h).toBeNull();
+    expect(kilavuzKusuru("Clean the unit.", "Saque la arandela de acero", "en", "es")).toBeNull();
+  });
+  it("canlı denemedeki tutarsızlık: iki terim üst üste binince sondaki aranır (Sausage Stuffing Tube = tube à saucisse)", () => {
+    const L: UrunTerimi[] = [
+      { kaynak: "Sausage Stuffing", hedef: "embossage" },
+      { kaynak: "Stuffing Tube", hedef: "tube à saucisse" },
+    ];
+    expect(gecenTerimler("Not Shown Sausage Stuffing Tubes", L, "en").map((t) => t.kaynak)).toEqual(["Stuffing Tube"]);
+    expect(terimKusuru("Not Shown Sausage Stuffing Tubes", "Tubes d’embossage non représentés", L, "en", "fr")).toMatch(/"Stuffing Tube" must be "tube à saucisse"/);
+    expect(terimKusuru("Not Shown Sausage Stuffing Tubes", "Tubes à saucisse non représentés", L, "en", "fr")).toBeNull();
+    // Terim cümlede ayrıca tek başına geçiyorsa o da aranır.
+    expect(gecenTerimler("Sausage stuffing needs a sausage stuffing tube.", L, "en")).toHaveLength(2);
+    expect(terimIstemi(L)).toMatch(/overlap/);
+  });
   it("satır başındaki parça numarası yerinde kalır", () => {
     expect(kilavuzKusuru("39 Hex Head Bolt", "Boulon à tête hexagonale 39", "en", "fr")).toMatch(/start with the number 39/);
     expect(kilavuzKusuru("39 Hex Head Bolt", "39 Boulon à tête hexagonale", "en", "fr")).toBeNull();

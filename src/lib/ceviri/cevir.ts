@@ -8,6 +8,7 @@ import type { LlmProvider } from "@/lib/ai/provider";
 import { DEVAM } from "@/lib/manual/okuyucu";
 import { EK_UYARI_ISARETI, ekUyariAyir } from "@/lib/manual/eksik-uyari";
 import type { Locale, SayfaDili } from "@/lib/types";
+import { kisaltmaKusuru } from "./kisaltma";
 import { adDefteri, listeSatirlari, parcaAdi, type ParcaAdi } from "./parca-adi";
 import { gecenTerimler, terimBaglami, terimIstemi, terimKusuru, type UrunTerimi } from "./terim-listesi";
 import { duzeyKusuru, terimMetni } from "./terimler";
@@ -48,28 +49,9 @@ const numaraKusuru = (kaynak: string, hedef: string): string | null => {
   const no = kaynak.match(/^(\d+)[.)]?\s+(?=\p{Lu})/u)?.[1];
   return no && !new RegExp(`^${no}(?!\\d)`).test(hedef.trim()) ? `the line must start with the number ${no}` : null;
 };
-/**
- * Fransızca ve İtalyancada kesme işaretli kısaltma yalnızca ünlü (ya da h) önünde olur. Canlı deneme (2026-12-23): "autres
- * qu’commerciales" iki denetimden de geçti. Harf harf okunan kod ("l’M12", "l’RCD") hata değildir.
- */
-const KISALTMA: Partial<Record<SayfaDili, string>> = {
-  fr: "l|d|j|m|n|s|t|c|qu|jusqu|lorsqu|puisqu|quoiqu",
-  it: "l|d|c|un|all|dall|dell|nell|sull|coll|quell|bell",
-};
-const kisaltmaKusuru = (hedef: string, dil: SayfaDili): string | null => {
-  const kalip = KISALTMA[dil];
-  if (!kalip) return null;
-  for (const m of hedef.matchAll(new RegExp(`(?<![\\p{L}\\d'’])(?:${kalip})['’]([\\p{L}\\d]+)`, "giu"))) {
-    // Aksanlı ünlü de ünlüdür ("l’étape", "c’è").
-    const unlu = /^[aeiouyhœæ]/i.test(m[1].normalize("NFD"));
-    const kod = /\d/.test(m[1]) || /^\p{Lu}{2,5}$/u.test(m[1]);
-    if (!unlu && !kod) return `wrong elision before a consonant: ${m[0]}`;
-  }
-  return null;
-};
 /** Cümle düzeyinde kılavuza özgü denetim: uyarı düzeyi, satır başı numarası, yasak adı ve hatalı kısaltma. */
 export const kilavuzKusuru = (kaynak: string, hedef: string, kaynakDili: Locale, dil: SayfaDili): string | null =>
-  duzeyKusuru(kaynak, hedef, kaynakDili, dil) ?? numaraKusuru(kaynak, hedef) ?? (YASAK_ADI[kaynakDili].test(kaynak) && !OLUMSUZ[dil].test(hedef) ? "the prohibition or negation was lost" : null) ?? kisaltmaKusuru(hedef, dil);
+  duzeyKusuru(kaynak, hedef, kaynakDili, dil) ?? numaraKusuru(kaynak, hedef) ?? (YASAK_ADI[kaynakDili].test(kaynak) && !OLUMSUZ[dil].test(hedef) ? "the prohibition or negation was lost" : null) ?? kisaltmaKusuru(kaynak, hedef, dil);
 /** Kaynak cümle yasak mı: insan düzeltmesinde cümle sayısı değişirse uyarılır. */
 export const yasakli = (s: string, dil: Locale): boolean => KAYNAK_YASAK[dil].test(s) || YASAK_ADI[dil].test(s);
 

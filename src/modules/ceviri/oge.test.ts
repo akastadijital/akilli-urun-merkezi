@@ -83,6 +83,6 @@ describe("çeviri paketi", () => {
 });
 
 describe("denetim nedenleri Türkçe", () => {
-  it.each(["empty", "missing numbers: 5", "a code or model name was changed", "the unit of 6 was changed or dropped", "wrong elision before a consonant: qu’commerciales", "meaning changed: open", "meaning changed: not confirmed by the reviewer", 'the signal word must stay at the start as "X"'])("%s", (n) =>
+  it.each(["empty", "missing numbers: 5", "a code or model name was changed", "the unit of 6 was changed or dropped", "wrong elision before a consonant: qu’commerciales", "missing elision before a vowel: que à", "meaning changed: open", "meaning changed: not confirmed by the reviewer", 'the signal word must stay at the start as "X"'])("%s", (n) =>
     expect(nedenTr(n)).not.toBe(n));
 });

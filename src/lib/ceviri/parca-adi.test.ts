@@ -47,6 +47,21 @@ describe("parça adı", () => {
     expect(d.kusur({ kaynak: "Screw M6", hedef: "Vis M6" })).toBeNull();
     expect(d.kusur({ kaynak: "Screw M8", hedef: "Vis M8" })).toBeNull();
   });
+  it("canlı denemedeki hata: yalnızca bağlaçla ayrılan iki ad aynı addır (de / à vis sans fin); içeriği farklı olan değildir", () => {
+    const f = adDefteri("en", "fr");
+    expect(f.kusur({ kaynak: "Worm Shaft", hedef: "Arbre de vis sans fin" })).toBeNull();
+    expect(f.kusur({ kaynak: "Worm", hedef: "Arbre à vis sans fin" })).toMatch(/different part: Worm Shaft/);
+    expect(f.kusur({ kaynak: "Shaft for the Worm", hedef: "Arbre de la vis sans fin" })).toBeNull();
+    // "sans / avec" ve parça harfi anlam taşır.
+    for (const [kaynak, hedef] of [["Cover with Seal", "Couvercle avec joint"], ["Cover without Seal", "Couvercle sans joint"], ["Seal A", "Joint A"], ["Seal D", "Joint D"], ["Seal L 20", "Joint L 20"], ["Seal D 20", "Joint D 20"]])
+      expect(f.kusur({ kaynak, hedef }), hedef).toBeNull();
+    const i = adDefteri("en", "it");
+    expect(i.kusur({ kaynak: "Motor Cover", hedef: "Coperchio del motore" })).toBeNull();
+    expect(i.kusur({ kaynak: "Motor Guard", hedef: "Coperchio motore" })).not.toBeNull();
+    const d = adDefteri("en", "de");
+    expect(d.kusur({ kaynak: "Motor Cover", hedef: "Deckel für den Motor" })).toBeNull();
+    expect(d.kusur({ kaynak: "Motor Guard", hedef: "Deckel des Motors" })).toBeNull();
+  });
   it("çiftler satır satır eşlenir; satır sayısı farklıysa eşlenmez", () => {
     expect(adCiftleri(LISTE, LISTE.split("\n").map((x) => FR[x]).join("\n"))).toContainEqual({ kaynak: "Worm", hedef: "Vis sans fin" });
     expect(adCiftleri(LISTE, "2 Carter\n24 Vis")).toEqual([]);

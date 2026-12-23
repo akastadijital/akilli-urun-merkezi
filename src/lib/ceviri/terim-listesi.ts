@@ -54,17 +54,17 @@ function kalip(terim: string, dil: Locale): RegExp {
   return new RegExp(`(?<![\\p{L}\\d])${kacir(kucuk(terim, dil)).replace(/\s+/g, "\\s+")}${ek}(?![\\p{L}\\d])`, "gu");
 }
 
-/** Metinde geçen terimler; uzun terim önce ("Grinder Head" geçen yerde "Grinder" ayrıca aranmaz). */
+/**
+ * Metinde geçen terimler; uzun terim önce ("Grinder Head" geçen yerde "Grinder" ayrıca aranmaz). Üst üste binen iki terimden sondaki
+ * adı verir ("Sausage Stuffing Tube" bir "Stuffing Tube"dür; canlı denemede baştaki arandığı için boru iki ad aldı).
+ */
 export function gecenTerimler(metin: string, terimler: UrunTerimi[], dil: Locale): UrunTerimi[] {
-  let kalan = kucuk(metin, dil);
-  return [...terimler]
-    .sort((a, b) => b.kaynak.length - a.kaynak.length)
-    .filter((t) => {
-      const k = kalip(t.kaynak, dil);
-      if (!k.test(kalan)) return false;
-      kalan = kalan.replace(kalip(t.kaynak, dil), " ¤ ");
-      return true;
-    });
+  const m = kucuk(metin, dil);
+  const yerler = terimler.flatMap((t) => [...m.matchAll(kalip(t.kaynak, dil))].map((x) => ({ t, bas: x.index, son: x.index + x[0].length })));
+  const ortulu = (a: (typeof yerler)[number]) =>
+    yerler.some((b) => b.bas < a.son && a.bas < b.son && (b.bas <= a.bas && b.son >= a.son ? b.son - b.bas > a.son - a.bas : b.bas > a.bas && b.son > a.son));
+  const kalan = new Set(yerler.filter((y) => !ortulu(y)).map((y) => y.t));
+  return terimler.filter((t) => kalan.has(t)).sort((a, b) => b.kaynak.length - a.kaynak.length);
 }
 
 export const sade = (s: string, dil: string) => kucuk(s, dil).normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/ß/g, "ss");
@@ -150,4 +150,4 @@ export const terimBaglami = (terimler: UrunTerimi[]): string =>
     ? `Terms agreed for this manual (source = translation). A translation that uses the agreed term, or a form of it, neither omits nor adds anything by doing so:\n${terimSatirlari(terimler)}`
     : "";
 export const terimIstemi = (terimler: UrunTerimi[]): string =>
-  terimler.length > 0 ? `Terminology of this manual. Wherever a source term occurs, use its target term and no synonym (inflect it as the grammar needs):\n${terimSatirlari(terimler)}` : "";
+  terimler.length > 0 ? `Terminology of this manual. Wherever a source term occurs, use its target term and no synonym (inflect it as the grammar needs). Where two source terms overlap, use the one that ends last: it names the thing:\n${terimSatirlari(terimler)}` : "";
