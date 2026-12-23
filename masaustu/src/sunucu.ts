@@ -10,6 +10,8 @@ export interface SunucuAyari {
   ortam: "test" | "canli";
   guncelleme: "guncel" | "denetlenemedi";
   yetki: Yetki;
+  /** Windows kullanıcı adı: değişiklik kaydında "kim" (giriş adı her açılışta rastgeledir) */
+  kullaniciAdi: string;
 }
 
 /**
@@ -30,6 +32,7 @@ export function sunucuOrtami(a: Anahtarlar, s: SunucuAyari): Record<string, stri
     UYGULAMA_ORTAMI: s.ortam,
     UYGULAMA_SURUMU: s.surum,
     GUNCELLEME_DURUMU: s.guncelleme,
+    PANEL_KULLANICI_ADI: s.kullaniciAdi,
   };
   if (a.anthropic) o.ANTHROPIC_API_KEY = a.anthropic;
   return o;

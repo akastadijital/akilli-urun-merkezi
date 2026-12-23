@@ -8,6 +8,7 @@ const ayar: SunucuAyari = {
   ortam: "test",
   guncelleme: "guncel",
   yetki: { kullanici: "k", parola: "p" },
+  kullaniciAdi: "Ayşe",
 };
 const anahtar: Anahtarlar = { supabaseServis: "sb", githubBelirteci: "gh" };
 
@@ -18,6 +19,7 @@ describe("sunucuOrtami", () => {
       [
         "PORT", "HOSTNAME", "NODE_ENV", "SUPABASE_SERVICE_ROLE_KEY", "GITHUB_TOKEN", "GITHUB_DEPO",
         "ADMIN_KULLANICI", "ADMIN_PAROLA", "UYGULAMA_ORTAMI", "UYGULAMA_SURUMU", "GUNCELLEME_DURUMU",
+        "PANEL_KULLANICI_ADI",
       ].sort(),
     );
     expect(o).toMatchObject({
@@ -32,6 +34,7 @@ describe("sunucuOrtami", () => {
       UYGULAMA_ORTAMI: "test",
       UYGULAMA_SURUMU: "0.1.0",
       GUNCELLEME_DURUMU: "guncel",
+      PANEL_KULLANICI_ADI: "Ayşe",
     });
   });
   it("anthropic varsa ANTHROPIC_API_KEY eklenir", () => {

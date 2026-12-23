@@ -25,13 +25,18 @@ export function getSupabase(): SupabaseClient | null {
  * Süre sınırı varsayılan olarak yok: panelin yedek, büyük kılavuz aktarımı ve dosya yüklemesi uzun sürebilir.
  * Herkese açık uçlar (kılavuz indirme, sohbet, ölçüm, onay sayfası okuması) `{ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS }`
  * verir. Yan etkili yazmada (yayınlama) verilmez: istemci vazgeçse de veritabanı işlemi sürüp tamamlanabilir.
+ * `yapan`: değişiklik kaydında "kim" (change_log); verilmezse panel kullanıcısı. Masaüstünde giriş adı her açılışta rastgele
+ * olduğu için uygulama Windows kullanıcı adını PANEL_KULLANICI_ADI ile verir.
  */
-export function getServiceSupabase(secenek: { zamanAsimiMs?: number } = {}): SupabaseClient | null {
+export function getServiceSupabase(secenek: { zamanAsimiMs?: number; yapan?: string } = {}): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
+  const yapan = secenek.yapan ?? (process.env.PANEL_KULLANICI_ADI || process.env.ADMIN_KULLANICI || "Panel");
   return createClient(url, key, {
     auth: { persistSession: false },
+    // Başlık değeri yalnızca ASCII taşıyabilir; ad Türkçe olabilir.
+    global: { headers: { "x-panel-kullanici": Buffer.from(yapan.slice(0, 80), "utf8").toString("base64") } },
     ...(secenek.zamanAsimiMs ? { db: { timeout: secenek.zamanAsimiMs } } : {}),
   });
 }

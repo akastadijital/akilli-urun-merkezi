@@ -2,6 +2,7 @@
 // Birim testi yok; parçalar (anahtarlar, sunucu, dogrula, guncelleme) ayrı test edilir.
 import { CancellationToken } from "builder-util-runtime";
 import { existsSync, readFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { join } from "node:path";
 import {
   app,
@@ -125,6 +126,14 @@ function sunucuyuDurdur(): void {
   sunucu = null;
 }
 
+function windowsKullanicisi(): string {
+  try {
+    return userInfo().username;
+  } catch {
+    return ""; // hesap adı okunamazsa kayıtta "Panel" yazar
+  }
+}
+
 /** Sunucuyu başlatır ve /admin 200 verene kadar bekler. Başarısızsa günlükle birlikte fırlatır. */
 async function sunucuyuAc(a: Anahtarlar): Promise<string> {
   sunucuyuDurdur();
@@ -137,6 +146,7 @@ async function sunucuyuAc(a: Anahtarlar): Promise<string> {
     ortam: ORTAM,
     guncelleme: guncellemeDurumu,
     yetki,
+    kullaniciAdi: windowsKullanicisi(),
   };
   const ortam = { ...temelOrtam(), ...sunucuOrtami(a, ayar) };
   const s = sunucuyuBaslat(sunucuKlasoru(), ortam);

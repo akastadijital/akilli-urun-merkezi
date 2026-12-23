@@ -71,9 +71,9 @@ describe("herkese açık okuma zaman aşımı", () => {
     expect(oku("src/app/api/chat/route.ts").match(SINIRLI)?.length).toBe(2);
     expect(oku("src/modules/olcum/server.ts").match(SINIRLI)?.length).toBe(1);
     expect(oku("src/lib/data.ts").match(SINIRLI)?.length).toBe(1);
-    expect(oku("src/modules/onay/deposu.ts")).toMatch(/"onay_istegi_oku", \{ jeton_ozeti: ozet \}, ACIK_OKUMA_ZAMAN_ASIMI_MS\)/);
+    expect(oku("src/modules/onay/deposu.ts")).toMatch(/"onay_istegi_oku", \{ jeton_ozeti: ozet \}, \{ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS \}\)/);
     // yayınlayan karar çağrısı sınırsız: istemci vazgeçse de veritabanında tamamlanabilir
-    expect(oku("src/modules/onay/deposu.ts")).not.toMatch(/"onay_istegi_karar"[\s\S]{0,300}ACIK_OKUMA_ZAMAN_ASIMI_MS/);
+    expect(oku("src/modules/onay/deposu.ts")).not.toMatch(/"onay_istegi_karar"[\s\S]{0,400}(ACIK_OKUMA_ZAMAN_ASIMI_MS|zamanAsimiMs)/);
   });
 
   it("sınır makul: 3-15 sn", async () => {
