@@ -7,12 +7,16 @@ import {
   type HandoffReason,
   type TrackEvent,
   type TrackEventName,
+  type TrackSection,
 } from "./contracts";
 import { locales, sayfaDiliMi } from "./i18n";
 import type { Locale } from "./types";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const TAG = /^[a-z0-9_]{1,64}$/;
+/** /api/export revizyon biçimiyle aynı */
+const REVISION = /^[\p{L}\p{N} ._()\-/]{1,40}$/u;
+const AZAMI_BOLUM = 5000;
 const SESSION = /^[A-Za-z0-9_-]{8,64}$/;
 /** Kılavuz parçası kimliği (veritabanında uuid; testlerde "c1" gibi kısa): yalnızca ipucu, sunucu yüklenen parçalarda arar. */
 const CHUNK_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -26,6 +30,14 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 function asLocale(v: unknown): Locale | null {
   return typeof v === "string" && (locales as string[]).includes(v) ? (v as Locale) : null;
+}
+
+function bolumOku(v: unknown): TrackSection | null {
+  if (!isRecord(v)) return null;
+  const { locale, revision, no } = v;
+  if (typeof locale !== "string" || !sayfaDiliMi(locale) || typeof revision !== "string" || !REVISION.test(revision)) return null;
+  if (typeof no !== "number" || !Number.isInteger(no) || no < 0 || no > AZAMI_BOLUM) return null;
+  return { locale, revision, no };
 }
 
 /** Geçerliyse TrackEvent, değilse null. Bilinmeyen alanlar atılır (serbest metin geçmez). */
@@ -45,7 +57,9 @@ export function parseTrackEvent(input: unknown): TrackEvent | null {
     return null;
   }
   const bayi = bayiKodu(dealer);
-  return { event: event as TrackEventName, productSlug, locale, sessionId, ...(bayi ? { dealer: bayi } : {}) };
+  const section = event === "section_view" ? bolumOku(input.section) : undefined;
+  if (section === null) return null;
+  return { event: event as TrackEventName, productSlug, locale, sessionId, ...(bayi ? { dealer: bayi } : {}), ...(section ? { section } : {}) };
 }
 
 function gecmisOku(history: unknown): ChatTurn[] | null {

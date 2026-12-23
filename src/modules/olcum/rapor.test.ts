@@ -70,7 +70,7 @@ describe("raporKur", () => {
     const r = raporKur(ham, null, donem);
     expect(r.ozet).toHaveLength(3);
     expect(r.ozet[0]).toBe("Bu ay asistan 49 soruyu kılavuzdan, sayfa numarasıyla cevapladı (sorulan 58 sorunun 40 tanesi yabancı dilde).");
-    expect(r.ozet[1]).toBe("9 soru kılavuzda olmadığı için uydurulmadan servisinize aktarıldı.");
+    expect(r.ozet[1]).toBe("9 soru uydurulmadan servisinize aktarıldı (kılavuzda olmayan bilgi, fiyat ya da çözülemeyen arıza).");
     expect(r.ozet[2]).toBe("En sık konu: Bant sıkışması (E-12) (17 soru).");
   });
 

@@ -28,6 +28,27 @@ test.describe("/p/pk-200 (ürün QR sayfası)", () => {
     expect(Object.keys(body).sort()).toEqual(["event", "locale", "productSlug", "sessionId"]);
   });
 
+  test("okuyucuda açılan bölüm bir kez, metinsiz bildirilir; kapatıp açmak yeniden saymaz", async ({ page }) => {
+    const bolumler: Record<string, unknown>[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/track") && (r.postData() ?? "").includes("section_view")) bolumler.push(JSON.parse(r.postData()!));
+    });
+    await page.goto("/p/pk-200?dil=tr");
+    const bolum = page.getByTestId("okuyucu").locator("summary").first();
+    const cevap = page.waitForResponse((r) => r.url().endsWith("/api/track") && (r.request().postData() ?? "").includes("section_view"));
+    await bolum.click();
+    expect((await cevap).status()).toBe(204);
+    await bolum.click();
+    await bolum.click();
+    // Sonraki olay gittiğinde bölüm hâlâ bir kez bildirilmiş olmalı.
+    const sonraki = page.waitForRequest((r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes("pdf_download"));
+    await page.getByRole("link", { name: /(PDF)/ }).first().click({ noWaitAfter: true });
+    await sonraki;
+    expect(bolumler).toHaveLength(1);
+    expect(Object.keys(bolumler[0]).sort()).toEqual(["event", "locale", "productSlug", "section", "sessionId"]);
+    expect(bolumler[0].section).toEqual({ locale: "tr", revision: "Rev. 1.0", no: 1 });
+  });
+
   test("PDF indirmeye tıklanınca 'pdf_download' olayı gider", async ({ page }) => {
     await page.goto("/p/pk-200");
     const reqPromise = page.waitForRequest(

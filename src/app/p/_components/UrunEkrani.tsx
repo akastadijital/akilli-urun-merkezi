@@ -158,7 +158,7 @@ export function UrunEkrani({
           )}
         </div>
         {manual ? (
-          <KilavuzOkuyucu {...okuyucu} adres={dosya(manual, "json")} revizyon={manual.revision} />
+          <KilavuzOkuyucu {...okuyucu} adres={dosya(manual, "json")} revizyon={manual.revision} olcumSlug={demo ? undefined : product.slug} />
         ) : demo?.kilavuz ? (
           <KilavuzOkuyucu {...okuyucu} hazir={demo.kilavuz.icerik} revizyon={demo.kilavuz.icerik.revizyon} />
         ) : (

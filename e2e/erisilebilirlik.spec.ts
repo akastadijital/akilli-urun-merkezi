@@ -136,6 +136,7 @@ test.describe("panel ekranları", () => {
     "/admin/uyum",
     "/admin/uyum/dosya?urun=pk-200",
     "/admin/rapor?firma=ornek-makine&ay=2026-11",
+    "/admin/rapor/karne?firma=ornek-makine&ay=2026-11",
     "/admin/veri",
     "/admin/kurulum/yeni",
     "/admin/kurulum/ornek-makine?urun=pk-200&adim=8",

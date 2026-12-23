@@ -26,6 +26,28 @@ describe("parseTrackEvent", () => {
   });
 });
 
+describe("parseTrackEvent: açılan bölüm", () => {
+  const bolum = { ...track, event: "section_view", section: { locale: "fr", revision: "Rev. 1.1", no: 3 } };
+  it("bölüm yalnızca dil, revizyon ve sıra numarası taşır; metin atılır", () => {
+    expect(parseTrackEvent({ ...bolum, section: { ...bolum.section, baslik: "Serbest metin" } })).toEqual(bolum);
+    expect(parseTrackEvent({ ...bolum, section: { ...bolum.section, no: 0 } })?.section?.no).toBe(0);
+  });
+  it("başka olayda bölüm atılır", () => {
+    expect(parseTrackEvent({ ...bolum, event: "open" })).toEqual(track);
+  });
+  it.each([
+    ["bölüm yok", { ...bolum, section: undefined }],
+    ["ondalık", { ...bolum, section: { ...bolum.section, no: 1.5 } }],
+    ["negatif", { ...bolum, section: { ...bolum.section, no: -1 } }],
+    ["çok büyük", { ...bolum, section: { ...bolum.section, no: 5001 } }],
+    ["numara metin", { ...bolum, section: { ...bolum.section, no: "3" } }],
+    ["geçersiz dil", { ...bolum, section: { ...bolum.section, locale: "ja" } }],
+    ["revizyonda işaret", { ...bolum, section: { ...bolum.section, revision: "A;drop" } }],
+  ])("reddeder: %s", (_ad, girdi) => {
+    expect(parseTrackEvent(girdi)).toBeNull();
+  });
+});
+
 describe("parseChatRequest", () => {
   it("geçerli isteği kabul eder ve soruyu kırpar", () => {
     expect(parseChatRequest({ ...chat, question: "  merhaba  " })?.question).toBe("merhaba");

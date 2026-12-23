@@ -51,7 +51,7 @@ describe("asistanın sayfa numaraları hangi belgeye ait", () => {
 
 it("okuyucu: Arapça sayfada İngilizce kılavuz; uyarı Arapça ve sağdan sola, metin İngilizce", () => {
   const t = { icindekiler: "i", sayfa: "صفحة", hataKodlari: "h", risk: "خطر", yukleniyor: "", yuklenemedi: "" };
-  const hazir = { revizyon: "", hataKodlari: [], bolumler: [{ baslik: "Blade", sayfa: 3, parcalar: [{ sayfa: 3, risk: true, metin: "" }] }] };
+  const hazir = { revizyon: "", hataKodlari: [], bolumler: [{ no: 1, baslik: "Blade", sayfa: 3, parcalar: [{ sayfa: 3, risk: true, metin: "" }] }] };
   const h = renderToStaticMarkup(createElement(KilavuzOkuyucu, { hazir, revizyon: "", dil: "en", yon: "ltr", sayfaDili: "ar", sayfaYon: "rtl", t }));
   expect(h).toContain('<ol lang="en" dir="ltr"');
   // Metni olmayan (demo içindekiler) riskli bölüm de ekran okuyucuya söylenir.

@@ -3,6 +3,8 @@
 // (yalnızca yayında ve onaylı kılavuz; hizmet çalışanı çevrimdışı için kaydeder). Demo sayfası bölümleri hazır verir.
 import { useEffect, useState } from "react";
 import type { OkuyucuKilavuz } from "@/lib/manual/okuyucu";
+import type { SayfaDili } from "@/lib/types";
+import { useBolumOlcumu } from "@/modules/olcum";
 import { Ikon } from "./ikonlar";
 
 export interface OkuyucuMetni {
@@ -24,6 +26,7 @@ export function KilavuzOkuyucu({
   yon,
   sayfaDili,
   sayfaYon,
+  olcumSlug,
   t,
 }: {
   /** /api/export?...&format=json; `hazir` verilirse istek atılmaz */
@@ -32,13 +35,16 @@ export function KilavuzOkuyucu({
   /** Sayfada gösterilen revizyon: cihazdaki kayıt başka revizyonsa eski metin gösterilmez. */
   revizyon: string;
   /** Kılavuzun dili (sayfanın dilinden farklı olabilir) */
-  dil: string;
+  dil: SayfaDili;
   yon: "rtl" | "ltr";
   /** Sayfanın dili ve yönü: uyarı ve sayfa etiketleri kılavuzun değil sayfanın dilindedir. */
-  sayfaDili: string;
+  sayfaDili: SayfaDili;
   sayfaYon: "rtl" | "ltr";
+  /** Verilirse açılan bölüm bu ürüne yazılır (yalnızca sıra numarası); demo ölçülmez. */
+  olcumSlug?: string;
   t: OkuyucuMetni;
 }) {
+  const bolumAcildi = useBolumOlcumu(olcumSlug ? { productSlug: olcumSlug, locale: sayfaDili, manual: { locale: dil, revision: revizyon } } : undefined);
   const [gelen, setGelen] = useState<{ adres: string; k: OkuyucuKilavuz | null } | null>(null);
 
   useEffect(() => {
@@ -107,7 +113,7 @@ export function KilavuzOkuyucu({
           }
           return (
             <li key={i}>
-              <details className="group">
+              <details className="group" onToggle={(e) => e.currentTarget.open && bolumAcildi(b.no)}>
                 <summary className={`${SATIR} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>{baslik}</summary>
                 <div className="flex flex-col gap-3 pb-4 text-[15px] leading-relaxed">
                   {b.parcalar.map((p, j) => (
@@ -133,7 +139,7 @@ export function KilavuzOkuyucu({
         })}
       </ol>
       {k.hataKodlari.length > 0 && (
-        <details className="group mt-3 border-b border-line">
+        <details className="group mt-3 border-b border-line" onToggle={(e) => e.currentTarget.open && bolumAcildi(0)}>
           <summary className={`${SATIR} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
             <span className="font-semibold">{t.hataKodlari}</span>
             <Ikon ad="ok" className="size-4 text-fg-muted transition-transform group-open:rotate-180" />

@@ -2,7 +2,8 @@
 // Sahip: B. İstemci tarafı ölçüm: oturum kimliği, track(), sayfa açılışı ve tıklama bileşenleri.
 // Kişisel veri YOK: yalnızca rastgele oturum kimliği, ürün slug'ı, dil ve olay adı.
 import { useEffect, useRef, type ComponentProps } from "react";
-import type { TrackEvent } from "../../lib/contracts";
+import type { TrackEvent, TrackSection } from "../../lib/contracts";
+import type { SayfaDili } from "../../lib/types";
 import { oturumKimligi } from "../../lib/oturum";
 import { bayiKodu } from "../bayi/metin";
 
@@ -38,6 +39,21 @@ export function TrackOnMount(props: Omit<TrackEvent, "sessionId">) {
     track({ event, productSlug, locale });
   }, [event, productSlug, locale]);
   return null;
+}
+
+/** Bir sayfa açılışında en çok bu kadar bölüm bildirilir: oturum sınırı (10 dk'da 60 olay) teklif, AR ve soru olaylarına kalsın. */
+const AZAMI_BOLUM_OLAYI = 25;
+
+/** Okuyucuda açılan bölümü bildirir; aynı bölüm bir kez. `hedef` yoksa (demo) hiçbir şey gönderilmez. */
+export function useBolumOlcumu(hedef: { productSlug: string; locale: SayfaDili; manual: Omit<TrackSection, "no"> } | undefined): (no: number) => void {
+  const gonderilen = useRef(new Set<string>());
+  return (no) => {
+    if (!hedef) return;
+    const anahtar = `${hedef.manual.locale}:${hedef.manual.revision}:${no}`;
+    if (gonderilen.current.has(anahtar) || gonderilen.current.size >= AZAMI_BOLUM_OLAYI) return;
+    gonderilen.current.add(anahtar);
+    track({ event: "section_view", productSlug: hedef.productSlug, locale: hedef.locale, section: { ...hedef.manual, no } });
+  };
 }
 
 /** Tıklanınca olay gönderen bağlantı (örn. PDF indirme). */

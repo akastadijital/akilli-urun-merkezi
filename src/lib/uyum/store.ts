@@ -33,8 +33,9 @@ async function parcaSay(db: SupabaseClient, manualId: string, yalnizRiskli: bool
   return count ?? 0;
 }
 
-/** `slug` verilirse yalnızca o ürün okunur (uyum dosyası tek ürün ister; bütün ürünlerin parça sayımı gereksiz). */
-export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?: string } = {}): Promise<UyumGirdisi[]> {
+/** `firma` (adresi) verilirse yalnızca onun ürünleri okunur (yönetim karnesi).
+ * `slug` verilirse yalnızca o ürün okunur (uyum dosyası tek ürün ister; bütün ürünlerin parça sayımı gereksiz). */
+export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?: string; firma?: string } = {}): Promise<UyumGirdisi[]> {
   // Sonradan eklenen isteğe bağlı alanlar: migration'ı (core_hedef_pazar, core_uygunluk_beyani) uygulanmamış ortamda
   // masaüstü uygulaması önce güncellenebilir; hata o alanı adıyla söylerse alan çıkarılıp yeniden denenir (madde uyarı olur).
   const istege = ["target_locales", "declaration_url", "gtin"];
@@ -42,10 +43,11 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
     let q = db
       .from("products")
       .select(
-        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by, note))`,
+        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies${secenek.firma === undefined ? "" : "!inner"}(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by, note))`,
       )
       .is("demo_until", null);
     if (secenek.slug !== undefined) q = q.eq("slug", secenek.slug);
+    if (secenek.firma !== undefined) q = q.eq("companies.slug", secenek.firma);
     return q.order("slug");
   };
   let { data, error } = await sorgu();
