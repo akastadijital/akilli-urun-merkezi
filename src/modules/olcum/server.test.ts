@@ -19,12 +19,14 @@ class Sahte {
   constructor(
     private urun: Sonuc,
     private ekleme: Sonuc = { data: null, error: null },
+    private kilavuz: Sonuc = { data: null, error: null },
   ) {}
   from(tablo: string) {
     const zincir = {
       select: () => zincir,
       eq: (k: string, v: unknown) => (this.esit.push([k, v]), zincir),
-      maybeSingle: async () => this.urun,
+      in: (k: string, v: unknown) => (this.esit.push([k, v]), zincir),
+      maybeSingle: async () => (tablo === "manuals" ? this.kilavuz : this.urun),
       insert: async (satir: Record<string, unknown>) => (this.eklenen.push({ tablo, satir }), this.ekleme),
     };
     return zincir;
@@ -69,6 +71,23 @@ describe("recordEvent", () => {
     durum.servis = new Sahte({ data: { id: "urun-id" }, error: null });
     await recordEvent(olay, null);
     expect(durum.servis.eklenen[0].satir.country).toBeNull();
+  });
+
+  it("açılan bölüm yalnızca bu ürünün yayınlanmış kılavuzuna, kılavuz kimliği ve sırayla yazılır", async () => {
+    const bolum: TrackEvent = { ...olay, event: "section_view", section: { locale: "fr", revision: "r1", no: 4 } };
+    durum.servis = new Sahte({ data: { id: "urun-id" }, error: null }, undefined, { data: { id: "kilavuz-id" }, error: null });
+    expect(await recordEvent(bolum, "FR")).toBe("stored");
+    expect(durum.servis.esit.slice(2)).toEqual([
+      ["product_id", "urun-id"],
+      ["locale", "fr"],
+      ["revision", "r1"],
+      ["status", ["published", "superseded"]],
+    ]);
+    expect(durum.servis.eklenen[0].satir).toEqual({ product_id: "urun-id", session_id: "oturum-1", event: "section_view", locale: "tr", country: "FR", manual_id: "kilavuz-id", section_no: 4 });
+
+    durum.servis = new Sahte({ data: { id: "urun-id" }, error: null });
+    expect(await recordEvent(bolum, "FR")).toBe("unknown_manual");
+    expect(durum.servis.eklenen).toEqual([]);
   });
 
   it("ürün sorgusu hatası yutulmaz, hiçbir şey yazılmaz", async () => {

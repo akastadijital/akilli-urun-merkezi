@@ -17,6 +17,7 @@ export const TRACK_EVENT_NAMES = [
   "view_3d",
   "view_ar",
   "quote_click",
+  "section_view",
 ] as const;
 export type TrackEventName = (typeof TRACK_EVENT_NAMES)[number];
 
@@ -29,6 +30,16 @@ export interface TrackEvent {
   sessionId: string; // rastgele, kişiyle ilişkilendirilmez
   /** Sayfa bir bayinin bağlantısıyla açıldıysa bayi kodu (?bayi=) */
   dealer?: string;
+  /** Yalnızca `section_view` (zorunlu): okuyucuda açılan bölüm. Metin taşınmaz, başlık raporda onaylı kılavuzdan okunur. */
+  section?: TrackSection;
+}
+
+export interface TrackSection {
+  /** Gösterilen kılavuzun dili ve revizyonu */
+  locale: SayfaDili;
+  revision: string;
+  /** Bölümün ilk parçasının kılavuzdaki sırası (1'den başlar); 0 = arıza kodları tablosu */
+  no: number;
 }
 
 export interface Viewer3DProps {

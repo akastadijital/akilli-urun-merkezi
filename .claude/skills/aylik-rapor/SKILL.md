@@ -8,7 +8,7 @@ description: Bir müşteri için aylık tek sayfalık rapor hazırlar - QR açı
 Sahip: Ortak B (`src/app/admin/`, `src/modules/olcum/`). Sohbet verisini yalnızca `v_chat_ozet` görünümünden oku (`docs/sozlesmeler.md`).
 
 Girdi: Firma, dönem (ay), Supabase `analytics_events` ve sohbet kayıtları (anonim).
-Çıktı: `/admin/rapor?firma=<slug>&ay=<yyyy-mm>` (pilot dönem sonu: `&bas=<yyyy-aa-gg>&son=<yyyy-aa-gg>`) sayfası → "Yazdır / PDF kaydet" ile A4 tek sayfa PDF. Rapor dosyası repoya yazılmaz (müşteri verisi depoda tutulmaz); PDF müşteriye gönderilir. Veri: `rapor_ozet()` (migration `20261208110000_ext_aylik_rapor.sql`).
+Çıktı: `/admin/rapor?firma=<slug>&ay=<yyyy-mm>` (pilot dönem sonu: `&bas=<yyyy-aa-gg>&son=<yyyy-aa-gg>`) sayfası → "Yazdır / PDF kaydet" ile A4 tek sayfa PDF. Rapor dosyası repoya yazılmaz (müşteri verisi depoda tutulmaz); PDF müşteriye gönderilir. Veri: `rapor_ozet()` (migration `20261208110000_ext_aylik_rapor.sql`). Şirket sahibine ayrıca yönetim karnesi: `/admin/rapor/karne?firma=<slug>&ay=<yyyy-mm>` (A4 tek sayfa, dört alan + öncelikli işler).
 
 ## Adımlar
 

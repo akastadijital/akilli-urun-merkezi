@@ -5,18 +5,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import {
-  ayDonemi,
-  kirpilmisDonem,
-  pilotDonemi,
-  raporFirmalari,
-  raporVerisi,
-  type Donem,
-  type Rapor,
-} from "@/modules/olcum/rapor";
+import { dilAdi } from "@/lib/uyum/diller";
+import { ulkeAdi } from "@/modules/olcum/karne";
+import { donemOku, kirpilmisDonem, raporFirmalari, raporVerisi, type Rapor } from "@/modules/olcum/rapor";
 import { istanbulBugun } from "@/modules/olcum/huni";
-import { ACIKLAMA, AYRAC, BAGLANTI, H1, ODAK, SOLUK, VURGU, YUZEY } from "../_panel/stil";
-import { Yazdir } from "./Yazdir";
+import { ACIKLAMA, AYRAC, H1, ODAK, VURGU, YUZEY } from "../_panel/stil";
+import { Kontroller, Uyari } from "./ortak";
 
 export const metadata: Metadata = {
   title: "Panel · Firma raporu",
@@ -26,15 +20,8 @@ export const metadata: Metadata = {
 type Arama = Record<string, string | string[] | undefined>;
 const tek = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 const sayi = new Intl.NumberFormat("tr-TR");
-const DILLER: Record<string, string> = { tr: "Türkçe", en: "İngilizce", de: "Almanca", fr: "Fransızca", ru: "Rusça", ar: "Arapça", "??": "Bilinmiyor" };
-const ulkeAdi = (kod: string) => {
-  if (kod === "??") return "Bilinmiyor";
-  try {
-    return new Intl.DisplayNames(["tr"], { type: "region" }).of(kod) ?? kod;
-  } catch {
-    return kod;
-  }
-};
+const dilYaz = (kod: string) => (kod === "??" ? "Bilinmiyor" : dilAdi(kod));
+const ulkeYaz = (kod: string) => (kod === "??" ? "Bilinmiyor" : ulkeAdi(kod));
 
 export default function RaporSayfasi(props: PageProps<"/admin/rapor">) {
   return (
@@ -54,20 +41,6 @@ export default function RaporSayfasi(props: PageProps<"/admin/rapor">) {
   );
 }
 
-function donemOku(a: Arama, bugun: string): { donem: Donem; hata?: string } {
-  const bas = tek(a.bas);
-  const son = tek(a.son);
-  if (bas || son) {
-    const d = pilotDonemi(bas, son);
-    if (d) return { donem: d };
-    return { donem: ayDonemi(bugun.slice(0, 7))!, hata: "Pilot tarihleri geçersiz (başlangıç ≤ bitiş, en fazla 1 yıl). Bu ay gösteriliyor." };
-  }
-  const ay = tek(a.ay);
-  const d = ay ? ayDonemi(ay) : null;
-  if (ay && !d) return { donem: ayDonemi(bugun.slice(0, 7))!, hata: "Ay YYYY-AA olmalı. Bu ay gösteriliyor." };
-  return { donem: d ?? ayDonemi(bugun.slice(0, 7))! };
-}
-
 async function RaporIcerik({ searchParams }: { searchParams: Promise<Arama> }) {
   const a = await searchParams;
   await connection();
@@ -76,7 +49,7 @@ async function RaporIcerik({ searchParams }: { searchParams: Promise<Arama> }) {
 
   if (!firma) return <FirmaListesi />;
 
-  const okunan = donemOku(a, bugun);
+  const okunan = donemOku({ ay: tek(a.ay), bas: tek(a.bas), son: tek(a.son) }, bugun);
   const hata = okunan.hata;
   // Süren dönem bugünle kırpılır; karşılaştırma aynı uzunlukta önceki dönemle (yarım ay ↔ tam ay olmasın).
   const donem = kirpilmisDonem(okunan.donem, bugun);
@@ -84,7 +57,7 @@ async function RaporIcerik({ searchParams }: { searchParams: Promise<Arama> }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Kontroller firma={firma} donem={donem} bugun={bugun} />
+      <Kontroller ekran="rapor" firma={firma} donem={okunan.donem} bugun={bugun} />
       {hata && <Uyari baslik="Dönem">{hata}</Uyari>}
       {veri.durum === "anahtar-yok" && (
         <Uyari baslik="Sunucu anahtarı yok">
@@ -117,7 +90,7 @@ async function FirmaListesi() {
     <div className="flex flex-col gap-8">
       <header>
         <h1 className={H1}>Firma raporu</h1>
-        <p className={ACIKLAMA}>Aylık rapor ya da pilot dönem sonu raporu için firma seçin.</p>
+        <p className={ACIKLAMA}>Aylık rapor, pilot dönem sonu raporu ya da tek sayfalık yönetim karnesi için firma seçin.</p>
       </header>
       {firmalar === null ? (
         <Uyari baslik="Firmalar okunamadı">
@@ -128,60 +101,24 @@ async function FirmaListesi() {
       ) : (
         <ul className={`divide-y rounded-xl px-2 ${YUZEY} ${AYRAC}`}>
           {firmalar.map((f) => (
-            <li key={f.slug}>
+            <li key={f.slug} className="flex flex-wrap items-center justify-between gap-x-4 px-4">
               <Link
                 href={`/admin/rapor?firma=${encodeURIComponent(f.slug)}`}
-                className={`${ODAK} flex min-h-12 items-center rounded-md px-4 py-2 text-[15px] hover:underline underline-offset-4`}
+                className={`${ODAK} flex min-h-12 items-center rounded-md py-2 text-[15px] hover:underline underline-offset-4`}
               >
                 {f.ad}
+              </Link>
+              <Link
+                href={`/admin/rapor/karne?firma=${encodeURIComponent(f.slug)}`}
+                aria-label={`Yönetim karnesi: ${f.ad}`}
+                className={`${ODAK} ${VURGU} flex min-h-12 items-center rounded-md text-sm underline-offset-4 hover:underline`}
+              >
+                Yönetim karnesi
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </div>
-  );
-}
-
-function Kontroller({ firma, donem, bugun }: { firma: string; donem: Donem; bugun: string }) {
-  const giris = `${ODAK} min-h-11 rounded-md border border-[#d5dbe1] bg-white px-3 text-sm dark:border-[#33404c] dark:bg-[#12171c]`;
-  const dugme = `${ODAK} min-h-11 rounded-md bg-white px-4 text-sm font-medium shadow-[inset_0_0_0_1px_#d5dbe1] hover:bg-[#f3f5f7] dark:bg-transparent dark:shadow-[inset_0_0_0_1px_#33404c] dark:hover:bg-[#1a2128]`;
-  return (
-    <div className="flex flex-col gap-4 print:hidden">
-      <p className="text-sm">
-        <Link href="/admin/rapor" className={`${BAGLANTI} ${VURGU}`}>
-          Tüm firmalar
-        </Link>
-      </p>
-      <div className={`flex flex-wrap items-end gap-x-6 gap-y-4 rounded-xl px-5 py-4 ${YUZEY}`}>
-        <form className="flex items-end gap-2" action="/admin/rapor">
-          <input type="hidden" name="firma" value={firma} />
-          <label className={`flex flex-col gap-1 text-xs ${SOLUK}`}>
-            Ay
-            <input
-              type="month"
-              name="ay"
-              max={bugun.slice(0, 7)}
-              defaultValue={donem.tur === "ay" ? donem.bas.slice(0, 7) : bugun.slice(0, 7)}
-              className={giris}
-            />
-          </label>
-          <button className={dugme}>Aylık rapor</button>
-        </form>
-        <form className="flex flex-wrap items-end gap-2" action="/admin/rapor">
-          <input type="hidden" name="firma" value={firma} />
-          <label className={`flex flex-col gap-1 text-xs ${SOLUK}`}>
-            Pilot başlangıç
-            <input type="date" name="bas" required defaultValue={donem.tur === "pilot" ? donem.bas : undefined} className={giris} />
-          </label>
-          <label className={`flex flex-col gap-1 text-xs ${SOLUK}`}>
-            Pilot bitiş
-            <input type="date" name="son" required className={giris} />
-          </label>
-          <button className={dugme}>Pilot raporu</button>
-        </form>
-        <Yazdir />
-      </div>
     </div>
   );
 }
@@ -253,8 +190,8 @@ function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
         </dl>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2">
-        <section aria-labelledby="sorular" className={kutu}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-4 print:gap-2">
+        <section aria-labelledby="sorular" className={`${kutu} print:col-span-2`}>
           <h2 id="sorular" className="mb-2 font-semibold">
             En sık sorulan konular
           </h2>
@@ -278,9 +215,9 @@ function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
           </p>
         </section>
 
-        <section aria-labelledby="eksik" className={kutu}>
+        <section aria-labelledby="eksik" className={`${kutu} print:col-span-2`}>
           <h2 id="eksik" className="mb-2 font-semibold">
-            Kılavuza eklenmesi önerilen konular
+            Servise aktarılan konular
           </h2>
           {r.aktarim_konulari.length > 0 ? (
             <ol className="flex flex-col gap-1 text-sm">
@@ -292,11 +229,10 @@ function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
             </ol>
           ) : r.sohbet.aktarim > 0 ? (
             <p className="text-sm" data-testid="eksik-konu-yok">
-              {sayi.format(r.sohbet.aktarim)} soru kılavuzda bulunamadı ve servise aktarıldı. Bu soruların konusu henüz
-              kaydedilmiyor; konu listesi sonraki raporlarda yer alacak.
+              {sayi.format(r.sohbet.aktarim)} soru servise aktarıldı; ortak bir konu ayırt edilemedi.
             </p>
           ) : (
-            <p className="text-sm text-neutral-500">Kılavuzda bulunamayan soru olmadı.</p>
+            <p className="text-sm text-neutral-500">Servise aktarılan soru olmadı.</p>
           )}
         </section>
 
@@ -304,15 +240,47 @@ function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
           <h2 id="ulkeler" className="mb-2 font-semibold">
             QR açılışı: ülke
           </h2>
-          <Dagilim satirlar={r.ulkeler.slice(0, 5).map((x) => ({ ad: ulkeAdi(x.ulke), n: x.oturum }))} toplam={ulkeToplam} />
+          <Dagilim satirlar={r.ulkeler.slice(0, 5).map((x) => ({ ad: ulkeYaz(x.ulke), n: x.oturum }))} toplam={ulkeToplam} />
         </section>
 
         <section aria-labelledby="diller" className={kutu}>
           <h2 id="diller" className="mb-2 font-semibold">
             QR açılışı: dil
           </h2>
-          <Dagilim satirlar={r.diller.slice(0, 5).map((x) => ({ ad: DILLER[x.dil] ?? x.dil, n: x.oturum }))} toplam={dilToplam} />
+          <Dagilim satirlar={r.diller.slice(0, 5).map((x) => ({ ad: dilYaz(x.dil), n: x.oturum }))} toplam={dilToplam} />
         </section>
+
+        {r.bolumler && (
+          <section aria-labelledby="bolumler" className={`${kutu} sm:col-span-2`} data-testid="rapor-bolumler">
+            <h2 id="bolumler" className="mb-2 font-semibold">
+              En çok okunan kılavuz bölümleri
+            </h2>
+            {r.bolumler.bolumler.length === 0 ? (
+              <p className="text-sm text-neutral-500">Bu dönemde sayfada açılan kılavuz bölümü yok.</p>
+            ) : (
+              <>
+                <ol className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2 print:grid-cols-1">
+                  {r.bolumler.bolumler.map((b, i) => (
+                    <li key={i} className="flex justify-between gap-3">
+                      <span className="min-w-0 break-words">
+                        {b.bolum ?? "Arıza kodları"}
+                        <span className="text-neutral-600 dark:text-neutral-400">
+                          {" "}
+                          · {b.model} · {dilYaz(b.dil)}
+                          {b.sayfa !== null && ` · s. ${b.sayfa}`}
+                        </span>
+                      </span>
+                      <span className="tabular-nums">{sayi.format(b.oturum)}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-2 text-xs text-neutral-500">
+                  {sayi.format(r.bolumler.okuyan)} oturumda sayfa içi kılavuz okundu. PDF&apos;te okunan bölümler ölçülmez.
+                </p>
+              </>
+            )}
+          </section>
+        )}
       </div>
 
       <section aria-labelledby="urunler" className={kutu}>
@@ -363,7 +331,7 @@ function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
               return (
                 <li key={slug}>
                   <span className="font-medium">{r.urunler.find((u) => u.slug === slug)?.model ?? slug}:</span>{" "}
-                  {ky.length} dilde yayında ({ky.map((k) => `${DILLER[k.dil] ?? k.dil} ${k.revizyon}`).join(", ")}).
+                  {ky.length} dilde yayında ({ky.map((k) => `${dilYaz(k.dil)} ${k.revizyon}`).join(", ")}).
                 </li>
               );
             })}
@@ -405,14 +373,5 @@ function Dagilim({ satirlar, toplam }: { satirlar: { ad: string; n: number }[]; 
         );
       })}
     </ul>
-  );
-}
-
-function Uyari({ baslik, children }: { baslik: string; children: React.ReactNode }) {
-  return (
-    <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-      <p className="font-semibold">{baslik}</p>
-      <p className="mt-1">{children}</p>
-    </div>
   );
 }

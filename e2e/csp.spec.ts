@@ -57,7 +57,7 @@ test("panel (/admin): CSP ihlali yok", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
   const page = await ctx.newPage();
   const ihlaller = await ihlalTopla(page);
-  for (const yol of ["/admin", "/admin/rapor", "/admin/uyum", "/admin/firmalar", "/admin/gelen-kutusu", "/admin/veri"]) {
+  for (const yol of ["/admin", "/admin/rapor", "/admin/rapor/karne?firma=ornek-makine", "/admin/uyum", "/admin/firmalar", "/admin/gelen-kutusu", "/admin/veri"]) {
     await page.goto(yol);
     await page.waitForLoadState("networkidle");
   }

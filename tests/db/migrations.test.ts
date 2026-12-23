@@ -92,8 +92,9 @@ describe("migration'lar", () => {
 
   it("TrackEventName tipi analytics_events kısıtıyla birebir aynı", () => {
     const sql = migrationFiles.map((f) => readFileSync(join(dir, "migrations", f), "utf8")).join("\n");
-    const m = sql.match(/event in \(([^)]*)\)/);
-    expect(m).not.toBeNull();
+    // Kısıtı genişleten migration sonuncusudur.
+    const m = [...sql.matchAll(/check\s*\(event in \(([^)]*)\)/g)].at(-1);
+    expect(m).toBeDefined();
     const dbNames = m![1].split(",").map((s) => s.trim().replace(/'/g, "")).sort();
     expect(dbNames).toEqual([...TRACK_EVENT_NAMES].sort());
   });
@@ -463,6 +464,66 @@ describe("aylık rapor (B): rapor_ozet", () => {
     expect((await db.query<{ r: unknown }>(`select rapor_ozet('yok-firma', ${DONEM}) r`)).rows[0].r).toBeNull();
     await asAnon(async () => {
       await expect(db.query(`select rapor_ozet('ornek-makine', ${DONEM})`)).rejects.toThrow(/permission denied/);
+    });
+  });
+});
+
+describe("saha analitiği: section_view ve rapor_bolumleri", () => {
+  const DONEM = "'2033-03-01T00:00:00Z', '2033-04-01T00:00:00Z'";
+  const kimlik: Record<string, string> = {};
+  const olay = (oturum: string, dil: string | null, no: number | null, zaman = "2033-03-05T09:00:00Z", event = "section_view") =>
+    db.exec(`insert into analytics_events (product_id, session_id, event, locale, created_at, manual_id, section_no)
+      select id, '${oturum}', '${event}', 'tr', '${zaman}', ${dil ? `'${kimlik[dil]}'` : "null"}, ${no} from products where slug = 'bolum-1'`);
+  const oku = async (firma = "bolum-firma") => (await db.query<{ r: unknown }>(`select rapor_bolumleri('${firma}', ${DONEM}) r`)).rows[0].r;
+
+  beforeAll(async () => {
+    // Eklenme sırası bilerek sayfa sırasından farklı: numara kılavuz sırasıyla (sayfa, ord) sayılır.
+    await db.exec(`
+      insert into companies (slug, name) values ('bolum-firma', 'Bölüm Firması');
+      insert into products (company_id, slug, name, model) select id, 'bolum-1', 'Pres', 'P-1' from companies where slug = 'bolum-firma';
+      insert into manuals (product_id, locale, revision, pdf_url, status) select id, 'en', 'A', '#', 'draft' from products where slug = 'bolum-1';
+      insert into manuals (product_id, locale, revision, pdf_url, status, source_locale, source_revision) select id, 'fr', 'A-fr1', '#', 'draft', 'en', 'A' from products where slug = 'bolum-1';
+      insert into manual_chunks (manual_id, section_title, page_start, page_end, content)
+        select m.id, t.baslik, t.sayfa, t.sayfa, 'x' from manuals m join products p on p.id = m.product_id
+          join (values ('en', 1, 'Storage', 9), ('en', 2, 'Safety', 3), ('en', 3, 'Cleaning (part 2)', 7),
+                       ('fr', 1, 'Stockage', 9), ('fr', 2, 'Sécurité', 3), ('fr', 3, 'Nettoyage', 7)) t(dil, n, baslik, sayfa) on t.dil = m.locale
+        where p.slug = 'bolum-1' order by t.dil, t.n;
+    `);
+    for (const r of (await db.query<{ id: string; locale: string }>(`select m.id, m.locale from manuals m join products p on p.id = m.product_id where p.slug = 'bolum-1'`)).rows) kimlik[r.locale] = r.id;
+  });
+
+  it("bölüm olayı kılavuz ve sıra ister; öbür olaylar taşıyamaz", async () => {
+    await expect(olay("s-bolum000", null, 1)).rejects.toThrow(/analytics_events_bolum/);
+    await expect(olay("s-bolum000", "en", null)).rejects.toThrow(/analytics_events_bolum/);
+    await expect(olay("s-bolum000", "en", -1)).rejects.toThrow(/analytics_events_bolum/);
+    await expect(olay("s-bolum000", "en", 1, undefined, "open")).rejects.toThrow(/analytics_events_bolum/);
+  });
+
+  it("oturum sayar; başlık ve sayfa kılavuzdan; çeviride açılan bölüm kaynağın bölümüne yazılır; olmayan numara ve dönem dışı sayılmaz", async () => {
+    await olay("s-bolum001", "en", 2);
+    await olay("s-bolum001", "en", 2, "2033-03-06T09:00:00Z");
+    await olay("s-bolum002", "fr", 2);
+    await olay("s-bolum002", "fr", 1);
+    await olay("s-bolum003", "en", 0);
+    await olay("s-bolum004", "en", 4999);
+    await olay("s-bolum005", "en", 1, "2033-04-01T00:00:00Z");
+    const ortak = { urun: "bolum-1", model: "P-1", dil: "en" };
+    expect(await oku()).toEqual({
+      okuyan: 3,
+      bolumler: [
+        { ...ortak, bolum: "Cleaning", sayfa: 7, oturum: 2 },
+        { ...ortak, bolum: null, sayfa: null, oturum: 1 },
+        { ...ortak, bolum: "Safety", sayfa: 3, oturum: 1 },
+      ],
+    });
+  });
+
+  it("satış demosu girmez; veri yoksa boş; anon çağıramaz", async () => {
+    await db.exec("update products set demo_until = '2033-12-31' where slug = 'bolum-1'");
+    expect(await oku()).toEqual({ okuyan: 0, bolumler: [] });
+    expect(await oku("yok-firma")).toEqual({ okuyan: 0, bolumler: [] });
+    await asAnon(async () => {
+      await expect(db.query(`select rapor_bolumleri('bolum-firma', ${DONEM})`)).rejects.toThrow(/permission denied/);
     });
   });
 });

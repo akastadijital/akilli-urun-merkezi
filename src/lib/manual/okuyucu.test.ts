@@ -9,8 +9,8 @@ const p = (sectionTitle: string, content: string, pageStart = 1, isRisk = false)
 describe("bolumlereAyir", () => {
   it("art arda gelen (part N) kendi başlığında toplanır; her parça kendi sayfasını ve risk işaretini taşır", () => {
     expect(bolumlereAyir([p("Cleaning", "a", 4), p("Cleaning (part 2)", "b", 5, true), p("Storage", "c", 6)])).toEqual([
-      { baslik: "Cleaning", sayfa: 4, parcalar: [{ sayfa: 4, risk: false, metin: "a" }, { sayfa: 5, risk: true, metin: "b" }] },
-      { baslik: "Storage", sayfa: 6, parcalar: [{ sayfa: 6, risk: false, metin: "c" }] },
+      { no: 1, baslik: "Cleaning", sayfa: 4, parcalar: [{ sayfa: 4, risk: false, metin: "a" }, { sayfa: 5, risk: true, metin: "b" }] },
+      { no: 3, baslik: "Storage", sayfa: 6, parcalar: [{ sayfa: 6, risk: false, metin: "c" }] },
     ]);
   });
 

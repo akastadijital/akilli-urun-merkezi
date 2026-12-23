@@ -100,6 +100,12 @@ describe("supabaseUyumGirdileri", () => {
     expect(s.cagrilar.filter((c) => c.tablo === "manual_chunks")).toHaveLength(0);
   });
 
+  it("firma verilince yalnızca o firmanın ürünlerini sorgular", async () => {
+    const s = sahteIstemci();
+    await supabaseUyumGirdileri(s.db, { firma: "firma-a" });
+    expect(s.cagrilar[0].filtreler).toContainEqual(["companies.slug", "firma-a"]);
+  });
+
   it("isteğe bağlı üç sütunun hiçbiri yoksa (eski veritabanı) her birini ayrı denemede çıkarıp veriyi yine okur", async () => {
     const eksikler = ["target_locales", "declaration_url", "gtin"];
     let deneme = 0;

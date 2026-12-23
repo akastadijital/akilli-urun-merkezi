@@ -66,6 +66,9 @@ export function kirpilmisDonem(d: Donem, bugun: string): Donem {
   return { ...d, bit: yarin, etiket };
 }
 
+/** Dönemin son günü (dahil); `bit` hariç tutulan gündür. */
+export const sonGun = (d: Donem): string => gunEkle(d.bit, -1);
+
 /** Aynı uzunlukta bir önceki dönem (aylıkta bir önceki takvim ayı; kırpılmış ayda o ayın aynı sayıda ilk günü). */
 export function oncekiDonem(d: Donem): Donem {
   if (d.tur === "ay") {
@@ -106,6 +109,24 @@ export interface RaporHam {
   kilavuzlar: { urun: string; dil: string; revizyon: string; yayin: string | null; durum: "published" | "superseded" }[];
 }
 
+export interface BolumSatiri {
+  urun: string;
+  model: string;
+  /** Kılavuzun dili (çeviride açılan bölüm kaynak kılavuza yazılır) */
+  dil: string;
+  /** null = arıza kodları tablosu */
+  bolum: string | null;
+  sayfa: number | null;
+  oturum: number;
+}
+
+/** Sayfada okunan kılavuz bölümleri (migration 20261227090000_core_bolum_olcumu.sql, rapor_bolumleri). */
+export interface BolumOzeti {
+  /** En az bir bölüm açan oturum */
+  okuyan: number;
+  bolumler: BolumSatiri[];
+}
+
 export interface Gosterge {
   ad: string;
   deger: number;
@@ -118,6 +139,10 @@ export interface Rapor extends RaporHam {
   donem: Donem;
   oncekiDonem: Donem;
   toplam: Omit<RaporUrun, "slug" | "ad" | "model">;
+  /** Önceki dönemin toplamları; okunamadıysa null. */
+  onceki: { toplam: Omit<RaporUrun, "slug" | "ad" | "model">; sohbet: RaporHam["sohbet"] } | null;
+  /** null: ölçüm okunamadı (migration uygulanmamış ortam) */
+  bolumler: BolumOzeti | null;
   gostergeler: Gosterge[];
   ozet: string[];
 }
@@ -154,7 +179,7 @@ const yuzdeDegisim = (simdi: number, once: number) => (once > 0 ? Math.round(((s
 const fmt = new Intl.NumberFormat("tr-TR");
 
 /** Ham veriden raporu kurar: toplam, önceki dönemle 3 gösterge, üstteki 3 satırlık özet. */
-export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem): Rapor {
+export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem, bolumler: BolumOzeti | null = null): Rapor {
   const r = normalize(ham);
   const o = onceki ? normalize(onceki) : null;
   const toplam = toplamAl(r.urunler);
@@ -179,7 +204,7 @@ export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem): 
   }
   ozet.push(
     s.aktarim > 0
-      ? `${fmt.format(s.aktarim)} soru kılavuzda olmadığı için uydurulmadan servisinize aktarıldı.`
+      ? `${fmt.format(s.aktarim)} soru uydurulmadan servisinize aktarıldı (kılavuzda olmayan bilgi, fiyat ya da çözülemeyen arıza).`
       : "Servise aktarılan soru olmadı.",
   );
   ozet.push(
@@ -188,7 +213,7 @@ export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem): 
       : `QR ${fmt.format(toplam.acilis)} kez açıldı, ${fmt.format(toplam.pdf)} kez PDF indirildi.`,
   );
 
-  return { ...r, donem, oncekiDonem: oncekiDonem(donem), toplam, gostergeler, ozet };
+  return { ...r, donem, oncekiDonem: oncekiDonem(donem), toplam, onceki: o && oT ? { toplam: oT, sohbet: o.sohbet } : null, bolumler, gostergeler, ozet };
 }
 
 /** Supabase bağlı değilken (örnek veri modu) raporu dolduran sabit, gerçek olmayan sayılar. */
@@ -229,6 +254,17 @@ export function ornekRaporHam(firmaSlug: string, olcek = 1): RaporHam | null {
   };
 }
 
+/** Örnek veri: `ornekRaporHam` ile aynı kurgusal firma. */
+export const ornekBolumler: BolumOzeti = {
+  okuyan: 87,
+  bolumler: [
+    { urun: "pk-200", model: "PK-200", dil: "tr", bolum: null, sayfa: null, oturum: 41 },
+    { urun: "pk-200", model: "PK-200", dil: "tr", bolum: "Bant sıkışması (E-12)", sayfa: 21, oturum: 33 },
+    { urun: "pk-200", model: "PK-200", dil: "tr", bolum: "Basınç sensörü bakımı", sayfa: 15, oturum: 19 },
+    { urun: "pk-200", model: "PK-200", dil: "tr", bolum: "Günlük temizlik", sayfa: 12, oturum: 14 },
+  ],
+};
+
 export type RaporVerisi =
   | { durum: "anahtar-yok" }
   | { durum: "firma-yok" }
@@ -240,21 +276,33 @@ export async function raporVerisi(firmaSlug: string, donem: Donem): Promise<Rapo
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
     const ham = ornekRaporHam(firmaSlug);
     if (!ham) return { durum: "firma-yok" };
-    return { durum: "tamam", ornek: true, rapor: raporKur(ham, ornekRaporHam(firmaSlug, 0.8), donem) };
+    return { durum: "tamam", ornek: true, rapor: raporKur(ham, ornekRaporHam(firmaSlug, 0.8), donem, ornekBolumler) };
   }
   const db = getServiceSupabase();
   if (!db) return { durum: "anahtar-yok" };
 
-  const cagir = (d: Donem) =>
-    db.rpc("rapor_ozet", { firma: firmaSlug, baslangic: `${d.bas}T00:00:00${TR}`, bitis: `${d.bit}T00:00:00${TR}` });
-  const [simdi, once] = await Promise.all([cagir(donem), cagir(onceki)]);
+  const cagir = (ad: "rapor_ozet" | "rapor_bolumleri", d: Donem) =>
+    db.rpc(ad, { firma: firmaSlug, baslangic: `${d.bas}T00:00:00${TR}`, bitis: `${d.bit}T00:00:00${TR}` });
+  const [simdi, once, bolumler] = await Promise.all([cagir("rapor_ozet", donem), cagir("rapor_ozet", onceki), cagir("rapor_bolumleri", donem)]);
   if (simdi.error) return { durum: "hata", mesaj: simdi.error.message };
   if (!simdi.data) return { durum: "firma-yok" };
   return {
     durum: "tamam",
     ornek: false,
-    rapor: raporKur(simdi.data as RaporHam, once.error ? null : (once.data as RaporHam | null), donem),
+    rapor: raporKur(simdi.data as RaporHam, once.error ? null : (once.data as RaporHam | null), donem, bolumler.error ? null : (bolumler.data as BolumOzeti | null)),
   };
+}
+
+/** İstenen dönem: pilot tarihleri, ay ya da içinde bulunulan ay. Geçersizse bu ay + kullanıcıya söylenecek neden. */
+export function donemOku(a: { ay?: string; bas?: string; son?: string }, bugun: string): { donem: Donem; hata?: string } {
+  const buAy = ayDonemi(bugun.slice(0, 7))!;
+  if (a.bas || a.son) {
+    const d = pilotDonemi(a.bas ?? "", a.son ?? "");
+    return d ? { donem: d } : { donem: buAy, hata: "Pilot tarihleri geçersiz (başlangıç ≤ bitiş, en fazla 1 yıl). Bu ay gösteriliyor." };
+  }
+  if (!a.ay) return { donem: buAy };
+  const d = ayDonemi(a.ay);
+  return d ? { donem: d } : { donem: buAy, hata: "Ay YYYY-AA olmalı. Bu ay gösteriliyor." };
 }
 
 /** Rapor dizini için firmalar (servis rolü). Örnek veri modunda örnek firma. */
