@@ -139,6 +139,8 @@ export interface FotoOkuma {
   ekran: string;
   /** Kullanıcının dilinde tek cümle: yanan lamba, görünen parça */
   gorulen: string;
+  /** Fotoğraftaki parça: yalnızca bu ürünün parça listesinden, etiketindeki numarayla ya da kesin görünüşüyle. Onaylanınca seçili parça olur. */
+  parca?: { tag: PartTag; ad: string; no: string | null };
 }
 
 /** Adım adım kontrolün bir maddesi: kullanıcının dilinde, kılavuzdan cümle cümle dayanaklı metin ve dayandığı sayfalar. */

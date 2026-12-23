@@ -66,6 +66,12 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
     if (s === "3d") setUcAcildi(true);
   }
 
+  const parcaAdi = (tag: PartTag) => p.model?.parts.find((x) => x.tag === tag)?.label ?? tag.replace(/_/g, " ");
+  function parcaSec(tag: PartTag) {
+    setPart(tag);
+    return parcaAdi(tag);
+  }
+
   function tus(e: KeyboardEvent<HTMLDivElement>) {
     const i = sekmeler.indexOf(sekme);
     const ileri = p.sayfaDili === "ar" ? "ArrowLeft" : "ArrowRight";
@@ -145,8 +151,10 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
           kartEtiketi={p.kartEtiketi}
           kaynakKodu={p.kaynakNotu?.kod}
           partContext={part}
-          partLabel={part ? (p.model?.parts.find((x) => x.tag === part)?.label ?? null) : null}
+          partLabel={part ? parcaAdi(part) : null}
           onClearPart={() => setPart(null)}
+          onFotoParca={p.model ? parcaSec : undefined}
+          uc={p.model ? { etiket: p.metin.sekmeler["3d"], ac: () => ac("3d") } : undefined}
           serviceHref={p.serviceHref}
           serviceEmail={p.serviceEmail}
           ornekSorular={p.ornekSorular}

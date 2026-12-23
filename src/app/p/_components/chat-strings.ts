@@ -72,6 +72,11 @@ export interface ChatStrings {
   /** Onaylanan okuma soruya dönüşür (kullanıcının dilinde) */
   photoCode: (kodlar: string) => string;
   photoText: (metin: string) => string;
+  /** Ürünün parça listesi varsa `photo` yerine: parça da çekilebilir */
+  photoWithPart: string;
+  /** Fotoğraftaki parça (ürünün parça listesinden); kullanıcı parçanın kendisiyle karşılaştırır */
+  photoPart: (ad: string, no: string | null) => string;
+  photoPartCheck: string;
   photoPrivacy: string;
   photoFailed: string;
   /** Güvenle okunamayan fotoğrafta: neden ve nasıl yeniden çekileceği */
@@ -138,6 +143,9 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     photoWrite: "Yazarak anlatacağım",
     photoCode: (k) => `Ekranda şu kod yazıyor: ${k}.`,
     photoText: (m) => `Ekranda şu yazı var: “${m}”.`,
+    photoWithPart: "Ekranın ya da parçanın fotoğrafını çek",
+    photoPart: (ad, no) => `Bu parçaya benziyor: ${ad}${no ? `, parça no ${no}` : ""}`,
+    photoPartCheck: "Parçanın kendisiyle karşılaştırın. Başka bir parçaysa ya da üzerindeki numara farklıysa onaylamayın.",
     photoPrivacy: "Fotoğraf yalnızca okunur, saklanmaz. Karede insan ya da belge olmasın.",
     photoFailed: "Fotoğrafı şu an okuyamıyorum. Hata kodunu ya da gördüğünüz belirtiyi yazın.",
     photoProblem: {
@@ -200,6 +208,9 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     photoWrite: "I will type it",
     photoCode: (k) => `The display shows this code: ${k}.`,
     photoText: (m) => `The display shows this text: “${m}”.`,
+    photoWithPart: "Photograph the display or a part",
+    photoPart: (ad, no) => `This looks like: ${ad}${no ? `, part no. ${no}` : ""}`,
+    photoPartCheck: "Compare it with the actual part. If it is a different part or the number on it is different, do not confirm.",
     photoPrivacy: "The photo is only read, not stored. Keep people and documents out of the picture.",
     photoFailed: "I cannot read the photo right now. Type the error code or what you see.",
     photoProblem: {
@@ -262,6 +273,9 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     photoWrite: "Ich tippe es ein",
     photoCode: (k) => `Auf dem Display steht dieser Code: ${k}.`,
     photoText: (m) => `Auf dem Display steht dieser Text: „${m}“.`,
+    photoWithPart: "Display oder Teil fotografieren",
+    photoPart: (ad, no) => `Das sieht aus wie: ${ad}${no ? `, Teile-Nr. ${no}` : ""}`,
+    photoPartCheck: "Vergleichen Sie die Angabe mit dem Teil selbst. Ist es ein anderes Teil oder steht eine andere Nummer darauf, bestätigen Sie nicht.",
     photoPrivacy: "Das Foto wird nur gelesen, nicht gespeichert. Bitte keine Personen oder Dokumente fotografieren.",
     photoFailed: "Ich kann das Foto gerade nicht lesen. Geben Sie den Fehlercode oder das ein, was Sie sehen.",
     photoProblem: {

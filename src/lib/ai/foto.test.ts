@@ -38,6 +38,76 @@ describe("fotoğraftan okuma: yalnızca kesin okunan", () => {
     expect(await fotoOku(gorsel, "tr", { name: "s", complete: async () => Promise.reject(new Error("ağ")) } as LlmProvider)).toBeNull();
   });
 
+  describe("parça: yalnızca ürünün listesinden, kesinse", () => {
+    const parcalar = [
+      { tag: "basinc_sensoru", ad: "Pressure sensor", no: "200-PS-01" },
+      { tag: "motor", ad: "Motor", no: "M 40/2.5" },
+      { tag: "sol_sensor", ad: "Sensör", no: null },
+      { tag: "sag_sensor", ad: "sensör", no: "12" },
+    ];
+    const okuma = (o: object, liste = parcalar) =>
+      fotoOku(gorsel, "tr", { name: "s", complete: async () => JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, part: "none", part_certain: false, abnormal: false, ...o }) } as LlmProvider, liste);
+    const parca = async (o: object, liste?: typeof parcalar) => (await okuma(o, liste))?.parca?.tag ?? null;
+    it("şüphesiz görünüş seçilir; şüphe varsa ya da listede yoksa seçilmez", async () => {
+      expect(await parca({ part: "P1", part_certain: true })).toBe("basinc_sensoru");
+      expect(await parca({ part: "P1", part_certain: false })).toBeNull();
+      expect(await parca({ part: "P9", part_certain: true })).toBeNull();
+      expect(await parca({ part: "none", part_certain: true })).toBeNull();
+    });
+    it("aynı adlı iki parça görünüşten ayırt edilemez", async () => {
+      expect(await parca({ part: "P3", part_certain: true })).toBeNull();
+    });
+    it("etiketteki numara görünüşten önce gelir ve tam eşleşmelidir", async () => {
+      expect(await parca({ label_text: "PN: 200-ps-01 24V DC", part: "P2", part_certain: true })).toBe("basinc_sensoru");
+      expect(await parca({ label_text: "M 40/2.5" })).toBe("motor");
+      for (const label_text of ["Part No. 200-PS-01", "Art.-Nr. 200-PS-01", "200-PS-01. Made in EU", "200-PS-01 CE", "200‑PS‑01 24V IP65", "200 - PS - 01"]) expect(await parca({ label_text }), label_text).toBe("basinc_sensoru");
+      for (const label_text of ["200-PS-012", "1200-PS-01", "A-200-PS-01", "200-PS-01-B", "200-PS-01–B", "200-PS-01 B", "200-PS-01 - B", "200-PS-01 (B)", "200-PS-01 / 02", "M 40/2.55", "M 40/245", "12"]) expect(await parca({ label_text }), label_text).toBeNull();
+      expect(await parca({ label_text: "200-PS-01", label_text_certain: false })).toBeNull();
+      expect(await parca({ label_text: "200-PS-01 / M 40/2.5", part: "P1", part_certain: true })).toBeNull();
+    });
+    it("etiketteki numara tutmuyorsa görünüşten de seçilmez; birimli değer numara sayılmaz", async () => {
+      const gorunus = { part: "P1", part_certain: true };
+      for (const label_text of ["200-PS-01-B", "200-PS-01 B", "200-PS-01A", "200-PS-02", "200 PS 02", "6ES7-214", "S/N 48213"]) {
+        expect(await parca({ ...gorunus, label_text }), label_text).toBeNull();
+        expect(await parca({ ...gorunus, label_text, label_text_certain: false }), label_text).toBeNull();
+      }
+      for (const label_text of ["", "220-240V 50/60Hz IP65", "24 VDC, 0,5 A", "Örnek Makine"]) expect(await parca({ ...gorunus, label_text }), label_text).toBe("basinc_sensoru");
+    });
+    it("birimli değere benzeyen ek (10234-01A) numarayı tutmuyor sayılır", async () => {
+      const liste = [{ tag: "conta", ad: "Conta", no: "10234-01" }, { tag: "yay", ad: "Yay", no: "1234-01" }];
+      for (const label_text of ["10234-01A", "10234-01 V", "12345W"]) expect(await parca({ part: "P1", part_certain: true, label_text }, liste), label_text).toBeNull();
+      expect(await parca({ part: "P2", part_certain: true, label_text: "1234-01A" }, liste)).toBeNull();
+      expect(await parca({ label_text: "10234-01" }, liste)).toBe("conta");
+    });
+    it("hasar ya da yanan lamba gözlemi parça tanınsa da kalır; olağan parçada gözlem soru olmaz", async () => {
+      const seen = "Kablosu kopuk, çıplak tel görünüyor";
+      expect(await okuma({ part: "P1", part_certain: true, seen, abnormal: true })).toMatchObject({ parca: { tag: "basinc_sensoru" }, gorulen: seen });
+      expect(await okuma({ part: "P1", part_certain: true, seen, abnormal: undefined })).toMatchObject({ gorulen: seen });
+      expect(await okuma({ part: "P1", part_certain: true, seen: "Bir sensör görünüyor" })).toMatchObject({ gorulen: "" });
+      expect(await okuma({ seen: "Bir sensör görünüyor" })).toMatchObject({ gorulen: "Bir sensör görünüyor" });
+    });
+    it("LLM'e giden liste 100 parçayla sınırlı, ad ve numara bütün listede tek olmalı", async () => {
+      const cok = Array.from({ length: 120 }, (_, i) => ({ tag: `p${i}`, ad: `Parça ${i === 119 ? 0 : i}`, no: `100-AB-${i === 118 ? 1 : i}` }));
+      expect(await parca({ part: "P1", part_certain: true }, cok)).toBeNull();
+      expect(await parca({ label_text: "100-AB-1" }, cok)).toBeNull();
+      expect(await parca({ part: "P3", part_certain: true }, cok)).toBe("p2");
+    });
+    it("fotoğraf yetersizse parça da gösterilmez", async () => {
+      expect(await parca({ part: "P1", part_certain: true, problem: "blurry" })).toBeNull();
+      expect(await parca({ part: "P1", part_certain: true, codes: [{ text: "E-1?", certain: false }] })).toBeNull();
+    });
+    it("liste veri olarak gider, seçenekler listeyle sınırlıdır; liste yoksa parça hiç sorulmaz", async () => {
+      const complete = vi.fn<LlmProvider["complete"]>(async () => JSON.stringify(tam));
+      await fotoOku(gorsel, "tr", { name: "s", complete } as LlmProvider, parcalar);
+      const istek = complete.mock.calls[0][0];
+      expect(istek.user).toContain('{"id":"P1","name":"Pressure sensor"}');
+      expect((istek.sema!.properties as { part: { enum: string[] } }).part.enum).toEqual(["none", "P1", "P2", "P3", "P4"]);
+      await fotoOku(gorsel, "tr", { name: "s", complete } as LlmProvider);
+      expect(complete.mock.calls[1][0].sema!.properties).not.toHaveProperty("part");
+      expect(complete.mock.calls[1][0].system).not.toContain("parts of this machine");
+    });
+  });
+
   it("fotoğraf sağlayıcıya görsel olarak gider, önbellek dışıdır (istem metni sabit)", async () => {
     const complete = vi.fn<LlmProvider["complete"]>(async () => JSON.stringify(tam));
     await fotoOku(gorsel, "pl", { name: "s", complete } as LlmProvider);

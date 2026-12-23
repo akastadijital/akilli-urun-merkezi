@@ -11,7 +11,7 @@ const ZAMAN_ASIMI_MS = 40_000;
 
 type Durum = { tur: "okunuyor" } | { tur: "okundu"; okuma: FotoOkuma } | { tur: "hata"; mesaj: string };
 
-/** Onaylanan okumadan soru: kod, ekrandaki yazı ve gözlem (hepsi kullanıcının gördüğü ve onayladığı metin). */
+/** Onaylanan okumadan soru: kod, ekrandaki yazı ve gözlem (hepsi kullanıcının gördüğü ve onayladığı metin). Yalnızca parça tanındıysa boştur. */
 export function okumadanSoru(o: FotoOkuma, t: ChatStrings, yazilan = ""): string {
   return [
     o.kodlar.length > 0 ? t.photoCode(o.kodlar.join(", ")) : "",
@@ -28,6 +28,7 @@ const DUGME = "min-h-11 rounded-md border border-line px-3 py-2 text-sm font-med
 export function FotoSor({
   t,
   dil,
+  productSlug,
   mesgul,
   onOnay,
   onYaz,
@@ -35,6 +36,8 @@ export function FotoSor({
   t: ChatStrings;
   /** Gözlem cümlesinin dili (ISO 639-1) */
   dil: string;
+  /** Verilirse fotoğraftaki parça bu ürünün parça listesinde aranır */
+  productSlug?: string;
   mesgul: boolean;
   /** Kullanıcı okunanı onayladı */
   onOnay: (o: FotoOkuma) => void;
@@ -70,7 +73,7 @@ export function FotoSor({
         method: "POST",
         signal: iptal.signal,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ sessionId: oturumKimligi(), lang: dil, gorsel }),
+        body: JSON.stringify({ sessionId: oturumKimligi(), lang: dil, productSlug, gorsel }),
       });
       const o = res.ok ? ((await res.json()) as FotoOkuma) : null;
       sonuc =
@@ -85,6 +88,7 @@ export function FotoSor({
     if (benim === sira.current) setDurum(sonuc);
   }
 
+  const cek = productSlug ? t.photoWithPart : t.photo;
   const okuma = durum?.tur === "okundu" ? durum.okuma : null;
   return (
     <>
@@ -106,7 +110,7 @@ export function FotoSor({
             <path d="M4 7h3.2l1.6-2.5h6.4L16.8 7H20a1 1 0 0 1 1 1v10.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
             <circle cx="12" cy="13" r="3.8" />
           </svg>
-          {t.photo}
+          {cek}
         </button>
       )}
       {durum && (
@@ -120,7 +124,12 @@ export function FotoSor({
           {okuma && !okuma.yeterli && <p className="font-medium">{t.photoProblem[okuma.sorun ?? "blurry"]}</p>}
           {okuma?.yeterli && (
             <>
-              <p className="font-medium">{t.photoRead}</p>
+              {okuma.parca && (
+                <p data-testid="foto-parca" className="text-base font-semibold break-words">
+                  {t.photoPart(okuma.parca.ad, okuma.parca.no)}
+                </p>
+              )}
+              {(okuma.kodlar.length > 0 || okuma.ekran || !okuma.parca) && <p className="font-medium">{t.photoRead}</p>}
               {okuma.kodlar.length > 0 && (
                 <p data-testid="foto-kod" dir="ltr" className="font-mono text-2xl font-semibold tracking-wide break-words">
                   {okuma.kodlar.join("  ")}
@@ -128,7 +137,8 @@ export function FotoSor({
               )}
               {okuma.ekran && !okuma.kodlar.includes(okuma.ekran) && <p dir="auto" className="break-words [overflow-wrap:anywhere]">“{okuma.ekran}”</p>}
               {okuma.gorulen && <p dir="auto" className="break-words">{okuma.gorulen}</p>}
-              <p className="text-fg-muted">{t.photoCheck}</p>
+              {okuma.parca && <p className="text-fg-muted">{t.photoPartCheck}</p>}
+              {(okuma.kodlar.length > 0 || okuma.ekran || !okuma.parca) && <p className="text-fg-muted">{t.photoCheck}</p>}
             </>
           )}
           {durum.tur !== "okunuyor" && (
@@ -147,7 +157,7 @@ export function FotoSor({
                 </button>
               ) : (
                 <button type="button" onClick={() => girdi.current?.click()} className={DUGME}>
-                  {t.photo}
+                  {cek}
                 </button>
               )}
               <button

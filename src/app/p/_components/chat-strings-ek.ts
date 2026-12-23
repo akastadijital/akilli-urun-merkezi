@@ -56,6 +56,9 @@ export const ekChatStrings: Record<EkDil, ChatStrings> = {
     photoWrite: "Je préfère écrire",
     photoCode: (k) => `L'écran affiche ce code : ${k}.`,
     photoText: (m) => `L'écran affiche ce texte : « ${m} ».`,
+    photoWithPart: "Photographier l'écran ou une pièce",
+    photoPart: (ad, no) => `Cela ressemble à : ${ad}${no ? `, réf. pièce ${no}` : ""}`,
+    photoPartCheck: "Comparez avec la pièce elle-même. Si c'est une autre pièce ou si le numéro inscrit dessus est différent, ne confirmez pas.",
     photoPrivacy: "La photo est seulement lue, pas enregistrée. Ne photographiez ni personnes ni documents.",
     photoFailed: "Je ne peux pas lire la photo pour le moment. Écrivez le code d'erreur ou ce que vous voyez.",
     photoProblem: {
@@ -116,6 +119,9 @@ export const ekChatStrings: Record<EkDil, ChatStrings> = {
     photoWrite: "Prefiero escribirlo",
     photoCode: (k) => `La pantalla muestra este código: ${k}.`,
     photoText: (m) => `La pantalla muestra este texto: “${m}”.`,
+    photoWithPart: "Fotografiar la pantalla o una pieza",
+    photoPart: (ad, no) => `Parece ser: ${ad}${no ? `, n.º de pieza ${no}` : ""}`,
+    photoPartCheck: "Compárelo con la propia pieza. Si es otra pieza o el número que lleva es distinto, no confirme.",
     photoPrivacy: "La foto solo se lee, no se guarda. No fotografíe personas ni documentos.",
     photoFailed: "Ahora no puedo leer la foto. Escriba el código de error o lo que ve.",
     photoProblem: {
@@ -176,6 +182,9 @@ export const ekChatStrings: Record<EkDil, ChatStrings> = {
     photoWrite: "Preferisco scriverlo",
     photoCode: (k) => `Il display mostra questo codice: ${k}.`,
     photoText: (m) => `Il display mostra questo testo: “${m}”.`,
+    photoWithPart: "Fotografa il display o una parte",
+    photoPart: (ad, no) => `Sembra essere: ${ad}${no ? `, codice parte ${no}` : ""}`,
+    photoPartCheck: "Confronti con la parte stessa. Se è un'altra parte o il numero riportato è diverso, non confermi.",
     photoPrivacy: "La foto viene solo letta, non salvata. Non fotografi persone o documenti.",
     photoFailed: "Al momento non riesco a leggere la foto. Scriva il codice di errore o ciò che vede.",
     photoProblem: {
@@ -236,6 +245,9 @@ export const ekChatStrings: Record<EkDil, ChatStrings> = {
     photoWrite: "Opiszę to słowami",
     photoCode: (k) => `Na wyświetlaczu jest ten kod: ${k}.`,
     photoText: (m) => `Na wyświetlaczu jest ten tekst: „${m}”.`,
+    photoWithPart: "Zrób zdjęcie wyświetlacza lub części",
+    photoPart: (ad, no) => `Wygląda na: ${ad}${no ? `, nr części ${no}` : ""}`,
+    photoPartCheck: "Porównaj z samą częścią. Jeśli to inna część albo numer na niej jest inny, nie potwierdzaj.",
     photoPrivacy: "Zdjęcie jest tylko odczytywane, nie jest zapisywane. Nie fotografuj ludzi ani dokumentów.",
     photoFailed: "Nie mogę teraz odczytać zdjęcia. Wpisz kod błędu lub to, co widzisz.",
     photoProblem: {
@@ -296,6 +308,9 @@ export const ekChatStrings: Record<EkDil, ChatStrings> = {
     photoWrite: "Опишу словами",
     photoCode: (k) => `На дисплее показан этот код: ${k}.`,
     photoText: (m) => `На дисплее показан этот текст: «${m}».`,
+    photoWithPart: "Сфотографировать дисплей или деталь",
+    photoPart: (ad, no) => `Похоже на: ${ad}${no ? `, № детали ${no}` : ""}`,
+    photoPartCheck: "Сравните с самой деталью. Если это другая деталь или номер на ней отличается, не подтверждайте.",
     photoPrivacy: "Фото только считывается и не сохраняется. Не снимайте людей и документы.",
     photoFailed: "Сейчас я не могу прочитать фото. Введите код ошибки или опишите, что вы видите.",
     photoProblem: {
@@ -356,6 +371,9 @@ export const ekChatStrings: Record<EkDil, ChatStrings> = {
     photoWrite: "سأصف ذلك كتابةً",
     photoCode: (k) => `يظهر على الشاشة هذا الرمز: ${k}.`,
     photoText: (m) => `يظهر على الشاشة هذا النص: «${m}».`,
+    photoWithPart: "تصوير الشاشة أو الجزء",
+    photoPart: (ad, no) => `يشبه هذا: \u2068${ad}\u2069${no ? `، رقم الجزء \u2066${no}\u2069` : ""}`,
+    photoPartCheck: "قارنه بالجزء نفسه. إذا كان جزءًا آخر أو كان الرقم المدوّن عليه مختلفًا فلا تؤكد.",
     photoPrivacy: "تُقرأ الصورة فقط ولا تُحفظ. لا تصوّر أشخاصًا أو وثائق.",
     photoFailed: "لا يمكنني قراءة الصورة الآن. اكتب رمز الخطأ أو ما تراه.",
     photoProblem: {
