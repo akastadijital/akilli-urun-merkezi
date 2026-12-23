@@ -50,6 +50,17 @@ describe("supabase/denetim.sql", () => {
     expect(semaDenetimi).not.toContain("storage.");
   });
 
+  it("servis rolünün değişikliği kayda düşer; anon ve authenticated kaydı okuyamaz", async () => {
+    await db.exec("set role service_role; update companies set logo_url = 'https://x.example/l.png' where slug = 'ornek-makine'; reset role");
+    const r = await db.query("select entity, changes from change_log order by id desc limit 1");
+    expect(r.rows).toEqual([{ entity: "companies", changes: { logo_url: [null, "https://x.example/l.png"] } }]);
+    for (const rol of ["anon", "authenticated"]) {
+      await db.exec(`set role ${rol}`);
+      await expect(db.query("select 1 from change_log")).rejects.toThrow(/permission denied/);
+      await db.exec("reset role");
+    }
+  });
+
   it("bütün migration'lar + seed sonrası bulgu yok", async () => {
     expect(await bulgular()).toEqual([]);
   });

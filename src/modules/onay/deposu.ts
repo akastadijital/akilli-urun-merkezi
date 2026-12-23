@@ -46,8 +46,8 @@ function neden(e: RpcHata | null): string {
 }
 
 // zamanAsimiMs yalnızca okumada: karar (yayınlama) istemci vazgeçse de veritabanında tamamlanabilir.
-async function rpc<T>(ad: string, args: Record<string, unknown>, zamanAsimiMs?: number): Promise<Sonuc<T>> {
-  const sb = getServiceSupabase({ zamanAsimiMs });
+async function rpc<T>(ad: string, args: Record<string, unknown>, secenek: { zamanAsimiMs?: number; yapan?: string } = {}): Promise<Sonuc<T>> {
+  const sb = getServiceSupabase(secenek);
   if (!sb) return { tamam: false, neden: ANAHTAR_YOK };
   try {
     const r = await sb.rpc(ad, args);
@@ -69,7 +69,7 @@ export const istekOlustur = (g: { urun: string; dil: string; revizyon: string; o
 
 /** Bağlantı sayfası: jeton yoksa "yok". */
 export async function istekOku(ozet: string): Promise<Sonuc<OnayIcerigi | "yok">> {
-  const r = await rpc<OnayIcerigi | { durum: "yok" }>("onay_istegi_oku", { jeton_ozeti: ozet }, ACIK_OKUMA_ZAMAN_ASIMI_MS);
+  const r = await rpc<OnayIcerigi | { durum: "yok" }>("onay_istegi_oku", { jeton_ozeti: ozet }, { zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (!r.tamam) return r;
   return { tamam: true, veri: r.veri.durum === "yok" ? "yok" : (r.veri as OnayIcerigi) };
 }
@@ -82,14 +82,11 @@ export const kararVer = (g: {
   not: string | null;
   onayMetni: string;
 }) =>
-  rpc<{ durum: "onaylandi" | "reddedildi" }>("onay_istegi_karar", {
-    jeton_ozeti: g.ozet,
-    karar: g.karar,
-    onaylayan: g.ad,
-    unvan: g.unvan,
-    not_: g.not,
-    onay_metni: g.onayMetni,
-  });
+  rpc<{ durum: "onaylandi" | "reddedildi" }>(
+    "onay_istegi_karar",
+    { jeton_ozeti: g.ozet, karar: g.karar, onaylayan: g.ad, unvan: g.unvan, not_: g.not, onay_metni: g.onayMetni },
+    { yapan: "Üretici (onay bağlantısı)" },
+  );
 
 /** Panel: bu kılavuzun son isteğinin durumu (jeton özeti dönmez). */
 export const istekDurumu = (g: { urun: string; dil: string; revizyon: string }) =>

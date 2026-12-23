@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { TRACK_EVENT_NAMES } from "../../src/lib/contracts";
 import { aktarimSql, yayinSql, type Paket } from "../../src/lib/manual/paket";
 import { ornekModel } from "../../src/modules/viewer3d/katalog";
@@ -1156,5 +1156,135 @@ describe("yedek parça bilgisi (A): parts.sku, labels, stok", () => {
     } finally {
       await db.exec("reset role");
     }
+  });
+});
+
+describe("değişiklik kaydı (A): change_log", () => {
+  type Kayit = { actor: string; action: string; entity: string; record: string; company_slug: string | null; product_slug: string | null; changes: Record<string, unknown> };
+  let son = 0;
+  const isaretle = async () => {
+    son = await count("select coalesce(max(id), 0) n from change_log");
+  };
+  const yeniler = async () =>
+    (await db.query<Kayit>(`select actor, action, entity, record, company_slug, product_slug, changes from change_log where id > ${son} order by id`)).rows;
+  /** Panelin gönderdiği başlıkla (PostgREST'in koyduğu ayar) çalıştırır. */
+  const panelden = async (kim: string, sql: string) => {
+    const baslik = JSON.stringify({ "x-panel-kullanici": Buffer.from(kim, "utf8").toString("base64") });
+    await db.query("select set_config('request.headers', $1, false)", [baslik]);
+    try {
+      await db.exec(sql);
+    } finally {
+      await db.exec("select set_config('request.headers', '', false)");
+    }
+  };
+
+  beforeAll(async () => {
+    await db.exec(`
+      insert into companies (slug, name, service_email) values ('kayit-firma', 'Kayıt Firma', 'eski@example.com');
+      insert into products (company_id, slug, name, model) select id, 'kayit-urun', 'Dolum Makinesi', 'D-1' from companies where slug = 'kayit-firma';
+    `);
+  });
+  beforeEach(isaretle);
+
+  it("kim, ne zaman, eski ve yeni değer: yalnızca değişen alan yazılır", async () => {
+    await panelden("Ayşe Öz", "update companies set service_email = 'yeni@example.com', name = name where slug = 'kayit-firma'");
+    expect(await yeniler()).toEqual([
+      { actor: "Ayşe Öz", action: "update", entity: "companies", record: "Kayıt Firma", company_slug: "kayit-firma", product_slug: null, changes: { service_email: ["eski@example.com", "yeni@example.com"] } },
+    ]);
+  });
+
+  it("değişmeyen güncelleme yazılmaz; başlıksız değişiklik SQL Editor'dur, bozuk başlık yazmayı durdurmaz", async () => {
+    await db.exec("update companies set name = name where slug = 'kayit-firma'");
+    expect(await yeniler()).toEqual([]);
+    await db.exec("update products set serial_range = '1-100' where slug = 'kayit-urun'");
+    await db.query("select set_config('request.headers', $1, false)", ['{"x-panel-kullanici":"%%"}']);
+    await db.exec("update products set serial_range = '1-200' where slug = 'kayit-urun'");
+    await db.exec("select set_config('request.headers', '', false)");
+    expect((await yeniler()).map((k) => [k.actor, k.record, k.product_slug, k.changes])).toEqual([
+      ["Veritabanı (SQL)", "Dolum Makinesi D-1", "kayit-urun", { serial_range: [null, "1-100"] }],
+      ["Bilinmiyor", "Dolum Makinesi D-1", "kayit-urun", { serial_range: ["1-100", "1-200"] }],
+    ]);
+  });
+
+  it("parça, 3D model, bayi, kılavuz, taslak bölümü ve onay kendi ürün ve firmasıyla yazılır", async () => {
+    await panelden(
+      "Ayşe",
+      `
+      insert into parts (product_id, tag, label) select id, 'pompa', 'Pompa' from products where slug = 'kayit-urun';
+      insert into assets_3d (product_id, glb_url) select id, 'https://x.example/a.glb' from products where slug = 'kayit-urun';
+      insert into dealers (company_id, code, name, email) select id, 'bayi-1', 'Bayi Bir', 'b@example.com' from companies where slug = 'kayit-firma';
+      insert into manuals (product_id, locale, revision, pdf_url) select id, 'en', 'r1', '#' from products where slug = 'kayit-urun';
+      insert into manual_chunks (manual_id, section_title, page_start, content) select m.id, 'Cleaning', 3, 'Open the cover.' from manuals m join products p on p.id = m.product_id where p.slug = 'kayit-urun';
+      update manual_chunks set content = 'Open the cover. Unplug first.', is_risk = true where content = 'Open the cover.';
+      insert into approvals (manual_id, approved_by) select m.id, 'TEST' from manuals m join products p on p.id = m.product_id where p.slug = 'kayit-urun';
+      `,
+    );
+    const k = await yeniler();
+    expect(k.map((x) => [x.entity, x.action, x.record])).toEqual([
+      ["parts", "insert", "Pompa"],
+      ["assets_3d", "insert", ""],
+      ["dealers", "insert", "Bayi Bir"],
+      ["manuals", "insert", "EN r1"],
+      ["manual_chunks", "insert", "EN r1"],
+      ["manual_chunks", "update", "EN r1 · Cleaning"],
+      ["approvals", "insert", "EN r1"],
+    ]);
+    expect(k.every((x) => x.company_slug === "kayit-firma" && x.actor === "Ayşe")).toBe(true);
+    expect(k.filter((x) => x.entity !== "dealers").every((x) => x.product_slug === "kayit-urun")).toBe(true);
+    expect(k[0].changes).toEqual({ tag: [null, "pompa"], label: [null, "Pompa"] });
+    expect(k[4].changes).toEqual({ adet: [null, 1] });
+    expect(k[5].changes).toEqual({ content: ["Open the cover.", "Open the cover. Unplug first."], is_risk: [false, true] });
+  });
+
+  it("çeviride yapay zekânın yazdığı değil, insanın düzelttiği kaydedilir", async () => {
+    await db.exec(`insert into translation_items (manual_id, locale, chunk_id, title, content, status)
+      select c.manual_id, 'fr', c.id, 'Nettoyage', 'Ouvrez.', 'auto' from manual_chunks c where c.section_title = 'Cleaning'`);
+    await db.exec("update translation_items set content = 'Ouvrir.' where title = 'Nettoyage'");
+    expect(await yeniler()).toEqual([]);
+    await db.exec("update translation_items set content = 'Ouvrez le capot.', status = 'human' where title = 'Nettoyage'");
+    expect(await yeniler()).toMatchObject([
+      { entity: "translation_items", record: "FR · Nettoyage", product_slug: "kayit-urun", changes: { content: ["Ouvrir.", "Ouvrez le capot."], status: ["auto", "human"] } },
+    ]);
+  });
+
+  it("elle düzeltilen çevirinin silinmesi yazılır, otomatik olanınki yazılmaz", async () => {
+    await db.exec(`insert into translation_items (manual_id, locale, chunk_id, title, content, status)
+      select c.manual_id, 'de', c.id, 'Reinigung', 'Öffnen.', 'auto' from manual_chunks c where c.section_title = 'Cleaning'`);
+    await db.exec("delete from translation_items where title in ('Nettoyage', 'Reinigung')");
+    expect((await yeniler()).map((k) => [k.entity, k.action, k.record])).toEqual([["translation_items", "delete", "FR · Nettoyage"]]);
+  });
+
+  it("taslağın yeniden aktarılması (bölümler silinip yeniden yazılır) kılavuz başına adetle görünür", async () => {
+    await db.exec(`
+      insert into manuals (product_id, locale, revision, pdf_url) select id, 'de', 'r1', '#' from products where slug = 'kayit-urun';
+      insert into manual_chunks (manual_id, section_title, page_start, content) select m.id, 'B' || g, g, 'x' from manuals m, generate_series(1, 3) g where m.locale = 'de' and m.product_id = (select id from products where slug = 'kayit-urun');
+      insert into error_codes (manual_id, code) select m.id, 'E-1' from manuals m where m.locale = 'de' and m.product_id = (select id from products where slug = 'kayit-urun');
+    `);
+    await isaretle();
+    await panelden("Ayşe", `delete from manual_chunks where content = 'x' and section_title like 'B%';
+      insert into manual_chunks (manual_id, section_title, page_start, content) select m.id, 'B1', 1, 'y' from manuals m where m.locale = 'de' and m.product_id = (select id from products where slug = 'kayit-urun')`);
+    expect((await yeniler()).map((k) => [k.actor, k.entity, k.action, k.record, k.changes])).toEqual([
+      ["Ayşe", "manual_chunks", "delete", "DE r1", { adet: [3, null] }],
+      ["Ayşe", "manual_chunks", "insert", "DE r1", { adet: [null, 1] }],
+    ]);
+    await isaretle();
+    await db.exec("delete from manuals where revision = 'r1' and locale = 'de' and product_id = (select id from products where slug = 'kayit-urun')");
+    expect((await yeniler()).map((k) => [k.entity, k.action, k.record])).toEqual([["manuals", "delete", "DE r1"]]);
+  });
+
+  it("silinen ürünün kaydı kalır; onunla giden alt satırlar ayrıca yazılmaz", async () => {
+    await db.exec(`insert into products (company_id, slug, name, model) select id, 'kayit-sil', 'Eski', 'E-1' from companies where slug = 'kayit-firma';
+      insert into parts (product_id, tag, label) select id, 'x', 'X' from products where slug = 'kayit-sil'`);
+    await isaretle();
+    await db.exec("delete from products where slug = 'kayit-sil'");
+    expect((await yeniler()).map((k) => [k.entity, k.action, k.record, k.product_slug])).toEqual([["products", "delete", "Eski E-1", "kayit-sil"]]);
+  });
+
+  it("kayıt değiştirilemez, silinemez, boşaltılamaz; anon göremez", async () => {
+    await expect(db.exec("update change_log set actor = 'x'")).rejects.toThrow(/değiştirilemez/);
+    await expect(db.exec("delete from change_log")).rejects.toThrow(/silinemez/);
+    await expect(db.exec("truncate change_log")).rejects.toThrow(/silinemez/);
+    const gorulen = await asAnon(async () => (await db.query("select 1 from change_log").catch(() => ({ rows: [] }))).rows);
+    expect(gorulen).toEqual([]);
   });
 });

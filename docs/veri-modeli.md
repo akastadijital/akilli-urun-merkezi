@@ -21,6 +21,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `20261224090000_core_alan_adi.sql` (A): `companies.custom_domain` biçim + tekillik, `domain_verified_at` (alan adı değişince düşer; doluysa QR o adresi taşır).
 - `20261225090000_core_bayi_ilgi.sql` (A): `dealers` (bayi; kod değişmez), `lead_contacts` (üreticinin satış adresi), `leads` (AR yerleştirme / teklif; kişisel veri yok), `ilgi_kaydet()`. Üç tablo da yalnızca servis rolüne açık.
 - `20261226090000_core_ceviri_terimleri.sql` (A): `translation_terms` (kılavuz + dil başına terim listesi `[{kaynak, hedef}]`; çeviri bütün bölümlerde aynı adı kullanır). Yalnızca `service_role`.
+- `20261228090000_core_degisiklik_kaydi.sql` (A): `change_log` (değişiklik kaydı: kim, işlem, tablo, kaydın adı, firma/ürün adresi, `{"alan": [eski, yeni]}`). Tetikleyiciler yazar (firma, ürün, kılavuz, taslak bölümü, toplu bölüm/arıza kodu aktarımı adetle, parça, 3D, bayi, satış adresi, onay, elle düzeltilen çeviri); değiştirilemez, silinemez, yalnızca servis rolü okur. Yeni içerik tablosu eklenirse tetikleyici oraya da konur.
 - `20261227090000_core_bolum_olcumu.sql` (A): `analytics_events.manual_id/section_no` (yalnızca `section_view` olayında, ikisi birden) ve `rapor_bolumleri(firma, baslangic, bitis)`: en çok okunan bölümler, oturum sayısıyla. Yalnızca `service_role`.
 
 ## Planlanan eklemeler (henüz yok)

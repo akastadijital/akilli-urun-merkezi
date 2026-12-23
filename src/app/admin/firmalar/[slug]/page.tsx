@@ -94,6 +94,9 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
             Teslim paketini indir
           </a>
         )}
+        <Link href={`/admin/degisiklikler?firma=${encodeURIComponent(slug)}`} className={`mt-3 ml-5 inline-block rounded-[2px] text-sm underline-offset-4 hover:underline ${VURGU} ${ODAK}`}>
+          Değişiklik geçmişi
+        </Link>
       </header>
       <section className={`mt-6 rounded-xl px-6 pb-6 ${YUZEY}`}>
         <IletisimFormu firma={f.slug} whatsapp={f.whatsapp} eposta={f.eposta} />
