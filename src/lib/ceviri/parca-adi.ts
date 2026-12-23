@@ -37,7 +37,28 @@ export function adCiftleri(kaynak: string, ceviri: string): ParcaAdi[] {
   });
 }
 
-const anahtar = (s: string, dil: string) => (sade(s, dil).match(/[\p{L}\d]+/gu) ?? []).map((x) => (dil === "en" && x.length > 3 ? x.replace(/s$/, "") : x));
+/**
+ * Parçayı ayırt etmeyen sözcükler: canlı denemede (2026-12-23) "19 Worm Shaft" = "Arbre de vis sans fin", "24 Worm" = "Arbre à vis
+ * sans fin" oldu. "sans", "avec", "without" gibi anlam taşıyanlar burada yoktur.
+ */
+const ARA_SOZCUK: Partial<Record<string, Set<string>>> = {
+  en: new Set("a an the of for to".split(" ")),
+  fr: new Set("a au aux d de des du en l la le les pour un une".split(" ")),
+  it: new Set("a ad al alla allo ai agli alle d da dal dalla dei degli del dell della dello delle di i gli il in l la le lo per un una".split(" ")),
+  es: new Set("a al de del el en la las los para un una".split(" ")),
+  de: new Set("am an das dem den der des die ein eine fur im in vom von zu zum zur".split(" ")),
+  tr: new Set(["icin"]),
+};
+/** Parça harfi ("Joint A", "SEAL D 20") bağlaç sayılmaz: tek harf ancak küçük, aksanlı ya da kesme işaretliyse ve sonda değilse bağlaçtır. */
+function anahtar(s: string, dil: string): string[] {
+  const sozcukler = [...s.normalize("NFC").matchAll(/[\p{L}\d]+/gu)];
+  return sozcukler.flatMap((m, i) => {
+    const x = sade(m[0], dil);
+    const harf = m[0].length === 1 && (i === sozcukler.length - 1 || (/^[A-Z]$/.test(m[0]) && !/['’]/.test(s.normalize("NFC")[m.index + 1] ?? "")));
+    if (!harf && ARA_SOZCUK[dil]?.has(x)) return [];
+    return [dil === "en" && x.length > 3 ? x.replace(/s$/, "") : x];
+  });
+}
 
 /** Alınmış adlar. `kusur` ad boşsa onu alır (null), başka bir parçanınsa nedenini döner. Aynı parça (aynı kaynak ad) adını paylaşır. */
 export function adDefteri(kaynakDili: Locale, dil: SayfaDili) {
