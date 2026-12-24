@@ -60,7 +60,8 @@ async function Icerik() {
           </a>
         </div>
         <p className={`mt-3 text-sm ${SOLUK}`}>
-          Dosya müşteri kılavuzlarını içerir: yalnızca ortağınla güvenli kanaldan paylaş.
+          Dosya müşteri kılavuzlarını içerir: yalnızca ortağınla güvenli kanaldan paylaş. Masaüstü uygulaması açıkken her gün
+          kendiliğinden yedek alır; dosyalar Uygulama menüsü, Yedek klasörünü aç.
         </p>
       </section>
       <section aria-labelledby="yukle-b" className={`lg:border-l lg:pl-12 ${CIZGI}`}>

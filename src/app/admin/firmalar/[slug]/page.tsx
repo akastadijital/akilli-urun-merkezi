@@ -12,6 +12,8 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { firmaBayileri } from "@/modules/bayi/panel";
 import { Bayiler } from "./Bayiler";
 import { IletisimFormu } from "./IletisimFormu";
+import { MusteriBaglantisi } from "./MusteriBaglantisi";
+import { acikBaglanti } from "@/modules/musteri/veri";
 import {
   AYRAC,
   BAGLANTI,
@@ -73,7 +75,7 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
     );
   const f = sonuc.veri;
   const sb = getServiceSupabase();
-  const bayi = sb && (await firmaBayileri(sb, slug));
+  const [bayi, musteri] = await Promise.all([sb && firmaBayileri(sb, slug), acikBaglanti(slug)]);
   const yayinda = f.urunler.filter((u) => u.durum === "yayında").length;
   return (
     <>
@@ -102,6 +104,7 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
         <IletisimFormu firma={f.slug} whatsapp={f.whatsapp} eposta={f.eposta} />
         <AlanAdiFormu firma={f.slug} alan={f.alanAdi} dogrulandi={f.alanDogrulandi} siteAlani={SITE_URL ? new URL(SITE_URL).host : null} />
         {bayi && <Bayiler firma={f.slug} kok={f.alanAdi && f.alanDogrulandi ? `https://${f.alanAdi}` : SITE_URL} bayiler={bayi.bayiler} satisEposta={bayi.satisEposta} />}
+        {musteri !== "eksik" && <MusteriBaglantisi firma={f.slug} acik={musteri} siteVar={SITE_URL !== null} />}
       </section>
       {f.urunler.length === 0 ? (
         <Bos>Bu firmaya henüz ürün eklenmemiş.</Bos>
