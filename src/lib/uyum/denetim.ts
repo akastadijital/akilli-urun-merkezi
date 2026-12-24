@@ -184,7 +184,7 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
       durum: var_ ? "tamam" : "uyari",
       aciklama: var_
         ? "Ürün sayfasında \"AB uygunluk beyanı\" bağlantısı; beyan PDF'i aynı QR'dan açılır."
-        : "Sistemde uygunluk beyanı yok: makineyle basılı verildiği doğrulanmalı ya da beyan PDF'i Uyum ekranından yüklenmeli.",
+        : "Sistemde uygunluk beyanı yok: makineyle basılı verildiği doğrulanmalı ya da beyan PDF'i ürün sayfasına eklenmeli.",
     });
   }
 

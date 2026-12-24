@@ -1,7 +1,7 @@
 // Electron ana süreci: kurulum → güncelleme denetimi → yerel Next sunucusu → panel penceresi.
 // Birim testi yok; parçalar (anahtarlar, sunucu, dogrula, guncelleme) ayrı test edilir.
 import { CancellationToken } from "builder-util-runtime";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import {
@@ -23,6 +23,7 @@ import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa, pdfYolu, yerelAdres
 import { guncellemeKarari, guncelleyiciKur, indir, kurVeYenidenAc } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
 import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
+import { SAKLANAN, yedekAl, yedekGerekli } from "./yedek";
 import { rastgeleYetki, yetkiBasligi } from "./yetki";
 
 const BASLIK = "Akıllı Ürün Merkezi";
@@ -96,6 +97,12 @@ let guncelleyici: AppUpdater | null = null;
 let guncellemeHazir = false;
 let guncellemeDurumu: SunucuAyari["guncelleme"] = "guncel";
 let saatlik: NodeJS.Timeout | null = null;
+let yedekSaati: NodeJS.Timeout | null = null;
+/** Çalışan sunucunun /admin başlığı: günlük yedek indirmesi için, yalnızca bellekte. */
+let panelYetkisi = "";
+let yedekSuruyor = false;
+/** Aynı arıza her saat bildirilmesin; başarılı yedek sıfırlar. */
+let yedekHatasiBildirildi = false;
 let cikiyor = false;
 /** Pencereler arası geçişte (kurulum → panel, hata → panel) "tüm pencereler kapandı" çıkışı engellenir. */
 let gecis = 0;
@@ -185,6 +192,7 @@ async function sunucuyuAc(a: Anahtarlar): Promise<string> {
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${adres}/*`] }, (d, geri) => {
     geri({ requestHeaders: { ...d.requestHeaders, Authorization: baslik } });
   });
+  panelYetkisi = baslik;
   return adres;
 }
 
@@ -536,6 +544,37 @@ function elleDenetle(): void {
   })();
 }
 
+// ---------- yedek ----------
+
+/** Belgeler klasörü bulut eşitlemesine açık olabilir (OneDrive); yedek müşteri kılavuzu taşır, uygulamanın kendi klasöründe durur. */
+const yedekKlasoru = () => join(app.getPath("userData"), "yedekler", ORTAM);
+
+async function yedekle(elle: boolean): Promise<void> {
+  if (yedekSuruyor || !sunucu || !panelAdresi) {
+    if (elle) bildir(yedekSuruyor ? "Yedek zaten alınıyor." : "Panel açık değil; yedek alınamadı.");
+    return;
+  }
+  yedekSuruyor = true;
+  try {
+    if (!elle && !(await yedekGerekli(yedekKlasoru()))) return;
+    if (elle) bildir("Yedek alınıyor…");
+    const { eksikDosya } = await yedekAl({ adres: panelAdresi, yetki: panelYetkisi, klasor: yedekKlasoru() });
+    yedekHatasiBildirildi = false;
+    if (eksikDosya > 0) bildir(`Yedek alındı ama ${eksikDosya} dosya okunamadı; bu dosyalar yedekte yok.`);
+    else if (elle) bildir("Yedek alındı. Uygulama menüsünden yedek klasörünü açabilirsiniz.");
+  } catch {
+    if (elle || !yedekHatasiBildirildi) bildir(elle ? "Yedek alınamadı. Yeniden deneyin." : "Günlük yedek alınamadı; saatte bir yeniden denenecek.");
+    if (!elle) yedekHatasiBildirildi = true;
+  } finally {
+    yedekSuruyor = false;
+  }
+}
+
+async function yedekKlasorunuAc(): Promise<void> {
+  mkdirSync(yedekKlasoru(), { recursive: true });
+  if (await shell.openPath(yedekKlasoru())) bildir("Yedek klasörü açılamadı.");
+}
+
 // ---------- menü ----------
 
 /** Ana pencerede geri/ileri ya da panel ana sayfası (ürün sayfasından çıkış yolu). */
@@ -556,6 +595,9 @@ function menuyuKur(): void {
   const uygulama: MenuItemConstructorOptions[] = [
     { label: "Anahtarları değiştir", click: () => void anahtarlariDegistir() },
     { label: "Güncellemeyi denetle", click: elleDenetle },
+    { type: "separator" },
+    { label: "Şimdi yedek al", click: () => void yedekle(true) },
+    { label: `Yedek klasörünü aç (son ${SAKLANAN} yedek)`, click: () => void yedekKlasorunuAc() },
   ];
   if (guncellemeHazir) {
     uygulama.push({
@@ -690,6 +732,12 @@ async function acilisAkisi(): Promise<void> {
 
   await sunucuVePencere(a);
 
+  // Açılış yavaşlamasın: ilk denetim bir dakika sonra. Bilgisayar gece açık kalsa da her gün yedek alınır.
+  yedekSaati = setTimeout(() => {
+    void yedekle(false);
+    yedekSaati = setInterval(() => void yedekle(false), SAATLIK_MS);
+  }, 60_000);
+
   if (guncelleyici) {
     saatlik = setInterval(() => void saatlikDenetim(), SAATLIK_MS);
   }
@@ -741,6 +789,7 @@ if (!DUMAN && !app.requestSingleInstanceLock()) {
 
   app.on("will-quit", () => {
     if (saatlik) clearInterval(saatlik);
+    if (yedekSaati) clearTimeout(yedekSaati);
     sunucuyuDurdur();
   });
 
