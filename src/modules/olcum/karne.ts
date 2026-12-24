@@ -1,6 +1,6 @@
 // Sahip: A. Yönetim özet karnesi: şirket sahibine giden tek sayfa (dört alan + öncelikli işler). Saf fonksiyon: rapor ve uyum
 // denetimi dışarıdan gelir. Yalnızca ölçülen sayı yazılır; tahmin (kazanılan saat, düşen maliyet) yazılmaz.
-import type { UyumGirdisi } from "@/lib/uyum/denetim";
+import type { UyumGirdisi, UyumKodu } from "@/lib/uyum/denetim";
 import { uyumDenetle } from "@/lib/uyum/denetim";
 import { dilAdi } from "@/lib/uyum/diller";
 import type { Rapor } from "./rapor";
@@ -123,12 +123,25 @@ function uyum(denetimler: ReturnType<typeof denetle> | null): KarneAlani {
 const denetle = (girdiler: UyumGirdisi[]) =>
   girdiler.filter((g) => g.urun.durum === "published").map((g) => ({ girdi: g, sonuc: uyumDenetle(g) }));
 
+/** Uyum maddesinin başlığı olması gereken durumu söyler ("üretici tarafından onaylı"); iş listesinde yapılacak iş yazılır. */
+const UYUM_ISI: Record<UyumKodu, string> = {
+  kimlik: "Model, seri aralığı ve revizyon tamamlanmalı",
+  onay: "Kılavuzun üretici onayı tamamlanmalı",
+  indirme: "Üreticinin kılavuz PDF'i eklenmeli",
+  dil: "Satış yapılan ülkelerin dilleri tamamlanmalı",
+  erisim: "Ürün ve kılavuzu yayına alınmalı",
+  basili: "Basılı kopya için servis e-postası eklenmeli",
+  guvenlik: "Güvenlik bölümleri gözden geçirilmeli",
+  beyan: "AB uygunluk beyanı denetlenmeli",
+  servis: "Servis iletişimi eklenmeli",
+};
+
 /** Aynı eksik (örn. firmanın servis e-postası yok) her üründe tekrar etmesin: modeller tek satırda toplanır. */
 function uyumIsleri(denetimler: ReturnType<typeof denetle>, durum: "eksik" | "uyari"): string[] {
   const grup = new Map<string, string[]>();
   for (const { girdi, sonuc } of denetimler)
     for (const m of sonuc.maddeler) if (m.durum === durum) {
-        const madde = `${m.baslik}: ${m.aciklama}`;
+        const madde = `${UYUM_ISI[m.kod]}. ${m.aciklama}`;
         grup.set(madde, [...(grup.get(madde) ?? []), girdi.urun.model]);
       }
   return [...grup].map(([madde, modeller]) => `${modeller.join(", ")} · ${madde}`);
@@ -142,8 +155,11 @@ function konuIsi({ konu, soru }: { konu: string; soru: number }): string | null 
   if (konu === "elektrik bağlantısını kendisi değiştirme isteği")
     return `Sahadan ${n} kez elektrik bağlantısını kendisi değiştirme isteği geldi; asistan reddetti. Müşterilerinizi ve servis ekibinizi uyarın.`;
   if (konu === "fiyat / yedek parça talebi") return `Asistana ${n} fiyat ya da yedek parça sorusu geldi ve servise aktarıldı. Satış ekibiniz takip etsin.`;
-  if (/^(kılavuzda olmayan kod|kod|parça|yakın bölüm): /.test(konu)) return `Servise aktarılan konu: ${konu} (${n} soru). Kılavuza açıklama eklenmesi önerilir.`;
-  return null;
+  const [, tur, deger] = /^(kılavuzda olmayan kod|kod|parça|yakın bölüm): (.+)$/.exec(konu) ?? [];
+  if (tur === "kılavuzda olmayan kod") return `Kılavuzda olmayan ${deger} kodu ${n} kez soruldu. Kılavuza eklenmesi önerilir.`;
+  if (!tur) return null;
+  const nerede = tur === "kod" ? `${deger.toUpperCase()} koduyla` : tur === "parça" ? `"${deger.replaceAll("_", " ")}" parçasıyla` : `"${deger}" bölümüyle`;
+  return `${nerede} ilgili ${n} soru servise aktarıldı. Kılavuza açıklama eklenmesi önerilir.`;
 }
 
 function dilIsi(r: Rapor): string | null {

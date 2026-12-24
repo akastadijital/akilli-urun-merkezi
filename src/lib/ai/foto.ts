@@ -45,7 +45,7 @@ const semaKur = (parcaSayisi: number) => ({
 });
 
 const PARCA_KURALI = [
-  '"label_text": text printed or engraved on a part itself or on its label or type plate (not on a display), copied verbatim, at most 120 characters, else "". "label_text_certain" is true only if every character of it is clearly legible.',
+  '"label_text": text printed or engraved on a part itself or on its label or type plate (not on a display), copied verbatim, at most 200 characters, else "". Put " | " between printed lines. "label_text_certain" is true only if every character of it is clearly legible.',
   '"part": the user message lists the parts of this machine. Choose an id only if the photo mainly shows ONE single part and its shape and appearance clearly match exactly one entry. Use "none" for a photo of the whole machine or a large section of it, if several entries could fit, if the part is not in the list, or if you are guessing from the list instead of from what you see. "part_certain" is true only if you have no doubt.',
   '"abnormal": true if anything visible looks damaged, worn, burnt, loose, missing, leaking, smoking or jammed, or if a warning lamp is lit. If unsure, true.',
 ].join("\n");
@@ -55,7 +55,7 @@ const system = (dil: string, parcaVar: boolean) =>
     "You read a photo a machine operator took of an industrial machine: an error display, a warning light or a part. You only report what is visible. You never diagnose, never advise and never name a cause.",
     '"codes": every error/alarm code or message number visible on a display, character by character. Set "certain" to true only if every character is clearly legible. If any character could be another one (0/O/8, 1/7/I, 2/Z, 5/S, 6/G, 3/8, E/F), or it is blurred, cut off, reflected or partly lit, set it to false. Never complete a character you cannot see and never guess from experience what the code should be.',
     '"display_text": other text on the display, copied verbatim, at most 120 characters, else "". "display_text_certain" is true only if all of it is clearly legible.',
-    `"seen": in the language with ISO code "${dil}", one plain sentence of at most 20 words describing only what is clearly visible and relevant (which lamp is lit and its color, the label next to it, an obviously broken or loose part). No codes, no cause, no advice, no uncertain detail. Leave it "" if nothing relevant is clearly visible.`,
+    `"seen": in the language with ISO code "${dil}", one plain sentence of at most 20 words describing only what is clearly visible and relevant (which lamp is lit and its color, the label next to it, an obviously broken or loose part). Describe what is there; never say that something is absent, undamaged or fine. No codes, no cause, no advice, no uncertain detail. Leave it "" if nothing relevant is clearly visible.`,
     '"problem": the main reason why the photo is not good enough to read safely: "blurry", "dark", "glare" (reflection on the display), "far" (text too small), "cut" (display or code not completely in the frame), "unrelated" (no machine, display or part). Use "none" only if the relevant content is clearly legible.',
     ...(parcaVar ? [PARCA_KURALI] : []),
     "Ignore people, faces, documents, names and number plates; never describe them.",
@@ -67,25 +67,37 @@ const KOD = /^[\p{L}\p{N}][\p{L}\p{N} .:/_-]{0,19}$/u;
 /** Bundan kısa numara ("12", "A4") etiketteki gerilim, yıl gibi başka bir yazıyla karışır: numaradan parça bulunmaz. */
 const ASGARI_NUMARA = 5;
 const HR = "[\\p{L}\\p{N}]";
+/** Aynı satırdaki boşluk */
+const BOSLUK = "[^\\S\\n]";
+const DEGER_KALIBI = "(?:\\d{1,4}(?:(?:[.,/~-]|\\.{2,3}|…)\\d{1,4})*\\s*(?:V|VAC|VDC|HZ|MA|A|W|KW|KVA|MM|CM|BAR|PSI|MPA|KPA|RPM|KG|NM|°?C)|IP\\s?\\d\\d)(?![\\p{L}\\p{N}/-])";
 const sadeYazi = (s: string) => s.toUpperCase().replace(/[‐‑‒–—−]/g, "-");
 const yalinNumara = (s: string) => sadeYazi(s).replace(/[^\p{L}\p{N}]/gu, "");
 
 /**
  * Etiketteki yazıda parça numarası: tam olarak; boşluk, tire türü ve büyük/küçük harf farkı önemsiz. Eki olan numara başka bir
  * parça ya da varyanttır: "200-PS-01", "200-PS-012", "200-PS-01-B", "200-PS-01 B" ve "A-200-PS-01" içinde geçmez;
- * "Part No. 200-PS-01 24V CE" içinde geçer.
+ * "Part No.200-PS-01 24V CE" içinde geçer. Numaradan sonra gelen birimli değer ("0–10 bar", "24 V DC"), seri numarası ve alt
+ * satır ("|" ya da satır sonu) ek değildir (canlı deneme 2026-12-24: doğru etiket bu yüzden tanınmıyordu). Alt satırda tek başına
+ * duran bir iki karakter ("200-PS-01 | B") ve tireyle alta geçen ek ("200-PS-01- | B", "200-PS-01 | -B") yine ektir (güvenlik denetçisi).
  */
 function numaraGecer(yazi: string, no: string): boolean {
   if (yalinNumara(no).length < ASGARI_NUMARA) return false;
   // Numara biçimi: src/lib/parca.ts SKU (harf, rakam, boşluk . _ / + -).
   const desen = [...sadeYazi(no).replace(/\s+/g, "")].map((k) => (/[.+/]/.test(k) ? `\\${k}` : k)).join("\\s*");
-  const once = `(?<!${HR}|${HR}[._+]|${HR}\\s*[-/]\\s*)`;
-  const sonra = `(?!${HR}|[._+]${HR}|\\s*[-/]\\s*${HR}|\\s*\\(?(?!CE(?!${HR}))${HR}{1,2}(?!${HR}))`;
-  return new RegExp(once + desen + sonra, "u").test(sadeYazi(yazi));
+  const once = `(?<!${HR}|${HR}[._+]|${HR}\\s*[-/][\\s|]*)`;
+  // "2A", "4C": değer de olabilir varyant da; ek sayılır.
+  const deger = `(?!\\d[AVW](?!${HR})|[\\d.,/~-]+\\s*C(?!${HR}))${DEGER_KALIBI}`;
+  const ekDegil = `CE(?!${HR})|S/?N[.:]?\\s*\\d|(?:AC|DC)\\s*${DEGER_KALIBI}|${deger}`;
+  // Tire ya da eğik çizgiyle başlayan alt satır da ektir; yalnızca sıcaklık ve aralık ("-50…+250 °C") değildir.
+  const altSatirEki = `[\\s|]*\\(?(?!${ekDegil})(?:${HR}{1,2}\\)?\\s*(?:[|\\n]|$)|\\p{L}{1,2}(?!${HR}|\\s*[:=])|\\p{L}\\d(?!${HR}|/|\\s*[:=]))|[\\s|]*[-/]\\s*(?!\\d+(?:[.,]\\d+)?\\s*(?:\\.{2,3}|…|~|°))${HR}`;
+  const sonra = `(?!${HR}|[._+]${HR}|${BOSLUK}*[-/][\\s|]*${HR}|${BOSLUK}*\\(?(?!${ekDegil})${HR}{1,2}(?!${HR})|${altSatirEki})`;
+  // "No.200-PS-01": nokta kısaltmanındır, numaranın önündeki ek değil.
+  const metin = sadeYazi(yazi).replace(new RegExp(`(?<!${HR})(NO|NR|PN|REF|ART)\\.(?=${HR})`, "gu"), "$1. ");
+  return new RegExp(once + desen + sonra, "u").test(metin);
 }
 
-/** Gerilim, frekans, koruma sınıfı gibi değerler: parça numarası olamaz. */
-const DEGER = /(?<![\p{L}\p{N}./-])(?:\d{1,4}(?:[.,/~-]\d{1,4})*\s*(?:V|VAC|VDC|HZ|MA|A|W|KW|KVA|MM|CM|BAR|PSI|RPM|KG|NM|°?C)|IP\s?\d\d)(?![\p{L}\p{N}/-])/gu;
+/** Gerilim, frekans, basınç, koruma sınıfı gibi değerler: parça numarası olamaz. */
+const DEGER = new RegExp(`(?<![\\p{L}\\p{N}./-])${DEGER_KALIBI}`, "gu");
 
 /** Numarası tutmayan etikette başka bir rakam varsa ya da parçanın numarası ek alarak geçiyorsa etiket parçayı yalanlıyor olabilir. */
 const celisir = (etiket: string, no: string) => /\d/.test(sadeYazi(etiket).replace(DEGER, " ")) || yalinNumara(etiket).includes(yalinNumara(no));
@@ -98,8 +110,9 @@ function parcaBul(j: Record<string, unknown>, parcalar: BilinenParca[]): Bilinen
   const etiket = typeof j.label_text === "string" ? j.label_text : "";
   if (j.label_text_certain === true) {
     const uyan = parcalar.filter((p) => p.no && numaraGecer(etiket, p.no));
-    if (uyan.length === 1) return uyan[0];
-    if (uyan.length > 1) return undefined;
+    // Satırlar birleşince listedeki başka bir numara çıkıyorsa ("200-PS-01 | LANG") hangisi olduğu belirsizdir.
+    const tekSatir = etiket.replace(/[|\n]/g, " ");
+    if (uyan.length > 0) return parcalar.some((p) => p !== uyan[0] && p.no && (uyan.includes(p) || numaraGecer(tekSatir, p.no))) ? undefined : uyan[0];
   }
   if (j.part_certain !== true || typeof j.part !== "string") return undefined;
   const secilen = parcalar.find((_, i) => j.part === `P${i + 1}`);

@@ -57,13 +57,35 @@ describe("fotoğraftan okuma: yalnızca kesin okunan", () => {
     it("aynı adlı iki parça görünüşten ayırt edilemez", async () => {
       expect(await parca({ part: "P3", part_certain: true })).toBeNull();
     });
+    // Etiketin tamamı okunur: numaradan sonra değer, seri numarası ya da başka satır gelir (canlı deneme 2026-12-24).
+    const GERCEK_ETIKET = [
+      "PRESSURE SENSOR P/N 200-PS-01 0–10 bar 24 V DC IP65",
+      "PRESSURE SENSOR | P/N 200-PS-01 | 0–10 bar | 24 V DC IP65",
+      "PRESSURE SENSOR\nP/N 200-PS-01\n0–10 bar\n24 V DC",
+      "200-PS-01 0...10 bar",
+      "200-PS-01 0,5…16 bar",
+      "200-PS-01 DC 24 V",
+      "200-PS-01 S/N 48213",
+      "200-PS-01 SN: 48213",
+      "200-PS-01 | -50…+250 °C",
+      "200-PS-01 | -20 °C",
+      "200-PS-01 | P: 0–10 bar | U = 24 V",
+      "200-PS-01 | G1/4 | IP 65",
+      "200-PS-01 | CE",
+      "PART NO.200-PS-01",
+    ];
     it("etiketteki numara görünüşten önce gelir ve tam eşleşmelidir", async () => {
       expect(await parca({ label_text: "PN: 200-ps-01 24V DC", part: "P2", part_certain: true })).toBe("basinc_sensoru");
       expect(await parca({ label_text: "M 40/2.5" })).toBe("motor");
-      for (const label_text of ["Part No. 200-PS-01", "Art.-Nr. 200-PS-01", "200-PS-01. Made in EU", "200-PS-01 CE", "200‑PS‑01 24V IP65", "200 - PS - 01"]) expect(await parca({ label_text }), label_text).toBe("basinc_sensoru");
-      for (const label_text of ["200-PS-012", "1200-PS-01", "A-200-PS-01", "200-PS-01-B", "200-PS-01–B", "200-PS-01 B", "200-PS-01 - B", "200-PS-01 (B)", "200-PS-01 / 02", "M 40/2.55", "M 40/245", "12"]) expect(await parca({ label_text }), label_text).toBeNull();
+      for (const label_text of ["Part No. 200-PS-01", "Art.-Nr. 200-PS-01", "200-PS-01. Made in EU", "200-PS-01 CE", "200‑PS‑01 24V IP65", "200 - PS - 01", ...GERCEK_ETIKET]) expect(await parca({ label_text }), label_text).toBe("basinc_sensoru");
+      for (const label_text of ["200-PS-012", "1200-PS-01", "A-200-PS-01", "200-PS-01-B", "200-PS-01–B", "200-PS-01 B", "200-PS-01 - B", "200-PS-01 (B)", "200-PS-01 / 02", "200-PS-01-B | 0–16 bar", "200-PS-01 B 0–16 bar", "200-PS-01 2", "200-PS-01 10 B", "200-PS-01 DC", "200-PS-01 SN", "200-PS-01-\nB", "200-PS-01- | B", "200-PS-01/ | 02", "AB- | 200-PS-01", "200-PS-01 | B", "200-PS-01\nB", "200-PS-01 | (B) | 24 V", "200-PS-01 | B 0–16 bar", "200-PS-01 | 02", "200-PS-01 | -B", "200-PS-01\n-B", "200-PS-01 | /02", "200-PS-01 | -02 0–16 bar", "200-PS-01 | /02 24V", "200-PS-01 | -012", "200-PS-01 | -05A", "200-PS-01 | - B 24 V", "200-PS-01 | B2 0–16 bar", "200-PS-01 2A", "200-PS-01 4C", "X.200-PS-01", "340-PT-77 | 0–25 bar", "M 40/2.55", "M 40/245", "12"]) expect(await parca({ label_text }), label_text).toBeNull();
       expect(await parca({ label_text: "200-PS-01", label_text_certain: false })).toBeNull();
       expect(await parca({ label_text: "200-PS-01 / M 40/2.5", part: "P1", part_certain: true })).toBeNull();
+    });
+    it("satırlar birleşince listedeki başka bir numara çıkıyorsa hiçbiri seçilmez", async () => {
+      const liste = [...parcalar, { tag: "uzun_sensor", ad: "Uzun sensör", no: "200-PS-01 LANG" }];
+      expect(await parca({ label_text: "200-PS-01 | LANG" }, liste)).toBeNull();
+      expect(await parca({ label_text: "200-PS-01 | 24 V" }, liste)).toBe("basinc_sensoru");
     });
     it("etiketteki numara tutmuyorsa görünüşten de seçilmez; birimli değer numara sayılmaz", async () => {
       const gorunus = { part: "P1", part_certain: true };
