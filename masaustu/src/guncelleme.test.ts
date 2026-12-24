@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-import { guncellemeKarari, indir } from "./guncelleme";
+import { guncellemeKarari, indir, kurVeYenidenAc } from "./guncelleme";
 
 describe("indir", () => {
   const kur = (indirme: () => Promise<string[]>) => Object.assign(new EventEmitter(), { downloadUpdate: vi.fn(indirme) }) as unknown as Parameters<typeof indir>[0] & EventEmitter;
@@ -25,6 +25,14 @@ describe("indir", () => {
   });
   it("indirme hatası aynen döner", async () => {
     await expect(indir(kur(async () => Promise.reject(new Error("404"))), { cancel: vi.fn() }, 1000)).rejects.toThrow("404");
+  });
+});
+
+describe("kurVeYenidenAc", () => {
+  it("kurulum sihirbazını göstermez ve uygulamayı yeniden açar", () => {
+    const u = { quitAndInstall: vi.fn() };
+    kurVeYenidenAc(u);
+    expect(u.quitAndInstall).toHaveBeenCalledExactlyOnceWith(true, true);
   });
 });
 

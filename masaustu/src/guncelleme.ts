@@ -60,6 +60,14 @@ export async function indir(u: Indiren, jeton: { cancel(): void }, sessizMs = 60
 }
 
 /**
+ * İndirilmiş güncellemeyi kurar ve uygulamayı yeniden açar. İlk parametre sihirbazı gizler: varsayılan çağrı kurulum
+ * penceresini açıp "Kur" düğmesini bekliyordu, uygulama ise kendiliğinden açılacağını söylüyordu (2026-12-24, v0.1.89).
+ */
+export function kurVeYenidenAc(u: Pick<AppUpdater, "quitAndInstall">): void {
+  u.quitAndInstall(true, true);
+}
+
+/**
  * Özel GitHub deposundan güncelleme. Belirteç kullanıcının kasasından gelir; derlemeye/yml'e yazılmaz.
  * `electron-updater` tembel yüklenir ki saf fonksiyon testleri Electron olmadan çalışsın.
  */
