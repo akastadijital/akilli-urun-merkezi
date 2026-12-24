@@ -4,6 +4,7 @@
 // insan düzeltmeden kılavuz yayına hazırlanmaz.
 import { belirsizGider, CIKIS_SYSTEM, satirlariCevir, type SatirKusuru } from "@/lib/ai/cok-dilli";
 import { KAYNAK_YASAK, OLUMSUZ } from "@/lib/ai/diller";
+import { trHarf } from "@/lib/ai/text";
 import type { LlmProvider } from "@/lib/ai/provider";
 import { DEVAM } from "@/lib/manual/okuyucu";
 import { EK_UYARI_ISARETI, ekUyariAyir } from "@/lib/manual/eksik-uyari";
@@ -40,7 +41,7 @@ const CUMLE_SONU =
 export const cumleleri = (satir: string): string[] => satir.split(CUMLE_SONU).map((c) => c.trim()).filter(Boolean);
 /** Denetim kalıplarının (KAYNAK_YASAK) görmediği yasak adları; çeviride olumsuzluk izi aranır. */
 const YASAK_ADI: Record<Locale, RegExp> = {
-  tr: /(?<!\p{L})(?:yasak|içilmez|girilmez|dokunulmaz)\p{L}*/iu,
+  tr: trHarf(/(?<!\p{L})(?:yasak|içilmez|girilmez|dokunulmaz)\p{L}*/iu),
   en: /\b(?:prohibited|forbidden|no (?:smoking|entry|access|open flames?|naked flames?|touching))\b/i,
   de: /(?<!\p{L})(?:verboten|untersagt|unzulässig)(?!\p{L})/iu,
 };

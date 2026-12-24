@@ -1,6 +1,6 @@
 // Sahip: A. Sayfa dilleri (tr/en/de) dışındaki operatör dilleri: tanıma, dil denetimi ve sabit emniyet/aktarma metinleri.
 // Sabit metinler LLM'e çevirtilmez (LLM düşse de operatör uyarıyı kendi dilinde okur). Cevap metni cok-dilli.ts'te çevrilir.
-import { normalize } from "./text";
+import { normalize, trHarf } from "./text";
 
 /** Sabit metni olan diller. Öbür diller de cevaplanır; sabit metin İngilizce kalır. */
 export type EkDil = "fr" | "es" | "it" | "pl" | "ru" | "ar";
@@ -193,7 +193,7 @@ export function yabanciDil(metin: string): DilTahmini {
 /** Olumsuzluk/yasak izleri: kaynakta yasak varsa çeviride de olmalı ("do not" → "ne … pas"). Bilinmeyen dilde denetlenmez. */
 const sozcuk = (kalip: string) => new RegExp(`(?<!\\p{L})(?:${kalip})(?!\\p{L})`, "iu");
 export const OLUMSUZ: Record<string, RegExp> = {
-  tr: /(?<!\p{L})(?:değil|asla|hayır|yasak\p{L}*|kesinlikle|olmadan|yok\p{L}*)(?!\p{L})|m[ae](?:y[ıi]n|m[ae]l[ıi]|z|d[ıi]|d[ae]n|m[ae]k|m[ae]s[ıi]|y[ıi]p)|\p{L}m[ıiuü]yor|s[ıiuü]z(?!\p{L})/iu,
+  tr: trHarf(/(?<!\p{L})(?:değil\p{L}*|asla|hayır|yasak\p{L}*|kesinlikle|olmadan|yok\p{L}*)(?!\p{L})|\p{L}m[ae](?:y[ıi]n|m[ae]l[ıi]|z|d[ıi]|d[ae]n|m[ae]k|m[ae]s[ıi]|y[ıi]p)|\p{L}m[ıiuü]yor|\p{L}s[ıiuü]z(?!\p{L})/iu),
   en: /\b(?:not|never|no|without|cannot|avoid|prohibit\w*|forbid\w*)\b|n['’]t\b/i,
   de: sozcuk("nicht|kein\\p{L}*|nie|niemals|ohne|verboten|unzulässig|untersagt|vermeiden"),
   fr: /(?<!\p{L})(?:(?:ne|pas|jamais|aucun\p{L}*|sans|ni|non|interdi\p{L}*|évite\p{L}*)(?!\p{L})|n['’])/iu,
@@ -242,7 +242,7 @@ export const RISK_ONEK: Record<string, string> = {
  * söylüyorsa bu kip yanlıştır (canlı deneme v0.1.78: "may not be moving in the direction of the arrow" -> "darf sich nicht … drehen").
  */
 export const YASAK_KIPI: Record<string, RegExp> = {
-  tr: /m[ae]m[ae]l[ıi]|yasak|m[ae]y[ıi]n|m[ae]z(?!\p{L})/iu,
+  tr: trHarf(/m[ae]m[ae]l[ıi]|yasak|m[ae]y[ıi]n|m[ae]z(?!\p{L})/iu),
   en: /\b(?:must not|mustn['’]t|should(?: not|n['’]t)|do not|don['’]t|never|shall not|not allowed|prohibited|forbidden)\b/iu,
   de: /(?<!\p{L})(?:darf|dürfen|verboten|untersagt|unzulässig|keinesfalls|niemals|auf keinen fall|soll(?:te|ten|en)?(?= .{0,60}nicht))(?!\p{L})/iu,
   fr: /(?<!\p{L})(?:ne (?:doi\p{L}+|dev\p{L}+|faut|peu\p{L}+ pas être)|(?<!(?:peut|peuvent|pourrait|pourraient|risque de|risquent de) )ne pas \p{L}+(?:er|ir|re)|interdit\p{L}*|défense de)(?!\p{L})/iu,
@@ -267,7 +267,7 @@ export const YASAK_KIPI: Record<string, RegExp> = {
 
 /** Kaynakta (tr/en/de) açık olumsuzluk/yasak: çevirisi `OLUMSUZ` izi taşımalı. */
 export const KAYNAK_YASAK: Record<"tr" | "en" | "de", RegExp> = {
-  tr: /m[ae](?:y[ıi]n(?:[ıi]z)?|m[ae]l[ıi]\p{L}*|z)(?!\p{L})|(?<!\p{L})(?:asla|hayır|yasaktır|değil\p{L}*)(?!\p{L})/iu,
+  tr: trHarf(/m[ae](?:y[ıi]n(?:[ıi]z)?|m[ae]l[ıi]\p{L}*|z)(?!\p{L})|(?<!\p{L})(?:asla|hayır|yasaktır|değil\p{L}*)(?!\p{L})/iu),
   en: /\b(?:do not|don['’]t|never|must not|cannot|not|no longer)\b/i,
   de: sozcuk("nicht|niemals|nie|kein\\p{L}*"),
 };

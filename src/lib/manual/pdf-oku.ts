@@ -25,7 +25,7 @@ const BUYUK_ORAN = 1.3;
 const DOLGU = /^[\s.·…\d–\-•▪■◦●)(]+$/;
 /** İçindekiler dolgusu (nokta dizisi) ya da yalın sayfa numarası; satır sonu tirelemesi ("vergewis-") değil. */
 const LIDER = /^(?:[\s.·…]{3,}|\d{1,4})$/;
-const SINYAL_SOZ = /^(?:WARNING|CAUTION|NOTICE|NOTE|DANGER|IMPORTANT|WARNUNG|VORSICHT|ACHTUNG|GEFAHR|HINWEIS|UYARI|D[İI]KKAT|TEHL[İI]KE|NOT)[!:]?$/iu;
+const SINYAL_SOZ = /^(?:WARNING|CAUTION|NOTICE|NOTE|DANGER|IMPORTANT|WARNUNG|VORSICHT|ACHTUNG|GEFAHR|HINWEIS|UYAR[Iı]|D[İI]KKAT|TEHL[İI]KE|NOT)[!:]?$/iu;
 
 export type PdfOkuma = { tamam: true; sayfalar: string[] } | { tamam: false; neden: string };
 

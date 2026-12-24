@@ -2,7 +2,7 @@
 // Kapsam: yüksek voltaj/elektrik, basınç, emniyet/koruma iptali (bypass), LOTO, sıcak yüzey, hareketli parça, kimyasal.
 // Güvenlik ilkesi: şüphede UYAR. Yanlış alarm yalnızca fazladan kırmızı uyarıdır; kaçırılan risk emniyet açığıdır.
 // Eşleşme sadeleştirilmiş metinde (text.ts normalize: küçük harf, ü->u, ı->i, ß->ss) alt dize ile yapılır.
-import { normalize } from "./text";
+import { normalize, trHarf } from "./text";
 
 /**
  * Mekanik gerginlik (2026-12-15): Almanca "Spannung" ve Türkçe "gerilim" hem elektrik gerilimi hem iplik/kayış gerginliği
@@ -802,8 +802,8 @@ const OLAY_KALIPLARI: RegExp[] = [
   /\b(?:stromschlag|rauch|raucht|qualm|qualmt|feuer|brennt|flammen|gasgeruch|riecht (?:nach )?(?:gas|verbrannt)|funken)\b/iu,
   // tr
   // Türkçe harfler (ç, ş, ğ, ı) JavaScript'te \b sınırı değildir: sınır harf olmayan komşuyla aranır.
-  /(?<!\p{L})(?:el(?:im)?|parma[gğ][iı]m|kolum|sa[cç][iı]m)(?!\p{L})[^.?!]{0,20}(?<!\p{L})(?:s[iı]k[iı]şt[iı]|kapt[iı]r|yand[iı]|kesildi|ezildi|yaraland[iı])/iu,
-  /(?<!\p{L})(?:yaraland[iı]m|yaraland[iı]|elektrik [cç]arpt[iı]|[cç]arpt[iı]m|duman|yang[iı]n|alev|gaz kokusu|yan[iı]k kokusu|k[iı]v[iı]lc[iı]m)/iu,
+  trHarf(/(?<!\p{L})(?:el(?:im)?|parma[gğ][iı]m|kolum|sa[cç][iı]m)(?!\p{L})[^.?!]{0,20}(?<!\p{L})(?:s[iı]k[iı]şt[iı]|kapt[iı]r|yand[iı]|kesildi|ezildi|yaraland[iı])/iu),
+  trHarf(/(?<!\p{L})(?:yaraland[iı]m|yaraland[iı]|elektrik [cç]arpt[iı]|[cç]arpt[iı]m|duman|yang[iı]n|alev|gaz kokusu|yan[iı]k kokusu|k[iı]v[iı]lc[iı]m)/iu),
 ];
 
 export function olayBildirimi(text: string): boolean {

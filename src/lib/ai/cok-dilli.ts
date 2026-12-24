@@ -19,7 +19,7 @@ import { sohbetCumlesi } from "./sohbet";
 import { soruRiskli, soruRiskTurleri } from "./risk";
 import { soruDiliPuani } from "./soru-dili";
 import type { ChatLogEntry, ChunkStore } from "./store";
-import { maskPersonal } from "./text";
+import { maskPersonal, trHarf } from "./text";
 
 const SAYFA_DILLERI: Locale[] = ["tr", "en", "de"];
 const sayfaDiliMi = (d: string): d is Locale => (SAYFA_DILLERI as string[]).includes(d);
@@ -184,7 +184,7 @@ function olculer(t: string): Map<string, Set<string>> {
 }
 const altKume = (a: Set<string>, b: Set<string>) => [...a].every((x) => b.has(x));
 
-const SINIRLAMA = /\b(?:only|unless|until|avoid|yalnızca|sadece|dışında|hariç|önce|nur|außer|bis|vermeiden)\b|(?:yalnızca|dışında|hariç|önce)/iu;
+const SINIRLAMA = trHarf(/\b(?:only|unless|until|avoid|yalnızca|sadece|dışında|hariç|önce|nur|außer|bis|vermeiden)\b|(?:yalnızca|dışında|hariç|önce)/iu);
 
 /**
  * İngilizce "may not be" iki anlamlı: olasılık ("the plug may not be plugged in") ve yasak ("may not be operated by children").
@@ -201,7 +201,7 @@ export function belirsizGider(satir: string, kaynakDili: Locale): string {
 }
 const OLASILIK: Record<Locale, RegExp> = {
   en: /\bmight not\b/i,
-  tr: /m[ae]yabilir|m[ae]m[ıi]ş olabilir|(?:değil|m[ıi]yor) olabilir/iu,
+  tr: trHarf(/m[ae]yabilir|m[ae]m[ıi]ş olabilir|(?:değil|m[ıi]yor) olabilir/iu),
   de: /\b(?:möglicherweise|eventuell|vielleicht|könnten?)\b[^.]*\b(?:nicht|kein\p{L}*)/iu,
 };
 

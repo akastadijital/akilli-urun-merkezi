@@ -3,6 +3,7 @@
 // sayfa atlaması, hata kodu eksikliği, riskin tutarlılığı, çok kısa/uzun bölüm, çözüm adımı. Hukuki/teknik onay değildir.
 import { uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
 import { detectRisk } from "@/lib/ai/risk";
+import { trHarf } from "@/lib/ai/text";
 import { karisikTabloBolgeleri } from "./tablo";
 
 /** Kalite için gereken en az alan: Paket ve veritabanından okunan taslak ikisi de bunu verebilir. */
@@ -67,12 +68,12 @@ export const METINSIZ_HARF = 25;
 /** Başlık bir adım cümlesiyse ("15. After adjusting belt tension, tighten lock nuts (H)") işleme adımı başlık sanmıştır: içerik eksik değil. */
 const ADIM_BASLIGI = /^\d{1,2}\.\s+\p{Lu}?\p{Ll}+(?:\s+\S+){2,}/u;
 /** Kapak ve dizin sayfası metinsiz olabilir. */
-const KAPAK = /^(?:front matter|index|inhalt\w*|içindekiler|contents|deutsch|english|türkçe)$/i;
+const KAPAK = trHarf(/^(?:front matter|index|inhalt\w*|içindekiler|contents|deutsch|english|türkçe)$/i);
 /** Bölüm metninde başlık ve kılavuzun uyarı cümleleri (etiketli ya da etiketsiz) atıldıktan sonra kalan harf sayısı. */
 function govdeHarfi(ad: string, metin: string): number {
   let govde = metin.trim().startsWith(ad) ? metin.trim().slice(ad.length) : metin;
   for (const u of uyariCumleleri(govde)) govde = govde.replace(u, " ");
-  govde = govde.replace(/\b(?:WARN\w*|CAUTION|DANGER|VORSICHT|ACHTUNG|GEFAHR|HINWEIS|UYARI|DİKKAT|TEHLİKE)\b/giu, " ");
+  govde = govde.replace(/\b(?:WARN\w*|CAUTION|DANGER|VORSICHT|ACHTUNG|GEFAHR|HINWEIS|UYARI|D[İI]KKAT|TEHL[İI]KE)\b|(?<!\p{L})uyarı(?!\p{L})/giu, " ");
   return (govde.match(/\p{L}/gu) ?? []).length;
 }
 

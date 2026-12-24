@@ -20,7 +20,7 @@ const BM25_B = 0.75;
 const BASLIK_AGIRLIGI = 3;
 const DEVAM_PARCASI = /\(part \d+\)\s*$/i;
 /** Başlıksız ön bölüm (isle.ts ONSOZ): konusu başında anlatılmaz, parçaları sayfa sınırından bölünür; hepsi eşittir. */
-const ON_BOLUM = /^(?:front matter|başlangıç|vorspann)\b/i;
+const ON_BOLUM = /^(?:front matter|başlangıç|vorspann)(?!\p{L})/iu;
 const ILK_PARCA_BONUSU = 2;
 /**
  * Belirti sorusu ("pressure relief valve opens repeatedly", "sürekli sigorta atıyor", "startet nicht") arıza giderme

@@ -37,7 +37,7 @@ const SOZCUK: Record<Dil, string[]> = {
 };
 
 // Türkçe ek kalıpları (aksanlı ya da aksansız): şimdiki zaman, gereklilik, olumsuzluk.
-const TR_EK = /\p{L}{2,}(?:iyor|ıyor|uyor|üyor|yor|mıyor|miyor|muyor|müyor|malı|meli|mali|ması|mesi|masi|abilir|ebilir|iyo|ıyo|uyo|üyo)(?:um|ım|im|sun|uz|ız|iz|lar|ler|m)?\b/giu;
+const TR_EK = /\p{L}{2,}(?:iyor|ıyor|uyor|üyor|yor|mıyor|miyor|muyor|müyor|malı|meli|mali|ması|mesi|masi|abilir|ebilir|iyo|ıyo|uyo|üyo)(?:um|ım|im|sun|uz|ız|iz|lar|ler|m)?(?!\p{L})/giu;
 const DE_EK = /\b(?:ge\p{L}{3,}t|\p{L}{3,}ung|\p{L}{3,}keit|\p{L}{3,}lich)\b/giu;
 
 const KUCUK: Record<Dil, string> = { tr: "tr-TR", en: "en-US", de: "de-DE" };
