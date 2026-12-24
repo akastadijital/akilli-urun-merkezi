@@ -20,7 +20,7 @@ import type { AppUpdater } from "electron-updater";
 import { ANAHTAR_DOSYASI, anahtarKasasi, type Anahtarlar, type Sifreleyici } from "./anahtarlar";
 import { acilisKarari, anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
 import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa, pdfYolu, yerelAdres } from "./gezinme";
-import { guncellemeKarari, guncelleyiciKur, indir } from "./guncelleme";
+import { guncellemeKarari, guncelleyiciKur, indir, kurVeYenidenAc } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
 import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
 import { rastgeleYetki, yetkiBasligi } from "./yetki";
@@ -468,6 +468,14 @@ async function enYeniSurum(): Promise<{ enYeni: string | null; hata: boolean }> 
 
 const iptalJetonu = () => new CancellationToken();
 
+/** Kurulum sessizdir: pencereler kapanır, uygulama kurulum bitince açılır. Arada ne olduğunu bildirim söyler. */
+function guncellemeyiKur(u: AppUpdater): void {
+  bildir("Güncelleme kuruluyor. Uygulama birazdan kendiliğinden açılır; Windows izin isterse Evet deyin.");
+  cikiyor = true;
+  sunucuyuDurdur();
+  kurVeYenidenAc(u);
+}
+
 /** Açılışta denetler. true dönerse uygulama güncelleme için kapanıyordur. */
 async function acilisGuncellemesi(): Promise<boolean> {
   const d = await enYeniSurum();
@@ -485,9 +493,7 @@ async function acilisGuncellemesi(): Promise<boolean> {
   const bekleme = beklemePenceresi("Güncelleniyor…", "Güncelleniyor… Uygulama birazdan yeniden açılacak.");
   try {
     await indir(guncelleyici, iptalJetonu());
-    cikiyor = true;
-    sunucuyuDurdur();
-    guncelleyici.quitAndInstall();
+    guncellemeyiKur(guncelleyici);
     return true;
   } catch {
     // İndirme başarısız: eski sürümle uyarıyla devam.
@@ -555,9 +561,7 @@ function menuyuKur(): void {
     uygulama.push({
       label: "Yeniden başlat ve güncelle",
       click: () => {
-        cikiyor = true;
-        sunucuyuDurdur();
-        guncelleyici?.quitAndInstall();
+        if (guncelleyici) guncellemeyiKur(guncelleyici);
       },
     });
   }
