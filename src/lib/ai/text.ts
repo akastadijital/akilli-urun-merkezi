@@ -12,6 +12,22 @@ export function normalize(input: string): string {
     .replace(/[̀-ͯ]/g, "");
 }
 
+/**
+ * Sadeleştirilmemiş metne uygulanan `/i` kalıbını Türkçe büyük harfe açar: JavaScript "İ" ile "i"yi, "I" ile "ı"yı aynı harf
+ * saymaz, "KAPAĞA DÖKMEYİN" yasağı ve "ELİM SIKIŞTI" bildirimi görülmüyordu. Kalıptaki her i/ı büyük karşılığını da tanır
+ * (/i yüzünden ı kalıbı i'yi de tutar: yalnızca genişletir).
+ */
+export function trHarf(re: RegExp): RegExp {
+  let sinif = false;
+  const kaynak = re.source.replace(/\\[pPu]\{[^}]*\}|\\u[\da-fA-F]{4}|\\.|[[\]iı]/g, (x) => {
+    if (x === "[" || x === "]") sinif = x === "[";
+    if (x !== "i" && x !== "ı") return x;
+    const ikili = x === "i" ? "iİ" : "ıI";
+    return sinif ? ikili : `[${ikili}]`;
+  });
+  return new RegExp(kaynak, re.flags);
+}
+
 // Ayırt edici olmayan sözcükler (tr/en/de) ve her kılavuzda geçen genel sözcükler.
 const STOP = new Set(
   (

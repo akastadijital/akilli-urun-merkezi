@@ -5,7 +5,7 @@
 // sunucu doğrular); düz alıntıda gösterilen metin bir uyarı cümlesi içeriyorsa uyarı çıkar.
 // Belirleyici ve saf: aynı metin her zaman aynı uyarıları verir (veritabanı/migration değişmez, yayındaki kılavuzlarda çalışır).
 import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru } from "./risk";
-import { normalize } from "./text";
+import { normalize, trHarf } from "./text";
 import type { ChunkRecord } from "./store";
 
 export interface KilavuzUyarisi {
@@ -51,7 +51,7 @@ const SONUC = /\b(injur\w*|death|fatal|kill\w*|burns?|shock|electrocut\w*|amputa
 const ETIKET = /^\s*(warning|caution|danger|uyari|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\b/;
 /** Cümle içinde noktalamalı uyarı etiketi ("… Page 13 WARNING – Turn …", "… head WarNING : Be sure …"); grup 1 öncesi. */
 const ORTA_ETIKET =
-  /(^|.*?\s)(?=(warning|caution|danger|uyari|uyarı|dikkat|tehlike|tehlİke|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*[:–—-]\s)/iu;
+  trHarf(/(^|.*?\s)(?=(warning|caution|danger|uyari|uyarı|dikkat|tehlike|tehlİke|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*[:–—-]\s)/iu);
 /** Yalnız mala zarar/arıza bildiren not (ANSI Z535 NOTICE): "(caution) When the value is excessively small, malfunction will be caused." */
 const MAL_ZARARI =
   /\b(malfunction\w*|damage\w*|breakage|loss of power|overheat\w*|(does|will) not work|not work properly|failure of motion|electrical failures?|beschadig\w*|fehlfunktion\w*|uberhitz\w*|ariza\w*|hasar\w*|bozul\w*|asiri isin\w*)\b/;
@@ -154,7 +154,16 @@ export const CUMLE =
  * ("… Wash hands after handling. WARNING") sayılmaz: EMAX gibi kılavuzlarda etiket kutusu uyarı metninden SONRA okunur ve
  * alttaki satırlar sıradan adımlardır ("Drain oil completely.", arıza tablosu satırları).
  */
-const SON_ETIKET = /(^|[\s.:;)])(warning|caution|danger|uyar[iı]|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*[:：–—-]\s*$/iu;
+const SON_ETIKET = trHarf(/(^|[\s.:;)])(warning|caution|danger|uyar[iı]|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*[:：–—-]\s*$/iu);
+
+/** Cümle içindeki her noktalamalı etiketin başı (bölme sınırı). */
+const ETIKET_SINIRI = trHarf(/(?<=\s)(?=(?:warning|caution|danger|uyarı|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*[:–—-]\s)/iu);
+
+/** Etiketin önündeki Türkçe yasak/durdurma ("çalıştırılmaz", "durdurun"): `ONLEM` bu biçimleri tanımaz. */
+const ON_YASAK = /\w(?:maz|mez)\b|\b(?:durdur|kapat)\w*/;
+
+/** Metnin sonunda kalan yalın etiket ("They are defined as follows: DANGER"): kendi başına uyarı değildir. */
+const SONDAKI_ETIKET = trHarf(/\s*(?<!\p{L})(?:warning|caution|danger|uyarı|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*$/iu);
 
 /** Satırın madde biçimi: "1." / "1)" / madde işareti; değilse null. */
 function maddeBicimi(satir: string): string | null {
@@ -212,13 +221,14 @@ export function tabloBlogu(cumle: string): boolean {
 
 /** Düzleşmiş tablonun içindeki BÜYÜK HARF uyarı etiketi dizisi ("CAUTION NOTICE", "WARNUNG:"); sonuncusundan sonrası uyarı adayı. */
 const TABLO_SONU_ETIKET =
-  /(?:\b(?:WARNING|CAUTION|DANGER|NOTICE|IMPORTANT|WARNUNG|VORSICHT|GEFAHR|ACHTUNG|HINWEIS|WICHTIG|UYARI|DİKKAT|DIKKAT|TEHLİKE|TEHLIKE|ÖNEMLİ|ONEMLI)\b[\s:!–—-]*)+/gu;
+  /(?:(?<!\p{L})(?:WARNING|CAUTION|DANGER|NOTICE|IMPORTANT|WARNUNG|VORSICHT|GEFAHR|ACHTUNG|HINWEIS|WICHTIG|UYARI|DİKKAT|DIKKAT|TEHLİKE|TEHLIKE|ÖNEMLİ|ONEMLI)(?!\p{L})[\s:!–—-]*)+/gu;
 
 /** Bir metnin uyarı cümleleri (özgün biçimiyle, sırayla, yinelenmeden). */
 /** Arıza tablosu satırında yasak ("never touch", "do not open", "nicht berühren", "asla"). */
-const TABLO_YASAK = /\b(?:do not|don'?t|never|must not|nicht|niemals|asla)\b/;
+const TABLO_YASAK =
+  /\b(?:do not|don'?t|never|must not|nicht|niemals|asla|sakin|kesinlikle|yasak\w*|eldiven\w*|gozlu[kg]\w*|kilitleyin(?:iz)?|\w+(?:mayin|meyin)(?:iz)?|\w+(?:mamali|memeli)\w*)\b/;
 /** Arıza tablosu satırının belirti hücresi ("Problem:", "Symptom:", "Störung:", "Arıza:"), satır başında. */
-const ARIZA_SATIRI = /^(?:[^|]{0,60}\s)?(?:problem|symptom|fault|trouble|störung|fehler|arıza|sorun|belirti)\s*:/iu;
+const ARIZA_SATIRI = trHarf(/^(?:[^|]{0,60}\s)?(?:problem|symptom|fault|trouble|störung|fehler|arıza|sorun|belirti)\s*:/iu);
 /** Arıza tablosu satırının belirti hücresi ("Belirti: Metalik ses | Neden: …" -> "Metalik ses"); satır değilse null. */
 export function arizaBelirtisi(cumle: string): string | null {
   const m = ARIZA_SATIRI.exec(cumle);
@@ -228,6 +238,16 @@ export function arizaBelirtisi(cumle: string): string | null {
 export function uyariCumleleri(metin: string): string[] {
   const goruldu = new Set<string>();
   const sonuc: string[] = [];
+  /** Etiketin önünde kalan metnin kendi uyarısı kaybolmaz (emniyet incelemesi 2026-12-25: "Sıcak yüzeye dokunmayın DİKKAT: …"). */
+  const ekle = (parca: string): number => {
+    const bulunan = uyariCumleleri(parca);
+    for (const u of bulunan) {
+      const k = ` ${normalize(u)} `;
+      if (!goruldu.has(k)) sonuc.push(u);
+      goruldu.add(k);
+    }
+    return bulunan.length;
+  };
   for (const { ham, etiketli } of etiketKapsamliCumleler(metin)) {
     let c = ham.replace(/\s+/g, " ").trim();
     // Etiket cümlenin ortasındaysa önündeki başlık/içindekiler kırıntısı atılır: "TAPE WEB ALIGNMENT – Section II, Page 11
@@ -235,13 +255,35 @@ export function uyariCumleleri(metin: string): string[] {
     const etiket = ORTA_ETIKET.exec(c);
     // Yalnızca büyük harfle başlayan etiket ("WARNING –", "WarNING :"); düz yazıdaki "must exercise caution - consult" değil.
     // "⚠ EK UYARI:" (denetimde eklenen uyarı) olduğu gibi kalır.
-    if (etiket?.[1] && !c.startsWith("⚠") && /\p{Lu}/u.test(c[etiket[1].length] ?? "")) c = c.slice(etiket[1].length);
+    if (etiket?.[1] && !c.startsWith("⚠") && /\p{Lu}/u.test(c[etiket[1].length] ?? "")) {
+      const on = etiket[1].trim().replace(SONDAKI_ETIKET, "");
+      // Önündeki metin önlem/yasak taşıyor ama tek başına uyarı sayılmıyorsa ("Kapağa su dökmeyin DİKKAT – …") cümle bölünmez.
+      const kuyruk = c.slice(etiket[1].length);
+      const nOn = ` ${normalize(on)} `;
+      const onUyari = ekle(on) > 0;
+      if (uyariCumleleri(kuyruk).length > 0) {
+        if (onUyari || !(ON_YASAK.test(nOn) || ONLEM.some((re) => re.test(nOn)))) c = kuyruk;
+        else {
+          // Kuyruk zaten uyarı: bütün cümle gösterilir, öndeki sözcük ("Avoid damage WARNING – high voltage") onu süzgeçte düşürmesin.
+          const k = ` ${normalize(c)} `;
+          if (!goruldu.has(k)) sonuc.push(c);
+          goruldu.add(k);
+          continue;
+        }
+      } else {
+        // Kuyruk tek başına uyarı değil: içindeki sonraki etiketler ayrı denenir; hiçbir parça uyarı vermezse cümle kesilmez.
+        const sonraki = kuyruk.split(ETIKET_SINIRI).slice(1).map((x) => ekle(x.trim()));
+        if (onUyari || sonraki.some((x) => x > 0) || etiketli) c = kuyruk;
+      }
+    }
     if (tabloBlogu(c)) {
       // Tablo hücrelerinin ardına yapışmış BÜYÜK HARF uyarı etiketi ("… 175 – 200 HP – 80 liters (21 gal) CAUTION NOTICE DO NOT
       // OVERFILL."): etiketten sonrası uyarı adayıdır, tablo kısmı atılır (emniyet incelemesi 2026-12-15, D1).
       const etiketler = [...c.matchAll(TABLO_SONU_ETIKET)];
       const son = etiketler.at(-1);
       if (!son || son.index === undefined) continue;
+      // Son etiketten önceki etiketlerin metni de uyarı adayıdır ("… DİKKAT KAPAĞI AÇMAYIN … ÖNEMLİ: …").
+      etiketler.slice(0, -1).forEach((e, i) => ekle(c.slice(e.index, etiketler[i + 1].index).trim()));
       c = c.slice(son.index).trim();
       if (tabloBlogu(c)) continue;
     }
@@ -252,9 +294,11 @@ export function uyariCumleleri(metin: string): string[] {
     // adım denetiminde yine görülür.
     // Sonuç (yanık, çarpılma, yaralanma), yasak ya da enerji kesme söyleyen satır uyarı olarak kalır (güvenlik denetçisi
     // 2026-12-21, B4: "Resolution: Let cool; never touch, burns may result").
+    let satirYasagi = false;
     if (ARIZA_SATIRI.test(c) && c.includes("|")) {
       const na = ` ${normalize(c)} `;
-      if (!ISARET.test(na) && !SONUC.test(na) && !enerjiKes(na) && !TABLO_YASAK.test(na)) continue;
+      satirYasagi = TABLO_YASAK.test(na) || KILITLEME.test(na) || KORUYUCU.test(na) || /\bmakine\w* durdur\w*/.test(na);
+      if (!ISARET.test(na) && !SONUC.test(na) && !enerjiKes(na) && !satirYasagi) continue;
     }
     // "thermal shock" malzeme gerilmesidir, elektrik çarpması değil ("The heated bed … reduce the thermal shock on the filament").
     // Cam/seramik kırılması ya da sıcak yüzey söz konusuysa kesilme/yanık riskidir, değiştirilmez (emniyet incelemesi 2026-12-11).
@@ -274,7 +318,8 @@ export function uyariCumleleri(metin: string): string[] {
       // Basınç, kimyasal, hareketli parça ve emniyet iptali mala zarar cümlesinde de insana tehlikedir ("do not open while under
       // pressure, the seal may be damaged"). Elektrik/sıcak türü burada sayılmaz: "voltage drop will overheat the motor" mal notudur.
       const insanaRisk = riskTurleri(c).some((t) => t === "basinc" || t === "kimyasal" || t === "hareketli" || t === "emniyet");
-      if (MAL_ZARARI.test(n) && !INSAN_TEHLIKESI.test(n) && !DOGRULAMA_ISTISNA.test(n) && !insanaRisk) continue;
+      // Yasak taşıyan arıza satırında "Arıza:" etiketi mala zarar sözcüğü sayılmaz.
+      if (!satirYasagi && MAL_ZARARI.test(n) && !INSAN_TEHLIKESI.test(n) && !DOGRULAMA_ISTISNA.test(n) && !insanaRisk) continue;
       // Risk sözlüğü (basınç, gerilim, sıcak yüzey/buhar, kimyasal, beklenmedik çalışma…) da tutarsa veri notu değil uyarıdır.
       if (VERI_KAYBI.test(n) && !INSAN_TEHLIKESI.test(n) && !HAREKET.test(n) && !detectRisk(c)) continue;
       if (DOGRULAMA.test(n) && !DOGRULAMA_ISTISNA.test(n) && !etiketli && !ETIKET.test(n)) continue;
@@ -286,7 +331,8 @@ export function uyariCumleleri(metin: string): string[] {
     const uyari =
       icerik ||
       ((etiketli || ISARET.test(n)) &&
-        sozcuk.length >= 3 &&
+        // Türkçe yasak iki sözcükle tamdır ("DİKKAT: ELİNİZİ SOKMAYIN").
+        (sozcuk.length >= 3 || /\w(?:mayin|meyin)(?:iz)?\b/.test(n)) &&
         (etiketli || detectRisk(c) || SONUC.test(n) || ONLEM.some((re) => re.test(n)) || ETIKET.test(n)));
     if (uyari && !goruldu.has(n)) {
       goruldu.add(n);

@@ -571,7 +571,7 @@ function parcalar(bolumler: Bolum[], dil: string): Parca[] {
 // Hata kodu kalıpları. Harf+rakam kodları (E-12, F034) yalnızca hata bağlamı olan metinde sayılır; sözcük önekli
 // kodlar (Error 12, Fehler 5) ve #12345 biçimi (Prusa) her yerde.
 const HATA_BAGLAMI =
-  /\b(error|errors|fault|alarm|warning|err|hata|ar[ıi]za|uyar[ıi]|fehler|st[öo]rung|alarm|code|kod)\b/i;
+  /\b(error|errors|fault|alarm|warning|err|hata|ar[ıi]za|fehler|st[öo]rung|alarm|code|kod)\b|\buyar[ıi](?!\p{L})/iu;
 const SOZCUKLU =
   /\b(?:Error|ERROR|Err|ERR|Fault|FAULT|Alarm|ALARM|Hata|HATA|Fehler|FEHLER|Störung)[ -]?(?:No\.?\s*|Code\s*|Kodu\s*)?[A-Z]?-?\d{1,5}\b/g;
 const HARFLI = /\b[EFA]-?\d{2,4}\b/g;
