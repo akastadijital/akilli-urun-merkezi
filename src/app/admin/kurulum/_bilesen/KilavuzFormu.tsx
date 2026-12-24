@@ -1,9 +1,11 @@
 "use client";
-// Sahip: B. Sihirbaz adım 3 (ürün başına): kılavuz dili, revizyonu, yayın tarihi ve PDF'i.
+// Sahip: B. Sihirbaz adım 3 (ürün başına): kılavuz dili, revizyonu, yayın tarihi ve PDF'i (Word de seçilebilir, KilavuzDosyasi).
+import { useState } from "react";
 import { DILLER, DIL_ADI } from "@/modules/kurulum/form";
 import { BAGLANTI } from "../../_panel/stil";
 import { kilavuzKaydet } from "../eylemler";
-import { Alan, DOSYA, Dugmeler, GIRDI, GenelHata, alanAria, useFormGonder } from "./alanlar";
+import { Alan, Dugmeler, GIRDI, GenelHata, alanAria, useFormGonder } from "./alanlar";
+import { KilavuzDosyasi } from "./KilavuzDosyasi";
 
 export interface KilavuzMevcut {
   dil: string;
@@ -26,6 +28,7 @@ export function KilavuzFormu({
   geri: string;
 }) {
   const { durum, bekliyor, onSubmit } = useFormGonder(kilavuzKaydet);
+  const [ceviriyor, setCeviriyor] = useState(false);
   const h = durum.hatalar;
   return (
     <form onSubmit={onSubmit} noValidate className="mt-8 flex max-w-xl flex-col gap-6">
@@ -51,8 +54,8 @@ export function KilavuzFormu({
       </Alan>
       <Alan
         ad="pdf"
-        etiket="Kılavuz PDF'i"
-        ipucu={mevcut?.pdf ? "Yüklü PDF kalır; yenisini seçerseniz değişir. En çok 50 MB." : "En çok 50 MB."}
+        etiket="Kılavuz (PDF ya da Word)"
+        ipucu={mevcut?.pdf ? "Yüklü PDF kalır; yenisini seçerseniz değişir. En çok 50 MB." : "En çok 50 MB. Word belgesi (.docx) PDF'e çevrilir."}
         hata={h.pdf}
         ek={
           mevcut?.pdf ? (
@@ -62,10 +65,10 @@ export function KilavuzFormu({
           ) : undefined
         }
       >
-        <input {...alanAria("pdf", h.pdf, true)} type="file" accept="application/pdf" className={DOSYA} />
+        <KilavuzDosyasi hata={h.pdf} mesgul={setCeviriyor} />
       </Alan>
 
-      <Dugmeler geri={geri} bekliyor={bekliyor} />
+      <Dugmeler geri={geri} bekliyor={bekliyor || ceviriyor} />
     </form>
   );
 }

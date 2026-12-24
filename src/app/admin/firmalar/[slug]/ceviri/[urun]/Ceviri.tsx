@@ -8,6 +8,7 @@ import { onaylayanMetni } from "@/modules/kurulum/onay";
 import type { IstekOzeti } from "@/modules/onay/deposu";
 import { Alan, alanAria, ANA_DUGME, DOSYA, GenelHata, GIRDI, IKINCIL_DUGME, useFormGonder } from "../../../../kurulum/_bilesen/alanlar";
 import { BOS_DURUM } from "../../../../kurulum/_bilesen/durum";
+import { masaustu } from "../../../../_panel/masaustu";
 import { MUREKKEP, SOLUK, VURGU } from "../../../../_panel/stil";
 import { ceviriIlerlet, ceviriOnayBaglantisi, ceviriYayinla, ogeKaydet, taslakHazirla, yenidenCevir, type CeviriAdresi } from "./eylemler";
 
@@ -220,9 +221,6 @@ export function OgeFormu({
     </div>
   );
 }
-
-type Masaustu = { pdf?: (yol: string) => Promise<Uint8Array<ArrayBuffer>> };
-const masaustu = (): Masaustu | undefined => (window as unknown as { masaustu?: Masaustu }).masaustu;
 
 export function PdfFormu({ adres, revizyon, taslak, eski }: { adres: CeviriAdresi; revizyon: string; taslak: boolean; eski: boolean }) {
   const [durum, gonder, bekliyor] = useActionState(taslakHazirla, BOS_DURUM);
