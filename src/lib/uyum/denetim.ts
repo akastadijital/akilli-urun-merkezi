@@ -32,8 +32,10 @@ export interface UyumGirdisi {
   gtin?: string | null;
 }
 
+export type UyumKodu = "kimlik" | "onay" | "indirme" | "dil" | "erisim" | "basili" | "guvenlik" | "beyan" | "servis";
+
 export interface UyumMaddesi {
-  kod: string;
+  kod: UyumKodu;
   baslik: string;
   dayanak: string;
   durum: UyumDurumu;
@@ -182,7 +184,7 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
       durum: var_ ? "tamam" : "uyari",
       aciklama: var_
         ? "Ürün sayfasında \"AB uygunluk beyanı\" bağlantısı; beyan PDF'i aynı QR'dan açılır."
-        : "Sistemde uygunluk beyanı yok: makineyle basılı verildiği doğrulanmalı ya da beyan PDF'i aşağıdan yüklenmeli.",
+        : "Sistemde uygunluk beyanı yok: makineyle basılı verildiği doğrulanmalı ya da beyan PDF'i Uyum ekranından yüklenmeli.",
     });
   }
 

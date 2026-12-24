@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // Sahip: B. 3D parça seçici, telefon (375px). Örnek model: public/3d/ornek-pk-200.glb (scripts/3d/ornek-model.mjs)
 
-test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
+test.describe("3D parça seçici", () => {
   test("model yüklenir, view_3d olayı gider, parça listeden seçilir, yatay kaydırma yok", async ({ browser }) => {
     const ctx = await browser.newContext({
       viewport: { width: 375, height: 812 },
@@ -14,10 +14,7 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
       (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"view_3d"'),
       { timeout: 20_000 },
     );
-    await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
-    // Demo kılavuzunda üretici onayı yoktur: sohbet notu "onaylı kılavuz" demez.
-    await expect(page.getByText(/üreticiye onaylatılmamıştır/)).toBeAttached();
-    await expect(page.getByText(/üreticinin onaylı kılavuzundan/)).toHaveCount(0);
+    await page.goto("/p/pk-200?sekme=3d");
     await expect(page.getByRole("heading", { name: "3D görünüm" })).toBeVisible();
     await expect(page.locator("model-viewer")).toBeAttached();
 
@@ -48,6 +45,20 @@ test.describe("/demo/ornek-makine/pk-200 (3D parça seçici)", () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await ctx.close();
+  });
+
+  test("satış demosu ölçülmez; kılavuzun onaysız olduğu yazar", async ({ page }) => {
+    const olaylar: string[] = [];
+    page.on("request", (r) => r.url().endsWith("/api/track") && olaylar.push(r.postData() ?? ""));
+    await page.goto("/demo/ornek-makine/pk-200?sekme=3d&dil=tr");
+    // Demo kılavuzunda üretici onayı yoktur: sohbet notu "onaylı kılavuz" demez.
+    await expect(page.getByText(/üreticiye onaylatılmamıştır/)).toBeAttached();
+    await expect(page.getByText(/üreticinin onaylı kılavuzundan/)).toHaveCount(0);
+    // Model yüklendi (view_3d anı) ve teklif tıklandı: ikisi de gönderilmez.
+    await expect.poll(() => page.locator("model-viewer").evaluate((el) => (el as unknown as { loaded?: boolean }).loaded === true), { timeout: 20_000 }).toBe(true);
+    await page.getByRole("button", { name: "Basınç sensörü", exact: true }).click();
+    await page.getByRole("link", { name: "Yedek parça talebi" }).click({ noWaitAfter: true });
+    expect(olaylar).toEqual([]);
   });
 
   test("demo sohbeti: 3D'de seçilen parça sohbete bağlam olur, kaynak sayfa gelir", async ({ browser }) => {

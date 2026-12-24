@@ -64,7 +64,7 @@ describe("karneKur", () => {
       [urun("A-1", {}, null), urun("B-1", {}, null)],
     );
     expect(k.isler[0]).toMatch(/^Sahadan 2 kez emniyet donanımını devre dışı bırakma isteği geldi; asistan reddetti\./);
-    expect(k.isler[1]).toMatch(/^A-1, B-1 · Basılı kopya talep yolu: Firmanın servis e-postası yok/);
+    expect(k.isler[1]).toMatch(/^A-1, B-1 · Basılı kopya için servis e-postası eklenmeli\. Firmanın servis e-postası yok/);
     expect(k.isler[2]).toBe("Polonya: 37 ziyaret var, Lehçe kılavuz yok. Makine bu ülkeye satılıyorsa kılavuzun Lehçe olması gerekir.");
     expect(k.isler).toHaveLength(4);
     // Sığmayanlar: fiyat sorusu ve servis iletişimi uyarısı.
@@ -86,6 +86,19 @@ describe("karneKur", () => {
     expect(karneKur(rapor(ek), [urun("A-1")]).isler).toEqual(["Bu dönemde hiç açılmayan ürün sayfası: X-9. QR etiketinin makineye takıldığını denetleyin."]);
     const kisa = raporKur({ ...ham, ...ek }, null, { ...donem, bit: "2026-11-05" });
     expect(karneKur(kisa, [urun("A-1")]).isler).toEqual([]);
+  });
+
+  it("iş listesi yapılacak işi söyler: konu özeti ve uyum maddesi ham yazılmaz", () => {
+    const isler = (aktarim_konulari: RaporHam["aktarim_konulari"], g = urun("A-1")) => karneKur(rapor({ ulkeler: [], aktarim_konulari }), [g]).isler;
+    expect(isler([{ konu: "kılavuzda olmayan kod: E-99", soru: 6 }, { konu: "kod: e-12", soru: 3 }, { konu: "parça: basinc_sensoru", soru: 2 }, { konu: "yakın bölüm: Bant sıkışması (E-12)", soru: 1 }])).toEqual([
+      "Kılavuzda olmayan E-99 kodu 6 kez soruldu. Kılavuza eklenmesi önerilir.",
+      "E-12 koduyla ilgili 3 soru servise aktarıldı. Kılavuza açıklama eklenmesi önerilir.",
+      '"basinc sensoru" parçasıyla ilgili 2 soru servise aktarıldı. Kılavuza açıklama eklenmesi önerilir.',
+      '"Bant sıkışması (E-12)" bölümüyle ilgili 1 soru servise aktarıldı. Kılavuza açıklama eklenmesi önerilir.',
+    ]);
+    const test = urun("A-1");
+    test.kilavuzlar[0].onaylayan = "TEST — üretici onayı değildir";
+    expect(isler([], test)).toEqual(["A-1 · Kılavuzun üretici onayı tamamlanmalı. Test onayı (üretici onayı değil): Almanca."]);
   });
 
   it("tanınmayan aktarım konusu iş üretmez", () => {

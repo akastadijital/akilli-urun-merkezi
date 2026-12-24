@@ -10,9 +10,12 @@ import { bayiKodu } from "../bayi/metin";
 // Sohbetle aynı oturum kimliği (src/lib/oturum.ts; http yerel ağda da çalışır).
 const sessionId = (): string => oturumKimligi();
 
-/** Ölçüm olayı gönderir. Hata verse de kullanıcı akışını asla bozmaz. */
+/**
+ * Ölçüm olayı gönderir. Hata verse de kullanıcı akışını asla bozmaz. Satış demosu (/demo/…) ölçülmez: demodaki 3D, soru ve teklif
+ * tıklaması müşterinin raporuna ve ilgi listesine girmesin (karnede "10 ziyaret, 3D 11 ziyarette açıldı" görünüyordu).
+ */
 export function track(e: Omit<TrackEvent, "sessionId">): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || window.location.pathname.startsWith("/demo/")) return;
   try {
     // Sayfa bir bayinin bağlantısıyla açıldıysa (?bayi=) ilgi o bayiye yazılır.
     const dealer = bayiKodu(new URLSearchParams(window.location.search).get("bayi"));
