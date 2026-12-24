@@ -23,6 +23,7 @@ import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa, pdfYolu, yerelAdres
 import { guncellemeKarari, guncelleyiciKur, indir, kurVeYenidenAc } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
 import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
+import { wordPdf, type WordSonucu } from "./word";
 import { SAKLANAN, yedekAl, yedekGerekli } from "./yedek";
 import { rastgeleYetki, yetkiBasligi } from "./yetki";
 
@@ -42,6 +43,7 @@ const KANAL_HATA_YENIDEN = "hata:yeniden-dene";
 const KANAL_HATA_ANAHTAR = "hata:anahtarlari-degistir";
 // Panel penceresi (src/panel/preload.ts ile aynı olmalı).
 const KANAL_PANEL_PDF = "panel:pdf";
+const KANAL_PANEL_WORD = "panel:word";
 
 // ---------- yollar ----------
 
@@ -675,6 +677,17 @@ function hataKanallari(): void {
 
 /** Panel: tamamlanan kılavuz çevirisini gizli pencerede açıp A4 PDF'e döker (Arapça dahil tarayıcının kendi dizgisi). */
 function panelKanallari(): void {
+  let wordSuruyor: Promise<unknown> = Promise.resolve();
+  ipcMain.handle(KANAL_PANEL_WORD, (e, docx: unknown): Promise<WordSonucu> => {
+    // Köprü ürün/demo sayfasında da vardır: yalnızca panel sayfası çevirebilir.
+    const yol = pencere && !pencere.isDestroyed() ? new URL(pencere.webContents.getURL()).pathname : "";
+    if (e.sender !== pencere?.webContents || !yol.startsWith("/admin/kurulum/")) throw new Error("izin yok");
+    if (!(docx instanceof Uint8Array)) throw new Error("geçersiz belge");
+    // Sırayla: aynı anda iki Word açılmaz.
+    const is = wordSuruyor.then(() => wordPdf(docx));
+    wordSuruyor = is.catch(() => undefined);
+    return is;
+  });
   ipcMain.handle(KANAL_PANEL_PDF, async (e, yol: unknown) => {
     if (e.sender !== pencere?.webContents || !panelAdresi) throw new Error("izin yok");
     if (!pdfYolu(yol)) throw new Error("geçersiz yol");
