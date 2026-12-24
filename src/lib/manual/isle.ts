@@ -98,7 +98,8 @@ function icindekilerSayfasi(satirlar: string[]): boolean {
 /** Küçük harfle başlayan da olur: küçük büyük harf (small caps) yazı tipi metne küçük harf olarak çıkar (JUKI: "10. attaching the needle"). */
 const NUMARALI = /^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+(\p{L}[^\n]{1,88})$/u;
 const BOLUM_ADI = /^(chapter|bölüm|bolum|kapitel|section|abschnitt)\s+\d+\b/i;
-const OLCU = /^\d+\s*(mm|cm|m|kg|g|v|a|w|hz|bar|psi|°c|°f|%|x)\b/i;
+// `\b` yalnızca ASCII harf tanır: "2 GÜVENLİK" satırı "2 g" (gram) sanılıp başlık olmaktan çıkıyordu. Sınır bütün harfler için.
+const OLCU = /^\d+\s*(mm|cm|m|kg|g|v|a|w|hz|bar|psi|°c|°f|%|x)(?![\p{L}\d])/iu;
 // Büyük harfsiz ve numarasız da olsa sayfanın başında tek başına duran arka bölüm adları başlıktır: parça listesi ve
 // garanti, önceki bölümün (Avantco'da "AFTER USE") devamı sanılırsa o bölümün uyarısı parça numarası sorusuna eklenir.
 // Yalnızca sayfa başında: sayfa ortasındaki "Warranty" (Prusa) ara başlıktır, arkasındaki emniyet metnini yutar.
@@ -113,9 +114,9 @@ const SINYAL_SOZ =
 const SINYAL = new RegExp(`^[!⚠\\s]*(?:(?:${SINYAL_SOZ})[!:\\s]*)+\\d{0,3}[!:\\s]*$`, "iu");
 /** Satır sonunda kalan bağlaç/edat/yardımcı fiil: satır bir cümlenin ortasında kesilmiş, başlık değil. */
 const ASILI_SON =
-  /\b(the|a|an|of|to|in|on|at|by|for|from|with|and|or|as|this|that|these|those|while|is|are|be|may|must|should|could|can|will|your|our|its|x|der|die|das|den|dem|des|und|oder|mit|zu|von|für|ist|sind|ve|ile|için|bu|veya)$/iu;
+  /(?<!\p{L})(the|a|an|of|to|in|on|at|by|for|from|with|and|or|as|this|that|these|those|while|is|are|be|may|must|should|could|can|will|your|our|its|x|der|die|das|den|dem|des|und|oder|mit|zu|von|für|ist|sind|ve|ile|için|bu|veya)$/iu;
 /** Yardımcı fiil/kip içeren BÜYÜK HARF satır uyarı cümlesidir ("FAILURE TO DO SO COULD RESULT…"). */
-const CUMLE_FIIL = /\b(is|are|was|were|should|must|could|may|will|can|cannot|shall)\b/i;
+const CUMLE_FIIL = /(?<!\p{L})(is|are|was|were|should|must|could|may|will|can|cannot|shall)(?!\p{L})/iu;
 
 export function baslikMi(satir: string): { seviye: number; metin: string } | null {
   const t = bosluk(satir);
@@ -150,7 +151,7 @@ export function baslikMi(satir: string): { seviye: number; metin: string } | nul
     harf.length / t.length > 0.7 &&
     t.split(/\s+/).length <= 8 &&
     !(CUMLE_FIIL.test(t) && t.split(/\s+/).length > 3) &&
-    !/\b(are|is)\s+\p{L}+$/iu.test(t)
+    !/(?<!\p{L})(are|is)\s+\p{L}+$/iu.test(t)
   ) {
     return { seviye: 2, metin: t };
   }

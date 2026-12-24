@@ -20,6 +20,29 @@ const uret = (sayfalar: string[], dil: "tr" | "en" | "de" = "en") =>
 const GOVDE = "The machine must be cleaned every week with a soft cloth and mild detergent to keep it running well.";
 
 describe("baslikMi", () => {
+  it("Türkçe harfle süren başlık ölçü ya da cümle sanılmaz", () => {
+    for (const t of ["2 GÜVENLİK", "1 AÇIKLAMA", "3 GÖVDE", "5 MÜŞTERİ HİZMETLERİ", "4 VİDALAR", "6 AĞIRLIK", "7 Güvenlik", "8 Şalter ve bağa"]) {
+      expect(baslikMi(t), t).not.toBeNull();
+    }
+    for (const t of ["2 g yağ", "12 mm vida", "230 V", "6 bar basınç", "5 m"]) expect(baslikMi(t), t).toBeNull();
+  });
+
+  it("GÜVENLİK bölümü önceki bölüme karışmaz", () => {
+    const r = uret(
+      [
+        "1 GENEL BİLGİ\nBu makine kuru iç mekânda, düz bir zeminde kullanılmak için tasarlanmıştır.",
+        "2 GÜVENLİK\nUYARI: Bakımdan önce ana şalteri kapatın ve fişi çekin.",
+        "3 BAKIM\nHava filtresini her 500 saatte bir değiştirin ve kutusunu temizleyin.",
+      ],
+      "tr",
+    );
+    expect(r.paket?.parcalar.map((p) => [p.baslik, p.sayfaBaslangic, p.risk])).toEqual([
+      ["1 GENEL BİLGİ", 1, false],
+      ["2 GÜVENLİK", 2, true],
+      ["3 BAKIM", 3, false],
+    ]);
+  });
+
   it("numaralı, bölüm adlı ve BÜYÜK HARF başlıkları tanır", () => {
     expect(baslikMi("3.2. Mesh Bed Leveling")).toEqual({
       seviye: 2,
