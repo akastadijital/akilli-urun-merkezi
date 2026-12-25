@@ -4,7 +4,8 @@
 //  - riskte kırmızı uyarı + yetkili teknisyen;
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
 import { tablosuz } from "@/lib/manual/tablo";
-import { alintiMetni } from "./alinti-pencere";
+import { alintiMetni, MAX_ALINTI } from "./alinti-pencere";
+import { arizaSatirlari, arizaTablosuVar, aynenGeciyor } from "./ariza-tablosu";
 import { yordamParcalari } from "./yordam-devami";
 import type { ChatAnswer, ChatCheck, ChatRequest, ChatSource, ChatStep } from "@/lib/contracts";
 import type { Locale } from "@/lib/types";
@@ -1377,6 +1378,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     !!provider && ayniDil && !olay && !soruSoruldu && !hicbiri && !aranmaz && !secimParcasi && !kodVar && !seciliRiskli;
 
   let body = "";
+  /** Alıntının kullanıcıya gösterilen kısa hâli (arıza tablosu); emniyet kararları hep `body` (tam alıntı) üzerinden verilir. */
+  let kisaAlinti = null as { tam: string; kisa: string } | null;
   let used: ChunkRecord[] = [];
   /** true: cevap metnini LLM üretti (kılavuz alıntısı değil) -> metin ayrıca risk için taranır */
   let llmYazdi = false;
@@ -1505,6 +1508,35 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
     alinti(enYakinParca(parsed.used, parsed.answer, parsed.parcalar.map((p) => p.alinti ?? "")));
     llmUyarilari = parsed.warnings;
+    // Uzun arıza tablosunda yalnızca LLM'in alıntıladığı belirtinin satırları gösterilir (ariza-tablosu.ts); uyarılar değişmez.
+    const [tablo] = used;
+    // Yalnız tam alıntıda (riskli ya da uyarı taşıyan parça kesilmez): emniyet kararları gösterilen bütün satırları görmüş olur.
+    if (used.length === 1 && tablo.content.length > MAX_ALINTI && (tablo.isRisk || alintiUyarilari.length > 0)) {
+      const diger = loaded.chunks.filter((c) => c.id !== tablo.id);
+      // Başka bölümden birebir kopyalanmış alıntı tabloyu ilgilendirmez; kimliği yanlış ya da uydurma alıntı ilgilendirir (Ö1).
+      const alintilar = llmParcalari.flatMap((p) => {
+        if (!p.alinti) return [];
+        const a = p.alinti;
+        const ilgisiz = p.id !== tablo.id && !aynenGeciyor(tablo.content, a) && diger.some((c) => aynenGeciyor(c.content, a));
+        return ilgisiz ? [] : [a];
+      });
+      // Soruyla karşılaştırma yalnız kılavuz dilinde anlamlıdır; dil farklıysa tablo tam kalır.
+      const satirlar = ayniDil ? arizaSatirlari(tablo.content, alintilar, req.question, diger.map((c) => c.content)) : null;
+      if (satirlar !== null) {
+        // Tablo komşu parçalarda sürüyorsa not bütün tablonun sayfalarını söyler.
+        const i = loaded.chunks.findIndex((c) => c.id === tablo.id);
+        let [ilk, son] = [i, i];
+        if (i >= 0) {
+          while (ilk > 0 && arizaTablosuVar(loaded.chunks[ilk - 1].content)) ilk--;
+          while (son < loaded.chunks.length - 1 && arizaTablosuVar(loaded.chunks[son + 1].content)) son++;
+        }
+        const sayfalar = (i < 0 ? [tablo] : loaded.chunks.slice(ilk, son + 1)).flatMap((c) => [c.pageStart, c.pageEnd ?? c.pageStart]);
+        kisaAlinti = {
+          tam: body,
+          kisa: `${msg.quote(tablo.pageStart, tablo.pageEnd)}\n${alintiMetni(satirlar, req.question, true, msg.tabloNotu(tablo.pageStart, tablo.pageEnd))}\n${msg.arizaTablosu(Math.min(...sayfalar), Math.max(...sayfalar))}`,
+        };
+      }
+    }
     if (hits[0] && !used.some((c) => c.id === hits[0].chunk.id))
       alintiUyarilari = tekil([...alintiUyarilari, ...parcaUyarilari(hits[0].chunk, loaded.chunks)]);
   };
@@ -2123,7 +2155,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const teshis = teshisSecenekleri.length > 0;
   const aktar = !grounded && !teshis;
   // LLM düştüyse "kılavuzda bulamadım" denmez (cevap kılavuzda olabilir): teknik sorun, tahmin yok, servis.
-  const metin = grounded ? body : teshis ? msg.teshis : llmHatasi ? msg.teknikSorun : msg.handoff;
+  const metin = grounded ? (!llmYazdi && kisaAlinti?.tam === body ? kisaAlinti.kisa : body) : teshis ? msg.teshis : llmHatasi ? msg.teknikSorun : msg.handoff;
   const answer: ChatAnswer = {
     answer: risk ? `${uyari}\n\n${metin}` : metin,
     sources: used.map(toSource),
