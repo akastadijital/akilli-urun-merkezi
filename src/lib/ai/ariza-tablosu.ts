@@ -151,6 +151,12 @@ export function alintiBelirtisi(metin: string, alinti: string): string | null {
   return b.size === 1 ? [...b][0] : null;
 }
 
+/** Alıntı arıza tablosunun bir satırında mı (satırın altındaki uyarı satırları hariç). */
+export function tabloSatirinda(metin: string, alinti: string): boolean {
+  const a = duz(alinti);
+  return !!a.trim() && (ayir(metin)?.tablo ?? []).some((s) => duz(s.satirlar.filter((x, i) => i === 0 || !uyariSatiri(x)).join(" ")).includes(a));
+}
+
 /** Belirtinin kılavuzdaki yazılışı ("Air pressure is too low"). */
 export const belirtiYazilisi = (metin: string, belirti: string): string | null =>
   ayir(metin)?.tablo.find((s) => s.belirti === belirti)?.belirtiHam || null;

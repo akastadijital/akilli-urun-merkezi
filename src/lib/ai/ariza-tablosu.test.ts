@@ -245,6 +245,35 @@ describe("tablo satırını anlatan madde düşmez (canlı v0.1.98, EMAX 'air pr
     });
   });
 
+  it("tablo maddesi girişte tekrarlanmaz, önlem söyleyen madde girişte kalır; satırı yineleyen cümle bir kez yazılır (canlı v0.1.100)", async () => {
+    const sor = async (parts: { text: string; quote: string; check: number }[]) => {
+      const provider: LlmProvider = {
+        name: "sahte",
+        complete: async () => JSON.stringify({ mode: "answer", kind: "checks", parts: parts.map((p) => ({ ...p, id: s34.id })), sourceIds: [s34.id], warnings: [], question: "", options: [] }),
+      };
+      return (await answerQuestion(
+        { productSlug: "emax-rotary-screw", locale: "en", sessionId: "tekrar", question: "air pressure is low, what should i check" },
+        { store: { load: async () => ({ productId: null, manualLocale: "en", chunks: emax }) }, provider, mod: "tam" },
+      ))!;
+    };
+    const regulator = { text: "Adjust the pressure regulator to proper settings.", quote: "Resolution 4: Adjust pressure regulator to proper settings.", check: 1 };
+    const yagSatiri = { text: "Check the oil level and top it up.", quote: "Possible cause 7: Low oil level | Resolution 7: Add oil", check: 2 };
+    const a = await sor([regulator, yagSatiri, { text: "Add oil.", quote: "Possible cause 7: Low oil level | Resolution 7: Add oil", check: 2 }]);
+    expect(a.checks?.items).toHaveLength(2);
+    expect(a.checks?.intro).not.toContain("regulator");
+    expect(a.answer).toContain("Adjust the pressure regulator");
+    expect(a.answer.match(/Add oil/gi)).toHaveLength(1);
+    expect(a.warning).toBeTruthy();
+    const elektrik = "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.";
+    // Önkoşul söyleyen madde dayanağı tablo satırı olsa da girişte kalır (güvenlik denetçisi 2026-12-26).
+    for (const [text, sayac] of [["You must adjust the pressure regulator to proper settings.", "must"], ["Adjust the pressure regulator to proper settings without delay.", "without"]]) {
+      const c = await sor([{ ...regulator, text }, { text: "Add oil.", quote: yagSatiri.quote, check: 2 }]);
+      expect(c.checks?.intro, text).toContain(sayac);
+    }
+    const b = await sor([regulator, { text: elektrik, quote: elektrik, check: 2 }, { text: "Add oil.", quote: yagSatiri.quote, check: 3 }]);
+    expect(b.checks?.intro).toContain("lock out and tag out");
+  });
+
   it("uçtan uca: kontrol listesi eksiksiz, girişe satırın yalnız uyarısı çıkar, düzeltme turu gerekmez", async () => {
     let cagri = 0;
     const provider: LlmProvider = {
