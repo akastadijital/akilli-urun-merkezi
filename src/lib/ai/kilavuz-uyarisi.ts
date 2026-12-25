@@ -781,6 +781,12 @@ function uyariNesnesi(c: ChunkRecord, metin: string): KilavuzUyarisi {
   };
 }
 
+/** Basınç taşıyan parça (normalize edilmiş metin; tr/en/de). */
+const BASINCLI_PARCA =
+  /\b(?:air|pressure|drain|discharge|oil) (?:line|hose|pipe|piping|tank|trap|valve|filter)s?\b|\bdrip leg\b|\b(?:moisture |air ?\/? ?oil )?separators?\b|\bafter ?coolers?\b|\b(?:drain|trap) (?:trap|drain|piping|line)\b|\bhava (?:hatti|hortumu|tanki|filtresi)\w*|\bbasinc\w* (?:hat|hortum|tank|valf)\w*|\b(?:su|nem|yag) (?:ayirici|tutucu)\w*|\btahliye (?:vana|hat|valf|kapan)\w*|\b(?:druckluft|luft|druck|kondensat|ablass)(?:leitung|schlauch|tank|behalter|filter|ventil|ableiter)\w*|\b(?:wasser|ol)abscheider\w*/;
+/** Basıncı boşaltma önlemi. */
+const BASINC_BOSALT = /\b(?:reliev\w*|releas\w*|bleed\w*|vent\w*|discharg\w*)\b[^.;]{0,40}\bpressure\b|\bpressure (?:is |has been |must be )?(?:relieved|released)\b|\bbasinc\w* (?:\w+ )?(?:bosalt|tahliye|dusur)\w*|\bdruck\b[^.;]{0,40}\b(?:ablass|abgelass|abbau|abgebau|entlast)\w*/;
+
 /** Bir bölümün en çok bu kadar önceki parçasına bakılır (yanlış birleşmiş dev bölümler bütün kılavuzu taşımasın). */
 const BOLUM_GERI = 6;
 
@@ -801,6 +807,13 @@ export function onkosulUyarisi(
 ): KilavuzUyarisi | undefined {
   const isler = isListesi(talimatlar, nesne);
   if (isler.length === 0 || used.length === 0) return undefined;
+  // Basınçlı hat, filtre, tahliye gibi basınç taşıyan parçada iş: kılavuz genel bakım için hem enerjiyi kesmeyi hem basıncı
+  // boşaltmayı istiyorsa o cümle bölümün kendi enerji kesme cümlesinden önce gelir. EMAX "hava hattından su geliyor" cevabı
+  // ayırıcıyı söktürüyor, şeritte yalnız "TURN OFF POWER before attempting to move pump" çıkıyordu (anlamsal denetim v0.1.94).
+  if (isler.some((x) => BASINCLI_PARCA.test(x.n))) {
+    const basinc = kapsamliOnkosullar(tum).find((k) => k.kapsam === "hepsi" && BASINC_BOSALT.test(normalize(k.uyari.metin)) && uygun(k.uyari));
+    if (basinc) return basinc.uyari;
+  }
   for (const u of used) {
     const i = tum.findIndex((c) => c.id === u.id);
     if (i < 0) continue;
@@ -866,6 +879,9 @@ function onkosulIseUyar(metin: string, isler: Is[], yerel: boolean): boolean {
     );
   }
   if (!yerel) return false;
+  // "TURN OFF POWER before attempting to move pump": önkoşul başka bir işe bağlı.
+  const baska = /\bbefore (?:attempting|trying) to ([a-z]+) (?:(?:the|a|an|any|your)\s+)?([a-z]{3,})\b/.exec(` ${normalize(metin)} `);
+  if (baska && !GENEL_NESNE.has(baska[2])) return isler.some((x) => x.joker || new RegExp(`\\b${tekilAd(baska[2])}`).test(x.n));
   const m = /\bbefore ([a-z]+ing) ((the|a|an|any|your|all)\s+)?([a-z]{3,})\b/.exec(` ${normalize(metin)} `);
   if (!m || HAFIF_FIIL.test(m[1]) || GENEL_NESNE.has(m[4])) return true;
   const kok = tekilAd(m[4]);

@@ -11,7 +11,7 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "Handbook r3 (prusa3d_manual_mini_en.pdf)",
+    "revizyon": "Handbook r4 (prusa3d_manual_mini_en.pdf)",
     "yayinTarihi": "2026-12-07",
     "pdfUrl": "https://ornek.test/prusa-mini-test-kilavuz-en.pdf"
   },
@@ -812,7 +812,7 @@
       "baslik": "9.13. Replacing / changing the nozzle",
       "sayfaBaslangic": 48,
       "sayfaBitis": 49,
-      "metin": "If you are replacing the Olsson Ruby nozzle, please visit this website for instructions, otherwise, you might damage it - support.3dverkstan.se/article/66-the-olsson-ruby- instructions-for-use\nCAUTION: Heated parts can cause severe burns! Be extra careful around the hotend thermistor leads. You can break them off easily\n1. Heat the nozzle according to the filament you want to print from. Load the filament and push an acupuncture needle (bundled with the printer) or a thin wire (0.3-0.35 mm) into the nozzle from below - between 1 and 2 cm deep. Wearing gloves is recommended - melted material may pour out unexpectedly.\n2. Choose Load filament option from the LCD menu and check if the filament is extruded properly.\n3. Push the acupuncture needle or wire into the nozzle again and repeat these steps several times. When the filament is extruded properly, the nozzle is clear.\n4. Proper usage: 5. Risks and hazards: 6. Insert a filament and you are ready to print.\nThe nozzle is hot during this whole process and can cause burns!\nBe careful around the hotend thermistor leads, you can break them easily!",
+      "metin": "If you are replacing the Olsson Ruby nozzle, please visit this website for instructions, otherwise, you might damage it - support.3dverkstan.se/article/66-the-olsson-ruby- instructions-for-use\nCAUTION: Heated parts can cause severe burns! Be extra careful around the hotend thermistor leads. You can break them off easily\nThe steps for replacing the nozzle are shown only in the pictures on page 49 of the PDF, not in the text. Follow the six pictures on page 49. The text printed under those pictures repeats the nozzle cleaning procedure (chapter 9.12) and does not describe the replacement.\nAfter the replacement, insert a filament and you are ready to print.\nThe nozzle is hot during this whole process and can cause burns!\nBe careful around the hotend thermistor leads, you can break them easily!",
       "parcaEtiketi": "nozzle",
       "risk": true
     },

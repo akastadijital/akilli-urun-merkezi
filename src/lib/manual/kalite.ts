@@ -127,6 +127,27 @@ export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
     ekle("metinsiz-bolum", "dikkat", `${metinsiz.length} bölümde başlık ve uyarı dışında metin yok: talimat yalnızca görselde anlatılmış olabilir. Asistan bu konuları kılavuzdan cevaplayamaz, servise aktarır. Adımları kaynak PDF'e bakarak metin olarak ekleyin (/kilavuz-isle).`, yer);
   }
 
+  // 2a2) Kopyalanmış yordam: farklı adlı bir bölüm, başka bölümün numaralı adımlarını aynen taşıyor (Prusa MINI+ s.49 "Replacing
+  // the nozzle": metin nozul TEMİZLEME adımlarının kopyası, gerçek adımlar yalnızca fotoğrafta). Asistan doğru sayfadan yanlış iş
+  // anlatır; hiçbir çalışma anı denetimi yakalayamaz, çünkü cevap kılavuza dayanıyor. Aynı ana bölümün altları (9.12.1/9.12.2) sayılmaz.
+  const adimlar = [...bolumler.entries()].map(([ad, cs]) => ({
+    ad,
+    cs,
+    no: /^\d+(?:\.\d+)?/.exec(ad)?.[0] ?? null,
+    adim: new Set((cs.map((c) => c.metin).join("\n").replace(/\s+/g, " ").match(/(?<!\d)\d{1,2}[.)] .+?(?=(?<!\d)\d{1,2}[.)] |$)/g) ?? []).map((x) => x.replace(/^\d+[.)] /, "").replace(/\W+/g, " ").trim().slice(0, 90)).filter((x) => x.length >= 50)),
+  }));
+  const kopya: string[] = [];
+  for (let i = 0; i < adimlar.length; i++)
+    for (let j = i + 1; j < adimlar.length; j++) {
+      const [a, b] = [adimlar[i], adimlar[j]];
+      if (a.no !== null && a.no === b.no) continue;
+      const ortak = [...b.adim].filter((x) => a.adim.has(x)).length;
+      if (ortak >= 2 && ortak >= b.adim.size * 0.6 && !kopya.some((k) => k.startsWith(`“${b.ad}”`)))
+        kopya.push(`“${b.ad}” (${sayfaMetni(b.cs[0].sayfaBaslangic, b.cs[b.cs.length - 1].sayfaBitis)}) = “${a.ad}”`);
+    }
+  if (kopya.length > 0)
+    ekle("kopya-adim", "dikkat", `${kopya.length} bölüm başka bir bölümün adımlarını aynen taşıyor: kılavuza yanlış metin yapıştırılmış olabilir, asistan yanlış işi anlatır. Üreticiye sorun ve doğru adımları yazın.`, kopya.slice(0, 5).join(", "));
+
   // 2b) Okunamayan karakter (pdf.js'in eşlemesiz glifi "�"; pdf-oku.ts onaramadığında kalır): üretici de son
   // kullanıcı da bozuk metin görür; uyarı cümlesindeyse anlam kaybolabilir.
   const bozuk = p.parcalar.filter((c) => c.baslik.includes("�") || c.metin.includes("�"));

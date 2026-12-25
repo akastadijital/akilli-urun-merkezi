@@ -357,8 +357,10 @@ test("sayfa etkileşimli olmadan yazılan soru kaybolmaz, gönderilebilir", asyn
   await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 20 });
   await page.goto("/p/pk-200?sekme=asistan", { waitUntil: "commit" });
   const girdi = page.getByLabel("Sorunuz");
-  await girdi.waitFor({ state: "attached" });
-  await girdi.fill("merhaba", { force: true });
+  // Görünür olunca yazılır: akışlı HTML'de kutu önce gizli bölümde durur, oradayken "yazmak" sayfaya hiç yazı girmez
+  // (110 denemede 1; kayıtta ne odak ne input olayı vardı) ve kullanıcının yapabileceği bir şey değildir.
+  await girdi.waitFor({ state: "visible" });
+  await girdi.fill("merhaba");
   await expect(girdi).toHaveValue("merhaba", { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Gönder" })).toBeEnabled({ timeout: 20_000 });
   await page.getByRole("button", { name: "Gönder" }).click();

@@ -990,6 +990,31 @@ export function modelIstisnasiEksik(cevap: string, alinti: string, kaynak: Chunk
   return !(sade(m[2]).match(/\d+(?:\.\d+)?/g) ?? []).every((x) => sade(cevap).includes(x));
 }
 
+/** Dönüş yönü (normalize edilmiş metin; tr/en/de). */
+const YON = /\b(?:counter|anti)?[- ]?clockwise\b|\bsaat yonu\w*|\buhrzeigersinn\w*/;
+/** Yalnızca çevirme yönünü söyleyen kısa cümle ("Turn air regulator counterclockwise."). */
+const YON_CUMLESI = /^\s*((?:Turn|Rotate|Screw)\b[^.|\n]{0,80}\b(?:counter|anti)?-?\s?clockwise\b[^.|\n]{0,40}\.|[^.|\n]{0,80}\bsaat y[öo]n[üu]\p{L}*[^.|\n]{0,60}\.|[^.|\n]{0,80}\bUhrzeigersinn\b[^.|\n]{0,40}\.)/u;
+/**
+ * Alıntının hemen ardındaki yön cümlesini cevaba kılavuzdan aynen ekler. LLM "gücü artırmak için regülatörü ayarlayın" deyip
+ * "Turn air regulator counterclockwise." cümlesini bırakıyordu (anlamsal denetim v0.1.94, 3M): usta ters çevirirse arıza büyür.
+ * Yalnız aynı dilde; cevapta herhangi bir yön varsa dokunulmaz.
+ */
+export function yonEkle(parcalar: CevapParcasi[], adaylar: ChunkRecord[]): CevapParcasi[] {
+  if (parcalar.some((p) => YON.test(normalize(p.metin)))) return parcalar;
+  return parcalar.map((p) => {
+    const c = p.alinti && p.id ? adaylar.find((x) => x.id === p.id) : undefined;
+    if (!c) return p;
+    const icerik = c.content.replace(/[^\S\n]+/g, " ");
+    const a = p.alinti!.replace(/\s+/g, " ").trim();
+    // LLM alıntının baş harfini büyütebilir ("Adjust the …"): karşılaştırma küçük harfle.
+    const i = icerik.replace(/\n/g, " ").toLowerCase().indexOf(a.toLowerCase());
+    if (i < 0) return p;
+    const m = YON_CUMLESI.exec(icerik.slice(i + a.length).replace(/^\s*\.\s*/, ""));
+    if (!m) return p;
+    return { ...p, metin: `${p.metin.trim().replace(/([^.!?:])$/, "$1.")} ${m[1].trim()}`, alinti: `${a}${/[.!?]$/.test(a) ? "" : "."} ${m[1].trim()}` };
+  });
+}
+
 export function dayanakDenetle(
   parcalar: CevapParcasi[],
   adaylar: ChunkRecord[],

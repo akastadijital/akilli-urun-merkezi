@@ -1,6 +1,6 @@
 // Cümle düzeyinde dayanak denetimi (dayanak.ts, kararlar.md 2026-12-14). Örnekler canlı ölçüm v0.1.47'deki gerçek
 // uydurmalardan: LLM kılavuz adımlarının arasına kılavuzda olmayan "bağlaç adım" ekliyordu.
-import { basiliTutmaKayip, modelIstisnasiEksik } from "./dayanak";
+import { basiliTutmaKayip, modelIstisnasiEksik, yonEkle } from "./dayanak";
 import { describe, expect, it } from "vitest";
 import { answerQuestion, dayanaksizSayilar, type TamOlay } from "./answer";
 import {
@@ -1193,5 +1193,21 @@ describe("basılı tutma ve modele özel değer (anlamsal denetim v0.1.94, JUKI)
     expect(modelIstisnasiEksik("Einen Abstand von 0,04 mm bis 0,1 mm einhalten.", tam, kaynak, "Nadel bricht bei 3000 min-1, DDL-8700")).toBe(true);
     expect(modelIstisnasiEksik("0,04 mm bis 0,1 mm; bei H und L 0,06 bis 0,17 mm.", q, kaynak, "Maschine lässt Stiche aus")).toBe(false);
     expect(modelIstisnasiEksik("0,04 mm bis 0,1 mm.", q, kaynak, "Abstand bei der DDL-8700A?")).toBe(false);
+  });
+});
+
+describe("yonEkle: alıntının ardındaki çevirme yönü düşmez (3M regülatörü)", () => {
+  const c = { id: "k", pageStart: 32, sectionTitle: "Troubleshooting", partTag: null, isRisk: false, content: "Problem: belts slip | Correction: Adjust the regulator to increase the force against the top of the box. Turn air regulator counterclockwise.\nProblem: too high | Correction: Turn regulator clockwise." };
+  const p = (metin: string, alinti: string) => [{ metin, alinti, id: "k" }];
+  it("yön cümlesi kılavuzdan aynen eklenir, alıntı da uzar", () => {
+    const [x] = yonEkle(p("Adjust the regulator to increase the force", "adjust the regulator to increase the force against the top of the box."), [c]);
+    expect(x.metin).toBe("Adjust the regulator to increase the force. Turn air regulator counterclockwise.");
+    expect(x.alinti).toContain("Turn air regulator counterclockwise.");
+  });
+  it("cevap yönü zaten söylüyorsa ya da yön başka satırdaysa eklenmez", () => {
+    const soyleyen = p("Turn the regulator counterclockwise.", "Adjust the regulator to increase the force against the top of the box.");
+    expect(yonEkle(soyleyen, [c])).toEqual(soyleyen);
+    const son = p("Turn it.", "Turn air regulator counterclockwise.");
+    expect(yonEkle(son, [c])[0].metin).toBe("Turn it.");
   });
 });
