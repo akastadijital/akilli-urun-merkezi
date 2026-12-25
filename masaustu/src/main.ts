@@ -2,7 +2,8 @@
 // Birim testi yok; parçalar (anahtarlar, sunucu, dogrula, guncelleme) ayrı test edilir.
 import { CancellationToken } from "builder-util-runtime";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { userInfo } from "node:os";
+import { networkInterfaces, userInfo } from "node:os";
+import { gosterimAc, yerelIp, type Gosterim } from "./goster";
 import { join } from "node:path";
 import {
   app,
@@ -44,6 +45,7 @@ const KANAL_HATA_ANAHTAR = "hata:anahtarlari-degistir";
 // Panel penceresi (src/panel/preload.ts ile aynı olmalı).
 const KANAL_PANEL_PDF = "panel:pdf";
 const KANAL_PANEL_WORD = "panel:word";
+const KANAL_PANEL_GOSTER = "panel:goster";
 
 // ---------- yollar ----------
 
@@ -124,7 +126,11 @@ function temelOrtam(): Record<string, string> {
   return o;
 }
 
+/** Açık "Telefonda göster" vekili (goster.ts); sunucu kapanınca o da kapanır. */
+let gosterim: Gosterim | null = null;
+
 function sunucuyuDurdur(): void {
+  gosterim?.kapat();
   if (!sunucu) return;
   kasitliDurdurma = true;
   try {
@@ -687,6 +693,24 @@ function panelKanallari(): void {
     const is = wordSuruyor.then(() => wordPdf(docx));
     wordSuruyor = is.catch(() => undefined);
     return is;
+  });
+  ipcMain.handle(KANAL_PANEL_GOSTER, async (e, istenen: unknown): Promise<{ kok: string; bitis: number } | { neden: string } | null> => {
+    const yol = pencere && !pencere.isDestroyed() ? new URL(pencere.webContents.getURL()).pathname : "";
+    if (e.sender !== pencere?.webContents || yol !== "/admin/goster") throw new Error("izin yok");
+    if (istenen === "kapat") gosterim?.kapat();
+    if (istenen === "ac" && !gosterim) {
+      const ip = yerelIp(networkInterfaces());
+      if (!ip) return { neden: "Bu bilgisayar bir Wi-Fi ya da yerel ağa bağlı değil." };
+      try {
+        const g = await gosterimAc(ip, port, () => {
+          gosterim = null;
+        });
+        gosterim = g;
+      } catch {
+        return { neden: "Yerel ağda bağlantı açılamadı." };
+      }
+    }
+    return gosterim ? { kok: gosterim.kok, bitis: gosterim.bitis } : null;
   });
   ipcMain.handle(KANAL_PANEL_PDF, async (e, yol: unknown) => {
     if (e.sender !== pencere?.webContents || !panelAdresi) throw new Error("izin yok");

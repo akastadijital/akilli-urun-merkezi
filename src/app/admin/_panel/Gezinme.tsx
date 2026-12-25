@@ -8,6 +8,7 @@ import { ODAK } from "./stil";
 const OGELER = [
   { ad: "Gelişim", href: "/admin/gelisim" },
   { ad: "Firmalar", href: "/admin/firmalar" },
+  { ad: "Telefonda göster", href: "/admin/goster" },
   { ad: "Ölçüm", href: "/admin" },
   { ad: "Raporlar", href: "/admin/rapor" },
   { ad: "Uyum", href: "/admin/uyum" },
