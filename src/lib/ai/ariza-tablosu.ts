@@ -104,3 +104,53 @@ export const aynenGeciyor = (metin: string, alinti: string) => duz(metin).includ
 
 /** Parçada arıza tablosu satırı var mı (tablonun sayfa aralığı için). */
 export const arizaTablosuVar = (metin: string) => satirAnahtarlari(metin).length > 0;
+
+const COZUM = /(?:^|[\s|])(?:corrective measure|corrective action|correction|resolution|solution|remedy|abhilfe|behebung|losung|cozum)\s*\d*\s*:/;
+/** Kılavuz satırı cevaba bundan uzunsa konmaz. */
+const EN_COK_SATIR = 600;
+const DEVAM_EKI = /\s*\((?:continued|cont'?d\.?|fortsetzung|fortgesetzt|devam\w*)\)\s*/giu;
+
+/**
+ * Alıntının içinde geçtiği TEK arıza tablosu satırı, kılavuzun kendi sözleriyle: "Low oil level: Add oil". Altındaki devam ve
+ * uyarı satırları da gelir. `ham`: satırın kılavuzdaki metni. Satır belirsizse, çözümü yoksa ya da sınırı güvenilir değilse null.
+ * Kullanım: dayanak denetimi doğru maddeyi atınca liste eksik kalmasın (dayanak.ts; canlı v0.1.98, EMAX "air pressure is low").
+ */
+export function arizaSatiri(metin: string, alinti: string): { metin: string; ham: string; belirti: string } | null {
+  const tablo = ayir(metin)?.tablo ?? [];
+  const a = duz(alinti);
+  if (tablo.length < EN_AZ_SATIR || !a.trim()) return null;
+  const uyan = tablo.filter((s) => duz(s.satirlar.join(" ")).includes(a));
+  if (uyan.length !== 1) return null;
+  const [satir] = uyan;
+  const ham = satir.satirlar.join("\n");
+  // Yalnız belirtiyi ya da satırın altındaki uyarıyı alıntılayan madde bu satırın neden/çözümünü anlatmıyordur.
+  if (satir.belirti.includes(a) || satir.satirlar.slice(1).some((x) => uyariSatiri(x) && duz(x).includes(a))) return null;
+  // Tablonun son satırına sayfa altlığı ya da sonraki bölüm yapışmış olabilir: alıntı satırın sonuna kadar gitmeli.
+  if (satir === tablo[tablo.length - 1] && !duz(ham).endsWith(a)) return null;
+  const n = [...ham].map((c) => (normalize(c)[0] ?? " ").repeat(c.length)).join("");
+  const neden = NEDEN.exec(n);
+  const cozum = COZUM.exec(n);
+  if (!neden || !cozum || cozum.index <= neden.index) return null;
+  const nedenBas = neden.index + neden[0].length;
+  const temiz = (t: string) => t.replace(DEVAM_EKI, " ").replace(/\s+/g, " ").trim();
+  const nedenMetni = temiz(ham.slice(nedenBas, cozum.index)).replace(/[\s|.;:]+$/, "");
+  const cozumMetni = temiz(ham.slice(cozum.index + cozum[0].length));
+  const yazi = `${nedenMetni}: ${cozumMetni}`;
+  if (!nedenMetni || !cozumMetni || yazi.length > EN_COK_SATIR) return null;
+  return { metin: /[.!?]$/.test(yazi) ? yazi : `${yazi}.`, ham, belirti: satir.belirti };
+}
+
+/** Alıntının geçtiği satırların tek belirtisi; birden çok belirtide geçiyorsa ya da hiç geçmiyorsa null. */
+export function alintiBelirtisi(metin: string, alinti: string): string | null {
+  const a = duz(alinti);
+  if (!a.trim()) return null;
+  const b = new Set((ayir(metin)?.tablo ?? []).filter((s) => duz(s.satirlar.join(" ")).includes(a)).map((s) => s.belirti));
+  return b.size === 1 ? [...b][0] : null;
+}
+
+/** Belirti soruya tablodaki bütün öbür belirtilerden daha yakın mı. */
+export function soruBelirtisi(metin: string, belirti: string, soru: string): boolean {
+  const soruKok = new Set(tokenize(soru).map(stem));
+  const puan = ortusme(belirti, soruKok);
+  return puan > 0 && (ayir(metin)?.tablo ?? []).every((s) => s.belirti === belirti || ortusme(s.belirti, soruKok) < puan);
+}

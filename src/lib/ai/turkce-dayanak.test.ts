@@ -215,7 +215,7 @@ describe("tam mod: maddesi atılan kontrol listesi bir kez düzeltilir", () => {
   const fisM: [string, string] = ["Fiş takılı olmayabilir. Fişi prize takınız.", fis];
   const saatM: [string, string] = ["Zaman saatinin süresi bitmiş olabilir. Zaman saatini istediğiniz süreye ayarlayınız.", saat];
   const startM: [string, string] = ["Start tuşuna basılmamış olabilir. Start tuşuna basarak makinenizi çalıştırınız.", start];
-  const uydurma: [string, string] = ["Kumanda kartındaki yazılım sürümünü güncelleyin.", saat];
+  const uydurma: [string, string] = ["Kumanda kartındaki yazılım sürümünü güncelleyin.", "Kumanda kartındaki yazılım sürümü eski olabilir"];
   const sor = async (...yanit: string[]) => {
     let n = 0;
     const provider = { name: "sahte", complete: async () => yanit[Math.min(n++, yanit.length - 1)] };
@@ -236,6 +236,13 @@ describe("tam mod: maddesi atılan kontrol listesi bir kez düzeltilir", () => {
     expect(eksik.metin).toContain("Fişi prize takınız");
     expect(eksik.metin).not.toContain("yazılım");
     expect((await sor(liste(fisM, saatM, startM))).n).toBe(1);
+  });
+
+  it("uydurma cümle gerçek tablo satırını alıntılıyorsa yerine satırın kendisi yazılır; ek çağrı yok (2026-12-26)", async () => {
+    const a = await sor(liste(fisM, [uydurma[0], saat], startM));
+    expect(a.n).toBe(1);
+    expect(a.metin).toContain("Zaman saatinin süresi bitmiş olabilir: Zaman saatini istediğiniz süreye ayarlayınız");
+    expect(a.metin).not.toContain("yazılım");
   });
 });
 

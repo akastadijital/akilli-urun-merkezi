@@ -3,11 +3,12 @@
 // denetler. Dayanaksız cümle cevaptan atılır; çok şey atılacaksa ya da atılan cümle sayı taşıyorsa cevabın tamamı reddedilir
 // (çağıran kılavuz alıntısına düşer). Canlı ölçüm v0.1.47 taraması: LLM kılavuzda olmayan "bağlaç adımlar" ekliyordu
 // ("3) Restart and test the result.", "Make small adjustments and test-seal a half-empty box.").
+import { alintiBelirtisi, arizaSatiri, soruBelirtisi } from "./ariza-tablosu";
 import { alintiTablodaMi, karisikTabloBolgeleri } from "@/lib/manual/tablo";
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
 import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, type RiskTuru } from "./risk";
-import { talimatMi } from "./kilavuz-uyarisi";
+import { enerjiKesmeUyarisi, ONLEM_SOZU, talimatMi } from "./kilavuz-uyarisi";
 
 type Dil = "tr" | "en" | "de";
 
@@ -27,6 +28,8 @@ export interface ParcaSonucu {
   tutuldu: boolean;
   /** Kılavuz iddiası taşımayan kısa giriş cümlesi ("Şu adımları izleyin:"). */
   giris: boolean;
+  /** Cümlenin yerine kılavuzun arıza tablosu satırı yazıldı. */
+  satir?: true;
   /** Cümlenin dayandığı parça (alıntının geçtiği ya da eski biçimde en çok örtüştüğü). */
   kaynak?: ChunkRecord;
   /** Cümle alıntıyla tutulduysa doğrulanan kılavuz alıntısı (düzeltme turunda aynı kılavuz cümlesinin korunduğunu denetlemek için). */
@@ -115,6 +118,20 @@ const DURUM_KUYRUGU = /[.,;]\s*(?:checks|fixes|fix|steps|what to do|kontroller|y
 
 /** Cümle bir risk/önlem ifadesi taşıyor mu (kılavuz sözlüğü, soru kalıbı ya da cevap önlem sözlüğü; dilden bağımsız). */
 const riskli = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
+const onlemSozleri = (t: string) => new Set([...normalize(t).matchAll(new RegExp(ONLEM_SOZU.source, "gu"))].map((m) => m[0]));
+/**
+ * Cümlenin söylediği her tehlike türü ve her önlem sözü ("disconnect the power", "before", "never") tablo satırında da var; yoksa
+ * önlem, satır metniyle değiştirilip sessizce kaybolurdu (güvenlik denetçisi 2026-12-26). Türü bilinmeyen riskli cümlede false.
+ */
+const riskSatirda = (metin: string, satir: string) => {
+  const satirSoz = onlemSozleri(satir);
+  if (![...onlemSozleri(metin)].every((w) => satirSoz.has(w))) return false;
+  if (enerjiKesmeUyarisi(metin) && !enerjiKesmeUyarisi(satir)) return false;
+  if (!riskli(metin)) return true;
+  const turler = new Set([...riskTurleri(satir), ...soruRiskTurleri(satir)]);
+  const metinTurleri = [...riskTurleri(metin), ...soruRiskTurleri(metin)];
+  return metinTurleri.length > 0 && metinTurleri.every((t) => turler.has(t));
+};
 
 /**
  * Kısa giriş cümlesi ("Follow these steps:", "Lütfen şu adımları izleyin:") kılavuz iddiası taşımaz: denetlenmez. Yalnızca
@@ -1100,6 +1117,11 @@ export function dayanakDenetle(
   let icerikTutulan = 0;
   let kritikAtildi = false;
 
+  /** Atılan maddenin (sonuç sırası) yerine yazılabilecek arıza tablosu satırı. */
+  const satirAdaylari = new Map<number, { kaynak: ChunkRecord; satir: NonNullable<ReturnType<typeof arizaSatiri>> }>();
+  /** Atılması cevabın tamamını reddettiren maddeler (sonuç sırası). */
+  const kritikler = new Set<number>();
+
   for (const p of parcalar) {
     const metin = p.metin.trim();
     // Yalnızca madde işareti ya da etiketten oluşan parça ("Check 1:", "2.") içerik değildir: boş sayılır, atılan sayılmaz.
@@ -1292,6 +1314,10 @@ export function dayanakDenetle(
       dayandigi = kullanilan.find((c) => ortusme(metin, parcaKok(c)) >= ALINTISIZ_ESIK);
       tamam = dayandigi !== undefined;
     }
+    const satirKaynagi = !tamam && ayniDil && alinti && sozcukSayisi(alinti) >= KISA_ALINTI_SOZCUK && p.id ? byId.get(p.id) : undefined;
+    const satir = satirKaynagi ? arizaSatiri(satirKaynagi.content, alinti) : null;
+    if (satirKaynagi && satir && !tabloAlintisi(satir.ham, satirKaynagi) && riskSatirda(metin, satir.metin) && !ATLATMA.test(normalize(metin)))
+      satirAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, satir });
     sonuclar.push({
       metin,
       tutuldu: tamam,
@@ -1307,9 +1333,37 @@ export function dayanakDenetle(
       // Değer taşıyan ya da önlem/risk söyleyen cümle atılırsa kalan cevap yanıltır ("önce gücü kesin" düşüp tehlikeli adım
       // kalır): cevabın tamamı reddedilir, kılavuz alıntısı kendi uyarısıyla gelir.
       if (/\d/.test(maddesiz(metin)) || (riskli(metin) && !soruTekrari(metin, p.alinti?.trim() ?? "", soru ?? "", soruTurleri, dil)))
-        kritikAtildi = true;
+        kritikler.add(sonuclar.length - 1);
     }
   }
+
+  // Denetimden geçmeyen madde arıza tablosunun tek satırını birebir alıntılıyorsa yerine o satırın kılavuzdaki kendi metni
+  // yazılır: LLM'in sözü değil kılavuzun sözü gösterilir, liste eksik kalmaz (canlı v0.1.98, EMAX: "Low oil level: Add oil",
+  // emme valfi ve solenoid maddeleri düşmüştü). Satırın belirtisi kabul edilen bir maddenin belirtisi ya da soruya en yakın
+  // belirti olmalı: başka arızanın nedeni bu arızanın nedeni gibi görünmesin.
+  const yazilan = new Set<string>();
+  const kabulBelirtileri = new Map<ChunkRecord, Set<string>>();
+  for (const s of satirAdaylari.size > 0 ? sonuclar : [])
+    if (s.tutuldu && s.kaynak && s.alinti) {
+      const b = alintiBelirtisi(s.kaynak.content, s.alinti);
+      if (b) kabulBelirtileri.set(s.kaynak, (kabulBelirtileri.get(s.kaynak) ?? new Set()).add(b));
+    }
+  for (const [i, { kaynak, satir }] of satirAdaylari) {
+    if (!kabulBelirtileri.get(kaynak)?.has(satir.belirti) && !soruBelirtisi(kaynak.content, satir.belirti, soru ?? "")) continue;
+    kritikler.delete(i);
+    atilan.splice(atilan.indexOf(sonuclar[i].metin), 1);
+    if (yazilan.has(satir.ham)) {
+      sonuclar[i] = { metin: "", tutuldu: false, giris: false };
+      continue;
+    }
+    yazilan.add(satir.ham);
+    const no = /^\s*\d{1,2}[.)]\s+/.exec(sonuclar[i].metin)?.[0] ?? "";
+    sonuclar[i] = { metin: `${no}${satir.metin}`, tutuldu: true, giris: false, kaynak, alinti: satir.ham, satir: true };
+    icerikTutulan++;
+    if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
+  }
+  if (yazilan.size > 0) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
+  if (kritikler.size > 0) kritikAtildi = true;
 
   const tamCevap = tutulan.join(" ");
   for (const s of sonuclar)
