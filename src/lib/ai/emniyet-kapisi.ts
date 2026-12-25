@@ -126,8 +126,8 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
       for (const al of alintilar)
         expect(
           tumUyarilar.some((u) => {
-            const ham = u.metin.replace(/^[\s•*\-–\u0095\u25a0]+/u, "");
-            return uyariGosterimi(ham, u.bolum).startsWith(al) && ham.replace(/\s+/g, " ").includes(al);
+            const ham = (u.gosterim ?? u.metin).replace(/^[\s•*\-–\u0095\u25a0]+/u, "");
+            return (!u.gosterim || chunks.some((c) => c.content.replace(/\s+/g, " ").includes(u.gosterim!))) && uyariGosterimi(ham, u.bolum).startsWith(al) && ham.replace(/\s+/g, " ").includes(al);
           }),
           `uydurma uyarı cümlesi: ${al}`,
         ).toBe(true);

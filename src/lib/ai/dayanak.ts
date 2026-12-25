@@ -953,6 +953,43 @@ export function metniParcala(answer: string): CevapParcasi[] {
  * sourceIds ile gösterdikleri. `ayniDil`: cevap dili = kılavuz dili (değilse sözcük örtüşmesi ölçülemez; alıntının parçada
  * birebir geçmesi ve sayı denetimi yine yapılır).
  */
+/** "Pressing switch 4, turn ON the power": düğme, öbür iş yapılırken basılı tutulur (yan cümlenin başındaki ulaç). */
+const BASILI_ALINTI =
+  /(?:^|[,.;:)]\s*|\b(?:while|on)\s+)(?:pressing|holding|depressing)\s+(?:down\s+)?(?:the\s+)?[\p{L}\p{N}[\]-]+|\b(?:held|kept|keep|hold)\b[^.;]{0,30}\b(?:pressed|depressed|down)\b|\bgedruckt(?:em|er|en)?\s+(?:gehalten|halten)\b|\bbei gedruckt|\bhalten sie\b[^.;]{0,40}\bgedruckt\b|\bbasili\s+(?:olarak\s+)?tut\w*|\bbasarken\b/u;
+const BASILI_METIN =
+  /\b(?:hold(?:ing)?|held|keep(?:ing)?|kept|while|pressing|depressing|pressed|simultaneously|same time|gedruckt|halten|wahrend|gleichzeitig|basili|basarken|tutarken|ayni anda)\b/;
+/**
+ * Eşzamanlı iş sıralı adıma dönmüş: alıntı "Pressing switch 4 …" derken cümle "Press switch 4." ya da "Turn ON the power, then
+ * press switch 4" diyor (anlamsal denetim v0.1.94, JUKI pedal sensörü: 4 cevap; bu sırayla yordam çalışmaz).
+ */
+export function basiliTutmaKayip(metin: string, alinti: string): boolean {
+  // "After pressing switch 4, turn ON the power" sıralıdır: ulaç "after/once" ile basılı tutma saymaz.
+  const m = normalize(metin).replace(/\b(?:after|once|before)\s+(?:pressing|depressing|holding)\b/g, " ");
+  return BASILI_ALINTI.test(normalize(alinti).trim()) && !BASILI_METIN.test(m);
+}
+
+/** Değerin hemen ardındaki, başka modellerin değerini veren parantez ("0,04 mm bis 0,1 mm (DDL-8700H, 8700L : 0.06 bis 0.17mm)"). */
+const MODEL_ISTISNASI = /^\s*\(\s*((?=[^)]*\p{L}*[-\s]?\d{2,}\p{L})[^():]{2,60})\s*:\s*([^()]*\d[^()]*)\)/u;
+/**
+ * Cevap genel değeri verip modele özel değeri söylemiyor: H/L modelinin sahibi yanlış aralığı kullanır (anlamsal denetim
+ * v0.1.94, JUKI DE iğne–kanca aralığı). Soru zaten bir model adlandırıyorsa aranmaz.
+ */
+export function modelIstisnasiEksik(cevap: string, alinti: string, kaynak: ChunkRecord, soru: string): boolean {
+  // Yalnızca alt modeli söyleyen kod muaf ("8700A", "AS-7"); ölçü ("10 mm", "3000 min-1") ve aile adı ("DDL-8700") değil.
+  if (!/\d/.test(alinti) || /\b\d{3,}(?!mm|rpm|nm|hz|kg|ml|sti|min)\p{L}{1,2}(?:-\d)?\b|\b\p{L}{1,2}-\d\b/iu.test(soru)) return false;
+  const bosluksuz = (t: string) => t.replace(/\s+/g, " ").trim();
+  const [icerik, a] = [bosluksuz(kaynak.content), bosluksuz(alinti)];
+  const i = icerik.indexOf(a);
+  if (i < 0) return false;
+  // Parantez alıntının hemen ardında ya da içinde, sayıdan sonra olabilir (LLM cümlenin tamamını alıntılarsa).
+  const bas = a.search(/\d[^()]*\(/);
+  const ic = bas >= 0 ? a.slice(a.indexOf("(", bas)) : "";
+  const m = MODEL_ISTISNASI.exec(icerik.slice(i + a.length, i + a.length + 160)) ?? MODEL_ISTISNASI.exec(ic);
+  if (!m) return false;
+  const sade = (t: string) => t.replace(/,/g, ".");
+  return !(sade(m[2]).match(/\d+(?:\.\d+)?/g) ?? []).every((x) => sade(cevap).includes(x));
+}
+
 export function dayanakDenetle(
   parcalar: CevapParcasi[],
   adaylar: ChunkRecord[],
@@ -1157,7 +1194,7 @@ export function dayanakDenetle(
         (baslik !== undefined && ayniDil && baskaBirim(metin, alinti)) ||
         (baslik !== undefined && EN_AZ.test(normalize(metin)) && !EN_AZ.test(normalize(`${baslik} ${alinti}`))) ||
         (baslik !== undefined && /\d/.test(maddesiz(metin)) && (baskaOlcu(metin, `${kaynak?.sectionTitle} ${baslik} ${alinti}`) || karsitDegisim(metin, `${baslik} ${alinti}`))) ||
-        emirTersine(metin, dayanakMetni) || (kaynak !== undefined && komsuSatirSayisi(metin, alinti, kaynak, soru));
+        emirTersine(metin, dayanakMetni) || basiliTutmaKayip(metin, alinti) || (kaynak !== undefined && komsuSatirSayisi(metin, alinti, kaynak, soru));
       const icerikTamam =
         (!ayniDil || ortusme(metin, referans) >= esik) &&
         (!riskli(metin) || riskDayanakli(metin, dayanakMetni, kaynak)) &&
@@ -1204,6 +1241,12 @@ export function dayanakDenetle(
     }
   }
 
+  const tamCevap = tutulan.join(" ");
+  for (const s of sonuclar)
+    if (s.tutuldu && s.kaynak && s.alinti && modelIstisnasiEksik(tamCevap, s.alinti, s.kaynak, soru ?? "")) {
+      kritikAtildi = true;
+      atilan.push(s.metin);
+    }
   // Red: hiç içerik kalmadı, atılan cümle bir değer/ölçü taşıyordu (yarım talimat yanıltır) ya da cevabın çoğu dayanaksız.
   const red = icerikTutulan === 0 || kritikAtildi || atilan.length > icerikTutulan;
   // Madde numaraları yalnızca LLM'in kendi 1..n listesinden madde atıldıysa yeniden sıralanır; kılavuzun bölüm numarası

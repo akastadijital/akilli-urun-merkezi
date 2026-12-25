@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatRequest } from "@/lib/contracts";
-import { belirsizGider, CEVIRI_DENETIM_MS, ceviriKusuru, cumlelere, CEVIRILI_DUZELTME_SON_MS, CIKIS_CEVIRI_MS, cokDilliCevap, dilTahmini, GIRIS_CEVIRI_MS, sabitMetin } from "./cok-dilli";
+import { belirsizGider, CEVIRI_DENETIM_MS, ceviriKusuru, cumlelere, CEVIRILI_DUZELTME_SON_MS, CIKIS_CEVIRI_MS, cokDilliCevap, dilTahmini, GIRIS_CEVIRI_MS, makineBaglami, sabitMetin } from "./cok-dilli";
 import { EK_DILLER, OLUMSUZ, SABIT } from "./diller";
 import type { LlmIstek, LlmProvider } from "./provider";
 import type { ChatLogEntry, ChunkRecord, ChunkStore } from "./store";
@@ -267,7 +267,7 @@ describe("cokDilliCevap", () => {
       }),
       { store, provider, mod: "tam", sayfaDili: "tr" },
     ))!;
-    expect(cagri[0].istek.user).not.toContain("Arıza tablosu");
+    expect(cagri[0].istek.user.split("<<<MESSAGES")[1]).not.toContain("Arıza tablosu");
     expect(a.lang).toBe("pl");
   });
 
@@ -305,5 +305,33 @@ describe("cokDilliCevap", () => {
     const TAM_CAGRI = 60_000;
     expect(Math.max(GIRIS_CEVIRI_MS + TAM_CAGRI, CEVIRILI_DUZELTME_SON_MS + TAM_CAGRI) + CIKIS_CEVIRI_MS + CEVIRI_DENETIM_MS).toBeLessThan(112_000);
     expect(82_000 + CIKIS_CEVIRI_MS + CEVIRI_DENETIM_MS).toBeLessThan(115_000);
+  });
+});
+
+describe("soru çevirisi makineyi bilir (sınav v0.1.94: çit -> chip blade, testere -> tester)", () => {
+  const testere: ChunkRecord[] = [
+    { id: "t1", pageStart: 1, sectionTitle: "OPERATOR'S MANUAL", partTag: null, isRisk: false, content: `10 INCH PORTABLE TABLE SAW R4540 >>> ${"x ".repeat(400)}` },
+    { id: "t2", pageStart: 23, sectionTitle: "USING THE RIP FENCE", partTag: null, isRisk: false, content: "The rip fence scale." },
+    { id: "t3", pageStart: 24, sectionTitle: "USING THE RIP FENCE (part 2)", partTag: null, isRisk: false, content: "More." },
+  ];
+
+  it("çeviri isteği kılavuzun ilk satırını ve bölüm adlarını taşır; sorunun kendisi ayrı işaretler arasında", async () => {
+    const { provider, cagri } = sahte({ giris: giris("tr", ["What is the widest rip with the fence left of the blade?"]) });
+    await cokDilliCevap(istek("çiti bıçağın soluna takınca en fazla kaç inç kesebiliyorum"), {
+      store: { load: async () => ({ productId: "p", manualLocale: "en", chunks: testere }) }, provider, sayfaDili: "en",
+    });
+    const user = cagri.find((c) => c.tur === "giris")!.istek.user;
+    const [baglam, mesaj] = user.split("<<<MESSAGES");
+    expect(baglam).toContain("TABLE SAW R4540");
+    expect(baglam.match(/USING THE RIP FENCE/g)).toHaveLength(1);
+    expect(mesaj).toContain("çiti bıçağın soluna");
+    expect(baglam).not.toContain("çiti");
+  });
+
+  it("sınırlı ve işaret sızdırmaz: metin içindeki >>> bağlamı kapatamaz", () => {
+    const m = makineBaglami([...testere, ...Array.from({ length: 200 }, (_, i) => ({ ...testere[1], id: `y${i}`, sectionTitle: `Section ${i} ${"a".repeat(80)}` }))]);
+    expect(m.length).toBeLessThan(2800);
+    expect(m).not.toContain(">>>");
+    expect(makineBaglami([])).toBe("");
   });
 });

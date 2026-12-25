@@ -671,3 +671,26 @@ describe("tam kılavuz modu (deney)", () => {
     expect(a?.sources.map((s) => s.pageStart)).toEqual([20]);
   });
 });
+
+describe("temizlik sorusunda fişi çekme uyarısı süzülmez (sınav v0.1.94, Avantco)", () => {
+  const p = (id: string, sectionTitle: string, content: string): ChunkRecord => ({ id, pageStart: 3, sectionTitle, partTag: null, isRisk: true, content });
+  const liste = [
+    p("a", "Safety", "WARNING: BE SURE THE GRINDER IS DISCONNECTED FROM THE POWER SOURCE BEFORE CLEANING."),
+    p("b", "After use", "Do not immerse motor housing in water. Damage to motor can occur."),
+    ...Array.from({ length: 12 }, (_, i) => p(`d${i}`, `Other ${i}`, "Plain text about the hopper and the tray.")),
+  ];
+  const cevap = JSON.stringify({
+    mode: "answer", kind: "info", question: "", options: [], sourceIds: ["b"], warnings: ["U1"],
+    parts: [{ text: "No. Do not immerse the motor housing in water.", quote: "Do not immerse motor housing in water.", id: "b", check: 0 }],
+  });
+  const uyari = async (q: string) =>
+    (await answerQuestion(req(q, { locale: "en" }), { store: { load: async () => ({ productId: "p", chunks: liste, manualLocale: "en" }) }, provider: sahte(cevap).p, mod: "tam" }))!.warning ?? "";
+
+  it("yıkama/durulama sorusu: LLM'in seçtiği 'before cleaning' uyarısı gösterilir", async () => {
+    expect(await uyari("Can I just rinse the motor housing under the tap after work?")).toContain("BEFORE CLEANING");
+    expect(await uyari("is it ok to wash the motor housing")).toContain("BEFORE CLEANING");
+  });
+  it("temizlikle ilgisiz soruda süzgeç eskisi gibi", async () => {
+    expect(await uyari("is the motor housing waterproof")).not.toContain("BEFORE CLEANING");
+  });
+});
