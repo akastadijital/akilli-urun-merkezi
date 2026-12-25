@@ -15,8 +15,12 @@ const NEDEN = /(?:^|[\s|])(?:possible cause|cause|mogliche ursache|ursache|olasi
 
 const duz = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
 
+const DEVAM_EKI = /\s*\((?:continued|cont'?d\.?|fortsetzung|fortgesetzt|devam\w*)\)\s*/giu;
+
 interface Satir {
   belirti: string;
+  /** Belirtinin kılavuzdaki yazılışı. */
+  belirtiHam: string;
   /** Satır ve ona ait devam satırları. */
   satirlar: string[];
 }
@@ -42,7 +46,7 @@ function ayir(metin: string): { giris: string[]; tablo: Satir[] } | null {
     // Tek satırda iki belirti ya da ortada kalan metin: satır sınırı güvenilir değil.
     if (BELIRTI.test(kalan) || (on && tablo.length > 0)) return null;
     if (on) giris.push(on);
-    tablo.push({ belirti: duz(kalan.slice(0, neden.index).replace(/\((?:continued|cont'?d\.?|fortsetzung|fortgesetzt|devam\w*)\)/g, " ")), satirlar: [ham.slice(b.index).trim()] });
+    tablo.push({ belirti: duz(kalan.slice(0, neden.index).replace(/\((?:continued|cont'?d\.?|fortsetzung|fortgesetzt|devam\w*)\)/g, " ")), belirtiHam: ham.slice(b.index + b[0].length, b.index + b[0].length + neden.index).replace(DEVAM_EKI, " ").replace(/[\s|]+/g, " ").trim(), satirlar: [ham.slice(b.index).trim()] });
   }
   return giris.join("\n").length > EN_COK_GIRIS ? null : { giris, tablo };
 }
@@ -108,7 +112,6 @@ export const arizaTablosuVar = (metin: string) => satirAnahtarlari(metin).length
 const COZUM = /(?:^|[\s|])(?:corrective measure|corrective action|correction|resolution|solution|remedy|abhilfe|behebung|losung|cozum)\s*\d*\s*:/;
 /** Kılavuz satırı cevaba bundan uzunsa konmaz. */
 const EN_COK_SATIR = 600;
-const DEVAM_EKI = /\s*\((?:continued|cont'?d\.?|fortsetzung|fortgesetzt|devam\w*)\)\s*/giu;
 
 /**
  * Alıntının içinde geçtiği TEK arıza tablosu satırı, kılavuzun kendi sözleriyle: "Low oil level: Add oil". Altındaki devam ve
@@ -147,6 +150,10 @@ export function alintiBelirtisi(metin: string, alinti: string): string | null {
   const b = new Set((ayir(metin)?.tablo ?? []).filter((s) => duz(s.satirlar.join(" ")).includes(a)).map((s) => s.belirti));
   return b.size === 1 ? [...b][0] : null;
 }
+
+/** Belirtinin kılavuzdaki yazılışı ("Air pressure is too low"). */
+export const belirtiYazilisi = (metin: string, belirti: string): string | null =>
+  ayir(metin)?.tablo.find((s) => s.belirti === belirti)?.belirtiHam || null;
 
 /** Belirti soruya tablodaki bütün öbür belirtilerden daha yakın mı. */
 export function soruBelirtisi(metin: string, belirti: string, soru: string): boolean {

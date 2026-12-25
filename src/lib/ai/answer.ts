@@ -439,6 +439,8 @@ export function dayanaksizSayilar(answer: string, used: ChunkRecord[]): string[]
   const sayfalar = new Set(used.flatMap((c) => parcaSayfalari(c).map(String)));
   const govde = answer
     .replace(/^[ \t]*(?:[-*•][ \t]+)?\d{1,2}[.)][ \t]+(?=\S)/gm, "")
+    // LLM'in madde etiketi ("Check 13:") de biçimdir (canlı v0.1.99, EMAX: 11–13 numaralı etiketler cevabı reddettirdi).
+    .replace(/(^|[.!?:]\s+)(?:check|cause|step|kontrolle|prüfung|ursache|schritt|kontrol|neden|adım)\s+\d{1,2}:(?!\s*\d)/gimu, "$1")
     .replace(/\b(pages?|pp?\.|seiten?|s\.|sayfa(?:da|lar)?)\s*(\d{1,4})\b/giu, (m, _k, n: string) => (sayfalar.has(n) ? "" : m));
   const sayilar = norm(govde).match(/\d+(?:\.\d+)?/g) ?? [];
   return [...new Set(sayilar.filter((n) => !new RegExp(sayiKalibi(n)).test(kaynak)))];
@@ -672,7 +674,7 @@ function parseProviderAnswer(
         if (typeof x !== "object" || x === null) return [];
         const { text, quote, id, check } = x as { text?: unknown; quote?: unknown; id?: unknown; check?: unknown };
         if (typeof text !== "string" || text.trim() === "") return [];
-        // Kontrol numarası olduğu gibi tutulur; geçersizi (kesirli, negatif, 12'den büyük) kontrol kartını kapatır, sıfıra
+        // Kontrol numarası olduğu gibi tutulur; geçersizi (kesirli, negatif, `MAX_KONTROL`den büyük) kontrol kartını kapatır, sıfıra
         // çevrilmez: yoksa bir kontrolün içeriği "her kontrole ait giriş" sayılırdı (güvenlik incelemesi 2026-12-14, Ö1).
         const kontrol = typeof check === "number" && Number.isFinite(check) ? check : 0;
         return [
@@ -718,8 +720,8 @@ function parseProviderAnswer(
   return { answer: metin, used, warnings: secilen, parcalar, alintili };
 }
 
-/** Adım adım kontrolde en çok bu kadar madde (kılavuz arıza tabloları bundan kısa; uzun liste okunmaz). */
-const MAX_KONTROL = 12;
+/** Adım adım kontrolde en çok bu kadar madde (EMAX "air pressure is low" iki durumla 13 neden; uzun liste okunmaz). */
+const MAX_KONTROL = 15;
 
 type CevapAyrik = NonNullable<ReturnType<typeof parseProviderAnswer>>;
 /** LLM'in netleştirici sorusunun ham seçeneği (doğrulanmamış). */
@@ -829,6 +831,8 @@ function kontrolleriKur(
   if (tutulan.some(({ p }) => p.kontrol !== undefined && (!Number.isInteger(p.kontrol) || p.kontrol < 0 || p.kontrol > MAX_KONTROL)))
     return { ok: false, neden: "numara" };
   const giris: string[] = [];
+  /** Listenin belirti adı: girişteki önlemlerin ardında, ilk maddenin hemen önünde durur. */
+  const adlar: string[] = [];
   const maddeler: { no: number; metin: string[]; kaynak: ChunkRecord[]; yer?: [number, number] }[] = [];
   let bekleyen: { metin: string; kaynak?: ChunkRecord }[] = [];
   const ekle = (m: (typeof maddeler)[number], metin: string, kaynak?: ChunkRecord) => {
@@ -838,8 +842,11 @@ function kontrolleriKur(
   for (const { p, s } of tutulan) {
     const no = p.kontrol ?? 0;
     if (no <= 0) {
-      const onlem = !s.giris && onlemMi(s.metin);
-      if (maddeler.length === 0 || onlem) giris.push(s.metin);
+      // Listeyi bölen durum başlığı ("If the storage tank pressure is low …, check these causes:") önlem değildir: yerinde kalır.
+      const durumBasligi = /:\s*$/.test(s.metin) && !enerjiKesmeUyarisi(s.metin) && !cevapRiskli(s.metin) && !ONLEM_SOZU.test(normalize(s.metin));
+      const onlem = !s.giris && !durumBasligi && onlemMi(s.metin);
+      if (s.baslik && maddeler.length === 0) adlar.push(s.metin);
+      else if (maddeler.length === 0 || onlem) giris.push(s.metin);
       if (maddeler.length > 0) bekleyen.push({ metin: s.metin, kaynak: s.kaynak });
       continue;
     }
@@ -876,7 +883,7 @@ function kontrolleriKur(
   }
   return {
     ok: true,
-    intro: parcalariBirlestir([...new Set(giris)]),
+    intro: parcalariBirlestir([...new Set([...giris, ...adlar])]),
     items: maddeler.map((m) => ({ text: parcalariBirlestir(m.metin), sources: m.kaynak.map(toSource) })),
   };
 }
