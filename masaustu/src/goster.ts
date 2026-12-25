@@ -12,8 +12,8 @@ const CEREZ = "aum_goster";
 /** Fotoğraf sorusu birkaç MB olabilir; fazlası okunmadan kesilir. */
 const EN_COK_GOVDE = 12 * 1024 * 1024;
 
-const OKUNAN = [/^\/(?:p|c|demo)\/[^/]/, /^\/gizlilik\/?$/, /^\/api\/(?:export|saglik)$/, /^\/_next\/(?:static|image)(?:\/|$)/, /^\/[^/]+\.(?:ico|png|svg|webmanifest|js)$/, /^\/3d\/[^/]+$/, /^\/model-viewer\//];
-const YAZILAN = /^\/api\/(?:chat|foto|track|servis-ozeti)$/;
+const OKUNAN = [/^\/(?:p|c|demo)\/[^/]/, /^\/gizlilik\/?$/, /^\/api\/(?:export|saglik)$/, /^\/_next\/static(?:\/|$)/, /^\/[^/]+\.(?:ico|png|svg|webmanifest|js)$/, /^\/3d\/[^/]+$/, /^\/model-viewer\//];
+const YAZILAN = /^\/api\/(?:chat|foto|track|servis-ozeti|talep)$/;
 
 /** Vekilden geçebilecek istek mi: yalnızca son kullanıcı sayfaları ve uçları. */
 export function yolIzinli(yontem: string, hedef: string): boolean {
@@ -94,6 +94,9 @@ export function gosterimAc(ip: string, hedefPort: number, bitince: () => void = 
     c.on("close", () => ic.destroy());
     g.pipe(ic);
   });
+  // QR okutmamış cihazlar boş bağlantılarla uygulamayı yormasın.
+  sunucu.maxConnections = 100;
+  sunucu.headersTimeout = 10_000;
   sunucu.on("connection", (s) => {
     soketler.add(s);
     s.on("close", () => soketler.delete(s));

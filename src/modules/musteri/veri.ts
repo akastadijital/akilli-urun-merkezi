@@ -1,6 +1,9 @@
 // Sahip: A. Müşteri sayfası (/musteri/<jeton>): bağlantı ve üreticinin göreceği kılavuz durumu (servis rolü, yalnızca sunucu).
 import { getServiceSupabase } from "@/lib/supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
+import type { UyumGirdisi } from "@/lib/uyum/denetim";
+import { ornekUyumGirdileri, supabaseUyumGirdileri } from "@/lib/uyum/store";
+import { degisiklikler, type DegisiklikAlani } from "@/modules/panel/degisiklikler";
 import { jetonGecerliMi, jetonOzeti } from "@/modules/onay/jeton";
 
 export const musteriAdresi = (site: string | null, jeton: string): string => `${site ?? ""}/musteri/${jeton}`;
@@ -147,4 +150,33 @@ export async function musteriVerisi(firma: string): Promise<MusteriVerisi | null
   } catch {
     return null;
   }
+}
+
+/** Müşterinin görebileceği ürünün uyum girdisi; demo ve başka firmanın ürünü null. Okuma hatasında atar. */
+export async function musteriUyumu(firma: string, urun: string): Promise<UyumGirdisi | null> {
+  if (ornekOrtam()) return ornekUyumGirdileri().find((g) => g.firma.slug === firma && g.urun.slug === urun) ?? null;
+  const sb = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
+  if (!sb) throw new Error("sunucu anahtarı yok");
+  return (await supabaseUyumGirdileri(sb, { slug: urun, firma })).find((g) => g.urun.durum !== "archived") ?? null;
+}
+
+export interface MusteriDegisikligi {
+  id: number;
+  zaman: string;
+  ne: string;
+  kayit: string;
+  urun: string | null;
+  alanlar: DegisiklikAlani[];
+}
+
+/** Firmanın değişiklik geçmişi. Panelde kimin yaptığı (bizim çalışanın adı) ve satış demosu ürünleri gösterilmez. */
+export async function musteriGecmisi(firma: string): Promise<MusteriDegisikligi[] | null> {
+  if (ornekOrtam())
+    return [{ id: 1, zaman: "2 Ara 2026 12:00", ne: "Kılavuz değişti", kayit: "tr Rev. 1.1", urun: "Paketleme Makinesi PK-200", alanlar: [{ ad: "Durum", once: "taslak", sonra: "yayında" }] }];
+  const [v, d] = await Promise.all([musteriVerisi(firma), degisiklikler(firma)]);
+  if (!v || d.durum === "yok") return null;
+  const urunler = new Set(v.urunler.map((u) => u.slug));
+  return d.veri.satirlar
+    .filter((x) => x.urunAdresi === null || urunler.has(x.urunAdresi))
+    .map(({ id, zaman, ne, kayit, urun, alanlar }) => ({ id, zaman, ne, kayit, urun, alanlar }));
 }

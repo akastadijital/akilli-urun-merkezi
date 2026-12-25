@@ -5,6 +5,18 @@ import { expect, test } from "@playwright/test";
 const KIMLIK = { username: "test-admin", password: "test-parola" };
 
 test.describe("/admin (ölçüm hunisi)", () => {
+  test("Talepler: açık olan önce, numara ve konu görünür", async ({ browser }) => {
+    const ctx = await browser.newContext({ httpCredentials: KIMLIK });
+    const page = await ctx.newPage();
+    await page.goto("/admin/talepler");
+    const satirlar = page.getByRole("region", { name: "Talep tablosu" }).locator("tbody tr");
+    await expect(satirlar.first()).toContainText("T-ORNEK2");
+    await expect(satirlar.first()).toContainText("E-12");
+    await expect(satirlar.first().getByRole("button", { name: "Kapat" })).toBeVisible();
+    await expect(satirlar.nth(1).getByRole("button", { name: "Yeniden aç" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
   test("kimliksiz ve yanlış kimlikle 401 + Basic Auth isteği", async ({ request }) => {
     const yok = await request.get("/admin");
     expect(yok.status()).toBe(401);

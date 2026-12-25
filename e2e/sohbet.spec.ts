@@ -435,6 +435,15 @@ test.describe("saha standartları (375px)", () => {
     expect(govde.history.map((h: { text: string }) => h.text)).toEqual(["maszyna stoi, E-12", LEHCE_CEVAP.original.text]);
     await expect(page.getByTestId("servis-ozeti")).toHaveText(OZET);
     const kart = page.getByTestId("servis-karti");
+    // Talep numarası kartta ve mesajda aynı; kayıt ancak düğmeye basınca, konuşma metni olmadan gider.
+    const no = await kart.getByTestId("talep-no").innerText();
+    const talep = page.waitForRequest("**/api/talep");
+    const eposta = kart.getByTestId("servis-eposta");
+    expect(decodeURIComponent((await eposta.getAttribute("href"))!)).toContain(`Talep no: ${no}`);
+    await eposta.click({ noWaitAfter: true });
+    const kayit = (await talep).postData() ?? "";
+    expect(JSON.parse(kayit)).toMatchObject({ no, tur: "servis", productSlug: "pk-200", kodlar: ["E-12"] });
+    expect(kayit).not.toContain("maszyna");
     await expect(kart.getByRole("button", { name: "Kopiuj" })).toBeVisible();
     for (const b of await kart.locator("a, button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await taşma(page)).toBeLessThanOrEqual(0);

@@ -49,6 +49,18 @@ export async function donemSec(arama: Arama): Promise<{ istenen: Donem; donem: D
   return { istenen, donem: kirpilmisDonem(istenen, bugun), bugun };
 }
 
+/** Rapor dışındaki sayfaların üstü: geri bağlantısı, istenirse yazdırma. */
+export function Geri({ jeton, children }: { jeton: string; children?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <Link href={`/musteri/${jeton}`} className={`${BAGLANTI} ${VURGU} inline-flex min-h-11 items-center text-sm`}>
+        ← Ürünlerim
+      </Link>
+      {children}
+    </div>
+  );
+}
+
 /** Son 12 ay (yeniden eskiye). */
 function aylar(bugun: string): { ay: string; ad: string }[] {
   const [y, a] = bugun.split("-").map(Number);

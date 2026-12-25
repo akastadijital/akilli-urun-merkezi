@@ -13,6 +13,7 @@ const OGELER = [
   { ad: "Raporlar", href: "/admin/rapor" },
   { ad: "Uyum", href: "/admin/uyum" },
   { ad: "Gelen kutusu", href: "/admin/gelen-kutusu" },
+  { ad: "Talepler", href: "/admin/talepler" },
   { ad: "İlgi", href: "/admin/ilgi" },
   { ad: "Değişiklikler", href: "/admin/degisiklikler" },
   { ad: "Veri", href: "/admin/veri" },

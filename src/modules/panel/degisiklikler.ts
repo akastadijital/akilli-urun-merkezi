@@ -143,6 +143,7 @@ export interface Degisiklik {
   kayit: string;
   firma: { adres: string; ad: string } | null;
   urun: string | null;
+  urunAdresi: string | null;
   alanlar: DegisiklikAlani[];
 }
 
@@ -189,6 +190,7 @@ export async function degisiklikler(firma: string | null): Promise<Bolum<{ satir
         firma: x.company_slug ? { adres: x.company_slug, ad: firmaAdi.get(x.company_slug) ?? x.company_slug } : null,
         // Ürünün kendi kaydında ad zaten `kayit`tır.
         urun: x.product_slug && x.entity !== "products" ? (urunAdi.get(x.product_slug) ?? x.product_slug) : null,
+        urunAdresi: x.product_slug,
         alanlar: alanlar(x.action, x.changes),
       })),
     },

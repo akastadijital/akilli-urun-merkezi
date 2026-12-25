@@ -6,6 +6,7 @@ import type { PartTag, ProductSlug } from "../../lib/contracts";
 import type { StokDurumu } from "../../lib/parca";
 import type { SayfaDili } from "../../lib/types";
 import { track } from "../olcum";
+import { TalepBaglantisi } from "../talep/TalepBaglantisi";
 import { ayirmaUygula, gorunurlukUygula, parcaCercevesi, sahneBul } from "./gorunurluk";
 import type { Model3D } from "./katalog";
 import { teklifBaglantisi } from "./teklif";
@@ -656,15 +657,18 @@ export function ModelViewer3D({
         </button>
       )}
       {teklifHref && (
-        <a
+        <TalepBaglantisi
           href={teklifHref}
-          target={teklifHref.startsWith("https:") ? "_blank" : undefined}
-          rel="noopener noreferrer"
+          tur="parca"
+          productSlug={productSlug}
+          locale={locale}
+          parca={secili}
+          kaydet={olcum}
           onClick={() => olcum && track({ event: "quote_click", productSlug, locale })}
           className="mt-2 flex min-h-11 items-center justify-center rounded-md border border-white/25 px-4 text-center text-sm font-semibold hover:border-white/50"
         >
           {t.teklif}
-        </a>
+        </TalepBaglantisi>
       )}
 
       <h3 className="etiket mt-3 text-white/75">{t.parcalar}</h3>

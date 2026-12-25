@@ -128,6 +128,8 @@ function temelOrtam(): Record<string, string> {
 
 /** Açık "Telefonda göster" vekili (goster.ts); sunucu kapanınca o da kapanır. */
 let gosterim: Gosterim | null = null;
+/** Açılış sürerken ikinci istek ikinci bir bağlantı açmaz. */
+let gosterimAciliyor = false;
 
 function sunucuyuDurdur(): void {
   gosterim?.kapat();
@@ -180,6 +182,8 @@ async function sunucuyuAc(a: Anahtarlar): Promise<string> {
   s.surec.once("exit", (kod) => {
     cikinca(`Sunucu süreci kapandı (çıkış kodu ${kod}).`);
     if (sunucu?.surec !== s.surec) return;
+    // Sunucu düştü: boşalan portu başka bir program alırsa telefon ona ulaşmasın.
+    gosterim?.kapat();
     erkenCikis = `Sunucu süreci kapandı (çıkış kodu ${kod}).`;
     sunucu = null;
     if (!kasitliDurdurma && !cikiyor && !DUMAN && pencere) {
@@ -698,16 +702,23 @@ function panelKanallari(): void {
     const yol = pencere && !pencere.isDestroyed() ? new URL(pencere.webContents.getURL()).pathname : "";
     if (e.sender !== pencere?.webContents || yol !== "/admin/goster") throw new Error("izin yok");
     if (istenen === "kapat") gosterim?.kapat();
-    if (istenen === "ac" && !gosterim) {
+    if (istenen === "ac" && !gosterim && !gosterimAciliyor) {
+      const hedef = sunucu;
+      if (!hedef) return { neden: "Uygulama sunucusu çalışmıyor." };
       const ip = yerelIp(networkInterfaces());
       if (!ip) return { neden: "Bu bilgisayar bir Wi-Fi ya da yerel ağa bağlı değil." };
+      gosterimAciliyor = true;
       try {
         const g = await gosterimAc(ip, port, () => {
           gosterim = null;
         });
         gosterim = g;
+        // Açılırken sunucu kapandıysa bağlantı da kapanır.
+        if (sunucu !== hedef) g.kapat();
       } catch {
         return { neden: "Yerel ağda bağlantı açılamadı." };
+      } finally {
+        gosterimAciliyor = false;
       }
     }
     return gosterim ? { kok: gosterim.kok, bitis: gosterim.bitis } : null;

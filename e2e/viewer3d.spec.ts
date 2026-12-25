@@ -39,7 +39,13 @@ test.describe("3D parça seçici", () => {
     const quote = page.waitForRequest(
       (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"quote_click"'),
     );
+    const talep = page.waitForRequest("**/api/talep");
     await teklif.click({ noWaitAfter: true });
+    const kayit = JSON.parse((await talep).postData() ?? "{}");
+    expect(kayit).toMatchObject({ tur: "parca", productSlug: "pk-200", parca: "basinc_sensoru", no: expect.stringMatching(/^T-[2-9A-Z]{6}$/) });
+    // Mesajda ve ekranda aynı numara.
+    expect(decodeURIComponent((await teklif.getAttribute("href"))!)).toContain(`Talep no: ${kayit.no}`);
+    await expect(page.getByText(`Talep no: ${kayit.no}`)).toBeVisible();
     expect(JSON.parse((await quote).postData() ?? "{}")).toMatchObject({ event: "quote_click", productSlug: "pk-200" });
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -49,7 +55,7 @@ test.describe("3D parça seçici", () => {
 
   test("satış demosu ölçülmez; kılavuzun onaysız olduğu yazar", async ({ page }) => {
     const olaylar: string[] = [];
-    page.on("request", (r) => r.url().endsWith("/api/track") && olaylar.push(r.postData() ?? ""));
+    page.on("request", (r) => /\/api\/(track|talep)$/.test(r.url()) && olaylar.push(r.postData() ?? ""));
     await page.goto("/demo/ornek-makine/pk-200?sekme=3d&dil=tr");
     // Demo kılavuzunda üretici onayı yoktur: sohbet notu "onaylı kılavuz" demez.
     await expect(page.getByText(/üreticiye onaylatılmamıştır/)).toBeAttached();

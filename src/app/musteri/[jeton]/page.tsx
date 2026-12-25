@@ -50,6 +50,12 @@ async function Icerik({ params }: { params: Promise<{ jeton: string }> }) {
           <Link href={`/musteri/${k.jeton}/rapor`} className={dugme}>
             Aylık rapor
           </Link>
+          <Link href={`/musteri/${k.jeton}/talepler`} className={dugme}>
+            Talepler ve istek gönder
+          </Link>
+          <Link href={`/musteri/${k.jeton}/gecmis`} className={dugme}>
+            Değişiklik geçmişi
+          </Link>
           {yayinda > 0 && (
             <a href={`/musteri/${k.jeton}/paket`} className={dugme}>
               Tüm içeriği indir (zip)
@@ -58,7 +64,7 @@ async function Icerik({ params }: { params: Promise<{ jeton: string }> }) {
         </div>
         {yayinda > 0 && (
           <p className={`mt-3 text-sm leading-relaxed ${SOLUK}`}>
-            Zip dosyası yayındaki bütün kılavuzlarınızı (HTML ve PDF), güvenlik föylerini ve QR kodlarını içerir; kendi sunucunuza koyabilirsiniz.
+            Zip dosyası yayındaki bütün kılavuzlarınızı (HTML ve PDF), güvenlik föylerini, uyum dosyalarını ve QR kodlarını içerir; kendi sunucunuza koyabilirsiniz.
           </p>
         )}
       </section>
@@ -71,7 +77,7 @@ async function Icerik({ params }: { params: Promise<{ jeton: string }> }) {
         ) : (
           <ul className={`mt-2 divide-y ${AYRAC}`}>
             {v.urunler.map((u) => (
-              <Urun key={u.slug} u={u} kok={kok} />
+              <Urun key={u.slug} u={u} kok={kok} jeton={k.jeton} />
             ))}
           </ul>
         )}
@@ -83,7 +89,7 @@ async function Icerik({ params }: { params: Promise<{ jeton: string }> }) {
   );
 }
 
-function Urun({ u, kok }: { u: MusteriUrunu; kok: string }) {
+function Urun({ u, kok, jeton }: { u: MusteriUrunu; kok: string; jeton: string }) {
   const eski = u.kilavuzlar.filter((x) => x.durum === "önceki revizyon");
   const guncel = u.kilavuzlar.filter((x) => x.durum !== "önceki revizyon");
   return (
@@ -97,6 +103,11 @@ function Urun({ u, kok }: { u: MusteriUrunu; kok: string }) {
         </a>
       ) : (
         <p className={`mt-1 text-sm ${SOLUK}`}>Hazırlanıyor, henüz yayında değil</p>
+      )}
+      {u.kilavuzlar.length > 0 && (
+        <Link href={`/musteri/${jeton}/uyum?urun=${u.slug}`} className={`${BAGLANTI} ${VURGU} flex min-h-11 w-fit items-center text-sm`}>
+          2023/1230 uyum dosyası
+        </Link>
       )}
       {guncel.length > 0 ? <Kilavuzlar liste={guncel} /> : <p className={`mt-1 text-sm ${SOLUK}`}>Kılavuz henüz eklenmedi.</p>}
       {eski.length > 0 && (

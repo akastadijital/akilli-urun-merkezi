@@ -7,6 +7,7 @@ import type { OkuyucuKilavuz } from "@/lib/manual/okuyucu";
 import type { Company, Locale, ManualVersion, Product, SayfaDili } from "@/lib/types";
 import { BAYI_METNI, bayiTeklifi, type Bayi } from "@/modules/bayi/metin";
 import { TrackedLink } from "@/modules/olcum";
+import { TalepBaglantisi } from "@/modules/talep/TalepBaglantisi";
 import type { Model3D } from "@/modules/viewer3d/katalog";
 import { CEVRIMDISI_YUVA, CevrimdisiKayit } from "./CevrimdisiKayit";
 import { Ikon } from "./ikonlar";
@@ -67,9 +68,14 @@ export function UrunEkrani({
   const declarationHref = product.declarationUrl
     ? (safeHttpUrl(product.declarationUrl) ?? (product.declarationUrl === "#" ? "#" : null))
     : null;
-  const printedHref = company?.serviceEmail
-    ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(`${t.printedCopy}: ${product.model}`)}`
-    : null;
+  const basiliMesaj = manual ? encodeURIComponent(t.printedMessage(product.name, product.model, dilAdi(manual.locale, dil), manual.revision)) : "";
+  const printedHref = !manual
+    ? null
+    : company?.serviceEmail
+      ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(`${t.printedCopy}: ${product.model}`)}&body=${basiliMesaj}`
+      : company?.serviceWhatsapp
+        ? `https://wa.me/${company.serviceWhatsapp.replace(/\D/g, "")}?text=${basiliMesaj}`
+        : null;
   const logo = safeHttpUrl(company?.logoUrl ?? null);
   const gorsel = safeHttpUrl(product.imageUrl);
   const okuyucu = {
@@ -117,10 +123,10 @@ export function UrunEkrani({
   }
   if (printedHref && !demo) {
     belgeler.push(
-      <a key="basili" href={printedHref} className={BELGE}>
+      <TalepBaglantisi key="basili" href={printedHref} tur="basili" productSlug={product.slug} locale={dil} className={BELGE}>
         <Ikon ad="belge" className="size-4 text-fg-muted" />
         {t.printedCopy}
-      </a>,
+      </TalepBaglantisi>,
     );
   }
 

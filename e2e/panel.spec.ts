@@ -18,7 +18,7 @@ test.describe("/admin/gelisim (panel düzeni ve Gelişim)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Gelişim" })).toBeVisible();
 
     const gezinme = page.getByRole("navigation", { name: "Panel" });
-    await expect(gezinme.getByRole("link")).toHaveText(["Gelişim", "Firmalar", "Ölçüm", "Raporlar", "Uyum", "Gelen kutusu", "İlgi", "Değişiklikler", "Veri"]);
+    await expect(gezinme.getByRole("link")).toHaveText(["Gelişim", "Firmalar", "Telefonda göster", "Ölçüm", "Raporlar", "Uyum", "Gelen kutusu", "Talepler", "İlgi", "Değişiklikler", "Veri"]);
     await expect(gezinme.getByRole("link", { name: "Gelişim" })).toHaveAttribute("aria-current", "page");
     await expect(gezinme.getByRole("link", { name: "Ölçüm" })).not.toHaveAttribute("aria-current", "page");
 

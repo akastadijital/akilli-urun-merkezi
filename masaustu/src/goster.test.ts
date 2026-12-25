@@ -7,7 +7,7 @@ const ag = (address: string) => [{ address, family: "IPv4" as const, internal: f
 
 describe("yolIzinli", () => {
   it.each(["/p/pk-200", "/p/pk-200?sekme=asistan&dil=de", "/c/ornek", "/demo/a/b", "/api/export?slug=x", "/_next/static/a.js", "/3d/pk.glb", "/gizlilik"])("geçer: %s", (y) => expect(yolIzinli("GET", y)).toBe(true));
-  it.each(["/admin", "/admin/firmalar", "/onay/x", "/musteri/x", "/", "/p/../admin", "/p/%2e%2e/admin", "/p/..%2fadmin", "/p/%252e%252e/admin", "//evil/p/x", "/p//admin", "/P\\admin", "/api/alan-adi", "/api/chat", "http://evil/p/x"])("geçmez: %s", (y) => expect(yolIzinli("GET", y)).toBe(false));
+  it.each(["/admin", "/admin/firmalar", "/onay/x", "/musteri/x", "/", "/p/../admin", "/p/%2e%2e/admin", "/p/..%2fadmin", "/p/%252e%252e/admin", "//evil/p/x", "/p//admin", "/P\\admin", "/api/alan-adi", "/_next/image?url=%2Fadmin&w=640&q=75", "/api/chat", "http://evil/p/x"])("geçmez: %s", (y) => expect(yolIzinli("GET", y)).toBe(false));
   it("yalnızca son kullanıcı uçlarına yazılır", () => {
     expect(yolIzinli("POST", "/api/chat")).toBe(true);
     for (const y of ["/p/pk-200", "/admin", "/api/export"]) expect(yolIzinli("POST", y)).toBe(false);

@@ -2,6 +2,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { createSupabaseExportStore } from "@/lib/export/store";
+import { uyumHtml } from "@/lib/uyum/html";
+import { supabaseUyumGirdileri } from "@/lib/uyum/store";
 import type { SayfaDili } from "@/lib/types";
 import { qrPng } from "@/modules/demo/qr-png";
 import { qrMetni } from "@/modules/kurulum/onay";
@@ -33,6 +35,7 @@ export async function teslimVerisi(sb: SupabaseClient, firma: string, site: stri
     if (r.error || !r.data) throw new EksikDosya(yol);
     return new Uint8Array(await r.data.arrayBuffer());
   };
+  const uyum = new Map((await supabaseUyumGirdileri(sb, { firma })).map((g) => [g.urun.slug, uyumHtml(g, kok)]));
   const urunler: TeslimUrunu[] = [];
   for (const p of u.data ?? []) {
     const manuals = (p.manuals ?? []) as { locale: SayfaDili; revision: string; status: string }[];
@@ -49,6 +52,7 @@ export async function teslimVerisi(sb: SupabaseClient, firma: string, site: stri
       ad: p.name as string,
       model: p.model as string,
       kilavuzlar,
+      uyum: uyum.get(p.slug as string),
       model3d: await indir(uc3dYol, "yayin"),
       qr: new Uint8Array(qrPng(qrMetni(kok, p.slug as string), { olcek: 12, kenar: 4 })),
     });
