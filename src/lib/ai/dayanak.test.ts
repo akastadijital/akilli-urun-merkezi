@@ -1,6 +1,6 @@
 // Cümle düzeyinde dayanak denetimi (dayanak.ts, kararlar.md 2026-12-14). Örnekler canlı ölçüm v0.1.47'deki gerçek
 // uydurmalardan: LLM kılavuz adımlarının arasına kılavuzda olmayan "bağlaç adım" ekliyordu.
-import { basiliTutmaKayip, modelIstisnasiEksik, yonEkle } from "./dayanak";
+import { basiliTutmaKayip, beklemeEkle, modelIstisnasiEksik, yonEkle } from "./dayanak";
 import { describe, expect, it } from "vitest";
 import { answerQuestion, dayanaksizSayilar, type TamOlay } from "./answer";
 import {
@@ -1209,5 +1209,29 @@ describe("yonEkle: alıntının ardındaki çevirme yönü düşmez (3M regülat
     expect(yonEkle(soyleyen, [c])).toEqual(soyleyen);
     const son = p("Turn it.", "Turn air regulator counterclockwise.");
     expect(yonEkle(son, [c])[0].metin).toBe("Turn it.");
+  });
+});
+
+describe("beklemeEkle: adımın ardındaki bekleme süresi düşmez (JUKI pedal sensörü)", () => {
+  const ADIM = "Turn OFF the power switch, and turn ON the power switch again to return to the normal mode.";
+  const c: ChunkRecord = { id: "k", pageStart: 46, sectionTitle: "9", partTag: null, isRisk: false, content: `3) ${ADIM} (caution) Be sure to re-turn oN the power switch when one or more seconds have passed after turning it oFF. (If the oN-oFF operation is carried out faster than the above, the setting may not change normally.)` };
+  const calis = (metin: string, alinti: string, k = c) => beklemeEkle(dayanakDenetle([{ metin, alinti, id: "k" }], [k], [k], true, true, "en"));
+  it.each([ADIM, "Turn OFF the power switch, and turn ON the power switch again"])("eklenir: %s", (q) => {
+    const d = calis("Turn OFF the power switch, then turn it ON again.", q);
+    const beklenen = "Turn OFF the power switch, then turn it ON again. Be sure to re-turn ON the power switch when one or more seconds have passed after turning it OFF.";
+    expect(d.metin).toBe(beklenen);
+    expect(d.parcalar[0].metin).toBe(beklenen);
+  });
+  it("uydurma cümle ve ters çevrilmiş yasak eklemeyle aklanmaz", () => {
+    expect(calis("Replace the fuse and reset the pedal sensor, then turn it ON again.", ADIM).red).toBe(true);
+    const y = { ...c, content: "Do not open the cover of the box. Be sure to wait 5 minutes after the power is turned off." };
+    expect(calis("Open the cover of the box.", "Do not open the cover of the box.", y).red).toBe(true);
+  });
+  it("süre zaten söyleniyorsa ya da ardındaki cümle bekleme değilse dokunulmaz", () => {
+    const d = dayanakDenetle([{ metin: ADIM, alinti: ADIM, id: "k" }], [c], [c], true, true, "en");
+    const sureli = { ...d, metin: `${d.metin} Wait one second.` };
+    expect(beklemeEkle(sureli)).toBe(sureli);
+    const y = { ...c, content: "Remove the used oil from the compressor. Let the compressor run for 10 minutes." };
+    expect(calis("Remove the used oil from the compressor.", "Remove the used oil from the compressor.", y).metin).toBe("Remove the used oil from the compressor.");
   });
 });

@@ -14,7 +14,7 @@ import {
   onkosulKarsilaniyor,
   onkosulOgeleri,
   onkosulUyarisi,
-  uyariCumleleri,
+  uyariCumleleri, beklemeliOnkosul,
 } from "./kilavuz-uyarisi";
 import type { LlmIstek, LlmProvider } from "./provider";
 import { detectRisk, riskTurleri } from "./risk";
@@ -562,5 +562,64 @@ describe("iç kablo/konnektör işi: kılavuzun 'önce gücü kes' uyarısı (ca
     expect(a?.warning).toMatch(/page 56/);
     expect(a?.warning).toContain("wait for five minutes or more before connecting the connectors");
     expect(a?.warning).not.toContain("no separate warning");
+  });
+
+  it("s.52'nin kısa uyarısı seçilse de s.56'nın 'fişi çekin, beş dakika bekleyin' uyarısı eklenir", async () => {
+    const p = JSON.parse(readFileSync(join(process.cwd(), "musteriler/juki/juki-ddl8700/islenmis/paket.en.json"), "utf8"));
+    const chunks: ChunkRecord[] = p.parcalar.map((c: Record<string, unknown>, i: number) => ({
+      id: `p${i}`, pageStart: c.sayfaBaslangic, pageEnd: c.sayfaBitis, sectionTitle: c.baslik, partTag: null, isRisk: c.risk, content: c.metin,
+    }));
+    const kaynak = chunks.find((c) => c.content.includes("Connect the cord properly") && c.content.includes("CN37"))!;
+    const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks }) };
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async (i: LlmIstek) => {
+        const no = /\[(U\d+) \| page 5[12][^\]]*\] [^\n]*before connecting the connector/i.exec(i.system)?.[1];
+        expect(no).toBeDefined();
+        return JSON.stringify({ mode: "answer", kind: "steps", parts: [{ text: "Connect the cord properly.", quote: "Connect the cord properly.", id: kaynak.id, check: 0 }], sourceIds: [kaynak.id], warnings: [no], question: "", options: [] });
+      },
+    };
+    const a = await answerQuestion({ productSlug: "juki-ddl8700", locale: "en", sessionId: "kablo-test-2", question: "presser foot does not go up with the auto lifter" }, { store, provider, mod: "tam" });
+    expect(a?.warning).toContain("wait for five minutes or more before connecting the connectors");
+    expect(a?.warning).toMatch(/page 5[12]/);
+  });
+
+  it("pedal nötr düzeltmesi: 'bir saniye geçmeden açmayın' cümlesi cevaba ve adımlara eklenir (JUKI s.46)", async () => {
+    const p = JSON.parse(readFileSync(join(process.cwd(), "musteriler/juki/juki-ddl8700/islenmis/paket.en.json"), "utf8"));
+    const chunks: ChunkRecord[] = p.parcalar.map((c: Record<string, unknown>, i: number) => ({
+      id: `p${i}`, pageStart: c.sayfaBaslangic, pageEnd: c.sayfaBitis, sectionTitle: c.baslik, partTag: null, isRisk: false, content: c.metin,
+    }));
+    const adim = "Turn OFF the power switch, and turn ON the power switch again to return to the normal mode.";
+    const id = chunks.find((c) => c.pageStart === 46 && c.content.includes(adim))!.id;
+    const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks }) };
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async () =>
+        JSON.stringify({ mode: "answer", kind: "steps", parts: [
+          { text: "1. Pressing switch 4, turn ON the power switch.", quote: "Pressing switch 4, turn ON the power switch.", id, check: 0 },
+          { text: "2. Turn OFF the power switch, then turn it ON again to return to normal mode.", quote: adim, id, check: 0 },
+        ], sourceIds: [id], warnings: [], question: "", options: [] }),
+    };
+    const a = await answerQuestion({ productSlug: "juki-ddl8700", locale: "en", sessionId: "pedal-test", question: "machine keeps running after i release the pedal" }, { store, provider, mod: "tam" });
+    expect(a?.answer).toMatch(/normal mode\. Be sure to re-turn ON the power switch when one or more seconds have passed after turning it OFF\.$/);
+    expect(JSON.stringify(a?.steps)).toContain("one or more seconds");
+    expect(a?.warning ?? "").not.toContain("Warning sound");
+  });
+
+  it("'Warning sound' makinenin sesidir, uyarı cümlesi değildir; gerçek uyarı kalır", () => {
+    expect(uyariCumleleri('Warning sound "blips" and the correct compensation value is not displayed.')).toEqual([]);
+    expect(uyariCumleleri("If the warning lamp lights, do not touch the hot nozzle, it may cause burns.")).toHaveLength(1);
+    expect(uyariCumleleri("WARNING: Do not touch the hot surface.")).toHaveLength(1);
+    expect(uyariCumleleri("WARNING Light from the welding arc may cause blindness.")).toHaveLength(1);
+    expect(uyariCumleleri("CAUTION Signal bystanders before you start the engine.")).toHaveLength(1);
+  });
+
+  it("bekleme isteyen uyarı yalnız aynı işe ve bekleme anlatıyorsa eklenir", () => {
+    const k = (content: string): ChunkRecord => ({ id: content.slice(0, 20), pageStart: 3, sectionTitle: "Wartung", partTag: null, isRisk: false, content });
+    const dene = (uyari: string, is: string) => { const c = k(uyari); return beklemeliOnkosul([c], [c], [is], {}, [])?.metin; };
+    const duse = "Vor dem Wechseln der Düse den Netzstecker ziehen und 30 Minuten warten.";
+    expect(dene(duse, "Wechseln Sie die Düse.")).toBe(duse);
+    expect(dene(duse, "Wechseln Sie den Keilriemen.")).toBeUndefined();
+    expect(dene("Before cleaning the pump, run the pump for 5 minutes, then turn off the power.", "Clean the pump.")).toBeUndefined();
   });
 });
