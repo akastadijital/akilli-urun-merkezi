@@ -592,7 +592,7 @@ export function fazUzmanUyarisi(talimatlar: string[], gosterilen: string, chunks
  * kılavuzun kapsamı bu işi adlandıran enerji kesme uyarısı gösterilir. Menü/ayar ekranı işi ve sarf malzemesi (filament, USB,
  * kâğıt, kutu…) sayılmaz: "Unload the filament" ısıtılmış makinede yapılır, "fişi çekin" demek çelişki olur.
  */
-export type IsTuru = "ayar" | "yaglama" | "temizlik" | "degistirme";
+export type IsTuru = "ayar" | "yaglama" | "temizlik" | "degistirme" | "baglanti";
 
 /** İş fiilleri (normalize edilmiş metin; tr/en/de). */
 const IS_FIILLERI: [IsTuru, RegExp][] = [
@@ -609,7 +609,22 @@ const IS_FIILLERI: [IsTuru, RegExp][] = [
     "degistirme",
     /\b(replac\w*|install\w*|remov\w*|disassembl\w*|reassembl\w*|dismantl\w*|repair\w*|swap\w*|take (it |them )?(off|apart|out)|degistir\w*|sokun\w*|sokup|takin|takiniz|cikarin|cikariniz|cikartin|cikartiniz|onar\w*|monte edin\w*|ersetz\w*|austausch\w*|tauschen|wechseln|gewechselt|ausbau\w*|einbau\w*|demontier\w*|montier\w*|reparier\w*|abnehmen|entfern\w*)\b/,
   ],
+  // Makinenin iç kablosu/konnektörü (canlı ölçüm v0.1.95, JUKI kaldırıcı: "Connect the cord properly" cevabı, kılavuzun s.56
+  // "turn the power OFF, unplug … before connecting the connectors" uyarısı olmadan "ayrı uyarı yok" diyordu).
+  [
+    "baglanti",
+    /\b(?:re-?connect|connect|disconnect|unplug|plug in|re-?seat|insert|attach|detach|unhook|remov|pull(?: out| off)?|chang|set|mov)(?:e|es|ed|ing|s|ting)?\b[^.;]{0,50}\b(?:connectors?|cords?|cables?|wires?|wiring|harness(?:es)?|jumpers?|plugs?|terminals?|cn ?\d+)\b|\b(?:connectors?|cords?|cables?|wires?|jumpers?|cn ?\d+)\b[^.;]{0,30}\b(?:be|is|are) (?:properly |correctly |firmly )?(?:re|dis)?connected\b|\b(?:kon+ektor|kablo|soket|jumper|klemens)\p{L}*[^.;]{0,50}\b(?:bagla|tak(?!im|ip et)|cikar|sok(?:un|up|unuz|mel|ul)|degistir|ayir)\p{L}*|\b\p{L}*(?:stecker|kabel|steckverbind\p{L}*|leitung(?:en)?|jumper|klemmen?)\p{L}*\b[^.;]{0,50}\b(?:anschlie\p{L}*|angeschlossen|einsteck\p{L}*|eingesteckt|verbinden|abzieh\p{L}*|abgezogen|trennen|umsteck\p{L}*|absteck\p{L}*|losen|stecken|abklemm\p{L}*)\b|\b(?:schlie(?:ss|ß)en|verbinden|stecken|ziehen|trennen|losen|klemmen) sie\b[^.;]{0,50}\b\p{L}*(?:stecker|kabel|leitung|jumper|klemmen?)\p{L}*/u,
+  ],
 ];
+
+/**
+ * Besleme fişi/kablosu ve veri kablosu makinenin iç bağlantısı değildir: "Plug in the power cord", "fişi prize takın", "connect
+ * the USB cable" işinde "önce fişi çekin" çelişki olur; "disconnect the power cord" ise zaten önlemin kendisidir.
+ * Prize takma ("connect the cord to a grounded outlet", "kabloyu prize takın") da aynı.
+ */
+const PRIZE = /\b(?:in|into|to) (?:(?!and\b|then\b)\p{L}+ ){0,3}(?:outlets?|receptacles?|wall sockets?|mains|power source)\b|\bpriz(?:e|ine|lere)\b|\b(?:in|an) (?:die|eine|der|einer) \p{L}*steckdose\b/u;
+const BESLEME_VERI_KABLOSU =
+  /\b(?:(?:power|supply|mains|electrical|extension|usb|ethernet|network|lan|hdmi|data)[ -]+(?:supply )?(?:cords?|cables?|plugs?|wires?)|(?:elektrik|guc|besleme|sebeke|uzatma|usb|ag|veri) (?:kablo|fis)\p{L}*|(?:netz|strom|usb|daten|verlangerungs|netzwerk)-?(?:stecker|kabel)\p{L}*)/gu;
 
 /**
  * Menü/ekran/parametre işi: makine üzerinde elle iş değildir ("Adjust Live Z", "set function setting No. 37"). Ekran yalnızca
@@ -633,7 +648,7 @@ const SARF_NESNE =
  * "Always lubricate the pivot points …" iş sayılmıyordu). Diğer dillerde ve LLM cevabında bu süzgeç yok (şüphede uyar).
  */
 const EN_IS_EMRI =
-  /(^|[,;:]\s*|\b(?:and|then|first|next|now|finally|also|always|never|you must|you should|you need to|you have to|be sure to|make sure to|make sure you|remember to|do not forget to|it is necessary to|(?:every|each)\s+(?:\d+\s+)?[a-z]+)\s+)(?:\d{1,2}[.)]\s*|[•▪●*\-–]\s*)?(?:please\s+)?(?:[a-z]+ly\s+)?(adjust|readjust|re-adjust|realign|align|re-tension|tension|retighten|tighten|loosen|reposition|lubricate|grease|oil|add|refill|top up|fill|clean|wipe|wash|flush|blow|rinse|replace|install|remove|disassemble|reassemble|dismantle|repair|swap|take)\b/;
+  /(^|[,;:]\s*|\b(?:and|then|first|next|now|finally|also|always|never|you must|you should|you need to|you have to|be sure to|make sure to|make sure you|remember to|do not forget to|it is necessary to|(?:every|each)\s+(?:\d+\s+)?[a-z]+)\s+)(?:\d{1,2}[.)]\s*|[•▪●*\-–]\s*)?(?:please\s+)?(?:[a-z]+ly\s+)?(adjust|readjust|re-adjust|realign|align|re-tension|tension|retighten|tighten|loosen|reposition|lubricate|grease|oil|add|refill|top up|fill|clean|wipe|wash|flush|blow|rinse|replace|install|remove|disassemble|reassemble|dismantle|repair|swap|take|connect|reconnect|disconnect|unplug|plug in|reseat|re-seat|attach|detach|unhook|pull|change|set|move|insert)\b/;
 export function isEmriBasta(cumle: string, dil: "tr" | "en" | "de"): boolean {
   return dil !== "en" || EN_IS_EMRI.test(normalize(cumle).trim());
 }
@@ -647,7 +662,10 @@ export function isTurleri(talimatlar: string[]): Set<IsTuru> {
     const n = ` ${normalize(t)} `;
     if (YAZILIM_ISI.test(n)) continue;
     const kalan = n.replace(SARF_NESNE, " ").replace(FISE_TAKMA, " ");
-    for (const [tur, re] of IS_FIILLERI) if (re.test(kalan)) sonuc.add(tur);
+    for (const [tur, re] of IS_FIILLERI) {
+      if (tur === "baglanti" && PRIZE.test(kalan)) continue;
+      if (re.test(tur === "baglanti" ? kalan.replace(BESLEME_VERI_KABLOSU, " ") : kalan)) sonuc.add(tur);
+    }
   }
   return sonuc;
 }
@@ -663,6 +681,10 @@ const KAPSAM: [IsTuru, RegExp][] = [
   ["yaglama", /\b(lubricat\w*|oiling|yaglama\w*|schmier\w*)\b/],
   ["temizlik", /\b(clean\w*|temizl\w*|reinig\w*)\b/],
   ["degistirme", /\b(replac\w*|install\w*|disassembl\w*|chang\w* (the )?(blades?|belts?|needles?|filters?|accessor\w*|part\w*)|degistir\w*|sokme\w*|montaj\w*|austausch\w*|wechsel\w*|montage\w*|demontage\w*)\b/],
+  [
+    "baglanti",
+    /\b(?:(?:dis|re)?connecting (?:the |any |a )?(?:\w+ )?(?:connectors?|cords?|cables?|wires?|wiring)|(?:konnektor|kablo|soket)\p{L}* (?:\p{L}+ )?(?:bagla|tak|cikar|sok)\p{L}*|anschlie\p{L}* (?:der|des|von) \p{L}*(?:stecker|kabel)\p{L}*|\p{L}*(?:stecker|kabel)\p{L}* (?:\p{L}+ )?(?:anschlie|verbind|einsteck|abzieh)\p{L}*)/u,
+  ],
 ];
 
 /** Enerji kesme uyarısının kapsadığı işler: "hepsi" (bakım/servis), işler kümesi ya da önkoşul değilse null. */
@@ -671,7 +693,7 @@ export function onkosulKapsami(metin: string): "hepsi" | Set<IsTuru> | null {
   const n = ` ${normalize(metin)} `;
   if (VERI_KAYBI.test(n) || !ONKOSUL_ANI.test(n)) return null;
   if (KAPSAM_GENEL.test(n)) return "hepsi";
-  const turler = new Set(KAPSAM.filter(([, re]) => re.test(n)).map(([t]) => t));
+  const turler = new Set(KAPSAM.filter(([t, re]) => re.test(t === "baglanti" ? n.replace(BESLEME_VERI_KABLOSU, " ") : n)).map(([t]) => t));
   return turler.size > 0 ? turler : null;
 }
 
@@ -832,6 +854,9 @@ export function onkosulUyarisi(
   return adaylar[0].uyari;
 }
 
+/** Kablo dışında parça değişimi de anlatan fiil. */
+const PARCA_DEGISIMI = /\b(?:replac|install|degistir|ersetz|austausch|wechsel|tausch|repair|onar)\p{L}*/u;
+
 /**
  * Önkoşulun nesnesi nerede aranır (güvenlik incelemesi 2026-12-15, madde 2). Talimat cevap dilindedir, kapsam nesnesi kılavuz
  * dilinde ("needle"): TR/DE cevapta nesne, talimatın dayandığı kılavuz alıntısında (`metinler[i]`, kılavuz dilinde) aranır;
@@ -857,7 +882,12 @@ function isListesi(talimatlar: string[], nesne: NesneKaynagi): Is[] {
  */
 export function onkosulKarsilaniyor(metin: string, talimatlar: string[], nesne: NesneKaynagi = {}): boolean {
   if (!enerjiKesmeUyarisi(metin) || VERI_KAYBI.test(` ${normalize(metin)} `)) return false;
-  const isler = isListesi(talimatlar, nesne);
+  const hepsi = isListesi(talimatlar, nesne);
+  // Karışık işte ("Replace the needle and reconnect the cable") yalnız kabloyu kapsayan uyarı öteki işi karşılamış sayılmaz.
+  // "Kabloyu takın", "remove the connector" sökme/takma fiiliyle de yalnız kablo işidir.
+  const yalnizKablo = (x: Is) => x.turler.has("baglanti") && [...x.turler].every((t) => t === "baglanti" || (t === "degistirme" && !PARCA_DEGISIMI.test(x.n)));
+  const oteki = hepsi.filter((x) => !yalnizKablo(x));
+  const isler = oteki.length > 0 ? oteki.map((x) => ({ ...x, turler: new Set([...x.turler].filter((t) => t !== "baglanti")) })) : hepsi;
   return isler.length === 0 || onkosulIseUyar(metin, isler, true);
 }
 
@@ -872,11 +902,14 @@ function onkosulIseUyar(metin: string, isler: Is[], yerel: boolean): boolean {
   const ogeler = onkosulOgeleri(metin);
   if (ogeler === "hepsi") return true;
   if (ogeler) {
-    return ogeler.some((o) =>
+    const uyar = ogeler.some((o) =>
       isler.some(
         (x) => x.turler.has(o.tur) && (x.joker || !o.nesneler || o.nesneler.some((ad) => new RegExp(`\\b${ad}`).test(x.n))),
       ),
     );
+    // Yalnız kabloyu adlandıran önkoşul bölüm içinde kapsamsız gibi de okunur ("Turn the printer off and unplug it before
+    // checking or reconnecting the wiring" aynı bölümdeki fan değişimine de uygulanır; güvenlik denetimi 2026-12-25, kritik).
+    if (uyar || !yerel || !ogeler.every((o) => o.tur === "baglanti")) return uyar;
   }
   if (!yerel) return false;
   // "TURN OFF POWER before attempting to move pump": önkoşul başka bir işe bağlı.
