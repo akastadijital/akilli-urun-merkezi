@@ -5,7 +5,7 @@
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
 import { tablosuz } from "@/lib/manual/tablo";
 import { alintiMetni, MAX_ALINTI } from "./alinti-pencere";
-import { arizaSatirlari, arizaTablosuVar, aynenGeciyor } from "./ariza-tablosu";
+import { arizaSatirlari, arizaTablosuVar, aynenGeciyor, tabloSatirinda } from "./ariza-tablosu";
 import { yordamParcalari } from "./yordam-devami";
 import type { ChatAnswer, ChatCheck, ChatRequest, ChatSource, ChatStep } from "@/lib/contracts";
 import type { Locale } from "@/lib/types";
@@ -36,6 +36,7 @@ import {
   temasNesneleri,
   enerjiKesmeUyarisi,
   ONLEM_SOZU,
+  UZAK_DUR,
   uyariCumleleri,
   isEmriBasta,
   isTurleri,
@@ -843,7 +844,7 @@ function kontrolleriKur(
     const no = p.kontrol ?? 0;
     if (no <= 0) {
       // Listeyi bölen durum başlığı ("If the storage tank pressure is low …, check these causes:") önlem değildir: yerinde kalır.
-      const durumBasligi = /:\s*$/.test(s.metin) && !enerjiKesmeUyarisi(s.metin) && !cevapRiskli(s.metin) && !ONLEM_SOZU.test(normalize(s.metin));
+      const durumBasligi = /:\s*$|^\s*(?:situation|case|durum|fall)\s*:/i.test(s.metin) && !enerjiKesmeUyarisi(s.metin) && !cevapRiskli(s.metin) && !ONLEM_SOZU.test(normalize(s.metin));
       const onlem = !s.giris && !durumBasligi && onlemMi(s.metin);
       if (s.baslik && maddeler.length === 0) adlar.push(s.metin);
       else if (maddeler.length === 0 || onlem) giris.push(s.metin);
@@ -861,7 +862,7 @@ function kontrolleriKur(
     // dursa bile (güvenlik incelemesi 2026-12-14, K-b).
     // İstisna: riskli konuyu yalnızca anan "neden: çözüm" maddesi (canlı v0.1.75, EMAX düşük basınç: üç kontrol girişte de
     // yazıyordu). Madde yerinde kalır, uyarı şeridi değişmez.
-    if (!s.giris && onlemMi(s.metin) && !yalinNedenCozum(s.metin)) {
+    if (!s.giris && onlemMi(s.metin) && !yalinNedenCozum(s.metin) && !tabloMaddesi(s)) {
       // Kılavuz satırıyla yazılan madde: girişe yalnız satırın uyarısı çıkar, adımları maddede kalır.
       const uyari = s.satir ? uyariCumleleri(s.metin) : [];
       giris.push(...(uyari.length > 0 ? uyari : [s.metin]));
@@ -921,6 +922,18 @@ function adimlariKur(cumlelerK: ParcaSonucu[], dil: Locale): ChatStep[] {
 /** Cümle bir önlem/risk ifadesi mi (enerji kesme, kılavuz risk sözlüğü, soru kalıbı, cevap önlem sözlüğü). */
 const riskliMetin = (t: string) => detectRisk(t) || soruRiskli(t) || cevapRiskli(t);
 const onlemMi = (t: string) => enerjiKesmeUyarisi(t) || riskliMetin(t);
+/** Durum bildiren "not" ("valve not opening", "if it is not") ve parça adları ("drain trap", "after cooler"): önlem değildir. */
+const DURUM_SOZU = /(?<!\b(?:do|must|should|shall|can|could|may|will|and|or)\s)(?<=[\p{L}\p{N})]\s)not\b(?!\s+(?:allowed|permitted|to\b))|\b(?:drain (?:trap|line|pip\w*)|trap drain|(?:after ?)?cooler)\b/gu;
+/**
+ * Dayanağı arıza tablosunun bir satırı olan ve önlem söylemeyen madde: riskli konuyu yalnızca anar ("Circuit breaker not at
+ * correct setting: …", "Adjust the belt tension.", "bypass dryer if available"), girişte tekrarlanmaz (canlı v0.1.100). Yerinde
+ * kalır, uyarı şeridi değişmez. Şüphede false.
+ */
+const tabloMaddesi = (s: ParcaSonucu) => {
+  if (!s.kaynak || !s.alinti || !tabloSatirinda(s.kaynak.content, s.alinti) || enerjiKesmeUyarisi(s.metin)) return false;
+  const n = normalize(s.metin).replace(DURUM_SOZU, " ");
+  return !ONLEM_SOZU.test(n) && !UZAK_DUR.test(n) && !ZORUNLULUK.test(n);
+};
 /** "Neden: çözüm" biçiminde, önlem söylemeyen arıza maddesi. Şüphede false: cümle girişte de gösterilir. */
 const yalinNedenCozum = (t: string) =>
   /^[^:]{3,90}: \S/.test(t.trim()) && !enerjiKesmeUyarisi(t) && !cevapRiskli(t) && !ONLEM_SOZU.test(normalize(t));

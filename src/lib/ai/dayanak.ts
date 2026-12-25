@@ -8,7 +8,7 @@ import { alintiTablodaMi, karisikTabloBolgeleri } from "@/lib/manual/tablo";
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
 import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, type RiskTuru } from "./risk";
-import { enerjiKesmeUyarisi, ONLEM_SOZU, talimatMi } from "./kilavuz-uyarisi";
+import { enerjiKesmeUyarisi, ONLEM_SOZU, talimatMi, UZAK_DUR } from "./kilavuz-uyarisi";
 
 type Dil = "tr" | "en" | "de";
 
@@ -148,11 +148,12 @@ const belirtiyleSatirda = (metin: string, satir: { metin: string; belirti: strin
   );
 };
 
+/** Cümlenin sözcükleri (kısalar aynen, uzunlar kök) ve sayıları. */
+const cumleSozleri = (t: string) => (normalize(t).match(/\p{L}{2,}|\d+(?:[.,]\d+)?/gu) ?? []).map((w) => (/^\p{L}{4,}/u.test(w) ? kok(w) : w));
 /** Cümle belirtinin bütün sözcüklerini taşıyor mu; kısa ama anlam taşıyanlar ("air", "too", "low") dahil. */
 const durumunuSoyler = (metin: string, belirti: string) => {
-  const sozler = (t: string) => (normalize(t).match(/\p{L}{2,}/gu) ?? []).map((w) => (w.length >= 4 ? kok(w) : w));
-  const m = new Set(sozler(metin));
-  const b = sozler(belirti).filter((w) => w !== "in" && !BASLIK_KISA.has(w));
+  const m = new Set(cumleSozleri(metin));
+  const b = cumleSozleri(belirti).filter((w) => w !== "in" && !BASLIK_KISA.has(w));
   return b.length > 0 && b.every((w) => m.has(w));
 };
 
@@ -1424,6 +1425,22 @@ export function dayanakDenetle(
     icerikTutulan++;
     if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
   }
+  // Kılavuz satırı yazılan maddede LLM'in o satırı yineleyen cümlesi bir daha yazılmaz ("Cord … not connected …: Connect the cord
+  // properly. Connect the cord properly.", canlı v0.1.100). Yalnız bütün sözcükleri satırda olan ve önlem söylemeyen cümle.
+  let yinelenen = false;
+  for (const [i, s] of sonuclar.entries()) {
+    if (!s.satir || !parcalar[i].kontrol) continue;
+    const satirSoz = new Set(cumleSozleri(s.metin));
+    for (const [j, y] of sonuclar.entries())
+      if (
+        y.tutuldu && !y.giris && !y.satir && y.kaynak === s.kaynak && parcalar[j].kontrol === parcalar[i].kontrol &&
+        onlemSozleri(y.metin).size === 0 && !UZAK_DUR.test(normalize(y.metin)) && !enerjiKesmeUyarisi(y.metin) &&
+        cumleSozleri(maddesiz(y.metin)).every((w) => satirSoz.has(w) || BASLIK_KISA.has(w))
+      ) {
+        sonuclar[j] = { metin: "", tutuldu: false, giris: false };
+        yinelenen = true;
+      }
+  }
   // Atılan başlığın yerine, altındaki maddelerin ortak belirtisi kılavuzdaki adıyla yazılır: hangi durumun nedenleri olduğu
   // görünür kalır, iki durumun maddeleri karışmaz. Belirtisi başka olan madde kendi durumunu kendisi adlandırmalı.
   let baslikYazildi = false;
@@ -1454,7 +1471,7 @@ export function dayanakDenetle(
     sonuclar[i] = { metin: `${ad}:`, tutuldu: true, giris: true, baslik: true };
     baslikYazildi = true;
   }
-  if (yazilan.size > 0 || baslikYazildi) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
+  if (yazilan.size > 0 || baslikYazildi || yinelenen) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
   if (kritikler.size > 0) kritikAtildi = true;
 
   const tamCevap = tutulan.join(" ");

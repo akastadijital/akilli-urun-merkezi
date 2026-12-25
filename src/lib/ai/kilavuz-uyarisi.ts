@@ -475,6 +475,8 @@ const KAPATILAN =
 /** Önlem, yasak ya da uyarı işareti: basınç boşaltma, soğuma, koruyucu donanım dahil (tr/en/de, normalize metin; güvenlik incelemesi 2026-12-21). */
 export const ONLEM_SOZU =
   /\b(?:never|not|cannot|don'?t|can'?t|mustn'?t|shouldn'?t|avoid|before|until|warning|caution|danger|important|reliev\w*|releas\w*|depressur\w*|vent|bleed|drain\w*|cool\w*|hot|wear|gloves?|glasses|goggles|qualified|nicht|niemals|nie|kein\w*|bevor|vor|bis|warnung|achtung|vorsicht|gefahr|wichtig|entlast\w*|ablassen|abkuhl\w*|heiss\w*|handschuh\w*|schutz\w*|fachkraft|asla|sakin|once|kadar|uyari|dikkat|tehlike|onemli|bosalt\w*|tahliye|sogu\w*|sicak\w*|eldiven\w*|gozluk\w*|koruyucu\w*|yasak\w*|yetkili)\b|\p{L}+m[ae](?:y[iu]n(?:[iu]z)?|m[ae]l[iu]\w*)\b/u;
+/** ONLEM_SOZU dışında kalan uzak durma, bekleme, önkoşul ve tehlikeli durum sözleri. */
+export const UZAK_DUR = /\b(?:keep|stay|clear of|away|precaution\w*|hazard\w*|injur\w*|lock\w*|tag|guard\w*|under (?:pressure|tension|load)|high voltage|burn\w*|only|first|authori[sz]ed|fernhalten|fern|unter (?:druck|spannung)|hochspannung|nur|zuerst|wait\w*|after|without|discharg\w*|empty|warten|nachdem|ohne|drucklos|spannungsfrei|olmadan|bekle\w*|sonra|uzak|altinda|yalnizca|sadece|mutlaka)\b/;
 
 /**
  * Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. Bilinen uyarı cümlesinin türü içindir. Emir
