@@ -737,7 +737,7 @@ describe("adım adım kontrol", () => {
     ];
     const buyuk = [
       { text: "The needle may not be installed correctly: insert it fully with the long groove facing left.", quote: "Insert the needle fully with the long groove facing left", id: "t3", check: 1 },
-      { text: "The needle may be too thin for the thread: use a thicker needle.", quote: "The needle is too thin for the thread. Use a thicker needle", id: "t3", check: 13 },
+      { text: "The needle may be too thin for the thread: use a thicker needle.", quote: "The needle is too thin for the thread. Use a thicker needle", id: "t3", check: 16 },
     ];
     for (const parts of [ters, buyuk]) {
       const olaylar: TamOlay[] = [];
