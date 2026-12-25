@@ -184,3 +184,15 @@ describe("metinsiz bölüm (talimat yalnızca görselde)", () => {
     expect(kodlar(p)).not.toContain("metinsiz-bolum");
   });
 });
+
+describe("kopyalanmış yordam (Prusa s.49: nozul değiştirme bölümünde temizlik adımları)", () => {
+  const adim = "1. Heat the nozzle according to the filament you want to print from and wait until it is hot enough. 2. Push an acupuncture needle into the nozzle from below, between one and two centimetres deep.";
+  const parca = (baslik: string, metin: string, s: number) => ({ baslik, sayfaBaslangic: s, sayfaBitis: s, metin, parcaEtiketi: null, risk: true });
+  const kopya = (a: string, b: string, m2 = adim) =>
+    kaliteDegerlendir({ parcalar: [parca(a, adim, 1), parca(b, m2, 2)], hataKodlari: [] } as unknown as Parameters<typeof kaliteDegerlendir>[0]).bulgular.some((x) => x.kod === "kopya-adim");
+  it("başka bölümün adımları aynen geçiyorsa bildirir", () => {
+    expect(kopya("9.12. Nozzle cleaning", "9.13. Replacing the nozzle")).toBe(true);
+    expect(kopya("9.12.1. Little filament", "9.12.2. No filament")).toBe(false);
+    expect(kopya("9.12. Nozzle cleaning", "9.13. Replacing the nozzle", "1. Loosen the grub screw on the heater block with the wrench. 2. Unscrew the old nozzle and put the new one in place.")).toBe(false);
+  });
+});

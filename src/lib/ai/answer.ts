@@ -57,6 +57,7 @@ import {
   metniParcala,
   parcalariBirlestir,
   secenekDayanagi,
+  yonEkle,
   type CevapParcasi,
   type DayanakSonucu,
   type ParcaSonucu,
@@ -1422,6 +1423,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   type Kabul = { ok: true; d: DayanakSonucu } | { ok: false; atilan: string[]; sayilar: string[] };
   const dayanakliKabul = (parsed: CevapAyrik, adaylar: ChunkRecord[]): Kabul => {
     hamaEkle(parsed.answer);
+    if (ayniDil && parsed.alintili) parsed = { ...parsed, parcalar: yonEkle(parsed.parcalar, adaylar) };
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
     const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale, [req.question, ...earlier].join(" "));
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");

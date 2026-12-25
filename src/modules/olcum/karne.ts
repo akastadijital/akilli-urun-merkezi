@@ -130,7 +130,7 @@ const UYUM_ISI: Record<UyumKodu, string> = {
   indirme: "Üreticinin kılavuz PDF'i eklenmeli",
   dil: "Satış yapılan ülkelerin dilleri tamamlanmalı",
   erisim: "Ürün ve kılavuzu yayına alınmalı",
-  basili: "Basılı kopya için servis e-postası eklenmeli",
+  basili: "Basılı kopya için servis e-postası ya da WhatsApp eklenmeli",
   guvenlik: "Güvenlik bölümleri gözden geçirilmeli",
   beyan: "AB uygunluk beyanı denetlenmeli",
   servis: "Servis iletişimi eklenmeli",

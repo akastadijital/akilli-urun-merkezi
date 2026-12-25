@@ -64,7 +64,7 @@ describe("karneKur", () => {
       [urun("A-1", {}, null), urun("B-1", {}, null)],
     );
     expect(k.isler[0]).toMatch(/^Sahadan 2 kez emniyet donanımını devre dışı bırakma isteği geldi; asistan reddetti\./);
-    expect(k.isler[1]).toMatch(/^A-1, B-1 · Basılı kopya için servis e-postası eklenmeli\. Firmanın servis e-postası yok/);
+    expect(k.isler[1]).toMatch(/^A-1, B-1 · Basılı kopya için servis e-postası ya da WhatsApp eklenmeli\. Firmanın servis e-postası ve WhatsApp/);
     expect(k.isler[2]).toBe("Polonya: 37 ziyaret var, Lehçe kılavuz yok. Makine bu ülkeye satılıyorsa kılavuzun Lehçe olması gerekir.");
     expect(k.isler).toHaveLength(4);
     // Sığmayanlar: fiyat sorusu ve servis iletişimi uyarısı.

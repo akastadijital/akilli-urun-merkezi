@@ -2,7 +2,7 @@
 // yeni alan, sağlayıcı) bu metin aynı PR'da güncellenir. Hukuki görüş değildir: sözleşme öncesi avukata gösterilir.
 import type { SayfaDili } from "./types";
 
-export const GIZLILIK_TARIHI = "2026-12-24";
+export const GIZLILIK_TARIHI = "2026-12-25";
 
 export interface GizlilikMetni {
   baslik: string;
@@ -52,6 +52,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Asistan sizi servise yönlendirdiğinde ya da siz \"Servise aktar\"a dokunduğunuzda konuşmanızdan kısa bir Türkçe özet hazırlanır (yapay zekâ hizmeti etkinse onunla). Özet saklanmaz; size gösterilir ve yalnızca siz gönderirseniz servise gider.",
           "\"Servise ulaşın\" ve \"Basılı kopya iste\" düğmeleri kendi WhatsApp'ınızı ya da e-posta uygulamanızı açar. Yazışma doğrudan üretici firmayla olur, bu sistemden geçmez ve burada saklanmaz.",
+          "Servis, yedek parça ya da basılı kopya mesajını göndermek için düğmeye dokunduğunuzda bir talep numarası oluşur; numara, ürün, talebin türü, seçili parça ya da arıza kodu, ülke kodu, sayfa dili ve zaman üreticinin talep listesine kaydedilir. Mesajınızın metni ve kim olduğunuz kaydedilmez.",
         ],
       },
       {
@@ -105,6 +106,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "When the assistant refers you to service, or you tap \"Hand over to service\", a short Turkish summary of your conversation is prepared (by the AI service, if enabled). The summary is not stored; it is shown to you and reaches the service only if you send it.",
           "The \"Contact service\" and \"Request a printed copy\" buttons open your own WhatsApp or email app. The conversation is directly with the manufacturer; it does not pass through or get stored in this system.",
+          "When you tap a button to send a service, spare part or printed copy message, a request number is created; the number, product, type of request, selected part or error code, country code, page language and time are saved in the manufacturer's request list. The text of your message and your identity are not saved.",
         ],
       },
       {
@@ -158,6 +160,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Wenn der Assistent Sie an den Service verweist oder Sie \"An den Service übergeben\" antippen, wird aus Ihrem Gespräch eine kurze türkische Zusammenfassung erstellt (vom KI-Dienst, falls aktiviert). Sie wird nicht gespeichert, sondern Ihnen angezeigt, und erreicht den Service nur, wenn Sie sie senden.",
           "Die Schaltflächen \"Service kontaktieren\" und \"Gedrucktes Exemplar anfordern\" öffnen Ihr eigenes WhatsApp bzw. Ihre E-Mail-App. Die Kommunikation erfolgt direkt mit dem Hersteller; sie läuft nicht über dieses System und wird hier nicht gespeichert.",
+          "Wenn Sie auf eine Schaltfläche tippen, um eine Nachricht an den Service zu senden oder ein Ersatzteil bzw. ein gedrucktes Exemplar anzufragen, wird eine Anfragenummer erzeugt; Nummer, Produkt, Art der Anfrage, ausgewähltes Teil oder Fehlercode, Ländercode, Seitensprache und Zeitpunkt werden in der Anfrageliste des Herstellers gespeichert. Der Text Ihrer Nachricht und Ihre Identität werden nicht gespeichert.",
         ],
       },
       {
@@ -211,6 +214,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Lorsque l’assistant vous oriente vers le service, ou lorsque vous touchez « Transmettre au service », un court résumé en turc de votre conversation est préparé (par le service d’IA s’il est activé). Le résumé n’est pas enregistré ; il vous est montré et n’arrive au service que si vous l’envoyez.",
           "Les boutons « Contacter le service » et « Demander un exemplaire imprimé » ouvrent votre propre WhatsApp ou votre application e-mail. L’échange a lieu directement avec le fabricant ; il ne passe pas par ce système et n’y est pas enregistré.",
+          "Lorsque vous touchez un bouton pour envoyer un message au service, demander une pièce de rechange ou un exemplaire imprimé, un numéro de demande est créé ; ce numéro, le produit, le type de demande, la pièce sélectionnée ou le code d’erreur, le code pays, la langue de la page et l’heure sont enregistrés dans la liste des demandes du fabricant. Le texte de votre message et votre identité ne sont pas enregistrés.",
         ],
       },
       {
@@ -264,6 +268,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Quando l’assistente La indirizza all’assistenza, o quando tocca \"Passa all'assistenza\", viene preparata una breve sintesi in turco della conversazione (dal servizio di IA, se attivo). La sintesi non viene salvata; Le viene mostrata e arriva all’assistenza solo se la invia Lei.",
           "I pulsanti \"Contatta l'assistenza\" e \"Richiedi una copia stampata\" aprono il Suo WhatsApp o la Sua app di posta. Lo scambio avviene direttamente con il fabbricante; non passa da questo sistema e non viene salvato qui.",
+          "Quando tocca un pulsante per inviare un messaggio all’assistenza, richiedere un ricambio o una copia stampata, viene creato un numero di richiesta; il numero, il prodotto, il tipo di richiesta, la parte selezionata o il codice di errore, il codice del paese, la lingua della pagina e l’ora vengono salvati nell’elenco delle richieste del fabbricante. Il testo del messaggio e la Sua identità non vengono salvati.",
         ],
       },
       {
@@ -317,6 +322,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "Cuando el asistente le remite al servicio, o cuando usted toca \"Pasar al servicio técnico\", se prepara un breve resumen en turco de la conversación (con el servicio de IA, si está activo). El resumen no se guarda; se le muestra a usted y solo llega al servicio si usted lo envía.",
           "Los botones \"Contactar con el servicio\" y \"Solicitar una copia impresa\" abren su propio WhatsApp o su aplicación de correo. La comunicación es directamente con el fabricante; no pasa por este sistema ni se guarda aquí.",
+          "Cuando toca un botón para enviar un mensaje al servicio técnico, solicitar un repuesto o una copia impresa, se crea un número de solicitud; el número, el producto, el tipo de solicitud, la pieza seleccionada o el código de error, el código de país, el idioma de la página y la hora se guardan en la lista de solicitudes del fabricante. El texto de su mensaje y su identidad no se guardan.",
         ],
       },
       {
@@ -370,6 +376,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         maddeler: [
           "عندما يوجّهك المساعد إلى الخدمة أو عندما تلمس \"تحويل إلى مركز الخدمة\"، يُعد ملخص قصير باللغة التركية لمحادثتك (بواسطة خدمة الذكاء الاصطناعي إن كانت مفعّلة). لا يُحفظ الملخص؛ بل يُعرض عليك ولا يصل إلى الخدمة إلا إذا أرسلته بنفسك.",
           "يفتح زرّا \"تواصل مع مركز الخدمة\" و\"طلب نسخة مطبوعة\" تطبيق واتساب أو البريد الإلكتروني الخاص بك. وتتم المراسلة مباشرة مع الشركة المصنّعة؛ ولا تمر عبر هذا النظام ولا تُحفظ فيه.",
+          "عند لمس زر لإرسال رسالة إلى الخدمة أو لطلب قطعة غيار أو نسخة مطبوعة يُنشأ رقم طلب؛ ويُحفظ الرقم والمنتج ونوع الطلب والجزء المحدد أو رمز الخطأ ورمز البلد ولغة الصفحة والوقت في قائمة طلبات الشركة المصنّعة. لا يُحفظ نص رسالتك ولا هويتك.",
         ],
       },
       {

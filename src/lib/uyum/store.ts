@@ -10,7 +10,7 @@ interface KilavuzSatiri {
   revision: string;
   status: UyumKilavuzu["durum"];
   pdf_url: string | null;
-  approvals: { approved_by: string; note?: string | null }[] | null;
+  approvals: { approved_by: string; note?: string | null; approved_at?: string }[] | null;
 }
 interface UrunSatiri {
   slug: string;
@@ -21,7 +21,7 @@ interface UrunSatiri {
   target_locales: string[] | null;
   declaration_url?: string | null;
   gtin?: string | null;
-  companies: { name: string; service_email: string | null; service_whatsapp: string | null } | null;
+  companies: { slug?: string; name: string; service_email: string | null; service_whatsapp: string | null } | null;
   manuals: KilavuzSatiri[] | null;
 }
 
@@ -43,7 +43,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
     let q = db
       .from("products")
       .select(
-        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies${secenek.firma === undefined ? "" : "!inner"}(name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by, note))`,
+        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies${secenek.firma === undefined ? "" : "!inner"}(slug, name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by, note, approved_at))`,
       )
       .is("demo_until", null);
     if (secenek.slug !== undefined) q = q.eq("slug", secenek.slug);
@@ -78,6 +78,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
             pdfUrl: k.pdf_url,
             onaylayan: k.approvals?.[0]?.approved_by ?? null,
             onayNotu: k.approvals?.[0]?.note ?? null,
+            onayZamani: k.approvals?.[0]?.approved_at ?? null,
             parcaSayisi,
             riskliParca,
           };
@@ -86,6 +87,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
       return {
         urun: { slug: u.slug, ad: u.name, model: u.model, seriAraligi: u.serial_range, durum: u.status },
         firma: {
+          ...(u.companies?.slug ? { slug: u.companies.slug } : {}),
           ad: u.companies?.name ?? "",
           servisEposta: u.companies?.service_email ?? null,
           servisWhatsapp: u.companies?.service_whatsapp ?? null,
@@ -108,7 +110,7 @@ export function ornekUyumGirdileri(): UyumGirdisi[] {
     return {
       urun: { slug: p.slug, ad: p.name, model: p.model, seriAraligi: p.serialRange, durum: "published" },
       beyanUrl: p.declarationUrl ?? null,
-      firma: { ad: f?.name ?? "", servisEposta: f?.serviceEmail ?? null, servisWhatsapp: f?.serviceWhatsapp ?? null },
+      firma: { slug: p.companySlug, ad: f?.name ?? "", servisEposta: f?.serviceEmail ?? null, servisWhatsapp: f?.serviceWhatsapp ?? null },
       kilavuzlar: [
         ...p.manuals.map((m) => ({
           dil: m.locale,

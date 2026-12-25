@@ -357,8 +357,10 @@ test("sayfa etkileşimli olmadan yazılan soru kaybolmaz, gönderilebilir", asyn
   await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 20 });
   await page.goto("/p/pk-200?sekme=asistan", { waitUntil: "commit" });
   const girdi = page.getByLabel("Sorunuz");
-  await girdi.waitFor({ state: "attached" });
-  await girdi.fill("merhaba", { force: true });
+  // Görünür olunca yazılır: akışlı HTML'de kutu önce gizli bölümde durur, oradayken "yazmak" sayfaya hiç yazı girmez
+  // (110 denemede 1; kayıtta ne odak ne input olayı vardı) ve kullanıcının yapabileceği bir şey değildir.
+  await girdi.waitFor({ state: "visible" });
+  await girdi.fill("merhaba");
   await expect(girdi).toHaveValue("merhaba", { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Gönder" })).toBeEnabled({ timeout: 20_000 });
   await page.getByRole("button", { name: "Gönder" }).click();
@@ -433,6 +435,15 @@ test.describe("saha standartları (375px)", () => {
     expect(govde.history.map((h: { text: string }) => h.text)).toEqual(["maszyna stoi, E-12", LEHCE_CEVAP.original.text]);
     await expect(page.getByTestId("servis-ozeti")).toHaveText(OZET);
     const kart = page.getByTestId("servis-karti");
+    // Talep numarası kartta ve mesajda aynı; kayıt ancak düğmeye basınca, konuşma metni olmadan gider.
+    const no = await kart.getByTestId("talep-no").innerText();
+    const talep = page.waitForRequest("**/api/talep");
+    const eposta = kart.getByTestId("servis-eposta");
+    expect(decodeURIComponent((await eposta.getAttribute("href"))!)).toContain(`Talep no: ${no}`);
+    await eposta.click({ noWaitAfter: true });
+    const kayit = (await talep).postData() ?? "";
+    expect(JSON.parse(kayit)).toMatchObject({ no, tur: "servis", productSlug: "pk-200", kodlar: ["E-12"] });
+    expect(kayit).not.toContain("maszyna");
     await expect(kart.getByRole("button", { name: "Kopiuj" })).toBeVisible();
     for (const b of await kart.locator("a, button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await taşma(page)).toBeLessThanOrEqual(0);

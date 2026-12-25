@@ -5,6 +5,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChatTurn, HandoffReason } from "@/lib/contracts";
 import { oturumKimligi } from "@/lib/oturum";
+import type { SayfaDili } from "@/lib/types";
+import { talepGonder } from "@/modules/talep/gonder";
+import { kodAdaylari, numaraEkle, TALEP_ETIKETI, talepNo } from "@/modules/talep/numara";
 import type { ChatStrings } from "./chat-strings";
 
 const ZAMAN_ASIMI_MS = 30_000;
@@ -19,6 +22,9 @@ export interface ServisKartiProps {
   gecmis: ChatTurn[];
   denenen?: string[];
   parca?: string;
+  /** O parçanın etiketi (talep kaydına) */
+  parcaEtiketi?: string | null;
+  locale: SayfaDili;
   /** Firmanın WhatsApp bağlantısı (https://wa.me/<numara>?text=…) */
   serviceHref?: string | null;
   serviceEmail?: string | null;
@@ -47,10 +53,17 @@ export function servisYollari(o: { metin: string; serviceHref?: string | null; s
   return { whatsapp, eposta };
 }
 
-export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parca, serviceHref, serviceEmail, yedekHref, yedekOzet }: ServisKartiProps) {
+export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parca, parcaEtiketi, locale, serviceHref, serviceEmail, yedekHref, yedekOzet }: ServisKartiProps) {
   const [ozet, setOzet] = useState<string | null>(null);
   const [durum, setDurum] = useState<"hazirlaniyor" | "hazir" | "olmadi">("hazirlaniyor");
   const [kopyalandi, setKopyalandi] = useState(false);
+  // Numara mesajda da kartta da yazar; kayıt ancak kullanıcı gönder/kopyala düğmesine basınca açılır (aynı numara: tek kayıt).
+  const [no] = useState(() => talepNo());
+  const kaydet = () => {
+    if (demo) return;
+    const kodlar = kodAdaylari(govde.current.history.filter((h) => h.role === "user").map((h) => h.text));
+    talepGonder({ no, tur: "servis", productSlug, locale, parca: parcaEtiketi, kodlar });
+  };
   // Özet kartın açıldığı andaki konuşmadan bir kez hazırlanır; sonraki mesajlar onu değiştirmez.
   const govde = useRef({ productSlug, sessionId: "", history: gecmis, neden, denenen, parca, demo });
 
@@ -97,7 +110,7 @@ export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parc
           </p>
         )}
         {yedekHref && (
-          <a href={yedekHref} data-testid="sohbet-servis" className={IKINCIL}>
+          <a href={numaraEkle(yedekHref, `${TALEP_ETIKETI[locale]}: ${no}`)} onClick={kaydet} data-testid="sohbet-servis" className={IKINCIL}>
             {t.contactService}
           </a>
         )}
@@ -106,7 +119,7 @@ export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parc
   }
 
   const adres = `${window.location.origin}${window.location.pathname}`;
-  const metin = `Servis talebi (konuşmadan yapay zekâ özeti)\n${ozet}\nÜrün sayfası: ${adres}`;
+  const metin = `Servis talebi (konuşmadan yapay zekâ özeti)\nTalep no: ${no}\n${ozet}\nÜrün sayfası: ${adres}`;
   const konu = `Servis talebi: ${ozet.split("\n")[0].replace(/^Makine:\s*/, "")}`;
   const { whatsapp, eposta } = servisYollari({ metin, serviceHref, serviceEmail, demo, konu });
   return (
@@ -116,12 +129,19 @@ export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parc
       <p lang="tr" dir="ltr" data-testid="servis-ozeti" className="text-sm whitespace-pre-line break-words [overflow-wrap:anywhere]">
         {ozet}
       </p>
+      <p className="text-sm">
+        {TALEP_ETIKETI[locale]}:{" "}
+        <strong dir="ltr" data-testid="talep-no" className="font-mono select-all">
+          {no}
+        </strong>
+      </p>
       <div className="flex flex-wrap gap-2">
         {whatsapp && (
           <a
             href={whatsapp}
             target="_blank"
             rel="noreferrer"
+            onClick={kaydet}
             data-testid="sohbet-servis"
             className={`${DUGME} bg-green-800 text-white`}
           >
@@ -129,13 +149,14 @@ export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parc
           </a>
         )}
         {eposta && (
-          <a href={eposta} data-testid="servis-eposta" className={IKINCIL}>
+          <a href={eposta} onClick={kaydet} data-testid="servis-eposta" className={IKINCIL}>
             {t.sendEmail}
           </a>
         )}
         <button
           type="button"
           onClick={() => {
+            kaydet();
             navigator.clipboard
               ?.writeText(metin)
               .then(() => setKopyalandi(true))

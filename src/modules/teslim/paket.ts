@@ -15,6 +15,8 @@ export interface TeslimUrunu {
   model: string;
   kilavuzlar: TeslimKilavuzu[];
   model3d: Uint8Array | null;
+  /** Uyum dosyası (HTML); yoksa pakete girmez */
+  uyum?: string;
   qr: Uint8Array;
 }
 export interface TeslimFirmasi {
@@ -72,6 +74,7 @@ export function teslimDosyalari(f: TeslimFirmasi, urunler: TeslimUrunu[], tarih:
       sayfa(ilk, `${u.ad} ${u.model}`, `<p><a href="../../c/${f.slug}/index.html">${esc(f.ad)}</a></p>\n<h1>${esc(u.ad)} ${esc(u.model)}</h1>\n${guncel}\n${eski ? `<details>\n<summary>${esc(dict[ilk].previousRevisions)}</summary>\n${eski}\n</details>\n` : ""}${iletisim ? `<ul style="margin-top:2rem">\n${iletisim}\n</ul>` : ""}`),
     );
     yaz(`qr/${u.slug}.png`, u.qr);
+    if (u.uyum) yaz(`uyum/${u.slug}.html`, u.uyum);
     if (u.model3d) yaz(`3d/${u.slug}.glb`, u.model3d);
   }
   const liste = (on: string) =>
@@ -89,9 +92,10 @@ export function teslimDosyalari(f: TeslimFirmasi, urunler: TeslimUrunu[], tarih:
       "  c/<firma>/           firma QR'ının açtığı liste",
       "  qr/                  ürün QR etiketleri (PNG)",
       "  3d/                  3D modeller (GLB)",
+      ...(urunler.some((u) => u.uyum) ? ["  uyum/                2023/1230 uyum dosyaları (sizin kaydınız için; web sunucusuna koymayın)"] : []),
       "",
       "Kendi sunucunuza koymak",
-      "  Klasörün içindekileri web sunucusunun köküne kopyalayın. Veritabanı ya da program gerekmez.",
+      "  uyum/ dışındaki klasör ve dosyaları web sunucusunun köküne kopyalayın. Veritabanı ya da program gerekmez.",
       f.kok
         ? `  Basılı QR'lar ${f.kok}/p/<ürün> adresini açar. Etiketler yalnızca bu alan adı yeni sunucuya yönlendirilirse çalışmaya devam eder.`
         : "  QR etiketleri henüz kalıcı bir adres taşımıyor; basmayın.",

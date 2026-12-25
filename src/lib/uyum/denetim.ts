@@ -16,13 +16,15 @@ export interface UyumKilavuzu {
   onaylayan: string | null;
   /** Onay kaydındaki not; TEST onayı notta da yazılabilir. */
   onayNotu?: string | null;
+  /** Onay zamanı (ISO) */
+  onayZamani?: string | null;
   parcaSayisi: number;
   riskliParca: number;
 }
 
 export interface UyumGirdisi {
   urun: { slug: string; ad: string; model: string; seriAraligi: string | null; durum: string };
-  firma: { ad: string; servisEposta: string | null; servisWhatsapp: string | null };
+  firma: { slug?: string; ad: string; servisEposta: string | null; servisWhatsapp: string | null };
   kilavuzlar: UyumKilavuzu[];
   /** Ürünün satıldığı pazarların dilleri; bilinmiyorsa verilmez (madde uyarı olur). */
   hedefDiller?: string[];
@@ -151,10 +153,11 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
     kod: "basili",
     baslik: "Basılı kopya talep yolu",
     dayanak: "2023/1230 Md. 10(7)",
-    durum: g.firma.servisEposta?.trim() ? "tamam" : "eksik",
-    aciklama: g.firma.servisEposta?.trim()
-      ? `Ürün sayfasında "Basılı kopya iste" bağlantısı; talep ${g.firma.ad} servis e-postasına gider.`
-      : "Firmanın servis e-postası yok: ürün sayfasında basılı kopya bağlantısı görünmez.",
+    durum: g.firma.servisEposta?.trim() || g.firma.servisWhatsapp?.trim() ? "tamam" : "eksik",
+    aciklama:
+      g.firma.servisEposta?.trim() || g.firma.servisWhatsapp?.trim()
+        ? `Ürün sayfasında "Basılı kopya iste" bağlantısı; numaralı talep ${g.firma.ad} ${g.firma.servisEposta?.trim() ? "servis e-postasına" : "servis WhatsApp'ına"} gider ve kaydı tutulur.`
+        : "Firmanın servis e-postası ve WhatsApp'ı yok: ürün sayfasında basılı kopya bağlantısı görünmez.",
   });
 
   // 7. Temel güvenlik bilgisi basılı verilebilir (güvenlik föyü)

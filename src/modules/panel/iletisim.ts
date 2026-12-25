@@ -1,6 +1,6 @@
 // Sahip: A. Panel "Firma ayrıntısı": servis iletişim bilgisi (companies.service_whatsapp / service_email) denetimi (saf).
-// Ürün sayfasındaki "Servise ulaşın" (WhatsApp) ve "basılı kopya iste" (e-posta) bu alanlardan çıkar; 2023/1230 uyum
-// denetiminde basılı kopya maddesi e-postaya bakar. Biçim firma kur sihirbazıyla aynı (src/modules/kurulum/form.ts).
+// Ürün sayfasındaki "Servise ulaşın" (WhatsApp) ve "basılı kopya iste" (e-posta, yoksa WhatsApp) bu alanlardan çıkar; 2023/1230 uyum
+// denetiminde basılı kopya maddesi ikisinden birini arar. Biçim firma kur sihirbazıyla aynı (src/modules/kurulum/form.ts).
 
 export const WHATSAPP_KALIBI = /^[1-9][0-9]{7,14}$/;
 export const EPOSTA_KALIBI = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

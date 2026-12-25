@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { degisiklikler, type DegisiklikAlani } from "@/modules/panel/degisiklikler";
+import { degisiklikler } from "@/modules/panel/degisiklikler";
+import { Alanlar } from "./Alanlar";
 import { Bos, Yok } from "../_panel/Parcalar";
 import { ACIKLAMA, AYRAC, BAGLANTI, CIZGI, H1, MUREKKEP, ODAK, SAYFA, SOLUK, VURGU, YER_TUTUCU } from "../_panel/stil";
 
 export const metadata: Metadata = { title: "Panel · Değişiklikler", robots: { index: false, follow: false } };
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
-const ACIK_ALAN = 3;
 
 export default function DegisikliklerSayfasi({ searchParams }: { searchParams: Promise<{ firma?: string | string[] }> }) {
   return (
@@ -26,24 +26,6 @@ export default function DegisikliklerSayfasi({ searchParams }: { searchParams: P
         <Icerik searchParams={searchParams} />
       </Suspense>
     </div>
-  );
-}
-
-function Alan({ a }: { a: DegisiklikAlani }) {
-  return (
-    <li className="break-words [overflow-wrap:anywhere]">
-      <span className={SOLUK}>{a.ad}: </span>
-      {a.once !== null && a.sonra !== null ? (
-        <>
-          <del className={`no-underline ${SOLUK}`}>{a.once}</del>
-          <span aria-hidden> → </span>
-          <span className="sr-only"> yeni değer: </span>
-          <ins className="font-medium no-underline">{a.sonra}</ins>
-        </>
-      ) : (
-        (a.sonra ?? a.once)
-      )}
-    </li>
   );
 }
 
@@ -101,21 +83,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<{ firma?: string
                     {d.urun && <span className={`block text-sm ${SOLUK}`}>{d.urun}</span>}
                   </td>
                   <td className={`${hucre} text-sm`}>
-                    <ul className="flex flex-col gap-1">
-                      {d.alanlar.slice(0, ACIK_ALAN).map((a) => (
-                        <Alan key={a.ad} a={a} />
-                      ))}
-                    </ul>
-                    {d.alanlar.length > ACIK_ALAN && (
-                      <details>
-                        <summary className={`mt-1 cursor-pointer rounded-[2px] text-xs font-medium ${VURGU} ${ODAK}`}>{d.alanlar.length - ACIK_ALAN} alan daha</summary>
-                        <ul className="mt-1 flex flex-col gap-1">
-                          {d.alanlar.slice(ACIK_ALAN).map((a) => (
-                            <Alan key={a.ad} a={a} />
-                          ))}
-                        </ul>
-                      </details>
-                    )}
+                    <Alanlar liste={d.alanlar} />
                   </td>
                 </tr>
               ))}

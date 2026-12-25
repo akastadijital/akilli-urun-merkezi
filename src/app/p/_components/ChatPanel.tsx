@@ -224,6 +224,8 @@ export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilEl
       .find((x): x is Extract<Msg, { role: "user" }> => x.role === "user");
   }
 
+  const parcaAdi = partContext ? (partLabel ?? partContext.replace(/_/g, " ")) : null;
+
   /** Sabit servis bağlantısı: soru, arıza özeti ve ürün sayfası ekli (Türkçe özet hazırlanamazsa kullanılır). */
   function sabitBaglanti(i: number, ozetMetni?: string): string | null {
     const soru = oncekiSoru(i);
@@ -245,6 +247,8 @@ export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilEl
         gecmis={gecmisKur(messages.slice(0, i + 1))}
         denenen={ek?.denenen?.slice(0, 12).map((x) => x.slice(0, 500))}
         parca={soru?.parca?.slice(0, 100)}
+        parcaEtiketi={soru?.parca && soru.parca === parcaAdi ? partContext : null}
+        locale={sayfaDili}
         serviceHref={serviceHref}
         serviceEmail={serviceEmail}
         yedekHref={sabitBaglanti(i + 1, yedekOzet)}
@@ -257,7 +261,6 @@ export function ChatPanel({ productSlug, demo, locale, sayfaDili = locale, dilEl
   // Konuşma sürerken her an servise aktarılabilir (son cevap zaten aktarmaysa kart oradadır).
   const aktarilabilir = !busy && talep === null && son?.role === "assistant" && !son.failed && !son.answer?.handoff && messages.some((m) => m.role === "user");
   // 3D'de parçaya dokunuldu ve o parça için henüz soru sorulmadı: tek dokunuşluk sorular.
-  const parcaAdi = partContext ? (partLabel ?? partContext.replace(/_/g, " ")) : null;
   const parcaSorulari = !busy && parcaAdi !== null && !messages.some((m) => m.role === "user" && m.parca === parcaAdi);
 
   return (

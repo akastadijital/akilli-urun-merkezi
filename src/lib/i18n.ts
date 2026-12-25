@@ -70,6 +70,7 @@ type Dict = {
   /** Kılavuz istenen dilde yoksa gösterilen dil için uyarı */
   manualOtherLanguage: (language: string) => string;
   printedCopy: string;
+  printedMessage: (product: string, model: string, dil: string, revizyon: string) => string;
   declaration: string;
   privacy: string;
   manual: string;
@@ -111,6 +112,7 @@ export const dict: Record<SayfaDili, Dict> = {
     documents: "Belgeler",
     manualOtherLanguage: (l) => `Bu dilde kılavuz henüz yok; kılavuzun dili: ${l}.`,
     printedCopy: "Basılı kopya iste",
+    printedMessage: (p, m, d, r) => `Merhaba, ${p} (${m}) kılavuzunun basılı kopyasını istiyorum. Dil: ${d}, revizyon: ${r}. Teslimat adresi: `,
     declaration: "AB uygunluk beyanı",
     privacy: "Gizlilik",
     manual: "Kullanım kılavuzu",
@@ -148,6 +150,7 @@ export const dict: Record<SayfaDili, Dict> = {
     documents: "Documents",
     manualOtherLanguage: (l) => `No manual in this language yet; the manual is in ${l}.`,
     printedCopy: "Request a printed copy",
+    printedMessage: (p, m, d, r) => `Hello, I would like a printed copy of the manual for ${p} (${m}). Language: ${d}, revision: ${r}. Delivery address: `,
     declaration: "EU declaration of conformity",
     privacy: "Privacy",
     manual: "Operating instructions",
@@ -185,6 +188,7 @@ export const dict: Record<SayfaDili, Dict> = {
     documents: "Dokumente",
     manualOtherLanguage: (l) => `Noch keine Betriebsanleitung in dieser Sprache; Sprache der Anleitung: ${l}.`,
     printedCopy: "Gedrucktes Exemplar anfordern",
+    printedMessage: (p, m, d, r) => `Guten Tag, ich möchte ein gedrucktes Exemplar der Betriebsanleitung für ${p} (${m}) anfordern. Sprache: ${d}, Revision: ${r}. Lieferadresse: `,
     declaration: "EU-Konformitätserklärung",
     privacy: "Datenschutz",
     manual: "Betriebsanleitung",
@@ -222,6 +226,7 @@ export const dict: Record<SayfaDili, Dict> = {
     documents: "Documents",
     manualOtherLanguage: (l) => `Pas encore de notice dans cette langue ; langue de la notice : ${l}.`,
     printedCopy: "Demander un exemplaire imprimé",
+    printedMessage: (p, m, d, r) => `Bonjour, je souhaite recevoir un exemplaire imprimé de la notice de ${p} (${m}). Langue : ${d}, révision : ${r}. Adresse de livraison : `,
     declaration: "Déclaration UE de conformité",
     privacy: "Confidentialité",
     manual: "Notice d’instructions",
@@ -259,6 +264,7 @@ export const dict: Record<SayfaDili, Dict> = {
     documents: "Documenti",
     manualOtherLanguage: (l) => `Manuale non ancora disponibile in questa lingua; lingua del manuale: ${l}.`,
     printedCopy: "Richiedi una copia stampata",
+    printedMessage: (p, m, d, r) => `Buongiorno, vorrei ricevere una copia stampata del manuale di ${p} (${m}). Lingua: ${d}, revisione: ${r}. Indirizzo di consegna: `,
     declaration: "Dichiarazione di conformità UE",
     privacy: "Privacy",
     manual: "Istruzioni per l’uso",
@@ -296,6 +302,7 @@ export const dict: Record<SayfaDili, Dict> = {
     documents: "Documentos",
     manualOtherLanguage: (l) => `Todavía no hay manual en este idioma; idioma del manual: ${l}.`,
     printedCopy: "Solicitar una copia impresa",
+    printedMessage: (p, m, d, r) => `Hola, quisiera recibir una copia impresa del manual de ${p} (${m}). Idioma: ${d}, revisión: ${r}. Dirección de entrega: `,
     declaration: "Declaración UE de conformidad",
     privacy: "Privacidad",
     manual: "Manual de instrucciones",
@@ -333,6 +340,7 @@ export const dict: Record<SayfaDili, Dict> = {
     documents: "المستندات",
     manualOtherLanguage: (l) => `لا يوجد دليل بهذه اللغة بعد؛ لغة الدليل: ${l}.`,
     printedCopy: "طلب نسخة مطبوعة",
+    printedMessage: (p, m, d, r) => `مرحبًا، أود الحصول على نسخة مطبوعة من دليل ${p} (${m}). اللغة: ${d}، المراجعة: ${r}. عنوان التسليم: `,
     declaration: "إعلان المطابقة للاتحاد الأوروبي",
     privacy: "الخصوصية",
     manual: "دليل التشغيل",

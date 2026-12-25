@@ -5,6 +5,18 @@ import { expect, test } from "@playwright/test";
 const KIMLIK = { username: "test-admin", password: "test-parola" };
 
 test.describe("/admin (ölçüm hunisi)", () => {
+  test("Talepler: açık olan önce, numara ve konu görünür", async ({ browser }) => {
+    const ctx = await browser.newContext({ httpCredentials: KIMLIK });
+    const page = await ctx.newPage();
+    await page.goto("/admin/talepler");
+    const satirlar = page.getByRole("region", { name: "Talep tablosu" }).locator("tbody tr");
+    await expect(satirlar.first()).toContainText("T-ORNEK2");
+    await expect(satirlar.first()).toContainText("E-12");
+    await expect(satirlar.first().getByRole("button", { name: "Kapat" })).toBeVisible();
+    await expect(satirlar.nth(1).getByRole("button", { name: "Yeniden aç" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
   test("kimliksiz ve yanlış kimlikle 401 + Basic Auth isteği", async ({ request }) => {
     const yok = await request.get("/admin");
     expect(yok.status()).toBe(401);
@@ -190,5 +202,24 @@ test("teslim paketi: kimliksiz 401, sunucu anahtarı yokken 503", async ({ reque
   expect((await request.get("/admin/firmalar/ornek-makine/teslim")).status()).toBe(401);
   const ctx = await browser.newContext({ httpCredentials: KIMLIK });
   expect((await ctx.request.get("/admin/firmalar/ornek-makine/teslim")).status()).toBe(503);
+  await ctx.close();
+});
+
+test("/admin/goster: ürün seçilir, köprü açılınca QR çıkar, 375px'te taşmaz", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    let acik: { kok: string; bitis: number } | null = null;
+    (window as unknown as { masaustu: unknown }).masaustu = {
+      goster: async (ne: string) => (ne === "ac" ? (acik = { kok: "http://192.168.1.20:5000/g/abc", bitis: Date.now() + 7_200_000 }) : ne === "kapat" ? (acik = null) : acik),
+    };
+  });
+  await page.goto("/admin/goster");
+  await expect(page.getByLabel("Gösterilecek ürün")).toContainText("Örnek Makine");
+  await page.getByRole("button", { name: "Gösterimi başlat" }).click();
+  await expect(page.getByRole("img", { name: /QR/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Gösterimi kapat" }).click();
+  await expect(page.getByRole("img", { name: /QR/ })).toHaveCount(0);
   await ctx.close();
 });

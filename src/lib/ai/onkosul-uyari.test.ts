@@ -483,3 +483,16 @@ describe("answerQuestion: önkoşul bastırma, şerit tavanı ve farklı dil (g�
     expect(a?.warning).toContain("before replacing the needle");
   });
 });
+
+describe("basınçlı parçada iş: enerji kesme + basınç boşaltma önce gelir (EMAX, anlamsal denetim v0.1.94)", () => {
+  const ch = (id: string, sectionTitle: string, pageStart: number, content: string) => ({ id, sectionTitle, pageStart, partTag: null, isRisk: true, content });
+  const genel = ch("g", "Safety Steps", 28, "To avoid shock and serious personal injury, disconnect, tag and lock out power source then release all pressure from the system before attempting to install, service, relocate or perform ANY maintenance.");
+  const tablo = ch("t", "Troubleshooting Chart", 33, "TURN OFF POWER before attempting to move pump. Problem: Water in air lines | Correction: Inspect and clean drain trap");
+  it.each(["Inspect and clean the moisture separator.", "Replace the drain trap.", "Nem ayırıcıyı temizleyin.", "Reinigen Sie den Wasserabscheider."])("%s", (t) => {
+    expect(onkosulUyarisi([tablo], [genel, tablo], [t])?.sayfa).toBe(28);
+  });
+  it("başka işe bağlı önkoşul kayış ayarına sayılmaz", () => {
+    expect(onkosulKarsilaniyor("TURN OFF POWER before attempting to move pump.", ["Adjust the belt."])).toBe(false);
+    expect(onkosulKarsilaniyor("TURN OFF POWER before attempting to move pump.", ["Remove the pump."])).toBe(true);
+  });
+});

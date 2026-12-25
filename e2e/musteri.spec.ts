@@ -33,7 +33,19 @@ test("ürünler, onaylayan, eski revizyon; rapor ve karne; hiçbirinde taşma ve
   await expect(page).toHaveURL(new RegExp(`karne\\?ay=${ay}`));
   await denetle();
   await page.getByRole("link", { name: "Ürünlerim" }).click();
-  await expect(urun).toBeVisible();
+  await urun.getByRole("link", { name: "2023/1230 uyum dosyası" }).click();
+  await expect(page.getByTestId("dosya-revizyonlar")).toContainText("önceki revizyon");
+  await denetle();
+  await page.getByRole("link", { name: "Ürünlerim" }).click();
+  await page.getByRole("link", { name: "Değişiklik geçmişi" }).click();
+  await expect(page.getByTestId("musteri-gecmis")).toContainText("Kılavuz değişti");
+  await denetle();
+  await page.getByRole("link", { name: "Ürünlerim" }).click();
+  await page.getByRole("link", { name: "Talepler ve istek gönder" }).click();
+  await expect(page.getByTestId("musteri-talep").first()).toContainText("E-12");
+  await page.getByRole("button", { name: "Gönder" }).click();
+  await expect(page.locator("#istek-hata")).toHaveText("İsteğinizi yazın.");
+  await denetle();
 });
 
 test("geçersiz bağlantı firma göstermez; paket ucu dosya vermez", async ({ page, request }) => {

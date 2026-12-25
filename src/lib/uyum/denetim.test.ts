@@ -79,8 +79,9 @@ describe("uyumDenetle (2023/1230)", () => {
     expect(madde({ ...tam, urun: { ...tam.urun, durum: "draft" } }, "erisim").durum).toBe("eksik");
   });
 
-  it("servis e-postası yoksa basılı kopya yolu eksik", () => {
-    expect(madde({ ...tam, firma: { ...tam.firma, servisEposta: null } }, "basili").durum).toBe("eksik");
+  it("servis e-postası da WhatsApp da yoksa basılı kopya yolu eksik", () => {
+    expect(madde({ ...tam, firma: { ...tam.firma, servisEposta: null, servisWhatsapp: null } }, "basili").durum).toBe("eksik");
+    expect(madde({ ...tam, firma: { ...tam.firma, servisEposta: null, servisWhatsapp: "905321234567" } }, "basili").durum).toBe("tamam");
   });
 
   it("riskli bölümü olmayan yayın kılavuzunda föy uyarı", () => {
@@ -101,7 +102,7 @@ describe("uyumDenetle (2023/1230)", () => {
 
   it("genel sonuç en kötü maddedir", () => {
     expect(uyumDenetle({ ...tam, hedefDiller: undefined }).genel).toBe("uyari");
-    expect(uyumDenetle({ ...tam, hedefDiller: undefined, firma: { ...tam.firma, servisEposta: null } }).genel).toBe("eksik");
+    expect(uyumDenetle({ ...tam, hedefDiller: undefined, firma: { ...tam.firma, servisEposta: null, servisWhatsapp: null } }).genel).toBe("eksik");
   });
 
   it("örnek veri denetlenebilir (pk-200, 3 dil yayında, eski revizyon)", () => {

@@ -24,6 +24,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `20261228090000_core_degisiklik_kaydi.sql` (A): `change_log` (değişiklik kaydı: kim, işlem, tablo, kaydın adı, firma/ürün adresi, `{"alan": [eski, yeni]}`). Tetikleyiciler yazar (firma, ürün, kılavuz, taslak bölümü, toplu bölüm/arıza kodu aktarımı adetle, parça, 3D, bayi, satış adresi, onay, elle düzeltilen çeviri); değiştirilemez, silinemez, yalnızca servis rolü okur. Yeni içerik tablosu eklenirse tetikleyici oraya da konur.
 - `20261227090000_core_bolum_olcumu.sql` (A): `analytics_events.manual_id/section_no` (yalnızca `section_view` olayında, ikisi birden) ve `rapor_bolumleri(firma, baslangic, bitis)`: en çok okunan bölümler, oturum sayısıyla. Yalnızca `service_role`.
 - `20261229090000_core_musteri_baglantisi.sql` (A): `customer_links` (müşteri sayfası bağlantısı: jetonun SHA-256 özeti, bitiş, iptal, son açılış; firma başına tek açık bağlantı), `musteri_baglantisi_olustur()`, `musteri_baglantisi_oku()`. Yalnızca `service_role`.
+- `20261230090000_core_talepler.sql` (A): `requests` (numaralı talep: `servis`, `parca`, `basili`; müşterinin isteği `istek`, metni ve PDF yolu yalnızca onda). Son kullanıcının mesajı ve kimliği yok. Yalnızca `service_role`.
 
 ## Planlanan eklemeler (henüz yok)
 
