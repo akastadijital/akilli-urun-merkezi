@@ -496,3 +496,71 @@ describe("basınçlı parçada iş: enerji kesme + basınç boşaltma önce geli
     expect(onkosulKarsilaniyor("TURN OFF POWER before attempting to move pump.", ["Remove the pump."])).toBe(true);
   });
 });
+
+describe("iç kablo/konnektör işi: kılavuzun 'önce gücü kes' uyarısı (canlı ölçüm v0.1.95, JUKI kaldırıcı)", () => {
+  const UYARI = "WARNING: To protect against personal injury resulting from abrupt start of the sewing machine, be sure to turn the power OFF, unplug the machine and wait for five minutes or more before connecting the connectors.";
+  it.each([
+    "Connect the cord properly.",
+    "Reconnect the motor signal connector (CN30).",
+    "Change the jumper to PFL setting.",
+    "Kaldırıcının kablosunu CN37 konnektörüne takın.",
+    "Motor kablosunu doğru şekilde bağlayın.",
+    "Schließen Sie das Kabel richtig an.",
+    "Den Stecker CN37 fest einstecken.",
+    "Attach the connector firmly.",
+    "Check the outlet, then reconnect the motor connector.",
+    "Reconnect the cable near the air outlet.",
+    "Remove the connector.",
+    "Connect CN37.",
+    "The connector should be properly connected to CN37.",
+    "Konektörü takmalısınız.",
+    "Kablo yerine takılmalıdır.",
+    "Stecker CN30 abstecken.",
+    "Klemmen Sie die Leitung ab.",
+  ])("iç bağlantı işi: %s", (t) => {
+    expect(isTurleri([t]).has("baglanti")).toBe(true);
+    expect(onkosulKarsilaniyor(UYARI, [t])).toBe(true);
+  });
+  it.each([
+    "Plug in the power cord.",
+    "Connect the USB cable to the printer.",
+    "Disconnect the power cord from the outlet.",
+    "Elektrik kablosunu prize takın.",
+    "Fişi prize takın.",
+    "Stecken Sie den Netzstecker ein.",
+    "Change the print settings and set the temperature.",
+    "Connect the air hose to the inlet.",
+    "Insert the power plug coming from the power switch into the plug receptacle.",
+    "Connect the cord to a grounded outlet.",
+    "Kabloyu prize takın.",
+    "Reconnect the plug to the power source.",
+    "Connect the cord to the mains.",
+    "Stecken Sie den Stecker in die Steckdose.",
+  ])("iç bağlantı işi değil: %s", (t) => {
+    expect(isTurleri([t]).has("baglanti")).toBe(false);
+  });
+
+  it("yalnız kabloyu adlandıran önkoşul bölümdeki öteki işlerde de sürer; karışık işte öteki işi karşılamış sayılmaz", () => {
+    const u = "Turn the printer off and unplug it before checking or reconnecting the wiring.";
+    for (const t of ["Replace the fan.", "Clean the fan."]) expect(onkosulKarsilaniyor(u, [t]), t).toBe(true);
+    expect(onkosulKarsilaniyor("Be sure to turn OFF the power before connecting the connector.", ["Replace the needle.", "Reconnect the cable."])).toBe(false);
+  });
+
+  it("gerçek JUKI kılavuzu: 'kabloyu takın' cevabı s.56 uyarısını taşır, 'ayrı uyarı yok' demez", async () => {
+    const p = JSON.parse(readFileSync(join(process.cwd(), "musteriler/juki/juki-ddl8700/islenmis/paket.en.json"), "utf8"));
+    const chunks: ChunkRecord[] = p.parcalar.map((c: Record<string, unknown>, i: number) => ({
+      id: `p${i}`, pageStart: c.sayfaBaslangic, pageEnd: c.sayfaBitis, sectionTitle: c.baslik, partTag: null, isRisk: c.risk, content: c.metin,
+    }));
+    const kaynak = chunks.find((c) => c.content.includes("Connect the cord properly") && c.content.includes("CN37"))!;
+    const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: "en", chunks }) };
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async () =>
+        JSON.stringify({ mode: "answer", kind: "text", parts: [{ text: "Connect the cord properly.", quote: "Connect the cord properly.", id: kaynak.id, check: 0 }], warnings: [], used: [kaynak.id] }),
+    };
+    const a = await answerQuestion({ productSlug: "juki-ddl8700", locale: "en", sessionId: "kablo-test-1", question: "put the auto lifter on but the foot still wont go up when i press the back of the pedal" }, { store, provider, mod: "tam" });
+    expect(a?.warning).toMatch(/page 56/);
+    expect(a?.warning).toContain("wait for five minutes or more before connecting the connectors");
+    expect(a?.warning).not.toContain("no separate warning");
+  });
+});
