@@ -76,8 +76,15 @@ function ortakSatirlar(sayfalar: string[]): Set<string> {
   const sayac = new Map<string, number>();
   for (const p of sayfalar) {
     const gor = new Set<string>();
+    let onceki = "";
     for (const h of p.split("\n")) {
       const t = bosluk(h.replace(ISARET, ""));
+      if (!t) continue;
+      // Bölünmüş sözcüğün devamı ("… sich vergewis-" / "sert haben, daß der Motor vollkommen stillsteht.") her sayfada tekrar etse
+      // de içeriktir: JUKI DE'nin 12 uyarısından "motor tamamen durmuş olmalı" yarısı altlık sanılıp siliniyordu (sınav v0.1.94).
+      const devam = /\p{Ll}-$/u.test(onceki) && /^\p{Ll}/u.test(t);
+      onceki = t;
+      if (devam) continue;
       if (t.length >= 3 && t.length <= 80) gor.add(t.replace(/\d+/g, "#"));
     }
     for (const t of gor) sayac.set(t, (sayac.get(t) ?? 0) + 1);

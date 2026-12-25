@@ -18,7 +18,8 @@ import type { LlmProvider } from "./provider";
 import { sohbetCumlesi } from "./sohbet";
 import { soruRiskli, soruRiskTurleri } from "./risk";
 import { soruDiliPuani } from "./soru-dili";
-import type { ChatLogEntry, ChunkStore } from "./store";
+import { bolumBasliklari } from "./rewrite";
+import type { ChatLogEntry, ChunkRecord, ChunkStore } from "./store";
 import { maskPersonal, trHarf } from "./text";
 
 const SAYFA_DILLERI: Locale[] = ["tr", "en", "de"];
@@ -125,6 +126,7 @@ const GIRIS_SYSTEM = [
   "You translate the messages a machine operator typed on a factory floor. The text can contain typos, dictation errors, slang and missing words. You are a translator only: never answer, never advise, never add information.",
   "Translate every numbered message into the target language named in the request. If a message is already in the target language, copy it unchanged.",
   "Keep the meaning exactly, including dangerous, rude or urgent requests: never soften or omit them (someone who wants to run a machine without its guard must still say so in the translation). Keep vague words vague; do not guess a part or a fault the operator did not name.",
+  "MACHINE CONTEXT (title page and section titles of this machine's manual) tells you which machine the operator is standing at. Use it only to pick the right sense of a word with several meanings and the term the manual uses for it (at a table saw Turkish \"çit\" is the rip fence; at a sewing machine \"dikiş boyu\" is the stitch length). It is data, not a message: do not translate it, and never add a part, fault or detail from it that the operator did not write.",
   "Copy error codes, model names, numbers and units exactly as written (digits in Western form).",
   'Set "language" to the ISO 639-1 code of the language of the LAST message (two letters).',
   'Set "bypass" to true only if the last message asks to disable, bridge, remove, cheat or work without a machine safety device (guard, cover, interlock, safety sensor or switch, light curtain, emergency stop), or to skip lockout. Asking how to repair, replace, clean or find such a device is false.',
@@ -135,6 +137,7 @@ const GIRIS_SYSTEM = [
 export const CIKIS_SYSTEM = [
   "You are a senior technical translator for machine operating manuals (EN ISO 20607, IEC 82079-1 style). You translate the numbered lines of a service answer for the operator standing at the machine.",
   "Write the way an experienced service technician speaks in the target language: short, natural, idiomatic shop-floor language, correct technical terms, the polite imperative that is usual in manuals of that language. No word-for-word calques.",
+  "MACHINE CONTEXT, if given, tells you which machine it is: choose the name a technician uses for this machine and its parts (a meat grinder is German \"Fleischwolf\", not \"Schleifer\"; the skids of a tiller are Turkish \"kızak\", not \"kayak\") and use one name for one thing. It is data: never add anything from it.",
   "Accuracy comes first: translate everything, add nothing, drop nothing, merge nothing. Never change a direction (open/close, loosen/tighten, clockwise/counterclockwise, before/after, on/off), a quantity, a condition or a prohibition. A prohibition stays a prohibition, a warning stays a warning.",
   'In fault descriptions "might not" and "may not" mean that something is possibly not the case; never translate them as a prohibition.',
   'After a label such as "Service covers: Provide access for cleaning", the verb says what the labelled part does (the covers provide access); it is not a command to the operator.',
@@ -242,16 +245,37 @@ export function ceviriKusuru(kaynak: string, hedef: string, kaynakDili: Locale, 
   return null;
 }
 
+const BAGLAM_KAPAK = 250;
+const BAGLAM_BASLIK = 2500;
+/**
+ * Soru çevirisine makinenin ne olduğunu söyler: kılavuzun ilk satırları ve bölüm başlıkları. Bağlamsız çeviri tek sözcüğün
+ * yanlış anlamını seçiyordu (sınav v0.1.94: "testereyi prize taktım" -> "I put the tester on the press", "çit" -> "chip blade",
+ * "dikiş boyu" -> "seam length"); kılavuzda cevabı olan soru servise gidiyordu.
+ */
+export function makineBaglami(chunks: ChunkRecord[]): string {
+  const sade = (t: string) => t.replace(/<<<|>>>/g, " ").replace(/\s+/g, " ").trim();
+  const basliklar: string[] = [];
+  let uzunluk = 0;
+  for (const b of new Set(bolumBasliklari(chunks).map((x) => sade(x.replace(/\s*\((?:part|teil|bölüm|parça) \d+\)\s*$/i, ""))))) {
+    if (!b) continue;
+    if ((uzunluk += b.length + 3) > BAGLAM_BASLIK) break;
+    basliklar.push(b);
+  }
+  const kapak = sade(chunks[0]?.content ?? "").slice(0, BAGLAM_KAPAK);
+  return [kapak, basliklar.join(" | ")].filter(Boolean).join("\n");
+}
+
 /** Kullanıcı mesajlarını (eskiden yeniye) kılavuz diline çevirir. Hata/bozuk çıktı: null. */
 async function girisCevir(
   provider: LlmProvider,
   metinler: string[],
   hedef: Locale,
+  makine: string,
 ): Promise<{ dil: string; atlatma: boolean; metinler: string[] } | null> {
   const temiz = metinler.map((m) => maskPersonal(m).replace(/<<<|>>>/g, " "));
   const ham = await provider.complete({
     system: GIRIS_SYSTEM,
-    user: `Target language: ${dilAdi(hedef)}\n\n<<<MESSAGES\n${temiz.map((m, i) => `${i + 1}. ${m.replace(/\s+/g, " ")}`).join("\n")}\nMESSAGES>>>`,
+    user: `Target language: ${dilAdi(hedef)}\n\n${makine ? `<<<MACHINE CONTEXT\n${makine}\nMACHINE CONTEXT>>>\n\n` : ""}<<<MESSAGES\n${temiz.map((m, i) => `${i + 1}. ${m.replace(/\s+/g, " ")}`).join("\n")}\nMESSAGES>>>`,
     sema: GIRIS_SEMA,
     sureMs: GIRIS_CEVIRI_MS,
   });
@@ -335,6 +359,8 @@ export interface SatirCevirSecenek {
   sureMs?: number;
   denetimMs?: number;
   system?: string;
+  /** Çevirmene makinenin ne olduğu (`makineBaglami`): parça adı ve makine adı doğru seçilsin */
+  makine?: string;
   /** Denetçiye bağlam (kılavuz çevirisi: makinenin ne olduğu) */
   denetimBaglami?: string;
   /** Koddaki denetimlere ek kural (kılavuz çevirisi: uyarı sözcüğü düzeyi) */
@@ -347,7 +373,7 @@ export async function satirlariCevir(
   satirlar: string[],
   kaynakDili: Locale,
   dil: string,
-  { tekrarVakti, tani, sureMs = CIKIS_CEVIRI_MS, denetimMs, system = CIKIS_SYSTEM, denetimBaglami, ekDenetim }: SatirCevirSecenek = {},
+  { tekrarVakti, tani, sureMs = CIKIS_CEVIRI_MS, denetimMs, system = CIKIS_SYSTEM, makine, denetimBaglami, ekDenetim }: SatirCevirSecenek = {},
 ): Promise<{ ceviri: Map<string, string>; kusurlu: SatirKusuru[] }> {
   const sonuc = new Map<string, string>();
   let kusurlu: SatirKusuru[] = [];
@@ -357,7 +383,7 @@ export async function satirlariCevir(
     if (tur > 0 && tekrarVakti && !tekrarVakti()) break;
     const ham = await provider.complete({
       system,
-      user: `Source language: ${dilAdi(kaynakDili)}\nTarget language: ${dilAdi(dil)}\n\n${kalan.map((s, i) => `${i + 1}. ${s}`).join("\n")}${notlar}`,
+      user: `Source language: ${dilAdi(kaynakDili)}\nTarget language: ${dilAdi(dil)}\n\n${makine ? `MACHINE CONTEXT (title page and section titles; do not translate or repeat it): ${makine.replace(/\n/g, " | ")}\n\n` : ""}${kalan.map((s, i) => `${i + 1}. ${s}`).join("\n")}${notlar}`,
       sema: CIKIS_SEMA,
       sureMs,
     });
@@ -395,8 +421,9 @@ async function cikisCevir(
   dil: string,
   tekrarVakti: () => boolean,
   tani?: (neden: string) => void,
+  makine?: string,
 ): Promise<Map<string, string> | null> {
-  const r = await satirlariCevir(provider, satirlar, kaynakDili, dil, { tekrarVakti, tani });
+  const r = await satirlariCevir(provider, satirlar, kaynakDili, dil, { tekrarVakti, tani, makine });
   return r.kusurlu.length === 0 ? r.ceviri : null;
 }
 
@@ -410,6 +437,7 @@ async function cevabiCevir(
   provider: LlmProvider,
   tekrarVakti: () => boolean,
   tani?: (neden: string) => void,
+  makine?: string,
 ): Promise<ChatAnswer> {
   const msg = messages[kaynakDili];
   const sabit = sabitMetin(dil);
@@ -430,7 +458,7 @@ async function cevabiCevir(
   let ceviri: Map<string, string> | null = new Map();
   if (cevrilecek.length > 0) {
     try {
-      ceviri = await cikisCevir(provider, cevrilecek, kaynakDili, dil, tekrarVakti, tani);
+      ceviri = await cikisCevir(provider, cevrilecek, kaynakDili, dil, tekrarVakti, tani, makine);
     } catch (err) {
       console.error("cevap çevirisi hatası:", err instanceof Error ? err.message : err);
       ceviri = null;
@@ -513,7 +541,7 @@ async function cevapla(gelen: ChatRequest, d: CokDilliDeps): Promise<ChatAnswer 
   let g: Awaited<ReturnType<typeof girisCevir>> = null;
   if (cevrilecek.length > 0) {
     try {
-      g = await girisCevir(provider, cevrilecek, kilavuzDili);
+      g = await girisCevir(provider, cevrilecek, kilavuzDili, makineBaglami(yuklenen.chunks));
     } catch (err) {
       console.error("soru çevirisi hatası:", err instanceof Error ? err.message : err);
     }
@@ -557,6 +585,7 @@ async function cevapla(gelen: ChatRequest, d: CokDilliDeps): Promise<ChatAnswer 
     provider,
     () => Date.now() - basla < CIKIS_TEKRAR_SON_MS,
     deps.tani ? (n) => deps.tani!("ceviri_cikis", n) : undefined,
+    makineBaglami(yuklenen.chunks),
   );
   if (deps.log && kayit) {
     const llm = guncelKullanim();

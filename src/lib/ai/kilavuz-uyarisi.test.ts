@@ -801,3 +801,27 @@ describe("şerit kırpması ve madde imi", () => {
   });
 });
 
+
+describe("uyarı tek başına anlaşılır (anlamsal denetim v0.1.94)", () => {
+  const c = (content: string) => ({ id: "x", pageStart: 3, sectionTitle: "Safety", partTag: null, isRisk: true, content });
+  const goster = (content: string) => parcaUyarilari(c(content), [c(content)]).map((u) => u.gosterim ?? u.metin);
+
+  it("'Doing so …' neyin yasak olduğuyla gösterilir", () => {
+    expect(goster("NEVER use any accessories or parts from other manufacturers. Doing so will VOID YOUR WARRANTY and may cause fire, electrical shock or injury."))
+      .toContain("NEVER use any accessories or parts from other manufacturers. Doing so will VOID YOUR WARRANTY and may cause fire, electrical shock or injury.");
+  });
+  it("yalnız tehlikeyi söyleyen uyarı ardındaki önlemle gösterilir", () => {
+    expect(goster("Remove fuses 1 and 2. (caution) This work poses a risk of electric shock. Be sure to remove the fuses after LED 3 has completely gone out.").join(" | "))
+      .toContain("risk of electric shock. Be sure to remove the fuses after LED 3 has completely gone out.");
+  });
+  it("kendi önlemini söyleyen uyarıya komşu cümle eklenmez", () => {
+    expect(goster("WARNING: Turn off the power before opening the cover. Never mind the noise of the fan here.")[0]).toBe("WARNING: Turn off the power before opening the cover.");
+  });
+  it("çift okunmuş şekil etiketleri uyarı değildir", () => {
+    expect(uyariCumleleri("ON ON OFF OFF LOCK LOCK OUT OUT")).toEqual([]);
+    expect(uyariCumleleri("WARNING: To avoid injury, always unplug the saw ON ON OFF OFF LOCK LOCK")).toHaveLength(1);
+  });
+  it("yasağın başlığı olmayan madde tek başına eklenmez (emir gibi okunur)", () => {
+    expect(goster("Never do any of the following:\n• Run the motor with the cover removed.\nDoing so can cause fire and injury.").join(" ")).not.toContain("Run the motor");
+  });
+});

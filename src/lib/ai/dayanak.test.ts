@@ -1,5 +1,6 @@
 // Cümle düzeyinde dayanak denetimi (dayanak.ts, kararlar.md 2026-12-14). Örnekler canlı ölçüm v0.1.47'deki gerçek
 // uydurmalardan: LLM kılavuz adımlarının arasına kılavuzda olmayan "bağlaç adım" ekliyordu.
+import { basiliTutmaKayip, modelIstisnasiEksik } from "./dayanak";
 import { describe, expect, it } from "vitest";
 import { answerQuestion, dayanaksizSayilar, type TamOlay } from "./answer";
 import {
@@ -1167,5 +1168,30 @@ describe("içeren cümle: alıntı kılavuz cümlesinin parçasıysa cümlenin t
     const somun: ChunkRecord = { ...gergi, id: "n1", content: "Tightening the lock nut raises the spring tension." };
     expect(kontrol("Loosening the lock nut raises the spring tension.", "Tightening the lock nut raises the spring tension", somun).red).toBe(true);
     expect(kontrol("Opening the valve lets the pressure out.", "closing the valve lets the pressure out", { ...gergi, id: "v1", content: "Closing the valve lets the pressure out." }).red).toBe(true);
+  });
+});
+
+describe("basılı tutma ve modele özel değer (anlamsal denetim v0.1.94, JUKI)", () => {
+  it.each([
+    ["Turn ON the power switch, then press switch 4.", "Pressing switch 4, turn ON the power switch.", true],
+    ["Press switch 4.", "1) Pressing switch 4 B switch.", true],
+    ["Hold switch 4 pressed and turn ON the power switch.", "Pressing switch 4, turn ON the power switch.", false],
+    ["While pressing switch 4, turn ON the power.", "Pressing switch 4, turn ON the power switch.", false],
+    ["Press the reset button.", "Reset the alarm by pressing the reset button.", false],
+    ["Die Taste drücken und einschalten.", "Bei gedrückter Taste 4 den Netzschalter einschalten.", true],
+    ["After pressing switch 4, turn ON the power.", "Pressing switch 4, turn ON the power switch.", true],
+    ["Drücken Sie Taste 4 und schalten Sie ein.", "Halten Sie die Taste 4 gedrückt und schalten Sie ein.", true],
+    ["Düğmeye basın, sonra gücü açın.", "Düğmeyi basılı tutarak gücü açın.", true],
+    ["Düğmeyi basılı tutarken gücü açın.", "Düğmeyi basılı tutarak gücü açın.", false],
+  ])("%s <- %s", (metin, alinti, kayip) => expect(basiliTutmaKayip(metin, alinti)).toBe(kayip));
+
+  const kaynak = { id: "k", pageStart: 11, sectionTitle: "Greifer", partTag: null, isRisk: false, content: "Einen Abstand von 0,04 mm bis 0,1 mm (DDL-8700H, 8700L : 0.06 bis 0.17mm) (Bezugswert) einstellen." };
+  const q = "Einen Abstand von 0,04 mm bis 0,1 mm";
+  it("başka modelin değeri söylenmezse eksik; söylenirse ya da soru model adlandırırsa değil", () => {
+    expect(modelIstisnasiEksik("Einen Abstand von 0,04 mm bis 0,1 mm einhalten.", q, kaynak, "Maschine lässt Stiche aus")).toBe(true);
+    const tam = "Einen Abstand von 0,04 mm bis 0,1 mm (DDL-8700H, 8700L : 0.06 bis 0.17mm) (Bezugswert) einstellen.";
+    expect(modelIstisnasiEksik("Einen Abstand von 0,04 mm bis 0,1 mm einhalten.", tam, kaynak, "Nadel bricht bei 3000 min-1, DDL-8700")).toBe(true);
+    expect(modelIstisnasiEksik("0,04 mm bis 0,1 mm; bei H und L 0,06 bis 0,17 mm.", q, kaynak, "Maschine lässt Stiche aus")).toBe(false);
+    expect(modelIstisnasiEksik("0,04 mm bis 0,1 mm.", q, kaynak, "Abstand bei der DDL-8700A?")).toBe(false);
   });
 });

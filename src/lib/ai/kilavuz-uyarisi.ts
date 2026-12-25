@@ -18,6 +18,8 @@ export interface KilavuzUyarisi {
   parcaId: string;
   /** O parçanın bölüm başlığı: şeritte cümleye yapışmış kendi başlığı atılabilsin diye (uyariGosterimi). */
   bolum?: string;
+  /** Şeritte gösterilecek biçim: uyarı tek başına anlaşılmıyorsa kılavuzdaki komşu cümlesiyle (birebir, bitişik). */
+  gosterim?: string;
   turler: RiskTuru[];
 }
 
@@ -288,6 +290,10 @@ export function uyariCumleleri(metin: string): string[] {
       if (tabloBlogu(c)) continue;
     }
     if (c.length < 12) continue;
+    // Şekil etiketleri çift okunmuş ("ON ON OFF OFF LOCK LOCK OUT OUT", RIDGID Şekil 43): cümle değildir. Etiketler
+    // gerçek uyarının sonuna yapışmışsa uyarı kalır: yalnızca sözcüklerin çoğu ikiliyse atılır.
+    const ikili = (normalize(c).match(/\b(\p{L}{2,}) \1\b/gu) ?? []).length;
+    if (ikili >= 3 && ikili * 2 >= (normalize(c).match(/\p{L}{2,}/gu) ?? []).length * 0.7) continue;
     // Arıza tablosu satırı ("Problem: Black residue on belt guards | Possible cause 3: … | Resolution 3: Replace belts") uyarı
     // değil, belirti-neden-çözüm satırıdır; işaret sözcüğü (WARNING, CAUTION…) taşımıyorsa sayılmaz (canlı ölçüm v0.1.73: EMAX
     // "air pressure is low" cevabının şeridinde bu satır kılavuz uyarısı diye gösterildi). Satırın adımı önkoşul ve tehlikeli
@@ -394,6 +400,33 @@ export function uyariGosterimi(metin: string, bolum?: string): string {
   return s;
 }
 
+/** Kendi başına anlamı olmayan uyarı: neyin yasak olduğu önceki cümlede ("Doing so will VOID YOUR WARRANTY and may cause fire"). */
+const ONCEKINE_BAGLI = trHarf(/^(?:doing (?:so|this)|failure to do (?:so|this)|otherwise|this (?:can|may|will|could)|andernfalls|ansonsten|sonst|bei nichtbeachtung|dies kann|aksi (?:halde|takdirde|durumda)|bunu yapmak)(?!\p{L})/iu);
+const YASAK_SOZU = /\b(?:never|do not|don.?t|must not|cannot|avoid|only|nie|niemals|nicht|keine?[nmrs]?|nur|asla|yalnizca|sadece)\b|\w(?:mayin|meyin)(?:iz)?\b/;
+/** Cümle ne yapılacağını kendisi söylüyor (tehlikenin adı yetmez). */
+const KENDI_ONLEMI = /\b(?:never|do not|don.?t|must|always|avoid|make sure|be sure|ensure|keep|wear|unplug|disconnect|turn|before|after|not to|careful|nie|niemals|nicht|immer|stets|bevor|vor|tragen|sicherstellen|asla|mutlaka|once|sonra|sakin|emin olun)\b|\w(?:mayin|meyin)(?:iz)?\b/;
+/** İşaretin ardından yalnızca tehlikeyi söyleyen cümle ("(caution) This work poses a risk of electric shock."). */
+const ONLEM_CUMLESI = trHarf(/^(?:be sure|make sure|do not|never|always|wait|ensure|nicht|niemals|unbedingt|stellen sie sicher|mutlaka|asla)(?!\p{L})/iu);
+/**
+ * Şeritte gösterilecek bağlam (yalnız gösterim; eşleştirme ve kayıt `metin` ile): bağlı uyarının önceki cümlesi, önlem söylemeyen
+ * işaretli uyarının hemen ardındaki önlem cümlesi. Anlamsal denetim v0.1.94: "Doing so will … cause fire" uyarısı "fişe takın"
+ * cevabının üstünde fişe takmayı yasaklıyor gibi okunuyordu; sigorta uyarısı "LED 3 sönünce çıkarın" cümlesini göstermiyordu.
+ */
+function baglamliGosterim(metin: string, sirali: string[], icerik: string): { gosterim?: string } {
+  const i = sirali.findIndex((x) => x === metin || x.endsWith(metin));
+  if (i < 0) return {};
+  // Kılavuzda birebir ve bitişik geçmeyen birleşim gösterilmez (araya başka metin girmiş olabilir).
+  const bitisik = (x: string) => (icerik.replace(/\s+/g, " ").includes(x) ? { gosterim: x } : {});
+  const uygun = (x: string | undefined): x is string => !!x && x.length >= 8 && x.length <= 300 && !tabloBlogu(x);
+  // Önceki cümle yasağı kendisi söylemeli: "Never do any of the following: • Run the motor with the cover removed. Doing so …"
+  // listesinde madde tek başına emir gibi okunur, eklenmez (güvenlik denetçisi).
+  if (ONCEKINE_BAGLI.test(metin) && uygun(sirali[i - 1]) && YASAK_SOZU.test(normalize(sirali[i - 1]))) return bitisik(`${sirali[i - 1]} ${metin}`);
+  const n = normalize(metin);
+  if (ISARET.test(n) && !KENDI_ONLEMI.test(n) && !enerjiKes(n) && uygun(sirali[i + 1]) && ONLEM_CUMLESI.test(sirali[i + 1]))
+    return bitisik(`${metin} ${sirali[i + 1]}`);
+  return {};
+}
+
 /** "(part 2)" gibi devam ekini atar: aynı bölümün parçaları aynı ada iner. */
 export function bolumAdi(baslik: string): string {
   return baslik
@@ -414,6 +447,7 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
   const sonuc: KilavuzUyarisi[] = [];
   const goruldu = new Set<string>();
   for (const c of [...onceki, parca]) {
+    const sirali = cumleler(c.content).map((x) => x.replace(/\s+/g, " ").trim());
     for (const metin of uyariCumleleri(c.content)) {
       const k = normalize(metin);
       if (goruldu.has(k)) continue;
@@ -424,6 +458,7 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
         ...(c.pageEnd !== undefined && c.pageEnd > c.pageStart ? { sayfaBitis: c.pageEnd } : {}),
         parcaId: c.id,
         bolum: c.sectionTitle,
+        ...baglamliGosterim(metin, sirali, c.content),
         turler: riskTurleri(metin),
       });
     }

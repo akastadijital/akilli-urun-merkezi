@@ -560,6 +560,14 @@ const GENEL_KOK = new Set(
   ).map((w) => w.slice(0, 6)),
 );
 
+/** Elin/parmağın adını anan uyarı (tr/en/de, normalize edilmiş). */
+const EL_SOZU = /\b(?:hands?|fingers?|parmak\w*|elinizi|ellerinizi|hande?n?|finger\w*)\b/;
+
+/** Kullanıcının temizlik işi (normalize edilmiş metinde) ve kılavuzun temizlikten önceki uyarısı. */
+const TEMIZLIK_ISI =
+  /\b(?:clean(?:ing|ed)?|rins(?:e|ing|ed)|wash(?:ing|ed)?|wip(?:e|ing|ed)|hos(?:e|ing) (?:it |this |them )?(?:down|off)|temizl\p{L}*|yika\p{L}*|durula\p{L}*|reinig\p{L}*|(?:ab|aus)(?:spul|spuel|wasch|wisch)\p{L}*|spulen|waschen|wischen)\b/u;
+const TEMIZLIK_UYARISI = /\b(?:clean(?:ing|ed)?|wash(?:ing|ed)?|temizl\p{L}*|yika\p{L}*|reinig\p{L}*|waschen)\b/u;
+
 /** Alıntı karşılaştırması için sade biçim: küçük harf, harf/rakam dışı her şey tek boşluk. */
 const sadeMetin = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** Parça metninin sade biçimi parça başına bir kez hesaplanır (tam modda adaylar bütün kılavuzdur). */
@@ -1786,7 +1794,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (soruUyarilari.length > 0) {
       const turler = birlesik(riskTurleri(soruUyarilari.map((u) => u.metin).join(" ")));
       const kilavuzdan = msg.kilavuzUyarisi(
-        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin, u.bolum) })),
+        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) })),
         [],
         turler.some((t) => TEKNISYEN.includes(t)),
         digerSayfalar(soruSerit.kalan),
@@ -1891,8 +1899,12 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // Cevap metninin kendisi bir tehlike türü anlatıyorsa ("relieve all internal pressure"), aynı türdeki uyarı ilgilidir
   // (canlı ölçüm: EMAX yağ tankı, "basıncı boşaltın" uyarısı başka bölümde ve seyrek sözcük ortak değildi).
   const cevapTurleri = suzgecAcik ? riskTurleri(body) : [];
+  // "Musluk altında yıkayabilir miyim" bir temizlik sorusudur: "before cleaning, disconnect" uyarısı aynı işi söyler ama sözcük
+  // ortak değildir (sınav v0.1.94, Avantco: LLM'in seçtiği fişi çekme uyarısı süzülüp kayboldu). Yalnızca uyarı ekler.
+  const temizlikIsi = suzgecAcik && TEMIZLIK_ISI.test(normalize([req.question, ...earlier].join(" ")));
   const ilgili = (u: KilavuzUyarisi) =>
     !suzgecAcik ||
+    (temizlikIsi && TEMIZLIK_UYARISI.test(normalize(u.metin))) ||
     atifli.has(u.parcaId) ||
     u.turler.some((t) => cevapTurleri.includes(t)) ||
     uyariIlgili(u.metin, [req.question, ...earlier, body].join(" "), loaded.chunks, cevapTalimatlari.length > 0);
@@ -2004,19 +2016,24 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     // taşımıyor; dayandığı bölümde aynı parçaya el teması uyarısı var ("… not to allow your fingers to come in contact with
     // the hook"): o uyarı gösterilir (bağımsız sınav v0.1.59, JUKI kanca yağı: kaçan uyarı). Parça kılavuz dilindeki
     // alıntıda da aranır (TR/DE cevap; alıntı yoksa her parça yeter). Yalnız ekler; genel adlar ("machine") parça sayılmaz.
-    if (gosterilen.length === 0 && cevapTalimatlari.length > 0) {
+    // Başka uyarı seçilmiş olsa da eklenir (sınav v0.1.94: genel "yüksek hızda döner" uyarısı kanca uyarısını bastırıyordu);
+    // o durumda farklı dildeki joker sayılmaz ve gösterilende aynı parçaya el uyarısı varsa eklenmez.
+    if (cevapTalimatlari.length > 0) {
+      const varOlan = gosterilen;
       const isMetni = ` ${normalize([...cevapTalimatlari, ...cevapTalimatlari.map(talimatAlintisi)].join(" "))} `;
       // Farklı dilde cevap ve kılavuz alıntısı yok: nesne karşılaştırılamaz, şüphede uyar (güvenlik denetimi 2026-12-19, madde 4).
-      const joker = nesne.joker.some(Boolean);
+      const joker = varOlan.length === 0 && nesne.joker.some(Boolean);
       const el = kullanilanUyarilar.filter(
         (u) =>
           elTemasUyarisi(u) &&
+          (varOlan.length === 0 || (EL_SOZU.test(normalize(u.metin)) && !varOlan.some((v) => EL_SOZU.test(normalize(v.metin))))) &&
           ilgili(u) &&
           satirUygun(u) &&
           temasNesneleri(u.metin).some((ad) => joker || new RegExp(`\\b${ad}(?:s|es)?\\b`).test(isMetni)),
       );
       if (el.length > 0) {
-        gosterilen = el;
+        gosterilen = tekil([...varOlan, ...(varOlan.length > 0 ? el.slice(0, 1) : el)]);
+        if (varOlan.length > 0) serit += 1; // var olan uyarıların hiçbirini düşürmesin
         deps.izle?.("el_temas_nesne_uyarisi");
       }
     }
@@ -2051,7 +2068,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       // Kılavuz başka dildeyse (TR soru, EN kılavuz) risk türü sayfa dilinde de yazılır.
       const ceviri = loaded.manualLocale !== req.locale ? adlar : [];
       uyari = msg.kilavuzUyarisi(
-        gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.metin, u.bolum) })),
+        gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) })),
         ceviri,
         turler.some((t) => TEKNISYEN.includes(t)) || questionRisk,
         digerSayfalar(seritSecimi.kalan),

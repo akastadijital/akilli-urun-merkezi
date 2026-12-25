@@ -435,3 +435,14 @@ describe("kısımlara ayrılmış kılavuz (JUKI: her kısımda numara 1'den ba�
     expect(b).toEqual(["1. Safety", "2. Installation", "3. Operation", "4. Maintenance", "5. Troubleshooting"]);
   });
 });
+
+describe("her sayfada tekrar eden uyarının ikinci satırı altlık sayılmaz (JUKI DE, sınav v0.1.94)", () => {
+  it("bölünmüş sözcüğün devamı metinde kalır; gerçek altlık yine atılır", () => {
+    const sayfalar = Array.from({ length: 6 }, (_, i) =>
+      [`${i + 1}. EINSTELLEN DER HÖHE ${"ABCDEF"[i]}`, "WARNUNG:", "Führen Sie die Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewis-",
+        "sert haben, daß der Motor vollkommen stillsteht.", `Die Schraube ${i + 1} lösen und den Hebel ${"ABCDEF"[i]} in Pfeilrichtung drehen.`, "Musterfirma Handbuch"].join("\n"));
+    const metin = uret(sayfalar, "de").paket!.parcalar.map((c) => c.metin).join("\n");
+    expect(metin.match(/Motor vollkommen stillsteht/g)).toHaveLength(6);
+    expect(metin).not.toContain("Musterfirma Handbuch");
+  });
+});
