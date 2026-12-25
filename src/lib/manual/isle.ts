@@ -8,6 +8,8 @@ import { denetle, type Paket, type PaketHataKodu, type PaketParca, PAKET_SURUMU 
 export interface IsleGirdisi {
   /** Sayfa metinleri; dizinin i. elemanı PDF'in (i+1). sayfası. */
   sayfalar: string[];
+  /** Metni taranmış görüntüden tanınan sayfalar (panel, 3. adım). */
+  taranmis?: number[];
   firma: Paket["firma"];
   urun: Paket["urun"];
   kilavuz: Paket["kilavuz"];
@@ -710,7 +712,7 @@ export function paketUret(g: IsleGirdisi): IsleSonucu {
   const toplamKarakter = g.sayfalar.reduce((n, s) => n + s.replace(/\s+/g, "").length, 0);
   if (toplamKarakter / g.sayfalar.length < TARANMIS_ORTALAMA) {
     return hataSonuc(
-      "PDF taranmış görünüyor (seçilebilir metin yok). Önce OCR gerekir: Claude Code'da /kilavuz-isle ile işleyin.",
+      "PDF taranmış görünüyor (seçilebilir metin yok). 3. adımda PDF'i yeniden seçip “Metni tanı” düğmesine basın ya da Claude Code'da /kilavuz-isle ile işleyin.",
     );
   }
 
@@ -776,6 +778,12 @@ export function paketUret(g: IsleGirdisi): IsleSonucu {
     "Bu paket PDF'ten otomatik işlendi: bölümler başlık yapısından çıkarıldı; çeviri ve 3D parça etiketi yok. Bölüm sınırlarını ve risk işaretlerini kontrol edin.",
     ...den.uyarilar,
   ];
+  if (g.taranmis?.length) {
+    const s = g.taranmis;
+    uyarilar.push(
+      `${s.length} sayfanın metni taranmış görüntüden tanındı (sayfa ${s.slice(0, 8).join(", ")}${s.length > 8 ? " …" : ""}). Üretici sayıları, birimleri, hata kodlarını ve uyarıları asıl kılavuzla karşılaştırsın.`,
+    );
+  }
   if (kodlar.length > 0) {
     uyarilar.push(
       `${kodlar.length} hata kodu metinden otomatik çıkarıldı (anlam satırın kendisidir, neden/çözüm yok). Kodları ve anlamlarını üreticiyle doğrulayın.`,
