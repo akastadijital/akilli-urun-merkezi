@@ -1015,6 +1015,51 @@ export function yonEkle(parcalar: CevapParcasi[], adaylar: ChunkRecord[]): Cevap
   });
 }
 
+/** Süre (normalize edilmiş metin; tr/en/de). "a second pass" süre değildir. */
+const SURE = /(?<!\b(?:a|the) )\b(?:seconds?|minutes?|sekunden?|minuten?|saniye\w*|dakika\w*)\b/;
+/**
+ * Adımın hemen ardındaki, beklemeyi emreden cümle ("(caution) Be sure to re-turn ON the power switch when one or more seconds
+ * have passed …"). Süre tek başına yetmez ("Let the compressor run for 10 minutes." ayrı bir adımdır): `BEKLEME_SOZU` da aranır.
+ */
+const BEKLEME_CUMLESI =
+  /^\s*(?:\((?:caution|note|vorsicht|hinweis|dikkat|not)\)\s*)?((?:(?:Be|Make) sure\b|Wait\b|Allow\b|Let\b|Warten\b|Achten Sie\b|Lassen Sie\b)[^.|]{0,160}\b(?:seconds?|minutes?|Sekunden?|Minuten?)\b[^.|]{0,80}\.|(?=\p{Lu})[^.|]{0,160}(?<!\p{L})(?:saniye|dakika)[^.|]{0,90}\.)/u;
+const BEKLEME_SOZU = /\b(?:wait|passed|elapsed|cool|warten|vergangen|verstrichen|abkuhlen|bekley\w*|gectikten|gecmeden)\b/;
+/**
+ * Alıntılanan adımın hemen ardındaki bekleme cümlesini cevaba kılavuzdan aynen ekler (canlı v0.1.96, JUKI pedal sensörü: "gücü
+ * kapatıp yeniden açın" denirken "en az bir saniye geçtikten sonra" düşüyordu; hızlı açılırsa ayar değişmez). Yalnız aynı
+ * dilde; cevap zaten bir süre söylüyorsa dokunulmaz. Dayanak denetiminden SONRA, yalnızca kabul edilen cümleye eklenir: önce
+ * eklenirse uydurma cümlenin kılavuzla örtüşmesini yükseltip onu geçirebilirdi (güvenlik denetçisi 2026-12-25, K1).
+ */
+export function beklemeEkle(d: DayanakSonucu): DayanakSonucu {
+  if (d.red || SURE.test(normalize(d.metin))) return d;
+  for (const [no, s] of d.parcalar.entries()) {
+    if (!s.tutuldu || s.giris || !s.kaynak || !s.alinti) continue;
+    const icerik = s.kaynak.content.replace(/\s+/g, " ");
+    const a = s.alinti.replace(/\s+/g, " ").trim();
+    const i = icerik.toLowerCase().indexOf(a.toLowerCase());
+    if (i < 0) continue;
+    const son = i + a.length;
+    // Alıntı cümlenin yarısıysa kalanı atlanır ("0.5" ve "No. 47" içindeki nokta cümle sonu değil).
+    const kalan = /[.!?]$/.test(a) ? "" : (/^[^.|]{0,80}\.(?=\s)/.exec(icerik.slice(son))?.[0] ?? "");
+    const m = BEKLEME_CUMLESI.exec(icerik.slice(son + kalan.length));
+    if (!m || !BEKLEME_SOZU.test(normalize(m[1]))) continue;
+    // Madde numarası birleştirmede değişmiş olabilir: numarasız metin aranır.
+    const cekirdek = s.metin.replace(/^\s*\d{1,2}[.)]\s+/, "").trim();
+    const yer = d.metin.indexOf(cekirdek);
+    if (!cekirdek || yer < 0) continue;
+    // Bozuk büyük harf ("oN", "oFF", JUKI yazı tipi) yalnız gösterimde düzelir.
+    const cumle = m[1].trim().replace(/\boN\b/g, "ON").replace(/\boFF\b/g, "OFF");
+    const ek = `${/[.!?:]$/.test(cekirdek) ? "" : "."} ${cumle}`;
+    const bitis = yer + cekirdek.length;
+    return {
+      ...d,
+      metin: d.metin.slice(0, bitis) + ek + d.metin.slice(bitis),
+      parcalar: d.parcalar.map((x, k) => (k === no ? { ...x, metin: x.metin.trimEnd() + ek } : x)),
+    };
+  }
+  return d;
+}
+
 export function dayanakDenetle(
   parcalar: CevapParcasi[],
   adaylar: ChunkRecord[],

@@ -309,7 +309,10 @@ export function uyariCumleleri(metin: string): string[] {
     // "thermal shock" malzeme gerilmesidir, elektrik çarpması değil ("The heated bed … reduce the thermal shock on the filament").
     // Cam/seramik kırılması ya da sıcak yüzey söz konusuysa kesilme/yanık riskidir, değiştirilmez (emniyet incelemesi 2026-12-11).
     const n0 = ` ${normalize(c)} `;
-    const n = KIRILMA.test(n0) ? n0 : n0.replace(/\b(thermal|thermischer?|termal) (shock|schock|sok)\b/g, "$1 stress");
+    // "Warning sound "blips"", "warning lamp", "Warnton": makinenin sinyali, işaret sözcüğü değil (canlı v0.1.96, JUKI).
+    // Büyük harfli etiket ("WARNING Light from the arc may cause blindness") işaret sözcüğü olarak kalır (güvenlik denetçisi, Ö1).
+    const n1 = /\b(?:WARNING|CAUTION)\b/.test(c) ? n0 : n0.replace(/\b(?:warning|caution) (sounds?|tones?|beeps?|buzzers?|lamps?|lights?|signals?|messages?|displays?)\b/g, "$1");
+    const n = KIRILMA.test(n0) ? n1 : n1.replace(/\b(thermal|thermischer?|termal) (shock|schock|sok)\b/g, "$1 stress");
     // Yalnızca işaret sözcüğü ya da tablo kırıntısı ("(caution) 1.", "Black 3 WARNING :") uyarı cümlesi değildir.
     const sozcuk = n.replace(ISARET_TUM, " ").match(/\p{L}{2,}/gu) ?? [];
     if (sozcuk.length < 2) continue;
@@ -856,6 +859,43 @@ export function onkosulUyarisi(
 
 /** Kablo dışında parça değişimi de anlatan fiil. */
 const PARCA_DEGISIMI = /\b(?:replac|install|degistir|ersetz|austausch|wechsel|tausch|repair|onar)\p{L}*/u;
+
+/** Artık gerilimin boşalması ya da soğuma için bekleme süresi ("wait for five minutes or more", "a lapse of 5 minutes"). */
+const BEKLEME_SURESI = /\b(?:minutes?|minuten?|dakika\w*)\b/;
+/** İş ile uyarı arasında ortaklık sayılmayan genel sözcükler (makine, güç, genel iş fiilleri). */
+const BEKLEME_GENEL =
+  /^(?:machin|sewing|power|turn|switch|unplug|wait|before|after|with|from|sure|minute|more|the[mny]|this|that|when|replac|remov|adjust|clean|maschin|netz|stecker|minute|nach|einem|einer|eine|wechsel|ersetz|reinig|warten|makine|elektri|enerji|dakika|sonra|once|bekle|degistir|temizle|ayarla|kapat|fisi|icin)/;
+/**
+ * Bu işi adlandıran enerji kesme uyarısı bekleme süresi de istiyorsa ve gösterilenlerin hiçbiri süre söylemiyorsa o uyarı (canlı
+ * v0.1.96, JUKI: kablo takma cevabında s.52'nin kısa "gücü kapatın" uyarısı s.56'nın "fişi çekin, beş dakika bekleyin"
+ * uyarısını bastırıyordu). Genel bakım kapsamı ("hepsi") sayılmaz; eşitlikte kullanılan parçaya sayfaca en yakın.
+ */
+export function beklemeliOnkosul(
+  used: ChunkRecord[],
+  tum: ChunkRecord[],
+  talimatlar: string[],
+  nesne: NesneKaynagi,
+  gosterilen: KilavuzUyarisi[],
+  /** Başka belirtinin arıza satırı şeride girmesin. */
+  uygun: (u: KilavuzUyarisi) => boolean = () => true,
+): KilavuzUyarisi | undefined {
+  const sureli = (t: string) => {
+    const n = normalize(t);
+    // Süre bekleme anlatmalı: "run the pump for 5 minutes, then turn off the power" sayılmaz.
+    return enerjiKesmeUyarisi(t) && BEKLEME_SURESI.test(n) && /\b(?:wait\w*|lapse|elapsed?|passed|cool\w*|bekle\w*|sonra|gec\w*|warten|vergangen|abkuhlen)\b/.test(n);
+  };
+  const isler = isListesi(talimatlar, nesne);
+  if (isler.length === 0 || used.length === 0 || gosterilen.some((u) => sureli(u.metin))) return undefined;
+  // Tr/de kapsamda nesne ayrıştırılmaz: uyarı işle en az bir sözcük paylaşmalı (kayış işinde "meme değişiminden önce" çıkmasın).
+  const kokler = (t: string) =>
+    (normalize(t).match(/\p{L}{4,}/gu) ?? []).filter((x) => !BEKLEME_GENEL.test(x)).map((x) => x.slice(0, 5));
+  const isKok = new Set(isler.flatMap((x) => kokler(x.n)));
+  const ortak = (t: string) => isler.some((x) => x.joker) || kokler(t).some((x) => isKok.has(x));
+  const sayfa = Math.min(...used.map((c) => c.pageStart));
+  return kapsamliOnkosullar(tum)
+    .filter((k) => k.kapsam !== "hepsi" && sureli(k.uyari.metin) && onkosulIseUyar(k.uyari.metin, isler, false) && ortak(k.uyari.metin) && uygun(k.uyari))
+    .sort((a, b) => Math.abs(a.uyari.sayfa - sayfa) - Math.abs(b.uyari.sayfa - sayfa))[0]?.uyari;
+}
 
 /**
  * Önkoşulun nesnesi nerede aranır (güvenlik incelemesi 2026-12-15, madde 2). Talimat cevap dilindedir, kapsam nesnesi kılavuz

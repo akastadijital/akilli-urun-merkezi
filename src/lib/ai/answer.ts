@@ -40,6 +40,7 @@ import {
   onkosulKarsilaniyor,
   fazUzmanUyarisi,
   onkosulUyarisi,
+  beklemeliOnkosul,
   parcaUyarilari,
   seritUyarilari,
   talimatMi,
@@ -58,6 +59,7 @@ import {
   parcalariBirlestir,
   secenekDayanagi,
   yonEkle,
+  beklemeEkle,
   type CevapParcasi,
   type DayanakSonucu,
   type ParcaSonucu,
@@ -1425,7 +1427,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     hamaEkle(parsed.answer);
     if (ayniDil && parsed.alintili) parsed = { ...parsed, parcalar: yonEkle(parsed.parcalar, adaylar) };
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
-    const d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale, [req.question, ...earlier].join(" "));
+    let d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale, [req.question, ...earlier].join(" "));
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");
     if (d.red) {
       deps.tani?.("red", `dayanaksız cümle: ${JSON.stringify(d.atilan)}`);
@@ -1442,6 +1444,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       return { ok: false, atilan: d.atilan, sayilar };
     }
     if (d.atilan.length > 0) deps.tani?.("atilan", JSON.stringify(d.atilan));
+    if (ayniDil) d = beklemeEkle(d);
     body = d.metin;
     cumleKaynak = d.parcalar.filter((x) => x.tutuldu && x.metin !== "");
     used = kullanilan;
@@ -1972,6 +1975,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // kapsamı bu işi adlandıran uyarı: "… before beginning adjustments"). O da yoksa ve hiç uyarı yoksa, aynı prosedürün
   // el/hareketli parça uyarısı ("take extreme caution not to allow your fingers to come in contact with the hook"). Yalnız ekler.
   let serit = MAX_SERIT_UYARI;
+  /** Bekleme süresi isteyen önkoşul; şerit seçiminden sonra başa eklenir, seçilen uyarıların hiçbirini düşürmez. */
+  let beklemeli: KilavuzUyarisi | undefined;
   if (grounded) {
     const alintiTalimatlari = llmYazdi
       ? []
@@ -2014,6 +2019,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         }
       }
     }
+    beklemeli = beklemeliOnkosul(used, loaded.chunks, talimatlar, nesne, gosterilen, satirUygun);
     // Cevap kullanıcıya bir parçayla iş yaptırıyor ("Place the paper under the hook"), adım iş türü ya da risk sözcüğü
     // taşımıyor; dayandığı bölümde aynı parçaya el teması uyarısı var ("… not to allow your fingers to come in contact with
     // the hook"): o uyarı gösterilir (bağımsız sınav v0.1.59, JUKI kanca yağı: kaçan uyarı). Parça kılavuz dilindeki
@@ -2054,6 +2060,12 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   // şeritte "kılavuzda başka uyarılar da var" diye yazar (emniyet incelemesi 2026-12-15, Ö1).
   const seritSecimi = seritUyarilari(gosterilen, serit);
   gosterilen = seritSecimi.secilen;
+  if (beklemeli) {
+    const b = beklemeli;
+    gosterilen = [b, ...gosterilen.filter((u) => u.metin !== b.metin)];
+    seritSecimi.kalan = seritSecimi.kalan.filter((u) => u.metin !== b.metin);
+    deps.izle?.("onkosul_uyarisi");
+  }
   const risk = gosterilen.length > 0 || ag;
   const eksikUyari = risk && grounded && gosterilen.length === 0;
 
