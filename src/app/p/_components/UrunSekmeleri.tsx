@@ -43,6 +43,8 @@ export interface UrunSekmeleriProps {
   diller: { kod: SayfaDili; ad: string }[];
   baslangic: SekmeAdi;
   model: Model3D | null;
+  /** Kılavuzu olmayan ürün: yalnızca 3D sekmesi (kılavuz ve asistan görünmez) */
+  yalniz3d?: boolean;
   /** Bayi bağlantısıyla açıldıysa kodu: dil değişince ve paylaşınca korunur */
   bayi: string | null;
   urunAdi: string;
@@ -56,10 +58,10 @@ export interface UrunSekmeleriProps {
 }
 
 export function UrunSekmeleri(p: UrunSekmeleriProps) {
-  const [sekme, setSekme] = useState<SekmeAdi>(p.baslangic === "3d" && !p.model ? "kilavuz" : p.baslangic);
+  const [sekme, setSekme] = useState<SekmeAdi>(p.yalniz3d ? "3d" : p.baslangic === "3d" && !p.model ? "kilavuz" : p.baslangic);
   const [ucAcildi, setUcAcildi] = useState(sekme === "3d");
   const [part, setPart] = useState<PartTag | null>(null);
-  const sekmeler: SekmeAdi[] = p.model ? ["kilavuz", "asistan", "3d"] : ["kilavuz", "asistan"];
+  const sekmeler: SekmeAdi[] = p.yalniz3d ? ["3d"] : p.model ? ["kilavuz", "asistan", "3d"] : ["kilavuz", "asistan"];
 
   function ac(s: SekmeAdi) {
     setSekme(s);
@@ -129,6 +131,8 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
         ))}
       </div>
 
+      {!p.yalniz3d && (
+      <>
       <div id="panel-kilavuz" role="tabpanel" aria-labelledby="sekme-kilavuz" hidden={sekme !== "kilavuz"}>
         {p.kilavuz}
       </div>
@@ -160,6 +164,8 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
           ornekSorular={p.ornekSorular}
         />
       </div>
+      </>
+      )}
       {p.model && (
         <div id="panel-3d" role="tabpanel" aria-labelledby="sekme-3d" hidden={sekme !== "3d"}>
           {ucAcildi && (
@@ -170,7 +176,7 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
               locale={p.sayfaDili}
               onPartSelect={setPart}
               selectedPart={part}
-              onAsistan={() => ac("asistan")}
+              onAsistan={p.yalniz3d ? undefined : () => ac("asistan")}
               yuklenemedi={p.metin.ucYuklenemedi}
             />
             {!p.demo && <PaylasDugmesi dil={p.sayfaDili} bayi={p.bayi} urun={p.urunAdi} />}

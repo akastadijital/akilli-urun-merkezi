@@ -127,6 +127,25 @@ export interface BolumOzeti {
   bolumler: BolumSatiri[];
 }
 
+export interface BayiSatiri {
+  ad: string;
+  ar: number;
+  teklif: number;
+}
+
+/** Bayi bağlantısından gelen ilgi, çoktan aza (oturum ve ürün başına bir ilgi). */
+export function bayiKirilimi(satirlar: { kind: string; dealers: { name: string } | null }[]): BayiSatiri[] {
+  const m = new Map<string, BayiSatiri>();
+  for (const s of satirlar) {
+    if (!s.dealers) continue;
+    const b = m.get(s.dealers.name) ?? { ad: s.dealers.name, ar: 0, teklif: 0 };
+    if (s.kind === "teklif") b.teklif++;
+    else b.ar++;
+    m.set(b.ad, b);
+  }
+  return [...m.values()].sort((a, b) => b.teklif - a.teklif || b.ar - a.ar || a.ad.localeCompare(b.ad, "tr"));
+}
+
 export interface Gosterge {
   ad: string;
   deger: number;
@@ -143,6 +162,8 @@ export interface Rapor extends RaporHam {
   onceki: { toplam: Omit<RaporUrun, "slug" | "ad" | "model">; sohbet: RaporHam["sohbet"] } | null;
   /** null: ölçüm okunamadı (migration uygulanmamış ortam) */
   bolumler: BolumOzeti | null;
+  /** Bayi bağlantısından gelen ilgi; bayisi olmayan firmada boş */
+  bayiler: BayiSatiri[];
   gostergeler: Gosterge[];
   ozet: string[];
 }
@@ -179,7 +200,7 @@ const yuzdeDegisim = (simdi: number, once: number) => (once > 0 ? Math.round(((s
 const fmt = new Intl.NumberFormat("tr-TR");
 
 /** Ham veriden raporu kurar: toplam, önceki dönemle 3 gösterge, üstteki 3 satırlık özet. */
-export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem, bolumler: BolumOzeti | null = null): Rapor {
+export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem, bolumler: BolumOzeti | null = null, bayiler: BayiSatiri[] = []): Rapor {
   const r = normalize(ham);
   const o = onceki ? normalize(onceki) : null;
   const toplam = toplamAl(r.urunler);
@@ -213,7 +234,7 @@ export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem, b
       : `QR ${fmt.format(toplam.acilis)} kez açıldı, ${fmt.format(toplam.pdf)} kez PDF indirildi.`,
   );
 
-  return { ...r, donem, oncekiDonem: oncekiDonem(donem), toplam, onceki: o && oT ? { toplam: oT, sohbet: o.sohbet } : null, bolumler, gostergeler, ozet };
+  return { ...r, donem, oncekiDonem: oncekiDonem(donem), toplam, onceki: o && oT ? { toplam: oT, sohbet: o.sohbet } : null, bolumler, bayiler, gostergeler, ozet };
 }
 
 /** Supabase bağlı değilken (örnek veri modu) raporu dolduran sabit, gerçek olmayan sayılar. */
@@ -276,20 +297,31 @@ export async function raporVerisi(firmaSlug: string, donem: Donem): Promise<Rapo
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
     const ham = ornekRaporHam(firmaSlug);
     if (!ham) return { durum: "firma-yok" };
-    return { durum: "tamam", ornek: true, rapor: raporKur(ham, ornekRaporHam(firmaSlug, 0.8), donem, ornekBolumler) };
+    return { durum: "tamam", ornek: true, rapor: raporKur(ham, ornekRaporHam(firmaSlug, 0.8), donem, ornekBolumler, [{ ad: "Örnek Bayi GmbH", ar: 5, teklif: 8 }]) };
   }
   const db = getServiceSupabase();
   if (!db) return { durum: "anahtar-yok" };
 
   const cagir = (ad: "rapor_ozet" | "rapor_bolumleri", d: Donem) =>
     db.rpc(ad, { firma: firmaSlug, baslangic: `${d.bas}T00:00:00${TR}`, bitis: `${d.bit}T00:00:00${TR}` });
-  const [simdi, once, bolumler] = await Promise.all([cagir("rapor_ozet", donem), cagir("rapor_ozet", onceki), cagir("rapor_bolumleri", donem)]);
+  const ilgi = async () => {
+    const r = await db
+      .from("leads")
+      .select("kind, dealers!inner(name), products!inner(companies!inner(slug))")
+      .eq("products.companies.slug", firmaSlug)
+      .gte("created_at", `${donem.bas}T00:00:00${TR}`)
+      .lt("created_at", `${donem.bit}T00:00:00${TR}`)
+      .limit(1000)
+      .returns<{ kind: string; dealers: { name: string } | null }[]>();
+    return r.error ? [] : bayiKirilimi(r.data);
+  };
+  const [simdi, once, bolumler, bayiler] = await Promise.all([cagir("rapor_ozet", donem), cagir("rapor_ozet", onceki), cagir("rapor_bolumleri", donem), ilgi()]);
   if (simdi.error) return { durum: "hata", mesaj: simdi.error.message };
   if (!simdi.data) return { durum: "firma-yok" };
   return {
     durum: "tamam",
     ornek: false,
-    rapor: raporKur(simdi.data as RaporHam, once.error ? null : (once.data as RaporHam | null), donem, bolumler.error ? null : (bolumler.data as BolumOzeti | null)),
+    rapor: raporKur(simdi.data as RaporHam, once.error ? null : (once.data as RaporHam | null), donem, bolumler.error ? null : (bolumler.data as BolumOzeti | null), bayiler),
   };
 }
 

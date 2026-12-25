@@ -200,6 +200,16 @@ export function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
           </table>
         </div>
         <p className="mt-2 text-xs text-neutral-500">Sayılar oturum sayısıdır (aynı kişinin tekrar açması bir kez sayılır).</p>
+        {r.bayiler.length > 0 && (
+          <p className="mt-2 text-sm print:mt-1 print:text-[10px]" data-testid="rapor-bayiler">
+            Bayi bağlantılarından:{" "}
+            {r.bayiler
+              .slice(0, 6)
+              .map((b) => `${b.ad} ${sayi.format(b.teklif)} teklif, ${sayi.format(b.ar)} AR`)
+              .join("; ")}
+            {r.bayiler.length > 6 && `; ${r.bayiler.length - 6} bayi daha`}.
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="uyum" className={kutu}>

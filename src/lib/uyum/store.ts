@@ -21,6 +21,7 @@ interface UrunSatiri {
   target_locales: string[] | null;
   declaration_url?: string | null;
   gtin?: string | null;
+  showroom_approvals?: { product_id: string } | null;
   companies: { slug?: string; name: string; service_email: string | null; service_whatsapp: string | null } | null;
   manuals: KilavuzSatiri[] | null;
 }
@@ -38,7 +39,7 @@ async function parcaSay(db: SupabaseClient, manualId: string, yalnizRiskli: bool
 export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?: string; firma?: string } = {}): Promise<UyumGirdisi[]> {
   // Sonradan eklenen isteğe bağlı alanlar: migration'ı (core_hedef_pazar, core_uygunluk_beyani) uygulanmamış ortamda
   // masaüstü uygulaması önce güncellenebilir; hata o alanı adıyla söylerse alan çıkarılıp yeniden denenir (madde uyarı olur).
-  const istege = ["target_locales", "declaration_url", "gtin"];
+  const istege = ["target_locales", "declaration_url", "gtin", "showroom_approvals(product_id)"];
   const sorgu = () => {
     let q = db
       .from("products")
@@ -53,13 +54,14 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
   let { data, error } = await sorgu();
   // Her hata en çok bir eksik sütunu söyler: istege'deki her alan için bir deneme hakkı.
   for (let i = 0, n = istege.length; error && i < n; i++) {
-    const eksik = istege.find((a) => error!.message.includes(a));
+    const eksik = istege.find((a) => error!.message.includes(a.replace(/\(.*/, "")));
     if (!eksik) break;
     istege.splice(istege.indexOf(eksik), 1);
     ({ data, error } = await sorgu());
   }
   if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
-  const urunler = (data ?? []) as unknown as UrunSatiri[];
+  // Yalnız 3D sayfası olarak yayınlanan, kılavuzu hiç olmayan ürün kılavuz denetimine girmez.
+  const urunler = ((data ?? []) as unknown as UrunSatiri[]).filter((u) => !(u.showroom_approvals && (u.manuals ?? []).length === 0));
 
   return Promise.all(
     urunler.map(async (u) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ayDonemi, kirpilmisDonem, oncekiDonem, ornekRaporHam, pilotDonemi, raporKur, type RaporHam } from "./rapor";
+import { ayDonemi, kirpilmisDonem, oncekiDonem, ornekRaporHam, pilotDonemi, bayiKirilimi, raporKur, type RaporHam } from "./rapor";
 
 describe("dönem", () => {
   it("ay: sınırlar, yıl geçişi, etiket; geçersiz ay null", () => {
@@ -92,4 +92,12 @@ describe("raporKur", () => {
   it("örnek veri yalnızca örnek firma için", () => {
     expect(ornekRaporHam("baska-firma")).toBeNull();
   });
+});
+
+it("bayi kırılımı: teklif çok olan önce; bayisiz ilgi sayılmaz", () => {
+  const b = (kind: string, name: string | null) => ({ kind, dealers: name ? { name } : null });
+  expect(bayiKirilimi([b("ar", "B"), b("teklif", "A"), b("ar", "A"), b("ar", "B"), b("teklif", null)])).toEqual([
+    { ad: "A", ar: 1, teklif: 1 },
+    { ad: "B", ar: 2, teklif: 0 },
+  ]);
 });

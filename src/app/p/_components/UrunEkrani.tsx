@@ -295,6 +295,7 @@ export function UrunEkrani({
         dilElle={dilElle}
         diller={sayfaDilleri.map((kod) => ({ kod, ad: dilAdi(kod, kod) }))}
         baslangic={sekme}
+        yalniz3d={!demo && product.manuals.length === 0 && model !== null}
         model={model && bayi ? { ...model, iletisim: { whatsapp: bayi.whatsapp, email: bayi.eposta } } : model}
         bayi={bayi?.kod ?? null}
         urunAdi={`${product.name} ${product.model}`}
