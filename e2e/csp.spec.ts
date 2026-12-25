@@ -75,3 +75,8 @@ test("denetim gerçekten yakalar: dışarıdan betik engellenir ve ihlal kaydedi
   });
   await expect.poll(() => ihlaller.length).toBeGreaterThan(0);
 });
+
+test("metin tanıma dosyaları kendi sunucumuzdan verilir (taranmış kılavuz)", async ({ request }) => {
+  for (const ad of ["worker.min.js", "tesseract-core-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-relaxedsimd-lstm.wasm.js", "tur.traineddata.gz", "eng.traineddata.gz", "deu.traineddata.gz"])
+    expect((await request.head(`/ocr/${ad}`)).status(), ad).toBe(200);
+});

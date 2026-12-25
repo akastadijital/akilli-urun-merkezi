@@ -18,6 +18,7 @@
 // kalıyordu ("CALIFORNIA PROPOSITION 65 (part 1…40)") çünkü başlıklar numarasız ve büyük harfli değildi.
 import { getDocumentProxy } from "unpdf";
 import { BASLIK_ISARETI } from "./isle";
+import { EK_ISARETI, TANIMA_ANAHTARI } from "./metin-katmani";
 
 export const PDF_SAYFA_SINIRI = 600; // bundan uzun kılavuz bu yolla işlenmez (bellek/süre); /kilavuz-isle kullanılır
 export const PDF_ZAMAN_ASIMI_MS = 90_000;
@@ -27,7 +28,7 @@ const DOLGU = /^[\s.·…\d–\-•▪■◦●)(]+$/;
 const LIDER = /^(?:[\s.·…]{3,}|\d{1,4})$/;
 const SINYAL_SOZ = /^(?:WARNING|CAUTION|NOTICE|NOTE|DANGER|IMPORTANT|WARNUNG|VORSICHT|ACHTUNG|GEFAHR|HINWEIS|UYAR[Iı]|D[İI]KKAT|TEHL[İI]KE|NOT)[!:]?$/iu;
 
-export type PdfOkuma = { tamam: true; sayfalar: string[] } | { tamam: false; neden: string };
+export type PdfOkuma = { tamam: true; sayfalar: string[]; taranmis: number[] } | { tamam: false; neden: string };
 
 type Oge = { x: number; y: number; w: number; h: number; s: string };
 type Kutu = { x0: number; x1: number; y0: number; y1: number; h: number; s: string };
@@ -310,6 +311,10 @@ function katmanMetni(ogeler: Oge[]): string {
   return sirali.map((k) => (k.buyuk ? BASLIK_ISARETI + k.satirlar.join(" ") : k.satirlar.join("\n"))).join("\n");
 }
 
+/** Döndürülmüş sayfada (/Rotate; tarayıcılar yan sayfayı böyle kaydeder) konum, sayfanın göründüğü yöne çevrilir. */
+const gorunen = (x: number, y: number, aci: number): [number, number] =>
+  aci === 90 ? [y, -x] : aci === 180 ? [-x, -y] : aci === 270 ? [-y, x] : [x, y];
+
 export async function pdfSayfalari(bayt: Uint8Array): Promise<PdfOkuma> {
   // %PDF- imzası: uzantı/MIME'e güvenilmez, içerik denetlenir.
   const imza = new TextDecoder("latin1").decode(bayt.subarray(0, 1024));
@@ -324,17 +329,26 @@ export async function pdfSayfalari(bayt: Uint8Array): Promise<PdfOkuma> {
       };
     }
     const belge = pdf;
+    const bilgi = (await belge.getMetadata().catch(() => null))?.info as { Custom?: Map<string, unknown> } | undefined;
+    const taranmis = String(bilgi?.Custom?.get?.(TANIMA_ANAHTARI) ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
     const okuma = (async () => {
       const sayfalar: string[] = [];
       for (let n = 1; n <= belge.numPages; n++) {
-        const tc = await (await belge.getPage(n)).getTextContent();
+        const sayfa = await belge.getPage(n);
+        const tc = await sayfa.getTextContent();
         const ogeler: Oge[] = [];
+        const ekler: string[] = [];
         for (const it of tc.items as { str?: string; transform?: number[]; width?: number }[]) {
           if (!it.str || !it.transform) continue;
-          const [, , c, d, x, y] = it.transform;
+          if (it.str.startsWith(EK_ISARETI)) {
+            ekler.push(it.str.slice(1).trim());
+            continue;
+          }
+          const [, , c, d, px, py] = it.transform;
+          const [x, y] = gorunen(px, py, sayfa.rotate);
           ogeler.push({ x, y, w: it.width ?? 0, h: Math.hypot(c, d) || 1, s: it.str });
         }
-        sayfalar.push(sayfaMetni(ogeler));
+        sayfalar.push([sayfaMetni(ogeler), ...ekler].filter(Boolean).join("\n"));
       }
       return sayfalar;
     })();
@@ -343,7 +357,7 @@ export async function pdfSayfalari(bayt: Uint8Array): Promise<PdfOkuma> {
       zamanlayici = setTimeout(() => red(new Error("zaman aşımı")), PDF_ZAMAN_ASIMI_MS);
     });
     try {
-      return { tamam: true, sayfalar: await Promise.race([okuma, sure]) };
+      return { tamam: true, sayfalar: await Promise.race([okuma, sure]), taranmis };
     } finally {
       clearTimeout(zamanlayici);
     }

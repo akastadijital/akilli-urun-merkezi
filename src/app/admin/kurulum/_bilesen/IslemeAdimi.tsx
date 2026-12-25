@@ -82,7 +82,7 @@ export function IslemeAdimi({
           taslak olarak aktarılır. Anahtar gerekmez, yaklaşık bir dakika sürer.
         </p>
         <p className={`mt-2 text-sm ${SOLUK}`}>
-          Çeviri ve 3D parça etiketi yapılmaz; kılavuza hiçbir bilgi eklenmez. Taranmış (metinsiz) PDF işlenemez.
+          Çeviri ve 3D parça etiketi yapılmaz; kılavuza hiçbir bilgi eklenmez. Taranmış (resim) PDF&apos;in metni önce 3. adımda tanınır.
           Sonuç 5. adımda üreticiyle birlikte kontrol edilir. Daha ayrıntılı işleme için aşağıdaki Claude Code yolunu
           kullanın.
         </p>

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Kopyalanan metin tanıma motoru
+    "public/ocr/**",
     // Masaüstü derleme çıktıları
     "masaustu/sunucu/**",
     "masaustu/dist/**",

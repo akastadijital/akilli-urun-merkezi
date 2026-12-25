@@ -41,3 +41,6 @@ olcum-cikti/
 
 # Satış belgeleri (fiyat, sözleşme taslağı, hedef firmalar): depo herkese açık, yalnızca yerelde
 satis/ozel/
+
+# Metin tanıma dosyaları (scripts/ocr/kopyala.mjs üretir)
+/public/ocr/

@@ -472,6 +472,7 @@ export async function pdfdenIsle(_onceki: FormDurumu, fd: FormData): Promise<For
 
   const sonuc = paketUret({
     sayfalar: sayfalar.sayfalar,
+    taranmis: sayfalar.taranmis,
     firma: { slug: t.firmaSlug, ad: t.veri.firma.ad },
     urun: { slug: u.slug, ad: u.ad, model: u.model, ...(u.seri ? { seriAraligi: u.seri } : {}) },
     kilavuz: { dil: u.kilavuz.dil, revizyon: u.kilavuz.revizyon, yayinTarihi: u.kilavuz.tarih, pdfUrl: u.kilavuz.pdf },
