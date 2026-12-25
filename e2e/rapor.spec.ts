@@ -53,6 +53,7 @@ test.describe("/admin/rapor (firma raporu)", () => {
   test("en çok okunan bölümler; karneye geçiş dönemi korur", async ({ page }) => {
     await page.goto("/admin/rapor?firma=ornek-makine&bas=2026-09-01&son=2026-11-30");
     await expect(page.getByTestId("rapor-bolumler").getByRole("listitem").first()).toContainText("Arıza kodları");
+    await expect(page.getByTestId("rapor-bayiler")).toContainText("8 teklif, 5 AR");
     await page.getByRole("link", { name: "Yönetim karnesi" }).click();
     await expect(page.getByTestId("karne-donem")).toHaveText("1 Eylül 2026 – 30 Kasım 2026");
     await page.getByRole("link", { name: "Ayrıntılı rapor" }).click();

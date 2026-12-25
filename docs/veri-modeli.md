@@ -25,6 +25,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `20261227090000_core_bolum_olcumu.sql` (A): `analytics_events.manual_id/section_no` (yalnızca `section_view` olayında, ikisi birden) ve `rapor_bolumleri(firma, baslangic, bitis)`: en çok okunan bölümler, oturum sayısıyla. Yalnızca `service_role`.
 - `20261229090000_core_musteri_baglantisi.sql` (A): `customer_links` (müşteri sayfası bağlantısı: jetonun SHA-256 özeti, bitiş, iptal, son açılış; firma başına tek açık bağlantı), `musteri_baglantisi_olustur()`, `musteri_baglantisi_oku()`. Yalnızca `service_role`.
 - `20261230090000_core_talepler.sql` (A): `requests` (numaralı talep: `servis`, `parca`, `basili`; müşterinin isteği `istek`, metni ve PDF yolu yalnızca onda). Son kullanıcının mesajı ve kimliği yok. Yalnızca `service_role`.
+- `20261231090000_core_yalniz_3d.sql` (A): `showroom_approvals` (yalnız 3D yayının üretici onayı), `yalniz_3d_yayinla()`; `products_yayin_kilidi` bu onayı da tanır. Yalnızca `service_role`. Yedekten geri yüklenen yalnız 3D ürün taslak gelir, panelden yeniden yayınlanır.
 
 ## Planlanan eklemeler (henüz yok)
 

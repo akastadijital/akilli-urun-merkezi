@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-25 | **Kılavuzu bizde olmayan ürün yalnız 3D/AR sayfası olarak yayınlanabilir; yine üreticinin yazılı onayıyla.** Onay `showroom_approvals`ta (ad, zaman); yayın kilidi ya onaylı yayındaki kılavuzu ya bu onayı ister. Sayfada kılavuz ve asistan sekmesi çıkmaz, kılavuz onaylanınca kendiliğinden çıkar. Uyum denetimine girmez. | Site 3D/AR vitrinini ayrı da satıyor; bayi ve fuar için kılavuz beklemek gerekmesin. | A |
 | 2026-12-25 | **Servis, yedek parça ve basılı kopya düğmesi numaralı talep açar; kayıtta kişi ve mesaj metni yoktur.** Numara tarayıcıda üretilir ve kullanıcının kendi WhatsApp ya da e-posta mesajına yazılır; kayıt yalnızca düğmeye basılınca açılır (ürün, tür, ürünün listesindeki parça/arıza kodu, ülke, dil). Satış demosu kaydedilmez. Gizlilik metni 7 dilde bunu söyler. | Web sitesi kayıtlı servis talebi söz veriyor; talebin izi yoktu. Numara ağ kesilse de mesajda kalır. | A |
 | 2026-12-25 | **Müşteri kendi sayfasından istek ve PDF gönderir, ama hiçbir içeriği kendisi değiştiremez.** Uyum dosyasını ve değişiklik geçmişini de orada görür; panelde değişikliği yapan çalışanın adı gösterilmez. | Onaysız yayın yok kuralı korunur; müşteri yeni revizyonu e-posta aramadan iletir. | A |
 | 2026-12-25 | **Basılı kopya, servis e-postası yoksa WhatsApp'tan istenir; uyum denetimi ikisinden birini kabul eder.** | 2023/1230 bir talep yolu ister, e-postayı şart koşmaz; e-postası olmayan firmada bağlantı hiç çıkmıyordu. | A |

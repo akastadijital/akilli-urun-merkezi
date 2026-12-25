@@ -109,7 +109,7 @@ function Urun({ u, kok, jeton }: { u: MusteriUrunu; kok: string; jeton: string }
           2023/1230 uyum dosyası
         </Link>
       )}
-      {guncel.length > 0 ? <Kilavuzlar liste={guncel} /> : <p className={`mt-1 text-sm ${SOLUK}`}>Kılavuz henüz eklenmedi.</p>}
+      {guncel.length > 0 ? <Kilavuzlar liste={guncel} /> : <p className={`mt-1 text-sm ${SOLUK}`}>{u.yayinda ? "Yalnız 3D/AR sayfası; kılavuz eklenmemiş." : "Kılavuz henüz eklenmedi."}</p>}
       {eski.length > 0 && (
         <details className="mt-1">
           <summary className={`flex min-h-11 cursor-pointer items-center text-sm ${SOLUK}`}>Önceki revizyonlar ({eski.length})</summary>

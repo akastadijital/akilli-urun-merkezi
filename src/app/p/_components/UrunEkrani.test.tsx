@@ -49,6 +49,14 @@ describe("asistanın sayfa numaraları hangi belgeye ait", () => {
   });
 });
 
+it("kılavuzu olmayan ürün: yalnızca 3D sekmesi; 3D de yoksa kılavuz ve asistan durur", () => {
+  const model = { glbUrl: "/3d/a.glb", boyut: null, parts: [], urun: { name: "M", model: "1" }, iletisim: null } as unknown as Parameters<typeof UrunEkrani>[0]["model"];
+  const h = (mod: typeof model, p: Product) => renderToStaticMarkup(createElement(UrunEkrani, { product: p, company: null, dil: "tr", dilElle: true, sekme: "kilavuz", model: mod }));
+  expect(h(model, urun())).toContain('id="sekme-3d"');
+  expect(h(model, urun())).not.toMatch(/sekme-kilavuz|sekme-asistan/);
+  for (const x of [h(null, urun()), h(model, urun("tr"))]) expect(x).toMatch(/id="sekme-kilavuz"[\s\S]*id="sekme-asistan"/);
+});
+
 it("okuyucu: Arapça sayfada İngilizce kılavuz; uyarı Arapça ve sağdan sola, metin İngilizce", () => {
   const t = { icindekiler: "i", sayfa: "صفحة", hataKodlari: "h", risk: "خطر", yukleniyor: "", yuklenemedi: "" };
   const hazir = { revizyon: "", hataKodlari: [], bolumler: [{ no: 1, baslik: "Blade", sayfa: 3, parcalar: [{ sayfa: 3, risk: true, metin: "" }] }] };

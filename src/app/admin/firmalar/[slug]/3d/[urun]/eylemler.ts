@@ -7,7 +7,9 @@ import { headers } from "next/headers";
 import { parcaDenetle } from "@/lib/parca";
 import { getServiceSupabase } from "@/lib/supabase";
 import { bugunTr } from "@/lib/tarih";
+import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { guvenliAd } from "@/modules/kurulum/dosya";
+import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
 import { SLUG } from "@/modules/panel/model3d";
 import { AZAMI_BAYT, ETIKET } from "@/modules/viewer3d/hazirlik";
 import { glbDenetle } from "@/modules/viewer3d/yukleme";
@@ -101,6 +103,26 @@ export async function modelYukle(_onceki: YuklemeDurumu, fd: FormData): Promise<
     ozet: `${o.parcalar.length} parça, ${o.ucgen.toLocaleString("tr-TR")} üçgen, ${(bayt.length / 1048576).toFixed(2)} MB${olcu}`,
     eksikParcalar: o.parcalar.filter((t) => !etiketler.includes(t)),
   };
+}
+
+/** Kılavuzu bizde olmayan ürünü, üreticinin onayıyla yalnız 3D/AR sayfası olarak yayınlar. */
+export async function yalniz3dYayinla(_onceki: ParcaBilgiDurumu, fd: FormData): Promise<ParcaBilgiDurumu> {
+  const olmadi = (neden: string): ParcaBilgiDurumu => ({ adim: "hata", neden });
+  if (!(await yetkili())) return olmadi("Yetkisiz.");
+  const [firma, urun, ad, unvan] = ["firma", "urun", "ad", "unvan"].map((a) => String(fd.get(a) ?? ""));
+  if (!SLUG.test(firma) || !SLUG.test(urun)) return olmadi("Geçersiz istek.");
+  const h = onayDenetle(ad, unvan);
+  if (h.ad || h.unvan) return olmadi((h.ad ?? h.unvan) as string);
+  const sb = getServiceSupabase();
+  if (!sb) return olmadi("Sunucu anahtarı yok; kaydedilemez.");
+  const r = await sb.rpc("yalniz_3d_yayinla", { firma, urun, onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan) });
+  if (r.error) {
+    if (r.error.code === "PGRST202") return olmadi("Migration uygulanmamış: 20261231090000_core_yalniz_3d");
+    return olmadi(r.error.code === "P0001" ? r.error.message : "Yayınlanamadı.");
+  }
+  yenile(firma, urun);
+  revalidatePath(`/c/${firma}`);
+  return { adim: "tamam" };
 }
 
 /** 3D'yi ürün sayfasından kaldırır: model kayıtları silinir, işaret boşalır. Dosyalar depoda kalır (adres kırılmasın). */

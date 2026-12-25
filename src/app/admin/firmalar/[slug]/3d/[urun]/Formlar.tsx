@@ -7,7 +7,7 @@ import type { Model3D } from "@/modules/viewer3d/katalog";
 import { ANA_DUGME, DOSYA, GIRDI, IKINCIL_DUGME } from "../../../../kurulum/_bilesen/alanlar";
 import { SOLUK } from "../../../../_panel/stil";
 import { PARCA_CEVIRI_DILLERI, parcaCevirileri, type ParcaSatiri } from "@/lib/parca";
-import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, type ParcaBilgiDurumu, type ParcaDurumu, type YuklemeDurumu } from "./eylemler";
+import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, yalniz3dYayinla, type ParcaBilgiDurumu, type ParcaDurumu, type YuklemeDurumu } from "./eylemler";
 
 const BOS_Y: YuklemeDurumu = { adim: "bos" };
 const BOS_P: ParcaDurumu = { adim: "bos" };
@@ -190,6 +190,37 @@ export function ParcaBilgiFormu({ firma, urun, parca }: { firma: string; urun: s
         </div>
         <p role="status" className="text-sm">
           {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? "Kaydedildi." : null}
+        </p>
+      </form>
+    </details>
+  );
+}
+
+export function Yalniz3dFormu({ firma, urun }: { firma: string; urun: string }) {
+  const [durum, gonder, bekliyor] = useActionState<ParcaBilgiDurumu, FormData>(yalniz3dYayinla, { adim: "bos" });
+  return (
+    <details>
+      <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-medium">Yalnız 3D olarak yayınla (kılavuzsuz)</summary>
+      <form onSubmit={gonderici(gonder)} aria-busy={bekliyor} className="flex flex-col gap-3 pb-4">
+        <p className={`text-sm ${SOLUK}`}>
+          Ürün sayfası yalnızca 3D ve AR görünümüyle açılır; kılavuz ve asistan görünmez. Kılavuz sonra eklenip onaylanırsa kendiliğinden görünür. Modeli ve parça
+          adlarını üretici onaylamış olmalı.
+        </p>
+        <input type="hidden" name="firma" value={firma} />
+        <input type="hidden" name="urun" value={urun} />
+        {(["ad", "unvan"] as const).map((a) => (
+          <label key={a} className="text-sm font-medium">
+            {a === "ad" ? "Onaylayan (üretici adına)" : "Unvanı"}
+            <input name={a} maxLength={120} autoComplete="off" className={GIRDI} />
+          </label>
+        ))}
+        <div>
+          <button type="submit" disabled={bekliyor} className={ANA_DUGME}>
+            {bekliyor ? "Yayınlanıyor…" : "Yayınla"}
+          </button>
+        </div>
+        <p role="status" className="text-sm">
+          {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? "Yayınlandı." : null}
         </p>
       </form>
     </details>
