@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { answerQuestion } from "./answer";
+import { answerQuestion, dayanaksizSayilar } from "./answer";
 import { arizaSatiri, arizaSatirlari } from "./ariza-tablosu";
 import { dayanakDenetle } from "./dayanak";
 import type { LlmProvider } from "./provider";
@@ -148,13 +148,110 @@ describe("tablo satırını anlatan madde düşmez (canlı v0.1.98, EMAX 'air pr
     expect(denetle([satirlar[0], ["Buy a completely new machine today.", baska]]).metin).not.toContain("Defective pressure sensor");
   });
 
+  describe("soruyu tekrarlayan başlık listeyi reddettirmez (canlı v0.1.99)", () => {
+    const BELIRTI = "Problem: Air pressure is too low";
+    const baslikli = (baslik: string, alinti: string, soru = "air pressure is low, what should i check") =>
+      dayanakDenetle(
+        [{ metin: baslik, alinti, id: s34.id }, ...satirlar.map(([metin, a], i) => ({ metin, alinti: a, id: s34.id, kontrol: i + 1 }))],
+        emax, [s34], true, true, "en", soru,
+      );
+
+    it.each([
+      ["If the compressor itself shows low air pressure, check the following causes in this order:", ""],
+      ["If the compressor's air pressure is too low, check these causes in order:", BELIRTI],
+      ["Check for these possible causes of low air pressure, in this order:", BELIRTI],
+      ["Situation: air pressure is too low at the compressor.", BELIRTI],
+    ])("%s", (baslik, alinti) => {
+      const d = baslikli(baslik, alinti);
+      expect(d.red).toBe(false);
+      expect(d.metin.startsWith("Air pressure is too low:")).toBe(true);
+      expect(d.metin).toContain("Low oil level: Add oil.");
+    });
+
+    it.each([
+      ["After switching off the compressor, check the following causes of low air pressure:", ""],
+      ["With the power off, check these causes of low air pressure:", ""],
+      ["If air pressure is too high, check these causes in order:", ""],
+      ["If oil pressure is too low, check these causes in order:", ""],
+      ["Relieve the air pressure, then check these causes in order:", ""],
+      ["Before checking these causes, release all air pressure:", ""],
+      ["The air pressure is dangerous; check these causes in order:", ""],
+      ["Bypass the pressure switch and check the following causes:", ""],
+      ["Raise the air pressure to 200 psi and check these causes:", ""],
+      ["Open the drain with air pressure on, then check these causes in order:", ""],
+      ["With the high voltage on, check these causes in order:", ""],
+      ["Low air pressure: disconnect power, then check these causes in order:", ""],
+      ["The air pressure is low, never open the cover; check these causes:", ""],
+    ])("önlem, iş ya da başka tehlike söyleyen başlık atılırsa cevap reddedilir: %s", (baslik, alinti) => {
+      expect(baslikli(baslik, alinti).red).toBe(true);
+    });
+
+    it("soru farklı sözcüklerle sorulsa da maddelerin belirtisi başlığı tanıtır", () => {
+      expect(baslikli("If the compressor's air pressure is too low, check these causes in order:", BELIRTI, "machine is weak today").red).toBe(false);
+    });
+
+    it("iki durum kendi başlığıyla kalır; başka belirtinin maddesi durumunu söylemeden başlığın altına giremez", () => {
+      const tank = emax.find((c) => c.content.includes("Possible cause 1: Check valve installed between"))!;
+      const ilk = { metin: "If the compressor's air pressure is too low, check these causes in order:", alinti: BELIRTI, id: s34.id };
+      const ikinci = { metin: "If the storage tank pressure is low while the compressor holds its set pressure, check these causes:", alinti: "Low air pressure in storage tank while compressor maintains programmed air pressure", id: tank.id };
+      const yag = { metin: satirlar[3][0], alinti: satirlar[3][1], id: s34.id, kontrol: 1 };
+      const valf = { metin: "Check valve installed between compressor and storage tank: remove check valve.", alinti: "Possible cause 1: Check valve installed between compressor & storage tank | Resolution 1: Remove check valve", id: tank.id, kontrol: 2 };
+      const d = dayanakDenetle([ilk, yag, ikinci, valf], emax, [s34, tank], true, true, "en", "air pressure is low, what should i check");
+      expect(d.red).toBe(false);
+      expect(d.metin).toMatch(/^Air pressure is too low:\s[^]*storage tank pressure is low while the compressor holds[^]*Check valve/);
+      expect(dayanakDenetle([ilk, yag, valf], emax, [s34, tank], true, true, "en", "air pressure is low, what should i check").red).toBe(true);
+    });
+
+    it("araya giren önlem cümlesi ya da yalnız 'pressure' sözcüğü başka durumun maddesini başlığın altına sokmaz", () => {
+      const tank = emax.find((c) => c.content.includes("Possible cause 1: Check valve installed between"))!;
+      const b = (metin: string) => ({ metin, alinti: "", id: s34.id });
+      const yag = { metin: satirlar[3][0], alinti: satirlar[3][1], id: s34.id, kontrol: 1 };
+      const valf = { metin: "Check valve installed between compressor and storage tank: remove check valve.", alinti: "Possible cause 1: Check valve installed between compressor & storage tank | Resolution 1: Remove check valve", id: tank.id, kontrol: 2 };
+      const onlem = { metin: "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.", alinti: "Electrical checks must be done by a qualified electrician; disconnect, lock out and tag out the power before opening the electrical panel.", id: s34.id };
+      const dene = (p: Parameters<typeof dayanakDenetle>[0]) => dayanakDenetle(p, emax, [s34, tank], true, true, "en", "air pressure is low, what should i check").red;
+      const bas = b("If the compressor's air pressure is too low, check these causes in order:");
+      expect(dene([bas, yag, onlem])).toBe(false);
+      expect(dene([bas, yag, onlem, valf])).toBe(true);
+      const ayar = { metin: "Improperly adjusted pressure regulator: adjust pressure regulator to proper settings.", alinti: "Possible cause 4: Improperly adjusted pressure regulator | Resolution 4: Adjust pressure regulator to proper settings.", id: s34.id, kontrol: 3 };
+      expect(dene([b("If the storage tank shows low air pressure, check these causes in order:"), valf, ayar])).toBe(true);
+    });
+
+    it("başka durumu adlandıran madde kılavuz satırıyla yazılınca durumu kaybolmaz", () => {
+      const tank = emax.find((c) => c.content.includes("Possible cause 1: Check valve installed between"))!;
+      const d = dayanakDenetle(
+        [
+          { metin: "If the compressor itself shows low air pressure, check the following causes in this order:", alinti: "", id: s34.id },
+          { metin: satirlar[3][0], alinti: satirlar[3][1], id: s34.id, kontrol: 1 },
+          { metin: "If the storage tank shows low air pressure while the compressor maintains its programmed air pressure, check the following causes in this order. Check valve installed between the compressor and the storage tank: remove the check valve.", alinti: "Possible cause 1: Check valve installed between compressor & storage tank | Resolution 1: Remove check valve", id: tank.id, kontrol: 2 },
+        ],
+        emax, [s34, tank], true, true, "en", "air pressure is low, what should i check",
+      );
+      expect(d.red).toBe(false);
+      expect(d.metin).toMatch(/^Air pressure is too low:\s[^]*storage tank[^]*maintains[^]*remove/i);
+    });
+
+    it("madde etiketinin numarası değer sayılmaz; etiketsiz sayı ve 'Check 13 mm' sayılır", () => {
+      expect(dayanaksizSayilar("Check 13: Replace filter. Check 12: Add oil.", [s57])).toEqual([]);
+      expect(dayanaksizSayilar("Check 987 mm gap. Check 3: 987 mm.", [s57])).toContain("987");
+    });
+
+    it("belirtiyi de adlandıran ilk madde kılavuz satırıyla yazılır; önlem ekleyen yazılmaz", () => {
+      const alinti = "Decrease air consumption or increase number of compressors in system";
+      const m = (metin: string) => denetle([[metin, alinti], ...satirlar.slice(1)]);
+      const d = m("If air pressure is too low at the compressor: check whether air demand is too high. Decrease air consumption or increase the number of compressors in the system.");
+      expect(d.red).toBe(false);
+      expect(d.metin).toContain("Air demand too high: Decrease air consumption");
+      expect(m("If air pressure is too low at the compressor: relieve the air pressure before you open the unit.").red).toBe(true);
+    });
+  });
+
   it("uçtan uca: kontrol listesi eksiksiz, girişe satırın yalnız uyarısı çıkar, düzeltme turu gerekmez", async () => {
     let cagri = 0;
     const provider: LlmProvider = {
       name: "sahte",
       complete: async () => {
         cagri++;
-        return JSON.stringify({ mode: "answer", kind: "checks", parts: satirlar.map(([text, quote], i) => ({ text, quote, id: s34.id, check: i + 1 })), sourceIds: [s34.id], warnings: [], question: "", options: [] });
+        return JSON.stringify({ mode: "answer", kind: "checks", parts: [{ text: "If the compressor's air pressure is too low, check these causes in order:", quote: "Problem: Air pressure is too low", id: s34.id, check: 0 }, ...satirlar.map(([text, quote], i) => ({ text, quote, id: s34.id, check: i + 1 }))], sourceIds: [s34.id], warnings: [], question: "", options: [] });
       },
     };
     const a = (await answerQuestion(
@@ -163,6 +260,7 @@ describe("tablo satırını anlatan madde düşmez (canlı v0.1.98, EMAX 'air pr
     ))!;
     expect(cagri).toBe(1);
     expect(a.checks?.items).toHaveLength(4);
+    expect(a.checks?.intro.endsWith("Air pressure is too low:")).toBe(true);
     expect(a.checks?.intro).toContain("lock out and tag out");
     expect(a.checks?.intro).not.toContain("Disassemble and clean solenoid");
     expect(a.answer).toContain("Low oil level: Add oil.");

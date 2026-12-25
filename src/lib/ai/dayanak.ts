@@ -3,7 +3,7 @@
 // denetler. Dayanaksız cümle cevaptan atılır; çok şey atılacaksa ya da atılan cümle sayı taşıyorsa cevabın tamamı reddedilir
 // (çağıran kılavuz alıntısına düşer). Canlı ölçüm v0.1.47 taraması: LLM kılavuzda olmayan "bağlaç adımlar" ekliyordu
 // ("3) Restart and test the result.", "Make small adjustments and test-seal a half-empty box.").
-import { alintiBelirtisi, arizaSatiri, soruBelirtisi } from "./ariza-tablosu";
+import { alintiBelirtisi, arizaSatiri, belirtiYazilisi, soruBelirtisi } from "./ariza-tablosu";
 import { alintiTablodaMi, karisikTabloBolgeleri } from "@/lib/manual/tablo";
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
@@ -30,6 +30,8 @@ export interface ParcaSonucu {
   giris: boolean;
   /** Cümlenin yerine kılavuzun arıza tablosu satırı yazıldı. */
   satir?: true;
+  /** Cümlenin yerine arıza belirtisinin kılavuzdaki adı yazıldı ("Air pressure is too low:"). */
+  baslik?: true;
   /** Cümlenin dayandığı parça (alıntının geçtiği ya da eski biçimde en çok örtüştüğü). */
   kaynak?: ChunkRecord;
   /** Cümle alıntıyla tutulduysa doğrulanan kılavuz alıntısı (düzeltme turunda aynı kılavuz cümlesinin korunduğunu denetlemek için). */
@@ -131,6 +133,27 @@ const riskSatirda = (metin: string, satir: string) => {
   const turler = new Set([...riskTurleri(satir), ...soruRiskTurleri(satir)]);
   const metinTurleri = [...riskTurleri(metin), ...soruRiskTurleri(metin)];
   return metinTurleri.length > 0 && metinTurleri.every((t) => turler.has(t));
+};
+
+/**
+ * Madde satırın belirtisini de adlandırıyorsa ("If air pressure is too low at the compressor: check whether air demand is too
+ * high …") belirtinin risk sözcüğü satırın kendi sözüdür; geri kalanı satır metniyle ölçülür. Önlem sözleri tam cümleden.
+ */
+const belirtiyleSatirda = (metin: string, satir: { metin: string; belirti: string }) => {
+  const satirSoz = onlemSozleri(satir.metin);
+  return (
+    [...onlemSozleri(metin)].every((w) => satirSoz.has(w)) &&
+    !enerjiKesmeUyarisi(metin) &&
+    riskSatirda(soruSozcukleriCikar(metin, satir.belirti), satir.metin)
+  );
+};
+
+/** Cümle belirtinin bütün sözcüklerini taşıyor mu; kısa ama anlam taşıyanlar ("air", "too", "low") dahil. */
+const durumunuSoyler = (metin: string, belirti: string) => {
+  const sozler = (t: string) => (normalize(t).match(/\p{L}{2,}/gu) ?? []).map((w) => (w.length >= 4 ? kok(w) : w));
+  const m = new Set(sozler(metin));
+  const b = sozler(belirti).filter((w) => w !== "in" && !BASLIK_KISA.has(w));
+  return b.length > 0 && b.every((w) => m.has(w));
 };
 
 /**
@@ -509,6 +532,43 @@ function soruTekrari(metin: string, alinti: string, soru: string, soruTurleri: S
   const turler = new Set([...riskTurleri(metin), ...soruRiskTurleri(metin)]);
   if (turler.size === 0 || ![...turler].every((t) => soruTurleri.has(t))) return false;
   return !riskli(soruSozcukleriCikar(metin, soru));
+}
+
+/** Liste başlığının içerik taşımayan sözcükleri (sadeleştirilmiş): "check these causes in this order", "sırayla kontrol edin". */
+const LISTE_SOZU =
+  /\b(?:check(?:ed)?|for|these|this|the|following|possible|likely|causes?|reasons?|in|order|one after another|one by one|situation|case|bu|su|asagidaki|olasi|nedenler\w*|sebepler\w*|sirayla|sirasiyla|kontrol|edin(?:iz)?|durum|prufen|sie|diese|folgenden?|moglichen?|ursachen?|der|reihe|nach|nacheinander|reihenfolge|dieser|fall)\b/g;
+const LISTE_IZI = /\b(?:these|following|causes?|order|asagidaki|nedenler\w*|sebepler\w*|sirayla|sirasiyla|folgenden?|ursachen?|nacheinander|reihenfolge)\b/;
+/** Başlıkta bilinen sözlerin dışında geçebilen 2-3 harfli sözcükler; öbürleri ("off", "oil", "hot", "aus") anlam taşır. */
+const BASLIK_KISA = new Set("if when at is it its own has the of an as ve bu su da de ise bir wenn der die das des dem den am im ist zu an".split(" "));
+/** Numarasız durum etiketi ("Situation: air pressure is too low …"). */
+const DURUM_BASI = /^\s*(?:situation|case|durum|fall)\s*:/;
+/** Başlıkta sorunun ve belirtinin dışında kalan en çok içerik kökü ("compressor itself shows"). */
+const BASLIK_FAZLA_KOK = 3;
+
+/**
+ * Kontrol listesinin atılan başlığı yalnızca sorunun/belirtinin adını mı tekrarlıyor ("If the compressor itself shows low air
+ * pressure, check the following causes in this order:"): risk sözcüğü ("pressure") adın kendisinden gelir, başlık atılınca
+ * önlem kaybolmaz. Önce bütün listeyi reddettiriyordu (canlı v0.1.99, EMAX "air pressure is low": 8 cevabın 3'ü bu yüzden
+ * uzun tabloya düştü). Yerine belirtinin kılavuzdaki adı yazılır. Alıntı varsa yalnızca o belirtinin hücresi olabilir.
+ * Emir, rakam, yasak, önlem, atlatma ve başka tehlike `soruTekrari` ve ONLEM_SOZU ile dışlanır.
+ */
+function baslikTekrari(metin: string, alinti: string, soru: string, belirti: string, dil?: Dil): boolean {
+  const bilinen = `${soru} ${belirti}`;
+  const n = normalize(metin);
+  const etiketli = DURUM_BASI.test(n);
+  if (!etiketli && !(/:\s*$/.test(n) && LISTE_IZI.test(n))) return false;
+  if (alinti && !` ${belirti} `.replace(/\s+/g, " ").includes(duz(alinti.replace(/^[^:|]{3,20}:/, "")))) return false;
+  // Önlem ("After switching off the compressor, …") ya da başka durum ("too high", "oil pressure") adlandıran başlık atılamaz
+  // (güvenlik denetçisi 2026-12-26).
+  if (ONLEM_SOZU.test(n) || enerjiKesmeUyarisi(metin) || /\b(?:after|nachdem|sonra)\b/.test(n.replace(/\bone after another\b/g, " "))) return false;
+  if (karsitDegisim(metin, belirti)) return false;
+  const sade = n.replace(LISTE_SOZU, " ").replace(/\s+/g, " ").replace(/[\s:,]+$/, "").replace(/^[\s:,]+/, "");
+  const bilinenSoz = new Set(normalize(bilinen).match(/\p{L}+/gu) ?? []);
+  if ((sade.replace(/['’]\p{L}{1,3}\b/gu, " ").match(/(?<!\p{L})\p{L}{2,3}(?!\p{L})/gu) ?? []).some((w) => !BASLIK_KISA.has(w) && !bilinenSoz.has(w))) return false;
+  if ((sade.match(/\b(?:high|higher|low|lower|hoch|hoher|niedrig\w*|yuksek|dusuk)\b/g) ?? []).some((w) => !bilinenSoz.has(w))) return false;
+  const bilinenKok = new Set(kokler(bilinen));
+  if (new Set(kokler(sade).filter((k) => !bilinenKok.has(k))).size > BASLIK_FAZLA_KOK) return false;
+  return soruTekrari(sade, "", bilinen, new Set([...riskTurleri(bilinen), ...soruRiskTurleri(bilinen)]), dil);
 }
 
 /** Alıntının ardındaki bağlamı kesen bağlaçlar ("Check the fuse if the machine does not start": koşul alıntıyı olumsuzlamaz). */
@@ -1316,7 +1376,7 @@ export function dayanakDenetle(
     }
     const satirKaynagi = !tamam && ayniDil && alinti && sozcukSayisi(alinti) >= KISA_ALINTI_SOZCUK && p.id ? byId.get(p.id) : undefined;
     const satir = satirKaynagi ? arizaSatiri(satirKaynagi.content, alinti) : null;
-    if (satirKaynagi && satir && !tabloAlintisi(satir.ham, satirKaynagi) && riskSatirda(metin, satir.metin) && !ATLATMA.test(normalize(metin)))
+    if (satirKaynagi && satir && !tabloAlintisi(satir.ham, satirKaynagi) && (riskSatirda(metin, satir.metin) || belirtiyleSatirda(metin, satir)) && !ATLATMA.test(normalize(metin)))
       satirAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, satir });
     sonuclar.push({
       metin,
@@ -1358,11 +1418,43 @@ export function dayanakDenetle(
     }
     yazilan.add(satir.ham);
     const no = /^\s*\d{1,2}[.)]\s+/.exec(sonuclar[i].metin)?.[0] ?? "";
-    sonuclar[i] = { metin: `${no}${satir.metin}`, tutuldu: true, giris: false, kaynak, alinti: satir.ham, satir: true };
+    // Madde hangi durumda bakılacağını söylüyorsa ("If the storage tank shows low air pressure while …: …") durum satırla gelir.
+    const ad = durumunuSoyler(sonuclar[i].metin, satir.belirti) ? belirtiYazilisi(kaynak.content, satir.belirti) : null;
+    sonuclar[i] = { metin: `${no}${ad ? `${ad}: ` : ""}${satir.metin}`, tutuldu: true, giris: false, kaynak, alinti: satir.ham, satir: true };
     icerikTutulan++;
     if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
   }
-  if (yazilan.size > 0) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
+  // Atılan başlığın yerine, altındaki maddelerin ortak belirtisi kılavuzdaki adıyla yazılır: hangi durumun nedenleri olduğu
+  // görünür kalır, iki durumun maddeleri karışmaz. Belirtisi başka olan madde kendi durumunu kendisi adlandırmalı.
+  let baslikYazildi = false;
+  for (const i of [...kritikler].filter((k) => !parcalar[k].kontrol)) {
+    // Grup yalnız gösterilecek başka bir başlıkta biter; araya giren önlem cümlesi ya da atılmış başlık grubu bölmez.
+    const sonraki = parcalar.findIndex(
+      (p, k) => k > i && !p.kontrol && (sonuclar[k].tutuldu || kritikler.has(k)) && (/:\s*$/.test(p.metin) || DURUM_BASI.test(normalize(p.metin))),
+    );
+    const maddeler = parcalar
+      .map((p, k) => ({ p, s: sonuclar[k] }))
+      .slice(i + 1, sonraki < 0 ? undefined : sonraki)
+      .filter(({ p }) => (p.kontrol ?? 0) > 0)
+      .map(({ p, s }) => ({ p, s, b: s.tutuldu && s.kaynak && s.alinti ? alintiBelirtisi(s.kaynak.content, s.alinti) : null }));
+    const ilk = maddeler[0];
+    if (!ilk?.b || !ilk.s.kaynak) continue;
+    const ad = belirtiYazilisi(ilk.s.kaynak.content, ilk.b);
+    // Aynı başka belirtinin sonraki maddeleri, onu adlandıran maddenin altında okunur.
+    let durum = ilk.b;
+    const ayrik = maddeler.every(({ p, b }) => {
+      if (!b || b === durum) return true;
+      durum = b;
+      return b !== ilk.b && durumunuSoyler(p.metin, b);
+    });
+    if (!ad || !ayrik) continue;
+    if (!baslikTekrari(sonuclar[i].metin, parcalar[i].alinti?.trim() ?? "", soru ?? "", ilk.b, dil)) continue;
+    kritikler.delete(i);
+    atilan.splice(atilan.indexOf(sonuclar[i].metin), 1);
+    sonuclar[i] = { metin: `${ad}:`, tutuldu: true, giris: true, baslik: true };
+    baslikYazildi = true;
+  }
+  if (yazilan.size > 0 || baslikYazildi) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
   if (kritikler.size > 0) kritikAtildi = true;
 
   const tamCevap = tutulan.join(" ");
