@@ -472,6 +472,10 @@ export function parcaUyarilari(parca: ChunkRecord, tum: ChunkRecord[]): KilavuzU
 /** Kapatılınca enerjiyi kesen şey ("the power switch", "the saw", "tractor engine"): "-ed/-ing" kapatma biçimi yalnız bunlarla sayılır. */
 const KAPATILAN =
   "(?:the |its |your |this |all )?(?:main |electrical |electric |sewing |tractor )?(?:power(?: switch| supply| source| cord)?|main switch|switch|machine|unit|engine|motor|compressor|saw|tractor|printer|equipment|tool|appliance|mains|supply|breaker|electricity)";
+/** Önlem, yasak ya da uyarı işareti: basınç boşaltma, soğuma, koruyucu donanım dahil (tr/en/de, normalize metin; güvenlik incelemesi 2026-12-21). */
+export const ONLEM_SOZU =
+  /\b(?:never|not|cannot|don'?t|can'?t|mustn'?t|shouldn'?t|avoid|before|until|warning|caution|danger|important|reliev\w*|releas\w*|depressur\w*|vent|bleed|drain\w*|cool\w*|hot|wear|gloves?|glasses|goggles|qualified|nicht|niemals|nie|kein\w*|bevor|vor|bis|warnung|achtung|vorsicht|gefahr|wichtig|entlast\w*|ablassen|abkuhl\w*|heiss\w*|handschuh\w*|schutz\w*|fachkraft|asla|sakin|once|kadar|uyari|dikkat|tehlike|onemli|bosalt\w*|tahliye|sogu\w*|sicak\w*|eldiven\w*|gozluk\w*|koruyucu\w*|yasak\w*|yetkili)\b|\p{L}+m[ae](?:y[iu]n(?:[iu]z)?|m[ae]l[iu]\w*)\b/u;
+
 /**
  * Enerji kesme ya da kilitleme (LOTO) uyarısı mı: bakım adımlarının genel önlemi. Bilinen uyarı cümlesinin türü içindir. Emir
  * biçimi ("Turn off …", "Shut off compressor …") her nesneyle sayılır; "-ed/-ing" biçimi ise yalnız gücü kesen bir nesneyle (JUKI EN

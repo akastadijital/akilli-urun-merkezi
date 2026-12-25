@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { answerQuestion } from "./answer";
-import { arizaSatirlari } from "./ariza-tablosu";
+import { arizaSatiri, arizaSatirlari } from "./ariza-tablosu";
+import { dayanakDenetle } from "./dayanak";
 import type { LlmProvider } from "./provider";
 import type { ChunkRecord } from "./store";
 
@@ -102,4 +103,75 @@ it("reddedilen LLM cevabı: yalnız ilgili satırlar + tam tablonun sayfası; uy
   expect((await sor("Cause: Auto-lifter function is OFF.", "uydurma"))!.answer.match(/Phenomenon:/g)).toHaveLength(3);
   expect(kisa.warning).toBe(tam.warning);
   expect(kisa.risk).toBe(true);
+});
+
+describe("tablo satırını anlatan madde düşmez (canlı v0.1.98, EMAX 'air pressure is low')", () => {
+  const s34 = emax.find((c) => c.content.includes("Possible cause 7: Low oil level") && c.content.includes("Air pressure is too low"))!;
+  const satirlar: [string, string][] = [
+    ["Check air demand: decrease air consumption or increase number of compressors in system.", "Possible cause 1: Air demand too high | Resolution 1: Decrease air consumption or increase number of compressors in system"],
+    ["Check the suction valve: disassemble and clean it, then apply lubricating oil to the valve.", "Possible cause 3: Suction valve not opening properly which reduces incoming air flow | Resolution 3: Disassemble and clean suction valve. Apply lubricating oil to valve"],
+    ["Check the load solenoid: disassemble and clean the solenoid valve, and replace it if needed.", "Possible cause 5: Load solenoid not operating properly | Resolution 5: Disassemble and clean solenoid valve. Replace if needed."],
+    ["Check the oil level and add oil if it is low.", "Possible cause 7: Low oil level | Resolution 7: Add oil"],
+  ];
+  const denetle = (p: [string, string][], id = s34.id) =>
+    dayanakDenetle(p.map(([metin, alinti], i) => ({ metin, alinti, id, kontrol: i + 1 })), emax, [s34], true, true, "en", "air pressure is low, what should i check");
+
+  it("canlı cevabın dört maddesi de kalır; atılacak olan kılavuzun kendi satırıyla, uyarısıyla yazılır", () => {
+    const d = denetle(satirlar);
+    expect(d.red).toBe(false);
+    expect(d.atilan).toEqual([]);
+    expect(d.metin).toContain("Suction valve not opening properly which reduces incoming air flow: Disassemble and clean suction valve.");
+    expect(d.metin).toContain("Low oil level: Add oil.");
+    expect(d.metin).toMatch(/Load solenoid not operating properly: Disassemble and clean solenoid valve\. Replace if needed\. ⚠ ADDED WARNING: .*lock out and tag out.* Check for proper voltage/);
+  });
+
+  it("uydurma ya da ters cümle hiç gösterilmez, yerine kılavuzun satırı gelir; aynı satır iki kez yazılmaz", () => {
+    const [, , , [, yag]] = satirlar;
+    const d = denetle([satirlar[0], ["Replace the whole compressor with a bigger one.", yag], ["Paint the unit blue every single week.", yag]]);
+    expect(d.metin).not.toMatch(/bigger|blue/);
+    expect(d.metin.match(/Low oil level: Add oil\./g)).toHaveLength(1);
+  });
+
+  it("satırda olmayan tehlike/önlem söyleyen, satırı belirsiz ya da kimliği yanlış madde kurtarılmaz", () => {
+    const [, , , [, yag]] = satirlar;
+    expect(denetle([satirlar[0], ["Disconnect the power cord, then add oil.", yag]]).metin).not.toContain("Low oil level");
+    expect(denetle([satirlar[0], ["Do something entirely different here.", yag]], "yok").metin).not.toContain("Low oil level");
+    expect(denetle([satirlar[0], ["Never add oil to the unit.", yag]]).metin).not.toContain("Low oil level");
+    expect(arizaSatiri(s57.content, "Corrective measure: Connect the cord properly.")).toBeNull();
+    expect(arizaSatiri(s34.content, "Problem: Air pressure is too low")).toBeNull();
+    expect(arizaSatiri(s34.content, "Electrical checks must be done by a qualified electrician")).toBeNull();
+  });
+
+  it("başka belirtinin satırı bu arızanın nedeni gibi yazılmaz", () => {
+    const baska = "Possible cause 2: Defective pressure sensor | Resolution 2: Check for damage to diaphragm and contacts.";
+    expect(arizaSatiri(s34.content, baska)).not.toBeNull();
+    expect(denetle([satirlar[0], ["Buy a completely new machine today.", baska]]).metin).not.toContain("Defective pressure sensor");
+  });
+
+  it("uçtan uca: kontrol listesi eksiksiz, girişe satırın yalnız uyarısı çıkar, düzeltme turu gerekmez", async () => {
+    let cagri = 0;
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async () => {
+        cagri++;
+        return JSON.stringify({ mode: "answer", kind: "checks", parts: satirlar.map(([text, quote], i) => ({ text, quote, id: s34.id, check: i + 1 })), sourceIds: [s34.id], warnings: [], question: "", options: [] });
+      },
+    };
+    const a = (await answerQuestion(
+      { productSlug: "emax-rotary-screw", locale: "en", sessionId: "liste", question: "air pressure is low, what should i check" },
+      { store: { load: async () => ({ productId: null, manualLocale: "en", chunks: emax }) }, provider, mod: "tam" },
+    ))!;
+    expect(cagri).toBe(1);
+    expect(a.checks?.items).toHaveLength(4);
+    expect(a.checks?.intro).toContain("lock out and tag out");
+    expect(a.checks?.intro).not.toContain("Disassemble and clean solenoid");
+    expect(a.answer).toContain("Low oil level: Add oil.");
+    expect(a.warning).toBeTruthy();
+  });
+
+  it("JUKI biçimi (hücre çizgisi yok): neden ve düzeltme", () => {
+    expect(arizaSatiri(s57.content, "Cord of auto-lifter device is not connected to connector (CN37).")?.metin).toBe(
+      "Cord of auto-lifter device is not connected to connector (CN37): Connect the cord properly.",
+    );
+  });
 });
