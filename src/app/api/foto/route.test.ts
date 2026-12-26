@@ -14,6 +14,9 @@ vi.mock("@/modules/viewer3d/katalog", async (asil) => {
   return { ...m, modelGetir: vi.fn(async (...a: Parameters<typeof m.ornekModel>) => m.ornekModel(...a)) };
 });
 
+const tani = vi.hoisted(() => ({ gorunus: [] as { tag: string; izler: never[]; resim: string }[], benzer: async (): Promise<{ tag: string; resim: string }[]> => [] }));
+vi.mock("@/modules/parca-tanima/tani", () => ({ gorunusleriGetir: async () => tani.gorunus, benzerParcalar: () => tani.benzer() }));
+
 const gonder = async (o: object) => {
   const r = await POST(
     new Request("http://yerel/api/foto", {
@@ -55,5 +58,35 @@ describe("POST /api/foto: parça listesi", () => {
       vi.useRealTimers();
     }
     expect(ornekModel("olmayan-urun", "de")).toBeNull();
+  });
+});
+
+describe("POST /api/foto: benzer parçalar", () => {
+  const TAGLER = ["basinc_sensoru", "kontrol_paneli", "acil_stop", "konveyor", "govde"];
+  const cevap = (o: object) => complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, part: "P3", part_certain: true, single_part: true, abnormal: false, ...o }));
+  beforeEach(() => {
+    tani.gorunus = TAGLER.map((tag) => ({ tag, izler: [], resim: "AAAA" }));
+    tani.benzer = async () => [{ tag: "govde", resim: "AAAA" }, { tag: "acil_stop", resim: "BBBB" }];
+  });
+
+  it("hazır üründe adaylar kullanıcının dilindeki ad, numara ve resimle döner", async () => {
+    cevap({});
+    const { govde } = await gonder({ productSlug: "pk-200" });
+    expect(govde.adaylar).toEqual([
+      { tag: "govde", ad: "Gehäuse", no: "200-HS-05", resim: "data:image/webp;base64,AAAA" },
+      { tag: "acil_stop", ad: "Not-Halt-Taster", no: "200-ES-03", resim: "data:image/webp;base64,BBBB" },
+    ]);
+    expect(govde).not.toHaveProperty("parca");
+  });
+
+  it("yarım hazırlıkta ya da tanıma hata verince eski yol çalışır", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    tani.gorunus = tani.gorunus.slice(1);
+    cevap({});
+    expect((await gonder({ productSlug: "pk-200" })).govde).toMatchObject({ parca: { tag: "acil_stop" } });
+    tani.gorunus = TAGLER.map((tag) => ({ tag, izler: [], resim: "AAAA" }));
+    tani.benzer = async () => Promise.reject(new Error("model bozuk"));
+    cevap({});
+    expect((await gonder({ productSlug: "pk-200" })).govde).toMatchObject({ parca: { tag: "acil_stop" } });
   });
 });

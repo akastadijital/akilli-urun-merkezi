@@ -12,6 +12,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip # ekran kartı (CUDA) dosyaları indirilmez
+
 jobs:
   kontrol:
     name: lint, tür denetimi, birim ve veritabanı testleri, derleme

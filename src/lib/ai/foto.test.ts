@@ -130,6 +130,62 @@ describe("fotoğraftan okuma: yalnızca kesin okunan", () => {
     });
   });
 
+  describe("benzer parçalar: seçimi kullanıcı yapar", () => {
+    const adaylar = [
+      { tag: "a", ad: "Sensör A", no: "200-PS-01", resim: "data:a" },
+      { tag: "b", ad: "Sensör B", no: "200-PS-02", resim: "data:b" },
+      { tag: "c", ad: "Kapak", no: null, resim: "data:c" },
+      { tag: "d", ad: "Motor", no: "M 40/2.5", resim: "data:d" },
+    ];
+    const complete = vi.fn<LlmProvider["complete"]>();
+    const oku4 = (o: object, liste = adaylar) => {
+      complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, single_part: true, abnormal: false, ...o }));
+      return fotoOku(gorsel, "tr", { name: "s", complete } as LlmProvider, liste.map(({ tag, ad, no }) => ({ tag, ad, no })), Promise.resolve(liste));
+    };
+    const etiketler = async (o: object, liste?: typeof adaylar) => (await oku4(o, liste))?.adaylar?.map((a) => a.tag);
+    it("numara okunamadıysa en çok üç aday; LLM emin dese de görünüşten parça seçilmez", async () => {
+      const r = await oku4({ part: "P1", part_certain: true });
+      expect(r).toMatchObject({ yeterli: true, adaylar: [{ tag: "a" }, { tag: "b" }, { tag: "c" }] });
+      expect(r).not.toHaveProperty("parca");
+      const istek = complete.mock.lastCall![0];
+      expect(istek.sema!.properties).toHaveProperty("single_part");
+    });
+    it("tanıma çalışmadıysa (boş liste) eski yol: şüphesiz görünüş", async () => {
+      complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, part: "P1", part_certain: true, single_part: true, abnormal: false }));
+      const r = await fotoOku(gorsel, "tr", { name: "s", complete } as LlmProvider, adaylar, Promise.resolve([]));
+      expect(r).toMatchObject({ yeterli: true, parca: { tag: "a" } });
+      expect(r).not.toHaveProperty("adaylar");
+    });
+    it("kesin okunmayan numara aday düşürmez; etikette geçen kısa numara çelişki sayılmaz", async () => {
+      expect(await etiketler({ label_text: "200-PS-09", label_text_certain: false })).toEqual(["a", "b", "c"]);
+      const kisa = [{ tag: "k", ad: "Kapak", no: "A-12", resim: "data:k" }];
+      expect(await etiketler({ label_text: "A-12" }, kisa)).toEqual(["k"]);
+      expect(await etiketler({ label_text: "B-77" }, kisa)).toBeUndefined();
+    });
+    it("numara tek parçayı buluyorsa aday sorulmaz", async () => {
+      const r = await oku4({ label_text: "P/N 200-PS-02" });
+      expect(r).toMatchObject({ parca: { tag: "b" } });
+      expect(r).not.toHaveProperty("adaylar");
+    });
+    it("okunan numara adayı tutmuyorsa o aday düşer; numarası bilinmeyen kalır, kimse kalmazsa numara yabancıdır", async () => {
+      expect(await etiketler({ label_text: "200-PS-09" })).toEqual(["c"]);
+      expect(await etiketler({ label_text: "24 V DC IP65" })).toEqual(["a", "b", "c"]);
+      const r = await oku4({ label_text: "200-PS-09" }, adaylar.filter((a) => a.no));
+      expect(r).toMatchObject({ yeterli: true, numaraYabanci: true });
+      expect(r).not.toHaveProperty("adaylar");
+    });
+    it("ekran, makinenin tamamı, bulanık ya da ilgisiz fotoğrafta aday gösterilmez", async () => {
+      expect(await etiketler({ single_part: false, seen: "Bir makine" })).toBeUndefined();
+      expect(await etiketler({ codes: [{ text: "E-12", certain: true }] })).toBeUndefined();
+      expect(await etiketler({ display_text: "HAZIR" })).toBeUndefined();
+      for (const problem of ["blurry", "dark", "unrelated"]) expect(await oku4({ problem }), problem).toEqual({ yeterli: false, sorun: problem, kodlar: [], ekran: "", gorulen: "" });
+    });
+    it("hasar gözlemi adaylarla birlikte kalır", async () => {
+      expect(await oku4({ seen: "Kablosu kopuk", abnormal: true })).toMatchObject({ gorulen: "Kablosu kopuk", adaylar: [{ tag: "a" }, {}, {}] });
+      expect(await oku4({ seen: "Bir sensör görünüyor" })).toMatchObject({ gorulen: "" });
+    });
+  });
+
   it("fotoğraf sağlayıcıya görsel olarak gider, önbellek dışıdır (istem metni sabit)", async () => {
     const complete = vi.fn<LlmProvider["complete"]>(async () => JSON.stringify(tam));
     await fotoOku(gorsel, "pl", { name: "s", complete } as LlmProvider);

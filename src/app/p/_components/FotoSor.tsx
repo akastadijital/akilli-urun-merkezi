@@ -46,6 +46,7 @@ export function FotoSor({
 }) {
   const [durum, setDurum] = useState<Durum | null>(null);
   const [onizleme, setOnizleme] = useState<string | null>(null);
+  const [hicbiri, setHicbiri] = useState(false);
   const girdi = useRef<HTMLInputElement | null>(null);
   const sira = useRef(0);
 
@@ -58,11 +59,13 @@ export function FotoSor({
     sira.current++;
     setDurum(null);
     setOnizleme(null);
+    setHicbiri(false);
   }
 
   async function oku(dosya: File) {
     const benim = ++sira.current;
     setDurum({ tur: "okunuyor" });
+    setHicbiri(false);
     setOnizleme(URL.createObjectURL(dosya));
     let sonuc: Durum;
     const iptal = new AbortController();
@@ -90,6 +93,11 @@ export function FotoSor({
 
   const cek = productSlug ? t.photoWithPart : t.photo;
   const okuma = durum?.tur === "okundu" ? durum.okuma : null;
+  const adaylar = okuma?.yeterli && !hicbiri ? (okuma.adaylar ?? []) : [];
+  // Listede olmayan parça: soru yazılarak sorulur, hiçbir parça seçilmez.
+  const listedeYok = Boolean(okuma?.yeterli && !okuma.parca && (hicbiri || okuma.numaraYabanci));
+  // Görünüşten parça bulunduysa onay düğmesi yoktur: seçim adaylardan birine dokunmaktır.
+  const onaylanir = Boolean(okuma?.yeterli && adaylar.length === 0 && !listedeYok);
   return (
     <>
       <input
@@ -129,7 +137,35 @@ export function FotoSor({
                   {t.photoPart(okuma.parca.ad, okuma.parca.no)}
                 </p>
               )}
-              {(okuma.kodlar.length > 0 || okuma.ekran || !okuma.parca) && <p className="font-medium">{t.photoRead}</p>}
+              {adaylar.length > 0 && (
+                <>
+                  <p className="font-medium">{t.photoPick}</p>
+                  <ul data-testid="foto-adaylar" className="flex flex-col gap-2">
+                    {adaylar.map((a) => (
+                      <li key={a.tag}>
+                        <button
+                          type="button"
+                          disabled={mesgul}
+                          onClick={() => {
+                            kapat();
+                            onOnay({ ...okuma, adaylar: undefined, parca: { tag: a.tag, ad: a.ad, no: a.no } });
+                          }}
+                          className="flex min-h-11 w-full items-center gap-3 rounded-md border border-line p-2 text-start disabled:opacity-40"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element -- data: adresi, sunucudan ayrıca istenmez */}
+                          <img src={a.resim} alt="" width={80} height={80} className="size-20 shrink-0 rounded object-contain" />
+                          <span className="min-w-0">
+                            <span className="block font-semibold break-words">{a.ad}</span>
+                            {a.no && <span dir="ltr" className="block font-mono text-xs break-all text-fg-muted">{a.no}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {listedeYok && <p data-testid="foto-listede-yok" className="font-medium">{okuma.numaraYabanci ? t.photoNumberUnknown : t.photoNotListed}</p>}
+              {onaylanir && (okuma.kodlar.length > 0 || okuma.ekran || !okuma.parca) && <p className="font-medium">{t.photoRead}</p>}
               {okuma.kodlar.length > 0 && (
                 <p data-testid="foto-kod" dir="ltr" className="font-mono text-2xl font-semibold tracking-wide break-words">
                   {okuma.kodlar.join("  ")}
@@ -138,12 +174,16 @@ export function FotoSor({
               {okuma.ekran && !okuma.kodlar.includes(okuma.ekran) && <p dir="auto" className="break-words [overflow-wrap:anywhere]">“{okuma.ekran}”</p>}
               {okuma.gorulen && <p dir="auto" className="break-words">{okuma.gorulen}</p>}
               {okuma.parca && <p className="text-fg-muted">{t.photoPartCheck}</p>}
-              {(okuma.kodlar.length > 0 || okuma.ekran || !okuma.parca) && <p className="text-fg-muted">{t.photoCheck}</p>}
+              {onaylanir && (okuma.kodlar.length > 0 || okuma.ekran || !okuma.parca) && <p className="text-fg-muted">{t.photoCheck}</p>}
             </>
           )}
           {durum.tur !== "okunuyor" && (
             <div className="flex flex-wrap gap-2">
-              {okuma?.yeterli ? (
+              {adaylar.length > 0 ? (
+                <button type="button" onClick={() => setHicbiri(true)} className={DUGME}>
+                  {t.photoPickNone}
+                </button>
+              ) : okuma && onaylanir ? (
                 <button
                   type="button"
                   disabled={mesgul}
@@ -168,7 +208,7 @@ export function FotoSor({
                 }}
                 className={DUGME}
               >
-                {okuma?.yeterli ? t.photoWrong : t.photoWrite}
+                {onaylanir ? t.photoWrong : t.photoWrite}
               </button>
             </div>
           )}

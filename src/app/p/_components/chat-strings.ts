@@ -77,6 +77,11 @@ export interface ChatStrings {
   /** Fotoğraftaki parça (ürünün parça listesinden); kullanıcı parçanın kendisiyle karşılaştırır */
   photoPart: (ad: string, no: string | null) => string;
   photoPartCheck: string;
+  /** En çok benzeyen parçalar gösterilirken */
+  photoPick: string;
+  photoPickNone: string;
+  photoNotListed: string;
+  photoNumberUnknown: string;
   photoPrivacy: string;
   photoFailed: string;
   /** Güvenle okunamayan fotoğrafta: neden ve nasıl yeniden çekileceği */
@@ -146,6 +151,10 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     photoWithPart: "Ekranın ya da parçanın fotoğrafını çek",
     photoPart: (ad, no) => `Bu parçaya benziyor: ${ad}${no ? `, parça no ${no}` : ""}`,
     photoPartCheck: "Parçanın kendisiyle karşılaştırın. Başka bir parçaysa ya da üzerindeki numara farklıysa onaylamayın.",
+    photoPick: "Parçanız bunlardan biri mi? Elinizdeki parçayla karşılaştırıp eşleşen resme dokunun. Emin değilseniz seçmeyin.",
+    photoPickNone: "Hiçbiri değil",
+    photoNotListed: "Bu parça listede görünmüyor. Parçayı ortaya alıp yakından yeniden çekin ya da üzerindeki numarayı yazın.",
+    photoNumberUnknown: "Parçanın üzerinde okuduğum numara listedeki benzer parçaların hiçbirine uymuyor. Numarayı kontrol edip yazın; başka bir parça olabilir.",
     photoPrivacy: "Fotoğraf yalnızca okunur, saklanmaz. Karede insan ya da belge olmasın.",
     photoFailed: "Fotoğrafı şu an okuyamıyorum. Hata kodunu ya da gördüğünüz belirtiyi yazın.",
     photoProblem: {
@@ -211,6 +220,10 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     photoWithPart: "Photograph the display or a part",
     photoPart: (ad, no) => `This looks like: ${ad}${no ? `, part no. ${no}` : ""}`,
     photoPartCheck: "Compare it with the actual part. If it is a different part or the number on it is different, do not confirm.",
+    photoPick: "Is your part one of these? Compare them with the part in front of you and tap the matching picture. If you are not sure, do not choose.",
+    photoPickNone: "None of these",
+    photoNotListed: "This part does not appear in the list. Take the photo again from closer with the part in the center, or type the number on the part.",
+    photoNumberUnknown: "The number I read on the part does not match any similar part in the list. Check the number and type it; it may be a different part.",
     photoPrivacy: "The photo is only read, not stored. Keep people and documents out of the picture.",
     photoFailed: "I cannot read the photo right now. Type the error code or what you see.",
     photoProblem: {
@@ -276,6 +289,10 @@ export const chatStrings: Record<Locale, ChatStrings> = {
     photoWithPart: "Display oder Teil fotografieren",
     photoPart: (ad, no) => `Das sieht aus wie: ${ad}${no ? `, Teile-Nr. ${no}` : ""}`,
     photoPartCheck: "Vergleichen Sie die Angabe mit dem Teil selbst. Ist es ein anderes Teil oder steht eine andere Nummer darauf, bestätigen Sie nicht.",
+    photoPick: "Ist Ihr Teil dabei? Vergleichen Sie die Bilder mit dem Teil vor Ihnen und tippen Sie das passende Bild an. Wenn Sie nicht sicher sind, wählen Sie nichts aus.",
+    photoPickNone: "Keines davon",
+    photoNotListed: "Dieses Teil ist in der Liste nicht zu finden. Fotografieren Sie es noch einmal aus der Nähe und in der Bildmitte oder geben Sie die Nummer auf dem Teil ein.",
+    photoNumberUnknown: "Die Nummer, die ich auf dem Teil lese, passt zu keinem ähnlichen Teil in der Liste. Prüfen Sie die Nummer und geben Sie sie ein; es kann ein anderes Teil sein.",
     photoPrivacy: "Das Foto wird nur gelesen, nicht gespeichert. Bitte keine Personen oder Dokumente fotografieren.",
     photoFailed: "Ich kann das Foto gerade nicht lesen. Geben Sie den Fehlercode oder das ein, was Sie sehen.",
     photoProblem: {

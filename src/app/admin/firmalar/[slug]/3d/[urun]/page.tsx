@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { urun3d } from "@/modules/panel/model3d";
 import { Yok } from "../../../../_panel/Parcalar";
 import { ACIKLAMA, BAGLANTI, H1, H2, SAYFA, SOLUK, YER_TUTUCU, YUZEY } from "../../../../_panel/stil";
-import { Onizleme, Yalniz3dFormu, ParcaBilgiFormu, ParcaFormu, YuklemeFormu } from "./Formlar";
+import { Onizleme, Yalniz3dFormu, ParcaBilgiFormu, ParcaFormu, TanimaFormu, YuklemeFormu } from "./Formlar";
 
 export const metadata: Metadata = { title: "Panel · 3D model", robots: { index: false, follow: false } };
 
@@ -104,6 +104,9 @@ async function Icerik({ params }: { params: Params }) {
             <div className="mt-4">
               <ParcaFormu firma={v.urun.firma} urun={v.urun.slug} etiketler={v.modeldeFazla ?? []} />
             </div>
+            {v.model && v.modeldeFazla !== null && v.parcalar.length > 0 && (
+              <TanimaFormu key={v.model.adres} firma={v.urun.firma} urun={v.urun.slug} etiketler={v.parcalar.map((p) => p.tag)} hazir={v.tanimaHazir ?? []} />
+            )}
           </div>
         </div>
       </section>

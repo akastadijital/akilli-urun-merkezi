@@ -141,6 +141,18 @@ export interface FotoOkuma {
   gorulen: string;
   /** Fotoğraftaki parça: yalnızca bu ürünün parça listesinden, etiketindeki numarayla ya da kesin görünüşüyle. Onaylanınca seçili parça olur. */
   parca?: { tag: PartTag; ad: string; no: string | null };
+  /** Numarası okunamayan parçaya en çok benzeyenler (en çok 3, benzerlik sırasıyla). Kullanıcı resimle karşılaştırıp seçer ya da "hiçbiri değil" der. */
+  adaylar?: ParcaAdayi[];
+  /** Parçanın üzerindeki numara listedeki hiçbir benzer parçayı tutmuyor: aday gösterilmez. */
+  numaraYabanci?: boolean;
+}
+
+export interface ParcaAdayi {
+  tag: PartTag;
+  ad: string;
+  no: string | null;
+  /** 3D modelden çizilen küçük resim (data: adresi) */
+  resim: string;
 }
 
 /** Adım adım kontrolün bir maddesi: kullanıcının dilinde, kılavuzdan cümle cümle dayanaklı metin ve dayandığı sayfalar. */

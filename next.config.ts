@@ -5,6 +5,15 @@ const nextConfig: NextConfig = {
   /* config options here */
   // Masaüstü paketi ve barındırma imajı (Dockerfile) bağımsız sunucu çıktısı kullanır.
   output: process.env.MASAUSTU_DERLEME === "1" || process.env.KONTEYNER_DERLEME === "1" ? "standalone" : undefined,
+  // Yerel (native) paketler paketlenmez; yalnızca derlenen işletim sisteminin dosyaları taşınır (hepsi ~300 MB).
+  serverExternalPackages: ["onnxruntime-node", "sharp"],
+  // Kütüphanenin yanındaki .dll/.so dosyalarını izleyici göremez. Eksik kalırsa Windows System32'deki eski sürümü yükler ve sunucu çöker.
+  outputFileTracingIncludes: {
+    "/*": [`node_modules/onnxruntime-node/bin/napi-v6/${process.platform}/${process.arch}/**`],
+  },
+  outputFileTracingExcludes: {
+    "/*": ["darwin", "linux", "win32"].filter((p) => p !== process.platform).map((p) => `node_modules/onnxruntime-node/bin/napi-v6/${p}/**`),
+  },
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

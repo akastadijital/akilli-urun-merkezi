@@ -10,7 +10,10 @@ import { bugunTr } from "@/lib/tarih";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { guvenliAd } from "@/modules/kurulum/dosya";
 import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
-import { SLUG } from "@/modules/panel/model3d";
+import { kovadanGlb, SLUG } from "@/modules/panel/model3d";
+import { gorunusHazirla } from "@/modules/parca-tanima/galeri";
+import { glbYuzeyleri } from "@/modules/parca-tanima/glb";
+import { MODEL_SURUMU, modelVar } from "@/modules/parca-tanima/model";
 import { AZAMI_BAYT, ETIKET } from "@/modules/viewer3d/hazirlik";
 import { glbDenetle } from "@/modules/viewer3d/yukleme";
 import { adminYetkisi } from "../../../../yetki";
@@ -174,6 +177,38 @@ export async function parcalariEkle(_onceki: ParcaDurumu, fd: FormData): Promise
   }
   yenile(firma, urun);
   return { adim: "tamam", eklenen: r.data?.length ?? 0 };
+}
+
+/** Tek parçanın görünüşlerini 3D modelden çizip parmak izlerini kaydeder (~5 sn). Panel parçaları sırayla gönderir. */
+export async function tanimaHazirla(firma: string, urun: string, tag: string): Promise<ParcaBilgiDurumu> {
+  const olmadi = (neden: string): ParcaBilgiDurumu => ({ adim: "hata", neden });
+  if (!(await yetkili())) return olmadi("Yetkisiz.");
+  if (![firma, urun].every((x) => typeof x === "string" && SLUG.test(x)) || typeof tag !== "string" || !ETIKET.test(tag)) return olmadi("Geçersiz istek.");
+  if (!modelVar()) return olmadi("Parça tanıma modeli bu kurulumda yok (model/parca-tanima.onnx).");
+  const { sb, id } = await urunBul(firma, urun);
+  if (!sb) return olmadi("Sunucu anahtarı yok; kaydedilemez.");
+  if (!id) return olmadi("Ürün bulunamadı.");
+  const a = await sb.from("assets_3d").select("glb_url").eq("product_id", id).order("created_at", { ascending: false }).limit(1);
+  const adres = a.data?.[0]?.glb_url as string | undefined;
+  const glb = adres ? await kovadanGlb(adres) : null;
+  if (!adres || !glb) return olmadi("3D model okunamadı.");
+  try {
+    const yuzeyler = (await glbYuzeyleri(glb)).get(tag);
+    if (!yuzeyler) return olmadi("Bu parça 3D modelde yok.");
+    const g = await gorunusHazirla(yuzeyler);
+    const r = await sb
+      .from("part_looks")
+      .upsert({ product_id: id, tag, glb_url: adres, model_version: MODEL_SURUMU, vectors: g.izler, image: g.resim, created_at: new Date().toISOString() }, { onConflict: "product_id,tag" });
+    if (r.error) {
+      console.error("parça görünüşü:", r.error.message);
+      return olmadi(r.error.code === "PGRST205" || r.error.code === "42P01" ? "Migration uygulanmamış: 20270101090000_core_parca_gorunusleri" : "Kaydedilemedi.");
+    }
+  } catch (e) {
+    console.error("parça görünüşü:", e instanceof Error ? e.message : e);
+    return olmadi("Parça hazırlanamadı.");
+  }
+  revalidatePath(`/admin/firmalar/${firma}/3d/${urun}`);
+  return { adim: "tamam" };
 }
 
 export type ParcaBilgiDurumu = { adim: "bos" } | { adim: "hata"; neden: string } | { adim: "tamam" };

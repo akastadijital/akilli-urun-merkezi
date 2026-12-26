@@ -64,6 +64,8 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 - `POST /api/servis-ozeti`: gövde `{ productSlug, sessionId, history, neden, denenen?, parca?, demo? }` → `{ metin, kaynak: "llm"|"sabit" }`. `metin` her zaman Türkçe düz metin. Saklanmaz, günlüğe yazılmaz. 400 / 404 / 413 / 429 / 503.
 - `POST /api/foto`: gövde `{ sessionId, lang, productSlug?, gorsel: { tur, veri(base64) } }` (en çok 3 MB; dosya imzası denetlenir) → `FotoOkuma`. `yeterli: false` ise içerik gelmez, `sorun` nedeni taşır. `productSlug` verilirse fotoğraftaki parça o ürünün parça listesinde aranır (`parca?: { tag, ad, no }`, 2026-12-24): etiketindeki numara tek parçanınsa o, yoksa şüphesiz görünüş. Kullanıcı onaylayınca 3D'de dokunulmuş gibi seçili parça olur. Fotoğraf saklanmaz.
 
+**Ek (2026-12-26, `sozlesme`; isteğe bağlı, geriye uyumlu):** `FotoOkuma.adaylar?: ParcaAdayi[]` (`{ tag, ad, no, resim }`, en çok 3, benzerlik sırasıyla; `resim` data: adresi) ve `FotoOkuma.numaraYabanci?: boolean`. Yalnızca ürünün parça görünüşleri hazırsa (`part_looks`) gelir; o durumda `parca` yalnızca etiketteki numarayla dolar. Arayüz adayı kullanıcı seçmeden parça seçmez.
+
 ## 4. Veri (gerçek şema: `supabase/migrations/`)
 
 | Tablo / görünüm | Sahip | Diğer taraf |

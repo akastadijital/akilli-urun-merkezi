@@ -26,6 +26,12 @@ if (!existsSync(join(standalone, "server.js"))) {
   process.exit(1);
 }
 
+// Eksikse Windows, System32'deki eski onnxruntime.dll'i yukler ve uygulama coker: paketlemeden dur.
+if (process.platform === "win32" && !existsSync(join(standalone, "node_modules", "onnxruntime-node", "bin", "napi-v6", "win32", process.arch, "onnxruntime.dll"))) {
+  console.error("Pakette onnxruntime.dll yok (next.config.ts outputFileTracingIncludes).");
+  process.exit(1);
+}
+
 rmSync(sunucu, { recursive: true, force: true });
 cpSync(standalone, sunucu, { recursive: true });
 mkdirSync(join(sunucu, ".next"), { recursive: true });
@@ -33,6 +39,8 @@ cpSync(join(kok, ".next", "static"), join(sunucu, ".next", "static"), { recursiv
 if (existsSync(join(kok, "public"))) {
   cpSync(join(kok, "public"), join(sunucu, "public"), { recursive: true });
 }
+// Parca tanima modeli (npm run parca-model); yoksa ozellik kapali kalir.
+if (existsSync(join(kok, "model", "parca-tanima.onnx"))) cpSync(join(kok, "model"), join(sunucu, "model"), { recursive: true });
 // Gizli anahtar paketlenmesin: yalnizca dosya adlarina bakilir, icerik okunmaz.
 if (readdirSync(sunucu).some((ad) => ad.startsWith(".env"))) {
   console.error("sunucu/ içinde .env dosyası var; derleme durduruldu.");
