@@ -73,7 +73,8 @@ describe("parça modu: reddedilen LLM cevabının yedeği", () => {
       JSON.stringify({
         parts: [
           { text: "Relieve all system pressure, then lock out power and tag the compressor before working on the belts.", quote: "relieve all system pressure then lock out power and tag compressor", id: "e61" },
-          { text: "Black dust on the belt guard means the belts are too loose; adjust the belt tension to 12 mm deflection.", quote: "belts too loose, adjust belt tension", id: "e71" },
+          { text: "Black dust on the belt guard means the belts are too loose; adjust the belt tension.", quote: "belts too loose, adjust belt tension", id: "e71" },
+          { text: "Set the deflection to 12 mm.", quote: "", id: "e71" },
           { text: "If the pulleys are misaligned, align the pulleys.", quote: "Pulleys misaligned, align pulleys", id: "e71" },
         ],
         sourceIds: ["e61", "e71"],

@@ -20,6 +20,8 @@ export interface KilavuzUyarisi {
   bolum?: string;
   /** Şeritte gösterilecek biçim: uyarı tek başına anlaşılmıyorsa kılavuzdaki komşu cümlesiyle (birebir, bitişik). */
   gosterim?: string;
+  /** Gösterim yalnız ilk maddeyi taşıyor, listenin devamı var. */
+  eksik?: true;
   turler: RiskTuru[];
 }
 
@@ -394,6 +396,12 @@ export function uyariGosterimi(metin: string, bolum?: string): string {
     const harf = (bas[1].match(/\p{Lu}/gu) ?? []).length;
     if (buyuk && harf >= 4 && kirpilabilir(bas[1])) s = s.slice(bas[0].length);
   }
+  // Sonraki maddenin harfi cümlenin ardına yapışmış ("… may cause serious injury. k.").
+  s = s.replace(/(?<=[.!?])\s+[a-z][.)]$/u, "");
+  // Biten uyarı cümlesinin ardındaki şekil etiketleri ve şekle ait metin ("… sewing machine. a C b 1 c 1 B A a Moving knife …"):
+  // yalnız kalan kısım kendi başına uyarıysa ve atılan kısım uyarı değilse.
+  const sekil = /(?<=[.!?])\s+(?=(?:[\p{L}\d]\s+){5,})/u.exec(s);
+  if (sekil && uyariCumleleri(s.slice(0, sekil.index)).length > 0 && uyariCumleleri(s.slice(sekil.index)).length === 0) s = `${s.slice(0, sekil.index)}…`;
   const kesik = /(?<=\s)\p{L}*\p{Ll}\p{Ll}-(?:\s+(?=[^\p{Ll}\s])(?!\p{Lu}\p{Ll})|\s*$)/u.exec(s);
   if (kesik) {
     const kalan = s.slice(0, kesik.index).replace(SON_DOLGU, "").trimEnd();
@@ -415,7 +423,7 @@ const ONLEM_CUMLESI = trHarf(/^(?:be sure|make sure|do not|never|always|wait|ens
  * işaretli uyarının hemen ardındaki önlem cümlesi. Anlamsal denetim v0.1.94: "Doing so will … cause fire" uyarısı "fişe takın"
  * cevabının üstünde fişe takmayı yasaklıyor gibi okunuyordu; sigorta uyarısı "LED 3 sönünce çıkarın" cümlesini göstermiyordu.
  */
-function baglamliGosterim(metin: string, sirali: string[], icerik: string): { gosterim?: string } {
+function baglamliGosterim(metin: string, sirali: string[], icerik: string): { gosterim?: string; eksik?: true } {
   const i = sirali.findIndex((x) => x === metin || x.endsWith(metin));
   if (i < 0) return {};
   // Kılavuzda birebir ve bitişik geçmeyen birleşim gösterilmez (araya başka metin girmiş olabilir).
@@ -424,6 +432,14 @@ function baglamliGosterim(metin: string, sirali: string[], icerik: string): { go
   // Önceki cümle yasağı kendisi söylemeli: "Never do any of the following: • Run the motor with the cover removed. Doing so …"
   // listesinde madde tek başına emir gibi okunur, eklenmez (güvenlik denetçisi).
   if (ONCEKINE_BAGLI.test(metin) && uygun(sirali[i - 1]) && YASAK_SOZU.test(normalize(sirali[i - 1]))) return bitisik(`${sirali[i - 1]} ${metin}`);
+  // Yalnızca giriş ("To reduce the risk of serious injury:", "… unplug machine from electrical power:"): ne yapılacağı ilk maddededir.
+  if (/:$/.test(metin) && uygun(sirali[i + 1])) {
+    const duz = icerik.replace(/\s+/g, " ");
+    const yer = duz.indexOf(metin);
+    const m = yer < 0 ? null : /^\s*(?:(?:\d{1,2}|[a-z])[.)]|[•●▪-])?\s*/u.exec(duz.slice(yer + metin.length));
+    const bas = yer + metin.length + (m?.[0].length ?? 0);
+    if (yer >= 0 && duz.startsWith(sirali[i + 1], bas)) return { gosterim: duz.slice(yer, bas + sirali[i + 1].length), ...(sirali[i + 2] ? { eksik: true as const } : {}) };
+  }
   const n = normalize(metin);
   if (ISARET.test(n) && !KENDI_ONLEMI.test(n) && !enerjiKes(n) && uygun(sirali[i + 1]) && ONLEM_CUMLESI.test(sirali[i + 1]))
     return bitisik(`${metin} ${sirali[i + 1]}`);
