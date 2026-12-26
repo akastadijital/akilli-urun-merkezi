@@ -36,19 +36,19 @@ const semaKur = (parcaSayisi: number, adayli: boolean) => ({
           label_text_certain: { type: "boolean" },
           part: { type: "string", enum: ["none", ...Array.from({ length: parcaSayisi }, (_, i) => `P${i + 1}`)] },
           part_certain: { type: "boolean" },
-          ...(adayli ? { single_part: { type: "boolean" } } : {}),
+          ...(adayli ? { subject: { type: "string", enum: ["part", "display", "machine", "other"] } } : {}),
           abnormal: { type: "boolean" },
         }
       : {}),
   },
-  required: ["codes", "display_text", "display_text_certain", "seen", "problem", ...(parcaSayisi > 0 ? ["label_text", "label_text_certain", "part", "part_certain", ...(adayli ? ["single_part"] : []), "abnormal"] : [])],
+  required: ["codes", "display_text", "display_text_certain", "seen", "problem", ...(parcaSayisi > 0 ? ["label_text", "label_text_certain", "part", "part_certain", ...(adayli ? ["subject"] : []), "abnormal"] : [])],
   additionalProperties: false,
 });
 
 const parcaKurali = (adayli: boolean) => [
   '"label_text": text printed or engraved on a part itself or on its label or type plate (not on a display), copied verbatim, at most 200 characters, else "". Put " | " between printed lines. "label_text_certain" is true only if every character of it is clearly legible.',
   ...(adayli
-    ? ['"single_part": true if the photo mainly shows ONE single machine part (mounted or removed), whether or not it is in the list. False for a display, a photo of the whole machine or a large section of it, a document, a person or anything that is not a machine part.']
+    ? ['"subject": what the middle of the photo shows. "part": an object that could be a component or spare part, mounted or removed, also when it lies on a table, among other parts, or you do not know what it is or whether it is in the list. "display": a screen or control panel to be read. "machine": the whole machine or a large section of it. "other": clearly none of these, such as a person, an animal, food, a document, a room or a landscape. If in doubt, "part". A photo with subject "part" is never "unrelated".']
     : []),
   '"part": the user message lists the parts of this machine. Choose an id only if the photo mainly shows ONE single part and its shape and appearance clearly match exactly one entry. Use "none" for a photo of the whole machine or a large section of it, if several entries could fit, if the part is not in the list, or if you are guessing from the list instead of from what you see. "part_certain" is true only if you have no doubt.',
   '"abnormal": true if anything visible looks damaged, worn, burnt, loose, missing, leaking, smoking or jammed, or if a warning lamp is lit. If unsure, true.',
@@ -177,17 +177,22 @@ export async function fotoOku(
   // Ham listeden: "E-1?" gibi biçime uymayan okuma elenip şüphe kaybolmasın (güvenlik denetçisi, O4).
   const supheli = (j.codes as { text?: unknown; certain?: unknown }[]).some((c) => c?.certain !== true || !kodlar.includes(c));
   const metin = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
-  const sorun = FOTO_SORUNLARI.find((s) => s === j.problem);
+  const okunan = FOTO_SORUNLARI.find((s) => s === j.problem);
   const ekran = j.display_text_certain === true ? metin(j.display_text, 120) : "";
   // Gözlemde sayı/kod olmaz: kesinliği denetlenemez, yalnızca `codes` ve `display_text` ile gelir.
   const seen = metin(j.seen, 200);
   const adaylar = (await benzerler) ?? [];
   const parca = parcaBul(adaylar.length > 0 ? { ...j, part_certain: false } : j, parcalar);
   const etiket = j.label_text_certain === true && typeof j.label_text === "string" ? j.label_text : "";
-  const benzer = !parca && j.single_part === true && kesin.length === 0 && ekran === "" ? adaySec(etiket, adaylar) : {};
+  // Kapı gevşektir: seçimi kullanıcı yapar. "Tek ve kesin parça mı?" diye sorulunca LLM gerçek fotoğrafların çoğunu eliyordu
+  // (canlı deneme 2026-12-26, v0.1.104: 20 parça fotoğrafının 2'sinde öneri çıktı).
+  const benzer = !parca && j.subject === "part" && okunan !== "blurry" && okunan !== "dark" && kesin.length === 0 && ekran === "" ? adaySec(etiket, adaylar) : {};
   const parcaVar = Boolean(parca || benzer.adaylar || benzer.numaraYabanci);
   // Tanınan parçada olağan dışı bir şey yoksa gözlem ("bir sensör görünüyor") soru değildir; hasar, kaçak, yanan lamba her zaman kalır.
-  const gorulen = /\p{N}/u.test(seen) || (parcaVar && j.abnormal === false) ? "" : seen;
+  // Yazı okumayla ilgili sorun ("uzak", "ilgisiz") parça önerisini engellemez, ama o fotoğraftaki gözleme de güvenilmez.
+  const oneri = Boolean(benzer.adaylar || benzer.numaraYabanci);
+  const sorun = oneri ? undefined : okunan;
+  const gorulen = /\p{N}/u.test(seen) || (parcaVar && j.abnormal === false) || (oneri && okunan) ? "" : seen;
   // Ekran okunmuyorsa ya da ilgisizse gözlem de güvenilmez.
   const yetersiz = supheli || sorun !== undefined || (kesin.length === 0 && ekran === "" && gorulen === "" && !parcaVar);
   if (yetersiz) return { yeterli: false, sorun: sorun ?? (supheli ? "blurry" : "unrelated"), kodlar: [], ekran: "", gorulen: "" };

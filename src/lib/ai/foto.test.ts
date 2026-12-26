@@ -139,7 +139,7 @@ describe("fotoğraftan okuma: yalnızca kesin okunan", () => {
     ];
     const complete = vi.fn<LlmProvider["complete"]>();
     const oku4 = (o: object, liste = adaylar) => {
-      complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, single_part: true, abnormal: false, ...o }));
+      complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, subject: "part", abnormal: false, ...o }));
       return fotoOku(gorsel, "tr", { name: "s", complete } as LlmProvider, liste.map(({ tag, ad, no }) => ({ tag, ad, no })), Promise.resolve(liste));
     };
     const etiketler = async (o: object, liste?: typeof adaylar) => (await oku4(o, liste))?.adaylar?.map((a) => a.tag);
@@ -148,13 +148,19 @@ describe("fotoğraftan okuma: yalnızca kesin okunan", () => {
       expect(r).toMatchObject({ yeterli: true, adaylar: [{ tag: "a" }, { tag: "b" }, { tag: "c" }] });
       expect(r).not.toHaveProperty("parca");
       const istek = complete.mock.lastCall![0];
-      expect(istek.sema!.properties).toHaveProperty("single_part");
+      expect(istek.sema!.properties).toHaveProperty("subject");
     });
     it("tanıma çalışmadıysa (boş liste) eski yol: şüphesiz görünüş", async () => {
-      complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, part: "P1", part_certain: true, single_part: true, abnormal: false }));
+      complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, part: "P1", part_certain: true, subject: "part", abnormal: false }));
       const r = await fotoOku(gorsel, "tr", { name: "s", complete } as LlmProvider, adaylar, Promise.resolve([]));
       expect(r).toMatchObject({ yeterli: true, parca: { tag: "a" } });
       expect(r).not.toHaveProperty("adaylar");
+    });
+    it("LLM 'ilgisiz' ya da 'uzak' dese de ortadaki parçaya öneri çıkar, gözlem gösterilmez; bulanık, ekran ve başka şeyde çıkmaz", async () => {
+      expect(await etiketler({ problem: "unrelated" })).toEqual(["a", "b", "c"]);
+      complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "Bir somun görünüyor", problem: "far", label_text: "", label_text_certain: true, part: "none", part_certain: false, subject: "part", abnormal: true }));
+      expect(await fotoOku(gorsel, "tr", { name: "s", complete } as LlmProvider, adaylar, Promise.resolve(adaylar))).toMatchObject({ yeterli: true, gorulen: "" });
+      for (const o of [{ problem: "blurry" }, { problem: "dark" }, { subject: "display" }, { subject: "other", problem: "unrelated" }]) expect(await etiketler(o)).toBeUndefined();
     });
     it("kesin okunmayan numara aday düşürmez; etikette geçen kısa numara çelişki sayılmaz", async () => {
       expect(await etiketler({ label_text: "200-PS-09", label_text_certain: false })).toEqual(["a", "b", "c"]);
@@ -175,10 +181,10 @@ describe("fotoğraftan okuma: yalnızca kesin okunan", () => {
       expect(r).not.toHaveProperty("adaylar");
     });
     it("ekran, makinenin tamamı, bulanık ya da ilgisiz fotoğrafta aday gösterilmez", async () => {
-      expect(await etiketler({ single_part: false, seen: "Bir makine" })).toBeUndefined();
+      expect(await etiketler({ subject: "machine", seen: "Bir makine" })).toBeUndefined();
       expect(await etiketler({ codes: [{ text: "E-12", certain: true }] })).toBeUndefined();
       expect(await etiketler({ display_text: "HAZIR" })).toBeUndefined();
-      for (const problem of ["blurry", "dark", "unrelated"]) expect(await oku4({ problem }), problem).toEqual({ yeterli: false, sorun: problem, kodlar: [], ekran: "", gorulen: "" });
+      for (const problem of ["blurry", "dark", "unrelated"]) expect(await oku4({ problem, ...(problem === "unrelated" ? { subject: "other" } : {}) }), problem).toEqual({ yeterli: false, sorun: problem, kodlar: [], ekran: "", gorulen: "" });
     });
     it("hasar gözlemi adaylarla birlikte kalır", async () => {
       expect(await oku4({ seen: "Kablosu kopuk", abnormal: true })).toMatchObject({ gorulen: "Kablosu kopuk", adaylar: [{ tag: "a" }, {}, {}] });

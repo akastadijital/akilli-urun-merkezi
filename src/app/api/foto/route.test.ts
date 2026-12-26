@@ -63,7 +63,7 @@ describe("POST /api/foto: parça listesi", () => {
 
 describe("POST /api/foto: benzer parçalar", () => {
   const TAGLER = ["basinc_sensoru", "kontrol_paneli", "acil_stop", "konveyor", "govde"];
-  const cevap = (o: object) => complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, part: "P3", part_certain: true, single_part: true, abnormal: false, ...o }));
+  const cevap = (o: object) => complete.mockResolvedValueOnce(JSON.stringify({ codes: [], display_text: "", display_text_certain: true, seen: "", problem: "none", label_text: "", label_text_certain: true, part: "P3", part_certain: true, subject: "part", abnormal: false, ...o }));
   beforeEach(() => {
     tani.gorunus = TAGLER.map((tag) => ({ tag, izler: [], resim: "AAAA" }));
     tani.benzer = async () => [{ tag: "govde", resim: "AAAA" }, { tag: "acil_stop", resim: "BBBB" }];
