@@ -6,7 +6,7 @@
 import { alintiBelirtisi, arizaSatiri, belirtiYazilisi, soruBelirtisi, belirtiSatirlari, satirdaGeciyor, dahaYakinBelirtiVar, arizaTablosuVar, type BelirtiSatiri } from "./ariza-tablosu";
 import { alintiTablodaMi, karisikTabloBolgeleri } from "@/lib/manual/tablo";
 import type { ChunkRecord } from "./store";
-import { normalize, stem } from "./text";
+import { normalize, stem, trHarf } from "./text";
 import { cevapRiskli, detectRisk, riskTurleri, soruRiskli, soruRiskTurleri, type RiskTuru } from "./risk";
 import { enerjiKesmeUyarisi, ONLEM_SOZU, talimatMi, UZAK_DUR } from "./kilavuz-uyarisi";
 
@@ -30,6 +30,8 @@ export interface ParcaSonucu {
   giris: boolean;
   /** Cümlenin yerine kılavuzun arıza tablosu satırı yazıldı. */
   satir?: true;
+  /** Cümlenin yerine kılavuzun kendi cümlesi yazıldı. */
+  cumle?: true;
   /** Cümlenin yerine arıza belirtisinin kılavuzdaki adı yazıldı ("Air pressure is too low:"). */
   baslik?: true;
   /** Cümlenin dayandığı parça (alıntının geçtiği ya da eski biçimde en çok örtüştüğü). */
@@ -1268,6 +1270,195 @@ export function eksikNedenleriEkle(parcalar: CevapParcasi[], d: DayanakSonucu, a
   return { parcalar: p, d: { ...d, metin: birlestir(metinler, numarali), dayanak, parcalar: s }, eklenen, satirlar: eklenenler, yazilamayan: [...yazilamayan] };
 }
 
+/** Reddedilen cümlenin yerine yazılacak kılavuz cümlesi en çok bu uzunlukta (öncülüyle birlikte iki katı). */
+const KILAVUZ_CUMLESI_SINIR = 300;
+/**
+ * Göndermesi önceki cümlede olan sözcük: cümlenin (ya da baştaki "if/when" yan cümlesinin) başında zamir ("If it does, …") ya da
+ * herhangi bir yerde "them/their". Genel yargının "It is recommended …"ı ve ilgi zamiri ("tractors that are …") gönderme değildir.
+ */
+const GONDERME =
+  /^(?:(?:if|when|once|and|but|also|wenn|falls|sobald|eger) )?(?:it(?! is (?:very |strongly |highly )?(?:required|recommended|important|necessary|possible|essential|normal)\b)|this|that|these|those|they|such|es(?! ist (?:notwendig|erforderlich|wichtig|moglich)\b)|dies\p{L}*|bu|bunlar\p{L}*|onlar\p{L}*)\b|\b(?:them|their|bunlari|onlari|daher|therefore|otherwise|instead|aksi)\b/u;
+/** Cümlenin başındaki etiket ("WarNING : ", "CAUTION – "). */
+const BAS_ETIKET = trHarf(/^(?:warning|caution|danger|notice|note|uyarı|dikkat|tehlike|not|warnung|warnhinweis|vorsicht|gefahr|achtung|hinweis)\s*[:–—•-]\s*/iu);
+/** Cümlenin ortasında kalmış etiket ("Height of the feed dog WarNING : …"): cümlenin başı başka satırındır. */
+const ORTA_ETIKET = trHarf(/\s(?:warning|caution|danger|uyarı|dikkat|tehlike|warnung|warnhinweis|vorsicht|gefahr|achtung)\s*:|\s(?:W[Aa][Rr]NING|CAUTION|DANGER|WARNUNG|VORSICHT|GEFAHR|ACHTUNG)(?!\p{L})/u);
+/** Listenin girişinde koşul ("When the tank is empty:"). */
+const GIRIS_KOSULU = /\b(?:if|when|while|before|after|unless|until|in case|wenn|falls|bevor|nachdem|solange|eger|once|sonra)\b|\p{L}{3,}(?:ken|inca|unca|digind[ae]|dugund[ae])\b/u;
+/** Cümleye karışmış şekil etiketleri ("with switch 5 A B held pressed"). */
+const SEKIL_ARTIGI = /(?<=\s)[\p{L}\d](?:\s+[\p{L}\d]){1,}(?=[\s.,;])/u;
+/** Bölümün başlığı gövdeye yapışmışsa ("SCHMIERUNG Um durch …") atar: yalnız parçanın kendi başlığı, ardından büyük harf gelirse. */
+function basliksiz(cumle: string, baslik: string): string {
+  const b = duz(baslik.replace(/\s*\((?:part|teil|bölüm|bolum|parça) \d+\)\s*$/i, "").replace(/^\s*\d{1,3}[.)]\s*/, "")).trim();
+  if (!b || !` ${duz(cumle).trim()} `.startsWith(` ${b} `)) return cumle;
+  const n = b.split(" ").length;
+  const kalan = new RegExp(`^(?:[^\\p{L}\\p{N}]*[\\p{L}\\p{M}\\p{N}]+){${n}}[^\\p{L}\\p{N}]*`, "u").exec(cumle)?.[0].length ?? 0;
+  const r = cumle.slice(kalan).trim();
+  return /^\p{Lu}/u.test(r) && sozcukSayisi(r) >= 3 ? r : cumle;
+}
+
+/**
+ * Alıntının geçtiği tam kılavuz cümlesi, kendi başına okunur hâliyle: kısa ya da göndermeli cümle ("Do not attempt to clean.",
+ * "If it does, stop compressor immediately …") önceki cümleyle birlikte. LLM'in doğru ama sözcükleri tutmayan cümlesi silinince
+ * yasak ve durdurma sessizce kayboluyordu (canlı sınav v0.1.102: 27 cevap, 12'si yasak/durdurma/sınır); yerine kılavuzun kendi
+ * sözü yazılır. Yalnız düz yazı: tablo hücresi, karışık okunmuş tablo, bozuk karakter, etiket kırıntısı ve cümle sınırı belli
+ * olmayan metin null. Alıntı parçada iki kez geçiyorsa hangisi olduğu belirsiz: null.
+ */
+export function kilavuzCumlesi(alinti: string, c: ChunkRecord): string | null {
+  const q = duz(alinti).trim().split(" ").filter(Boolean);
+  if (q.length < 2 || tabloAlintisi(alinti, c)) return null;
+  const metin = c.content.replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, "").replace(/[\u0080-\u009F■]/g, "•").replace(/\s*•\s*/g, "\n• ");
+  const toklar = [...metin.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => ({
+    bas: m.index,
+    son: m.index + m[0].length,
+    n: normalize(m[0]).replace(/[^\p{L}\p{N}]+/gu, ""),
+  }));
+  const yerler: number[] = [];
+  for (let i = 0; i + q.length <= toklar.length; i++) {
+    let k = 0;
+    while (k < q.length && toklar[i + k].n === q[k]) k++;
+    if (k === q.length) yerler.push(i);
+  }
+  if (yerler.length !== 1) return null;
+  // Cümle sınırları: noktalama + büyük harf/madde/satır sonu; madde ya da büyük harfle başlayan satır yalnız önceki satır bitmişse.
+  const sinirlar = [
+    0,
+    ...[...metin.matchAll(/[.!?](?=["”)]?(?:\s+(?:["“(]?\p{Lu}|\(?\d{1,2}[.)]\s|[•*\-–⚠])|\s*$))|\n\s*\n|:\s*\n|\n(?=\s*(?:\(?\d{1,2}[.)]\s|[•*\-–⚠]\s))/gu)].map((m) => m.index + m[0].trimEnd().length),
+    metin.length,
+  ];
+  const [ilk, sonTok] = [toklar[yerler[0]], toklar[yerler[0] + q.length - 1]];
+  const bas = Math.max(...sinirlar.filter((x) => x <= ilk.bas));
+  const son = Math.min(...sinirlar.filter((x) => x >= sonTok.son));
+  const temizle = (x: string) =>
+    x.replace(/\s+/g, " ").trim().replace(/^[•*\-–\s]+/, "").replace(/^\(?\d{1,2}[.)]\s+/, "").trim();
+  const hazirla = (x: string) => basliksiz(temizle(x), c.sectionTitle).replace(BAS_ETIKET, "");
+  /** Düz yazı cümlesi: büyük harfle başlar, noktalamayla biter, hücre/bozuk karakter/etiket dizisi taşımaz. */
+  const cumleMi = (x: string) =>
+    /^["“(]?\p{Lu}/u.test(x) && /[.!?]["”)]?$/.test(x) && !/[|;\uFFFD⚠•]/.test(x) && x.length <= KILAVUZ_CUMLESI_SINIR && sozcukSayisi(x) >= 3 &&
+    // Başka adıma gönderme ("As in Step 3, …") ve cümlenin ortasında kalmış etiket tek başına okunmaz.
+    !MADDE_ATFI.test(normalize(x)) && !SEKIL_ARTIGI.test(x) && !ORTA_ETIKET.test(x);
+  // Madde, üstündeki giriş satırıyla anlam kazanır ("Never do the following:", "Only when the tank is empty:"): yasak ya da koşul
+  // söyleyen girişin altındaki madde tek başına yazılmaz (güvenlik denetçisi 2026-12-26, kritik).
+  const satirlar = metin.slice(0, bas).split("\n");
+  const maddeBasi = /^\s*(?:\(?(?:\d{1,2}|[a-z])[.)]|[•*\-–])/iu;
+  const maddeli = maddeBasi.test(metin.slice(bas)) || maddeBasi.test(metin.slice(metin.lastIndexOf("\n", ilk.bas) + 1));
+  // Listede girişe kadar yürünür: satıra kaymış madde metni yürüyüşü durdurmaz.
+  for (let i = satirlar.length - 1; i >= 0; i--) {
+    const x = satirlar[i].trim();
+    if (!x) continue;
+    const giris = normalize(x.split(/[.!?]\s+/).at(-1)!);
+    if (/:$/.test(x) || (maddeli && /\b(?:following|folgende\w*|asagidaki\w*)\b[^.]*\.$/.test(giris))) {
+      if (olumsuz(giris) || YALNIZ.test(giris) || (maddeli && GIRIS_KOSULU.test(giris)) || UYGUNSUZ.test(giris) || HUCRE_YASAK.test(giris)) return null;
+      // Nötr ara başlığın üstünde yasak girişi olabilir ("Never do the following:" / "At the saw table:"): yürüyüş sürer.
+    }
+    // İmi kaybolmuş liste: maddesiz satırda yakındaki girişe bakılır.
+    if (satirlar.length - i > (maddeli ? 30 : 6)) break;
+  }
+  const cumle = hazirla(metin.slice(bas, son));
+  if (!cumleMi(cumle)) return null;
+  // Emniyet donanımını atlatmayı anlatan cümle ancak yasaklıyorsa gösterilir.
+  if (ATLATMA.test(normalize(cumle)) && !olumsuz(cumle)) return null;
+  const gondermeli = GONDERME.test(normalize(cumle));
+  if (!gondermeli && sozcukSayisi(cumle) > 5) return cumle;
+  const oncekiBas = Math.max(0, ...sinirlar.filter((x) => x < bas));
+  const onceki = bas > 0 ? hazirla(metin.slice(oncekiBas, bas)) : "";
+  if (cumleMi(onceki) && !GONDERME.test(normalize(onceki)) && !(ATLATMA.test(normalize(onceki)) && !olumsuz(onceki))) return `${onceki} ${cumle}`;
+  return gondermeli ? null : cumle;
+}
+
+/** Durum başlığının sonu: ":" ya da "…, check the following." (canlı v0.1.102, EMAX: başlık atılınca cevap uzun tabloya düştü). */
+const BASLIK_SONU = /(?:,?\s*(?:please\s+)?(?:check|verify|inspect|do)\s+(?:the following|these)(?:\s+(?:points|items|causes))?\s*[.:]|,?\s*(?:prüfen|kontrollieren) sie (?:folgendes|die folgenden punkte)\s*[.:]|,?\s*(?:şunları|aşağıdakileri) kontrol edin\s*[.:]|:)\s*$/iu;
+
+const KOSUL_SOZU = /\b(?:if|when|in case|falls|wenn|eger)\b/;
+/** Cümle kendi koşuluyla başlıyor. */
+const KOSULLA_BASLAR = /(?:^|[.!?:]\s+)(?:if|when|in case|falls|wenn|eger)\b/;
+/** Cümledeki koşul ya da sınırlama ("If the oil looks milky, replace it"). */
+const SART = /\b(?:if|when|unless|only|in case|falls|wenn|nur|eger|yalniz\w*|sadece|ancak)\b|\b(?!(?:reverse|adverse|inverse|converse|traverse|transverse|diverse|disperse|immerse|coarse|course|horse|nurse|worse)\b)\p{L}{3,}(?:rsa|rse|yorsa|digind[ae]|dugund[ae])\b/u;
+/** Adım listesinin üstündeki koşul satırı ("If the distances are different:" + "3. Loosen …"). */
+const KOSUL_SATIRI = /(?:^|[.\n]\s*)((?:If|When|In case|Falls|Wenn|Eğer)\s[^.:|\n]{8,110}:)(?=\s*(?:\d{1,2}|[a-z])[.)]\s)/gu;
+/**
+ * Adımların bağlı olduğu koşul cevaba yazılmamışsa kılavuzun koşul satırı ilk adımın başına eklenir: "mesafeler farklıysa" düşünce
+ * cevap her durumda cıvata gevşettiriyordu (canlı v0.1.102, RIDGID). Yalnız birebir ve tek yerde geçen alıntıda, koşulun hemen
+ * altındaki kesintisiz madde listesinde.
+ */
+export function kosulEkle(d: DayanakSonucu): DayanakSonucu {
+  if (d.red) return d;
+  const eklendi = new Set<string>();
+  for (const [no, s] of d.parcalar.entries()) {
+    if (!s.tutuldu || s.giris || !s.kaynak || !s.alinti) continue;
+    const icerik = s.kaynak.content.replace(/[^\S\n]+/g, " ");
+    const [ara, a] = [icerik.replace(/\n/g, " ").toLowerCase(), s.alinti.replace(/\s+/g, " ").trim().toLowerCase()];
+    const yer = ara.indexOf(a);
+    if (a.length < 12 || yer < 0 || ara.indexOf(a, yer + 1) >= 0) continue;
+    const kosul = [...icerik.matchAll(KOSUL_SATIRI)].filter((m) => m.index + m[0].length <= yer).at(-1);
+    if (!kosul || eklendi.has(kosul[1])) continue;
+    // Koşul ile adım arasında yalnız madde satırları: araya giren başlık ya da düz paragraf listeyi bitirir.
+    const aradakiler = icerik.slice(kosul.index + kosul[0].length, yer).split("\n").map((x) => x.trim()).filter(Boolean);
+    // Cümle kendi koşulunu söylüyorsa ("If the distances are the same, … If they differ, loosen …") başına koşul eklenmez: çelişirdi.
+    if (KOSULLA_BASLAR.test(normalize(maddesiz(s.metin)))) continue;
+    const satirBasi = icerik.slice(icerik.lastIndexOf("\n", yer) + 1);
+    if (!/^\s*(?:\d{1,2}|[a-z])[.)]\s/.test(satirBasi) && !satirBasi.includes(kosul[1])) continue;
+    if (!aradakiler.every((x) => /^(?:\d{1,2}|[a-z])[.)](?:\s|$)/.test(x))) continue;
+    eklendi.add(kosul[1]);
+    // Koşulun çoğu cevapta zaten söylenmiş ("If the breaker has tripped, unplug …").
+    const kosulKok = kokler(kosul[1]);
+    // Aynı cümlede koşul sözcüğü ve aynı olumsuzluk aranır ("does not start" koşulu "motor start switch" ile söylenmiş sayılmaz).
+    const soylendi = d.metin.split(/[.!?]\s+/).some((x) => {
+      const xk = new Set(kokler(x));
+      return KOSUL_SOZU.test(normalize(x)) && olumsuz(x) === olumsuz(kosul[1]) && kosulKok.filter((w) => xk.has(w)).length >= kosulKok.length * 0.6;
+    });
+    if (soylendi) continue;
+    const cekirdek = s.metin.replace(/^\s*\d{1,2}[.)]\s+/, "").trim();
+    const konum = d.metin.indexOf(cekirdek);
+    if (!cekirdek || konum < 0) continue;
+    d = {
+      ...d,
+      metin: `${d.metin.slice(0, konum)}${kosul[1]} ${d.metin.slice(konum)}`,
+      parcalar: d.parcalar.map((x, k) => (k === no ? { ...x, metin: x.metin.replace(cekirdek, () => `${kosul[1]} ${cekirdek}`) } : x)),
+    };
+  }
+  return d;
+}
+
+/** Makine durduktan/enerji kesildikten sonra yapılır koşulu (normalize edilmiş metin). */
+const DURMA_KOSULU =
+  /\b(?:after|when|once|until) (?:the |your )?(?:\w+ ){1,2}(?:(?:has |have |is |are )?(?:completely |fully )?(?:stops|stopped|cooled|shut off|turned off|switched off)|(?:comes?|has come) to a (?:complete |full )?stop)\b|\bnach ?dem .{0,80}\b(?:stillsteht|ausgeschaltet|abgekuhlt)\b|\b(?:durduktan|soguduktan) sonra\b/;
+/** Cevap durdurmayı ya da enerji kesmeyi kendi sözüyle söylüyor. */
+const DURMA_SOYLENDI =
+  /\b(?:stops|stopped|(?:turn|switch|shut)\w* (?:\w+ ){0,6}off|off position|unplug\w*|disconnect\w*|stillsteh\w*|stillstand\w*|aus(?:ge)?schalt\w*|netzstecker\w*|dur(?:dur|duktan|unca|mus)\w*|(?:makine|guc|salter|motor|elektri)\w* (?:\w+ )?kapat\w*|fisi? \w*cek\w*)\b/;
+/** Soğumayı bekleme ayrı koşuldur: "coolant", "cooling fan" söylenmiş sayılmaz. */
+const SOGUMA = /\b(?:cooled|cools?(?: down| off)?(?! ?ant)|abgekuhlt|abkuhlen|sogu(?:duktan|yunca|mus|masini|masi)\w*)\b/;
+
+/**
+ * "Kılavuz bunu söylemiyor" cümlesi: alıntısı olamaz, ama kodla doğrulanabilir. Tam kılavuz modunda cümlenin adlandırdığı her şey
+ * ("watts" ve "horsepower") kılavuzun hiçbir yerinde geçmiyorsa doğrudur (canlı v0.1.102, RIDGID "kaç watt, kaç beygir": cevap
+ * 15 amper dedi, sorulanın kılavuzda olmadığını söyleyen cümle silindi). Riskli ya da önlem sözü taşıyan cümle asla kabul edilmez.
+ */
+const YOK_BEYANI =
+  /^(?:however, |but )?(?:the|this) manual (?:does not|doesn't) (?:state|give|list|specify|mention|provide|contain) ([^.;:]{4,120})\.?$|^(?:die|diese) (?:betriebs)?anleitung (?:nennt|enthalt) (?:keine?n? |nicht )([^.;:]{4,120})\.?$|^(?:bu )?kilavuzda ([^.;:]{4,120}) (?:belirtilmemis|belirtilmiyor|yazmiyor|verilmemis|yok)(?:tir)?\.?$/;
+/** Ölçü adı ile birimi aynı şeydir: "watts" yoksa ama "2 kW" varsa kılavuz söylüyordur. */
+const OLCU_ESLERI: RegExp[] = [
+  /\b(?:watts?|wattage|leistung|guc\w*|\d+(?:[.,]\d+)* ?k?w)\b/, /\b(?:horse ?power|beygir\w*|pferdestarke\w*|\d+(?:[./,]\d+)* ?(?:hp|ps|bg))\b/,
+  /\b(?:torque|drehmoment\w*|tork\w*|\d+(?:[.,]\d+)* ?(?:n[·. ]?m|kgf\w*|ft[- ]?lbs?|in[- ]?lbs?))\b/, /\b(?:weight|weighs?|gewicht\w*|agirli\w*|\d+(?:[.,]\d+)* ?(?:kg|lbs?|pounds?|tons?|gr?))\b/,
+  /\b(?:pressure|druck\w*|basinc\w*|\d+(?:[.,]\d+)* ?(?:psi|psig|bar|mpa|kpa|kgf?\/cm\S*))\b/, /\b(?:voltage|volts?|spannung\w*|gerilim\w*|voltaj\w*|\d+(?:[.,]\d+)* ?v(?:ac|dc)?)\b/,
+  /\b(?:amps?|amperes?|amperage|current|strom\w*|akim\w*|\d+(?:[.,]\d+)*[- ]?a(?:mp)?)\b/, /\b(?:speeds?|rpm|spm|sti\/min|u\/min|min-1|drehzahl\w*|devir\w*|hiz\w*)\b/,
+  /\b(?:temperatures?|temperatur\w*|sicaklik\w*|\d+(?:[.,]\d+)* ?° ?[cf]?)\b/, /\b(?:noise|decibels?|larm\w*|gurultu\w*|\d+(?:[.,]\d+)* ?db\w*)\b/,
+  /\b(?:prices?|costs?|preise?|kosten|fiyat\w*)\b/, /\b(?:warranty|garantie|garanti)\b/,
+];
+export function yokBeyani(metin: string, kilavuz: ChunkRecord[]): boolean {
+  const n = normalize(maddesiz(metin)).replace(/[’]/g, "'").trim();
+  const m = YOK_BEYANI.exec(n);
+  if (!m || riskli(metin) || onlemSozleri(metin.replace(/\b(?:not|nicht)\b/gi, "")).size > 0) return false;
+  const tum = kilavuz.map((c) => normalize(`${c.sectionTitle} ${c.content}`)).join("\n");
+  // "the motor's power in watts or horsepower": her seçenek kendi başına kılavuzda olmamalı.
+  const secenekler = (m[1] ?? m[2] ?? m[3]).split(/,|\b(?:or|and|oder|und|veya|ya da|ve)\b/).map((x) => x.trim()).filter(Boolean);
+  return secenekler.length > 0 && secenekler.every((s) => {
+    // Ölçü birimiyle sorulan seçenekte son ölçü belirler ("power in watts" -> watt).
+    const es = OLCU_ESLERI.filter((re) => re.test(s));
+    // Ölçü olmayan şeyin yokluğu sözcükle kanıtlanamaz ("replacement interval" ~ "Replace every 100 hours").
+    return es.length > 0 && es.every((re) => !re.test(tum));
+  });
+}
+
 export function dayanakDenetle(
   parcalar: CevapParcasi[],
   adaylar: ChunkRecord[],
@@ -1279,6 +1470,8 @@ export function dayanakDenetle(
   dil?: Dil,
   /** Kullanıcının sorusu (konuşmadaki kullanıcı metni): alıntısız cümle yalnızca sorunun riskini tekrarlıyorsa kritik sayılmaz. */
   soru?: string,
+  /** `adaylar` kılavuzun tamamı mı: "kılavuzda yok" cümlesi yalnız o zaman doğrulanabilir. */
+  tamKilavuz = false,
 ): DayanakSonucu {
   const soruTurleri = new Set<RiskTuru>(soru ? [...riskTurleri(soru), ...soruRiskTurleri(soru)] : []);
   const byId = new Map(adaylar.map((c) => [c.id, c]));
@@ -1310,6 +1503,8 @@ export function dayanakDenetle(
 
   /** Atılan maddenin (sonuç sırası) yerine yazılabilecek arıza tablosu satırı. */
   const satirAdaylari = new Map<number, { kaynak: ChunkRecord; satir: NonNullable<ReturnType<typeof arizaSatiri>> }>();
+  /** Atılan maddenin (sonuç sırası) yerine yazılabilecek kılavuz cümlesi. */
+  const cumleAdaylari = new Map<number, { kaynak: ChunkRecord; cumle: string }>();
   /** Atılması cevabın tamamını reddettiren maddeler (sonuç sırası). */
   const kritikler = new Set<number>();
 
@@ -1321,6 +1516,12 @@ export function dayanakDenetle(
       continue;
     }
     if (girisMi(metin, dil)) {
+      tutulan.push(metin);
+      sonuclar.push({ metin, tutuldu: true, giris: true });
+      continue;
+    }
+    // İçerik sayılmaz: yalnız bu cümleden oluşan cevap yine reddedilir.
+    if (tamKilavuz && ayniDil && !p.alinti?.trim() && yokBeyani(metin, adaylar)) {
       tutulan.push(metin);
       sonuclar.push({ metin, tutuldu: true, giris: true });
       continue;
@@ -1434,8 +1635,8 @@ export function dayanakDenetle(
       // Tablo hücresini adlandıran koşul başlığı ("If air pressure is too low at the compressor:" ← "Problem: Air pressure is too
       // low"): hücrenin bütün köklerini taşıyorsa, fazla sözcükleri hücrenin kendi tablo satırında aranır (canlı ölçüm v0.1.74,
       // EMAX: başlık atılınca cevap alıntıya düştü). Başka satırın durumu ("… at the storage tank:") geçmez.
-      if (kaynak && once0 === kaynak && ayniDil && aKok0.length < MIN_ALINTI_KOK && /:\s*$/.test(maddesiz(metin)) && ortusme(metin, referans) < esik) {
-        const metinKok = new Set(kokler(maddesiz(metin)));
+      if (kaynak && once0 === kaynak && ayniDil && aKok0.length < MIN_ALINTI_KOK && BASLIK_SONU.test(maddesiz(metin)) && ortusme(metin, referans) < esik) {
+        const metinKok = new Set(kokler(maddesiz(metin).replace(BASLIK_SONU, "")));
         const satirlar = hucreSatirlari(alinti, kaynak);
         const hucreKok = kokler(normalize(alinti).replace(HUCRE_ETIKETI, ""));
         // Fazla kökler TEK bir satırda olmalı (aynı belirtinin iki satırı birleştirilip bir satırın nedeni öbürünün çözümüyle
@@ -1511,6 +1712,21 @@ export function dayanakDenetle(
     if (satir && sozcukSayisi(alinti) < KISA_ALINTI_SOZCUK && !durumunuSoyler(metin, satir.metin.split(": ")[0])) satir = null;
     if (satirKaynagi && satir && !tabloAlintisi(satir.ham, satirKaynagi) && (riskSatirda(metin, satir.metin) || belirtiyleSatirda(metin, satir)) && !ATLATMA.test(normalize(metin)))
       satirAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, satir });
+    if (satirKaynagi && alintiZorunlu && !satir && !celisir) {
+      const k = kilavuzCumlesi(alinti, satirKaynagi);
+      // LLM cümlesiyle hiç ortak içerik taşımayan kılavuz cümlesi (rastgele alıntı) cevaba girmez.
+      const kk = new Set(k ? kokler(k) : []);
+      // LLM'in söylediği değer, süre, önlem ve enerji kesme kılavuz cümlesinde de olmalı; yoksa yerine yazmak onu sessizce siler
+      // (güvenlik denetçisi 2026-12-26, kritik): eskisi gibi atılır, kritikse cevap reddedilir.
+      const kSayi = sayilar(k ?? "");
+      const korunur =
+        k !== null &&
+        [...sayilar(maddesiz(metin))].every((n) => kSayi.has(n)) &&
+        riskSatirda(metin, k) &&
+        (!SART.test(normalize(metin)) || SART.test(normalize(k))) &&
+        (!SURE.test(normalize(metin)) || SURE.test(normalize(k)));
+      if (k && korunur && kokler(maddesiz(metin)).some((w) => kk.has(w))) cumleAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, cumle: k });
+    }
     sonuclar.push({
       metin,
       tutuldu: tamam,
@@ -1556,6 +1772,51 @@ export function dayanakDenetle(
     sonuclar[i] = { metin: `${no}${ad ? `${ad}: ` : ""}${satir.metin}`, tutuldu: true, giris: false, kaynak, alinti: satir.ham, satir: true };
     icerikTutulan++;
     if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
+  }
+  // Alıntısı kılavuzda birebir geçen ama denetimden geçmeyen cümlenin yerine kılavuzun kendi cümlesi yazılır (`kilavuzCumlesi`). Yalnız
+  // LLM'in en az bir cümlesi kendi başına geçtiyse: hiçbiri geçmeyen cevap yine reddedilir, düzeltme turunda "kılavuzda yok"
+  // diyebilir (EMAX "250 HP" kuralı).
+  let cumleYazildi = false;
+  if (icerikTutulan > 0)
+    for (const [i, { kaynak, cumle }] of cumleAdaylari) {
+      if (satirAdaylari.has(i) && sonuclar[i].tutuldu) continue;
+      kritikler.delete(i);
+      atilan.splice(atilan.indexOf(sonuclar[i].metin), 1);
+      cumleYazildi = true;
+      const no = /^\s*\d{1,2}[.)]\s+/.exec(sonuclar[i].metin)?.[0] ?? "";
+      const soylendi = sonuclar.some((s) => s.tutuldu && duz(s.metin).includes(duz(cumle)));
+      sonuclar[i] = soylendi
+        ? { metin: "", tutuldu: false, giris: false }
+        : { metin: `${no}${cumle}`, tutuldu: true, giris: false, kaynak, alinti: cumle, cumle: true };
+      if (soylendi) continue;
+      icerikTutulan++;
+      if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
+    }
+  // Kılavuz işi "makine durduktan sonra" / "gücü kestikten sonra" yaptırıyor, cevap bu koşulu hiç söylemiyor: o cümlenin yerine
+  // kılavuzun tam cümlesi yazılır.
+  if (ayniDil && alintiZorunlu && icerikTutulan > 0)
+    for (const [i, s] of sonuclar.entries()) {
+      if (!s.tutuldu || s.giris || s.satir || s.cumle || !s.kaynak || !s.alinti) continue;
+      const k = kilavuzCumlesi(s.alinti, s.kaynak);
+      if (!k || !DURMA_KOSULU.test(normalize(k))) continue;
+      if (SOGUMA.test(normalize(k)) ? SOGUMA.test(normalize(s.metin)) : DURMA_SOYLENDI.test(normalize(s.metin))) continue;
+      sonuclar[i] = { ...s, metin: `${/^\s*\d{1,2}[.)]\s+/.exec(s.metin)?.[0] ?? ""}${k}`, alinti: k, cumle: true };
+      cumleYazildi = true;
+    }
+  // Yazılan kılavuz cümlesinin söylediğini yineleyen LLM cümlesi bir daha yazılmaz ("Let it rest for 10 minutes." + "If it does,
+  // stop compressor … and let it rest for 10 minutes."). Yalnız bütün sözcükleri o cümlede olan ve fazladan önlem söylemeyen cümle.
+  for (const [i, s] of sonuclar.entries()) {
+    if (!s.cumle) continue;
+    // Cümlenin tamamı, tek cümlesi ya da tek yan cümlesi: olumsuzluk aynı birimde ölçülür.
+    const birimler = [s.metin, ...s.metin.split(/[.!?:]\s+/), ...s.metin.split(/[,;.!?:]\s+/)].map((t) => ({ soz: new Set(cumleSozleri(t)), olumsuz: olumsuz(t) }));
+    const onlem = onlemSozleri(s.metin);
+    for (const [j, y] of sonuclar.entries()) {
+      if (j === i || !y.tutuldu || y.giris || y.satir || y.cumle || y.kaynak !== s.kaynak || parcalar[j].kontrol !== parcalar[i].kontrol) continue;
+      if ([...onlemSozleri(y.metin)].some((w) => !onlem.has(w))) continue;
+      const [ys, yo] = [cumleSozleri(maddesiz(y.metin)), olumsuz(y.metin)];
+      if (birimler.some((b) => b.olumsuz === yo && ys.every((w) => b.soz.has(w) || BASLIK_KISA.has(w) || DURAK.has(w))))
+        sonuclar[j] = { metin: "", tutuldu: false, giris: false };
+    }
   }
   // Kılavuz satırı yazılan maddede LLM'in o satırı yineleyen cümlesi bir daha yazılmaz ("Cord … not connected …: Connect the cord
   // properly. Connect the cord properly.", canlı v0.1.100). Yalnız bütün sözcükleri satırda olan ve önlem söylemeyen cümle.
@@ -1623,7 +1884,7 @@ export function dayanakDenetle(
     sonuclar[i] = { metin: `${ad}:`, tutuldu: true, giris: true, baslik: true };
     baslikYazildi = true;
   }
-  if (yazilan.size > 0 || baslikYazildi || yinelenen) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
+  if (yazilan.size > 0 || cumleYazildi || baslikYazildi || yinelenen) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
   if (kritikler.size > 0) kritikAtildi = true;
 
   const tamCevap = tutulan.join(" ");

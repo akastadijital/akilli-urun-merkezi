@@ -65,6 +65,7 @@ import {
   eksikNedenleriEkle,
   yonEkle,
   beklemeEkle,
+  kosulEkle,
   type CevapParcasi,
   type DayanakSonucu,
   type ParcaSonucu,
@@ -527,6 +528,8 @@ function sayiBirimi(metin: string, n: string): string | null {
  */
 export function sayiYakinDayanakli(n: string, cevap: string, kullanilan: ChunkRecord[], ilkAtif: ChunkRecord[]): boolean {
   const re = new RegExp(sayiKalibi(n));
+  // Düzeltilmiş cevapta sayı yok ("42 in total" çıkarıldı; atıf yapılan parçadaki "No. 42" onu geri getirmez).
+  if (!re.test(sayiNorm(cevap))) return true;
   const tasiyan = kullanilan.filter((c) => re.test(sayiNorm(`${c.sectionTitle} ${c.content}`)));
   if (tasiyan.length === 0) return true; // sayı cevaptan çıkarılmış
   const yakin = (c: ChunkRecord) =>
@@ -666,7 +669,26 @@ function parseProviderAnswer(
           : [];
       const yer = kimlikCoz("", alinti, hits) ?? (ayniBolum.length === 1 ? ayniBolum[0].chunk.id : undefined);
       const hedef = yer ? byId.get(yer) : undefined;
-      if (yer && hedef && modelKodlari(hedef.content).every((k) => kodlar.has(k))) {
+      // Tek rakamlı kısa kod ("PC3", "CN7") parça/şekil etiketidir, model değil (canlı v0.1.102, RIDGID: "0.073 inches (1.85mm) max
+      // body thickness" doğru bölüme bu yüzden bağlanamadı, yanlış bölüm alıntılandı).
+      // Tablo satırında öbür satırların kodları sayılmaz (parça listesi, ABI s.14); satırın kendisi, tablo dışındaki satırlar ve
+      // bölüm adı sayılır (tablo satırından gelen "38 H00BOLTP040" gibi bölüm adı değil).
+      const kapsam =
+        hedef && alinti.includes("|")
+          ? [
+              /^\d+\s/.test(hedef.sectionTitle) ? "" : hedef.sectionTitle,
+              ...hedef.content.split("\n").filter((r, i, tum) =>
+                  !r.includes("|") ||
+                  sadeMetin(r).includes(sadeMetin(alinti)) ||
+                  /\b(?:model\w*|typ[e]?)\b/i.test(r) ||
+                  // Tablonun başlık satırı ("Max pressure | KM-20 | KM-30"); veri satırı gibi numarayla başlayan değil.
+                  (!tum[i - 1]?.includes("|") && !/^\s*(?:part )?no\./i.test(r)),
+             ),
+            ].join("\n")
+          : hedef?.content;
+      // Şekil/parça/konnektör etiketi ("PC3", "HP8", "CN7") model değildir (canlı v0.1.102, RIDGID: "0.073 inches (1.85mm) max body
+      // thickness" doğru bölüme bu yüzden bağlanamadı, yanlış bölüm alıntılandı).
+      if (yer && kapsam !== undefined && modelKodlari(kapsam).every((k) => kodlar.has(k) || /^(?:pc|hp|cn|sw)\d$/.test(k))) {
         cevrilen.set(id, new Set([...(cevrilen.get(id) ?? []), yer]));
         return yer;
       }
@@ -1458,7 +1480,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     hamaEkle(parsed.answer);
     if (ayniDil && parsed.alintili) parsed = { ...parsed, parcalar: yonEkle(parsed.parcalar, adaylar) };
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
-    let d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale, [req.question, ...earlier].join(" "));
+    let d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale, [req.question, ...earlier].join(" "), tam);
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");
     if (d.red) {
       deps.tani?.("red", `dayanaksız cümle: ${JSON.stringify(d.atilan)}`);
@@ -1487,7 +1509,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       return { ok: false, atilan: d.atilan, sayilar };
     }
     if (d.atilan.length > 0) deps.tani?.("atilan", JSON.stringify(d.atilan));
-    if (ayniDil) d = beklemeEkle(d);
+    if (ayniDil) d = kosulEkle(beklemeEkle(d));
     body = d.metin;
     eksikListe = "";
     if (tamam && tamam.yazilamayan.length > 0) {
@@ -1876,7 +1898,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (soruUyarilari.length > 0) {
       const turler = birlesik(riskTurleri(soruUyarilari.map((u) => u.metin).join(" ")));
       const kilavuzdan = msg.kilavuzUyarisi(
-        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) })),
+        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) + (u.eksik ? " …" : "") })),
         [],
         turler.some((t) => TEKNISYEN.includes(t)),
         digerSayfalar(soruSerit.kalan),
@@ -2159,7 +2181,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       // Kılavuz başka dildeyse (TR soru, EN kılavuz) risk türü sayfa dilinde de yazılır.
       const ceviri = loaded.manualLocale !== req.locale ? adlar : [];
       uyari = msg.kilavuzUyarisi(
-        gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) })),
+        gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) + (u.eksik ? " …" : "") })),
         ceviri,
         turler.some((t) => TEKNISYEN.includes(t)) || questionRisk,
         digerSayfalar(seritSecimi.kalan),

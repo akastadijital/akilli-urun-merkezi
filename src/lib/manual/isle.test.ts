@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { denetle } from "./paket";
-import { baslikMi, paketUret, rakamBagliOnar, type IsleGirdisi } from "./isle";
+import { baslikMi, paketUret, rakamBagliOnar, sutunGecisiOnar, type IsleGirdisi } from "./isle";
 import { pdfSayfalari } from "./pdf-oku";
 
 const META: Omit<IsleGirdisi, "sayfalar"> = {
@@ -444,5 +444,20 @@ describe("her sayfada tekrar eden uyarının ikinci satırı altlık sayılmaz (
     const metin = uret(sayfalar, "de").paket!.parcalar.map((c) => c.metin).join("\n");
     expect(metin.match(/Motor vollkommen stillsteht/g)).toHaveLength(6);
     expect(metin).not.toContain("Musterfirma Handbuch");
+  });
+});
+
+describe("sutunGecisiOnar", () => {
+  const baslik = "RIVING KNIFE ASSEMBLY";
+  const kilavuz = "Use the Anti-Kickback Pawls.";
+  it("sütun geçişinde bölünen uyarı koşuluyla birleşir (RIDGID s.8)", () => {
+    expect(sutunGecisiOnar(baslik, `${baslik} Kickback Pawls MUST be removed. Use all components. When making non-through cuts, the Anti-`, kilavuz)).toBe(
+      `${baslik} Use all components. When making non-through cuts, the Anti-Kickback Pawls MUST be removed.`,
+    );
+  });
+  it("birleşen sözcük kılavuzda yoksa ya da metin tireyle bitmiyorsa dokunulmaz", () => {
+    const m = `${baslik} Blades MUST be removed. When making cuts, the Anti-`;
+    expect(sutunGecisiOnar(baslik, m, kilavuz)).toBe(m);
+    expect(sutunGecisiOnar(baslik, "A. B c.", kilavuz)).toBe("A. B c.");
   });
 });

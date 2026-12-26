@@ -699,6 +699,24 @@ export function rakamBagliOnar(t: string, ch: string): string {
   return t.replace(new RegExp(`(^|\\s)${e}(?=\\)\\s)`, "gm"), (_m, bas: string) => `${bas}1`);
 }
 
+/**
+ * İki sütunlu sayfada sütun geçişinde bölünen cümle: bölüm "… other non-through cuts, the Blade Guard and Anti-" ile bitiyor, devamı
+ * ("Kickback Pawls MUST be removed …") başlığın hemen ardında duruyor (RIDGID s.8). Baştaki parça tek başına koşulsuz ve ters
+ * anlamlı bir uyarı gibi okunuyordu (sınav v0.1.102). İlk cümle sona taşınır. Yalnız birleşen sözcük ("Anti-Kickback") kılavuzun
+ * başka yerinde aynen geçiyorsa: tahmin yok. Metin eklenmez, silinmez; yalnız sıra düzelir.
+ */
+export function sutunGecisiOnar(baslik: string, metin: string, kilavuz: string): string {
+  const son = /(\p{L}+-)\s*$/u.exec(metin);
+  if (!son) return metin;
+  const ad = baslik.replace(/\s*\((?:part|teil|bölüm|bolum) \d+\)\s*$/i, "").trim();
+  const govdeBasi = ad && metin.startsWith(ad) ? ad.length : 0;
+  const ilk = /^\s*([^.!?\n|]+[.!?])(?=\s)/u.exec(metin.slice(govdeBasi));
+  if (!ilk || govdeBasi + ilk[0].length >= son.index) return metin;
+  const sozcuk = /^\p{L}+/u.exec(ilk[1])?.[0];
+  if (!sozcuk || !kilavuz.includes(`${son[1]}${sozcuk}`)) return metin;
+  return `${metin.slice(0, govdeBasi)}${metin.slice(govdeBasi + ilk[0].length)}`.trimEnd() + ilk[1];
+}
+
 export function paketUret(g: IsleGirdisi): IsleSonucu {
   const ozet = {
     sayfa: g.sayfalar.length,
@@ -740,6 +758,8 @@ export function paketUret(g: IsleGirdisi): IsleSonucu {
       onceki.bit = Math.max(onceki.bit, c.bit);
     } else if (c.metin.trim().length >= 10) birlesik.push({ ...c });
   }
+  const tumMetin = birlesik.map((c) => c.metin).join("\n");
+  for (const c of birlesik) c.metin = sutunGecisiOnar(c.baslik, c.metin, tumMetin);
   // Aynı bölümün bir parçası riskliyse hepsi riskli (uyarı bölünen metinde kaybolmasın). Bölüm, doğrulayıcıyla aynı biçimde
   // başlıktan tanınır: aynı başlık kılavuzda birden çok yerde geçerse (ör. "MAKING CUTS") hepsi birlikte riskli sayılır (temkinli).
   const bolumAdi = (b: string) =>

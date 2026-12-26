@@ -640,6 +640,8 @@ describe("şeritte gösterim: PDF başlığı ve şekil artığı (2026-12-15)",
           if (g === ham) continue;
           kirpilan++;
           const govde = g.replace(/…$/, "");
+          // Biten uyarının ardındaki şekil metni (JUKI s.20 "… sewing machine. a C b 1 c 1 B A a Moving knife …") kendi başına uyarı değilse atılır.
+          if (/[.!?]$/.test(govde) && uyariCumleleri(ham.slice(ham.indexOf(govde) + govde.length)).length === 0 && uyariCumleleri(govde).length > 0) continue;
           expect(ham.includes(govde), `${d.yol}: ${g}`).toBe(true);
           const once = say(ham);
           const sonra = say(govde);

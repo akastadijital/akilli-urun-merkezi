@@ -278,8 +278,10 @@ describe("dayanakDenetle", () => {
     );
     expect(d.parcalar.map((x) => [x.tutuldu, x.alinti])).toEqual([
       [true, "Do not open the cover while the machine is running"],
-      [false, undefined],
+      // Ters çevrilen cümlenin yerine kılavuzun kendi cümlesi yazılır.
+      [true, "Clean the nozzle without touching the heater block."],
     ]);
+    expect(d.metin).not.toContain("by touching");
   });
 
   it("amaç yan cümlesi ('To avoid serious personal injury, …') yasak sayılmaz: önlemi anlatan cümle geçer (canlı t2a, EMAX kayış)", () => {
