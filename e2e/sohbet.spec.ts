@@ -553,6 +553,41 @@ test.describe("saha standartları (375px)", () => {
     await ctx.close();
   });
 
+  test("fotoğraftan benzer parçalar: resimle seçilir; hiçbiri değilse parça seçilmez, ne yapılacağı söylenir", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    const govdeler: { partContext?: string }[] = [];
+    await page.route("**/api/chat", async (r) => {
+      govdeler.push(JSON.parse(r.request().postData() ?? "{}"));
+      await r.fulfill({ json: { answer: "Tamam.", lang: "tr", sources: [], risk: false, handoff: false } });
+    });
+    const nokta = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    const aday = (tag: string, ad: string, no: string | null) => ({ tag, ad, no, resim: nokta });
+    await page.route("**/api/foto", (r) =>
+      r.fulfill({ json: { yeterli: true, kodlar: [], ekran: "", gorulen: "", adaylar: [aday("basinc_sensoru", "Basınç sensörü", "200-PS-01"), aday("acil_stop", "Acil stop butonu", "200-ES-03"), aday("govde", "Cokuzunparcaadiboslukyoktasmayacakmibakalimgovde", null)] } }),
+    );
+    await page.goto("/p/pk-200?sekme=asistan");
+    await expect(page.getByRole("button", { name: "Ekranın ya da parçanın fotoğrafını çek" })).toBeVisible();
+    const cek = async () => page.getByTestId("foto-girdi").setInputFiles({ name: "parca.png", mimeType: "image/png", buffer: await resim(page) });
+    await cek();
+    const liste = page.getByTestId("foto-adaylar").getByRole("button");
+    await expect(liste).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Doğru, devam et" })).toHaveCount(0);
+    for (const b of await liste.all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    if (process.env.EKRAN) await page.getByTestId("foto-karti").screenshot({ path: `${process.env.EKRAN}/adaylar.png` });
+    await page.getByRole("button", { name: "Hiçbiri değil" }).click();
+    await expect(page.getByTestId("foto-listede-yok")).toContainText("Bu parça listede görünmüyor");
+    await expect(page.getByTestId("foto-adaylar")).toHaveCount(0);
+    await expect(page.getByTestId("sohbet-parca")).toHaveCount(0);
+    await cek();
+    await liste.filter({ hasText: "Acil stop butonu" }).click();
+    await expect(page.getByTestId("sohbet-parca")).toContainText("Acil stop butonu");
+    expect(govdeler).toEqual([]);
+    await page.getByTestId("sohbet-parca-sorulari").getByRole("button").first().click();
+    await expect.poll(() => govdeler[0]?.partContext).toBe("acil_stop");
+    await ctx.close();
+  });
+
   test("bulanık fotoğraf: kod gösterilmez, nasıl yeniden çekileceği söylenir", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     await page.route("**/api/foto", (r) => r.fulfill({ json: { yeterli: false, sorun: "blurry", kodlar: [], ekran: "", gorulen: "" } }));

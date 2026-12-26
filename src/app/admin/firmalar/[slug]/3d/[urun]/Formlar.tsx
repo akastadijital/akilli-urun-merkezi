@@ -1,13 +1,13 @@
 "use client";
 // Panel "3D model": GLB yükle (sunucu denetler, hata varsa yüklenmez), ürün sayfasından kaldır, modeldeki parçaları
 // parça listesine ekle. Önizleme ürün sayfasındaki görüntüleyicinin aynısıdır (ölçüm olayı gönderilmez).
-import { startTransition, useActionState, useId, type FormEvent } from "react";
+import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
 import { ModelViewer3D } from "@/modules/viewer3d/ModelViewer3D";
 import type { Model3D } from "@/modules/viewer3d/katalog";
 import { ANA_DUGME, DOSYA, GIRDI, IKINCIL_DUGME } from "../../../../kurulum/_bilesen/alanlar";
-import { SOLUK } from "../../../../_panel/stil";
+import { H2, SOLUK } from "../../../../_panel/stil";
 import { PARCA_CEVIRI_DILLERI, parcaCevirileri, type ParcaSatiri } from "@/lib/parca";
-import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, yalniz3dYayinla, type ParcaBilgiDurumu, type ParcaDurumu, type YuklemeDurumu } from "./eylemler";
+import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, tanimaHazirla, yalniz3dYayinla, type ParcaBilgiDurumu, type ParcaDurumu, type YuklemeDurumu } from "./eylemler";
 
 const BOS_Y: YuklemeDurumu = { adim: "bos" };
 const BOS_P: ParcaDurumu = { adim: "bos" };
@@ -193,6 +193,40 @@ export function ParcaBilgiFormu({ firma, urun, parca }: { firma: string; urun: s
         </p>
       </form>
     </details>
+  );
+}
+
+/** Fotoğraftan tanıma: parçaların görünüşleri 3D modelden sırayla hazırlanır; hazır olanlar yeniden yapılmaz. */
+export function TanimaFormu({ firma, urun, etiketler, hazir }: { firma: string; urun: string; etiketler: string[]; hazir: string[] }) {
+  const [ilerleme, setIlerleme] = useState<number | null>(null);
+  const [sonuc, setSonuc] = useState<{ hata: boolean; metin: string } | null>(null);
+  const kalan = etiketler.filter((t) => !hazir.includes(t));
+  async function hazirla() {
+    setSonuc(null);
+    const hatalar: string[] = [];
+    for (const [i, t] of kalan.entries()) {
+      setIlerleme(i + 1);
+      const r = await tanimaHazirla(firma, urun, t).catch(() => ({ adim: "hata" as const, neden: "Sunucuya ulaşılamadı." }));
+      if (r.adim === "hata") hatalar.push(`${t}: ${r.neden}`);
+      if (hatalar.length > 2) break; // ortak neden (model dosyası, migration): bütün listeyi denemek boşuna
+    }
+    setIlerleme(null);
+    setSonuc(hatalar.length > 0 ? { hata: true, metin: hatalar.join(" ") } : { hata: false, metin: "Hazır." });
+  }
+  return (
+    <div data-testid="3d-tanima">
+      <h2 className={H2}>Fotoğraftan tanıma</h2>
+      <p className={`mt-1 text-sm ${SOLUK}`}>
+        Kullanıcı parçanın fotoğrafını çekince en çok benzeyen üç parça resmiyle gösterilir, doğrusunu kendisi seçer. {etiketler.length - kalan.length}/
+        {etiketler.length} parça hazır. Yeni 3D model yüklenince yeniden hazırlanır.
+      </p>
+      {kalan.length > 0 && (
+        <button type="button" disabled={ilerleme !== null} onClick={() => void hazirla()} className={`mt-2 ${ANA_DUGME}`}>
+          {ilerleme !== null ? `Hazırlanıyor ${ilerleme}/${kalan.length}…` : "Fotoğraftan tanımayı hazırla"}
+        </button>
+      )}
+      <p role="status" className="mt-1 text-sm">{sonuc && <span className={sonuc.hata ? HATA : undefined}>{sonuc.metin}</span>}</p>
+    </div>
   );
 }
 

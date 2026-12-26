@@ -20,7 +20,7 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => db.istemci }));
 
-import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle } from "./eylemler";
+import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, tanimaHazirla } from "./eylemler";
 
 function sorgu(tablo: string) {
   const k: Islem = { tablo, islem: "select", suzgec: [] };
@@ -175,5 +175,20 @@ describe("parça bilgisi eylemi", () => {
     expect(await parcaKaydet({ adim: "bos" }, form({ ...f, tag: "yok_parca" }))).toMatchObject({ neden: expect.stringContaining("bulunamadı") });
     db.insertHatasi = { message: "x", code: "PGRST204" } as never;
     expect(await parcaKaydet({ adim: "bos" }, form(f))).toMatchObject({ neden: expect.stringContaining("core_parca_bilgisi") });
+  });
+});
+
+describe("tanimaHazirla", () => {
+  it("yetkisiz, geçersiz ya da model dosyası olmayan kurulumda hiçbir şey yazmaz", async () => {
+    vi.stubEnv("PARCA_MODEL_YOLU", "yok/parca-tanima.onnx");
+    baslik.authorization = null;
+    expect(await tanimaHazirla("ornek-makine", "pk-200", "govde")).toEqual({ adim: "hata", neden: "Yetkisiz." });
+    baslik.authorization = basic("panel", "gizli");
+    vi.stubEnv("ADMIN_KULLANICI", "panel");
+    vi.stubEnv("ADMIN_PAROLA", "gizli");
+    expect(await tanimaHazirla("../x", "pk-200", "govde")).toMatchObject({ neden: "Geçersiz istek." });
+    expect(await tanimaHazirla("ornek-makine", "pk-200", "Gövde")).toMatchObject({ neden: "Geçersiz istek." });
+    expect(await tanimaHazirla("ornek-makine", "pk-200", "govde")).toMatchObject({ neden: expect.stringContaining("modeli bu kurulumda yok") });
+    expect(db.kayitlar).toEqual([]);
   });
 });

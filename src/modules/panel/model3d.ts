@@ -8,6 +8,7 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { demoCompanies, demoProducts } from "@/lib/demo-data";
 import { GLB_YOLU } from "@/lib/glb-yolu";
 import { AZAMI_BAYT, ozetCikar } from "@/modules/viewer3d/hazirlik";
+import { MODEL_SURUMU } from "@/modules/parca-tanima/model";
 import { ornekModel } from "@/modules/viewer3d/katalog";
 import type { Bolum } from "@/modules/gelisim/veri";
 
@@ -22,10 +23,12 @@ export interface Urun3D {
   parcaBilgisiVar: boolean;
   /** Modelde olup veritabanında olmayan parça adları; model okunamadıysa null. */
   modeldeFazla: string[] | null;
+  /** Fotoğraftan tanımaya hazır parçalar (bu GLB ve bu tanıma modeliyle); null: tablo yok ya da model okunamadı. */
+  tanimaHazir: string[] | null;
 }
 
-/** Kendi kovamızdaki GLB'nin parça (malzeme) adları; başka adres ya da okuma hatası null. */
-async function modelParcalari(adres: string): Promise<string[] | null> {
+/** Kendi kovamızdaki GLB; başka adres ya da okuma hatası null. */
+export async function kovadanGlb(adres: string): Promise<Uint8Array | null> {
   const sb = getServiceSupabase();
   if (!sb) return null;
   const onek = yayinOneki(sb);
@@ -35,8 +38,18 @@ async function modelParcalari(adres: string): Promise<string[] | null> {
   try {
     const r = await sb.storage.from("yayin").download(yol);
     if (r.error || !r.data || r.data.size > AZAMI_BAYT) return null;
-    const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).readBinary(new Uint8Array(await r.data.arrayBuffer()));
-    return ozetCikar(doc).parcalar;
+    return new Uint8Array(await r.data.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/** GLB'nin parça (malzeme) adları; okunamazsa null. */
+async function modelParcalari(adres: string): Promise<string[] | null> {
+  const glb = await kovadanGlb(adres);
+  if (!glb) return null;
+  try {
+    return ozetCikar(await new NodeIO().registerExtensions(ALL_EXTENSIONS).readBinary(glb)).parcalar;
   } catch {
     return null;
   }
@@ -68,6 +81,7 @@ export async function urun3d(firma: string, urun: string): Promise<Bolum<Urun3D>
     const parcalar = ((eski ? eski.data : p.data) ?? []) as ParcaSatiri[];
     const modelde = kayit ? await modelParcalari(kayit.glb_url as string) : null;
     const dbde = new Set(parcalar.map((x) => x.tag));
+    const g = modelde && kayit ? await sb.from("part_looks").select("tag").eq("product_id", u.data.id).eq("glb_url", kayit.glb_url).eq("model_version", MODEL_SURUMU) : null;
     return {
       durum: "tamam",
       veri: {
@@ -76,6 +90,7 @@ export async function urun3d(firma: string, urun: string): Promise<Bolum<Urun3D>
         parcalar,
         parcaBilgisiVar: !eski,
         modeldeFazla: modelde ? modelde.filter((t) => !dbde.has(t)) : null,
+        tanimaHazir: g && !g.error ? g.data.map((x) => x.tag as string) : null,
       },
     };
   } catch {
@@ -97,6 +112,7 @@ function ornekVeri(firma: string, urun: string): Bolum<Urun3D> | null {
       parcalar: m ? m.parts.map((p) => ({ tag: p.tag, label: p.label, sku: p.no, stock_status: p.stok?.durum, lead_days: p.stok?.gun })) : [],
       parcaBilgisiVar: true,
       modeldeFazla: m ? [] : null,
+      tanimaHazir: null,
     },
   };
 }

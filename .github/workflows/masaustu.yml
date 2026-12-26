@@ -78,6 +78,8 @@ jobs:
         run: npm ci --prefix masaustu
       - if: steps.denetim.outputs.atla != 'true'
         run: npm test --prefix masaustu
+      - if: steps.denetim.outputs.atla != 'true'
+        run: npm run parca-model
       # electron-builder .exe ve .blockmap'i paralel yüklerken ikisi de aynı release'i yaratmaya çalışıp 422 verebiliyor
       # (latest.yml yüklenmeden iş düşer, otomatik güncelleme bozulur). Release'i önceden yaratınca yarış olmaz.
       - name: Sürüm kaydını önceden oluştur (yükleme yarışını önler)

@@ -4,6 +4,8 @@
 FROM node:24-bookworm-slim AS derleme
 WORKDIR /uygulama
 COPY package.json package-lock.json ./
+# Yalnızca işlemciyle çalışır: ekran kartı (CUDA) dosyaları indirilmez
+ENV ONNXRUNTIME_NODE_INSTALL=skip
 RUN npm ci --no-audit --no-fund
 COPY . .
 ARG SITE_URL=""
@@ -11,7 +13,7 @@ ARG NEXT_PUBLIC_SUPABASE_URL=""
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY=""
 ENV KONTEYNER_DERLEME=1 NEXT_TELEMETRY_DISABLED=1 SITE_URL=$SITE_URL \
     NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
-RUN npm run build
+RUN npm run parca-model && npm run build
 
 FROM node:24-bookworm-slim
 WORKDIR /uygulama
@@ -20,6 +22,8 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 UYG
 COPY --from=derleme --chown=node:node /uygulama/.next/standalone ./
 COPY --from=derleme --chown=node:node /uygulama/.next/static ./.next/static
 COPY --from=derleme --chown=node:node /uygulama/public ./public
+# Parça tanıma modeli; yayınlanmadıysa klasör boştur ve özellik kapalıdır
+COPY --from=derleme --chown=node:node /uygulama/model ./model
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/saglik').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
