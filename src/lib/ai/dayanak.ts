@@ -3,7 +3,7 @@
 // denetler. Dayanaksız cümle cevaptan atılır; çok şey atılacaksa ya da atılan cümle sayı taşıyorsa cevabın tamamı reddedilir
 // (çağıran kılavuz alıntısına düşer). Canlı ölçüm v0.1.47 taraması: LLM kılavuzda olmayan "bağlaç adımlar" ekliyordu
 // ("3) Restart and test the result.", "Make small adjustments and test-seal a half-empty box.").
-import { alintiBelirtisi, arizaSatiri, belirtiYazilisi, soruBelirtisi } from "./ariza-tablosu";
+import { alintiBelirtisi, arizaSatiri, belirtiYazilisi, soruBelirtisi, belirtiSatirlari, satirdaGeciyor, dahaYakinBelirtiVar, arizaTablosuVar, type BelirtiSatiri } from "./ariza-tablosu";
 import { alintiTablodaMi, karisikTabloBolgeleri } from "@/lib/manual/tablo";
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
@@ -537,7 +537,7 @@ function soruTekrari(metin: string, alinti: string, soru: string, soruTurleri: S
 
 /** Liste başlığının içerik taşımayan sözcükleri (sadeleştirilmiş): "check these causes in this order", "sırayla kontrol edin". */
 const LISTE_SOZU =
-  /\b(?:check(?:ed)?|for|these|this|the|following|possible|likely|causes?|reasons?|in|order|one after another|one by one|situation|case|bu|su|asagidaki|olasi|nedenler\w*|sebepler\w*|sirayla|sirasiyla|kontrol|edin(?:iz)?|durum|prufen|sie|diese|folgenden?|moglichen?|ursachen?|der|reihe|nach|nacheinander|reihenfolge|dieser|fall)\b/g;
+  /\b(?:check(?:ed)?|for|these|this|the|following|possible|likely|causes?|reasons?|fix(?:es)?|solutions?|and|in|order|one after another|one by one|situation|case|bu|su|asagidaki|olasi|nedenler\w*|sebepler\w*|sirayla|sirasiyla|kontrol|edin(?:iz)?|durum|prufen|sie|diese|folgenden?|moglichen?|ursachen?|der|reihe|nach|nacheinander|reihenfolge|dieser|fall)\b/g;
 const LISTE_IZI = /\b(?:these|following|causes?|order|asagidaki|nedenler\w*|sebepler\w*|sirayla|sirasiyla|folgenden?|ursachen?|nacheinander|reihenfolge)\b/;
 /** Başlıkta bilinen sözlerin dışında geçebilen 2-3 harfli sözcükler; öbürleri ("off", "oil", "hot", "aus") anlam taşır. */
 const BASLIK_KISA = new Set("if when at is it its own has the of an as ve bu su da de ise bir wenn der die das des dem den am im ist zu an".split(" "));
@@ -1138,6 +1138,136 @@ export function beklemeEkle(d: DayanakSonucu): DayanakSonucu {
   return d;
 }
 
+/** Bölüm adı, devam ekleri olmadan ("Troubleshooting Chart (part 2)"). */
+const bolum = (t: string) => normalize(t.replace(/\s*\((?:part \d+|continued)\)\s*/gi, " ")).trim();
+/** Belirtinin en az bu kadar satırını anlatan cevap o belirtinin nedenlerini sıralıyordur. */
+const LISTE_SATIRI = 2;
+
+/** LLM'in madde etiketi ("Check 3: …", "… set pressure, check 8: …"): araya madde girince numarası yanlış olur. */
+const NUMARALI_ETIKET = /(^|[.!?:,]\s+)(?:(?:possible\s+)?(?:check|cause|step)|kontrolle|prüfung|ursache|schritt|kontrol|neden|adım)\s+\d{1,2}\s*:\s*(?!\d)/giu;
+const etiketsiz = (t: string) => t.replace(NUMARALI_ETIKET, (_m, on: string) => on.replace(",", ":"));
+/** Başka maddeye numarayla atıf ("repeat check 3", "steps 1–3"). */
+const MADDE_ATFI = /\b(?:checks?|steps?|causes?|items?|points?|punkte?n?|madde\w*|schritte?n?|ursachen?|kontrol\w*|adim\w*|neden\w*)\s+\d{1,2}\b|\b\d{1,2}\. ?(?:adim|kontrol|neden|madde|schritt)/;
+
+export interface TamamlananCevap {
+  parcalar: CevapParcasi[];
+  d: DayanakSonucu;
+  /** Eklenen satır sayısı ve satırlar. */
+  eklenen: number;
+  satirlar: CevapParcasi[];
+  /** Eksik kalan ama güvenle yazılamayan satırların parçaları: kullanıcıya listenin tam olmadığı söylenir. */
+  yazilamayan: ChunkRecord[];
+}
+
+/**
+ * Cevap arıza tablosundan bir belirtinin nedenlerini sıralıyor ama bazılarını atlıyorsa (LLM hiç yazmadı) eksik satırlar
+ * kılavuzun kendi sözleriyle, tablodaki yerlerine eklenir (canlı v0.1.101, EMAX "air pressure is low": yağ seviyesi ve V kayışı
+ * yoktu; kullanıcı listeyi tam sanıp asıl nedeni kaçırır). Belirti soruya en yakın belirti olmalı ya da cevap satırlarının en az
+ * yarısını anlatmalı: tek bir nedeni soran kullanıcıya bütün tablo yazılmaz. Yalnız kabul edilmiş cevaba ekler, hiçbir
+ * cümleyi değiştirmez ya da silmez. Yalnız kılavuz dilinde çağrılır.
+ */
+export function eksikNedenleriEkle(parcalar: CevapParcasi[], d: DayanakSonucu, adaylar: ChunkRecord[], soru: string): TamamlananCevap {
+  const ayni: TamamlananCevap = { parcalar, d, eklenen: 0, satirlar: [], yazilamayan: [] };
+  if (d.red || parcalar.length !== d.parcalar.length) return ayni;
+  const p = [...parcalar];
+  const s = [...d.parcalar];
+  const yazilamayan = new Set<ChunkRecord>();
+  // Cevap maddelere numarayla atıf yapıyorsa araya madde konmaz (atıf başka maddeyi göstermesin): eksik olduğu söylenir.
+  const atifli = s.some((x) => x.tutuldu && MADDE_ATFI.test(normalize(etiketsiz(x.metin))));
+  let eklenen = 0;
+  const eklenenler: CevapParcasi[] = [];
+  const belirtiler = new Map<string, ChunkRecord>();
+  for (const x of s) {
+    const b = x.tutuldu && x.kaynak && x.alinti ? alintiBelirtisi(x.kaynak.content, x.alinti) : null;
+    if (b && !belirtiler.has(b)) belirtiler.set(b, x.kaynak!);
+  }
+  for (const [belirti, ilkKaynak] of belirtiler) {
+    // Belirtinin satırları aynı tablonun kesintisiz süren parçalarında, kılavuz sırasıyla; komşu parçada yinelenen satır bir kez.
+    // Aradan başka metin geçen ikinci tablo (başka model ya da ünite) katılmaz.
+    const ayniTablo = (c: ChunkRecord | undefined) => !!c && bolum(c.sectionTitle) === bolum(ilkKaynak.sectionTitle) && arizaTablosuVar(c.content);
+    const yeri = adaylar.indexOf(ilkKaynak);
+    let [bas0, son0] = [yeri, yeri];
+    while (yeri >= 0 && ayniTablo(adaylar[bas0 - 1])) bas0--;
+    while (yeri >= 0 && ayniTablo(adaylar[son0 + 1])) son0++;
+    const tabloParcalari = yeri < 0 ? [ilkKaynak] : adaylar.slice(bas0, son0 + 1);
+    // LLM sorulandan başka bir belirtinin satırlarını anlattıysa liste tamamlanmaz: yanlış liste tam görünmesin.
+    if (dahaYakinBelirtiVar(tabloParcalari.map((c) => c.content), belirti, soru)) continue;
+    const satirlar: { kaynak: ChunkRecord; satir: BelirtiSatiri }[] = [];
+    for (const kaynak of tabloParcalari)
+      for (const satir of belirtiSatirlari(kaynak.content, belirti)) {
+        const i = satirlar.findIndex((x) => x.satir.anahtar === satir.anahtar);
+        const yazi = satir.yazi && !tabloAlintisi(satir.ham, kaynak) ? satir.yazi : undefined;
+        if (i < 0) satirlar.push({ kaynak, satir: { ...satir, yazi } });
+        else if (!satirlar[i].satir.yazi && yazi) satirlar[i] = { kaynak, satir: { ...satir, yazi } };
+      }
+    /** Satırı anlatan son parçanın sırası; yoksa -1. */
+    const anlatan = (satir: BelirtiSatiri): number => {
+      let son = -1;
+      const madde = new Map<number | string, Set<string>>();
+      for (const [i, x] of s.entries()) {
+        if (!x.tutuldu || x.giris) continue;
+        const no = (p[i].kontrol ?? 0) > 0 ? p[i].kontrol! : `t${i}`;
+        const soz = madde.get(no) ?? new Set<string>();
+        for (const w of cumleSozleri(x.metin.replace(/&/g, " and "))) soz.add(w);
+        madde.set(no, soz);
+        const hepsi = (t: string, enAz: number) => {
+          const w = cumleSozleri(t).filter((k) => !BASLIK_KISA.has(k));
+          return w.length >= enAz && w.every((k) => soz.has(k));
+        };
+        // Alıntı yalnız bu satırdaysa satırı anlatıyordur; birden çok satırda geçen alıntı ("Inspect & clean") yetmez.
+        const alintidan =
+          !!x.alinti && satirdaGeciyor(satir.ham, x.alinti) && satirlar.filter((r) => satirdaGeciyor(r.satir.ham, x.alinti!)).length === 1;
+        if (alintidan || (satir.yazi && (hepsi(satir.yazi.neden, 2) || hepsi(satir.yazi.cozum, 4)))) son = i;
+      }
+      return son;
+    };
+    /** Satırın kendisini ya da altındaki uyarıyı söyleyen son parçanın sırası (eklenen satırın yeri için). */
+    const konum = (satir: BelirtiSatiri): number => {
+      const uyari = s.findLastIndex((x) => x.tutuldu && !!x.alinti && !x.satir && duz(satir.ham).includes(duz(x.alinti)) && satirlar.filter((r) => duz(r.satir.ham).includes(duz(x.alinti!))).length === 1);
+      return Math.max(anlatan(satir), uyari);
+    };
+    const anlatilan = satirlar.filter((r) => anlatan(r.satir) >= 0).length;
+    if (anlatilan < LISTE_SATIRI || anlatilan === satirlar.length) continue;
+    if (anlatilan * 2 < satirlar.length && !soruBelirtisi(ilkKaynak.content, belirti, soru)) continue;
+    // Cevap birden çok durumu anlatıyorsa sorulan belirti dışındaki maddeler hangi durumun nedeni olduğunu kendisi söyler.
+    const ad = belirtiler.size > 1 && !soruBelirtisi(ilkKaynak.content, belirti, soru) ? belirtiYazilisi(ilkKaynak.content, belirti) : null;
+    for (const [n, { kaynak, satir }] of satirlar.entries()) {
+      if (anlatan(satir) >= 0) continue;
+      if (!satir.yazi || atifli) {
+        yazilamayan.add(kaynak);
+        continue;
+      }
+      // Tabloda önceki satırı anlatan maddenin ardına; ilk satırsa sonraki satırın maddesinin önüne.
+      const onceki = satirlar.slice(0, n).map((r) => konum(r.satir)).filter((i) => i >= 0).pop();
+      const sonraki = satirlar.slice(n + 1).map((r) => anlatan(r.satir)).find((i) => i >= 0);
+      const demir = onceki ?? sonraki!;
+      const no = p[demir].kontrol ?? 0;
+      let yer = onceki !== undefined ? demir + 1 : demir;
+      if (no > 0) {
+        const uyeler = p.flatMap((x, i) => (x.kontrol === no ? [i] : []));
+        yer = onceki !== undefined ? uyeler[uyeler.length - 1] + 1 : uyeler[0];
+      }
+      const yeniNo = no > 0 ? (onceki !== undefined ? no + 1 : no) : undefined;
+      if (yeniNo !== undefined) for (const [i, x] of p.entries()) if ((x.kontrol ?? 0) >= yeniNo) p[i] = { ...x, kontrol: x.kontrol! + 1 };
+      const metin = `${ad ? `${ad}: ` : ""}${satir.yazi.metin}`;
+      const parca = { metin, alinti: satir.ham, id: kaynak.id, ...(yeniNo !== undefined ? { kontrol: yeniNo } : {}) };
+      p.splice(yer, 0, parca);
+      eklenenler.push(parca);
+      s.splice(yer, 0, { metin, tutuldu: true, giris: false, kaynak, alinti: satir.ham, satir: true });
+      eklenen++;
+    }
+  }
+  if (eklenen === 0) return { ...ayni, yazilamayan: [...yazilamayan] };
+  for (const [i, x] of s.entries()) if (x.tutuldu && !x.satir) s[i] = { ...x, metin: etiketsiz(x.metin) };
+  // LLM listeyi kendisi numaraladıysa ("1. …") eklenen maddeler de numara alır ve liste yeniden sıralanır.
+  const bas = /^\s*(\d{1,2})[.)]\s/;
+  const nolar = s.filter((x) => x.tutuldu && bas.test(x.metin)).map((x) => Number(bas.exec(x.metin)![1]));
+  const numarali = nolar.length > 1 && nolar.every((x, i) => x === i + 1);
+  const metinler = s.filter((x) => x.tutuldu).map((x) => (numarali && x.satir && !bas.test(x.metin) ? `0. ${x.metin}` : x.metin));
+  const dayanak = [...new Set([...d.dayanak, ...s.flatMap((x) => (x.satir && x.kaynak ? [x.kaynak] : []))])];
+  return { parcalar: p, d: { ...d, metin: birlestir(metinler, numarali), dayanak, parcalar: s }, eklenen, satirlar: eklenenler, yazilamayan: [...yazilamayan] };
+}
+
 export function dayanakDenetle(
   parcalar: CevapParcasi[],
   adaylar: ChunkRecord[],
@@ -1375,8 +1505,10 @@ export function dayanakDenetle(
       dayandigi = kullanilan.find((c) => ortusme(metin, parcaKok(c)) >= ALINTISIZ_ESIK);
       tamam = dayandigi !== undefined;
     }
-    const satirKaynagi = !tamam && ayniDil && alinti && sozcukSayisi(alinti) >= KISA_ALINTI_SOZCUK && p.id ? byId.get(p.id) : undefined;
-    const satir = satirKaynagi ? arizaSatiri(satirKaynagi.content, alinti) : null;
+    const satirKaynagi = !tamam && ayniDil && alinti && p.id ? byId.get(p.id) : undefined;
+    let satir = satirKaynagi ? arizaSatiri(satirKaynagi.content, alinti) : null;
+    // Çok kısa alıntı ("Add oil") satırı tek başına kanıtlamaz: cümle satırın nedenini de bütün sözcükleriyle söylemeli.
+    if (satir && sozcukSayisi(alinti) < KISA_ALINTI_SOZCUK && !durumunuSoyler(metin, satir.metin.split(": ")[0])) satir = null;
     if (satirKaynagi && satir && !tabloAlintisi(satir.ham, satirKaynagi) && (riskSatirda(metin, satir.metin) || belirtiyleSatirda(metin, satir)) && !ATLATMA.test(normalize(metin)))
       satirAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, satir });
     sonuclar.push({
@@ -1428,6 +1560,26 @@ export function dayanakDenetle(
   // Kılavuz satırı yazılan maddede LLM'in o satırı yineleyen cümlesi bir daha yazılmaz ("Cord … not connected …: Connect the cord
   // properly. Connect the cord properly.", canlı v0.1.100). Yalnız bütün sözcükleri satırda olan ve önlem söylemeyen cümle.
   let yinelenen = false;
+  // LLM'in kendi iki cümlesi de: "Possible cause: core dirty. Fix: inspect and clean. Inspect and clean." (canlı v0.1.101).
+  const tekrarDuz = (t: string) => duz(maddesiz(t).replace(/^\s*(?:fix|solution|abhilfe|lösung|çözüm)\s*:\s*/iu, "").replace(/&/g, " and "));
+  // Olumsuzluk yalnız kapsayan yan cümlede aranır ("no after cooler on unit. Fix: install after cooler").
+  // Önlem ya da riskli iş söyleyen cümle yalnız aynı yan cümle birebir yazılmışsa düşer (güvenlik denetçisi 2026-12-26).
+  const kapsiyor = (metin: string, y: string, yd: string) =>
+    riskli(y) || enerjiKesmeUyarisi(y) || onlemSozleri(y).size > 0
+      ? metin.split(/[.!?:]\s+/).some((t) => tekrarDuz(t) === yd)
+      : [metin, ...metin.split(/[.!?:]\s+/)].some((t) => tekrarDuz(t).includes(yd) && olumsuzSinif(t).size === olumsuzSinif(y).size);
+  for (const [j, y] of sonuclar.entries()) {
+    if (!y.tutuldu || y.giris || !y.kaynak || !parcalar[j].kontrol) continue;
+    const yd = tekrarDuz(y.metin);
+    const kapsar = sonuclar.some(
+      (s, i) =>
+        i !== j && s.tutuldu && !s.giris && s.kaynak === y.kaynak && parcalar[i].kontrol === parcalar[j].kontrol &&
+        kapsiyor(s.metin, y.metin, yd) && (tekrarDuz(s.metin) !== yd || i < j),
+    );
+    if (!yd.trim() || !kapsar) continue;
+    sonuclar[j] = { metin: "", tutuldu: false, giris: false };
+    yinelenen = true;
+  }
   for (const [i, s] of sonuclar.entries()) {
     if (!s.satir || !parcalar[i].kontrol) continue;
     const satirSoz = new Set(cumleSozleri(s.metin));

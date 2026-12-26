@@ -130,6 +130,12 @@ export function arizaSatiri(metin: string, alinti: string): { metin: string; ham
   if (satir.belirti.includes(a) || satir.satirlar.slice(1).some((x) => uyariSatiri(x) && duz(x).includes(a))) return null;
   // Tablonun son satırına sayfa altlığı ya da sonraki bölüm yapışmış olabilir: alıntı satırın sonuna kadar gitmeli.
   if (satir === tablo[tablo.length - 1] && !duz(ham).endsWith(a)) return null;
+  const yazi = satirYazisi(ham);
+  return yazi ? { metin: yazi.metin, ham, belirti: satir.belirti } : null;
+}
+
+/** Satırın "neden: çözüm" yazılışı ve hücreleri; hücreler ayrılamıyorsa ya da satır çok uzunsa null. */
+function satirYazisi(ham: string): { metin: string; neden: string; cozum: string } | null {
   const n = [...ham].map((c) => (normalize(c)[0] ?? " ").repeat(c.length)).join("");
   const neden = NEDEN.exec(n);
   const cozum = COZUM.exec(n);
@@ -140,8 +146,39 @@ export function arizaSatiri(metin: string, alinti: string): { metin: string; ham
   const cozumMetni = temiz(ham.slice(cozum.index + cozum[0].length));
   const yazi = `${nedenMetni}: ${cozumMetni}`;
   if (!nedenMetni || !cozumMetni || yazi.length > EN_COK_SATIR) return null;
-  return { metin: /[.!?]$/.test(yazi) ? yazi : `${yazi}.`, ham, belirti: satir.belirti };
+  return { metin: /[.!?]$/.test(yazi) ? yazi : `${yazi}.`, neden: nedenMetni, cozum: cozumMetni };
 }
+
+export interface BelirtiSatiri {
+  /** Satırın kılavuzdaki metni (devam ve uyarı satırlarıyla). */
+  ham: string;
+  /** Satır ayırt edici mi: aynı satır komşu parçada yinelenebilir. */
+  anahtar: string;
+  /** Cevaba yazılabilecek hâli; hücreleri ayrılamıyorsa ya da sonu güvenilmezse yok. */
+  yazi?: { metin: string; neden: string; cozum: string };
+}
+
+/**
+ * Belirtinin parçadaki bütün satırları, tablo sırasıyla. Tablonun son satırına sayfa altlığı ya da sonraki bölümün başlığı
+ * yapışmış olabilir ("Clean or replace valve 800r3 Case Sealer …"): cümle sonu taşımayan son satırın `yazi`sı yoktur.
+ */
+export function belirtiSatirlari(metin: string, belirti: string): BelirtiSatiri[] {
+  const tablo = ayir(metin)?.tablo ?? [];
+  if (tablo.length < EN_AZ_SATIR) return [];
+  return tablo.flatMap((s, i) => {
+    if (s.belirti !== belirti) return [];
+    const ham = s.satirlar.join("\n");
+    const yazi = satirYazisi(ham);
+    const guvenli = i < tablo.length - 1 || /[.!?)]\s*$/.test(ham);
+    return [{ ham, anahtar: yazi ? duz(`${yazi.neden} ${yazi.cozum}`) : duz(ham), ...(yazi && guvenli ? { yazi } : {}) }];
+  });
+}
+
+/** Alıntı satırda (altındaki uyarı satırları hariç) geçiyor mu. */
+export const satirdaGeciyor = (ham: string, alinti: string) => {
+  const a = duz(alinti);
+  return !!a.trim() && duz(ham.split("\n").filter((x, i) => i === 0 || !uyariSatiri(x)).join(" ")).includes(a);
+};
 
 /** Alıntının geçtiği satırların tek belirtisi; birden çok belirtide geçiyorsa ya da hiç geçmiyorsa null. */
 export function alintiBelirtisi(metin: string, alinti: string): string | null {
@@ -160,6 +197,13 @@ export function tabloSatirinda(metin: string, alinti: string): boolean {
 /** Belirtinin kılavuzdaki yazılışı ("Air pressure is too low"). */
 export const belirtiYazilisi = (metin: string, belirti: string): string | null =>
   ayir(metin)?.tablo.find((s) => s.belirti === belirti)?.belirtiHam || null;
+
+/** Bu parçalarda soruya `belirti`den daha yakın başka bir belirti var mı ("too high" anlatılmış, "low" sorulmuş). */
+export function dahaYakinBelirtiVar(metinler: string[], belirti: string, soru: string): boolean {
+  const soruKok = new Set(tokenize(soru).map(stem));
+  const puan = ortusme(belirti, soruKok);
+  return metinler.some((m) => (ayir(m)?.tablo ?? []).some((s) => s.belirti !== belirti && ortusme(s.belirti, soruKok) > puan));
+}
 
 /** Belirti soruya tablodaki bütün öbür belirtilerden daha yakın mı. */
 export function soruBelirtisi(metin: string, belirti: string, soru: string): boolean {

@@ -62,6 +62,7 @@ import {
   metniParcala,
   parcalariBirlestir,
   secenekDayanagi,
+  eksikNedenleriEkle,
   yonEkle,
   beklemeEkle,
   type CevapParcasi,
@@ -113,6 +114,7 @@ export interface AnswerDeps {
 
 export type TaniAdi =
   | "arama"
+  | "eklenen_neden"
   | "bolum_secimi"
   | "llm_adaylari"
   | "llm_cevabi"
@@ -145,6 +147,7 @@ function taniliSaglayici(p: LlmProvider, tani: NonNullable<AnswerDeps["tani"]>):
 
 export type TamOlay =
   | "duzeltme_kabul"
+  | "neden_eklendi"
   | "duzeltme_red"
   | "duzeltme_uzak_atif"
   | "tam_sinir_asildi"
@@ -441,7 +444,7 @@ export function dayanaksizSayilar(answer: string, used: ChunkRecord[]): string[]
   const govde = answer
     .replace(/^[ \t]*(?:[-*•][ \t]+)?\d{1,2}[.)][ \t]+(?=\S)/gm, "")
     // LLM'in madde etiketi ("Check 13:") de biçimdir (canlı v0.1.99, EMAX: 11–13 numaralı etiketler cevabı reddettirdi).
-    .replace(/(^|[.!?:]\s+)(?:check|cause|step|kontrolle|prüfung|ursache|schritt|kontrol|neden|adım)\s+\d{1,2}:(?!\s*\d)/gimu, "$1")
+    .replace(/(^|[.!?:,]\s+)(?:check|cause|step|kontrolle|prüfung|ursache|schritt|kontrol|neden|adım)\s+\d{1,2}:(?!\s*\d)/gimu, "$1")
     .replace(/\b(pages?|pp?\.|seiten?|s\.|sayfa(?:da|lar)?)\s*(\d{1,4})\b/giu, (m, _k, n: string) => (sayfalar.has(n) ? "" : m));
   const sayilar = norm(govde).match(/\d+(?:\.\d+)?/g) ?? [];
   return [...new Set(sayilar.filter((n) => !new RegExp(sayiKalibi(n)).test(kaynak)))];
@@ -1414,6 +1417,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   let alintiUyarilari: KilavuzUyarisi[] = [];
   /** Düz alıntıda gösterilen, uyarısız ama tehlike sözcüklü talimat var mı (kılavuz bu adımı uyarısız anlatıyor) */
   let alintiUyarisizTehlike = false;
+  /** Kabul edilen arıza listesinde yazılamayan nedenler varsa bunu söyleyen not; yoksa boş. */
+  let eksikListe = "";
   /** LLM'in ham cevabı (dayanak süzgecinden önce): emniyet taraması bunun üzerinden yapılır, atılan cümle uyarıyı düşürmesin. */
   let llmHam = "";
   /** LLM cevaplarının cümle + kılavuz alıntısı parçaları (önkoşulun nesnesi kılavuz dilindeki alıntıda da aranır). */
@@ -1448,7 +1453,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    * edilirse body/used/llmUyarilari yazılır; reddedilirse nedeni döner (düzeltme turu ona göre yazılır) ve çağıran kılavuz
    * alıntısına düşer.
    */
-  type Kabul = { ok: true; d: DayanakSonucu } | { ok: false; atilan: string[]; sayilar: string[] };
+  type Kabul = { ok: true; d: DayanakSonucu; /** `d.parcalar` ile aynı sırada. */ parcalar: CevapParcasi[] } | { ok: false; atilan: string[]; sayilar: string[] };
   const dayanakliKabul = (parsed: CevapAyrik, adaylar: ChunkRecord[]): Kabul => {
     hamaEkle(parsed.answer);
     if (ayniDil && parsed.alintili) parsed = { ...parsed, parcalar: yonEkle(parsed.parcalar, adaylar) };
@@ -1458,6 +1463,18 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (d.red) {
       deps.tani?.("red", `dayanaksız cümle: ${JSON.stringify(d.atilan)}`);
       return { ok: false, atilan: d.atilan, sayilar: [] };
+    }
+    // Arıza listesinde LLM'in hiç yazmadığı nedenler kılavuzun satırıyla eklenir; yazılamayan varsa liste tam olmadığını söyler.
+    const tamam = ayniDil && parsed.alintili ? eksikNedenleriEkle(parsed.parcalar, d, adaylar, [req.question, ...earlier].join(" ")) : null;
+    if (tamam) {
+      d = tamam.d;
+      if (tamam.eklenen > 0) {
+        deps.izle?.("neden_eklendi");
+        deps.tani?.("eklenen_neden", JSON.stringify(tamam.satirlar.map((x) => x.metin)));
+        // Eklenen satırın işi de emniyet taramasına girer: LLM yazmadığı için ham metinde yoktur. Çözüm ayrı cümle olarak taranır.
+        for (const x of tamam.satirlar) hamaEkle(x.metin.replace(/: /g, ".\n"));
+        llmParcalari = [...llmParcalari, ...tamam.satirlar];
+      }
     }
     const kullanilan = [...new Set([...parsed.used, ...d.dayanak])];
     // Sayı "aklama" koruması, ilk cevapta da (güvenlik incelemesi 2026-12-20, Ö2): kaynağı doğrulanmış her cümlenin sayısı o
@@ -1472,11 +1489,16 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (d.atilan.length > 0) deps.tani?.("atilan", JSON.stringify(d.atilan));
     if (ayniDil) d = beklemeEkle(d);
     body = d.metin;
+    eksikListe = "";
+    if (tamam && tamam.yazilamayan.length > 0) {
+      const sayfalar = tamam.yazilamayan.flatMap((c) => [c.pageStart, c.pageEnd ?? c.pageStart]);
+      eksikListe = msg.eksikListe(Math.min(...sayfalar), Math.max(...sayfalar));
+    }
     cumleKaynak = d.parcalar.filter((x) => x.tutuldu && x.metin !== "");
     used = kullanilan;
     llmUyarilari = parsed.warnings;
     llmYazdi = true;
-    return { ok: true, d };
+    return { ok: true, d, parcalar: tamam?.parcalar ?? parsed.parcalar };
   };
   /**
    * Kabul edilen kontrol listesinden numaralı bir madde atıldıysa liste eksiktir: kalan maddeler başka bir duruma ait olabilir
@@ -1486,12 +1508,12 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     kk.ok &&
     cc.mod === "answer" &&
     cc.tur === "checks" &&
-    kk.d.parcalar.some((s, i) => !s.tutuldu && !s.giris && s.metin !== "" && (cc.parcalar[i]?.kontrol ?? 0) > 0);
+    kk.d.parcalar.some((s, i) => !s.tutuldu && !s.giris && s.metin !== "" && (kk.parcalar[i]?.kontrol ?? 0) > 0);
   /** Kabul edilen cevap "checks" ise maddeleri kurar (en az 2 dayanaklı madde; yoksa düz metin kalır). */
   const parcaSirasi = new Map(loaded.chunks.map((c, i) => [c.id, i]));
   const kontrolKur = (c: Extract<LlmCevabi, { mod: "answer" }>, k: Kabul) => {
     if (!k.ok || c.tur !== "checks") return;
-    const sonuc = kontrolleriKur(c.parcalar, k.d.parcalar, parcaSirasi);
+    const sonuc = kontrolleriKur(k.parcalar, k.d.parcalar, parcaSirasi);
     if (sonuc.ok) {
       kontroller = { intro: sonuc.intro, items: sonuc.items };
       deps.izle?.("kontrol_listesi");
@@ -1699,7 +1721,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
          */
         if (k.ok && eksikMadde(c, k) && !cevapDuzeltmesi && !duzeltildi && c === ilkCevap && duzeltmeVakti()) {
           deps.izle?.("duzeltme_turu");
-          const ilkKabul = { body, used, llmUyarilari, llmYazdi, cumleKaynak };
+          const ilkKabul = { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe };
           const ilkK = k;
           try {
             const raw2 = await provider.complete({
@@ -1715,10 +1737,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
                 c = p2;
                 k = k2;
                 deps.izle?.("cevap_duzeltildi");
-              } else ({ body, used, llmUyarilari, llmYazdi, cumleKaynak } = ilkKabul);
+              } else ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
             }
           } catch (err) {
-            ({ body, used, llmUyarilari, llmYazdi, cumleKaynak } = ilkKabul);
+            ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
           }
         }
@@ -1786,7 +1808,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             // cevabın atıf yaptığı parçanın alıntısı gösterilir; ilk cevap madde atarak kabul edildiyse düzeltme ancak madde
             // atmadan ve ilk cevabın önlemlerini düşürmeden geçerse alınır, yoksa ilk cevap kalır.
             deps.izle?.("duzeltme_turu");
-            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi, cumleKaynak, parcalar: k.d.parcalar } : null;
+            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, parcalar: k.d.parcalar } : null;
             const c2 = await duzelt(duzeltNotu(sonHam, k.ok ? { atilan: k.d.atilan, sayilar: [] } : k));
             if (c2?.mod === "answer") {
               const k2 = dayanakliKabul(c2, adaylar);
@@ -1794,7 +1816,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
                 deps.izle?.("cevap_duzeltildi");
                 c = c2;
                 k = k2;
-              } else if (ilkKabul) ({ body, used, llmUyarilari, llmYazdi, cumleKaynak } = ilkKabul);
+              } else if (ilkKabul) ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
             } else if (c2?.mod === "none") vazgecti = true;
           }
           if (k.ok) kontrolKur(c, k);
@@ -2179,15 +2201,18 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const aktar = !grounded && !teshis;
   // LLM düştüyse "kılavuzda bulamadım" denmez (cevap kılavuzda olabilir): teknik sorun, tahmin yok, servis.
   const metin = grounded ? (!llmYazdi && kisaAlinti?.tam === body ? kisaAlinti.kisa : body) : teshis ? msg.teshis : llmHatasi ? msg.teknikSorun : msg.handoff;
+  const not = grounded && llmYazdi ? eksikListe : "";
+  const notlu = not ? `${metin}\n\n${not}` : metin;
   const answer: ChatAnswer = {
-    answer: risk ? `${uyari}\n\n${metin}` : metin,
+    answer: risk ? `${uyari}\n\n${notlu}` : notlu,
     sources: used.map(toSource),
     risk,
     handoff: aktar,
   };
   if (risk) answer.warning = uyari;
-  if (grounded && llmYazdi && kontroller) answer.checks = kontroller;
-  else if (grounded && llmYazdi && govdeyleAyni(cumleKaynak, body)) answer.steps = adimlariKur(cumleKaynak, req.locale);
+  if (grounded && llmYazdi && kontroller) answer.checks = not ? { ...kontroller, intro: [kontroller.intro, not].filter(Boolean).join("\n") } : kontroller;
+  else if (grounded && llmYazdi && govdeyleAyni(cumleKaynak, body)) 
+    answer.steps = [...adimlariKur(cumleKaynak, req.locale), ...(not ? [{ text: not, sources: [] }] : [])];
   if (teshis) {
     answer.followUp = msg.teshis;
     answer.choices = [...teshisSecenekleri, msg.teshisHicbiri];
