@@ -23,6 +23,8 @@ Referans, üründeki gibi yalnız 3D modelden çizildi. "Hiç görülmeyen": eğ
 
 **"Listede yok" kararı görünüşten verilemiyor.** Fotoğrafı adayla nokta nokta karşılaştıran ikinci denetim de denendi: az iyileştirdi, yetmedi; ürüne alınmadı. Bu yüzden karar kullanıcıda ve etiketteki numarada.
 
+**Kurulu uygulamada (TEST, yapay zekâ dahil, listede yalnız hiç görülmeyen 10 parça, 20 fotoğraf):** v0.1.104'te 2 fotoğrafta öneri çıktı, çünkü yapay zekâ parçayı "ilgisiz" sayıyordu. v0.1.105'te 18 fotoğrafta çıktı; 18'inde de doğru parça ilk üçte, 17'sinde ilk sırada. Fotoğraf başına 5–9 sn.
+
 ## Bilinmeyenler
 - Atölyede telefonla çekilmiş gerçek müşteri parçasıyla denenmedi. 3D modeli olan bir makinenin 10–20 parça fotoğrafı gerekir.
 - Çok kirli, boyalı ya da hasarlı parça ölçülmedi.
