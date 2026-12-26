@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { answerQuestion, dayanaksizSayilar } from "./answer";
 import { arizaSatiri, arizaSatirlari } from "./ariza-tablosu";
-import { dayanakDenetle } from "./dayanak";
+import { dayanakDenetle, eksikNedenleriEkle } from "./dayanak";
 import type { LlmProvider } from "./provider";
 import type { ChunkRecord } from "./store";
 
@@ -259,7 +259,7 @@ describe("tablo satırını anlatan madde düşmez (canlı v0.1.98, EMAX 'air pr
     const regulator = { text: "Adjust the pressure regulator to proper settings.", quote: "Resolution 4: Adjust pressure regulator to proper settings.", check: 1 };
     const yagSatiri = { text: "Check the oil level and top it up.", quote: "Possible cause 7: Low oil level | Resolution 7: Add oil", check: 2 };
     const a = await sor([regulator, yagSatiri, { text: "Add oil.", quote: "Possible cause 7: Low oil level | Resolution 7: Add oil", check: 2 }]);
-    expect(a.checks?.items).toHaveLength(2);
+    expect(a.checks?.items).toHaveLength(10);
     expect(a.checks?.intro).not.toContain("regulator");
     expect(a.answer).toContain("Adjust the pressure regulator");
     expect(a.answer.match(/Add oil/gi)).toHaveLength(1);
@@ -272,6 +272,127 @@ describe("tablo satırını anlatan madde düşmez (canlı v0.1.98, EMAX 'air pr
     }
     const b = await sor([regulator, { text: elektrik, quote: elektrik, check: 2 }, { text: "Add oil.", quote: yagSatiri.quote, check: 3 }]);
     expect(b.checks?.intro).toContain("lock out and tag out");
+  });
+
+  describe("LLM'in hiç yazmadığı neden kılavuzdan eklenir (canlı v0.1.101)", () => {
+    type P = { text: string; quote: string; check: number };
+    const sor = async (parts: P[], chunks = emax, id = s34.id, question = "air pressure is low, what should i check") => {
+      const provider: LlmProvider = {
+        name: "sahte",
+        complete: async () => JSON.stringify({ mode: "answer", kind: "checks", parts: parts.map((p) => ({ ...p, id })), sourceIds: [id], warnings: [], question: "", options: [] }),
+      };
+      return (await answerQuestion(
+        { productSlug: "x", locale: "en", sessionId: "eksik-neden", question },
+        { store: { load: async () => ({ productId: null, manualLocale: "en", chunks }) }, provider, mod: "tam" },
+      ))!;
+    };
+    const hepsi: P[] = [
+      ["If air demand is too high: decrease air consumption or increase number of compressors in system.", "Decrease air consumption or increase number of compressors in system"],
+      ["If the air filter is blocked: clean or replace air filter.", "Clean or replace air filter"],
+      ["If the suction valve is not opening properly: disassemble and clean suction valve. Apply lubricating oil to valve.", "Disassemble and clean suction valve. Apply lubricating oil to valve"],
+      ["If the pressure regulator is improperly adjusted: adjust pressure regulator to proper settings. Refer to PLC manual.", "Adjust pressure regulator to proper settings. Refer to PLC manual"],
+      ["If the load solenoid is not operating properly: disassemble and clean solenoid valve. Replace if needed.", "Disassemble and clean solenoid valve. Replace if needed."],
+      ["If maintenance was not reset: check maintenance parameter. Make sure operating time does not exceed preset limit.", "Check maintenance parameter. Make sure operating time does not exceed preset limit."],
+      ["If there is an air leak: check compressor & complete air system for air leaks.", "Check compressor & complete air system for air leaks"],
+      ["If the compressor is running in unload mode: check pressure settings in PLC; make sure unload pressure is set properly.", "Check pressure settings in PLC; make sure unload pressure is set properly"],
+    ].map(([text, quote], i) => ({ text, quote, check: i + 1 }));
+
+    it("eksik iki neden tablodaki yerine girer, öbür maddeler değişmez", async () => {
+      const a = await sor(hepsi);
+      expect(a.checks?.items.map((x) => x.text)).toEqual([
+        ...hepsi.slice(0, 6).map((x) => x.text.charAt(0).toUpperCase() + x.text.slice(1)),
+        "Low oil level: Add oil.",
+        "V-belts slipping: Adjust belt tension.",
+        ...hepsi.slice(6).map((x) => x.text),
+      ]);
+      expect(a.answer).toContain("Low oil level: Add oil.");
+    });
+
+    it("baştaki neden eksikse listenin başına, uyarı taşıyan satır uyarısıyla girişte", async () => {
+      const a = await sor(hepsi.filter((x) => x.check !== 1 && x.check !== 5).map((x, i) => ({ ...x, check: i + 1 })));
+      expect(a.checks?.items).toHaveLength(10);
+      expect(a.checks?.items[0].text).toMatch(/^Air demand too high/);
+      expect(a.checks?.intro).toContain("lock out and tag out");
+      expect(a.warning).toBeTruthy();
+    });
+
+    it("eklenen satırın işi emniyet taramasına girer (LLM hiç söylemedi)", async () => {
+      const satir = (i: number, x: string) => `Problem: Labels come out crooked | Possible cause ${i}: ${x}`;
+      const chunks = [
+        { ...s34, content: [satir(1, "Label roll empty | Resolution 1: Load a new label roll"), satir(2, "Guide not aligned | Resolution 2: Align the label guide"), satir(3, "Dull cutter | Resolution 3: Remove the blade and clean it"), "Problem: Display dark | Possible cause 1: No signal | Resolution 1: Restart the display."].join("\n") },
+      ];
+      const ilk = [
+        { text: "Label roll empty: load a new label roll.", quote: "Label roll empty | Resolution 1: Load a new label roll", check: 1 },
+        { text: "Guide not aligned: align the label guide.", quote: "Guide not aligned | Resolution 2: Align the label guide", check: 2 },
+      ];
+      const a = await sor(ilk, chunks, s34.id, "labels come out crooked");
+      expect(a.answer).toContain("Remove the blade");
+      expect(a.risk).toBe(true);
+    });
+
+    it("maddeye numarayla atıf varsa araya satır girmez, eksik olduğu söylenir", () => {
+      const kur = (ek: string) => {
+        const parcalar = hepsi.map((x, k) => ({ metin: x.text + (k === 7 ? ek : ""), alinti: x.quote, id: s34.id, kontrol: x.check }));
+        const d = { metin: "x", atilan: [], dayanak: [s34], red: false, parcalar: parcalar.map((x) => ({ metin: x.metin, tutuldu: true, giris: false, kaynak: s34, alinti: x.alinti })) };
+        return eksikNedenleriEkle(parcalar, d, emax, "air pressure is low");
+      };
+      expect(kur("").eklenen).toBe(2);
+      expect(kur("").yazilamayan).toHaveLength(0);
+      expect(kur(" Then repeat check 2.").eklenen).toBe(0);
+      expect(kur(" Then repeat check 2.").yazilamayan).toHaveLength(1);
+    });
+
+    it("LLM başka belirtinin satırlarını anlattıysa liste tamamlanmaz", async () => {
+      const ust = emax.find((c) => c.content.includes("Pressure relief valve opens") && c.content.includes("Excessive oil consumption"))!;
+      const a = await sor(
+        [
+          { text: "Low oil level: add oil.", quote: "Excessive air exhaust temperature causing compressor to shutdown | Possible cause 1: Low oil level | Resolution 1: Add oil", check: 1 },
+          { text: "Blocked oil filter: replace oil filter.", quote: "Possible cause 3: Blocked oil filter | Resolution 3: Replace oil filter", check: 2 },
+          { text: "Blocked cooler: clean cooler.", quote: "Possible cause 5: Blocked cooler | Resolution 5: Clean cooler", check: 3 },
+          { text: "Cooling fan failure: replace cooling fan.", quote: "Possible cause 8: Cooling fan failure | Resolution 8: Replace cooling fan", check: 4 },
+        ],
+        emax,
+        ust.id,
+        "air exhaust temperature is lower than normal",
+      );
+      expect(a.answer).not.toContain("Thermo valve");
+    });
+
+    it("tek nedeni anlatan cevaba bütün tablo yazılmaz", async () => {
+      const a = await sor([hepsi[1]]);
+      expect(a.answer).not.toContain("Low oil level");
+    });
+
+    it("sonu güvenilmeyen satır yazılmaz, listenin tam olmadığı söylenir", async () => {
+      const chunks = [
+        { ...s34, content: ["Air demand too high | Resolution 1: Decrease air consumption", "Blocked air filter | Resolution 2: Clean or replace air filter", "V-belts slipping | Resolution 3: Adjust belt tension 800r3 Operating Sequence"].map((x, i) => `Problem: Air pressure is too low | Possible cause ${i + 1}: ${x}`).join("\n") },
+      ];
+      const a = await sor(
+        [{ text: "Air demand too high: decrease air consumption.", quote: "Air demand too high | Resolution 1: Decrease air consumption", check: 1 }, hepsi[1]],
+        chunks,
+      );
+      expect(a.answer).not.toContain("Operating Sequence");
+      expect(a.answer).toContain("The manual lists more possible causes");
+      expect(a.checks?.intro).toContain("The manual lists more possible causes");
+    });
+
+    it("çözümü iki kez yazan madde bir kez yazılır", async () => {
+      const su = emax.find((c) => c.content.includes("Water in air system"))!;
+      const a = await sor(
+        [
+          { text: "Possible cause: after cooler core dirty. Fix: inspect and clean.", quote: "Possible cause 3: After cooler core dirty", check: 1 },
+          { text: "Inspect and clean.", quote: "Resolution 3: Inspect & clean", check: 1 },
+          { text: "Possible cause: no after cooler on unit. Fix: install after cooler.", quote: "Possible cause 4: No after cooler on unit", check: 2 },
+          { text: "Install after cooler.", quote: "Resolution 4: Install after cooler", check: 2 },
+        ],
+        emax,
+        su.id,
+        "getting a lot of water in the air system",
+      );
+      expect(a.checks?.items).toHaveLength(6);
+      expect(a.checks?.items[2].text).toBe("Possible cause: after cooler core dirty. Fix: inspect and clean.");
+      expect(a.checks?.items[3].text.match(/install after cooler/gi)).toHaveLength(1);
+    });
   });
 
   it("uçtan uca: kontrol listesi eksiksiz, girişe satırın yalnız uyarısı çıkar, düzeltme turu gerekmez", async () => {
@@ -288,7 +409,7 @@ describe("tablo satırını anlatan madde düşmez (canlı v0.1.98, EMAX 'air pr
       { store: { load: async () => ({ productId: null, manualLocale: "en", chunks: emax }) }, provider, mod: "tam" },
     ))!;
     expect(cagri).toBe(1);
-    expect(a.checks?.items).toHaveLength(4);
+    expect(a.checks?.items).toHaveLength(10);
     expect(a.checks?.intro.endsWith("Air pressure is too low:")).toBe(true);
     expect(a.checks?.intro).toContain("lock out and tag out");
     expect(a.checks?.intro).not.toContain("Disassemble and clean solenoid");
