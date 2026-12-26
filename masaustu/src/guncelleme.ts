@@ -82,5 +82,8 @@ export function guncelleyiciKur(token: string): AppUpdater {
     token,
   });
   autoUpdater.autoDownload = false;
+  // Özel depo sağlayıcısı fark dosyasını (.blockmap) yanlış adresten ister; GitHub onun yerine kurulum dosyasının tamamını
+  // yollar ve ilerleme bildirilmez. Dosya büyüyünce `indir` bunu takılma sanıp iptal ediyordu (2026-12-26, v0.1.103 → v0.1.104).
+  autoUpdater.disableDifferentialDownload = true;
   return autoUpdater;
 }
