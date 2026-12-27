@@ -3,6 +3,7 @@
 //  - bilmiyorsa uydurmaz, servise aktarır (handoff);
 //  - riskte kırmızı uyarı + yetkili teknisyen;
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
+import { eksikAdimlariEkle } from "./eksik-adim";
 import { tablosuz } from "@/lib/manual/tablo";
 import { alintiMetni, MAX_ALINTI } from "./alinti-pencere";
 import { arizaSatirlari, arizaTablosuVar, aynenGeciyor, tabloSatirinda } from "./ariza-tablosu";
@@ -57,6 +58,7 @@ import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
 import { guncelKullanim, kullanimAlani } from "./kullanim";
 import {
   alintiKonumu,
+  birlestir,
   dayanakDenetle,
   kontrolMetni,
   metniParcala,
@@ -116,6 +118,7 @@ export interface AnswerDeps {
 export type TaniAdi =
   | "arama"
   | "eklenen_neden"
+  | "eklenen_adim" | "eklenen_adim"
   | "bolum_secimi"
   | "llm_adaylari"
   | "llm_cevabi"
@@ -149,6 +152,7 @@ function taniliSaglayici(p: LlmProvider, tani: NonNullable<AnswerDeps["tani"]>):
 export type TamOlay =
   | "duzeltme_kabul"
   | "neden_eklendi"
+  | "adim_eklendi" | "adim_eklendi"
   | "duzeltme_red"
   | "duzeltme_uzak_atif"
   | "tam_sinir_asildi"
@@ -1498,6 +1502,15 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         llmParcalari = [...llmParcalari, ...tamam.satirlar];
       }
     }
+    // Numaralı yordamın ortasında atlanan adım kılavuzdan aynen eklenir; emniyet taramasına da girer.
+    const adimli = ayniDil && parsed.alintili ? eksikAdimlariEkle(tamam?.parcalar ?? parsed.parcalar, d, birlestir, [req.question, ...earlier].join(" ")) : null;
+    if (adimli && adimli.eklenen.length > 0) {
+      d = adimli.d;
+      deps.izle?.("adim_eklendi");
+      deps.tani?.("eklenen_adim", JSON.stringify(adimli.eklenen));
+      for (const x of adimli.eklenen) hamaEkle(x);
+      llmParcalari = [...llmParcalari, ...adimli.eklenen.map((metin) => ({ metin, alinti: metin }))];
+    }
     const kullanilan = [...new Set([...parsed.used, ...d.dayanak])];
     // Sayı "aklama" koruması, ilk cevapta da (güvenlik incelemesi 2026-12-20, Ö2): kaynağı doğrulanmış her cümlenin sayısı o
     // cümlenin KENDİ parçasında geçmeli. Yalnızca atıf havuzunda aranırsa "Tighten the new nozzle to 8 Nm" (alıntı "2.5 Nm")
@@ -1516,11 +1529,15 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       const sayfalar = tamam.yazilamayan.flatMap((c) => [c.pageStart, c.pageEnd ?? c.pageStart]);
       eksikListe = msg.eksikListe(Math.min(...sayfalar), Math.max(...sayfalar));
     }
+    if (!eksikListe && adimli && adimli.yazilamayan.length > 0) {
+      const sayfalar = adimli.yazilamayan.flatMap((c) => [c.pageStart, c.pageEnd ?? c.pageStart]);
+      eksikListe = msg.eksikAdim(Math.min(...sayfalar), Math.max(...sayfalar));
+    }
     cumleKaynak = d.parcalar.filter((x) => x.tutuldu && x.metin !== "");
     used = kullanilan;
     llmUyarilari = parsed.warnings;
     llmYazdi = true;
-    return { ok: true, d, parcalar: tamam?.parcalar ?? parsed.parcalar };
+    return { ok: true, d, parcalar: adimli?.parcalar ?? tamam?.parcalar ?? parsed.parcalar };
   };
   /**
    * Kabul edilen kontrol listesinden numaralı bir madde atıldıysa liste eksiktir: kalan maddeler başka bir duruma ait olabilir

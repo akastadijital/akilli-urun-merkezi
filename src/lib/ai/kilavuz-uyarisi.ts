@@ -526,7 +526,9 @@ export function seritUyarilari(liste: KilavuzUyarisi[], n: number): { secilen: K
     if (u && sec.size < n) sec.add(u);
   };
   ekle(liste[0]);
-  ekle(liste.find((u) => enerjiKesmeUyarisi(u.metin)));
+  // Bekleme süresi söyleyen enerji kesme uyarısı önce ("after … a lapse of 5 minutes"): kısa olanı süreyi gizler (JUKI sigorta).
+  const enerji = liste.filter((u) => enerjiKesmeUyarisi(u.metin));
+  ekle(enerji.find((u) => /(?:wait|lapse|let|wart|bekle)[^.]{0,60}\d+\s*(?:minutes?|minuten?|dakika)|\d+\s*(?:minutes?|minuten?|dakika)[^.]{0,30}(?:elapse|wart|bekle)/i.test(u.metin)) ?? enerji[0]);
   for (const u of liste) if (u.turler.some((t) => ![...sec].some((s) => s.turler.includes(t)))) ekle(u);
   for (const u of liste) ekle(u);
   return { secilen: liste.filter((u) => sec.has(u)), kalan: liste.filter((u) => !sec.has(u)) };

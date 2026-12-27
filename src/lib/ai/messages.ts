@@ -43,6 +43,8 @@ interface Messages {
   arizaTablosu: (page: number, end?: number) => string;
   /** Arıza listesinde kılavuzdaki bütün nedenler yazılamadı. */
   eksikListe: (page: number, end?: number) => string;
+  /** Cevap numaralı yordamın bazı adımlarını atladı ve adımlar güvenle eklenemedi. */
+  eksikAdim: (page: number, end?: number) => string;
   /** Gösterilen numaralı yordam sınıra takılıp kesildi; devamı kılavuzun bu sayfasında. */
   yordamDevami: (page: number) => string;
   clarify: string;
@@ -97,6 +99,7 @@ export const messages: Record<Locale, Messages> = {
     denendi: "Bu adımları denediniz ve sorun sürüyor; aynı listeyi tekrarlamıyorum. Makineye daha fazla müdahale etmeyin, yetkili servise başvurun.",
     quote: (page, end) => `Kılavuzdan (sayfa ${sayfaAraligi(page, end)}):`,
     eksikListe: (page, end) => `[Kılavuzda bu belirti için başka olası nedenler de var. Arıza tablosuna bakın (sayfa ${sayfaAraligi(page, end)}).]`,
+    eksikAdim: (page, end) => `[Bu cevapta yordamın bazı adımları eksik; aradaki adımlar da atlanmış olabilir. İşe başlamadan önce yordamın tamamını kılavuzdan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
     arizaTablosu: (page, end) => `[Arıza tablosunun yalnızca bu belirtiyle ilgili satırları gösteriliyor. Belirti farklıysa tablonun tamamına kılavuzda bakın (sayfa ${sayfaAraligi(page, end)}).]`,
     yordamDevami: (page) => `[Yordamın devamı kılavuzun ${page}. sayfasında; okumadan işleme devam etmeyin.]`,
     tabloNotu: (page, end) => `[Tablo burada doğru gösterilemedi. Değerleri kılavuz PDF’indeki tablodan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
@@ -142,6 +145,7 @@ export const messages: Record<Locale, Messages> = {
     denendi: "You have tried these steps and the problem continues, so I will not repeat the same list. Do not attempt any further repairs; contact the authorized service.",
     quote: (page, end) => `From the manual (${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)}):`,
     eksikListe: (page, end) => `[The manual lists more possible causes for this symptom. See the troubleshooting table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual.]`,
+    eksikAdim: (page, end) => `[Some steps of this procedure are missing from this answer, possibly between the steps shown. Read the full procedure on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual before you start.]`,
     arizaTablosu: (page, end) => `[Only the rows of the troubleshooting table for this symptom are shown. If your symptom is different, see the full table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual.]`,
     yordamDevami: (page) => `[The procedure continues on page ${page} of the manual; read it before you continue.]`,
     tabloNotu: (page, end) => `[The table could not be shown correctly here. Read the values in the table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual PDF.]`,
@@ -187,6 +191,7 @@ export const messages: Record<Locale, Messages> = {
     denendi: "Sie haben diese Schritte durchgeführt und das Problem besteht weiterhin; ich wiederhole die Liste nicht. Greifen Sie nicht weiter in die Maschine ein, wenden Sie sich an den autorisierten Service.",
     quote: (page, end) => `Aus der Betriebsanleitung (${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)}):`,
     eksikListe: (page, end) => `[In der Betriebsanleitung stehen zu diesem Symptom weitere mögliche Ursachen. Lesen Sie die Störungstabelle auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
+    eksikAdim: (page, end) => `[In dieser Antwort fehlen einige Schritte des Ablaufs, möglicherweise auch zwischen den angezeigten Schritten. Lesen Sie vor Beginn den vollständigen Ablauf auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
     arizaTablosu: (page, end) => `[Aus der Störungstabelle werden nur die Zeilen zu diesem Symptom angezeigt. Bei einem anderen Symptom lesen Sie bitte die vollständige Tabelle auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
     yordamDevami: (page) => `[Der Ablauf wird auf Seite ${page} der Betriebsanleitung fortgesetzt; lesen Sie dort weiter, bevor Sie fortfahren.]`,
     tabloNotu: (page, end) => `[Die Tabelle konnte hier nicht korrekt wiedergegeben werden. Bitte lesen Sie die Werte in der Tabelle auf ${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung (PDF) ab.]`,
