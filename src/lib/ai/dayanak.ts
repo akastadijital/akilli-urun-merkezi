@@ -184,6 +184,22 @@ const GIRIS_KOK = new Set(
   "check checks verify try kontrol edin deneyin sirayla sunlari prufen uberprufen nacheinander folgendes points items order".split(" ").map(stem),
 );
 
+/**
+ * Adımları duyuran, kendisi adım olmayan cümle (canlı v0.1.107, 3M kayış: iki doğru cevap yalnız bu cümle yüzünden reddedildi).
+ * Dar liste: tek iş fiili + parça adı + "as follows:". İçinde başka bir şey (koşul, önkoşul, araç, kim yapar, sayı) varsa cümle
+ * sessizce düşürülmez: "Relieve the air pressure and proceed as follows:" önlemi kaybettirirdi (güvenlik denetimi 2026-12-28).
+ */
+const YORDAM_GIRISI =
+  /^(?:to )?(?:(?:replace|change|swap|install|fit|adjust|clean) (?:the|your|a) |(?:ersetzen|wechseln|tauschen|reinigen) sie (?:den|die|das) )((?:\p{L}+ ){1,4})(?:as follows|with these steps|wie folgt)\s*:$/u;
+function yordamGirisi(metin: string): boolean {
+  const m = YORDAM_GIRISI.exec(normalize(maddesiz(metin)).trim());
+  return (
+    !!m &&
+    !/\b(?:and|or|then|for|with|without|when|if|while|only|by|before|after|not|no|off|on|live|running|und|oder|dann|mit|ohne|wenn|nur|bei|vor|nach|nicht)\b/.test(m[1]) &&
+    !ATLATMA.test(normalize(metin))
+  );
+}
+
 /** Cümle bir iş yaptırıyor mu (cevap dili bilinmiyorsa üç dilde de bakılır: şüphede emir sayılır). */
 function emirMi(m: string, dil?: Dil): boolean {
   return dil ? talimatMi(m, dil) : (["tr", "en", "de"] as const).some((d) => talimatMi(m, d));
@@ -1691,6 +1707,11 @@ export function dayanakDenetle(
     const metin = p.metin.trim();
     // Yalnızca madde işareti ya da etiketten oluşan parça ("Check 1:", "2.") içerik değildir: boş sayılır, atılan sayılmaz.
     if (!metin || !maddesiz(metin)) {
+      sonuclar.push({ metin: "", tutuldu: false, giris: false });
+      continue;
+    }
+    // "Replace the drive belt as follows:" alıntısız: iddiası sonraki adımlarda. Yazılmaz, ama doğru yordamı da reddettirmez.
+    if (!p.alinti?.trim() && yordamGirisi(metin)) {
       sonuclar.push({ metin: "", tutuldu: false, giris: false });
       continue;
     }

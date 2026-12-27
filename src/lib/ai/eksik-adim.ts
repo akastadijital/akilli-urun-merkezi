@@ -60,6 +60,15 @@ const yonCelisir = (adim: string, baska: string) => {
   return (YUKARI.test(a) && !ASAGI.test(a) && ASAGI.test(b)) || (ASAGI.test(a) && !YUKARI.test(a) && YUKARI.test(b));
 };
 
+/**
+ * Yordamın ortasında enerjiyi/havayı kesen adım. Yalnız o yerdeki bir kesme cümlesi anlatmış sayılır: "Turn air and electrical
+ * supply on" ya da baştaki genel "turn off …" uyarısı, sonradan açılan havayı kestirmez (canlı v0.1.107, 3M kayış).
+ */
+const KESME = /\b(?:shut|turn|switch)(?:ed|ing)? (?:\w+ ){0,5}off\b|\b(?:disconnect|unplug|depressuri[sz]e|bleed)\w*\b|\brelease (?:\w+ ){0,3}pressure\b/;
+
+/** Kesilen kaynağın adı: "elektriği kapatın" cümlesi "havayı kapatın" adımını anlatmaz. */
+const ENERJI_ADI = /\b(?:air|electric|power|oil|water|gas|hydraulic|pressure|steam)/g;
+
 export interface AdimliCevap {
   parcalar: CevapParcasi[];
   d: DayanakSonucu;
@@ -94,6 +103,12 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
       const eksik = liste.slice(ilk, son + 1).filter((a, i) => {
         if (yerler[ilk + i] >= 0) return false;
         const k = kokler(a.metin);
+        if (KESME.test(duz(a.metin))) {
+          const once = Math.max(...yerler.slice(0, ilk + i));
+          const sonraki = yerler.slice(ilk + i + 1).find((y) => y >= 0) ?? Infinity;
+          const enerji = normalize(a.metin).match(ENERJI_ADI) ?? [];
+          return !s.some((x, j) => j > once && j < sonraki && x.tutuldu && enerji.every((e) => (normalize(x.metin).match(ENERJI_ADI) ?? []).includes(e)) && KESME.test(duz(x.metin)) && k.filter((w) => kokler(x.metin).includes(w)).length >= k.length * 0.5);
+        }
         // Başka alıntıyla zaten anlatılmış adım: tek cümlede çoğu ("5 dakika bekleyin, sonra arka kapağı çıkarın" ~ "Open the cover
         // referring to removing the rear cover"; ikinci kez ve beklemeden önce yazılmaz) ya da cevabın bütününde neredeyse hepsi.
         // Karşıt iş ("Loosen …" ~ "Tighten …") adımı anlatmaz.

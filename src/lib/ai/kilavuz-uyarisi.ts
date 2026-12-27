@@ -513,14 +513,41 @@ export function enerjiKesmeUyarisi(metin: string): boolean {
   );
 }
 
+/** Bekleme süresi söyleyen uyarı. */
+const SURELI = /(?:wait|lapse|let|wart|bekle)[^.]{0,60}\d+\s*(?:minutes?|minuten?|dakika)|\d+\s*(?:minutes?|minuten?|dakika)[^.]{0,30}(?:elapse|wart|bekle)/i;
+/** Kısa uyarı yalnız elektriği kesiyorsa kapsanır: "Shut off the gas supply." başka bir kaynaktır. */
+const ELEKTRIK_KES = /^(?!.* (?:gas|water|fuel|oil|steam|hydraul\w*|pneumat\w*|wasser|dampf|druck\w*|su|gaz\w*|yakit) ).* (?:power|strom\w*|netz\w*|elektri\w*|electric\w*|guc\w*|salter\w*) /;
+/** Uyarıyı belli bir işe, koşula ya da başka bir eyleme bağlayan sözcük. */
+const ISE_BAGLI = / (?:before|after|when|while|until|if|and|then|only|never|not|plug|unplug|disconnect|lock|tag|air|bevor|vor|nach|wenn|und|erst|nicht|once|sonra|ve|eger|asla) /;
+
 /**
  * Şeride en çok `n` uyarı (emniyet incelemesi 2026-12-15, Ö1): sıraya bakmadan ilk n'i almak, gösterilenler arasında olduğu için
  * önkoşul eklenmesini bastırmış enerji kesme (LOTO) uyarısını düşürebiliyordu. Öncelik: listenin ilki (önkoşul ya da LLM'in ilk
  * seçimi), ilk enerji kesme uyarısı, henüz kapsanmamış risk türü, kalanlar. Gösterim sırası listedeki sıradır. Düşenler `kalan`da
  * (şerit sayfalarını "kılavuzda başka uyarılar da var" diye yazar).
  */
-export function seritUyarilari(liste: KilavuzUyarisi[], n: number): { secilen: KilavuzUyarisi[]; kalan: KilavuzUyarisi[] } {
+export function seritUyarilari(liste: KilavuzUyarisi[], n: number, cevap = ""): { secilen: KilavuzUyarisi[]; kalan: KilavuzUyarisi[] } {
   if (liste.length <= n) return { secilen: liste, kalan: [] };
+  // Cevapta zaten yazan uyarı yer kaplamaz: canlı v0.1.107, JUKI sigorta: "Press the OFF button …" (cevabın 1. adımı) yüzünden
+  // "Be sure to remove the fuses after LED 3 has completely gone out" şeride sığmıyordu. Aynen, tek cümlede aranır.
+  if (cevap) {
+    const yalin = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+    const cumle = cumleler(cevap).map(yalin);
+    const yazili = (u: KilavuzUyarisi) => {
+      // Bitişik ve olumsuzsuz: sözcük torbası "do not run; touch the belt" cümlesini "do not touch the belt" sayardı.
+      const k = yalin(u.gosterim ?? u.metin);
+      // "Gücü kapatın"dan ibaret uyarıyı, süresini de söyleyen enerji kesme uyarısı kapsar.
+      if (enerjiKesmeUyarisi(u.metin) && k.trim().split(" ").length <= 14 && !ISE_BAGLI.test(k) && ELEKTRIK_KES.test(k) && liste.some((x) => x !== u && enerjiKesmeUyarisi(x.metin) && SURELI.test(x.metin))) return true;
+      return k.trim() !== "" && cumle.some((c) => c.includes(k) && !/ (?:not|never|no|don t|nicht|nie|kein\w*|asla) /.test(c.slice(0, c.indexOf(k) + 1)));
+    };
+    const yazilmayan = liste.filter((u) => !yazili(u));
+    const r = yazilmayan.length >= n && yazilmayan.length < liste.length ? seritUyarilari(yazilmayan, n) : null;
+    // Yalnız önkoşul ya da yasak söyleyen uyarı öne geçer: "nozul sıcaktır" yerine "kablolar kolay kopar" gösterilmez.
+    const eski = seritUyarilari(liste, n).secilen;
+    if (r && (!eski.some((u) => enerjiKesmeUyarisi(u.metin)) || r.secilen.some((u) => enerjiKesmeUyarisi(u.metin))) && r.secilen.some((u) => !eski.includes(u) && /\b(?:after|until|before|unless|do not|don't|never|must not|erst|nachdem|bevor|nicht|nie|sonra|once|asla)\b/.test(normalize(u.gosterim ?? u.metin)))) {
+      return { secilen: r.secilen, kalan: liste.filter((u) => !r.secilen.includes(u)) };
+    }
+  }
   const sec = new Set<KilavuzUyarisi>();
   const ekle = (u?: KilavuzUyarisi) => {
     if (u && sec.size < n) sec.add(u);
@@ -528,7 +555,7 @@ export function seritUyarilari(liste: KilavuzUyarisi[], n: number): { secilen: K
   ekle(liste[0]);
   // Bekleme süresi söyleyen enerji kesme uyarısı önce ("after … a lapse of 5 minutes"): kısa olanı süreyi gizler (JUKI sigorta).
   const enerji = liste.filter((u) => enerjiKesmeUyarisi(u.metin));
-  ekle(enerji.find((u) => /(?:wait|lapse|let|wart|bekle)[^.]{0,60}\d+\s*(?:minutes?|minuten?|dakika)|\d+\s*(?:minutes?|minuten?|dakika)[^.]{0,30}(?:elapse|wart|bekle)/i.test(u.metin)) ?? enerji[0]);
+  ekle(enerji.find((u) => SURELI.test(u.metin)) ?? enerji[0]);
   for (const u of liste) if (u.turler.some((t) => ![...sec].some((s) => s.turler.includes(t)))) ekle(u);
   for (const u of liste) ekle(u);
   return { secilen: liste.filter((u) => sec.has(u)), kalan: liste.filter((u) => !sec.has(u)) };

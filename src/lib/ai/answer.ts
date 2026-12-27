@@ -2142,7 +2142,16 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     // alıntıda da aranır (TR/DE cevap; alıntı yoksa her parça yeter). Yalnız ekler; genel adlar ("machine") parça sayılmaz.
     // Başka uyarı seçilmiş olsa da eklenir (sınav v0.1.94: genel "yüksek hızda döner" uyarısı kanca uyarısını bastırıyordu);
     // o durumda farklı dildeki joker sayılmaz ve gösterilende aynı parçaya el uyarısı varsa eklenmez.
-    if (cevapTalimatlari.length > 0) {
+    // Soru elin parçaya yaklaştığını söylüyorsa cevap yalnız süre/ölçü verse de eklenir (canlı v0.1.107: "how long do i keep the
+    // paper under the hook" → "five seconds"; "feeding by hand how much gap" → "460 mm": iki cevap da el uyarısızdı).
+    const soruN = ayniDil && llmYazdi ? ` ${normalize(req.question)} ` : "";
+    const elleSoru = /\b(?:by hand|von hand|per hand|elle|elimle)\b/.test(soruN);
+    const soruKok = new Set(tokenize(soruN).map(stem));
+    const soruElYakin = (u: KilavuzUyarisi, ad: string) =>
+      soruN !== "" &&
+      (new RegExp(`\\b(?:under|underneath|into|inside|behind|between|near|close to)\\s+(?:the\\s+)?${ad}(?:s|es)?\\b`).test(soruN) ||
+        (elleSoru && EL_SOZU.test(normalize(u.metin)) && new Set(tokenize(u.metin).map(stem).filter((k) => k.length >= 3 && k !== "hand" && soruKok.has(k))).size >= 2));
+    if (cevapTalimatlari.length > 0 || soruN !== "") {
       const varOlan = gosterilen;
       const isMetni = ` ${normalize([...cevapTalimatlari, ...cevapTalimatlari.map(talimatAlintisi)].join(" "))} `;
       // Farklı dilde cevap ve kılavuz alıntısı yok: nesne karşılaştırılamaz, şüphede uyar (güvenlik denetimi 2026-12-19, madde 4).
@@ -2153,7 +2162,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
           (varOlan.length === 0 || (EL_SOZU.test(normalize(u.metin)) && !varOlan.some((v) => EL_SOZU.test(normalize(v.metin))))) &&
           ilgili(u) &&
           satirUygun(u) &&
-          temasNesneleri(u.metin).some((ad) => joker || new RegExp(`\\b${ad}(?:s|es)?\\b`).test(isMetni)),
+          temasNesneleri(u.metin).some((ad) => joker || new RegExp(`\\b${ad}(?:s|es)?\\b`).test(isMetni) || soruElYakin(u, ad)),
       );
       if (el.length > 0) {
         gosterilen = tekil([...varOlan, ...(varOlan.length > 0 ? el.slice(0, 1) : el)]);
@@ -2174,7 +2183,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   }
   // Şerit en çok `serit` uyarı gösterir: ilk uyarı, enerji kesme (LOTO) ve farklı risk türleri öncelikli; düşenlerin sayfası
   // şeritte "kılavuzda başka uyarılar da var" diye yazar (emniyet incelemesi 2026-12-15, Ö1).
-  const seritSecimi = seritUyarilari(gosterilen, serit);
+  const seritSecimi = seritUyarilari(gosterilen, serit, ayniDil && llmYazdi ? body : "");
   gosterilen = seritSecimi.secilen;
   if (beklemeli) {
     const b = beklemeli;
