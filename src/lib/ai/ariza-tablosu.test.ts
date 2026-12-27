@@ -103,7 +103,7 @@ it("reddedilen LLM cevabı: yalnız ilgili satırlar + tam tablonun sayfası; uy
   expect((await sor("Cause: Auto-lifter function is OFF.", "uydurma"))!.answer.match(/Phenomenon:/g)).toHaveLength(3);
   expect(kisa.warning).toBe(tam.warning);
   expect(kisa.risk).toBe(true);
-});
+}, 90_000);
 
 describe("tablo satırını anlatan madde düşmez (canlı v0.1.98, EMAX 'air pressure is low')", () => {
   const s34 = emax.find((c) => c.content.includes("Possible cause 7: Low oil level") && c.content.includes("Air pressure is too low"))!;

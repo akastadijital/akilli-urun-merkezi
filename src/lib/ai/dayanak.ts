@@ -79,7 +79,7 @@ const DURAK = new Set(
  */
 const kok = (w: string) => stem(w.length === 5 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, 4) : w);
 function kokler(t: string): string[] {
-  const n = normalize(t);
+  const n = normalize(t).replace(/\b(left|right)[- ](?=hand(?:ed)?\b)/g, "$1").replace(/\bmax(?:imum)?\b\.?|\bhochstwert\b/g, "maximal ").replace(/\baus(?:ge|zu)schalt/g, "ausschalt").replace(/\bsti?\/min\b/g, "stiche minute");
   const sozcuk = (n.match(/\p{L}{4,}/gu) ?? []).filter((w) => !DURAK.has(w)).map(kok);
   const sayi = n.match(/\d+(?:[.,]\d+)?/g) ?? [];
   return [...sozcuk, ...sayi.map((s) => s.replace(",", "."))];
@@ -236,9 +236,14 @@ const OLUMSUZ =
 const AMAC_KACIN =
   /(^|[.!?:;\n]\s*|\b(?:notice|note|caution|warning|important|danger|attention)\b\s*[:\-–—]?\s*)(?:in order to|so as to|to) avoid\b([^,.;:!?\n]{1,80}),/g;
 /** Amaç öbeğinde sonuç bildiren -ing sözcükleri ("To avoid overheating,", "To avoid injury from moving parts,"). */
+/** "Um durch plötzliches Anlaufen verursachte Verletzungen zu vermeiden, …": amaç; eylemden kaçınma ("Um Berührung … zu vermeiden") yasaktır. */
+const AMAC_UM = /\bum\b([^,.;:!?\n]{1,160}) zu (?:vermeiden|verhindern|verhuten)\s*,/g;
+const UM_EYLEM = /\b(?:beruhr\w*|kontakt\w*|anfass\w*|(?:hinein|ein)?greif\w*|offn\w*)\b/;
+/** "… must be parallel so that wood does not bind": istenmeyen sonuç; "so that you do not touch …" yasak kalır. */
+const AMAC_SO_THAT = /\bso that (?!you\b|your\b|hands?\b|fingers?\b|no one\b)(?:\w+ ){1,4}(?:does|do|will|can|cannot) not\b[^,.;:!?\n]*/g;
 const SONUC_ING = new Set(["overheating", "hearing", "moving", "rotating", "flying", "falling", "clogging", "jamming", "freezing", "rusting", "tipping", "slipping"]);
 function amacSil(n: string): string {
-  return n.replace(AMAC_KACIN, (tam: string, bas: string, obek: string) => {
+  return n.replace(AMAC_UM, (tam: string, obek: string) => (UM_EYLEM.test(obek) ? tam : " ")).replace(AMAC_SO_THAT, " ").replace(AMAC_KACIN, (tam: string, bas: string, obek: string) => {
     const eylem = (obek.match(/\p{L}+/gu) ?? []).some(
       (w) => /^(?:contact\w*|touch\w*|reach\w*)$/.test(w) || (/ing$/.test(w) && !SONUC_ING.has(w)),
     );
@@ -257,7 +262,7 @@ const TR_SIFAT = /\b(?:paslanmaz|sizdirmaz|kaymaz|yapismaz)\b/g;
 const NUMARA_ADI = /(?<=\b(?:parca|referans|seri|siparis|stok|katalog|sekil|tablo|part|reference|ref|serial|order|catalog)\s)no\s*:?\s*(?=\d)/g;
 const TR_SONUC_AMAC =
   /\b(?:dokul|sikis|devril|tas|bozul|paslan|tikan|asin|yipran|kirlen|kiril|catla|kay|isin|don|yaralan|(?:hasar|zarar) gor)m[ae]m[ae](?:s[ıi]|n[ıi]z) icin\b/g;
-const yasakSayilmayan = (n: string) => n.replace(TR_SIFAT, " ").replace(NUMARA_ADI, "nr ").replace(TR_SONUC_AMAC, " ");
+const yasakSayilmayan = (n: string) => n.replace(/^\s*not shown\b|\bnot shown\b(?=\s+\p{L})/gu, " ").replace(TR_SIFAT, " ").replace(NUMARA_ADI, "nr ").replace(TR_SONUC_AMAC, " ");
 const olumsuz = (t: string) => OLUMSUZ.test(yasakSayilmayan(amacSil(normalize(t).replace(/[’]/g, "'"))));
 /**
  * "setting No. 47", "nut No.2", "No. i 1" → "nr 47". Yalnızca önünde bir sözcük varsa: cümle başındaki "No. 240 V units are
@@ -579,10 +584,14 @@ const BAGLAC = new Set(
   "and or but then if when unless while until before after because so und oder aber dann wenn falls bevor nachdem weil ve veya ama ancak eger sonra once".split(" "),
 );
 
+/** Alıntının söylediğini cümleye bağlayan, kendi başına iddia taşımayan fiiller ("The side gearbox takes 3 qts", "beträgt 7 mm"). */
+const NOTR_KOK = new Set("ensure takes leave gives betragt betragen sicherstellen sicherzustellen vergewissern because caused causing".split(" ").map(kok));
+
 /** Cümlenin içerik köklerinin kaçta kaçı referansta geçiyor (0-1). */
 function ortusme(metin: string, referans: Set<string>): number {
   // "olup olmadığına bakın" durumu sorar, içerik taşımaz: "Fişin prize takılı olup olmadığına bakın; …" (Çözüm: "Fişi prize takınız").
-  const k = kokler(normalize(maddesiz(metin)).replace(/\bolup olmadig\p{L}*(?:\s+(?:bakin|kontrol edin)(?:iz)?)?/gu, " "));
+  const hepsi = kokler(normalize(maddesiz(metin)).replace(/\bolup olmadig\p{L}*(?:\s+(?:bakin|kontrol edin)(?:iz)?)?/gu, " "));
+  const k = hepsi.filter((w) => referans.has(w) || !NOTR_KOK.has(w));
   if (k.length === 0) return 1;
   return k.filter((w) => referans.has(w)).length / k.length;
 }
@@ -775,7 +784,7 @@ function sayilar(t: string): Set<string> {
  * karşıtı taşımıyor ("Add coolant while the engine is cold" alıntısıyla "Add coolant while the engine is warm"; kök torbası
  * tutar, anlamı terstir). Her alıntılı cümleye uygulanır (güvenlik incelemesi 2026-12-21).
  */
-function karsitDegisim(metin: string, alinti: string): boolean {
+export function karsitDegisim(metin: string, alinti: string): boolean {
   const a = sozcukler(alinti);
   const m = sozcukler(maddesiz(metin));
   const mBicim = new Set([...m].map(karsitBicim));
@@ -1006,6 +1015,176 @@ function emirTersine(metin: string, alinti: string): boolean {
     const gecen = cumleler.filter((x) => k.test(x));
     return gecen.length > 0 && gecen.every((x) => !olumsuzSinif(x).has("ana"));
   });
+}
+
+/** Cümle parçasının içerik köklerinin hepsi referansta (en az bir kök). */
+const hepsiGecer = (t: string, ref: Set<string>, oran = 1) => {
+  const k = kokler(t).filter((w) => !NOTR_KOK.has(w));
+  return k.length > 0 && k.filter((w) => ref.has(w)).length >= k.length * oran;
+};
+const SONRA_YAN = /\b(?:after|nachdem)\b/;
+const ONCE_YAN = /\b(?:before|bevor|vorher|vor (?:dem|der|den))\b/;
+/** "Never remove … until the tines have stopped": önce A, sonra B. */
+const ASLA_KADAR = /^\s*(?:never|do not|don't)\b([^.;:]*?)\b(?:until|before)\b([^.;:]*)[.;]?\s*$/;
+/**
+ * Aynı sıra başka bağlaçla: "Remove the cover after turning OFF the power" = "Before removing the cover, turn OFF the power";
+ * "nachdem Sie den Netzschalter ausgeschaltet haben" = "Vorher den Netzschalter ausschalten"; "Never remove … until X" = "X before
+ * removing …" (canlı sınav v0.1.106: JUKI'de 12 doğru önlem cümlesi "karşıt sözcük" ya da "yasak" diye reddedildi). Önce yapılacak
+ * iş alıntının "after/until" yan cümlesinden gelmeli; "Before turning OFF the power, remove the cover" geçmez.
+ */
+export function siraDonusumu(metin: string, alinti: string): "sonra" | "asla" | null {
+  const rakam = (t: string) => t.replace(/\b(?:two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty)\b/g, (w) => String({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30 }[w]));
+  const m = rakam(normalize(maddesiz(metin))).replace(/[’]/g, "'").replace(/[.!]\s*$/, "").replace(/^vorher\s*:/, "vorher ");
+  const a = amacSil(rakam(normalize(alinti)).replace(/[’]/g, "'"));
+  if (/[.!?;]/.test(m.replace(/\d[.,]\d/g, "0")) || !ONCE_YAN.test(m) || SONRA_YAN.test(m) || (m.match(new RegExp(ONCE_YAN.source, "g")) ?? []).length > 1) return null;
+  const asla = ASLA_KADAR.exec(a);
+  const i = a.search(SONRA_YAN);
+  if (!asla && (i < 0 || olumsuz(a))) return null;
+  // Alıntıda önce yapılan iş (yan cümle) ve sonra yapılan iş.
+  const onceIs = asla ? asla[2] : a.slice(i).replace(SONRA_YAN, " ").split(/[;.](?=\s|$)/)[0].concat(" ");
+  const sonraIs = asla ? asla[1] : a.replace(onceIs.trim(), " ");
+  // "after the tines stop and then remove the guard": yan cümle sonraki işi de taşıyor, hangisinin önce olduğu okunamaz.
+  // "After turning off the power, remove the cover": iki iş virgülle ayrılmış, sınırı kesin değil. Almanca "…, daß …" yan cümlenin içidir.
+  if (!asla && /,/.test(onceIs) && !/\bnachdem\b/.test(a)) return null;
+  if (/\b(?:then|dann|danach|anschliessend)\b/.test(onceIs) || /\band (?:remove|open|start|run|turn|press|lift|pull|loosen|raise|reach|operate)\b/.test(onceIs)) return null;
+  // Almancada yan cümle virgülden sonra "daß/dass …" ile sürer.
+  const onceRef = new Set(kokler(asla ? onceIs : `${onceIs} ${/\bnachdem\b/.test(a) ? a.slice(i) : ""}`));
+  const sonraRef = new Set(kokler(sonraIs));
+  const k = m.search(ONCE_YAN);
+  const bag = ONCE_YAN.exec(m)![0];
+  let yan = "";
+  let ana: string;
+  if (bag === "vorher") ana = m.replace("vorher", " ");
+  else if (k <= 2) {
+    const v = m.indexOf(",");
+    // "Vor dem Einstellen den Netzschalter ausschalten": yan öbek tek ad.
+    const parca = v > 0 && !/^vor /.test(bag) ? [m.slice(k + bag.length, v), m.slice(v + 1)] : /^vor /.test(bag) ? [m.slice(k + bag.length).trim().split(" ")[0], m.slice(k + bag.length).trim().split(" ").slice(1).join(" ")] : null;
+    if (!parca) return null;
+    [yan, ana] = parca;
+  } else [ana, yan] = [m.slice(0, k), m.slice(k + bag.length)];
+  // Önlemin süresi düşemez; açma/kapama yönü değişemez.
+  const olcu = (t: string) => (t.match(/\d+(?:[.,]\d+)?\s*\p{L}*/gu) ?? []).map((x) => x.replace(/\s+/g, "")).sort().join("|");
+  const yonler = (t: string) => (t.match(/\b(?:on|off)\b/g) ?? []).join("|");
+  if (olcu(onceIs) !== olcu(ana) || yonler(onceIs) !== yonler(ana)) return null;
+  const acma = /einschalt|eingeschalt|\bschalt\w*\b[^.]*\b(?:ein|an)\b/;
+  if (acma.test(ana) && !acma.test(a)) return null;
+  const sirasiz = (t: string) => t.replace(/\b(?:before|after|until|vorher|nachdem|bevor|vor|nach|erst)\b/gi, " ");
+  if (karsitDegisim(sirasiz(m), sirasiz(a))) return null;
+  // İki yönlü: LLM önkoşula iş ekleyemez, önkoşulun bir işini de düşüremez.
+  const yalin = (t: string) => t.replace(/\b(?:dass|dab|daß|warten|bis|sich|haben|wait\w*|lapse|elapsed?|make sure|check|turn\w*|that|have|been)\b/g, " ");
+  if (olumsuz(ana) || !hepsiGecer(yalin(ana), onceRef) || !hepsiGecer(yalin(onceIs), new Set(kokler(ana)), 0.8)) return null;
+  // Yan cümledeki iş alıntının sonraki işi olmalı; Almanca "Vor dem Einstellen" genel addır, yalnızca önceki iş olamaz.
+  if (yan && kokler(yan).some((w) => onceRef.has(w) && !sonraRef.has(w))) return null;
+  if (yan && !/^vor /.test(bag) && !hepsiGecer(yan, sonraRef, 0.6)) return null;
+  return asla ? "asla" : "sonra";
+}
+
+/** Alıntı parçasında koşul ya da sıra var ama cümlede yok: parça tek başına cümleyi dayandırmaz. */
+const kosulDuser = (parca: string, metin: string) => {
+  const [p, m] = [normalize(parca), normalize(metin)];
+  return (SART.test(p) && !SART.test(m)) || (SIRALI.test(p) && !SIRALI.test(m) && !ONCE_YAN.test(m));
+};
+/**
+ * Alıntı birden çok cümle taşıyor ve LLM cümlesi yalnızca olumlu olanı anlatıyorsa o cümle ("NEVER use a dull blade. A dull blade
+ * should be replaced or re-sharpened."); ya da alıntının ardındaki bildirim yan cümlesi olumsuzsa öncesi ("has been pre-set at 1.9
+ * amps and requires no further maintenance"). Yasak emri ("… and do not open") ve öncesindeki yasak her zaman kalır.
+ */
+export function olumluAlintiCumlesi(metin: string, alinti: string): string | null {
+  const cumle = alinti.split(/(?<=[.!?])\s+(?=\p{Lu})/u).map((x) => x.trim()).filter(Boolean);
+  const adaylar = cumle.length > 1 && !cumle.some((x) => /:$/.test(x)) ? [...cumle] : [];
+  // Atılan yasak cümlesi LLM cümlesini en az o kadar taşıyorsa ("Use a dull blade." ~ "NEVER use a dull blade.") anlatılan odur.
+  const soz = [...new Set(duz(maddesiz(metin)).trim().split(" "))];
+  const pay = (x: string) => soz.filter((w) => duz(x).includes(` ${w} `)).length;
+  const yasaklar = cumle.filter((x) => olumsuzSinif(x).size > 0);
+  // Yasağın fiili ("NEVER use …") LLM cümlesinde geçiyorsa o iş anlatılıyordur.
+  const yasakIsi = (y: string) => {
+    const f = /\b(?:do not|don't|never|must not|should not)\s+(?:ever\s+)?([a-z]{2,})\b/.exec(normalize(y).replace(/[’]/g, "'"))?.[1];
+    return f ? soz.includes(f) : kokler(y).filter((w) => kokler(metin).includes(w)).length >= 2;
+  };
+  const ve = /^(.{12,}?)\s*,?\s+(?:and|und)\s+(.+)$/iu.exec(cumle.length === 1 ? alinti : "");
+  if (ve && olumsuz(ve[2]) && !HUCRE_YASAK.test(normalize(ve[2])) && !emirMi(ve[2]) && !emirMi(ve[1]) && /\b(?:is|are|was|were|has|have|ist|sind|wurde|hat)\b/i.test(ve[1])) adaylar.push(ve[1]);
+  return (
+    adaylar.find((x) => olumsuzSinif(x).size === 0 && yasaklar.every((y) => cumle.length === 1 || (pay(y) < pay(x) && !yasakIsi(y))) && kokler(x).length >= 2 && !kosulDuser(x, metin) && ortusme(metin, new Set(kokler(x))) >= 0.8 && !karsitDegisim(metin, x)) ?? null
+  );
+}
+
+/** Bağlamla (başlık, satır etiketi, liste girişi) ölçümde cümlenin köklerinin en az bu oranı tutmalı. */
+const BAGLAM_ESIK = 0.75;
+/** Komşu cümlelerle ölçümde eşik ve pencere uzunluğu. */
+const PENCERE_ESIK = 0.8;
+const PENCERE_SINIR = 450;
+/** LLM cümlesinin her yan cümlesi pencerenin TEK bir cümlesinde bulunmalı: komşu cümlenin fiili bu cümlenin nesnesine takılamaz. */
+const yanCumleleriTutar = (metin: string, pencere: string) => {
+  const cumle = pencere.split(/(?<=[.!?])\s+/).map((x) => new Set(kokler(x)));
+  return maddesiz(metin)
+    .split(/[,;:]\s|\s(?:and|und|ve|then|dann)\s/)
+    .filter((y) => kokler(y).length > 0)
+    .every((y) => cumle.some((x) => ortusme(y, x) >= PENCERE_ESIK));
+};
+/** Alıntının konusunu söyleyen bağlam: bölüm başlığı, satırın baş etiketi ("DDL-8700L: …") ve maddenin giriş satırı ("… At least:"). */
+function alintiBaglami(alinti: string, c: ChunkRecord): string | null {
+  const a = duz(alinti);
+  const satirlar = c.content.split("\n");
+  const yer = satirlar.flatMap((x, i) => (duz(x).includes(a) ? [i] : []));
+  if (yer.length !== 1) return null;
+  const satir = satirlar[yer[0]];
+  const etiket = /^([^:|]{2,60}):\s/.exec(satir)?.[1] ?? "";
+  // Satırda aynı aileden birden çok model varsa baştaki etiket alıntının modeli olmayabilir.
+  const aile = /^\p{Lu}{2,}/u.exec(etiket)?.[0];
+  if (aile && new Set(satir.match(new RegExp(`${aile}[-\\s]?\\d[\\w-]*`, "g")) ?? []).size > 1) return null;
+  let giris = "";
+  if (/^\s*[•*\-–]/.test(satir))
+    for (let i = yer[0] - 1; i >= 0; i--) {
+      if (/^\s*[•*\-–]/.test(satirlar[i])) continue;
+      if (/:\s*$/.test(satirlar[i]) && satirlar[i].length <= 120) giris = satirlar[i];
+      break;
+    }
+  return `${c.sectionTitle}. ${etiket}. ${giris}`;
+}
+/** Alıntıyı içeren cümle ile hemen önceki ve sonraki cümlelerin kesintisiz pencereleri (tablo ve bozuk metin yok). */
+function pencereler(alinti: string, c: ChunkRecord): string[] {
+  const cumle = c.content.replace(/\n(?=\p{Ll})/gu, " ").split(/(?<=[.!?:])\s+(?=["“(]?\p{Lu}|\d{1,2}[.)]\s|[•⚠])|\n+/u).map((x) => x.trim()).filter(Boolean);
+  const a = duz(alinti).trim();
+  const yer = cumle.flatMap((x, i) => (duz(x).includes(` ${a} `) ? [i] : []));
+  if (yer.length !== 1) return [];
+  const i = yer[0];
+  const uygun = (x: string) => !/[|\uFFFD⚠]/.test(x) && x.length <= PENCERE_SINIR && !/^[^.]{2,40}:\s/.test(x);
+  return [[i, i + 1], [i, i + 2], [i - 1, i], [i - 1, i + 1], [i - 2, i]]
+    .filter(([b, e]) => b >= 0 && e < cumle.length && cumle.slice(b, e + 1).every((x) => /[.!?]["”)]?$/.test(x)))
+    .map(([b, e]) => cumle.slice(b, e + 1).join(" "))
+    .filter(uygun);
+}
+
+/** Nesnesi önceki cümlede olan yasak ("DO NOT place them in the dishwasher"): önceki en çok üç cümle. */
+const NESNE_ZAMIRI = /\b(?:them|it|sie|bunlari|onlari)\b/;
+function zamirNesnesi(alinti: string, c: ChunkRecord): string {
+  const yer = c.content.indexOf(alinti.trim());
+  if (yer < 0 || !NESNE_ZAMIRI.test(normalize(alinti)) || c.content.indexOf(alinti.trim(), yer + 1) >= 0) return "";
+  return c.content.slice(0, yer).split(/(?<=[.!?\uFFFD])\s+/).filter((x) => sozcukSayisi(x) > 1).slice(-3).join(" ");
+}
+/** Yasaklanan iş iki tarafta da aynı fiil: önceki cümlenin fiili ("dry them using a cloth") yasağa taşınamaz. */
+const yasakFiiliAyni = (metin: string, alinti: string) => {
+  const f = (t: string) => /\b(?:do not|don't|never|must not|should not)\s+(?:ever\s+)?([a-z]{2,})\b/.exec(normalize(t).replace(/[’]/g, "'"))?.[1]?.replace(/^put$/, "place");
+  return !!f(metin) && f(metin) === f(alinti);
+};
+/** Cümledeki ürün adı ("The Original Prusa MINI+"), alıntının parçasında aynen geçiyorsa içerik ölçümüne girmez. */
+const urunAdsiz = (metin: string, c: ChunkRecord) =>
+  metin.replace(/(?<=^(?:(?:No|Yes)[.,]\s+)?The\s)\p{Lu}[\p{L}\d+-]*(?:\s+\p{Lu}[\p{L}\d+-]*)+(?=\s+(?:is|has|can)\b)/gu, (ad) => (/[\d+]/.test(ad) && duz(c.content).includes(duz(ad)) ? " " : ad));
+
+/** Neden bildiren bağlaç; kılavuzda neden ilişkisi hiç yoksa LLM iki ayrı cümleyi neden-sonuç yapmıştır. */
+const NEDEN_BAGLACI = /\b(?:because|weil|cunku)\b/;
+const NEDEN_IZI = /\b(?:because|since|due|cause[sd]?|causing|result\w*|may|can|could|will|so|therefore|avoid|prevent|to|weil|da|damit|um|durch|kann|konnen|cunku|icin|nedeniyle|yuzunden|dolayi)\b/;
+/** "Be sure system pressure is relieved … because the oil may be very hot": bağın iki yanı kılavuzda ayrı cümlelerde. */
+export function nedenUydurma(metin: string, alinti: string): boolean {
+  const m = normalize(metin);
+  const i = m.search(NEDEN_BAGLACI);
+  if (i < 0) return false;
+  const [once, sonra] = [m.slice(0, i), m.slice(i)];
+  const cumle = alinti.split(/(?<=[.!?])\s+/);
+  if (cumle.length < 2) return false;
+  const tutan = (t: string) => cumle.flatMap((x, k) => (hepsiGecer(t, new Set(kokler(x)), 0.6) ? [k] : []));
+  const [o, n] = [tutan(once), tutan(sonra)];
+  return o.length > 0 && n.length > 0 && !o.some((k) => n.includes(k)) && ![...o, ...n].some((k) => NEDEN_IZI.test(normalize(cumle[k]).split(" ").slice(0, 3).join(" ")));
 }
 
 /** Birebir olmayan (yakın) alıntı en az bu kadar kök taşımalı ve gösterilen parçada olmalı. */
@@ -1576,7 +1755,14 @@ export function dayanakDenetle(
         : nedensiz
         ? new Set(nedensiz.flatMap((h) => [...sinifi(h, true)]))
         : sinifi(yasakAlinti, kirpik !== undefined);
+      const sira = ayniDil && kaynak && birebir(kaynak) ? siraDonusumu(metin, alinti) : null;
+      if (sira === "asla") alintiSinifi = new Set<OlumsuzSinif>();
+      const olumlu = ayniDil && kaynak && birebir(kaynak) && !yasakKorunur(alintiSinifi, olumsuzSinif(metin)) ? olumluAlintiCumlesi(metin, alinti) : null;
+      if (olumlu) alintiSinifi = new Set<OlumsuzSinif>();
       let referans = new Set(aKok);
+      // Aynı önlem başka sözle: "unplugged from the power source" ~ "removed from the power source", "shut off" ~ "turn off".
+      if (ayniDil && enerjiKesmeUyarisi(metin) && enerjiKesmeUyarisi(alinti))
+        referans = new Set([...referans, ...kokler((normalize(metin).match(/\b(?:unplug\w*|disconnect\w*|shut|switch\w*|turn\w*|removed)\b/g) ?? []).join(" "))]);
       let esik = ALINTI_ESIK;
       // Zamirle başlayan alıntı ("It causes uneven tension.", "It is lengthened by …"): göndermesi öncül cümlededir. Öncülün yasağı
       // her dilde ve her durumda korunmalı ("Do not wind … beyond 80 %. It causes …" alıntısıyla "Wind … beyond 80 %; it
@@ -1668,6 +1854,44 @@ export function dayanakDenetle(
           }
         }
       }
+      // Konusu alıntıda değil bölüm başlığında, satır etiketinde ya da liste girişinde olan değer ("Clearances around compressor. At
+      // least:" / "• 24 inches sides and back"). Sayılar alıntıdan; ödünç sözcük alıntının karşıtı olamaz; girişin yasağı geçerli.
+      if (kaynak && birebir(kaynak) && ayniDil && esik === ALINTI_ESIK && ortusme(metin, referans) < esik) {
+        const metinKok = new Set(kokler(maddesiz(metin)));
+        const pay = aKok.filter((w) => metinKok.has(w)).length / aKok.length;
+        const baglam = pay >= ICEREN_ALINTI_PAYI ? alintiBaglami(alinti, kaynak) : null;
+        if (baglam && ortusme(metin, new Set([...aKok, ...kokler(baglam)])) >= BAGLAM_ESIK && oduncGuvenli(metin, alinti, [`${baglam} ${alinti}`])) {
+          referans = new Set([...aKok, ...kokler(baglam)]);
+          esik = BAGLAM_ESIK;
+          alintiSinifi = new Set([...alintiSinifi, ...olumsuzSinif(baglam)]);
+        }
+      }
+      // Sıra dönüşümü önlemin kendisini zaten ölçtü.
+      if (sira) esik = Math.min(esik, 0.5);
+      if (kaynak && birebir(kaynak) && ayniDil && esik === ALINTI_ESIK && ortusme(metin, referans) < esik) {
+        // Yasağın nesnesi (yalnızca iki taraf da yasaksa: yasağı önceki cümlede sayılan parçalara uygulamak doğru aktarımdır).
+        const nesne = alintiSinifi.has("ana") && olumsuzSinif(metin).has("ana") && HUCRE_YASAK.test(normalize(alinti)) && yasakFiiliAyni(metin, alinti) ? zamirNesnesi(alinti, kaynak) : "";
+        if (nesne && ortusme(metin, new Set([...aKok, ...kokler(nesne)])) >= BAGLAM_ESIK) {
+          referans = new Set([...aKok, ...kokler(nesne)]);
+          esik = BAGLAM_ESIK;
+        } else if (!/\d/.test(maddesiz(metin)) || [...sayilar(maddesiz(metin))].every((x) => sayilar(alinti).has(x))) {
+          const adsiz = urunAdsiz(metin, kaynak);
+          if (adsiz !== metin && kokler(maddesiz(adsiz)).length >= 2 && ortusme(adsiz, new Set(aKok)) >= BAGLAM_ESIK) referans = new Set([...aKok, ...kokler(maddesiz(metin))]);
+        }
+      }
+      // LLM iki komşu kılavuz cümlesini tek cümlede anlatıp yalnızca birini alıntılamış: pencerenin tamamı alıntılansaydı geçecek
+      // denetim uygulanır (yasağı, riski ve karşıtlarıyla).
+      if (kaynak && birebir(kaynak) && ayniDil && esik === ALINTI_ESIK && ortusme(metin, referans) < esik) {
+        const p = pencereler(alinti, kaynak).find(
+          (w) => ortusme(metin, new Set(kokler(w))) >= PENCERE_ESIK && oduncGuvenli(metin, alinti, [w]) && !kosulDuser(w, metin) && yanCumleleriTutar(metin, w),
+        );
+        if (p) {
+          referans = new Set(kokler(p));
+          esik = PENCERE_ESIK;
+          dayanakMetni = p;
+          alintiSinifi = new Set([...alintiSinifi, ...olumsuzSinif(p)]);
+        }
+      }
       // Alıntısıyla çelişen cümle (ters çevrilmiş emir, komşu satırın sayısı) aşağıdaki alıntısız yedekten de geçemez.
       celisir =
         (kaynak !== undefined && ayniDil && hucreEslesmesi(metin, alinti) === false) ||
@@ -1678,13 +1902,13 @@ export function dayanakDenetle(
         (baslik !== undefined && ayniDil && baskaBirim(metin, alinti)) ||
         (baslik !== undefined && EN_AZ.test(normalize(metin)) && !EN_AZ.test(normalize(`${baslik} ${alinti}`))) ||
         (baslik !== undefined && /\d/.test(maddesiz(metin)) && (baskaOlcu(metin, `${kaynak?.sectionTitle} ${baslik} ${alinti}`) || karsitDegisim(metin, `${baslik} ${alinti}`))) ||
-        emirTersine(metin, dayanakMetni) || basiliTutmaKayip(metin, alinti) || (kaynak !== undefined && komsuSatirSayisi(metin, alinti, kaynak, soru));
+        emirTersine(metin, dayanakMetni) || basiliTutmaKayip(metin, alinti) || (ayniDil && nedenUydurma(metin, alinti)) || (kaynak !== undefined && komsuSatirSayisi(metin, alinti, kaynak, soru));
       const icerikTamam =
         (!ayniDil || ortusme(metin, referans) >= esik) &&
         (!riskli(metin) || riskDayanakli(metin, dayanakMetni, kaynak)) &&
         yasakKorunur(alintiSinifi, olumsuzSinif(metin)) &&
         !(aKok0.length < MIN_ALINTI_KOK && olumsuzlukEklendi(alintiSinifi, olumsuzSinif(metin), dayanakMetni, kaynak)) &&
-        !karsitDegisim(metin, dayanakMetni) &&
+        (sira !== null || !karsitDegisim(metin, olumlu ?? dayanakMetni)) &&
         !celisir;
       // Karışık okunmuş sayı tablosundan (manual/tablo.ts) alınan değer başka satıra ait olabilir: sayı taşıyan cümle dayanak
       // sayılmaz (atılınca cevap reddedilir, alıntı tabloyu göstermez, PDF sayfasına yönlendirir).
@@ -1712,7 +1936,8 @@ export function dayanakDenetle(
     if (satir && sozcukSayisi(alinti) < KISA_ALINTI_SOZCUK && !durumunuSoyler(metin, satir.metin.split(": ")[0])) satir = null;
     if (satirKaynagi && satir && !tabloAlintisi(satir.ham, satirKaynagi) && (riskSatirda(metin, satir.metin) || belirtiyleSatirda(metin, satir)) && !ATLATMA.test(normalize(metin)))
       satirAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, satir });
-    if (satirKaynagi && alintiZorunlu && !satir && !celisir) {
+    // Basılı tutma ve uydurma neden bağı, kılavuzun kendi cümlesiyle düzelir; öbür çelişkiler reddettirir.
+    if (satirKaynagi && alintiZorunlu && !satir && (!celisir || basiliTutmaKayip(metin, alinti) || nedenUydurma(metin, alinti))) {
       const k = kilavuzCumlesi(alinti, satirKaynagi);
       // LLM cümlesiyle hiç ortak içerik taşımayan kılavuz cümlesi (rastgele alıntı) cevaba girmez.
       const kk = new Set(k ? kokler(k) : []);
@@ -1969,7 +2194,7 @@ export const parcalariBirlestir = (parcalar: string[]) => birlestir(parcalar, fa
  * Tutulan parçaları birleştirir: madde numaralı parça yeni satıra, öbürleri aynı satıra. Madde numaraları yeniden sıralanır
  * (atılan madde "1) … 3)" boşluğu bırakıp eksik adım izlenimi vermesin).
  */
-function birlestir(parcalar: string[], yenidenSirala: boolean): string {
+export function birlestir(parcalar: string[], yenidenSirala: boolean): string {
   let out = "";
   let no = 0;
   let onceki = "";

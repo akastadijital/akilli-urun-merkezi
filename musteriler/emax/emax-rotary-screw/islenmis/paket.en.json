@@ -11,7 +11,7 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "TEST r6 (kompresor-emax)",
+    "revizyon": "TEST r7 (kompresor-emax)",
     "yayinTarihi": "2026-12-15",
     "pdfUrl": "https://ornek.test/emax-rotary-screw-en.pdf"
   },
@@ -508,7 +508,7 @@
       "baslik": "Belts",
       "sayfaBaslangic": 30,
       "sayfaBitis": 30,
-      "metin": "Belts Failure to perform regular oil changes may cause equipment damage and will void warranty. Oil must be changed annually regardless of hours used. NOTICE To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor to prevent unexpected movement of the unit. WARNING Inspect belt tension after first 30 hours of operation then at every 1,000 hours.\n1. Check belt tension on each individual belt in the center of each pulley, and should have ¼”deflection up and ¼” deflection down, for ½” total.\n2. Always replace all belts with the same brand, at the same time. Make sure belts are unimatched. Do not replace belts independently.\n3. Do not splash lubricating oil on belts or pulleys when adjusting or replacing belts.",
+      "metin": "Belts\nNOTICE Failure to perform regular oil changes may cause equipment damage and will void warranty. Oil must be changed annually regardless of hours used.\nWARNING To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor to prevent unexpected movement of the unit.\nInspect belt tension after first 30 hours of operation then at every 1,000 hours.\n1. Check belt tension on each individual belt in the center of each pulley, and should have ¼”deflection up and ¼” deflection down, for ½” total.\n2. Always replace all belts with the same brand, at the same time. Make sure belts are unimatched. Do not replace belts independently.\n3. Do not splash lubricating oil on belts or pulleys when adjusting or replacing belts.",
       "parcaEtiketi": null,
       "risk": true
     },
@@ -532,7 +532,7 @@
       "baslik": "Air/Oil Separator Filter",
       "sayfaBaslangic": 31,
       "sayfaBitis": 31,
-      "metin": "Air/Oil Separator Filter Air/Oil Separator tank is a pressurized component. To avoid serious injury, be sure system pressure is relieved before removing filter. Be aware oil temperature may be very hot. Use caution when changing filter. WARNING\n1. Relieve all air pressure from air/oil separator tank, then wait approximately 5-10 minutes before replacing filter.\n2. Replace air/oil separator filter. Do not attempt to clean.",
+      "metin": "Air/Oil Separator Filter\nWARNING Air/Oil Separator tank is a pressurized component. To avoid serious injury, be sure system pressure is relieved before removing filter. Be aware oil temperature may be very hot. Use caution when changing filter.\n1. Relieve all air pressure from air/oil separator tank, then wait approximately 5-10 minutes before replacing filter.\n2. Replace air/oil separator filter. Do not attempt to clean.",
       "parcaEtiketi": null,
       "risk": true
     },

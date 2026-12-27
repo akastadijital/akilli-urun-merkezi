@@ -1136,7 +1136,7 @@ describe("içeren cümle: alıntı kılavuz cümlesinin parçasıysa cümlenin t
       content: "For the upper drive, check the belt tension with the gauge. For the lower conveyor, check the belt tension with the gauge.",
     };
     expect(kontrol("For the upper drive, check the belt tension with the force gauge.", "check the belt tension with the gauge", c).red).toBe(true);
-    const uzun: ChunkRecord = { ...kanca, id: "u1", content: `${"Align the hook blade point with the center of the needle and keep the setscrews loose ".repeat(4)}(DDL-8700AH-7 : 0.06 to 0.17mm) between the needle and the hook.` };
+    const uzun: ChunkRecord = { ...kanca, id: "u1", sectionTitle: "Hook", content: `${"Align the hook blade point with the center of the needle and keep the setscrews loose ".repeat(4)}(DDL-8700AH-7 : 0.06 to 0.17mm) between the needle and the hook.` };
     expect(kontrol("For the DDL-8700AH-7, the clearance between the needle and the hook is 0.06 to 0.17 mm.", ah, uzun).red).toBe(true);
   });
 
