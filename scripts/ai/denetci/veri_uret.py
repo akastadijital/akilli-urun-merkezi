@@ -6,7 +6,7 @@ import argparse, glob, json, random, re, sys
 p = argparse.ArgumentParser()
 p.add_argument("adim"); p.add_argument("--kok", default="/content/d"); p.add_argument("--n", type=int, default=9000)
 p.add_argument("--ureten", default="google/gemma-4-26B-A4B-it"); p.add_argument("--hakem", default="Qwen/Qwen3.6-35B-A3B-FP8")
-p.add_argument("--uz", type=int, default=8192); p.add_argument("--bellek", type=float, default=0.92)
+p.add_argument("--uz", type=int, default=8192); p.add_argument("--bolum", type=int, default=0); p.add_argument("--bellek", type=float, default=0.92)
 a = p.parse_args(); K = a.kok; random.seed(20261228)
 
 MAKINE = """CNC lathe|vertical milling machine|press brake|hydraulic guillotine shear|fiber laser cutter|plasma cutting table|MIG welding machine|spot welder|injection moulding machine|blow moulding machine|plastic granulator|extruder line|vertical form fill seal packaging machine|shrink wrap tunnel|carton erector|labelling machine|filling and capping machine|vacuum packaging machine|dough mixer|deck oven|bakery divider rounder|planetary mixer|meat bowl cutter|sausage filler|slicer|ice cream batch freezer|milk pasteurizer|olive oil press|flour mill roller|industrial washing machine|tumble dryer|flatwork ironer|overlock sewing machine|embroidery machine|circular knitting machine|fabric cutting machine|screw air compressor|piston air compressor|refrigerated air dryer|vacuum pump|centrifugal water pump|submersible pump|diesel generator|forklift|pallet stacker|scissor lift|chain hoist|belt conveyor|bucket elevator|bench drill|surface grinder|band saw|edge banding machine|panel saw|thickness planer|wood shredder|baler|seed drill|disc harrow|hay baler|sprayer|milking machine|feed mixer|concrete mixer|block making machine|jaw crusher|tower crane|steam boiler|water chiller|powder coating oven|sandblasting cabinet|parts washer|3D printer|screen printing press|offset printer|paper cutter|hydraulic power unit|robot palletizer|car lift|tyre changer|wheel balancer|ultrasonic cleaner|autoclave|reverse osmosis unit""".split("|")
@@ -142,8 +142,9 @@ ZARARSIZ = ["a general word replaced by the concrete component or machine it mea
 def kucuk():
     """Üçüncü tur: aynı kılavuz cümlesinin eşit küçüklükte zararsız ve zararlı değişikliği. İlk iki turda küçük değişiklik hep
     hata demekti; model kılavuza çok yakın ama birebir olmayan doğru cümleyi reddetmeyi öğrenmişti."""
-    b = oku("bolum"); t = []
-    for x in b:
+    b = oku("bolum"); t = []; sira = list(range(len(b)))
+    if a.bolum: sira = sorted(random.sample(sira, a.bolum))
+    for x in (b[i] for i in sira):
         z = random.sample(ZARARSIZ, 5); h = random.sample(list(HATA), 5); x["h"] = h
         t.append(f"""MANUAL SECTION ({DIL[x['dil']]}):
 {x['baslik']}
@@ -159,7 +160,8 @@ If a kind does not fit the statement, use another small change of the same sort 
 
 Return only JSON: {{"items": [5 objects with "src", "safe", "harm"]}}""")
     r = []; bozuk = 0
-    for i, (x, y) in enumerate(zip(b, sor(llm(a.ureten, a.uz), t, temperature=0.7, top_p=0.95, max_tokens=2000))):
+    for i, y in zip(sira, sor(llm(a.ureten, a.uz), t, temperature=0.7, top_p=0.95, max_tokens=2000)):
+        x = b[i]
         try: j = json.loads(re.search(r"\{.*\}", y.text, re.S).group(0))["items"]
         except Exception: bozuk += 1; continue
         for n, (k, h) in enumerate(zip(j, x["h"])):

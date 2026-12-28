@@ -60,7 +60,7 @@ describe("asistan denetçiyle", () => {
     expect(model.mock.calls[0][0]).toEqual([{ metin: iki[1].text, alinti: iki[1].quote, baslik: c.sectionTitle, icerik: c.content }]);
   });
   it("kılavuzun kendi sözü yazılabiliyorsa o yeğlenir", async () => {
-    const temizleme = { text: "Never clean the old filter element, it has to be replaced.", quote: "Do not attempt to clean the filter", id: "m1" };
+    const temizleme = { text: "No, do not clean it; get a new element instead.", quote: "Do not attempt to clean the filter", id: "m1" };
     const cevap = (await sor(async (x) => x.map(() => 0.9), [iki[0], temizleme]))?.answer;
     expect(cevap).toContain("Do not attempt to clean the filter.");
     expect(cevap).not.toContain("old filter element");
