@@ -30,9 +30,9 @@ const yazan = (parts: { text: string; quote: string }[]): LlmProvider => ({
       sourceIds: [yag.id], warnings: [], question: "", options: [],
     }),
 });
-const sor = (provider: LlmProvider) =>
+const sor = (provider: LlmProvider, question = "checking hook oil with the paper, how long do i keep the paper under the hook") =>
   answerQuestion(
-    { productSlug: "juki", locale: "en", sessionId: "abcd1234-ef", question: "checking hook oil with the paper, how long do i keep the paper under the hook" },
+    { productSlug: "juki", locale: "en", sessionId: "abcd1234-ef", question },
     { store, provider },
   );
 
@@ -56,8 +56,13 @@ describe("cevaptaki adım el teması uyarısının parçasına dokunuyor", () =>
     expect(r.risk).toBe(true);
     expect(r.warning).toContain("contact with the hook");
   });
-  it("parçaya dokunmayan adım uyarı almaz (yalnız süre)", async () => {
+  // Canlı v0.1.107: cevap yalnız süreyi yazdı, parmak uyarısı düştü; soru kâğıdı kancanın altına koyduruyor.
+  it("cevap yalnız süre verse de soru eli kancaya yaklaştırıyorsa uyarı gelir", async () => {
     const r = (await sor(yazan([SURE])))!;
+    expect(r.warning).toContain("contact with the hook");
+  });
+  it("ne soru ne adım parçaya dokunuyorsa uyarı yok (yalnız süre)", async () => {
+    const r = (await sor(yazan([SURE]), "how many seconds does the oil amount check take"))!;
     expect(r.risk).toBe(false);
   });
 });
