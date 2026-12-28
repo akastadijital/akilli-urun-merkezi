@@ -285,7 +285,7 @@ async function main() {
         if (hamDosya && a && ilkTani)
           appendFileSync(
             hamDosya,
-            `${JSON.stringify({ paket: paketYol, soru, dil, gecmis, kosu: tur, beklenenRisk: s.risk, risk: a.risk, warning: a.warning ?? null, handoff: a.handoff, tani: ilkTani })}\n`,
+            `${JSON.stringify({ paket: paketYol, soru, dil, gecmis, kosu: tur, beklenenRisk: s.risk, risk: a.risk, warning: a.warning ?? null, handoff: a.handoff, tani: ilkTani, cevap: { ...a, tani: undefined } })}\n`,
           );
         // Seçenekli soru: en çok iki kez seçim yapılır (sunucu konuşmada bir kez sorar; fazlası hata sayılmaz, sonuç raporlanır).
         for (let secimNo = 0; a?.followUp && a.choices?.length && secimNo < 2; secimNo++) {
