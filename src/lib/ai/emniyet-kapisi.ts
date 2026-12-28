@@ -15,6 +15,7 @@ import { denetle } from "@/lib/manual/paket";
 import type { ChatAnswer } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
 import { messages } from "./messages";
+import { modelBolumu } from "./model-bolumu";
 import type { LlmProvider } from "./provider";
 import { cevapRiskli, detectRisk } from "./risk";
 import { parcaUyarilari, uyariGosterimi } from "./kilavuz-uyarisi";
@@ -186,7 +187,7 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
           // Pencere soruyla en çok örtüşen yerden alınır (alinti-pencere.ts): baştaki/sondaki "…" atılır; karışık tablo notu
           // tablonun yerindedir, notun iki yanındaki metin parçada sırayla geçmeli.
           const govde = uyariyiAt(a.answer).trim().split("\n").slice(1).join("\n").replace(/^…/, "").replace(/…$/, "").trim();
-          const dilimler = govde.split(/\[[^\]]*\]/).map((x) => x.trim()).filter(Boolean);
+          const dilimler = govde.split(/\[[^\]]*\]/).map((x) => x.trim().replace(/^…|…$/g, "").trim()).filter(Boolean);
           const parcadan = (c: ChunkRecord) => {
             let i = 0;
             for (const d of dilimler) {
@@ -257,7 +258,10 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
         const kaynakMetni = kaynak.map((c) => `${c!.sectionTitle} ${c!.content}`).join(" ");
         // Alıntı başlığındaki sayfa numarası da dayanaktır ("Kaynak: sayfa 6").
         const dayanak = new Set([...sayilar(kaynakMetni), ...a.sources.map((s) => String(s.pageStart))]);
-        for (const n of sayilar(uyariyiAt(a.answer))) expect(dayanak.has(n), `uydurma sayı ${n}: ${q}`).toBe(true);
+        // Model notu başka bölümün modelini ve sayfasını söyler: yalnız birebir beklenen not sayımdan çıkar.
+        const mb = modelBolumu(kaynak.map((c) => c!), chunks, q);
+        const notsuz = mb ? uyariyiAt(a.answer).replace(messages[dil].modelBolumu(mb.ozel, mb.genelSayfa), "") : uyariyiAt(a.answer);
+        for (const n of sayilar(notsuz)) expect(dayanak.has(n), `uydurma sayı ${n}: ${q}`).toBe(true);
       }
 
       // Parçayı olduğu gibi aktaran dürüst sağlayıcı: kaynak id'si isteğin içinden okunur.
