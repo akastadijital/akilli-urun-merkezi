@@ -1,6 +1,21 @@
 # Cevap denetçisi: kendi modelimiz (A, 2026-12-28)
 
-**Durum: ölçüldü, canlı asistana bağlı değil.** Bağlamak ayrı karar.
+**Durum: kapandı. Canlı asistana bağlanmadı, üçüncü tur eğitilmedi.** Neden:
+
+1. **Canlıda kazancı yok.** 632 kayıtlı cevap (v0.1.94, v0.1.102, v0.1.106, v0.1.107 sınavları), model her cümleye "doğru" diyormuş gibi yeniden oynatıldı. Denenen kurulum: kuralların bütünüyle reddettiği cevap, modelin onayladığı cümlelerin kılavuzdaki asıllarıyla kurulur. 4 cevap değişti, hiçbiri iyileşmedi, ikisi gereksiz uyarı aldı. Doğru cümleyi koruma işini bugünkü kurallar yapıyor (`kilavuzCumlesi`, tablo satırı tamamlama). 146 kayıt paket değiştiği için oynatılamadı.
+2. **Riski var.** LLM'in cümlesini model onayıyla göstermek denendi, üç güvenlik incelemesi de onaylamadı: risk sözcükleri listesi ne kadar uzasa da "Alarmı yok sayıp devam edin" gibi cümleler süzgeçten geçebiliyor.
+3. **Satış öncesi denetimde büyük hazır model daha iyi ve eğitim istemiyor.** Aynı etiketli sınavda (en/de, eşik 0,5) işaretlenen cümleler:
+
+| | bozuk cümle | gerçek hata | boş alarm (doğru cümle) |
+| --- | --- | --- | --- |
+| Hazır büyük model (Qwen3.6 35B) | 300/300 | 21/24 | 99/678 |
+| Bizim model | 279/300 | 7/24 | 59/678 |
+
+Gerçek hata örneği az (24) ve birkaçı tekrar. Kuralları da geçen tek gerçek hatayı ikisi de bu eşikte yakalamadı.
+
+**Sonraki adım (yapılmadı):** yeni kılavuz yayına girmeden, sınav cevaplarının her cümlesini kaynak bölümüyle büyük bir modele denetletmek ve yalnız işaretlenenleri insana göstermek.
+
+Aşağısı ikinci turun raporudur; "önerilen kurulum" geçersizdir.
 
 ## Ne yapar
 Asistanın yazdığı cümle, gösterdiği kılavuz bölümünden çıkıyor mu? Bugün buna sözcük kuralları bakar (`src/lib/ai/dayanak.ts`). Kurallar kılavuzu başka sözcüklerle anlatan doğru cümleyi de siler. Model cümleyi bölümle birlikte okur ve 0-1 arası puan verir. Dil: tr, en, de.
