@@ -1179,12 +1179,13 @@ describe("cevap uyarısı: güç anahtarı, sigorta, sıcak parça (canlı denem
 describe("kılavuz alıntısı kısaltılırken sayı bölünmez", () => {
   it("700 karakter sınırına düşen sayı yarım gösterilmez ('[38.25]' → '38.2…' değil)", async () => {
     const dolgu = "Tablo ölçüleri milimetre ve inç olarak verilmiştir. ".repeat(14);
-    const metin = `${dolgu.slice(0, 694)} [38.25] [39.75] [46.50] [66.00] bant genişliği ölçüleri tabloda.`;
+    const metin = `${dolgu.slice(0, 694)} [38.25] [39.75] [46.50] [66.00] bant genişliği ölçüleri tabloda. ${"Başka konu anlatılır. ".repeat(60)}`;
     const a = await ask(req("tablo ölçüleri milimetre ve inç"), {
       store: store([{ id: "t1", pageStart: 14, sectionTitle: "Bant genişliği ölçüleri", partTag: null, isRisk: false, content: metin }]),
     });
     expect(a.handoff).toBe(false);
     expect(a.answer).not.toMatch(/(?<![\d.])38\.2(?!\d)/);
-    expect(a.answer.endsWith("…")).toBe(true);
+    // Kesildiği ve tamamının sayfası söylenir.
+    expect(a.answer).toMatch(/…\n\[[^\]]*14[^\]]*\]$/);
   });
 });

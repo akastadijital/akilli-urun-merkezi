@@ -4,6 +4,7 @@
 //  - riskte kırmızı uyarı + yetkili teknisyen;
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
 import { eksikAdimlariEkle } from "./eksik-adim";
+import { modelBolumu } from "./model-bolumu";
 import { tablosuz } from "@/lib/manual/tablo";
 import { alintiMetni, MAX_ALINTI } from "./alinti-pencere";
 import { arizaSatirlari, arizaTablosuVar, aynenGeciyor, tabloSatirinda } from "./ariza-tablosu";
@@ -1572,6 +1573,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       .map((c) =>
         alintiMetni(c.content, req.question, yordam || c.isRisk || alintiUyarilari.length > 0, msg.tabloNotu(c.pageStart, c.pageEnd)),
       )
+      .map((t, i) => (/^…|…$/.test(t) ? `${t}\n${msg.alintiKesik(parcalar[i].pageStart, parcalar[i].pageEnd)}` : t))
       .join("\n")
       .concat(kesik !== undefined ? `\n${msg.yordamDevami(kesik)}` : "");
     alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(gosterilen, loaded.manualLocale).length > 0;
@@ -2213,7 +2215,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         digerSayfalar(seritSecimi.kalan),
       );
     } else if (eksikUyari) {
-      uyari = msg.eksikUyari(adlar);
+      // Bölümde başka uyarı varsa "ayrı uyarı yok" demek yanlış güven verir: sayfası söylenir.
+      uyari = msg.eksikUyari(adlar, digerSayfalar(kullanilanUyarilar.filter(satirUygun)));
     } else {
       uyari = adlar.length > 0 ? msg.riskTurlu(adlar) : msg.risk;
     }
@@ -2249,7 +2252,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const aktar = !grounded && !teshis;
   // LLM düştüyse "kılavuzda bulamadım" denmez (cevap kılavuzda olabilir): teknik sorun, tahmin yok, servis.
   const metin = grounded ? (!llmYazdi && kisaAlinti?.tam === body ? kisaAlinti.kisa : body) : teshis ? msg.teshis : llmHatasi ? msg.teknikSorun : msg.handoff;
-  const not = grounded && llmYazdi ? eksikListe : "";
+  const modelAyrimi = grounded ? modelBolumu(used, loaded.chunks, [req.question, ...earlier].join(" ")) : null;
+  const not = [
+    ...(modelAyrimi ? [msg.modelBolumu(modelAyrimi.ozel, modelAyrimi.genelSayfa)] : []),
+    ...(grounded && llmYazdi && eksikListe ? [eksikListe] : []),
+  ].join("\n");
   const notlu = not ? `${metin}\n\n${not}` : metin;
   const answer: ChatAnswer = {
     answer: risk ? `${uyari}\n\n${notlu}` : notlu,

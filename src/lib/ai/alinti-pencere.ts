@@ -8,6 +8,11 @@ import { karisikTabloBolgeleri } from "@/lib/manual/tablo";
 import { normalize } from "./text";
 
 export const MAX_ALINTI = 700;
+/**
+ * Bu uzunluğa kadar bölüm hiç kesilmez. Cevap denetimi v0.1.107 (JUKI EN s.25, 1386 karakter): "min max" sorulmuştu, alıntı
+ * "(The number of stitches that can be set is 0 to 15.)" cümlesinden önce bitiyordu.
+ */
+export const TAM_BOLUM = 1600;
 /** Pencere, eşleşen sözcükten bu kadar karakter önce başlar (satırın başı/etiketi görünsün). */
 const ONCE = 160;
 /** Çapanın ardından yakın sayılan karakter (birincil puan). */
@@ -89,7 +94,7 @@ export function alintiPenceresi(metin: string, soru: string, enCok = MAX_ALINTI)
  */
 export function alintiMetni(metin: string, soru: string, tam: boolean, tabloNotu: string): string {
   const t = metin.trim();
-  const { bas, son } = tam ? { bas: 0, son: t.length } : alintiPenceresi(t, soru);
+  const { bas, son } = tam || t.length <= TAM_BOLUM ? { bas: 0, son: t.length } : alintiPenceresi(t, soru);
   let out = "";
   let i = bas;
   for (const b of karisikTabloBolgeleri(t)) {

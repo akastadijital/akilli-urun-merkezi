@@ -19,6 +19,7 @@
     "ai-test": "tsx scripts/ai/saglayici-testi.ts",
     "ai-test-toplu": "tsx scripts/ai/toplu-test.ts",
     "ai-test-sorunlar": "tsx scripts/ai/rapor-sorunlar.ts",
+    "ai-denetim": "tsx scripts/ai/denetim-dosyasi.ts",
     "canli": "tsx scripts/canli/canli.ts",
     "check": "npm run lint && npm run typecheck && npm test"
   },

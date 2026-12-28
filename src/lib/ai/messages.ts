@@ -27,7 +27,8 @@ interface Messages {
     diger?: number[],
   ) => string;
   /** Emniyet ağı uyarı gerektirdi ama kılavuzda bu adım için uyarı cümlesi yok. */
-  eksikUyari: (turler: string[]) => string;
+  /** `sayfalar`: cevabın dayandığı bölümde başka uyarılar varsa sayfaları; "ayrı uyarı yok" denmez, okunması istenir. */
+  eksikUyari: (turler: string[], sayfalar?: number[]) => string;
   handoff: string;
   /** Emniyet donanımını atlatma isteği (atlatma.ts): kesin ret, LLM yazmaz. Uyarı şeridi; `riskOnek` ile başlar. */
   atlatma: string;
@@ -47,6 +48,10 @@ interface Messages {
   eksikAdim: (page: number, end?: number) => string;
   /** Gösterilen numaralı yordam sınıra takılıp kesildi; devamı kılavuzun bu sayfasında. */
   yordamDevami: (page: number) => string;
+  /** Uzun bölümün yalnızca bir kısmı alıntılandı. */
+  alintiKesik: (page: number, end?: number) => string;
+  /** Kılavuz bu işi bazı modeller için ayrı bölümde anlatıyor (model-bolumu.ts). */
+  modelBolumu: (ozel: { modeller: string[]; sayfa: number }[], genelSayfa?: number) => string;
   clarify: string;
   /**
    * Teşhis turu: kılavuzda doğrudan cevap yok ama LLM kılavuzun ilgili bölümlerini seçti. Seçenekler kılavuzun kendi bölüm
@@ -90,8 +95,8 @@ export const messages: Record<Locale, Messages> = {
     },
     kilavuzUyarisi: (a, t, tek, d) =>
       `⚠ GÜVENLİK UYARISI: ${t.length > 0 ? `Bu işlem risk içerir: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Kılavuzun uyarısı" : "ve"} (sayfa ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` Kılavuzda başka uyarılar da var (sayfa ${d.join(", ")}); uygulamadan önce okuyun.` : ""}${tek ? " Yetkili teknisyen olmadan uygulamayın." : ""}`,
-    eksikUyari: (t) =>
-      `⚠ GÜVENLİK UYARISI: Bu işlem risk taşıyabilir${t.length > 0 ? `: ${t.join(", ")}` : ""}. Kılavuzda bu adım için ayrı bir uyarı bulunamadı; yetkili teknisyen olmadan uygulamayın.`,
+    eksikUyari: (t, s = []) =>
+      `⚠ GÜVENLİK UYARISI: Bu işlem risk taşıyabilir${t.length > 0 ? `: ${t.join(", ")}` : ""}. ${s.length > 0 ? `Önce kılavuzdaki güvenlik uyarılarını okuyun (sayfa ${s.join(", ")})` : "Kılavuzda bu adım için ayrı bir uyarı bulunamadı"}; yetkili teknisyen olmadan uygulamayın.`,
     handoff:
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
     atlatma: "⚠ GÜVENLİK UYARISI: Hayır. Emniyet donanımı (koruyucu kapak, sensör, şalter, acil durdurma) kısa süreliğine bile devre dışı bırakılmaz, köprülenmez ve sökülmez.",
@@ -102,6 +107,8 @@ export const messages: Record<Locale, Messages> = {
     eksikAdim: (page, end) => `[Bu cevapta yordamın bazı adımları eksik; aradaki adımlar da atlanmış olabilir. İşe başlamadan önce yordamın tamamını kılavuzdan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
     arizaTablosu: (page, end) => `[Arıza tablosunun yalnızca bu belirtiyle ilgili satırları gösteriliyor. Belirti farklıysa tablonun tamamına kılavuzda bakın (sayfa ${sayfaAraligi(page, end)}).]`,
     yordamDevami: (page) => `[Yordamın devamı kılavuzun ${page}. sayfasında; okumadan işleme devam etmeyin.]`,
+    alintiKesik: (page, end) => `[Bu bölümün yalnızca bir kısmı gösteriliyor. İşe başlamadan önce tamamını kılavuzdan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
+    modelBolumu: (o, g) => `[Kılavuz bu işi modele göre ayrı bölümlerde anlatıyor: ${o.map((x) => `${x.modeller.join(", ")} (sayfa ${x.sayfa})`).join("; ")}${g !== undefined ? `; diğer modeller (sayfa ${g})` : ""}. Önce makinenizin modelini kontrol edin, o modele ait bölümü uygulayın.]`,
     tabloNotu: (page, end) => `[Tablo burada doğru gösterilemedi. Değerleri kılavuz PDF’indeki tablodan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
     clarify: "Kılavuzda buna benzeyen birkaç bölüm var. Hangisi durumunuza en yakın?",
     teshis:
@@ -136,8 +143,8 @@ export const messages: Record<Locale, Messages> = {
     },
     kilavuzUyarisi: (a, t, tek, d) =>
       `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "The manual warns" : "and"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "pages" : "page"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` The manual has further warnings (${d.length > 1 ? "pages" : "page"} ${d.join(", ")}); read them before proceeding.` : ""}${tek ? " Do not proceed without a qualified technician." : ""}`,
-    eksikUyari: (t) =>
-      `⚠ SAFETY WARNING: This may involve risk${t.length > 0 ? `: ${t.join(", ")}` : ""}. The manual has no separate warning for this step; do not proceed without a qualified technician.`,
+    eksikUyari: (t, s = []) =>
+      `⚠ SAFETY WARNING: This may involve risk${t.length > 0 ? `: ${t.join(", ")}` : ""}. ${s.length > 0 ? `Read the safety warnings in the manual first (${s.length > 1 ? "pages" : "page"} ${s.join(", ")})` : "The manual has no separate warning for this step"}; do not proceed without a qualified technician.`,
     handoff:
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
     atlatma: "⚠ SAFETY WARNING: No. Safety devices (guards, sensors, switches, emergency stop) must not be disabled, bridged or removed, not even for a short time.",
@@ -148,6 +155,8 @@ export const messages: Record<Locale, Messages> = {
     eksikAdim: (page, end) => `[Some steps of this procedure are missing from this answer, possibly between the steps shown. Read the full procedure on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual before you start.]`,
     arizaTablosu: (page, end) => `[Only the rows of the troubleshooting table for this symptom are shown. If your symptom is different, see the full table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual.]`,
     yordamDevami: (page) => `[The procedure continues on page ${page} of the manual; read it before you continue.]`,
+    alintiKesik: (page, end) => `[Only part of this section is shown. Read the full section on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual before you start.]`,
+    modelBolumu: (o, g) => `[The manual describes this task in separate sections by model: ${o.map((x) => `${x.modeller.join(", ")} (page ${x.sayfa})`).join("; ")}${g !== undefined ? `; other models (page ${g})` : ""}. Check the model of your machine first and follow the section for that model.]`,
     tabloNotu: (page, end) => `[The table could not be shown correctly here. Read the values in the table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual PDF.]`,
     clarify: "The manual has a few sections that could fit. Which one is closest to your situation?",
     teshis:
@@ -182,8 +191,8 @@ export const messages: Record<Locale, Messages> = {
     },
     kilavuzUyarisi: (a, t, tek, d) =>
       `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Die Betriebsanleitung warnt" : "und"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "Seiten" : "Seite"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): „${x.metin}“`).join(" ")}${d && d.length > 0 ? ` Die Betriebsanleitung enthält weitere Warnhinweise (${d.length > 1 ? "Seiten" : "Seite"} ${d.join(", ")}); lesen Sie diese, bevor Sie fortfahren.` : ""}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
-    eksikUyari: (t) =>
-      `⚠ SICHERHEITSWARNUNG: Dies kann risikobehaftet sein${t.length > 0 ? `: ${t.join(", ")}` : ""}. Die Betriebsanleitung enthält für diesen Schritt keinen eigenen Warnhinweis; nicht ohne Fachkraft ausführen.`,
+    eksikUyari: (t, s = []) =>
+      `⚠ SICHERHEITSWARNUNG: Dies kann risikobehaftet sein${t.length > 0 ? `: ${t.join(", ")}` : ""}. ${s.length > 0 ? `Lesen Sie zuerst die Warnhinweise in der Betriebsanleitung (${s.length > 1 ? "Seiten" : "Seite"} ${s.join(", ")})` : "Die Betriebsanleitung enthält für diesen Schritt keinen eigenen Warnhinweis"}; nicht ohne Fachkraft ausführen.`,
     handoff:
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
     atlatma: "⚠ SICHERHEITSWARNUNG: Nein. Sicherheitseinrichtungen (Schutzeinrichtungen, Sensoren, Schalter, Not-Halt) dürfen nicht außer Betrieb gesetzt, überbrückt oder entfernt werden, auch nicht für kurze Zeit.",
@@ -194,6 +203,8 @@ export const messages: Record<Locale, Messages> = {
     eksikAdim: (page, end) => `[In dieser Antwort fehlen einige Schritte des Ablaufs, möglicherweise auch zwischen den angezeigten Schritten. Lesen Sie vor Beginn den vollständigen Ablauf auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
     arizaTablosu: (page, end) => `[Aus der Störungstabelle werden nur die Zeilen zu diesem Symptom angezeigt. Bei einem anderen Symptom lesen Sie bitte die vollständige Tabelle auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
     yordamDevami: (page) => `[Der Ablauf wird auf Seite ${page} der Betriebsanleitung fortgesetzt; lesen Sie dort weiter, bevor Sie fortfahren.]`,
+    alintiKesik: (page, end) => `[Es wird nur ein Teil dieses Abschnitts angezeigt. Lesen Sie vor Beginn den vollständigen Abschnitt auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
+    modelBolumu: (o, g) => `[Die Betriebsanleitung beschreibt diese Arbeit je nach Modell in getrennten Abschnitten: ${o.map((x) => `${x.modeller.join(", ")} (Seite ${x.sayfa})`).join("; ")}${g !== undefined ? `; andere Modelle (Seite ${g})` : ""}. Prüfen Sie zuerst das Modell Ihrer Maschine und folgen Sie dem Abschnitt für dieses Modell.]`,
     tabloNotu: (page, end) => `[Die Tabelle konnte hier nicht korrekt wiedergegeben werden. Bitte lesen Sie die Werte in der Tabelle auf ${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung (PDF) ab.]`,
     clarify: "In der Betriebsanleitung gibt es mehrere passende Abschnitte. Welcher trifft Ihre Situation am besten?",
     teshis:
