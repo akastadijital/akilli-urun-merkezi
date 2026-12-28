@@ -106,8 +106,8 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
         if (KESME.test(duz(a.metin))) {
           const once = Math.max(...yerler.slice(0, ilk + i));
           const sonraki = yerler.slice(ilk + i + 1).find((y) => y >= 0) ?? Infinity;
-          const enerji = normalize(a.metin).match(ENERJI_ADI) ?? [];
-          return !s.some((x, j) => j > once && j < sonraki && x.tutuldu && enerji.every((e) => (normalize(x.metin).match(ENERJI_ADI) ?? []).includes(e)) && KESME.test(duz(x.metin)) && k.filter((w) => kokler(x.metin).includes(w)).length >= k.length * 0.5);
+          const enerji: string[] = normalize(a.metin).match(ENERJI_ADI) ?? [];
+          return !s.some((x, j) => j > once && j < sonraki && x.tutuldu && enerji.every((e) => ((normalize(x.metin).match(ENERJI_ADI) ?? []) as string[]).includes(e)) && KESME.test(duz(x.metin)) && k.filter((w) => kokler(x.metin).includes(w)).length >= k.length * 0.5);
         }
         // Başka alıntıyla zaten anlatılmış adım: tek cümlede çoğu ("5 dakika bekleyin, sonra arka kapağı çıkarın" ~ "Open the cover
         // referring to removing the rear cover"; ikinci kez ve beklemeden önce yazılmaz) ya da cevabın bütününde neredeyse hepsi.
