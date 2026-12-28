@@ -67,6 +67,16 @@ const yonCelisir = (adim: string, baska: string) => {
  */
 const KESME = /\b(?:shut|turn|switch)(?:ed|ing)? (?:\w+ ){0,5}off\b|\b(?:disconnect|unplug|depressuri[sz]e|bleed)\w*\b|\brelease (?:\w+ ){0,3}pressure\b/;
 
+/** Makineyi prizden ayıran iş (kablo, konnektör ya da sensör fişi değil). */
+const FIS_CEKME = /\bunplug\w* (?:the |your )?(?:\w+ ){0,2}(?:machine|saw|printer|unit|appliance|tool|power|cord|equipment|compressor)\b|\bunplug it\b|\b(?:disconnect|remove|draw out|pull|pull out|take out|detach)\w* (?:the )?(?:power|mains|electrical|electric) (?:\w+ )?(?:cord|plug|cable|supply)\b|\bnetz(?:stecker|kabel)\w*\b[^.]{0,60}\b\w*(?:zieh|zog|trenn)\w*\b|\b(?:ziehen|trennen) sie\b[^.]{0,40}\bnetz(?:stecker|kabel)\w*\b|\bdisconnect\w* (?:the )?(?:\w+ )?(?:machine|saw|printer|unit|appliance|equipment|compressor) from (?:the )?(?:power|mains|electric\w*|outlet|socket)\b|\bfis\w*\b[^.]{0,30}\b(?:cek|cikar)\w*\b/;
+/** Söz fişi çektiriyor mu ("Do not unplug …" değil; "Unplug the machine. Never pull by the cord." evet: yan cümle yan cümle bakılır). */
+const FIS_OLUMSUZ = /\b(?:do not|don't|never|must not|nicht|niemals|cekmeyin\w*|cikarmayin\w*)\b/;
+export const fisCeker = (t: string): boolean =>
+  normalize(t)
+    .replace(/[’]/g, "'")
+    .split(/[.,;:!?]\s+/)
+    .some((x) => FIS_CEKME.test(x) && !FIS_OLUMSUZ.test(x));
+
 /** Kesilen kaynağın adı: "elektriği kapatın" cümlesi "havayı kapatın" adımını anlatmaz. */
 const ENERJI_ADI = /\b(?:air|electric|power|oil|water|gas|hydraulic|pressure|steam)/g;
 
@@ -235,6 +245,8 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
       const buListe = [...iceren(liste)];
       const rakip = kaynaklar.flatMap((k) => adimListeleri(k.content)).some((l) => !ayniListe(l) && (iceren(l).size > buListe.length || buListe.every((n) => iceren(l).has(n)) || (iceren(l).size === buListe.length && buListe.some((n) => iceren(l).has(n)) && bosluk(l) <= bosluk(liste))));
       const baslar = olan.length >= 2 && olan[0] <= 1 && sirali && olan.length >= (olan[olan.length - 1] - olan[0] + 1) * YORDAM_PAYI;
+      // Kısa cevap da olsa aradaki fişi çekme adımı düştüyse cevap eksik olduğunu söyler (canlı v0.1.110, JUKI: "gücü kapatın, sigortayı değiştirin").
+      if (sirali && olan.length >= 2 && liste.slice(olan[0] + 1, olan[olan.length - 1]).some((a) => anlatan(a) < 0 && fisCeker(a.metin)) && !s.some((x) => x.tutuldu && fisCeker(x.metin))) bildir();
       const bastan = tur === "steps" && baslar && !rakip && yordamMi(c, liste);
       if (olan.length < EN_AZ_ADIM && !bastan && !(tur === "info" && olan.length === liste.length - 1)) continue;
       // Yordamın azını anlatan cevap belli bir ayarı söylüyordur: araya konan "yay gerginliğini tamamen boşaltın" işi bozar.

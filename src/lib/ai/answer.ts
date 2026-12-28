@@ -4,6 +4,7 @@
 //  - riskte kırmızı uyarı + yetkili teknisyen;
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
 import { eksikAdimlariEkle } from "./eksik-adim";
+import { dogrulamaEkle, etiketleriKoru, kesmeyiOneAl, ortadanBaslayan, sayacNotu } from "./is-sirasi";
 import { modelBolumu } from "./model-bolumu";
 import { tablosuz } from "@/lib/manual/tablo";
 import { alintiMetni, MAX_ALINTI } from "./alinti-pencere";
@@ -120,7 +121,8 @@ export interface AnswerDeps {
 export type TaniAdi =
   | "arama"
   | "eklenen_neden"
-  | "eklenen_adim" | "eklenen_adim"
+  | "eklenen_adim"
+  | "sirasi_duzelen"
   | "bolum_secimi"
   | "llm_adaylari"
   | "llm_cevabi"
@@ -1506,7 +1508,26 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       }
     }
     // Numaralı yordamın ortasında atlanan adım kılavuzdan aynen eklenir; emniyet taramasına da girer.
-    const adimli = ayniDil && parsed.alintili ? eksikAdimlariEkle(tamam?.parcalar ?? parsed.parcalar, d, birlestir, [req.question, ...earlier].join(" "), tur, loaded.chunks) : null;
+    // Fişi çekme adımı kapağı açmadan önceye alınır; parça numarası düşen gösterge adını geri alır.
+    const sirali = ayniDil && parsed.alintili ? kesmeyiOneAl(tamam?.parcalar ?? parsed.parcalar, etiketleriKoru(d), birlestir) : null;
+    if (sirali) {
+      d = sirali.d;
+      if (sirali.tasinan.length > 0) deps.tani?.("sirasi_duzelen", JSON.stringify(sirali.tasinan));
+    }
+    const adimli = sirali ? eksikAdimlariEkle(sirali.parcalar, d, birlestir, [req.question, ...earlier].join(" "), tur, loaded.chunks) : null;
+    const dogrulama = adimli ? dogrulamaEkle(adimli.parcalar, adimli.d, birlestir) : null;
+    if (dogrulama && dogrulama.eklenen.length > 0) {
+      adimli!.d = dogrulama.d;
+      adimli!.parcalar = dogrulama.parcalar;
+      adimli!.eklenen.push(...dogrulama.eklenen);
+    }
+    // Kılavuzdan sonradan eklenen fiş adımı da kapaktan önceye alınır.
+    const yeniden = adimli && adimli.eklenen.length > 0 ? kesmeyiOneAl(adimli.parcalar, adimli.d, birlestir) : null;
+    if (yeniden && adimli) {
+      adimli.d = yeniden.d;
+      adimli.parcalar = yeniden.parcalar;
+    }
+    const sirasiz = yeniden?.duzeltilemeyen ?? sirali?.duzeltilemeyen ?? [];
     if (adimli && adimli.eklenen.length > 0) {
       d = adimli.d;
       deps.izle?.("adim_eklendi");
@@ -1536,11 +1557,22 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       const sayfalar = adimli.yazilamayan.flatMap((c) => [c.pageStart, c.pageEnd ?? c.pageStart]);
       eksikListe = (adimli.yalnizSon ? msg.eksikSon : msg.eksikAdim)(Math.min(...sayfalar), Math.max(...sayfalar));
     }
+    if (!eksikListe && adimli && tur === "steps") {
+      const yordam = ortadanBaslayan(d, loaded.chunks);
+      if (yordam.length > 0) eksikListe = msg.eksikAdim(yordam[0].pageStart, Math.max(...yordam.map((c) => c.pageEnd ?? c.pageStart)));
+    }
+    // Fiş sırası uyarısı başka not varken de düşmez.
+    if (sirasiz.length > 0) {
+      const c = sirasiz[0];
+      eksikListe = [msg.kilavuzSirasi(c.pageStart, c.pageEnd ?? undefined), eksikListe].filter(Boolean).join("\n\n");
+    }
+    const sayac = adimli ? sayacNotu(d, loaded.chunks) : null;
+    if (sayac) eksikListe = [eksikListe, msg.isSonu(sayac.soz, sayac.kaynak.pageStart, sayac.kaynak.pageEnd ?? undefined)].filter(Boolean).join("\n\n");
     cumleKaynak = d.parcalar.filter((x) => x.tutuldu && x.metin !== "");
     used = kullanilan;
     llmUyarilari = parsed.warnings;
     llmYazdi = true;
-    return { ok: true, d, parcalar: adimli?.parcalar ?? tamam?.parcalar ?? parsed.parcalar };
+    return { ok: true, d, parcalar: adimli?.parcalar ?? sirali?.parcalar ?? tamam?.parcalar ?? parsed.parcalar };
   };
   /**
    * Kabul edilen kontrol listesinden numaralı bir madde atıldıysa liste eksiktir: kalan maddeler başka bir duruma ait olabilir
