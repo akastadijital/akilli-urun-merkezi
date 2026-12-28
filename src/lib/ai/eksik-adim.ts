@@ -89,7 +89,7 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
     for (const liste of adimListeleri(c.content)) {
       const anlatan = (a: Adim): number => {
         const ad = duz(a.metin);
-        return s.findIndex((x) => x.tutuldu && x.kaynak === c && !!x.alinti && ad.includes(duz(x.alinti.replace(/^\s*\d{1,2}[.)]\s+/, ""))));
+        return s.findIndex((x) => x.tutuldu && !x.model && x.kaynak === c && !!x.alinti && ad.includes(duz(x.alinti.replace(/^\s*\d{1,2}[.)]\s+/, ""))));
       };
       const yerler = liste.map(anlatan);
       const olan = yerler.flatMap((y, i) => (y >= 0 ? [i] : []));

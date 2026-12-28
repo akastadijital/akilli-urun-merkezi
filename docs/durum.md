@@ -22,6 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
+| A | Cevap denetçisi 3. tur ve gölge bağlantısı | a/denetci-tur3 | `src/modules/cevap-denetci`, `src/lib/ai/{dayanak,answer,eksik-adim}.ts`, `scripts/ai/denetci` | 2026-12-28 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

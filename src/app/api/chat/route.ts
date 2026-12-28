@@ -13,6 +13,9 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "@/lib/zaman-asimi";
 import { parseChatRequest } from "@/lib/validate";
 import { taniAcik } from "@/lib/ai/tani";
+import type { GolgeCumlesi } from "@/lib/ai/answer";
+import { golgeDenetci } from "@/modules/cevap-denetci/golge";
+import { denetciPuani } from "@/modules/cevap-denetci/model";
 import { onbelleksizCalistir } from "@/lib/ai/butce";
 
 const perSession = createRateLimiter({ limit: 20, windowMs: 10 * 60_000 });
@@ -106,6 +109,7 @@ export async function POST(request: Request) {
     // Demo sohbeti gerçek ürün istatistiğine (chat_logs, aylık rapor) karışmaz: kayıt yazılmaz.
     const tanilar: string[] = [];
     const tani = taniAcik(request) ? (ad: string, veri: string) => void tanilar.push(`${ad}: ${veri}`) : undefined;
+    const cumleler: GolgeCumlesi[] = [];
     const sor = () =>
       cokDilliCevap(req, {
         ...backend,
@@ -114,11 +118,15 @@ export async function POST(request: Request) {
         sayfaDili: req.locale,
         // Ana yol tam kılavuz (kararlar.md 2026-12-20); AI_KILAVUZ_MODU=parca acil geri dönüş içindir.
         mod: process.env.AI_KILAVUZ_MODU === "parca" ? "parca" : "tam",
-        ...(tani ? { tani } : {}),
+        // Cevap denetçisi varsayılan olarak yalnız ölçülür, cevabı değiştirmez; CEVAP_DENETCISI=acik ise kuralların atacağı cümleyi
+        // geri alabilir (kararlar.md 2026-12-28).
+        ...(process.env.CEVAP_DENETCISI === "acik" ? { denetci: denetciPuani } : {}),
+        ...(tani ? { tani, golge: (x: GolgeCumlesi) => void cumleler.push(x) } : {}),
       });
     // Ölçüm kipinde cevap önbelleği atlanır (tekrarlı koşu her seferinde gerçek çağrı yapsın).
     const answer = await (tani ? onbelleksizCalistir(sor) : sor());
     if (!answer) return Response.json({ error: "not_found" }, { status: 404 });
+    if (tani) await golgeDenetci(cumleler, tani);
     return Response.json(tani ? { ...answer, tani: tanilar } : answer);
   } catch (err) {
     console.error("/api/chat hatası:", err instanceof Error ? err.message : err);

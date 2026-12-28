@@ -8,6 +8,8 @@ a = p.parse_args(); random.seed(1); torch.manual_seed(1)
 oku = lambda n: [json.loads(l) for l in open(f"{a.kok}/{n}.jsonl", encoding="utf8")]
 b, c = oku("bolum"), oku("hakemli")
 if os.path.exists(f"{a.kok}/hakemli2.jsonl"): c += oku("hakemli2")
+if os.path.exists(f"{a.kok}/hakemli3.jsonl"):  # üçüncü tur: eski verinin yarısı + küçük değişiklik çiftlerinin hepsi
+    c = random.sample(c, len(c) // 2) + oku("hakemli3")
 # Ara sınav, eğitimde hiç geçmeyen makinelerle yapılır.
 mk = sorted({x["makine"] for x in b}); random.shuffle(mk); ara_mk = set(mk[: max(6, len(mk) // 12)])
 # Eşikler hakemin etiketli sınavındaki dağılımından: doğru cümlelerin %96'sı 0.2 üstünde, bozukların %97'si 0.05 altında.
@@ -44,7 +46,11 @@ def auc(x, y):
     s = sorted([(v, 1) for v in x] + [(v, 0) for v in y]); r = sum(i + 1 for i, (_, e) in enumerate(s) if e); return (r - len(x) * (len(x) + 1) / 2) / len(x) / len(y)
 def sina(ad):
     o = puanla(ara); D = [v for v, x in zip(o, ara) if x["etiket"]]; Y = [v for v, x in zip(o, ara) if not x["etiket"]]
-    e = sorted(Y)[int(len(Y) * 0.98)]; print(ad, "ara AUC %.4f | yanlışın %%2'si geçerken kabul edilen doğru %.3f (eşik %.3f)" % (auc(D, Y), sum(v > e for v in D) / len(D), e), flush=True); return auc(D, Y)
+    e = sorted(Y)[int(len(Y) * 0.98)]; 
+    for n, f in (("küçük değişiklik", lambda x: "cift" in x), ("öbür", lambda x: "cift" not in x)):
+        d2, y2 = [[v for v, x in zip(o, ara) if f(x) and x["etiket"] == t] for t in (1, 0)]
+        if d2 and y2: print(" ", n, "AUC %.4f | 0.5'te silinen doğru %.3f, kaçan yanlış %.3f" % (auc(d2, y2), sum(v < .5 for v in d2) / len(d2), sum(v >= .5 for v in y2) / len(y2)))
+    print(ad, "ara AUC %.4f | yanlışın %%2'si geçerken kabul edilen doğru %.3f (eşik %.3f)" % (auc(D, Y), sum(v > e for v in D) / len(D), e), flush=True); return auc(D, Y)
 m.train(); t0 = time.time(); adim = 0; bce = torch.nn.functional.binary_cross_entropy_with_logits
 for d in range(a.devir):
     random.shuffle(egt); blok = [z for i in range(0, len(egt), a.bs * 50) for z in sorted(egt[i:i + a.bs * 50], key=lambda x: len(on(x)))]

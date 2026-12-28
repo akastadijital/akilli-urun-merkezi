@@ -45,5 +45,5 @@ satis/ozel/
 # Metin tanıma dosyaları (scripts/ocr/kopyala.mjs üretir)
 /public/ocr/
 
-# Parça tanıma modeli (~90 MB); docs/oneriler/2026-12-26-parca-tanima.md
+# Parça tanıma (~90 MB) ve cevap denetçisi (~350 MB) modelleri; docs/oneriler/2026-12-26-parca-tanima.md, 2026-12-28-cevap-denetcisi.md
 /model/

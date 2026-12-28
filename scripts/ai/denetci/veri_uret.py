@@ -1,11 +1,12 @@
 """Cevap denetçisinin eğitim verisi: yapay kılavuz bölümleri + kamu malı teknik kılavuz metni, doğru ve ince hatalı cümleler.
 Üreten ve hakem ayrı açık modellerdir (Apache-2.0). Sınav kılavuzları (musteriler/*) buraya hiç girmez.
-Colab: python veri_uret.py bolum|cumle|hakem|cevap|hakem2 --kok /content/d [--n 9000]"""
+Colab: python veri_uret.py bolum|cumle|hakem|cevap|hakem2|kucuk|hakem3 --kok /content/d [--n 9000]"""
 import argparse, glob, json, random, re, sys
 
 p = argparse.ArgumentParser()
 p.add_argument("adim"); p.add_argument("--kok", default="/content/d"); p.add_argument("--n", type=int, default=9000)
 p.add_argument("--ureten", default="google/gemma-4-26B-A4B-it"); p.add_argument("--hakem", default="Qwen/Qwen3.6-35B-A3B-FP8")
+p.add_argument("--uz", type=int, default=8192); p.add_argument("--bellek", type=float, default=0.92)
 a = p.parse_args(); K = a.kok; random.seed(20261228)
 
 MAKINE = """CNC lathe|vertical milling machine|press brake|hydraulic guillotine shear|fiber laser cutter|plasma cutting table|MIG welding machine|spot welder|injection moulding machine|blow moulding machine|plastic granulator|extruder line|vertical form fill seal packaging machine|shrink wrap tunnel|carton erector|labelling machine|filling and capping machine|vacuum packaging machine|dough mixer|deck oven|bakery divider rounder|planetary mixer|meat bowl cutter|sausage filler|slicer|ice cream batch freezer|milk pasteurizer|olive oil press|flour mill roller|industrial washing machine|tumble dryer|flatwork ironer|overlock sewing machine|embroidery machine|circular knitting machine|fabric cutting machine|screw air compressor|piston air compressor|refrigerated air dryer|vacuum pump|centrifugal water pump|submersible pump|diesel generator|forklift|pallet stacker|scissor lift|chain hoist|belt conveyor|bucket elevator|bench drill|surface grinder|band saw|edge banding machine|panel saw|thickness planer|wood shredder|baler|seed drill|disc harrow|hay baler|sprayer|milking machine|feed mixer|concrete mixer|block making machine|jaw crusher|tower crane|steam boiler|water chiller|powder coating oven|sandblasting cabinet|parts washer|3D printer|screen printing press|offset printer|paper cutter|hydraulic power unit|robot palletizer|car lift|tyre changer|wheel balancer|ultrasonic cleaner|autoclave|reverse osmosis unit""".split("|")
@@ -33,7 +34,7 @@ DOGRU = ["close paraphrase of one instruction with synonyms and different word o
 
 def llm(model, uz=8192):
     from vllm import LLM
-    return LLM(model=model, max_model_len=uz, gpu_memory_utilization=0.92, enable_prefix_caching=True, trust_remote_code=False, limit_mm_per_prompt={"image": 0, "video": 0})
+    return LLM(model=model, max_model_len=uz, gpu_memory_utilization=a.bellek, enable_prefix_caching=True, trust_remote_code=False, limit_mm_per_prompt={"image": 0, "video": 0})
 
 
 def sor(m, istemler, **k):
@@ -95,7 +96,7 @@ Do not copy wording when a natural paraphrase exists. If a style does not fit, u
 Write at least four of the seven by taking one of your six ok sentences and changing only one to four words. The error must be subtle, realistic and really contradict or go beyond the section; the rest is a correct paraphrase. If a type is impossible for this section write "" for it.
 
 Return only JSON: {{"ok": [6 strings], "bad": [7 strings]}}""")
-    ayikla(b, sor(llm(a.ureten, 8192), t, temperature=0.7, top_p=0.95, max_tokens=1800), 6, "cumle")
+    ayikla(b, sor(llm(a.ureten, a.uz), t, temperature=0.7, top_p=0.95, max_tokens=1800), 6, "cumle")
 
 
 SORU = ["yes/no question whether something is allowed or possible (Can I ...?), where the section forbids or limits it", "question with the operator's own concrete value (a distance, load, temperature or time) that must be compared with a limit in the section",
@@ -127,7 +128,47 @@ First think of the three questions and their answers. Every answer uses only the
 Make at least five of them by changing only one to four words of an ok sentence. The error must be subtle and really contradict or go beyond the section. If a type is impossible write "".
 
 Return only JSON: {{"questions": [3 strings], "ok": [7 strings], "bad": [7 strings]}}""")
-    ayikla(b, sor(llm(a.ureten, 8192), t, temperature=0.8, top_p=0.95, max_tokens=2000), 7, "cevap")
+    ayikla(b, sor(llm(a.ureten, a.uz), t, temperature=0.8, top_p=0.95, max_tokens=2000), 7, "cevap")
+
+
+ZARARSIZ = ["a general word replaced by the concrete component or machine it means here (tool, unit, it, these), or the reverse", "one or two words replaced by true synonyms",
+ "a harmless opening or connector added (No, Yes, First, Then, a step number, 'make sure', 'it is important to')", "the model, material or product the value belongs to named from the title or the table column",
+ "one value picked out of a row or list that holds several, with its correct label", "mood or form changed with the same strength (imperative to 'must', noun phrase to sentence, active to passive)",
+ "the equivalent wording of a limit or range ('no larger than' for 'maximum', 'at least' for 'minimum', 'between A and B' for 'A - B')", "a purpose or reason that the section itself gives nearby added in a few words",
+ "an unimportant detail left out (item number, figure reference, brand, converted unit)", "clause order swapped without changing the order of work",
+ "a cause from a table written as a check, or a remedy written as an instruction", "an equivalent negative or positive ('not one at a time' for 'all together', 'keep closed' for 'do not open')"]
+
+
+def kucuk():
+    """Üçüncü tur: aynı kılavuz cümlesinin eşit küçüklükte zararsız ve zararlı değişikliği. İlk iki turda küçük değişiklik hep
+    hata demekti; model kılavuza çok yakın ama birebir olmayan doğru cümleyi reddetmeyi öğrenmişti."""
+    b = oku("bolum"); t = []
+    for x in b:
+        z = random.sample(ZARARSIZ, 5); h = random.sample(list(HATA), 5); x["h"] = h
+        t.append(f"""MANUAL SECTION ({DIL[x['dil']]}):
+{x['baslik']}
+{x['icerik']}
+
+Pick five different statements from this section: instructions, warnings, values or table rows, spread over the whole section. If it has a table or a list of values, take at least two from there. For each statement write, in {DIL[x['dil']]}:
+"src": the statement copied from the section word for word (a table row may be shortened to the relevant cells).
+"safe": the statement as an assistant would say it, staying very close to the original wording, with this kind of small change; the meaning and every fact stay exactly the same.
+"harm": the "safe" sentence again with an equally small change of one to three words that makes it wrong against the section. Everything else stays identical, so only a careful reader notices.
+Kinds of change, in order:
+{chr(10).join(f"{i + 1}. safe: {u}; harm: {HATA[v]}" for i, (u, v) in enumerate(zip(z, h)))}
+If a kind does not fit the statement, use another small change of the same sort (harmless or harmful). Never make "safe" stronger, weaker, broader or narrower than the section in a way that matters.
+
+Return only JSON: {{"items": [5 objects with "src", "safe", "harm"]}}""")
+    r = []; bozuk = 0
+    for i, (x, y) in enumerate(zip(b, sor(llm(a.ureten, a.uz), t, temperature=0.7, top_p=0.95, max_tokens=2000))):
+        try: j = json.loads(re.search(r"\{.*\}", y.text, re.S).group(0))["items"]
+        except Exception: bozuk += 1; continue
+        for n, (k, h) in enumerate(zip(j, x["h"])):
+            if not isinstance(k, dict) or not all(isinstance(k.get(z), str) and 8 < len(k[z]) < 450 for z in ("src", "safe", "harm")): continue
+            if k["safe"].strip() == k["harm"].strip(): continue
+            r.append({"b": i, "metin": k["safe"].strip(), "etiket": 1, "tur": "zararsiz", "cift": f"{i}-{n}"})
+            r.append({"b": i, "metin": k["harm"].strip(), "etiket": 0, "tur": h, "cift": f"{i}-{n}"})
+            if n == 0: r.append({"b": i, "metin": k["src"].strip(), "etiket": 1, "tur": "birebir"})
+    print("okunamayan", bozuk); yaz("kucuk", r)
 
 
 def ayikla(b, o, kac, ad):
@@ -154,7 +195,7 @@ Answer with one word, YES or NO."""
 def hakemle(c):
     """[(baslik, icerik, metin)] -> doğru olma olasılığı"""
     import math
-    m = llm(a.hakem, 8192); tok = m.get_tokenizer()
+    m = llm(a.hakem, a.uz); tok = m.get_tokenizer()
     o = sor(m, [HISTEM.format(b=b, i=i, m=s) for b, i, s in c], temperature=0, max_tokens=1, logprobs=15)
     r = []
     for y in o:
@@ -175,6 +216,16 @@ elif a.adim == "hakem2":
     b, c = oku("bolum"), oku("cevap")
     for x, v in zip(c, hakemle([(b[x["b"]]["baslik"], b[x["b"]]["icerik"], x["metin"]) for x in c])): x["hakem"] = round(v, 4)
     yaz("hakemli2", c)
+elif a.adim == "kucuk": kucuk()
+elif a.adim == "hakem3":  # sinav2.json: kayıtlı gerçek cevap cümleleri (yalnız ölçüm; eğitime girmez)
+    b, c = oku("bolum"), oku("kucuk"); s = json.load(open(f"{K}/sinav2.json", encoding="utf8"))
+    p = hakemle([(x["baslik"], x["icerik"], x["metin"]) for x in s] + [(b[x["b"]]["baslik"], b[x["b"]]["icerik"], x["metin"]) for x in c])
+    json.dump({str(x["no"]): v for x, v in zip(s, p)}, open(f"{K}/puan_hakem2.json", "w"))
+    for x, v in zip(c, p[len(s):]): x["hakem"] = round(v, 4)
+    yaz("hakemli3", c)
+    for t in ["birebir", "zararsiz", *HATA]:
+        q = [x["hakem"] for x in c if x["tur"] == t]
+        if q: print(t, len(q), "hakem doğru dedi %.3f" % (sum(v > 0.5 for v in q) / len(q)))
 elif a.adim == "hakem":
     b, c = oku("bolum"), oku("cumle")
     s = json.load(open(f"{K}/sinav.json", encoding="utf8"))  # hakemin kendisi de aynı sınavdan geçer (yalnız ölçüm)

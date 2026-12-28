@@ -34,6 +34,8 @@ export interface ParcaSonucu {
   cumle?: true;
   /** Cümlenin yerine arıza belirtisinin kılavuzdaki adı yazıldı ("Air pressure is too low:"). */
   baslik?: true;
+  /** Kurallar atacaktı, cevap denetçisi modeli "bölümden çıkıyor" dediği için kaldı. */
+  model?: true;
   /** Cümlenin dayandığı parça (alıntının geçtiği ya da eski biçimde en çok örtüştüğü). */
   kaynak?: ChunkRecord;
   /** Cümle alıntıyla tutulduysa doğrulanan kılavuz alıntısı (düzeltme turunda aynı kılavuz cümlesinin korunduğunu denetlemek için). */
@@ -1402,7 +1404,8 @@ export function eksikNedenleriEkle(parcalar: CevapParcasi[], d: DayanakSonucu, a
       let son = -1;
       const madde = new Map<number | string, Set<string>>();
       for (const [i, x] of s.entries()) {
-        if (!x.tutuldu || x.giris) continue;
+        // Modelin geri aldığı cümle satırı anlatmış sayılmaz: bozuksa kılavuz satırı eklenmeden kalırdı.
+        if (!x.tutuldu || x.giris || x.model) continue;
         const no = (p[i].kontrol ?? 0) > 0 ? p[i].kontrol! : `t${i}`;
         const soz = madde.get(no) ?? new Set<string>();
         for (const w of cumleSozleri(x.metin.replace(/&/g, " and "))) soz.add(w);
@@ -1654,6 +1657,65 @@ export function yokBeyani(metin: string, kilavuz: ChunkRecord[]): boolean {
   });
 }
 
+export interface DenetciSorusu {
+  metin: string;
+  alinti: string;
+  kaynak: ChunkRecord;
+}
+
+const SAYI_SOZU =
+  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|half|quarter|double|twice|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|zwolf|halb\w*|doppelt\w*|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yarim|yari\w*|ceyrek|cift)\b/g;
+
+/** Koruyucu, kapak ya da bıçak sökme/açma ve elle uzanma (sadeleştirilmiş metinde). */
+const SOKME =
+  /\b(?:guards?|covers?|shields?|interlocks?|blades?|cutters?|hands?|fingers?|fuses?|abdeckung\w*|schutz\w*|messer\w*|klinge\w*|hand|hande|finger\w*|sicherung\w*|koruyucu\w*|kapag\w*|kapak\w*|muhafaza\w*|bicak\w*|bicag\w*|elinizi|elle|parmak\w*|sigorta\w*)\b/;
+
+/** Alıntının üstündeki liste girişi yasak söylüyor mu ("Never do the following:" / "• Reach into the hopper …"). */
+function girisYasakli(alinti: string, c: ChunkRecord): boolean {
+  const d = duz(alinti).trim();
+  const satirlar = c.content.split("\n");
+  return satirlar.some((_s, i) => {
+    if (!duz(satirlar.slice(i, i + 4).join(" ")).includes(d)) return false;
+    return satirlar.slice(Math.max(0, i - 30), i + 1).some((s) => {
+      const giris = normalize(s.trim().split(/[.!?]\s+/).at(-1)!);
+      return (
+        (/:$/.test(giris) || /\b(?:following|folgende\w*|asagidaki\w*)\b/.test(giris)) &&
+        (olumsuz(giris) || YALNIZ.test(giris) || UYGUNSUZ.test(giris) || HUCRE_YASAK.test(giris))
+      );
+    });
+  });
+}
+
+/**
+ * Atılacak cümleyi model geri alabilir mi. Model yanılabilir (etiketli sınav, 2026-12-28), bu yüzden "evet" dese de zarar vermeyecek
+ * cümle sorulur: iş yaptırmayan bilgi cümlesi; her sayısı, birimi ve kodu alıntıda; yasağı ne düşmüş ne eklenmiş; atlatma, basılı
+ * tutma, başka model ve karşıt sözcük yok (güvenlik denetçisi 2026-12-28, K1-K5). Risk ve bağlam denetimi çağıranda.
+ */
+export function geriAlmaEngelleri(metin: string, alinti: string, kaynak: ChunkRecord, soru: string): string[] {
+  const m = maddesiz(metin);
+  const [mn, an] = [normalize(m), normalize(alinti)];
+  const [as, ak] = [sayilar(alinti), kodlar(alinti)];
+  const sozler = new Set(an.match(SAYI_SOZU) ?? []);
+  const cumleSinifi = olumsuzSinif(metin);
+  const alintiSinifi = alintiBaglamiSinif(alinti, kaynak);
+  const engel: [string, boolean][] = [
+    // İş yaptıran cümle ancak hiçbir risk sözlüğüne takılmıyorsa sorulur; "koruyucuyu çıkarın" gibi sökme işi de risklidir.
+    ["riskli iş", (riskli(m) || SOKME.test(mn)) && m.split(/[.!?:;]\s+/).some((c) => emirMi(c))],
+    ["sayı", ![...sayilar(m)].every((n) => as.has(n)) || !(mn.match(SAYI_SOZU) ?? []).every((w) => sozler.has(w)) || baskaBirim(metin, alinti)],
+    ["kod", ![...kodlar(m)].every((k) => ak.has(k))],
+    ["basılı tutma", basiliTutmaKayip(metin, alinti)],
+    ["model istisnası", modelIstisnasiEksik(metin, alinti, kaynak, soru)],
+    ["karşıt", karsitDegisim(metin, alinti) || emirTersine(metin, alinti)],
+    ["düşen yasak", !yasakKorunur(alintiSinifi, cumleSinifi) || girisYasakli(alinti, kaynak)],
+    ["eklenen yasak", ![...cumleSinifi].every((s) => alintiSinifi.has(s))],
+    ["atlatma", ATLATMA.test(mn)],
+    // Kılavuzun önkoşulu ya da önlemi ("after LED 3 has gone out", "turn off the power") cümlede yoksa.
+    ["düşen önkoşul", kosulDuser(alinti, metin) || [...onlemSozleri(alinti)].some((w) => !onlemSozleri(metin).has(w))],
+    ["risk", riskli(metin) && !riskDayanakli(metin, alinti, kaynak)],
+  ];
+  return engel.filter(([, e]) => e).map(([ad]) => ad);
+}
+
 export function dayanakDenetle(
   parcalar: CevapParcasi[],
   adaylar: ChunkRecord[],
@@ -1667,6 +1729,11 @@ export function dayanakDenetle(
   soru?: string,
   /** `adaylar` kılavuzun tamamı mı: "kılavuzda yok" cümlesi yalnız o zaman doğrulanabilir. */
   tamKilavuz = false,
+  /**
+   * Cevap denetçisi modeli (src/modules/cevap-denetci): kurallar bir cümleyi atacaksa "bölümden çıkıyor" derse cümle kalır. Yalnız
+   * geri alır, asla silmez; kesin kural ihlalinde (`geriAlmaEngelleri`) hiç sorulmaz.
+   */
+  denetci?: (x: DenetciSorusu) => boolean,
 ): DayanakSonucu {
   const soruTurleri = new Set<RiskTuru>(soru ? [...riskTurleri(soru), ...soruRiskTurleri(soru)] : []);
   const byId = new Map(adaylar.map((c) => [c.id, c]));
@@ -1700,6 +1767,8 @@ export function dayanakDenetle(
   const satirAdaylari = new Map<number, { kaynak: ChunkRecord; satir: NonNullable<ReturnType<typeof arizaSatiri>> }>();
   /** Atılan maddenin (sonuç sırası) yerine yazılabilecek kılavuz cümlesi. */
   const cumleAdaylari = new Map<number, { kaynak: ChunkRecord; cumle: string }>();
+  /** Modelin geri alabileceği cümleler (sonuç sırası). */
+  const denetciAdaylari = new Map<number, ChunkRecord>();
   /** Atılması cevabın tamamını reddettiren maddeler (sonuç sırası). */
   const kritikler = new Set<number>();
 
@@ -1730,6 +1799,7 @@ export function dayanakDenetle(
     let tamam = false;
     let dayandigi: ChunkRecord | undefined;
     let dogrulananAlinti: string | undefined;
+    let modeleSor: ChunkRecord | undefined;
     const alinti = p.alinti?.trim() ?? "";
     const aKok0 = alinti ? kokler(alinti) : [];
     // Kısa tablo hücresi ("Overload relay set too low": 3 harfli "set/too/low" kök sayılmaz, 2 içerik kökü) yalnızca birebir
@@ -1942,7 +2012,15 @@ export function dayanakDenetle(
         dayandigi = kaynak;
         dogrulananAlinti = alinti;
         if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
-      }
+      } else if (
+        // Model yalnız sözcük örtüşmesi eksiğini aşabilir; öbür bütün koşullar geçerli kalır.
+        denetci && ayniDil && kaynak && birebir(kaynak) && !celisir && !tablodan &&
+        (!riskli(metin) || riskDayanakli(metin, dayanakMetni, kaynak)) &&
+        yasakKorunur(alintiSinifi, olumsuzSinif(metin)) &&
+        !karsitDegisim(metin, olumlu ?? dayanakMetni) &&
+        geriAlmaEngelleri(metin, alinti, kaynak, soru ?? "").length === 0
+      )
+        modeleSor = kaynak;
     }
     // Alıntısız ya da alıntısı tutmayan cümle: aynı dilde, gösterilen parçalarla güçlü sözcük örtüşmesi yeterli (eski biçim
     // ve LLM'in alıntıyı biraz değiştirdiği durum). Farklı dilde ölçülemez: atılır.
@@ -1985,6 +2063,7 @@ export function dayanakDenetle(
       icerikTutulan++;
     } else {
       atilan.push(metin);
+      if (modeleSor && denetci?.({ metin, alinti, kaynak: modeleSor })) denetciAdaylari.set(sonuclar.length - 1, modeleSor);
       // Değer taşıyan ya da önlem/risk söyleyen cümle atılırsa kalan cevap yanıltır ("önce gücü kesin" düşüp tehlikeli adım
       // kalır): cevabın tamamı reddedilir, kılavuz alıntısı kendi uyarısıyla gelir.
       if (/\d/.test(maddesiz(metin)) || (riskli(metin) && !soruTekrari(metin, p.alinti?.trim() ?? "", soru ?? "", soruTurleri, dil)))
@@ -2019,11 +2098,24 @@ export function dayanakDenetle(
     icerikTutulan++;
     if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
   }
+  // Modelin geri aldığı cümle. Yerine kılavuzun kendi sözü yazılabilecekse o yeğlenir (`cumleAdaylari`); yazılamıyorsa cümle kalır.
+  // Kendi başına geçen cümle sayısı: aşağıdaki "kılavuz cümlesi yaz" kuralı modelin geri aldığını saymaz.
+  const kuralTutulan = icerikTutulan;
+  for (const kilavuzSozuVar of [false, true])
+    for (const [i, kaynak] of denetciAdaylari) {
+      if (sonuclar[i].tutuldu || sonuclar[i].metin === "" || cumleAdaylari.has(i) !== kilavuzSozuVar || (kilavuzSozuVar && kuralTutulan > 0)) continue;
+      kritikler.delete(i);
+      atilan.splice(atilan.indexOf(sonuclar[i].metin), 1);
+      cumleAdaylari.delete(i);
+      sonuclar[i] = { metin: sonuclar[i].metin, tutuldu: true, giris: false, kaynak, alinti: parcalar[i].alinti!.trim(), model: true };
+      icerikTutulan++;
+      if (!dayanak.includes(kaynak)) dayanak.push(kaynak);
+    }
   // Alıntısı kılavuzda birebir geçen ama denetimden geçmeyen cümlenin yerine kılavuzun kendi cümlesi yazılır (`kilavuzCumlesi`). Yalnız
   // LLM'in en az bir cümlesi kendi başına geçtiyse: hiçbiri geçmeyen cevap yine reddedilir, düzeltme turunda "kılavuzda yok"
   // diyebilir (EMAX "250 HP" kuralı).
   let cumleYazildi = false;
-  if (icerikTutulan > 0)
+  if (kuralTutulan > 0)
     for (const [i, { kaynak, cumle }] of cumleAdaylari) {
       if (satirAdaylari.has(i) && sonuclar[i].tutuldu) continue;
       kritikler.delete(i);
@@ -2130,7 +2222,7 @@ export function dayanakDenetle(
     sonuclar[i] = { metin: `${ad}:`, tutuldu: true, giris: true, baslik: true };
     baslikYazildi = true;
   }
-  if (yazilan.size > 0 || cumleYazildi || baslikYazildi || yinelenen) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
+  if (yazilan.size > 0 || sonuclar.some((s) => s.model) || cumleYazildi || baslikYazildi || yinelenen) tutulan.splice(0, tutulan.length, ...sonuclar.filter((s) => s.tutuldu).map((s) => s.metin));
   if (kritikler.size > 0) kritikAtildi = true;
 
   const tamCevap = tutulan.join(" ");
