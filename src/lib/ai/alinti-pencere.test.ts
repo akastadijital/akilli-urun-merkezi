@@ -8,7 +8,7 @@ const NOT = "[TABLO]";
 describe("alıntı penceresi", () => {
   it("kısa metin olduğu gibi; uzun metinde soruyla ilgisiz pencere baştan başlar", () => {
     expect(alintiMetni("Kısa metin.", "x", false, NOT)).toBe("Kısa metin.");
-    const uzun = `Giriş cümlesi. ${"dolgu sözcük ".repeat(100)}`;
+    const uzun = `Giriş cümlesi. ${"dolgu sözcük ".repeat(200)}`;
     const m = alintiMetni(uzun, "ilgisiz soru", false, NOT);
     expect(m.startsWith("Giriş cümlesi.")).toBe(true);
     expect(m.endsWith("…")).toBe(true);

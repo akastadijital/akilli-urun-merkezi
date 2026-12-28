@@ -66,6 +66,24 @@ export async function kayitOynat(k: Kayit, ek: Partial<AnswerDeps> = {}): Promis
     },
   };
   const gelen = { productSlug: paket.urun.slug, locale: k.dil, sessionId: "uyari-yeniden", question: k.soru, ...(k.gecmis?.length ? { history: k.gecmis } : {}) };
-  const a = await answerQuestion({ ...gelen, locale: cevapDili(gelen) }, { store, provider, mod: "tam", sayfaDili: k.dil, ...ek });
+  // Canlıdaki yol (cok-dilli.ts): soru kılavuz diline çevrilir, cevap ve bütün denetimler kılavuz dilinde koşar. Kayıttaki giriş
+  // çevirisi kullanılır; cevap kılavuz dilinde kalır (çıkış çevirisi oynatılmaz). 2026-12-28'e kadar çeviri atlanıyor, denetimler
+  // İngilizce cevabı Almanca/Türkçe kurallarla okuyordu: canlıda çıkan uyarı oynatmada kayboluyordu.
+  const giris = k.tani.find((t) => t.startsWith("ceviri_giris: "));
+  const g = giris ? (JSON.parse(giris.slice("ceviri_giris: ".length)) as { atlatma: boolean; metinler: string[] } | null) : null;
+  const kilavuzDili = paket.kilavuz.dil as Locale;
+  let istek = { ...gelen, locale: cevapDili(gelen) };
+  if (g) {
+    const cevrilen = [...g.metinler];
+    const kullaniciTuru = (k.gecmis ?? []).filter((t) => t.role === "user").length;
+    const soru = cevrilen.length > kullaniciTuru ? cevrilen.pop()! : k.soru;
+    istek = {
+      ...gelen,
+      locale: kilavuzDili,
+      question: soru,
+      ...(k.gecmis?.length ? { history: k.gecmis.map((t) => (t.role === "user" ? { ...t, text: (cevrilen.shift() ?? t.text).slice(0, 500) } : t)) } : {}),
+    };
+  }
+  const a = await answerQuestion(istek, { store, provider, mod: "tam", sayfaDili: k.dil, ...(g?.atlatma ? { atlatma: true } : {}), ...ek });
   return tasti ? "uyusmaz" : a && { cevap: a, chunks };
 }

@@ -100,12 +100,13 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
       if (olan.some((k, n) => n > 0 && yerler[k] < yerler[olan[n - 1]])) continue;
       const [ilk, son] = [olan[0], olan[olan.length - 1]];
       const cevapKok = new Set(s.filter((x) => x.tutuldu).flatMap((x) => kokler(x.metin)));
-      const eksik = liste.slice(ilk, son + 1).filter((a, i) => {
-        if (yerler[ilk + i] >= 0) return false;
+      const anlatilmadi = (a: Adim): boolean => {
+        const yer = liste.indexOf(a);
+        if (yerler[yer] >= 0) return false;
         const k = kokler(a.metin);
         if (KESME.test(duz(a.metin))) {
-          const once = Math.max(...yerler.slice(0, ilk + i));
-          const sonraki = yerler.slice(ilk + i + 1).find((y) => y >= 0) ?? Infinity;
+          const once = Math.max(...yerler.slice(0, yer));
+          const sonraki = yerler.slice(yer + 1).find((y) => y >= 0) ?? Infinity;
           const enerji: string[] = normalize(a.metin).match(ENERJI_ADI) ?? [];
           return !s.some((x, j) => j > once && j < sonraki && x.tutuldu && enerji.every((e) => ((normalize(x.metin).match(ENERJI_ADI) ?? []) as string[]).includes(e)) && KESME.test(duz(x.metin)) && k.filter((w) => kokler(x.metin).includes(w)).length >= k.length * 0.5);
         }
@@ -116,7 +117,11 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
         // Birleşik ölçüm karşıt işin sözcükleriyle dolmuş olabilir.
         if (s.some((x) => x.tutuldu && karsitDegisim(x.metin, a.metin) && k.some((w) => kokler(x.metin).includes(w)))) return true;
         return k.length === 0 || k.filter((w) => cevapKok.has(w)).length < k.length * 0.85;
-      });
+      };
+      const eksik = liste.slice(ilk, son + 1).filter(anlatilmadi);
+      // Baştaki ya da sondaki adım düşmüşse eklenmez (kullanıcı yalnız sökmeyi soruyor olabilir) ama cevap tam olmadığını söyler:
+      // RIDGID bıçak değiştirme cevabı "yeni bıçağı mile yerleştirin"de bitiyor, somunu sıkma adımı yoktu (denetim v0.1.107).
+      if ([...liste.slice(0, ilk), ...liste.slice(son + 1)].some(anlatilmadi) && !yazilamayan.includes(c)) yazilamayan.push(c);
       if (eksik.length === 0) continue;
       const metinler = eksik.map((a) => adimMetni(a.metin));
       const anlatim = [soru, ...s.filter((x) => x.tutuldu && (x.kaynak === c || x.giris)).map((x) => x.metin)].join(" ");
