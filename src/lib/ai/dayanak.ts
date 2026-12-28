@@ -617,6 +617,44 @@ const MIN_ALINTI_KOK = 3;
 /** Bir kök eksik kısa alıntı (tablo hücresi) yalnızca birebir eşleşir ve en az bu kadar sözcük taşırsa kabul edilir. */
 const KISA_ALINTI_SOZCUK = 4;
 const sozcukSayisi = (t: string) => (normalize(t).match(/[\p{L}\p{N}]+/gu) ?? []).length;
+/** Küçük harfli tanımlık: "switch A" harfi ve ayrılabilen "ein" eki tanımlık değildir. */
+const TANIMLIK = /(?<!\p{L})(?:the|an|a|your|der|die|das|den|dem|des|eine|einen|einer|einem)(?!\p{L})/gu;
+const ADIM_BASI = /^\s*\(?(\d{1,2})[.)]\s+/;
+/**
+ * Alıntı, gösterilen parçadaki numaralı adımın tamamı mı ve cümle o adımın aynısı mı ("5. Plug in machine" ← "Plug in the
+ * machine."). Kısa adım en az kök ölçüsüne takılıp siliniyordu: 3M sigorta cevabından "kapağı takın" ile "fişi takın", kafa
+ * kilitlemeden "A anahtarını bırakın" düşmüştü (canlı v0.1.109). Şüphede hayır (güvenlik denetçisi 2026-12-28): adım satıra
+ * taşıyorsa, listenin girişi görünmüyorsa, giriş ya da bölüm adı yasak/sınırlama söylüyorsa, giriş koşul taşıyorsa ya da
+ * cevap aynı listeden başka adım anlatmıyorsa kısa adım kabul edilmez.
+ */
+function tamAdim(metin: string, alinti: string, c: ChunkRecord, digerleri: CevapParcasi[]): boolean {
+  const sozler = (t: string) => duz(t.replace(TANIMLIK, " ")).trim();
+  const a = sozler(alinti);
+  if (!a || sozler(maddesiz(metin)) !== a) return false;
+  const satirlar = c.content.split("\n").filter((x) => x.trim());
+  const yerler = satirlar.flatMap((x, k) => (ADIM_BASI.test(x) && sozler(x.replace(ADIM_BASI, "")) === a ? [k] : []));
+  if (yerler.length !== 1) return false;
+  const yer = yerler[0];
+  if (yer + 1 < satirlar.length && !ADIM_BASI.test(satirlar[yer + 1])) return false;
+  // Parçanın son satırı noktasız bitiyorsa adım sonraki parçada sürüyor olabilir.
+  if (yer + 1 === satirlar.length && !/[.!]\s*$/.test(satirlar[yer])) return false;
+  let bas = yer;
+  while (bas >= 0 && ADIM_BASI.exec(satirlar[bas])?.[1] !== "1") bas--;
+  // Girişi başka parçada kalan liste: neyin listesi olduğu bilinmez.
+  if (bas <= 0) return false;
+  let son = yer;
+  while (son + 1 < satirlar.length && Number(ADIM_BASI.exec(satirlar[son + 1])?.[1] ?? 0) !== 1) son++;
+  const liste = duz(satirlar.slice(bas, son + 1).join(" "));
+  if (!digerleri.some((p) => p.alinti && sozcukSayisi(p.alinti) >= 3 && duz(p.alinti) !== duz(alinti) && liste.includes(duz(p.alinti)))) return false;
+  const yasak = (t: string) => olumsuz(t) || /\b(?:unsafe|danger\w*|hazard\w*|mistakes?|avoid\w*|gefahrlich\w*|unsicher\w*|vermeiden|tehlikeli|hatalar\w*|kacin\w*)\b/.test(normalize(t)) || UYGUNSUZ.test(normalize(t)) || HUCRE_YASAK.test(normalize(t)) || YALNIZ.test(normalize(t));
+  const girisler = satirlar.slice(Math.max(0, bas - 3), bas).join(" ").split(/[.!?:]\s+|:\s*$/).filter((x) => x.trim());
+  const giris = girisler.at(-1) ?? "";
+  if (yasak(giris) || yasak(c.sectionTitle)) return false;
+  if (girisler.slice(-3).some((x) => yasak(x) && /\b(?:following|these|this|below|folgende\w*|diese\w*|asagidaki\w*|bunlar\w*|sunlar\w*)\b/.test(normalize(x)))) return false;
+  // "Never do the following:" ile listenin arasına alt başlık girmiş olabilir.
+  if (satirlar.slice(0, bas).some((x) => /:\s*$/.test(x) && yasak(x.split(/[.!?]\s+/).at(-1)!))) return false;
+  return !GIRIS_KOSULU.test(normalize(giris));
+}
 /** Cümle, alıntısının köklerinin en az bu oranını paylaşmalı (aynı dil). */
 const ALINTI_ESIK = 0.6;
 /**
@@ -1335,6 +1373,39 @@ export function beklemeEkle(d: DayanakSonucu): DayanakSonucu {
   return d;
 }
 
+/** Doldurma miktarı ("70 liters", "3 qt"). */
+const HACIM = /\d\s*(?:lit(?:er|re)s?|litre\w*|lt?|ml|qts?|quarts?|gal(?:lons?)?|pints?|pt)\b/;
+/** Litre değeri doldurulan yağ/sıvı mı (depo hacmi değil). */
+const DOLDURMA = /\b(?:oil|fill\w*|add|lubric\w*|ol|fullen|einfullen|nachfullen|yag\w*|doldur\w*|koy\w*|konu\w*)\b/;
+const TASMA_SOZU = /\bover-? ?fill|\buberfull|\bfazla (?:\p{L}+ )?(?:doldur|koy)|\basiri doldur/u;
+const TASMA_CUMLESI = trHarf(/(?<!\p{L})((?:do not|never)\s+over-?\s?fill(?!\p{L})(?:[^.!|]|\.(?=\d)|(?<=\b(?:approx|max|min|ca))\.){0,120}[.!](?=\s|$)|(?:nicht|niemals)\s+überfüllen(?!\p{L})(?:[^.!|]|\.(?=\d)|(?<=\b(?:approx|max|min|ca))\.){0,80}[.!](?=\s|$)|(?:aşırı|fazla)\s+(?:yağ\s+)?(?:doldurmayın|koymayın)(?:ız)?(?!\p{L})(?:[^.!|]|\.(?=\d)|(?<=\b(?:approx|max|min|ca))\.){0,80}[.!](?=\s|$))/iu);
+/**
+ * Doldurma miktarı veren cevaba, aynı bölümün "fazla doldurmayın" sözü eklenir: miktar doğruyken taşırma uyarısı düşüyordu (canlı
+ * v0.1.109, EMAX 150 HP yağ, ABI yan dişli kutusu). `beklemeEkle` gibi yalnız kabul edilmiş cümleye.
+ */
+export function tasmaEkle(d: DayanakSonucu): DayanakSonucu {
+  if (d.red || TASMA_SOZU.test(normalize(d.metin))) return d;
+  for (const [no, s] of d.parcalar.entries()) {
+    if (!s.tutuldu || s.giris || !s.kaynak || !HACIM.test(normalize(s.metin)) || !DOLDURMA.test(normalize(s.metin))) continue;
+    const m = TASMA_CUMLESI.exec(s.kaynak.content.replace(/\s+/g, " "));
+    if (!m) continue;
+    const cekirdek = s.metin.trim();
+    const yer = d.metin.indexOf(cekirdek);
+    if (yer < 0) continue;
+    // Tamamı büyük harfli uyarı yalnız gösterimde düzelir.
+    const u = m[1].trim();
+    const cumle = u === u.toUpperCase() ? u[0] + u.slice(1).toLowerCase() : u[0].toUpperCase() + u.slice(1);
+    const ek = `${/[.!?:]$/.test(cekirdek) ? "" : "."} ${cumle}`;
+    const bitis = yer + cekirdek.length;
+    return {
+      ...d,
+      metin: d.metin.slice(0, bitis) + ek + d.metin.slice(bitis),
+      parcalar: d.parcalar.map((x, k) => (k === no ? { ...x, metin: x.metin.trimEnd() + ek } : x)),
+    };
+  }
+  return d;
+}
+
 /** Bölüm adı, devam ekleri olmadan ("Troubleshooting Chart (part 2)"). */
 const bolum = (t: string) => normalize(t.replace(/\s*\((?:part \d+|continued)\)\s*/gi, " ")).trim();
 /** Belirtinin en az bu kadar satırını anlatan cevap o belirtinin nedenlerini sıralıyordur. */
@@ -1498,7 +1569,7 @@ function basliksiz(cumle: string, baslik: string): string {
  * sözü yazılır. Yalnız düz yazı: tablo hücresi, karışık okunmuş tablo, bozuk karakter, etiket kırıntısı ve cümle sınırı belli
  * olmayan metin null. Alıntı parçada iki kez geçiyorsa hangisi olduğu belirsiz: null.
  */
-export function kilavuzCumlesi(alinti: string, c: ChunkRecord): string | null {
+export function kilavuzCumlesi(alinti: string, c: ChunkRecord, cevap = ""): string | null {
   const q = duz(alinti).trim().split(" ").filter(Boolean);
   if (q.length < 2 || tabloAlintisi(alinti, c)) return null;
   const metin = c.content.replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, "").replace(/[\u0080-\u009F■]/g, "•").replace(/\s*•\s*/g, "\n• ");
@@ -1550,14 +1621,23 @@ export function kilavuzCumlesi(alinti: string, c: ChunkRecord): string | null {
   }
   const cumle = hazirla(metin.slice(bas, son));
   if (!cumleMi(cumle)) return null;
+  // Cevap hemen ardındaki kısa cümleyi de anlatıyorsa o da yazılır: "Schraube 2 … anziehen. Dann Schraube 3 anziehen." yerine
+  // yalnız ilk cümle yazılınca 3 nolu vida gevşek kalıyordu (canlı v0.1.109, JUKI 8700L).
+  const ardSon = Math.min(...sinirlar.filter((x) => x > son));
+  const ard = cevap && Number.isFinite(ardSon) && !/^\s*\n/.test(metin.slice(son, ardSon)) ? hazirla(metin.slice(son, ardSon)) : "";
+  let ek = "";
+  if (ard && ard.length <= 120 && cumleMi(ard) && !ATLATMA.test(normalize(ard))) {
+    const [k, s] = [kokler(cevap), sayilar(maddesiz(cevap))];
+    if (kokler(ard).length >= 2 && kokler(ard).every((w) => k.includes(w)) && [...sayilar(ard)].every((x) => s.has(x))) ek = ` ${ard}`;
+  }
   // Emniyet donanımını atlatmayı anlatan cümle ancak yasaklıyorsa gösterilir.
   if (ATLATMA.test(normalize(cumle)) && !olumsuz(cumle)) return null;
   const gondermeli = GONDERME.test(normalize(cumle));
-  if (!gondermeli && sozcukSayisi(cumle) > 5) return cumle;
+  if (!gondermeli && sozcukSayisi(cumle) > 5) return cumle + ek;
   const oncekiBas = Math.max(0, ...sinirlar.filter((x) => x < bas));
   const onceki = bas > 0 ? hazirla(metin.slice(oncekiBas, bas)) : "";
-  if (cumleMi(onceki) && !GONDERME.test(normalize(onceki)) && !(ATLATMA.test(normalize(onceki)) && !olumsuz(onceki))) return `${onceki} ${cumle}`;
-  return gondermeli ? null : cumle;
+  if (cumleMi(onceki) && !GONDERME.test(normalize(onceki)) && !(ATLATMA.test(normalize(onceki)) && !olumsuz(onceki))) return `${onceki} ${cumle}${ek}`;
+  return gondermeli ? null : cumle + ek;
 }
 
 /** Durum başlığının sonu: ":" ya da "…, check the following." (canlı v0.1.102, EMAX: başlık atılınca cevap uzun tabloya düştü). */
@@ -1742,7 +1822,8 @@ export function dayanakDenetle(
     const kisaAlinti =
       sozcukSayisi(alinti) >= KISA_ALINTI_SOZCUK &&
       (aKok0.length === MIN_ALINTI_KOK - 1 || (aKok0.length >= 1 && once0 !== undefined && tabloHucresi(alinti, once0)));
-    if (alinti && (aKok0.length >= MIN_ALINTI_KOK || kisaAlinti)) {
+    const kisaAdim = ayniDil && aKok0.length >= 1 && aKok0.length < MIN_ALINTI_KOK && once0 !== undefined && tamAdim(metin, alinti, once0, parcalar.filter((x) => x !== p));
+    if (alinti && (aKok0.length >= MIN_ALINTI_KOK || kisaAlinti || kisaAdim)) {
       const a = duz(alinti);
       // Önce gösterilen parça, yoksa LLM'e verilen herhangi bir parça (LLM kimliği karıştırmış olabilir).
       const once = p.id ? byId.get(p.id) : undefined;
@@ -1959,7 +2040,7 @@ export function dayanakDenetle(
       satirAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, satir });
     // Basılı tutma ve uydurma neden bağı, kılavuzun kendi cümlesiyle düzelir; öbür çelişkiler reddettirir.
     if (satirKaynagi && alintiZorunlu && !satir && (!celisir || basiliTutmaKayip(metin, alinti) || nedenUydurma(metin, alinti))) {
-      const k = kilavuzCumlesi(alinti, satirKaynagi);
+      const k = kilavuzCumlesi(alinti, satirKaynagi, metin);
       // LLM cümlesiyle hiç ortak içerik taşımayan kılavuz cümlesi (rastgele alıntı) cevaba girmez.
       const kk = new Set(k ? kokler(k) : []);
       // LLM'in söylediği değer, süre, önlem ve enerji kesme kılavuz cümlesinde de olmalı; yoksa yerine yazmak onu sessizce siler

@@ -69,6 +69,7 @@ import {
   yonEkle,
   beklemeEkle,
   kosulEkle,
+  tasmaEkle,
   type CevapParcasi,
   type DayanakSonucu,
   type ParcaSonucu,
@@ -1523,7 +1524,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       return { ok: false, atilan: d.atilan, sayilar };
     }
     if (d.atilan.length > 0) deps.tani?.("atilan", JSON.stringify(d.atilan));
-    if (ayniDil) d = kosulEkle(beklemeEkle(d));
+    if (ayniDil) d = tasmaEkle(kosulEkle(beklemeEkle(d)));
     body = d.metin;
     eksikListe = "";
     if (tamam && tamam.yazilamayan.length > 0) {
