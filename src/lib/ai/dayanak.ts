@@ -1663,11 +1663,15 @@ export interface DenetciSorusu {
   kaynak: ChunkRecord;
 }
 
+/** Rakam ya da yazıyla sayı, kat ve oran (tr/en/de, sadeleştirilmiş metinde). */
 const SAYI_SOZU =
-  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|half|quarter|double|twice|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|zwolf|halb\w*|doppelt\w*|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yarim|yari\w*|ceyrek|cift)\b/g;
+  /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|\w+ty|hundred\w*|thousand\w*|dozen|half|quarter|double|twice|once|eins|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|elf|zwolf|\w+zehn|\w+zig|dreissig|hundert\w*|tausend\w*|halb\w*|doppel\w*|einmal|zweimal|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bin|yarim|yari\w*|ceyrek|cift)\b/;
+/** "Gerek yok" diyen söz: kılavuzun istediği işi atlatır. */
+const GEREKSIZ =
+  /\b(?:unnecessary|needless|optional\w*|no need|not need\w*|not required|not necessary|unnotig\w*|uberflussig\w*|nicht notig|nicht erforderlich|optional|gerek (?:yok|kalma|duyul)\w*|gereksiz\w*|gerekmez|gerekmiyor|istege bagli|sart degil)\b/;
 
-/** Koruyucu, kapak ya da bıçak sökme/açma ve elle uzanma (sadeleştirilmiş metinde). */
-const SOKME =
+/** Koruyucu, kapak, bıçak, sigorta, el (sadeleştirilmiş metinde): risk sözlüğünün dışında kalan emniyet sözleri. */
+const EMNIYET_SOZU =
   /\b(?:guards?|covers?|shields?|interlocks?|blades?|cutters?|hands?|fingers?|fuses?|abdeckung\w*|schutz\w*|messer\w*|klinge\w*|hand|hande|finger\w*|sicherung\w*|koruyucu\w*|kapag\w*|kapak\w*|muhafaza\w*|bicak\w*|bicag\w*|elinizi|elle|parmak\w*|sigorta\w*)\b/;
 
 /** Alıntının üstündeki liste girişi yasak söylüyor mu ("Never do the following:" / "• Reach into the hopper …"). */
@@ -1675,12 +1679,14 @@ function girisYasakli(alinti: string, c: ChunkRecord): boolean {
   const d = duz(alinti).trim();
   const satirlar = c.content.split("\n");
   return satirlar.some((_s, i) => {
-    if (!duz(satirlar.slice(i, i + 4).join(" ")).includes(d)) return false;
-    return satirlar.slice(Math.max(0, i - 30), i + 1).some((s) => {
+    // Alıntının başladığı satır: buradan sonrası onu içerir, bir sonraki satırdan sonrası (aynı yerde) içermez.
+    if (!duz(satirlar.slice(i).join(" ")).trimStart().includes(d)) return false;
+    if (duz(satirlar.slice(i).join(" ")).indexOf(d) > duz(satirlar[i]).length) return false;
+    return [c.sectionTitle, ...satirlar.slice(Math.max(0, i - 30), i + 1)].some((s, k) => {
       const giris = normalize(s.trim().split(/[.!?]\s+/).at(-1)!);
       return (
-        (/:$/.test(giris) || /\b(?:following|folgende\w*|asagidaki\w*)\b/.test(giris)) &&
-        (olumsuz(giris) || YALNIZ.test(giris) || UYGUNSUZ.test(giris) || HUCRE_YASAK.test(giris))
+        (k === 0 || /:$/.test(giris) || /\b(?:following|folgende\w*|asagidaki\w*|prohibited|forbidden|verboten\w*|yasak\w*)\b/.test(giris)) &&
+        (olumsuz(giris) || YALNIZ.test(giris) || UYGUNSUZ.test(giris) || HUCRE_YASAK.test(giris) || /\b(?:prohibited|forbidden|verboten\w*|yasak\w*)\b/.test(giris))
       );
     });
   });
@@ -1688,30 +1694,26 @@ function girisYasakli(alinti: string, c: ChunkRecord): boolean {
 
 /**
  * Atılacak cümleyi model geri alabilir mi. Model yanılabilir (etiketli sınav, 2026-12-28), bu yüzden "evet" dese de zarar vermeyecek
- * cümle sorulur: iş yaptırmayan bilgi cümlesi; her sayısı, birimi ve kodu alıntıda; yasağı ne düşmüş ne eklenmiş; atlatma, basılı
- * tutma, başka model ve karşıt sözcük yok (güvenlik denetçisi 2026-12-28, K1-K5). Risk ve bağlam denetimi çağıranda.
+ * cümle sorulur: riskli konuya, sayıya ve koda değinmeyen; yasağı ne düşmüş ne eklenmiş; atlatma, basılı tutma, başka model ve
+ * karşıt sözcük taşımayan (güvenlik denetçisi 2026-12-28, iki tur). Bağlam denetimi çağıranda.
  */
 export function geriAlmaEngelleri(metin: string, alinti: string, kaynak: ChunkRecord, soru: string): string[] {
   const m = maddesiz(metin);
-  const [mn, an] = [normalize(m), normalize(alinti)];
-  const [as, ak] = [sayilar(alinti), kodlar(alinti)];
-  const sozler = new Set(an.match(SAYI_SOZU) ?? []);
+  const mn = normalize(m);
   const cumleSinifi = olumsuzSinif(metin);
   const alintiSinifi = alintiBaglamiSinif(alinti, kaynak);
   const engel: [string, boolean][] = [
-    // İş yaptıran cümle ancak hiçbir risk sözlüğüne takılmıyorsa sorulur; "koruyucuyu çıkarın" gibi sökme işi de risklidir.
-    ["riskli iş", (riskli(m) || SOKME.test(mn)) && m.split(/[.!?:;]\s+/).some((c) => emirMi(c))],
-    ["sayı", ![...sayilar(m)].every((n) => as.has(n)) || !(mn.match(SAYI_SOZU) ?? []).every((w) => sozler.has(w)) || baskaBirim(metin, alinti)],
-    ["kod", ![...kodlar(m)].every((k) => ak.has(k))],
+    // Emir, izin ("you can …"), edilgen ya da bildirme fark etmez: riskli konuda cümleyi yalnız kurallar tutabilir.
+    ["riskli", riskli(m) || EMNIYET_SOZU.test(mn)],
+    ["sayı", SAYI_SOZU.test(mn)],
     ["basılı tutma", basiliTutmaKayip(metin, alinti)],
     ["model istisnası", modelIstisnasiEksik(metin, alinti, kaynak, soru)],
     ["karşıt", karsitDegisim(metin, alinti) || emirTersine(metin, alinti)],
     ["düşen yasak", !yasakKorunur(alintiSinifi, cumleSinifi) || girisYasakli(alinti, kaynak)],
-    ["eklenen yasak", ![...cumleSinifi].every((s) => alintiSinifi.has(s))],
+    ["eklenen yasak", GEREKSIZ.test(mn) || ![...cumleSinifi].every((s) => alintiSinifi.has(s))],
     ["atlatma", ATLATMA.test(mn)],
     // Kılavuzun önkoşulu ya da önlemi ("after LED 3 has gone out", "turn off the power") cümlede yoksa.
     ["düşen önkoşul", kosulDuser(alinti, metin) || [...onlemSozleri(alinti)].some((w) => !onlemSozleri(metin).has(w))],
-    ["risk", riskli(metin) && !riskDayanakli(metin, alinti, kaynak)],
   ];
   return engel.filter(([, e]) => e).map(([ad]) => ad);
 }
@@ -2015,7 +2017,6 @@ export function dayanakDenetle(
       } else if (
         // Model yalnız sözcük örtüşmesi eksiğini aşabilir; öbür bütün koşullar geçerli kalır.
         denetci && ayniDil && kaynak && birebir(kaynak) && !celisir && !tablodan &&
-        (!riskli(metin) || riskDayanakli(metin, dayanakMetni, kaynak)) &&
         yasakKorunur(alintiSinifi, olumsuzSinif(metin)) &&
         !karsitDegisim(metin, olumlu ?? dayanakMetni) &&
         geriAlmaEngelleri(metin, alinti, kaynak, soru ?? "").length === 0

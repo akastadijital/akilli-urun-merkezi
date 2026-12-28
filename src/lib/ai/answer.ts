@@ -1612,7 +1612,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     used = kullanilan;
     // Kurallar cevabı reddedecekti, model geri aldı: alıntı yolunda gösterilecek kılavuz uyarıları yine gösterilir (K6).
     alintiUyarilari = kuralRed
-      ? tekil([...d.dayanak, ...(hits[0] ? [hits[0].chunk] : [])].flatMap((c) => parcaUyarilari(loaded.chunks.find((x) => x.id === c.id) ?? c, loaded.chunks)))
+      ? tekil([...new Set([...kullanilan, ...(hits[0] ? [hits[0].chunk] : [])])].flatMap((c) => parcaUyarilari(loaded.chunks.find((x) => x.id === c.id) ?? c, loaded.chunks)))
       : [];
     llmUyarilari = parsed.warnings;
     llmYazdi = true;
@@ -1839,7 +1839,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
          */
         if (k.ok && eksikMadde(c, k) && !cevapDuzeltmesi && !duzeltildi && c === ilkCevap && duzeltmeVakti()) {
           deps.izle?.("duzeltme_turu");
-          const ilkKabul = { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe };
+          const ilkKabul = { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari };
           const ilkK = k;
           try {
             const raw2 = await provider.complete({
@@ -1855,10 +1855,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
                 c = p2;
                 k = k2;
                 deps.izle?.("cevap_duzeltildi");
-              } else ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
+              } else ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari } = ilkKabul);
             }
           } catch (err) {
-            ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
+            ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari } = ilkKabul);
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
           }
         }
@@ -1926,7 +1926,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             // cevabın atıf yaptığı parçanın alıntısı gösterilir; ilk cevap madde atarak kabul edildiyse düzeltme ancak madde
             // atmadan ve ilk cevabın önlemlerini düşürmeden geçerse alınır, yoksa ilk cevap kalır.
             deps.izle?.("duzeltme_turu");
-            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, parcalar: k.d.parcalar } : null;
+            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari, parcalar: k.d.parcalar } : null;
             const c2 = await duzelt(duzeltNotu(sonHam, k.ok ? { atilan: k.d.atilan, sayilar: [] } : k));
             if (c2?.mod === "answer") {
               const k2 = await dayanakliKabul(c2, adaylar);
@@ -1934,7 +1934,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
                 deps.izle?.("cevap_duzeltildi");
                 c = c2;
                 k = k2;
-              } else if (ilkKabul) ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
+              } else if (ilkKabul) ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari } = ilkKabul);
             } else if (c2?.mod === "none") vazgecti = true;
           }
           if (k.ok) kontrolKur(c, k);
