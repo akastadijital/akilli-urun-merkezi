@@ -279,7 +279,7 @@ const NUMARA_ADI = /(?<=\b(?:parca|referans|seri|siparis|stok|katalog|sekil|tabl
 const TR_SONUC_AMAC =
   /\b(?:dokul|sikis|devril|tas|bozul|paslan|tikan|asin|yipran|kirlen|kiril|catla|kay|isin|don|yaralan|(?:hasar|zarar) gor)m[ae]m[ae](?:s[ıi]|n[ıi]z) icin\b/g;
 const yasakSayilmayan = (n: string) => n.replace(/^\s*not shown\b|\bnot shown\b(?=\s+\p{L})/gu, " ").replace(TR_SIFAT, " ").replace(NUMARA_ADI, "nr ").replace(TR_SONUC_AMAC, " ");
-const olumsuz = (t: string) => OLUMSUZ.test(yasakSayilmayan(amacSil(normalize(t).replace(/[’]/g, "'"))));
+export const olumsuz = (t: string) => OLUMSUZ.test(yasakSayilmayan(amacSil(normalize(t).replace(/[’]/g, "'"))));
 /**
  * "setting No. 47", "nut No.2", "No. i 1" → "nr 47". Yalnızca önünde bir sözcük varsa: cümle başındaki "No. 240 V units are
  * unsupported" evet/hayır cevabıdır, olumsuz kalır (güvenlik denetçisi 2026-12-21, ikinci tur).
@@ -646,14 +646,17 @@ function tamAdim(metin: string, alinti: string, c: ChunkRecord, digerleri: Cevap
   while (son + 1 < satirlar.length && Number(ADIM_BASI.exec(satirlar[son + 1])?.[1] ?? 0) !== 1) son++;
   const liste = duz(satirlar.slice(bas, son + 1).join(" "));
   if (!digerleri.some((p) => p.alinti && sozcukSayisi(p.alinti) >= 3 && duz(p.alinti) !== duz(alinti) && liste.includes(duz(p.alinti)))) return false;
+  return !yasakGiris(c, satirlar, bas) && !GIRIS_KOSULU.test(normalize(satirlar.slice(Math.max(0, bas - 3), bas).join(" ").split(/[.!?:]\s+|:\s*$/).filter((x) => x.trim()).at(-1) ?? ""));
+}
+/** `bas` satırında başlayan liste yasak, tehlike ya da sınırlama listesi mi (giriş, üst başlık ya da bölüm adı). */
+export function yasakGiris(c: ChunkRecord, satirlar: string[], bas: number): boolean {
   const yasak = (t: string) => olumsuz(t) || /\b(?:unsafe|danger\w*|hazard\w*|mistakes?|avoid\w*|gefahrlich\w*|unsicher\w*|vermeiden|tehlikeli|hatalar\w*|kacin\w*)\b/.test(normalize(t)) || UYGUNSUZ.test(normalize(t)) || HUCRE_YASAK.test(normalize(t)) || YALNIZ.test(normalize(t));
   const girisler = satirlar.slice(Math.max(0, bas - 3), bas).join(" ").split(/[.!?:]\s+|:\s*$/).filter((x) => x.trim());
   const giris = girisler.at(-1) ?? "";
-  if (yasak(giris) || yasak(c.sectionTitle)) return false;
-  if (girisler.slice(-3).some((x) => yasak(x) && /\b(?:following|these|this|below|folgende\w*|diese\w*|asagidaki\w*|bunlar\w*|sunlar\w*)\b/.test(normalize(x)))) return false;
+  if (yasak(giris) || yasak(c.sectionTitle)) return true;
+  if (girisler.slice(-3).some((x) => yasak(x) && /\b(?:following|these|this|below|folgende\w*|diese\w*|asagidaki\w*|bunlar\w*|sunlar\w*)\b/.test(normalize(x)))) return true;
   // "Never do the following:" ile listenin arasına alt başlık girmiş olabilir.
-  if (satirlar.slice(0, bas).some((x) => /:\s*$/.test(x) && yasak(x.split(/[.!?]\s+/).at(-1)!))) return false;
-  return !GIRIS_KOSULU.test(normalize(giris));
+  return satirlar.slice(0, bas).some((x) => /:\s*$/.test(x) && yasak(x.split(/[.!?]\s+/).at(-1)!));
 }
 /** Cümle, alıntısının köklerinin en az bu oranını paylaşmalı (aynı dil). */
 const ALINTI_ESIK = 0.6;

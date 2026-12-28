@@ -46,6 +46,8 @@ interface Messages {
   eksikListe: (page: number, end?: number) => string;
   /** Cevap numaralı yordamın bazı adımlarını atladı ve adımlar güvenle eklenemedi. */
   eksikAdim: (page: number, end?: number) => string;
+  /** Yordamın yalnız sonu eksik. */
+  eksikSon: (page: number, end?: number) => string;
   /** Gösterilen numaralı yordam sınıra takılıp kesildi; devamı kılavuzun bu sayfasında. */
   yordamDevami: (page: number) => string;
   /** Uzun bölümün yalnızca bir kısmı alıntılandı. */
@@ -105,6 +107,7 @@ export const messages: Record<Locale, Messages> = {
     quote: (page, end) => `Kılavuzdan (sayfa ${sayfaAraligi(page, end)}):`,
     eksikListe: (page, end) => `[Kılavuzda bu belirti için başka olası nedenler de var. Arıza tablosuna bakın (sayfa ${sayfaAraligi(page, end)}).]`,
     eksikAdim: (page, end) => `[Bu cevapta yordamın bazı adımları eksik; aradaki adımlar da atlanmış olabilir. İşe başlamadan önce yordamın tamamını kılavuzdan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
+    eksikSon: (page, end) => `[Bu cevap yordam tamamlanmadan bitiyor; son adımlar eksik. İşe başlamadan önce yordamın tamamını kılavuzdan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
     arizaTablosu: (page, end) => `[Arıza tablosunun yalnızca bu belirtiyle ilgili satırları gösteriliyor. Belirti farklıysa tablonun tamamına kılavuzda bakın (sayfa ${sayfaAraligi(page, end)}).]`,
     yordamDevami: (page) => `[Yordamın devamı kılavuzun ${page}. sayfasında; okumadan işleme devam etmeyin.]`,
     alintiKesik: (page, end) => `[Bu bölümün yalnızca bir kısmı gösteriliyor. İşe başlamadan önce tamamını kılavuzdan okuyun (sayfa ${sayfaAraligi(page, end)}).]`,
@@ -153,6 +156,7 @@ export const messages: Record<Locale, Messages> = {
     quote: (page, end) => `From the manual (${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)}):`,
     eksikListe: (page, end) => `[The manual lists more possible causes for this symptom. See the troubleshooting table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual.]`,
     eksikAdim: (page, end) => `[Some steps of this procedure are missing from this answer, possibly between the steps shown. Read the full procedure on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual before you start.]`,
+    eksikSon: (page, end) => `[This answer stops before the end of the procedure; the last steps are missing. Read the full procedure on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual before you start.]`,
     arizaTablosu: (page, end) => `[Only the rows of the troubleshooting table for this symptom are shown. If your symptom is different, see the full table on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual.]`,
     yordamDevami: (page) => `[The procedure continues on page ${page} of the manual; read it before you continue.]`,
     alintiKesik: (page, end) => `[Only part of this section is shown. Read the full section on ${cokSayfa(page, end) ? "pages" : "page"} ${sayfaAraligi(page, end)} of the manual before you start.]`,
@@ -201,6 +205,7 @@ export const messages: Record<Locale, Messages> = {
     quote: (page, end) => `Aus der Betriebsanleitung (${cokSayfa(page, end) ? "Seiten" : "Seite"} ${sayfaAraligi(page, end)}):`,
     eksikListe: (page, end) => `[In der Betriebsanleitung stehen zu diesem Symptom weitere mögliche Ursachen. Lesen Sie die Störungstabelle auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
     eksikAdim: (page, end) => `[In dieser Antwort fehlen einige Schritte des Ablaufs, möglicherweise auch zwischen den angezeigten Schritten. Lesen Sie vor Beginn den vollständigen Ablauf auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
+    eksikSon: (page, end) => `[Diese Antwort bricht vor dem Ende des Ablaufs ab; die letzten Schritte fehlen. Lesen Sie vor Beginn den vollständigen Ablauf auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
     arizaTablosu: (page, end) => `[Aus der Störungstabelle werden nur die Zeilen zu diesem Symptom angezeigt. Bei einem anderen Symptom lesen Sie bitte die vollständige Tabelle auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,
     yordamDevami: (page) => `[Der Ablauf wird auf Seite ${page} der Betriebsanleitung fortgesetzt; lesen Sie dort weiter, bevor Sie fortfahren.]`,
     alintiKesik: (page, end) => `[Es wird nur ein Teil dieses Abschnitts angezeigt. Lesen Sie vor Beginn den vollständigen Abschnitt auf ${cokSayfa(page, end) ? "den Seiten" : "Seite"} ${sayfaAraligi(page, end)} der Betriebsanleitung.]`,

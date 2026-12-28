@@ -1,9 +1,10 @@
 // Sahip: A. LLM numaralı yordamın ortasındaki adımı atlarsa kılavuzun kendi adımı yerine eklenir (canlı sınav v0.1.106: RIDGID
 // ayırıcı bıçağı kilit pimlerinden ayıran adım, ABI kavramada yay gerginliğini boşaltma, JUKI iğne mili vidasını yeniden sıkma
 // düşmüştü; kalan adımlar tek başına yanlış iş yaptırır). Yalnız aynı dilde, kabul edilmiş cevapta ve yalnızca ekler.
-import { karsitDegisim, type CevapParcasi, type DayanakSonucu } from "./dayanak";
+import { karsitDegisim, olumsuz, yasakGiris, type CevapParcasi, type DayanakSonucu } from "./dayanak";
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
+import { devamMi } from "./yordam-devami";
 
 /** Cevap yordamın en az bu kadar adımını anlatıyor olmalı; yoksa kullanıcı yalnızca bir bilgiyi soruyordur. */
 const EN_AZ_ADIM = 3;
@@ -79,21 +80,124 @@ const SOKME = /\b(?:loosen\w*|unscrew\w*|unlock\w*|release|remove|losen|abnehmen
 const sikanYan = (t: string) => t.split(/[,.;]\s+/).find((x) => SIK.test(duz(x)));
 const numaralar = (t: string): string[] => normalize(t).match(/(?<![\d.,])\d{1,2}(?![\d.,]*\d)/g) ?? [];
 
+/** Amaç söyleyen adım ("To advance the timing, …"). Listenin sonu yalnız bunlardan oluşuyorsa seçenektir, yordamın devamı değil. */
+const AMAC = /^(?:to|for|depending|um|zum|zur|je nach)\b|^[^.,;:]{0,80}m[ae]k icin\b/;
+/** Koşula bağlı söz herkes için geçerli değildir: eklenmez. */
+const KOSUL = /^(?:if|when|whenever|once|in case|should|unless|falls|wenn|sobald|bei|sofern|eger)\b|^[^.,;:]{0,80}\b(?:ise|olursa|varsa|yoksa)\b/;
+/** Listeyi kapatan denetim/sınır: "… be sure that the needle bar does not hit the presser foot". */
+const SON_DENETIM = /\b(?:be sure|make sure|ensure|must not|(?:darauf|sicher)\w* (?:achten|stellen)|achten sie|emin olun\w*|dikkat edin\w*)\b/;
+/** Son adıma yapışmış sonraki başlık: "Shut off air supply To release and lower the upper frame:". */
+const YAPISIK_BASLIK = /\s+(?:To|For|Um|Zum|Zur)\s[^.:]{3,90}:\s*$/;
+/** Yalnız şekil/sayfa atfı ("See Figure 9.") ya da şekil harfi dizisi: adımın sözü değil. */
+const ATIF = /^\(?(?:(?:see|refer to|siehe|bkz\.?)\s+)?(?:fig|figure|abb|abbildung|sekil|page|seite|sayfa)\.?\s*[\d-]+(?:\.\d+)?\s?[a-z]?(?:\s*(?:,|and|und|ve|&)\s*[\d-]+\s?[a-z]?)*\s*\.?\)?$/;
+/** Yordamı bitiren amaç sözü ("To finish, install the guard") seçenek değildir. */
+const BITIRME = /\b(?:finish\w*|complete\w*|end|restart\w*|resume\w*|abschlie\w*|abschluss|schluss|beenden|bitirmek|tamamlamak)\b/;
+/** Parça numarası ve tek harfli etiket: "screw 2" ile "screw 1", "switch A" ile "switch B" aynı şey değildir. */
+const etiketler = (t: string): string[] => [...numaralar(t), ...(t.match(/(?<!\p{L})\p{Lu}(?!\p{L})/gu) ?? []).filter((x, i) => !(x === "A" && i === 0 && /^\s*A\s/.test(t)))];
+const SEKIL_HARFI = /(?:^|\s)\p{Lu}(?:\s\p{Lu}){2,}(?=\s|$)/u;
+/** "The knob locks …" makinenin yaptığını söyler; kullanıcıya iş yaptırmaz. */
+const BILDIRIM = /^(?:the|this|these|it|der|die|das|bu)\s/;
+/** "Open End Wrench will fit on the Arbor Shaft": "open" emir değil, parçanın adıdır. */
+const NITELIK = /^(?:[\w-]+\s){2,4}will\s/;
+/** Önlem ya da sınır taşıyan söz sessizce atılamaz. */
+const ONLEM = /⚠|\b(?:warning|caution|danger|note|not|never|only|must|wait|minutes?|seconds?|nicht|nie|kein\w*|nur|warnung|vorsicht|achtung|warten|minuten|sekunden|uyari|dikkat|asla|yalniz\w*|bekleyin\w*|dakika|saniye)\b|\w+m[ae]yin\w*\b/;
+/** Seçenek listesi girişi. */
+const SECENEK_GIRIS = /\b(?:one of|either|choose|select from|options?|any of|alternativ\w*|wahlen sie|eine der|secenek\w*|birini|biri)\b/;
+const UYARI_BOLUMU = /\b(?:warnings?|cautions?|sicherheitshinweise|warnhinweise|uyarilar\w*)\b/;
+const cumlele = (t: string) => t.replace(/\s+/g, " ").trim().split(/(?<=(?<!\b(?:Fig|Abb|approx|max|min|ca))[.!])\s+(?=[\p{Lu}(⚠])/u);
+
+/** Yordamın anlatılmayan sonu: yazılabilen metinler, ya da yalnız not. */
+interface Kuyruk {
+  yaz: { metin: string; alinti: string }[];
+  not: boolean;
+}
+
+/** Söz cevapta var mı: "belirsiz" ise ne eklenir ne de susulur, cevap sonunun eksik olduğunu söyler. */
+type Durum = "var" | "belirsiz" | "yok";
+
+/**
+ * Cevap yordamı baştan anlatıp sonuna varmadan bitmiş mi. Canlı v0.1.110: 3M üst kafa kilidi "A'yı basılı tut, B'yi basılı tut"ta
+ * bitiyordu; bırakma ve havayı kesme adımları yoktu. RIDGID bıçak değişiminde somunu sıkma yoktu. En çok `EN_COK_EKSIK` adım,
+ * kılavuzun kendi metniyle ve sırasıyla eklenir. Hepsi ya da hiçbiri: koruyucuyu takma adımının yeri belirsizken "fişi takın"
+ * eklenemez (güvenlik denetçisi 2026-12-29, K1).
+ */
+function kuyruk(liste: Adim[], olan: number[], sonAlintilar: string[], durum: (t: string) => Durum, anlatim: string): Kuyruk {
+  const NOT: Kuyruk = { yaz: [], not: true };
+  const son = olan[olan.length - 1];
+  const kalan: { metin: string; alinti: string }[] = [];
+  const atilir = (x: string) => ATIF.test(normalize(x)) || SEKIL_HARFI.test(x);
+  // Son anlatılan adımın söylenmeyen cümleleri ("Place the outer washer … secure with nut"). Listenin son adımına sonraki bölümün
+  // metni yapışmış olabilir: ondan alınmaz.
+  const cumleler = son < liste.length - 1 ? cumlele(liste[son].metin) : [];
+  const sonCumle = Math.max(-1, ...cumleler.flatMap((x, i) => (sonAlintilar.some((q) => duz(x).includes(q) || q.includes(duz(x))) ? [i] : [])));
+  if (sonCumle >= 0)
+    for (const x of cumleler.slice(sonCumle + 1)) {
+      if (atilir(x)) continue;
+      const v = durum(x);
+      if (v === "var") continue;
+      if (v === "belirsiz" || KOSUL.test(normalize(x)) || adimMetni(x) === null) return NOT;
+      kalan.push({ metin: x, alinti: x });
+    }
+  const sonrasi = liste.slice(son + 1);
+  for (const [i, a] of sonrasi.entries()) {
+    const ham = normalize(a.metin.trim());
+    if (AMAC.test(ham)) {
+      const secenek = sonrasi.slice(i);
+      if (secenek.length >= 2 && secenek.every((x) => AMAC.test(normalize(x.metin.trim())) && !KESME.test(duz(x.metin)) && !SIK.test(duz(x.metin)) && !BITIRME.test(normalize(x.metin)))) break;
+      return NOT;
+    }
+    const sonAdim = i === sonrasi.length - 1;
+    const tam = a.metin.replace(YAPISIK_BASLIK, "").trim();
+    const [ilk, ...ek] = cumlele(tam);
+    const v = durum(ilk);
+    if (v === "belirsiz" || KOSUL.test(ham)) return NOT;
+    // Son adımda ilk cümleden sonrası başka bölümün metni olabilir: eklenmez, önlem taşıyorsa söylenir. Noktasız ve ortasında
+    // büyük harfle yeni söz başlayan son adıma başlık yapışmıştır.
+    if (sonAdim && (ek.some((x) => ONLEM.test(normalize(x)) || (!NITELIK.test(normalize(x)) && !atilir(x) && durum(x) !== "var")) || (!/[.!:)"”]$/.test(ilk) && /\p{Ll}\s+\p{Lu}\p{Ll}/u.test(ilk)))) return NOT;
+    const secili = v === "var" ? [] : [ilk];
+    for (const x of sonAdim ? [] : ek) {
+      if (atilir(x)) continue;
+      const w = durum(x);
+      if (w === "belirsiz" || (w === "yok" && KOSUL.test(normalize(x)))) return NOT;
+      if (w === "yok") secili.push(x);
+    }
+    // İlk cümlesi söylenmiş adımın yalnız devamı ("Do not overtighten it.") neyi anlattığı belli olmadan yazılmaz.
+    if (v === "var" && secili.length > 0) return NOT;
+    if (secili.length > 0) kalan.push({ metin: secili.join(" ").replace(/ \./g, "."), alinti: tam });
+  }
+  if (kalan.length === 0) return { yaz: [], not: false };
+  const yaz = kalan.map((x) => ({ metin: adimMetni(x.metin), alinti: x.alinti }));
+  if (kalan.length > EN_COK_EKSIK || kalan.length > olan.length + 1 || yaz.some((x) => x.metin === null) || kalan.some((x) => yonCelisir(x.metin, anlatim))) return NOT;
+  return { yaz: yaz as { metin: string; alinti: string }[], not: false };
+}
+
+/** Liste baştan sona yapılacak bir iş mi: yasak, uyarı ya da seçenek listesi değil. */
+function yordamMi(c: ChunkRecord, liste: Adim[]): boolean {
+  const satirlar = c.content.split("\n").filter((x) => x.trim());
+  const ilkSoz = liste[0].metin.split("\n")[0];
+  const bas = satirlar.findIndex((x) => /^\s*1[.)]\s/.test(x) && x.includes(ilkSoz));
+  if (bas < 0 || UYARI_BOLUMU.test(normalize(c.sectionTitle)) || yasakGiris(c, satirlar, bas)) return false;
+  return !SECENEK_GIRIS.test(normalize(satirlar.slice(Math.max(0, bas - 1), bas).join(" ").split(/[.!?]\s+/).at(-1) ?? ""));
+}
+
 export interface AdimliCevap {
   parcalar: CevapParcasi[];
   d: DayanakSonucu;
   eklenen: string[];
   /** Atlanan adımı güvenle yazılamayan parçalar: cevap tam yordamın sayfasını söyler. */
   yazilamayan: ChunkRecord[];
+  /** Eksik yalnız yordamın sonunda: not "aradaki adımlar" demez. */
+  yalnizSon: boolean;
 }
 
-export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, birlestir: (metinler: string[], sirala: boolean) => string, soru = ""): AdimliCevap {
-  const ayni: AdimliCevap = { parcalar, d, eklenen: [], yazilamayan: [] };
+export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, birlestir: (metinler: string[], sirala: boolean) => string, soru = "", tur?: "steps" | "checks" | "info", hepsi: ChunkRecord[] = []): AdimliCevap {
+  const ayni: AdimliCevap = { parcalar, d, eklenen: [], yazilamayan: [], yalnizSon: false };
   if (d.red || parcalar.length !== d.parcalar.length) return ayni;
   const p = [...parcalar];
   const s = [...d.parcalar];
   const eklenen: string[] = [];
   const yazilamayan: ChunkRecord[] = [];
+  let ortadaEksik = false;
   const kaynaklar = [...new Set(s.flatMap((x) => (x.tutuldu && !x.giris && x.kaynak && x.alinti ? [x.kaynak] : [])))];
   for (const c of kaynaklar)
     for (const liste of adimListeleri(c.content)) {
@@ -103,7 +207,8 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
       };
       const yerler = liste.map(anlatan);
       const olan = yerler.flatMap((y, i) => (y >= 0 ? [i] : []));
-      const bildir = () => {
+      const bildir = (sonda = false) => {
+        if (!sonda) ortadaEksik = true;
         if (!yazilamayan.includes(c)) yazilamayan.push(c);
       };
       // Cevap bir vidayı gevşettirip aynı yordamın onu sıkan sonraki adımını atlıyorsa, kaç adım anlattığına bakılmaz: cevap eksik
@@ -116,22 +221,38 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
           const ayniBag = yan && (numaralar(yan).length ? numaralar(yan).some((n) => numaralar(liste[gevseten].metin).includes(n)) : kokler(yan).some((w) => !SIK.test(w) && kokler(liste[gevseten].metin).includes(w)));
           if (yan && ayniBag && !s.some((x) => x.tutuldu && SIK.test(duz(x.metin)) && (numaralar(yan).length ? numaralar(yan).every((n) => numaralar(x.metin).includes(n)) : kokler(yan).some((w) => !SIK.test(w) && kokler(x.metin).includes(w))))) bildir();
         }
-      if (olan.length < EN_AZ_ADIM) continue;
+      const sirali = olan.every((k, n) => n === 0 || yerler[k] >= yerler[olan[n - 1]]);
+      // Yarıda biten yordam: baştan (ilk iki adımdan biriyle) başlayıp sırayla ve sık anlatan cevap.
+      // Aynı parçada ortak adımları olan başka yordam (başka model ya da iş) tamamlanmaz: listenin alıntılarından en az biri
+      // öteki listede bulunmamalı (güvenlik denetçisi 2026-12-29, K2). Yasak, uyarı ve seçenek listesi yordam değildir (Ö4).
+      const iceren = (l: Adim[]) => new Set(s.flatMap((x, n) => (x.tutuldu && x.alinti && l.some((a) => duz(a.metin).includes(duz(x.alinti!.replace(/^\s*\d{1,2}[.)]\s+/, "")))) ? [n] : [])));
+      const ayniListe = (l: Adim[]) => l.length === liste.length && l.every((a, n) => a.metin === liste[n].metin);
+      // Eşit alıntıda, cevabın baştan ve atlamadan izlediği liste anlatılan yordamdır (3M s.21 ile s.24 aynı düğmeleri kullanır).
+      const bosluk = (l: Adim[]) => {
+        const yer = l.flatMap((a, i) => (s.some((x) => x.tutuldu && !!x.alinti && duz(a.metin).includes(duz(x.alinti.replace(/^\s*\d{1,2}[.)]\s+/, "")))) ? [i] : []));
+        return yer.length === 0 ? l.length : yer[yer.length - 1] + 1 - yer.length;
+      };
+      const buListe = [...iceren(liste)];
+      const rakip = kaynaklar.flatMap((k) => adimListeleri(k.content)).some((l) => !ayniListe(l) && (iceren(l).size > buListe.length || buListe.every((n) => iceren(l).has(n)) || (iceren(l).size === buListe.length && buListe.some((n) => iceren(l).has(n)) && bosluk(l) <= bosluk(liste))));
+      const baslar = olan.length >= 2 && olan[0] <= 1 && sirali && olan.length >= (olan[olan.length - 1] - olan[0] + 1) * YORDAM_PAYI;
+      const bastan = tur === "steps" && baslar && !rakip && yordamMi(c, liste);
+      if (olan.length < EN_AZ_ADIM && !bastan && !(tur === "info" && olan.length === liste.length - 1)) continue;
       // Yordamın azını anlatan cevap belli bir ayarı söylüyordur: araya konan "yay gerginliğini tamamen boşaltın" işi bozar.
       // Söküp açan yordamda cevap, ekleme yapılmasa da tamamı olmadığını söyler (RIDGID ayırıcı bıçak: 7 adımın 4'ü).
       if (olan.length < (olan[olan.length - 1] - olan[0] + 1) * YORDAM_PAYI) {
-        const sirali = olan.every((k, n) => n === 0 || yerler[k] >= yerler[olan[n - 1]]);
         if (sirali && olan.some((k) => SOKME.test(duz(liste[k].metin)))) bildir();
         continue;
       }
       // Cevap adımları kılavuz sırasıyla anlatmıyorsa (nedenler, seçenekler) araya adım konmaz.
-      if (olan.some((k, n) => n > 0 && yerler[k] < yerler[olan[n - 1]])) continue;
+      if (!sirali) continue;
       const [ilk, son] = [olan[0], olan[olan.length - 1]];
       const cevapKok = new Set(s.filter((x) => x.tutuldu).flatMap((x) => kokler(x.metin)));
       const anlatilmadi = (a: Adim): boolean => {
         const yer = liste.indexOf(a);
         if (yerler[yer] >= 0) return false;
         const k = kokler(a.metin);
+        // Sıkan adım, sıkmayı hiç söylemeyen cevapta anlatılmamıştır (öteki sözcükleri somunu sökerken geçmiş olabilir).
+        if (SIK.test(duz(cumlele(a.metin)[0])) && !s.some((x) => x.tutuldu && SIK.test(duz(x.metin)))) return true;
         if (KESME.test(duz(a.metin))) {
           const once = Math.max(...yerler.slice(0, yer));
           const sonraki = yerler.slice(yer + 1).find((y) => y >= 0) ?? Infinity;
@@ -144,42 +265,91 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
         // Bir-iki köklü adımda ("Replace cover", "Release switch A") tek ortak sözcük, bu listenin başka adımını anlatan cümlede
         // kanıt değildir: hepsi aranır. Başka yerden alıntılı cümle ("Put the cover back.") eskisi gibi yeter (iki kez yazılmaz).
         const baskaAdim = (j: number) => yerler.includes(j);
-        if (s.some((x, j) => x.tutuldu && k.length > 0 && !karsitDegisim(x.metin, a.metin) && k.filter((w) => kokler(x.metin).includes(w)).length >= k.length * (k.length <= 2 && baskaAdim(j) ? 1 : 0.5))) return false;
+        // "The E-Stop switch must not be used" cümlesi "Release switch A" adımını anlatmaz (canlı v0.1.110).
+        const soz = (t: string) => (k.length > 2 ? t : cumlele(t).filter((x) => !BILDIRIM.test(normalize(x))).join(" "));
+        if (s.some((x, j) => x.tutuldu && k.length > 0 && !karsitDegisim(x.metin, a.metin) && k.filter((w) => kokler(soz(x.metin)).includes(w)).length >= k.length * (k.length <= 2 && baskaAdim(j) ? 1 : 0.5))) return false;
         // Birleşik ölçüm karşıt işin sözcükleriyle dolmuş olabilir.
         if (s.some((x) => x.tutuldu && karsitDegisim(x.metin, a.metin) && k.some((w) => kokler(x.metin).includes(w)))) return true;
         return k.length === 0 || k.filter((w) => cevapKok.has(w)).length < k.length * 0.85;
       };
+      const anlatim = [soru, ...s.filter((x) => x.tutuldu && (x.kaynak === c || x.giris)).map((x) => x.metin)].join(" ");
+      const ekle = (yer: number, metin: string, alinti: string) => {
+        const kontrol = p[yer - 1]?.kontrol;
+        p.splice(yer, 0, { metin, alinti, id: c.id, ...(kontrol !== undefined ? { kontrol } : {}) });
+        s.splice(yer, 0, { metin, tutuldu: true, giris: false, kaynak: c as ChunkRecord, alinti, cumle: true });
+        eklenen.push(metin);
+      };
+      /** Adımın son cümlesinin ardı. */
+      const ardi = (yer: number, adim: string): number => {
+        while (yer < s.length && s[yer].kaynak === c && s[yer].alinti && duz(adim).includes(duz(s[yer].alinti!))) yer++;
+        return yer;
+      };
+      if (tur === "info" && olan.length < EN_AZ_ADIM) {
+        // Bilgi sorusunda yalnız listeyi kapatan sınır eklenir (JUKI diz kaldırıcı: 10 mm üstünde iğne mili baskı ayağına çarpmamalı).
+        const a = liste[liste.length - 1];
+        const m = son === liste.length - 2 && SON_DENETIM.test(normalize(a.metin)) && anlatilmadi(a) ? adimMetni(a.metin) : null;
+        if (m) ekle(ardi(yerler[son] + 1, liste[son].metin), m, a.metin);
+        continue;
+      }
+      if (bastan) {
+        const sonAlintilar = s.filter((x) => x.tutuldu && x.kaynak === c && x.alinti && duz(liste[son].metin).includes(duz(x.alinti))).map((x) => duz(x.alinti!));
+        const basEksik = liste.slice(0, ilk).some(anlatilmadi);
+        const durum = (t: string): Durum => {
+          const w = kokler(t);
+          if (w.length === 0) return "belirsiz";
+          if (SIK.test(duz(t)) && !s.some((x) => x.tutuldu && SIK.test(duz(x.metin)))) return "yok";
+          const [et, enerji] = [etiketler(t), (normalize(t).match(ENERJI_ADI) ?? []) as string[]];
+          let v: Durum = "yok";
+          for (const [j, x] of s.entries()) {
+            if (!x.tutuldu || karsitDegisim(x.metin, t) || olumsuz(x.metin) !== olumsuz(t)) continue;
+            // "Shut off the electrical supply" havayı kestirmez (güvenlik denetçisi 2026-12-29, K4).
+            if (KESME.test(duz(t)) && !(KESME.test(duz(x.metin)) && enerji.every((e) => ((normalize(x.metin).match(ENERJI_ADI) ?? []) as string[]).includes(e)))) continue;
+            // Yordamın başka adımını anlatan cümle ("Remove the blade guard") bu adımı ("Install the blade guard") anlatmaz.
+            const bagli = yerler.includes(j);
+            const soz = cumlele(x.metin).filter((y) => !BILDIRIM.test(normalize(y))).join(" ");
+            const pay = w.filter((y) => kokler(soz).includes(y)).length / w.length;
+            const ayniEtiket = et.every((e) => etiketler(x.metin).includes(e));
+            const tam = pay >= 0.85 && kokler(soz).includes(w[0]) && ayniEtiket;
+            // Baştaki "gücü kapatın" önlemi, makineyi yeniden çalıştırdıktan sonraki kapatma adımını anlatmaz (K6).
+            if (tam && !bagli && j > yerler[son]) return "var";
+            // Tek cümlede iki adım ("Release switch A and knob B") olabilir; aynı iş iki kez de yapılabilir: tahmin edilmez.
+            if (tam || (pay >= 0.5 && !bagli)) v = "belirsiz";
+          }
+          return v;
+        };
+        // İlk adımı (çoğu kez enerji kesme) atlayan kısa cevap tamamlanıp tam yordam gibi gösterilmez (Ö1).
+        const k: Kuyruk = basEksik && olan.length < EN_AZ_ADIM ? { yaz: [], not: false } : kuyruk(liste, olan, sonAlintilar, durum, anlatim);
+        let yer = ardi(yerler[son] + 1, liste[son].metin);
+        for (const x of k.yaz) ekle(yer++, x.metin, x.alinti);
+        // Yordam sonraki sayfada sürüyorsa cevabın sonu orada kalmıştır.
+        const sonraki = hepsi[hepsi.findIndex((x) => x.id === c.id) + 1];
+        const sonListe = adimListeleri(c.content).at(-1);
+        const surer = sonListe?.length === liste.length && sonListe[0].metin === liste[0].metin && sonraki && devamMi(c, sonraki) && !kaynaklar.some((x) => x.id === sonraki.id);
+        if (k.not) bildir(true);
+        else if (surer && !yazilamayan.includes(sonraki)) yazilamayan.push(c, sonraki);
+        if (olan.length >= EN_AZ_ADIM && basEksik) bildir();
+      } else if ([...liste.slice(0, ilk), ...liste.slice(son + 1)].some(anlatilmadi)) bildir();
       const eksik = liste.slice(ilk, son + 1).filter(anlatilmadi);
-      // Baştaki ya da sondaki adım düşmüşse eklenmez (kullanıcı yalnız sökmeyi soruyor olabilir) ama cevap tam olmadığını söyler:
-      // RIDGID bıçak değiştirme cevabı "yeni bıçağı mile yerleştirin"de bitiyor, somunu sıkma adımı yoktu (denetim v0.1.107).
-      if ([...liste.slice(0, ilk), ...liste.slice(son + 1)].some(anlatilmadi) && !yazilamayan.includes(c)) yazilamayan.push(c);
       if (eksik.length === 0) continue;
       const metinler = eksik.map((a) => adimMetni(a.metin));
-      const anlatim = [soru, ...s.filter((x) => x.tutuldu && (x.kaynak === c || x.giris)).map((x) => x.metin)].join(" ");
       if (eksik.length > EN_COK_EKSIK || eksik.length > olan.length || metinler.some((m) => m === null) || eksik.some((a) => yonCelisir(a.metin, anlatim))) {
-        if (!yazilamayan.includes(c)) yazilamayan.push(c);
+        bildir();
         continue;
       }
       for (const [n, a] of eksik.entries()) {
         const onceki = liste.slice(0, liste.indexOf(a)).map(anlatan).filter((y) => y >= 0);
         // Önceki adımın son cümlesinin ardına.
-        let yer = Math.max(...onceki) + 1;
-        const oncekiAdim = duz(liste[liste.indexOf(a) - 1].metin);
-        while (yer < s.length && s[yer].kaynak === c && s[yer].alinti && oncekiAdim.includes(duz(s[yer].alinti!))) yer++;
-        const metin = metinler[n]!;
-        const kontrol = p[yer - 1]?.kontrol;
-        p.splice(yer, 0, { metin, alinti: a.metin, id: c.id, ...(kontrol !== undefined ? { kontrol } : {}) });
-        s.splice(yer, 0, { metin, tutuldu: true, giris: false, kaynak: c as ChunkRecord, alinti: a.metin, cumle: true });
-        eklenen.push(metin);
+        ekle(ardi(Math.max(...onceki) + 1, liste[liste.indexOf(a) - 1].metin), metinler[n]!, a.metin);
       }
     }
   // Yeniden numaralanan cevapta "repeat step 3" başka adımı gösterir.
   const numaraAtfi = eklenen.length > 0 && s.some((x) => x.tutuldu && /\b(?:steps?|schritte?n?)\s+\d|\d\.?\s*ad[ıi]m/i.test(x.metin) && /^\s*\d{1,2}[.)]\s/.test(x.metin));
   if (numaraAtfi) return { ...ayni, yazilamayan: kaynaklar.slice(0, 1) };
-  if (eklenen.length === 0) return { ...ayni, yazilamayan };
+  const yalnizSon = !ortadaEksik && yazilamayan.length > 0;
+  if (eklenen.length === 0) return { ...ayni, yazilamayan, yalnizSon };
   const bas = /^\s*(\d{1,2})[.)]\s/;
   const nolar = s.filter((x) => x.tutuldu && bas.test(x.metin)).map((x) => Number(bas.exec(x.metin)![1]));
   const numarali = nolar.length > 1 && nolar.every((x, i) => x === i + 1);
   const metinler = s.filter((x) => x.tutuldu && x.metin).map((x) => (numarali && !bas.test(x.metin) && eklenen.includes(x.metin) ? `0. ${x.metin}` : x.metin));
-  return { parcalar: p, d: { ...d, metin: birlestir(metinler, numarali), parcalar: s }, eklenen, yazilamayan };
+  return { parcalar: p, d: { ...d, metin: birlestir(metinler, numarali), parcalar: s }, eklenen, yazilamayan, yalnizSon };
 }

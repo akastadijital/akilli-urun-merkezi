@@ -31,7 +31,7 @@ const bolumKoku = (t: string) =>
  * aynı bölümdedir ya da işleme `b`'nin ilk adımını başlık sanmıştır ("14. To set drive belt tension…"). Başka bölümdeki cümle
  * içi numara ya da çapraz atıf ("see item 10.") devam sayılmaz.
  */
-function devamMi(a: ChunkRecord, b: ChunkRecord): boolean {
+export function devamMi(a: ChunkRecord, b: ChunkRecord): boolean {
   const x = adimlar(a);
   const y = adimlar(b);
   const sayfaFarki = b.pageStart - (a.pageEnd ?? a.pageStart);

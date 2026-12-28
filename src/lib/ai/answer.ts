@@ -1482,7 +1482,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    * alıntısına düşer.
    */
   type Kabul = { ok: true; d: DayanakSonucu; /** `d.parcalar` ile aynı sırada. */ parcalar: CevapParcasi[] } | { ok: false; atilan: string[]; sayilar: string[] };
-  const dayanakliKabul = (parsed: CevapAyrik, adaylar: ChunkRecord[]): Kabul => {
+  const dayanakliKabul = (parsed: CevapAyrik & { tur?: "steps" | "checks" | "info" }, adaylar: ChunkRecord[]): Kabul => {
+    const tur = parsed.tur;
     hamaEkle(parsed.answer);
     if (ayniDil && parsed.alintili) parsed = { ...parsed, parcalar: yonEkle(parsed.parcalar, adaylar) };
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
@@ -1505,7 +1506,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       }
     }
     // Numaralı yordamın ortasında atlanan adım kılavuzdan aynen eklenir; emniyet taramasına da girer.
-    const adimli = ayniDil && parsed.alintili ? eksikAdimlariEkle(tamam?.parcalar ?? parsed.parcalar, d, birlestir, [req.question, ...earlier].join(" ")) : null;
+    const adimli = ayniDil && parsed.alintili ? eksikAdimlariEkle(tamam?.parcalar ?? parsed.parcalar, d, birlestir, [req.question, ...earlier].join(" "), tur, loaded.chunks) : null;
     if (adimli && adimli.eklenen.length > 0) {
       d = adimli.d;
       deps.izle?.("adim_eklendi");
@@ -1533,7 +1534,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     }
     if (!eksikListe && adimli && adimli.yazilamayan.length > 0) {
       const sayfalar = adimli.yazilamayan.flatMap((c) => [c.pageStart, c.pageEnd ?? c.pageStart]);
-      eksikListe = msg.eksikAdim(Math.min(...sayfalar), Math.max(...sayfalar));
+      eksikListe = (adimli.yalnizSon ? msg.eksikSon : msg.eksikAdim)(Math.min(...sayfalar), Math.max(...sayfalar));
     }
     cumleKaynak = d.parcalar.filter((x) => x.tutuldu && x.metin !== "");
     used = kullanilan;
