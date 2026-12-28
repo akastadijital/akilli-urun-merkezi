@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-28 | **Kılavuzun kısa ama tam adımı birebir yazıldıysa cevapta kalır; şüphede kabul edilmez.** Listenin girişi görünmüyorsa, yasak ya da söylenmemiş koşul taşıyorsa, adım satıra taşıyorsa ya da aynı listeden başka adım anlatılmıyorsa eski kural geçerli. Doldurma miktarı kılavuzun taşırma uyarısıyla verilir | Canlı v0.1.109'da doğru yazılmış "kapağı takın, fişi takın" adımlarını denetim silmişti | A |
 | 2026-12-28 | **Yeni kılavuz ve asistan kural değişikliği satıştan önce büyük modele denetletilir (`/cevap-denetle`); doğrulanmış kritik ya da yanlış bulgu varken yayına hazır sayılmaz.** | Sınav puanı yalnız sayfaya bakıyor. Eğitim istemez, her müşteride aynı çalışır, canlı cevaba dokunmaz. Kör denemede 31/31 yanlış bulundu. |
 | 2026-12-28 | **Cevap eksikse ya da modele göre değişiyorsa bunu kendisi söyler: modele özel bölüm, kesilen alıntı, düşen baş/son adım, bölümdeki uyarıların sayfası.** | Eksik adımı tahminle tamamlamak yerine doğru sayfa gösterilir; "kılavuzda ayrı uyarı yok" ifadesi bölümde uyarı varken yanlış güven veriyordu. |
 | 2026-12-28 | **Kendi eğittiğimiz cevap denetçisi canlı asistana bağlanmaz.** | Model her cümleyi onaylasa bile 632 kayıtlı cevabın hiçbiri iyileşmedi; güvenlik incelemesi LLM cümlesini model onayıyla göstermeyi onaylamadı. Çevrimdışı denetimde hazır büyük model daha iyi ve müşteri başına eğitim istemiyor. |

@@ -69,6 +69,16 @@ const KESME = /\b(?:shut|turn|switch)(?:ed|ing)? (?:\w+ ){0,5}off\b|\b(?:disconn
 /** Kesilen kaynağın adı: "elektriği kapatın" cümlesi "havayı kapatın" adımını anlatmaz. */
 const ENERJI_ADI = /\b(?:air|electric|power|oil|water|gas|hydraulic|pressure|steam)/g;
 
+/** Gevşetilen bağlantı ve onu geri sıkan adım. */
+const GEVSET = /\b(?:loosen\w*|unscrew\w*|losen|gelost|lockern|gevset\w*)\b/;
+const SIK = /\b(?:re-?)?tighten\w*\b|\b(?:fest)?(?:anziehen|festziehen)\b|\b(?:sikin\w*|sikistir\w*)\b/;
+
+/** Söküp açan iş: yarıda kalan böyle bir yordam yanlış iş yaptırır (neden ya da seçenek listesi değil). */
+const SOKME = /\b(?:loosen\w*|unscrew\w*|unlock\w*|release|remove|losen|abnehmen|entfernen|gevset\w*|cikarin\w*|sokun\w*)\b/;
+/** Adımın sıkan yan cümlesi ("then tighten screw 1"). */
+const sikanYan = (t: string) => t.split(/[,.;]\s+/).find((x) => SIK.test(duz(x)));
+const numaralar = (t: string): string[] => normalize(t).match(/(?<![\d.,])\d{1,2}(?![\d.,]*\d)/g) ?? [];
+
 export interface AdimliCevap {
   parcalar: CevapParcasi[];
   d: DayanakSonucu;
@@ -93,9 +103,27 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
       };
       const yerler = liste.map(anlatan);
       const olan = yerler.flatMap((y, i) => (y >= 0 ? [i] : []));
+      const bildir = () => {
+        if (!yazilamayan.includes(c)) yazilamayan.push(c);
+      };
+      // Cevap bir vidayı gevşettirip aynı yordamın onu sıkan sonraki adımını atlıyorsa, kaç adım anlattığına bakılmaz: cevap eksik
+      // olduğunu söyler (canlı v0.1.109, JUKI iğne mili: "Feststellschraube 1 lösen", sıkma adımı yok).
+      const gevseten = olan.find((i) => GEVSET.test(duz(liste[i].metin)) && s.some((x) => x.tutuldu && x.kaynak === c && GEVSET.test(duz(x.metin))));
+      if (gevseten !== undefined && olan.length > 1)
+        for (const a of liste.slice(gevseten + 1).filter((a) => anlatan(a) < 0)) {
+          const yan = sikanYan(a.metin);
+          // Aynı bağlantı: numarası (yoksa adı) gevşetilen adımda geçer.
+          const ayniBag = yan && (numaralar(yan).length ? numaralar(yan).some((n) => numaralar(liste[gevseten].metin).includes(n)) : kokler(yan).some((w) => !SIK.test(w) && kokler(liste[gevseten].metin).includes(w)));
+          if (yan && ayniBag && !s.some((x) => x.tutuldu && SIK.test(duz(x.metin)) && (numaralar(yan).length ? numaralar(yan).every((n) => numaralar(x.metin).includes(n)) : kokler(yan).some((w) => !SIK.test(w) && kokler(x.metin).includes(w))))) bildir();
+        }
       if (olan.length < EN_AZ_ADIM) continue;
       // Yordamın azını anlatan cevap belli bir ayarı söylüyordur: araya konan "yay gerginliğini tamamen boşaltın" işi bozar.
-      if (olan.length < (olan[olan.length - 1] - olan[0] + 1) * YORDAM_PAYI) continue;
+      // Söküp açan yordamda cevap, ekleme yapılmasa da tamamı olmadığını söyler (RIDGID ayırıcı bıçak: 7 adımın 4'ü).
+      if (olan.length < (olan[olan.length - 1] - olan[0] + 1) * YORDAM_PAYI) {
+        const sirali = olan.every((k, n) => n === 0 || yerler[k] >= yerler[olan[n - 1]]);
+        if (sirali && olan.some((k) => SOKME.test(duz(liste[k].metin)))) bildir();
+        continue;
+      }
       // Cevap adımları kılavuz sırasıyla anlatmıyorsa (nedenler, seçenekler) araya adım konmaz.
       if (olan.some((k, n) => n > 0 && yerler[k] < yerler[olan[n - 1]])) continue;
       const [ilk, son] = [olan[0], olan[olan.length - 1]];
@@ -113,7 +141,10 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
         // Başka alıntıyla zaten anlatılmış adım: tek cümlede çoğu ("5 dakika bekleyin, sonra arka kapağı çıkarın" ~ "Open the cover
         // referring to removing the rear cover"; ikinci kez ve beklemeden önce yazılmaz) ya da cevabın bütününde neredeyse hepsi.
         // Karşıt iş ("Loosen …" ~ "Tighten …") adımı anlatmaz.
-        if (s.some((x) => x.tutuldu && k.length > 0 && !karsitDegisim(x.metin, a.metin) && k.filter((w) => kokler(x.metin).includes(w)).length >= k.length * 0.5)) return false;
+        // Bir-iki köklü adımda ("Replace cover", "Release switch A") tek ortak sözcük, bu listenin başka adımını anlatan cümlede
+        // kanıt değildir: hepsi aranır. Başka yerden alıntılı cümle ("Put the cover back.") eskisi gibi yeter (iki kez yazılmaz).
+        const baskaAdim = (j: number) => yerler.includes(j);
+        if (s.some((x, j) => x.tutuldu && k.length > 0 && !karsitDegisim(x.metin, a.metin) && k.filter((w) => kokler(x.metin).includes(w)).length >= k.length * (k.length <= 2 && baskaAdim(j) ? 1 : 0.5))) return false;
         // Birleşik ölçüm karşıt işin sözcükleriyle dolmuş olabilir.
         if (s.some((x) => x.tutuldu && karsitDegisim(x.metin, a.metin) && k.some((w) => kokler(x.metin).includes(w)))) return true;
         return k.length === 0 || k.filter((w) => cevapKok.has(w)).length < k.length * 0.85;
