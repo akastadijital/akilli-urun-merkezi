@@ -60,7 +60,6 @@ import {
   alintiKonumu,
   birlestir,
   dayanakDenetle,
-  type DenetciSorusu,
   kontrolMetni,
   metniParcala,
   parcalariBirlestir,
@@ -103,17 +102,6 @@ export interface AnswerDeps {
    */
   tani?: (ad: TaniAdi, veri: string) => void;
   /**
-   * Cevap denetçisi modeli (src/modules/cevap-denetci/model.ts): dayanak kurallarının atacağı cümleyi geri alabilir, asla silmez
-   * (kararlar.md 2026-12-28). Cümle başına 0-1 puan; model yoksa null. Verilmezse, hata verirse ya da gecikirse kurallar tek başına
-   * karar verir.
-   */
-  denetci?: (cumleler: DenetciCumlesi[]) => Promise<number[] | null>;
-  /**
-   * Ölçüm: dayanak denetiminin her cümle kararı, dayandığı bölümle. Yalnızca
-   * gözlem: çağıran cevap hazır olduktan sonra puanlar, cevap değişmez.
-   */
-  golge?: (x: GolgeCumlesi) => void;
-  /**
    * ÖLÇÜM ADAYI, varsayılan kapalı (ortak karar bekliyor: docs/oneriler/2026-12-21-gereksiz-uyari-taslak.md). Açıkken saf
    * değer sorusunda (`degerSorusu`), tek turlu konuşmada ve gösterilen metin iş yaptırmıyorsa soru taraması tek başına uyarı
    * çıkarmaz, gösterilen kılavuz uyarıları soruyla ilgisine göre süzülür. Yalnızca yeniden oynatma aracı
@@ -127,45 +115,6 @@ export interface AnswerDeps {
   duzeltmeSonMs?: number;
 }
 
-/** Cevap denetçisine giden cümle, alıntısı ve alıntının geçtiği bölüm. */
-export interface DenetciCumlesi {
-  metin: string;
-  alinti: string;
-  baslik: string;
-  icerik: string;
-}
-/** Ölçüm: cümle ve dayanak denetiminin kararı. */
-export interface GolgeCumlesi extends DenetciCumlesi {
-  tutuldu: boolean;
-}
-
-/** Geri alma eşiği: 0,5 "bölümden çıkıyor" demektir; geri almak için daha emin olması istenir (ölçüm 2026-12-28). */
-const DENETCI_ESIK = 0.8;
-/** Cümle başına ~0,5 sn: bir denetimde en çok bu kadar cümle sorulur; süre dolarsa kurallar tek başına karar verir. */
-const DENETCI_EN_COK = 10;
-const DENETCI_SURE_MS = 8_000;
-const denetciAnahtari = (x: DenetciSorusu) => `${x.kaynak.id}\n${x.metin}\n${x.alinti}`;
-
-async function denetciOnayi(sorulan: DenetciSorusu[], deps: AnswerDeps): Promise<Set<string>> {
-  const onayli = new Set<string>();
-  const s = sorulan.slice(0, DENETCI_EN_COK);
-  let sayac: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const puan = await Promise.race([
-      deps.denetci!(s.map((x) => ({ metin: x.metin, alinti: x.alinti, baslik: x.kaynak.sectionTitle, icerik: x.kaynak.content }))),
-      new Promise<null>((r) => {
-        sayac = setTimeout(() => r(null), DENETCI_SURE_MS);
-      }),
-    ]);
-    if (puan?.length === s.length) for (const [i, x] of s.entries()) if (puan[i] >= DENETCI_ESIK) onayli.add(denetciAnahtari(x));
-  } catch (err) {
-    console.error("Cevap denetçisi hatası:", err instanceof Error ? err.message : err);
-  } finally {
-    clearTimeout(sayac);
-  }
-  return onayli;
-}
-
 export type TaniAdi =
   | "arama"
   | "eklenen_neden"
@@ -176,8 +125,6 @@ export type TaniAdi =
   | "llm_hatasi"
   | "red"
   | "atilan"
-  /** Cevap denetçisinin bütün cümlelere verdiği puanlar ve denetimin kararları (route.ts). */
-  | "denetci"
   | "alinti"
   /** Çeviri katmanı (cok-dilli.ts): sorunun çevirisi ve reddedilen cevap satırları. */
   | "ceviri_giris"
@@ -213,8 +160,6 @@ export type TamOlay =
   | "uyari_suzulen_geri"
   | "dayanak_atildi"
   | "dayanak_red"
-  /** Kuralların atacağı bir cümleyi cevap denetçisi modeli geri aldı. */
-  | "denetci_geri_aldi"
   | "teshis_sorusu"
   | "netlestirme_sorusu"
   | "soru_red"
@@ -1535,31 +1480,11 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    * alıntısına düşer.
    */
   type Kabul = { ok: true; d: DayanakSonucu; /** `d.parcalar` ile aynı sırada. */ parcalar: CevapParcasi[] } | { ok: false; atilan: string[]; sayilar: string[] };
-  const dayanakliKabul = async (parsed: CevapAyrik, adaylar: ChunkRecord[]): Promise<Kabul> => {
+  const dayanakliKabul = (parsed: CevapAyrik, adaylar: ChunkRecord[]): Kabul => {
     hamaEkle(parsed.answer);
     if (ayniDil && parsed.alintili) parsed = { ...parsed, parcalar: yonEkle(parsed.parcalar, adaylar) };
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
-    const sorular = [req.question, ...earlier].join(" ");
-    const denetle = (denetci?: (x: DenetciSorusu) => boolean) =>
-      dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale, sorular, tam, denetci);
-    // Cevap denetçisi modeli: önce kuralların atacağı cümleler toplanır, model puanlar, puanı yeterli olanlarla yeniden denetlenir.
-    const sorulan: DenetciSorusu[] = [];
-    let d = denetle(deps.denetci && ayniDil && parsed.alintili ? (x) => (sorulan.push(x), false) : undefined);
-    const kuralRed = d.red;
-    const onayli = sorulan.length > 0 ? await denetciOnayi(sorulan, deps) : new Set<string>();
-    if (onayli.size > 0) {
-      d = denetle((x) => onayli.has(denetciAnahtari(x)));
-      if (d.parcalar.some((x) => x.model)) deps.izle?.("denetci_geri_aldi");
-    }
-    if (deps.golge && ayniDil && parsed.alintili)
-      d.parcalar.forEach((x, i) => {
-        const p = parsed.parcalar[i];
-        const alintisi = p?.alinti?.trim();
-        const c = x.kaynak ?? (alintisi ? (adaylar.find((a) => aynenGeciyor(a.content, alintisi)) ?? adaylar.find((a) => a.id === p.id)) : undefined);
-        // Yerine kılavuz sözü yazılan cümlede LLM'in kendi cümlesi puanlanır (bugünkü denetim onu tutmamıştır).
-        if (alintisi && c && !x.giris)
-          deps.golge!({ metin: p.metin, alinti: alintisi, baslik: c.sectionTitle, icerik: c.content, tutuldu: x.tutuldu && !d.red && !x.satir && !x.cumle && !x.baslik });
-      });
+    let d = dayanakDenetle(parsed.parcalar, adaylar, parsed.used, ayniDil, parsed.alintili, req.locale, [req.question, ...earlier].join(" "), tam);
     if (d.atilan.length > 0) deps.izle?.(d.red ? "dayanak_red" : "dayanak_atildi");
     if (d.red) {
       deps.tani?.("red", `dayanaksız cümle: ${JSON.stringify(d.atilan)}`);
@@ -1610,10 +1535,6 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     }
     cumleKaynak = d.parcalar.filter((x) => x.tutuldu && x.metin !== "");
     used = kullanilan;
-    // Kurallar cevabı reddedecekti, model geri aldı: alıntı yolunda gösterilecek kılavuz uyarıları yine gösterilir (K6).
-    alintiUyarilari = kuralRed
-      ? tekil([...new Set([...kullanilan, ...(hits[0] ? [hits[0].chunk] : [])])].flatMap((c) => parcaUyarilari(loaded.chunks.find((x) => x.id === c.id) ?? c, loaded.chunks)))
-      : [];
     llmUyarilari = parsed.warnings;
     llmYazdi = true;
     return { ok: true, d, parcalar: adimli?.parcalar ?? tamam?.parcalar ?? parsed.parcalar };
@@ -1793,7 +1714,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
           }
         }
-        let k: Kabul = eksik.length === 0 ? (await dayanakliKabul(c, loaded.chunks)) : { ok: false, atilan: [], sayilar: eksik };
+        let k: Kabul = eksik.length === 0 ? dayanakliKabul(c, loaded.chunks) : { ok: false, atilan: [], sayilar: eksik };
         /**
          * Cümle denetiminde reddedilen cevaba da bir düzeltme turu (parça modundaki kural; kararlar.md 2026-12-15). Önceden tam
          * modda yalnız sayı reddi düzeltiliyordu, dayanaksız cümle doğrudan alıntıya düşüyordu. Canlı ölçüm v0.1.71: EMAX'ta
@@ -1816,7 +1737,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
               const temiz =
                 dayanaksizSayilar(p2.answer, p2.used).length === 0 &&
                 red.sayilar.every((n) => sayiYakinDayanakli(n, p2.answer, p2.used, ilkCevap.used));
-              const k2: Kabul = temiz ? await dayanakliKabul(p2, loaded.chunks) : { ok: false, atilan: [], sayilar: [] };
+              const k2: Kabul = temiz ? dayanakliKabul(p2, loaded.chunks) : { ok: false, atilan: [], sayilar: [] };
               if (!temiz) hamaEkle(p2.answer);
               if (k2.ok) {
                 c = p2;
@@ -1839,7 +1760,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
          */
         if (k.ok && eksikMadde(c, k) && !cevapDuzeltmesi && !duzeltildi && c === ilkCevap && duzeltmeVakti()) {
           deps.izle?.("duzeltme_turu");
-          const ilkKabul = { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari };
+          const ilkKabul = { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe };
           const ilkK = k;
           try {
             const raw2 = await provider.complete({
@@ -1850,15 +1771,15 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             });
             const p2 = llmCevabiOku(raw2, tumu, uyarilar);
             if (p2.mod === "answer" && dayanaksizSayilar(p2.answer, p2.used).length === 0) {
-              const k2 = await dayanakliKabul(p2, loaded.chunks);
+              const k2 = dayanakliKabul(p2, loaded.chunks);
               if (k2.ok && !eksikMadde(p2, k2) && onlemlerKorunur(ilkK.d.parcalar, k2.d.parcalar)) {
                 c = p2;
                 k = k2;
                 deps.izle?.("cevap_duzeltildi");
-              } else ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari } = ilkKabul);
+              } else ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
             }
           } catch (err) {
-            ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari } = ilkKabul);
+            ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
           }
         }
@@ -1917,7 +1838,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
           }
         }
         if (c.mod === "answer") {
-          let k = await dayanakliKabul(c, adaylar);
+          let k = dayanakliKabul(c, adaylar);
           /** Düzeltme turunda LLM "kılavuzda yok" dedi: ilk cevabın alıntısı gösterilmez, servise aktarılır (uydurma yerine). */
           let vazgecti = false;
           if ((!k.ok || eksikMadde(c, k)) && duzeltmeVakti()) {
@@ -1926,15 +1847,15 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             // cevabın atıf yaptığı parçanın alıntısı gösterilir; ilk cevap madde atarak kabul edildiyse düzeltme ancak madde
             // atmadan ve ilk cevabın önlemlerini düşürmeden geçerse alınır, yoksa ilk cevap kalır.
             deps.izle?.("duzeltme_turu");
-            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari, parcalar: k.d.parcalar } : null;
+            const ilkKabul = k.ok ? { body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, parcalar: k.d.parcalar } : null;
             const c2 = await duzelt(duzeltNotu(sonHam, k.ok ? { atilan: k.d.atilan, sayilar: [] } : k));
             if (c2?.mod === "answer") {
-              const k2 = await dayanakliKabul(c2, adaylar);
+              const k2 = dayanakliKabul(c2, adaylar);
               if (k2.ok && (!ilkKabul || (!eksikMadde(c2, k2) && onlemlerKorunur(ilkKabul.parcalar, k2.d.parcalar)))) {
                 deps.izle?.("cevap_duzeltildi");
                 c = c2;
                 k = k2;
-              } else if (ilkKabul) ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe, alintiUyarilari } = ilkKabul);
+              } else if (ilkKabul) ({ body, used, llmUyarilari, llmYazdi, cumleKaynak, eksikListe } = ilkKabul);
             } else if (c2?.mod === "none") vazgecti = true;
           }
           if (k.ok) kontrolKur(c, k);

@@ -27,7 +27,6 @@
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
     "@google/model-viewer": "^4.4.0",
-    "@huggingface/tokenizers": "^0.3.0",
     "@supabase/supabase-js": "^2.120.0",
     "fflate": "^0.8.4",
     "gltf-validator": "^2.0.0-dev.3.10",
