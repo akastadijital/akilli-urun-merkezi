@@ -163,6 +163,14 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
                 >
                   {u.uc3d ? "3D modeli yönet" : "3D model ekle"}
                 </Link>
+                {u.kilavuzlar.some((k) => k.durum !== "taslak") && (
+                  <Link
+                    href={`/admin/firmalar/${encodeURIComponent(slug)}/seri/${encodeURIComponent(u.slug)}`}
+                    className={`rounded-[2px] underline-offset-4 hover:underline ${VURGU} ${ODAK}`}
+                  >
+                    Seri numaraları
+                  </Link>
+                )}
                 {u.kilavuzlar.some((k) => k.durum === "yayında") && (
                   <Link
                     href={`/admin/firmalar/${encodeURIComponent(slug)}/ceviri/${encodeURIComponent(u.slug)}`}

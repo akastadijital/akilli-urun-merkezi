@@ -211,6 +211,34 @@ test("/admin/firmalar/<firma>/ceviri/<ürün>: diller, kontrol bekleyen bölüm;
   await ctx.close();
 });
 
+test("/admin/firmalar/<firma>/seri/<ürün>: güncel revizyonu almayan makine, arama, CSV; 375px'te taşmaz; anahtarsız kayıt reddedilir", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  const page = await ctx.newPage();
+  await page.goto("/admin/firmalar/ornek-makine/seri/pk-200");
+  await expect(page.getByRole("heading", { level: 1, name: "Seri numaraları · Paketleme Makinesi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Güncel revizyonu almayan makineler (1)" })).toBeVisible();
+  // "İletildi" listesi o makineyle dolu gelir.
+  await page.getByTestId("eksik-revizyon").getByText("iletildi olarak kaydet").click();
+  await expect(page.getByTestId("eksik-revizyon").getByLabel("Seri numaraları")).toHaveValue("PK200-0041\tÖrnek Gıda GmbH");
+  // Anahtarsız kayıt açıkça reddedilir, yazılan liste silinmez.
+  const seriler = page.getByLabel("Seri numaraları").first();
+  await seriler.fill("PK200-0050\nPK200-0051");
+  await page.getByRole("button", { name: "Kaydet", exact: true }).first().click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Sunucu anahtarı yok");
+  await expect(seriler).toHaveValue("PK200-0050\nPK200-0051");
+  await page.getByLabel("Seri no ya da müşteri ara").fill("gıda");
+  await expect(page.getByTestId("makineler").getByText("PK200-0041").first()).toBeVisible();
+  await expect(page.getByTestId("makineler").getByText("PK200-0042")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  const csv = await page.request.get("/admin/firmalar/ornek-makine/seri/pk-200/csv");
+  expect(csv.headers()["content-type"]).toContain("text/csv");
+  expect(await csv.text()).toContain('"PK200-0041";"Örnek Gıda GmbH"');
+  const yok = await browser.newContext();
+  expect((await yok.request.get("/admin/firmalar/ornek-makine/seri/pk-200/csv")).status()).toBe(401);
+  await yok.close();
+  await ctx.close();
+});
+
 test("müşteri alan adı: kök firma listesini, /p kendi ürününü açar; panel görünmez; denetim adresi firmayı söyler", async ({ request }) => {
   const al = (yol: string, host = "qr.ornek-makine.example") => request.get(yol, { headers: { host }, maxRedirects: 0 });
   const kok = await al("/");

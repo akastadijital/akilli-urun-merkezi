@@ -16,6 +16,7 @@ const VARLIK: Record<string, string> = {
   lead_contacts: "Satış e-postası",
   approvals: "Üretici onayı",
   translation_items: "Çeviri (elle)",
+  deliveries: "Teslim kaydı",
 };
 const ISLEM = { insert: "eklendi", update: "değişti", delete: "silindi" } as const;
 
@@ -71,6 +72,9 @@ const ALAN: Record<string, string> = {
   page_start: "İlk sayfa",
   page_end: "Son sayfa",
   ord: "Sıra",
+  serial: "Seri numaraları",
+  delivered_on: "Teslim tarihi",
+  customer: "Müşteri firma",
 };
 const DEGER: Record<string, string> = {
   draft: "taslak",

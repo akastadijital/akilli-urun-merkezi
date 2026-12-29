@@ -133,6 +133,17 @@ describe("yedekOlustur", () => {
     expect(d.yedek!.firmalar[0]).toMatchObject({ satisEposta: "satis@y.example", bayiler: [{ kod: "berlin", ad: "Berlin", whatsapp: null, eposta: "x@y.example", dil: "de", acik: false }] });
   });
 
+  it("seri numarası kayıtları kılavuzuyla yedeklenir; denetimden geçer; bozuk tarih reddedilir", async () => {
+    const k = temel();
+    k.tablolar.deliveries = [{ manual_id: "m1", serial: "U-1/7", delivered_on: "2026-12-05", customer: "Alfa GmbH" }];
+    const { yedek } = await yedekOlustur(sahteDb(k).sb, false);
+    const kil = yedek.firmalar[0].urunler[0].kilavuzlar[0];
+    expect(kil.teslimler).toEqual([{ seri: "U-1/7", tarih: "2026-12-05", musteri: "Alfa GmbH" }]);
+    expect(yedekDenetle(yedek).hatalar).toEqual([]);
+    kil.teslimler![0].tarih = "dün";
+    expect(yedekDenetle(yedek).hatalar.join()).toMatch(/teslim kaydı geçersiz/);
+  });
+
   it("bin satırı aşan kılavuz bölümleri eksiksiz ve sırasıyla okunur", async () => {
     const k = temel();
     k.tablolar.manual_chunks = Array.from({ length: 2345 }, (_, i) => bolum(i));
