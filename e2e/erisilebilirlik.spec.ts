@@ -130,6 +130,7 @@ test.describe("panel ekranları", () => {
     "/admin/firmalar",
     "/admin/firmalar/ornek-makine",
     "/admin/firmalar/ornek-makine/3d/pk-200",
+    "/admin/firmalar/ornek-makine/seri/pk-200",
     "/admin/firmalar/ornek-makine/ceviri/pk-200?kaynak=tr&dil=fr",
     "/admin/gelen-kutusu",
     "/admin/ilgi",

@@ -56,11 +56,13 @@ const ziple = (y: Yedek) => zipSync({ "yedek.json": new TextEncoder().encode(JSO
 function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUrun: { status: string } | null = null) {
   const rpcler: string[] = [];
   const guncellemeler: string[] = [];
+  const teslimler: unknown[] = [];
   const builder = (tablo: string) => {
     const b: Record<string, unknown> = {};
     const zincir = () => b;
     for (const m of ["select", "eq", "order", "limit", "upsert"]) b[m] = zincir;
     b.insert = zincir;
+    if (tablo === "deliveries") b.upsert = (v: unknown[]) => (teslimler.push(...v), b);
     b.update = (v: unknown) => {
       guncellemeler.push(`${tablo}:${JSON.stringify(v)}`);
       return b;
@@ -90,7 +92,7 @@ function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUru
       }),
     },
   } as unknown as SupabaseClient;
-  return { sb, rpcler, guncellemeler };
+  return { sb, rpcler, guncellemeler, teslimler };
 }
 
 afterEach(() => vi.unstubAllEnvs());
@@ -103,6 +105,21 @@ describe("yedegiYukle", () => {
     expect(rpcler).toContain("kilavuz_yayinla");
     expect(rpcler).toContain("kilavuz_eskit");
     expect(rpcler.filter((x) => x === "kilavuz_aktar")).toHaveLength(2);
+  });
+
+  it("seri numarası kayıtları yayınlanmış revizyona eklenir (hedefte varsa ona); taslağa eklenmez ve rapora yazılır", async () => {
+    const k = { ...kil("published", "r1"), teslimler: [{ seri: "M-1", tarih: "2026-02-01", musteri: null }] };
+    const satir = (id: string) => [{ manual_id: id, serial: "M-1", delivered_on: "2026-02-01", customer: null }];
+    const yeni = sahteIstemci();
+    await yedegiYukle(yeni.sb, ziple(yedek([k])));
+    expect(yeni.teslimler).toEqual(satir("k1"));
+    const var_ = sahteIstemci({ status: "superseded", id: "m9" } as { status: string });
+    await yedegiYukle(var_.sb, ziple(yedek([k])));
+    expect(var_.teslimler).toEqual(satir("m9"));
+    const taslak = sahteIstemci({ status: "draft" });
+    const s = await yedegiYukle(taslak.sb, ziple(yedek([k])));
+    expect(taslak.teslimler).toEqual([]);
+    expect(s.tamam && s.rapor.sorunlar.join()).toMatch(/seri numarası kayıtları alınmadı/);
   });
 
   it("CANLI ortama TEST onaylı kılavuz yayınlanmaz: taslak kalır ve rapora yazılır", async () => {

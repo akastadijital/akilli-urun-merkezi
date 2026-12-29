@@ -32,6 +32,8 @@ export interface YedekKilavuz {
   onay: { onaylayan: string; not: string | null; tarih: string } | null;
   /** kilavuz_aktar'ın girdisiyle aynı biçim */
   paket: Paket;
+  /** Bu revizyonun verildiği makineler (deliveries). İsteğe bağlı: eski yedeklerde yok. */
+  teslimler?: { seri: string; tarih: string; musteri: string | null }[];
 }
 
 export interface YedekUrun {
@@ -172,6 +174,12 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
         ) {
           ekle(`${u.slug}: geçersiz kılavuz kaydı.`);
           continue;
+        }
+        if (
+          k.teslimler !== undefined &&
+          !(Array.isArray(k.teslimler) && k.teslimler.every((t) => nesne(t) && metin(t.seri) && metin(t.tarih) && /^\d{4}-\d{2}-\d{2}$/.test(t.tarih) && (t.musteri === null || metin(t.musteri))))
+        ) {
+          ekle(`${u.slug} ${kil.dil}/${kil.revizyon}: teslim kaydı geçersiz.`);
         }
         if (k.durum !== "draft" && !(nesne(k.onay) && metin(k.onay.onaylayan))) {
           ekle(`${u.slug} ${kil.dil}/${kil.revizyon}: yayınlanmış kılavuzun onay kaydı yok; içeri alınmaz.`);

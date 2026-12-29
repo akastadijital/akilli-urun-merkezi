@@ -1288,3 +1288,49 @@ describe("değişiklik kaydı (A): change_log", () => {
     expect(gorulen).toEqual([]);
   });
 });
+
+describe("teslim kaydı (A): deliveries", () => {
+  const kilavuz = (durum: string, revizyon: string) => `insert into manuals (product_id, locale, revision, pdf_url, status) select id, 'de', '${revizyon}', '#', '${durum}' from products where slug = 'teslim-urun'`;
+  const ekle = (revizyon: string, seriler: string[], musteri = "null", ek = "") =>
+    db.query(
+      `insert into deliveries (manual_id, serial, delivered_on, customer)
+       select m.id, s, '2026-01-15', ${musteri} from manuals m join products p on p.id = m.product_id, unnest(array[${seriler.map((s) => `'${s}'`).join(",")}]) s
+       where p.slug = 'teslim-urun' and m.revision = '${revizyon}' ${ek} returning id`,
+    );
+  const kayitlar = async () =>
+    (await db.query<{ action: string; record: string; company_slug: string; product_slug: string; changes: unknown }>("select action, record, company_slug, product_slug, changes from change_log where entity = 'deliveries' order by id")).rows;
+
+  beforeAll(async () => {
+    await db.exec(`insert into companies (slug, name) values ('teslim-firma', 'Teslim');
+      insert into products (company_id, slug, name, model) select id, 'teslim-urun', 'Dolum', 'D-1' from companies where slug = 'teslim-firma'`);
+    await db.exec(kilavuz("draft", "r1"));
+    await db.exec(kilavuz("draft", "r2"));
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'Üretici' from manuals where revision = 'r1' and product_id = (select id from products where slug = 'teslim-urun');
+      update manuals set status = 'published' where revision = 'r1' and product_id = (select id from products where slug = 'teslim-urun')`);
+  });
+
+  it("taslak kılavuz teslim edilemez; bozuk seri ve müşteri reddedilir", async () => {
+    await expect(ekle("r2", ["A-1"])).rejects.toThrow(/yayınlanmamış/);
+    for (const s of ["", " A", "x".repeat(61), "a\tb"]) await expect(ekle("r1", [s]), JSON.stringify(s)).rejects.toThrow();
+    await expect(ekle("r1", ["A-1"], "''")).rejects.toThrow();
+  });
+
+  it("aynı makineye aynı revizyon bir kez (harf farkı sayılmaz); toplu giriş değişiklik kaydında tek satır", async () => {
+    expect((await ekle("r1", ["A-1", "A-2"], "'Alfa GmbH'")).rows).toHaveLength(2);
+    await expect(ekle("r1", ["a-1"])).rejects.toThrow();
+    const tekrar = await db.query(`insert into deliveries (manual_id, serial, delivered_on) select manual_id, 'a-1', '2026-02-01' from deliveries limit 1 on conflict (manual_id, serial_key) do nothing returning id`);
+    expect(tekrar.rows).toEqual([]);
+    await db.exec("delete from deliveries where serial = 'A-2'");
+    expect(await kayitlar()).toEqual([
+      { action: "insert", record: "DE r1", company_slug: "teslim-firma", product_slug: "teslim-urun", changes: { serial: [null, ["A-1", "A-2"]], customer: [null, "Alfa GmbH"], delivered_on: [null, "2026-01-15"] } },
+      { action: "delete", record: "DE r1", company_slug: "teslim-firma", product_slug: "teslim-urun", changes: { serial: [["A-2"], null], customer: ["Alfa GmbH", null], delivered_on: ["2026-01-15", null] } },
+    ]);
+  });
+
+  it("teslim edilmiş ürün silinemez; anon göremez ve yazamaz", async () => {
+    await expect(db.exec("delete from products where slug = 'teslim-urun'")).rejects.toThrow();
+    expect(await count("select count(*) n from deliveries")).toBe(1);
+    expect(await asAnon(async () => (await db.query("select 1 from deliveries").catch(() => ({ rows: [] }))).rows)).toEqual([]);
+    await expect(asAnon(() => ekle("r1", ["A-9"]))).rejects.toThrow();
+  });
+});

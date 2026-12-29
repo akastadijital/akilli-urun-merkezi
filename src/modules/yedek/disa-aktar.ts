@@ -122,6 +122,18 @@ async function bayileri(sb: SupabaseClient): Promise<(firmaId: string) => Pick<Y
   }
 }
 
+/** Seri numarası kayıtları, kılavuza göre (core_teslim_kaydi uygulanmamış ortamda yedek yine alınır). */
+async function teslimleri(sb: SupabaseClient): Promise<Map<string, NonNullable<YedekKilavuz["teslimler"]>>> {
+  try {
+    const r = grupla(await oku(sb, "deliveries", "manual_id, serial, delivered_on, customer", ["manual_id", "serial_key"]), "manual_id");
+    return new Map([...r].map(([id, l]) => [id, l.map((x) => ({ seri: s(x.serial), tarih: s(x.delivered_on), musteri: sn(x.customer) }))]));
+  } catch (e) {
+    // Yalnızca tablo yoksa; başka hata yedeği durdurur (eksik yedek sessizce verilmesin).
+    if (!["42P01", "PGRST205"].includes((e as { code?: string }).code ?? "")) throw e;
+    return new Map();
+  }
+}
+
 /** Açık `yayin` kovasının adres öneki (sonu `/`). */
 export function yayinOnegi(sb: SupabaseClient): string {
   const adres = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl;
@@ -132,7 +144,8 @@ export function yayinOnegi(sb: SupabaseClient): string {
 export async function veritabaniYedegi(
   sb: SupabaseClient,
 ): Promise<Omit<Yedek, "dosyalar" | "olusturma" | "yayinOnek" | "bicim" | "surum">> {
-  const [bayi, hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+  const [teslim, bayi, hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+    teslimleri(sb),
     bayileri(sb),
     hedefDilleri(sb),
     beyanlar(sb),
@@ -220,6 +233,7 @@ export async function veritabaniYedegi(
               ? { onaylayan: s(ilkOnay.approved_by), not: sn(ilkOnay.note), tarih: s(ilkOnay.approved_at) }
               : null,
             paket,
+            ...(teslim.has(s(k.id)) ? { teslimler: teslim.get(s(k.id)) } : {}),
           };
         });
         return {

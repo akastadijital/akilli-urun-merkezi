@@ -95,6 +95,7 @@ Yönetim paneli (Gelişim, Gelen kutusu, Firmalar) kod bilmeden kullanılan, ken
 9. **Yedek:** uygulama açıkken her gün kendiliğinden yedek alır, son 14 yedeği saklar. 60 MB üstü yedek panele yüklenemez; yanındaki `-dosyasiz.zip` yüklenir, PDF ve 3D dosyaları büyük zip’in içindedir. Menüden **Uygulama → Şimdi yedek al** ve **Yedek klasörünü aç**. Dosyalar müşteri kılavuzu taşır; paylaşma. Bilgisayar bozulursa bu yedekler de gider: ayda bir, birini şifreli harici diske kopyala.
 10. **Müşteriye kendi sayfasını vermek:** Firmalar → firma → **Müşteri sayfası → Bağlantı oluştur**. Bağlantı yalnızca bir kez gösterilir; müşteriye güvenli kanaldan gönder. Yanlış kişiye giderse **Yenisini oluştur** eskisini kapatır.
 11. **Fotoğraftan parça tanımayı açmak:** Firmalar → ürün → 3D model → **Fotoğraftan tanımayı hazırla** (parça başına birkaç saniye; yeni 3D model yüklenince yeniden). Yerelde denemek için önce `npm run parca-model`. Ayrıntı: `docs/oneriler/2026-12-26-parca-tanima.md`.
+12. **Seri numarası kaydı:** Firmalar → ürün → **Seri numaraları**. Makineyi teslim ederken seri numarasını ve verilen kılavuzu kaydet (Excel'den yapıştırılabilir). Kılavuz değişince aynı ekran yeni revizyonu almayan makineleri listeler; müşteriye iletmek üreticinin işidir.
 
 ## Bilinen tuzaklar
 - Windows'ta `winget install GitHub.cli` sonrası `gh` aynı terminalde bulunmaz; terminali yeniden aç ya da `"C:\Program Files\GitHub CLI\gh.exe"` kullan. `gh` yoksa da klonlama Git Credential Manager ile `git clone https://github.com/...` olarak çalışır.

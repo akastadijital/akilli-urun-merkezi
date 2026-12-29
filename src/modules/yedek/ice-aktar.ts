@@ -18,6 +18,7 @@ import {
   type Rapor,
   type Yedek,
   type YedekFirma,
+  type YedekKilavuz,
   type YedekUrun,
 } from "./bicim";
 
@@ -267,6 +268,18 @@ async function hedefYayinlilar(sb: SupabaseClient, urunId: string): Promise<Map<
  * TEST onayını son kullanıcıya yayınlamasın.
  */
 
+/** Teslim kayıtları: hedefte yayınlanmış aynı revizyona eklenir; kayıtlı makineye dokunulmaz. */
+async function teslimleriEkle(sb: SupabaseClient, kilavuzId: string, k: YedekKilavuz, etiket: string, r: Rapor) {
+  const l = k.teslimler ?? [];
+  for (let i = 0; i < l.length; i += 500) {
+    const e = await sb.from("deliveries").upsert(
+      l.slice(i, i + 500).map((t) => ({ manual_id: kilavuzId, serial: t.seri, delivered_on: t.tarih, customer: t.musteri })),
+      { onConflict: "manual_id,serial_key", ignoreDuplicates: true },
+    );
+    if (e.error) return sorun(r, `${etiket}: seri numarası kayıtları yazılamadı (${e.error.message}).`);
+  }
+}
+
 async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: string, u: YedekUrun, r: Rapor) {
   const testOrtami = ortamBilgisi().ortam === "TEST";
   const adimlar = kilavuzSirasi(u.kilavuzlar, await hedefYayinlilar(sb, urunId));
@@ -291,6 +304,8 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
         if (durum === "draft" && yol !== "taslak") {
           sorun(r, `${etiket}: hedefte taslak olarak var, yayınlanmadı; panelden kontrol edip onaylayın.`);
         }
+        if (durum !== "draft") await teslimleriEkle(sb, (mevcut.data as Satir).id as string, k, etiket, r);
+        else if (k.teslimler?.length) sorun(r, `${etiket}: taslak kılavuzun seri numarası kayıtları alınmadı.`);
         continue;
       }
       if (k.paket.parcalar.length === 0) throw new Error("kılavuzda bölüm yok (boş kılavuz içeri alınmaz)");
@@ -335,6 +350,11 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
         }
       }
       r.kilavuzYeni++;
+      if (k.teslimler?.length) {
+        const id = (a.data as { kilavuz_id?: string } | null)?.kilavuz_id;
+        if (yol2 === "taslak" || !id) sorun(r, `${etiket}: taslak kılavuzun seri numarası kayıtları alınmadı.`);
+        else await teslimleriEkle(sb, id, k, etiket, r);
+      }
     } catch (e) {
       sorun(r, `${etiket}: ${hataMetni(e)}`);
     }

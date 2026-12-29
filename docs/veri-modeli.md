@@ -27,6 +27,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `20261230090000_core_talepler.sql` (A): `requests` (numaralı talep: `servis`, `parca`, `basili`; müşterinin isteği `istek`, metni ve PDF yolu yalnızca onda). Son kullanıcının mesajı ve kimliği yok. Yalnızca `service_role`.
 - `20261231090000_core_yalniz_3d.sql` (A): `showroom_approvals` (yalnız 3D yayının üretici onayı), `yalniz_3d_yayinla()`; `products_yayin_kilidi` bu onayı da tanır. Yalnızca `service_role`. Yedekten geri yüklenen yalnız 3D ürün taslak gelir, panelden yeniden yayınlanır.
 - `20270101090000_core_parca_gorunusleri.sql` (A): `part_looks` (parça başına 3D modelden çizilen görünüşlerin parmak izleri ve küçük resmi; hangi GLB ve model sürümüyle yapıldığı). Türetilmiş veridir: yedeğe ve değişiklik kaydına girmez, panelden yeniden hazırlanır. Fotoğraf saklanmaz. Yalnızca `service_role`.
+- `20270102090000_core_teslim_kaydi.sql` (A): `deliveries` (hangi seri numaralı makineyle hangi kılavuz revizyonu verildi; tarih, isteğe bağlı müşteri **firma**). Bir satır = bir makine + bir revizyon; yeni revizyon iletilince yeni satır olur, eskisi durur. Yalnızca yayınlanmış kılavuz; kaydı olan ürün ve kılavuz silinemez. Yalnızca `service_role` okur, ekler, siler (güncelleme yok); toplu giriş ve silme `change_log`'a seri listesiyle düşer.
 
 ## Planlanan eklemeler (henüz yok)
 
