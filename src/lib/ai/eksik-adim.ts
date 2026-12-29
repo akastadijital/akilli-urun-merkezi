@@ -114,6 +114,8 @@ const ONLEM = /⚠|\b(?:warning|caution|danger|note|not|never|only|must|wait|min
 /** Seçenek listesi girişi. */
 const SECENEK_GIRIS = /\b(?:one of|either|choose|select from|options?|any of|alternativ\w*|wahlen sie|eine der|secenek\w*|birini|biri)\b/;
 const UYARI_BOLUMU = /\b(?:warnings?|cautions?|sicherheitshinweise|warnhinweise|uyarilar\w*)\b/;
+/** "Before removing the cover, …" ve "… before removing the cover" yan cümlesi. */
+const ONCE_YAN_CUMLE = /\b(?:before|bevor)\s[^,.;:]{3,80}/giu;
 const cumlele = (t: string) => t.replace(/\s+/g, " ").trim().split(/(?<=(?<!\b(?:Fig|Abb|approx|max|min|ca))[.!])\s+(?=[\p{Lu}(⚠])/u);
 
 /** Yordamın anlatılmayan sonu: yazılabilen metinler, ya da yalnız not. */
@@ -247,6 +249,29 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
       const baslar = olan.length >= 2 && olan[0] <= 1 && sirali && olan.length >= (olan[olan.length - 1] - olan[0] + 1) * YORDAM_PAYI;
       // Kısa cevap da olsa aradaki fişi çekme adımı düştüyse cevap eksik olduğunu söyler (canlı v0.1.110, JUKI: "gücü kapatın, sigortayı değiştirin").
       if (sirali && olan.length >= 2 && liste.slice(olan[0] + 1, olan[olan.length - 1]).some((a) => anlatan(a) < 0 && fisCeker(a.metin)) && !s.some((x) => x.tutuldu && fisCeker(x.metin))) bildir();
+      // Anlatılan adımın fişi çektiren cümlesi düşmüş, cevap sonraki adımla sürüyorsa cümle kendi adımının ardına eklenir (canlı
+      // v0.1.111, JUKI: "Check that the power switch is OFF." yazılmış, aynı adımın "Remove the power cord …" cümlesi yazılmamış).
+      if (sirali && olan.length >= 2 && !s.some((x) => x.tutuldu && fisCeker(x.metin)))
+        for (const i of olan) {
+          const x = cumlele(liste[i].metin).find((y) => fisCeker(y));
+          if (!x) continue;
+          const ad = duz(liste[i].metin);
+          const buAdim = s.flatMap((y, j) => (y.tutuldu && y.kaynak === c && y.alinti && ad.includes(duz(y.alinti)) ? [j] : []));
+          // Adımda fişten sonra gelen iş anlatılmışsa fiş onun önüne yazılır ("Unplug the machine. Open the cover …").
+          const sonraki = buAdim.find((j) => ad.indexOf(duz(s[j].alinti!)) + duz(s[j].alinti!).length > ad.indexOf(duz(x)) + 1);
+          const m = KOSUL.test(normalize(x)) || !yordamMi(c, liste) || (sonraki === undefined && i === olan[olan.length - 1]) ? null : adimMetni(x);
+          if (!m) {
+            bildir();
+            break;
+          }
+          const yer = sonraki ?? Math.max(...buAdim) + 1;
+          const kontrol = p[sonraki ?? yer - 1]?.kontrol;
+          p.splice(yer, 0, { metin: m, alinti: x, id: c.id, ...(kontrol !== undefined ? { kontrol } : {}) });
+          s.splice(yer, 0, { metin: m, tutuldu: true, giris: false, kaynak: c, alinti: x, cumle: true });
+          eklenen.push(m);
+          for (const [n, y] of yerler.entries()) if (y >= yer) yerler[n] = y + 1;
+          break;
+        }
       const bastan = tur === "steps" && baslar && !rakip && yordamMi(c, liste);
       if (olan.length < EN_AZ_ADIM && !bastan && !(tur === "info" && olan.length === liste.length - 1)) continue;
       // Yordamın azını anlatan cevap belli bir ayarı söylüyordur: araya konan "yay gerginliğini tamamen boşaltın" işi bozar.
@@ -278,7 +303,8 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
         // kanıt değildir: hepsi aranır. Başka yerden alıntılı cümle ("Put the cover back.") eskisi gibi yeter (iki kez yazılmaz).
         const baskaAdim = (j: number) => yerler.includes(j);
         // "The E-Stop switch must not be used" cümlesi "Release switch A" adımını anlatmaz (canlı v0.1.110).
-        const soz = (t: string) => (k.length > 2 ? t : cumlele(t).filter((x) => !BILDIRIM.test(normalize(x))).join(" "));
+        // "Before removing the cover, turn off the power" kapağı açtırmaz: yan cümledeki iş yapılmış sayılmaz (canlı v0.1.111).
+        const soz = (t: string) => (k.length > 2 ? t : cumlele(t).filter((x) => !BILDIRIM.test(normalize(x))).join(" ")).replace(ONCE_YAN_CUMLE, " ");
         if (s.some((x, j) => x.tutuldu && k.length > 0 && !karsitDegisim(x.metin, a.metin) && k.filter((w) => kokler(soz(x.metin)).includes(w)).length >= k.length * (k.length <= 2 && baskaAdim(j) ? 1 : 0.5))) return false;
         // Birleşik ölçüm karşıt işin sözcükleriyle dolmuş olabilir.
         if (s.some((x) => x.tutuldu && karsitDegisim(x.metin, a.metin) && k.some((w) => kokler(x.metin).includes(w)))) return true;

@@ -859,7 +859,7 @@ function uyariNesnesi(c: ChunkRecord, metin: string): KilavuzUyarisi {
 
 /** Basınç taşıyan parça (normalize edilmiş metin; tr/en/de). */
 const BASINCLI_PARCA =
-  /\b(?:air|pressure|drain|discharge|oil) (?:line|hose|pipe|piping|tank|trap|valve|filter)s?\b|\bdrip leg\b|\b(?:moisture |air ?\/? ?oil )?separators?\b|\bafter ?coolers?\b|\b(?:drain|trap) (?:trap|drain|piping|line)\b|\bhava (?:hatti|hortumu|tanki|filtresi)\w*|\bbasinc\w* (?:hat|hortum|tank|valf)\w*|\b(?:su|nem|yag) (?:ayirici|tutucu)\w*|\btahliye (?:vana|hat|valf|kapan)\w*|\b(?:druckluft|luft|druck|kondensat|ablass)(?:leitung|schlauch|tank|behalter|filter|ventil|ableiter)\w*|\b(?:wasser|ol)abscheider\w*/;
+  /\b(?:air|pressure|drain|discharge|oil) (?:line|hose|pipe|piping|tank|trap|valve|filter)s?\b|\b(?:suction|check|solenoid|relief|safety|unloader|intake|inlet) valves?\b(?! clearance)|\bdrip leg\b|\b(?:moisture |air ?\/? ?oil )?separators?\b|\bafter ?coolers?\b|\b(?:drain|trap) (?:trap|drain|piping|line)\b|\bhava (?:hatti|hortumu|tanki|filtresi)\w*|\bbasinc\w* (?:hat|hortum|tank|valf)\w*|\b(?:su|nem|yag) (?:ayirici|tutucu)\w*|\btahliye (?:vana|hat|valf|kapan)\w*|\b(?:druckluft|luft|druck|kondensat|ablass)(?:leitung|schlauch|tank|behalter|filter|ventil|ableiter)\w*|\b(?:wasser|ol)abscheider\w*/;
 /** Basıncı boşaltma önlemi. */
 const BASINC_BOSALT = /\b(?:reliev\w*|releas\w*|bleed\w*|vent\w*|discharg\w*)\b[^.;]{0,40}\bpressure\b|\bpressure (?:is |has been |must be )?(?:relieved|released)\b|\bbasinc\w* (?:\w+ )?(?:bosalt|tahliye|dusur)\w*|\bdruck\b[^.;]{0,40}\b(?:ablass|abgelass|abbau|abgebau|entlast)\w*/;
 
@@ -954,10 +954,11 @@ export function beklemeliOnkosul(
  * alıntı yoksa ve dil farklıysa (`joker[i]`) nesne şartı aranmaz (şüphede uyar).
  */
 export type NesneKaynagi = { metinler?: string[]; joker?: boolean[] };
-type Is = { n: string; turler: Set<IsTuru>; joker: boolean };
+type Is = { talimat: string; n: string; turler: Set<IsTuru>; joker: boolean };
 function isListesi(talimatlar: string[], nesne: NesneKaynagi): Is[] {
   return talimatlar
     .map((t, i) => ({
+      talimat: t,
       n: ` ${normalize(t)} ${normalize(nesne.metinler?.[i] ?? "")} `,
       turler: isTurleri([t]),
       joker: nesne.joker?.[i] === true,
@@ -973,7 +974,13 @@ function isListesi(talimatlar: string[], nesne: NesneKaynagi): Is[] {
  */
 export function onkosulKarsilaniyor(metin: string, talimatlar: string[], nesne: NesneKaynagi = {}): boolean {
   if (!enerjiKesmeUyarisi(metin) || VERI_KAYBI.test(` ${normalize(metin)} `)) return false;
-  const hepsi = isListesi(talimatlar, nesne);
+  // Uyarının cevapta ya da adımın alıntısında yazılı kendi cümlesi iş değildir: "… before opening the electrical panel" kendi
+  // "panel"iyle eşleşip vana sökme ve kayış ayarının önlemini karşılanmış saydırıyordu (canlı v0.1.111, EMAX).
+  const sade = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const kendisi = (x: Is) => sade(metin).includes(sade(x.talimat));
+  const uyariN = normalize(metin);
+  const tumu = isListesi(talimatlar, nesne).map((x) => ({ ...x, n: kendisi(x) ? x.n : x.n.replaceAll(uyariN, " ") }));
+  const hepsi = tumu.every(kendisi) ? tumu : tumu.filter((x) => !kendisi(x));
   // Karışık işte ("Replace the needle and reconnect the cable") yalnız kabloyu kapsayan uyarı öteki işi karşılamış sayılmaz.
   // "Kabloyu takın", "remove the connector" sökme/takma fiiliyle de yalnız kablo işidir.
   const yalnizKablo = (x: Is) => x.turler.has("baglanti") && [...x.turler].every((t) => t === "baglanti" || (t === "degistirme" && !PARCA_DEGISIMI.test(x.n)));
