@@ -776,6 +776,9 @@ const KARSIT: [string[], string[]][] = [
   [["open", "opens", "opened"], ["close", "closes", "closed"]],
   [["upper", "above"], ["lower", "below"]],
   [["left"], ["right"]],
+  // "Slide side column up" alıntısıyla "slide the column down" (güvenlik denetçisi 2026-12-29).
+  [["up", "upward", "upwards"], ["down", "downward", "downwards"]],
+  [["yukari"], ["asagi"]],
   [
     ["maximum", "maximal", "maximale", "maximalen", "maksimum", "azami"],
     ["minimum", "minimal", "minimale", "minimalen", "asgari"],
@@ -822,6 +825,12 @@ const karsitVar = (w: string, alintiSozcukleri: Set<string>): boolean => {
   const a = new Set([...alintiSozcukleri].map(karsitBicim));
   return KARSIT_BICIM.some(([x, y]) => (x.has(f) && [...y].some((k) => a.has(k))) || (y.has(f) && [...x].some((k) => a.has(k))));
 };
+/** Yön yalnız hareket fiiliyle karşıttır: "start-up", "shut down", "up to 30 minutes", "aşağıdaki" yön bildirmez. */
+const HAREKET_YON = /\b(?:slid|mov|push|pull|lift|press|fold|tilt|swing|turn|point|rotat|pivot|flip|install|mount|insert|plac)\w*\b[^.;,\n]{0,40}\b(?:up|down)(?:ward|wards)?\b/;
+const yonsuz = (t: string) => {
+  const n = normalize(t).replace(/\b(?:asagida|yukarida)\w*/g, " ").replace(/\bup to (?=\d|a\b|an\b)/g, " ").replace(/\b(?:shut|cool|slow|break|start|set|clean|warm|build|make)[ -]?(?:up|down)\b/g, " ");
+  return HAREKET_YON.test(n) ? n : n.replace(/\b(?:up|down)(?:ward|wards)?\b/g, " ");
+};
 const sozcukler = (t: string) => new Set(normalize(t).replace(/[’']/g, "").match(/[\p{L}\p{N}]+/gu) ?? []);
 
 /** Sayı + birim ("17mm", "16a", "3500sti") model kodu değil değerdir. */
@@ -842,8 +851,8 @@ function sayilar(t: string): Set<string> {
  * tutar, anlamı terstir). Her alıntılı cümleye uygulanır (güvenlik incelemesi 2026-12-21).
  */
 export function karsitDegisim(metin: string, alinti: string): boolean {
-  const a = sozcukler(alinti);
-  const m = sozcukler(maddesiz(metin));
+  const a = sozcukler(yonsuz(alinti));
+  const m = sozcukler(yonsuz(maddesiz(metin)));
   const mBicim = new Set([...m].map(karsitBicim));
   const aBicim = new Set([...a].map(karsitBicim));
   return [...m].some((w) => {
@@ -1079,6 +1088,15 @@ const hepsiGecer = (t: string, ref: Set<string>, oran = 1) => {
   const k = kokler(t).filter((w) => !NOTR_KOK.has(w));
   return k.length > 0 && k.filter((w) => ref.has(w)).length >= k.length * oran;
 };
+/** "turn off the tractor engine", "the tractor has been turn off" → kapatılan şeyin sözcükleri. */
+const kapatilan = (t: string): string[][] =>
+  [
+    ...[...t.matchAll(/\bturn(?:ed|ing)? off (?:the |your )?([\w'-]+(?: [\w'-]+){0,3}?)(?= (?:and|or|before|completely|first)\b|[,.;]|\s*$)/g)].map((x) => x[1]),
+    ...[...t.matchAll(/\bturn(?:ed|ing)? (?:the |your )?(\w+(?: \w+)?) off\b/g)].map((x) => x[1]),
+    ...[...t.matchAll(/(?<!\b(?:of|on|from|for|to|in) (?:the |your )?)(?<![\w'-])(\w+(?: (?:engine|motor|machine|pto|power))*) (?:has|have|is|are|was|were)(?: been)?(?: completely)? turn(?:ed)? off\b/g)].map((x) => x[1]),
+  ]
+    .map((x) => x.split(" ").filter((w) => !/^(?:the|your|and|is|has|been)$/.test(w)))
+    .filter((x) => x.length > 0);
 const SONRA_YAN = /\b(?:after|nachdem)\b/;
 const ONCE_YAN = /\b(?:before|bevor|vorher|vor (?:dem|der|den))\b/;
 /** "Never remove … until the tines have stopped": önce A, sonra B. */
@@ -1091,8 +1109,10 @@ const ASLA_KADAR = /^\s*(?:never|do not|don't)\b([^.;:]*?)\b(?:until|before)\b([
  */
 export function siraDonusumu(metin: string, alinti: string): "sonra" | "asla" | null {
   const rakam = (t: string) => t.replace(/\b(?:two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty)\b/g, (w) => String({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30 }[w]));
-  const m = rakam(normalize(maddesiz(metin))).replace(/[’]/g, "'").replace(/[.!]\s*$/, "").replace(/^vorher\s*:/, "vorher ");
-  const a = amacSil(rakam(normalize(alinti)).replace(/[’]/g, "'"));
+  // "shut down" ile "shut off / turn off" aynı iştir (canlı v0.1.111, ABI: doğru önlem cümlesi reddedildi).
+  const kapat = (t: string) => t.replace(/\bshut(?:ting)? (?:((?:the |your )?\w+) )?(?:down|off)\b/g, (_m, ne?: string) => (ne ? `turn ${ne} off` : "turn off"));
+  const m = kapat(rakam(normalize(maddesiz(metin)))).replace(/[’]/g, "'").replace(/[.!]\s*$/, "").replace(/^vorher\s*:/, "vorher ");
+  const a = amacSil(kapat(rakam(normalize(alinti))).replace(/[’]/g, "'"));
   if (/[.!?;]/.test(m.replace(/\d[.,]\d/g, "0")) || !ONCE_YAN.test(m) || SONRA_YAN.test(m) || (m.match(new RegExp(ONCE_YAN.source, "g")) ?? []).length > 1) return null;
   const asla = ASLA_KADAR.exec(a);
   const i = a.search(SONRA_YAN);
@@ -1123,6 +1143,11 @@ export function siraDonusumu(metin: string, alinti: string): "sonra" | "asla" | 
   const olcu = (t: string) => (t.match(/\d+(?:[.,]\d+)?\s*\p{L}*/gu) ?? []).map((x) => x.replace(/\s+/g, "")).sort().join("|");
   const yonler = (t: string) => (t.match(/\b(?:on|off)\b/g) ?? []).join("|");
   if (olcu(onceIs) !== olcu(ana) || yonler(onceIs) !== yonler(ana)) return null;
+  // Kapatılan şey aynı olmalı: "tractor has been shut down" yerine "tractor PTO is off" motoru çalışır bırakır.
+  if (/\bshut/.test(normalize(alinti) + normalize(metin))) {
+    const [istenen, soylenen] = [kapatilan(onceIs), kapatilan(ana)];
+    if (istenen.length === 0 || !istenen.every((x) => soylenen.some((y) => x.every((w) => y.includes(w)) && y.every((w) => x.includes(w) || /^(?:engine|motor|machine)$/.test(w))))) return null;
+  }
   const acma = /einschalt|eingeschalt|\bschalt\w*\b[^.]*\b(?:ein|an)\b/;
   if (acma.test(ana) && !acma.test(a)) return null;
   const sirasiz = (t: string) => t.replace(/\b(?:before|after|until|vorher|nachdem|bevor|vor|nach|erst)\b/gi, " ");
@@ -1537,6 +1562,59 @@ export function eksikNedenleriEkle(parcalar: CevapParcasi[], d: DayanakSonucu, a
   const metinler = s.filter((x) => x.tutuldu).map((x) => (numarali && x.satir && !bas.test(x.metin) ? `0. ${x.metin}` : x.metin));
   const dayanak = [...new Set([...d.dayanak, ...s.flatMap((x) => (x.satir && x.kaynak ? [x.kaynak] : []))])];
   return { parcalar: p, d: { ...d, metin: birlestir(metinler, numarali), dayanak, parcalar: s }, eklenen, satirlar: eklenenler, yazilamayan: [...yazilamayan] };
+}
+
+/** Kılavuz adımı en çok bu uzunlukta yazılır. */
+const KILAVUZ_ADIMI_SINIR = 480;
+/** Adımların arasında kendi satırında duran koşul ya da model başlığı. */
+const ARA_KOSUL = /^\s*(?:if|when|for|only|unless|wenn|falls|fur|nur|bei|eger|yalniz\w*|sadece)\b/;
+/** Satırın ardındaki ilk numaralı satır "1." ise yordamın girişidir; onu ayrıca `yasakGiris` denetler. */
+const birinciAdimOncesi = (s: string[], k: number) => s.slice(k).map((x) => ADIM_BASI.exec(x)?.[1]).find(Boolean) === "1" && !ADIM_BASI.test(s[k]);
+/** Bölünmüş yordamın başı en çok bu kadar önceki parçada aranır. */
+const ADIM_GERI = 3;
+/**
+ * Alıntının geçtiği numaralı adımın tamamı, kılavuzun kendi sözüyle; adım en az iki cümle olmalı. Canlı v0.1.111, 3M: LLM adımın dört
+ * cümlesini doğru anlatıp birini alıntıladı, cevap reddedildi ve yordamın yalnız ikinci yarısı gösterildi. Listenin son adımına
+ * sonraki bölümün metni yapışmış olabilir: yazılmaz. Yasak, sınırlama ya da koşul listesinin maddesi de (giriş önceki parçada
+ * kalmış olabilir; yordamın başı bulunamazsa null).
+ */
+function kilavuzAdimi(alinti: string, c: ChunkRecord, kilavuz: ChunkRecord[]): string | null {
+  const satirlar = c.content.split("\n");
+  const no = satirlar.map((x) => Number(ADIM_BASI.exec(x)?.[1] ?? 0));
+  const adimSonu = (i: number) => {
+    let e = i + 1;
+    while (e < satirlar.length && no[e] === 0) e++;
+    return e;
+  };
+  const a = duz(alinti);
+  const yer = no.flatMap((n, i) => (n > 0 && duz(satirlar.slice(i, adimSonu(i)).join(" ")).includes(a) ? [i] : []));
+  if (yer.length !== 1) return null;
+  const [i, e] = [yer[0], adimSonu(yer[0])];
+  if (no[e] !== no[i] + 1) return null;
+  const metin = satirlar.slice(i, e).join(" ").replace(ADIM_BASI, "").replace(/\s+/g, " ").trim();
+  if (metin.length > KILAVUZ_ADIMI_SINIR || !/^\p{Lu}/u.test(metin) || !/[.!]$/.test(metin) || /[|\uFFFD⚠•]/.test(metin) || !/[.!]\s+\p{Lu}/u.test(metin)) return null;
+  if (MADDE_ATFI.test(normalize(metin)) || ORTA_ETIKET.test(metin) || (ATLATMA.test(normalize(metin)) && !olumsuz(metin))) return null;
+  // Yordamın "1." adımı ve girişi: aynı parçada, yoksa kesintisiz süren önceki parçalarda.
+  let [parca, bas, beklenen] = [c, i, no[i]];
+  for (let geri = 0; ; geri++) {
+    const s = parca.content.split("\n");
+    for (let k = bas; k >= 0; k--) {
+      // Araya giren koşul ya da alt başlık ("If the distances are different:", "For model X") adımı koşula bağlar.
+      if ((parca !== c || k < i) && (/:\s*$/.test(s[k]) || ARA_KOSUL.test(normalize(s[k]))) && beklenen > 0 && !birinciAdimOncesi(s, k)) return null;
+      const n = Number(ADIM_BASI.exec(s[k])?.[1] ?? 0);
+      if (n === 0) continue;
+      if (n !== beklenen) return null;
+      if (n === 1) {
+        const giris = s.slice(Math.max(0, k - 3), k).join(" ").split(/[.!?:]\s+|:\s*$/).filter((x) => x.trim()).at(-1) ?? "";
+        return yasakGiris(parca, s, k) || GIRIS_KOSULU.test(normalize(giris)) ? null : metin;
+      }
+      beklenen--;
+    }
+    const onceki = kilavuz[kilavuz.findIndex((x) => x.id === parca.id) - 1];
+    if (!onceki || geri >= ADIM_GERI || parca.pageStart - (onceki.pageEnd ?? onceki.pageStart) > 1 || onceki.pageStart > parca.pageStart) return null;
+    parca = onceki;
+    bas = onceki.content.split("\n").length - 1;
+  }
 }
 
 /** Reddedilen cümlenin yerine yazılacak kılavuz cümlesi en çok bu uzunlukta (öncülüyle birlikte iki katı). */
@@ -2043,19 +2121,31 @@ export function dayanakDenetle(
       satirAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, satir });
     // Basılı tutma ve uydurma neden bağı, kılavuzun kendi cümlesiyle düzelir; öbür çelişkiler reddettirir.
     if (satirKaynagi && alintiZorunlu && !satir && (!celisir || basiliTutmaKayip(metin, alinti) || nedenUydurma(metin, alinti))) {
-      const k = kilavuzCumlesi(alinti, satirKaynagi, metin);
+      const cumle = kilavuzCumlesi(alinti, satirKaynagi, metin);
       // LLM cümlesiyle hiç ortak içerik taşımayan kılavuz cümlesi (rastgele alıntı) cevaba girmez.
-      const kk = new Set(k ? kokler(k) : []);
       // LLM'in söylediği değer, süre, önlem ve enerji kesme kılavuz cümlesinde de olmalı; yoksa yerine yazmak onu sessizce siler
       // (güvenlik denetçisi 2026-12-26, kritik): eskisi gibi atılır, kritikse cevap reddedilir.
-      const kSayi = sayilar(k ?? "");
-      const korunur =
-        k !== null &&
-        [...sayilar(maddesiz(metin))].every((n) => kSayi.has(n)) &&
-        riskSatirda(metin, k) &&
-        (!SART.test(normalize(metin)) || SART.test(normalize(k))) &&
-        (!SURE.test(normalize(metin)) || SURE.test(normalize(k)));
-      if (k && korunur && kokler(maddesiz(metin)).some((w) => kk.has(w))) cumleAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, cumle: k });
+      const korunur = (k: string) => {
+        const kSayi = sayilar(k);
+        // "Never Y until X" cümlesi "X, then wait, before Y" sırasını kendisi söyler: sıra sözcükleri orada ayrıca aranmaz.
+        // Kılavuz cümlesinde olmayan başka iş ("Set the parking brake before …") varsa sıra sözcüğü onun önlemidir: silinmez.
+        const ayniIs = hepsiGecer(metin.replace(/\b(?:wait|before|first|after|anything|something|objects?|items?)\b/gi, " "), new Set(kokler(k)));
+        const m = ayniIs && ASLA_KADAR.test(normalize(k)) ? metin.replace(/\b(?:wait|before|first|after)\b/gi, " ") : metin;
+        return (
+          [...sayilar(maddesiz(metin))].every((n) => kSayi.has(n)) &&
+          riskSatirda(m, k) &&
+          (!SART.test(normalize(metin)) || SART.test(normalize(k))) &&
+          (!SURE.test(normalize(metin)) || SURE.test(normalize(k)))
+        );
+      };
+      const kk = new Set(cumle ? kokler(cumle) : []);
+      if (cumle && korunur(cumle) && kokler(maddesiz(metin)).some((w) => kk.has(w))) cumleAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, cumle });
+      else if (tamKilavuz && ayniDil && !celisir) {
+        // LLM numaralı adımın bütün cümlelerini anlatıp yalnız birini alıntılamış: adımın tamamı kılavuzdan yazılır.
+        const adim = kilavuzAdimi(alinti, satirKaynagi, adaylar);
+        if (adim && korunur(adim) && olumsuz(metin) === olumsuz(adim) && !karsitDegisim(metin, adim) && ortusme(metin, new Set(kokler(adim))) >= PENCERE_ESIK)
+          cumleAdaylari.set(sonuclar.length, { kaynak: satirKaynagi, cumle: adim });
+      }
     }
     sonuclar.push({
       metin,
