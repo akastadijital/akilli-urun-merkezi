@@ -14,7 +14,7 @@ export interface SeriSatiri {
 export const seriAnahtari = (s: string): string => s.toUpperCase();
 
 const sade = (s: string) => s.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim();
-const BASLIK = /^(seri(al)?|serien)?[\s-]*(no|nr|numara(sı)?|number|nummer)?\.?$/iu;
+const BASLIK = trHarf(/^(seri(al)?|serien)?[\s-]*(no|nr|numara(sı)?|number|nummer)?\.?$/iu);
 
 /**
  * Yapıştırılan liste: her satır bir makine; yanında (Excel sütunu, sekme ya da noktalı virgülle) müşteri firma olabilir.
@@ -29,7 +29,7 @@ export function seriListesi(metin: string, varsayilan: string | null = null): { 
     const huc = ham.split(/[\t;]/).map(sade);
     if (huc.every((h) => !h)) continue;
     const [seri, musteri = ""] = huc;
-    const baslikMi = ilk && BASLIK.test(trHarf(seri)) && seri !== "";
+    const baslikMi = ilk && BASLIK.test(seri) && seri !== "";
     ilk = false;
     if (baslikMi) continue;
     if (!seri) hatalar.push(`Satır ${i + 1}: seri numarası boş.`);
