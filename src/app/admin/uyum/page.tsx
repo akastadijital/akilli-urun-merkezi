@@ -39,6 +39,11 @@ export default function UyumSayfasi() {
           Dijital kılavuzun yönetmelik şartları, ürün başına ve kanıtıyla. Yazdırıp üreticiye verilebilir. Hukuki görüş
           değildir: sistemin karşıladığı şartları ve üreticinin tamamlaması gerekenleri gösterir.
         </p>
+        <p className="mt-3 print:hidden">
+          <a href="/admin/uyum/karne" className="text-sm underline underline-offset-4" data-testid="karne-link">
+            Kılavuz karnesi çıkar: elinizdeki PDF&apos;te yönetmeliğin istediği bilgilerden ne eksik?
+          </a>
+        </p>
       </header>
       <Suspense fallback={<div className={`mt-10 h-64 ${YER_TUTUCU}`} aria-hidden />}>
         <Icerik />

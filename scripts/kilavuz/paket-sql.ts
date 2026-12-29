@@ -3,6 +3,7 @@
 //   denetle <paket.json>
 //   aktar   <paket.json> [--demo-bitis YYYY-AA-GG] [--cikti dosya.sql]   paketi TASLAK olarak aktaran SQL; --demo-bitis: satış demosu (onaysız, süreli; /demo sayfasında konuşur, /p ve /c'de görünmez)
 //   kalite  <paket.json> [--cikti kalite.md]   onaydan önce üreticiye verilecek kalite listesi + 0-100 puan (sayfa atlaması, hata kodu, risk tutarlılığı); kritik bulguda çıkış kodu 3
+//   karne   <kilavuz.pdf> [--model "<etiketteki ad>"] [--cikti karne.md]   2023/1230 EK III 1.7.4.2'nin istediği bilgiler kılavuzda var mı, hangi sayfada
 //   fark    <eski.json> <yeni.json> [--cikti fark.md]   iki revizyon arasındaki değişiklik özeti (üretici onayı öncesi); risk kaldırılırsa öne çıkar
 //   uyari-denetimi <paket.json> [--saglayici claude] [--cikti adaylar.json]   yayın öncesi eksik uyarı denetimi: uyarısız bölümdeki
 //           tehlikeli talimatlar; --saglayici ile LLM eler ve uyarı metni önerir (ANTHROPIC_API_KEY ortamdan). Her aday için
@@ -12,6 +13,7 @@
 //   yayinla --urun <slug> --dil <tr|en|de> --revizyon "<rev>" --onaylayan "<üretici sorumlusu>" [--not "..."] [--cikti dosya.sql]
 // Gizli anahtar gerekmez; SQL'i siz inceleyip çalıştırırsınız.
 import { readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { farkHesapla, farkMarkdown } from "../../src/lib/manual/fark";
 import { kaliteDegerlendir, kaliteMarkdown } from "../../src/lib/manual/kalite";
 import {
@@ -22,6 +24,8 @@ import {
   uyarilariEkle,
   type EksikUyariAdayi,
 } from "../../src/lib/manual/eksik-uyari";
+import { karneCikar, karneMarkdown } from "../../src/lib/manual/karne";
+import { pdfSayfalari } from "../../src/lib/manual/pdf-oku";
 import { createClaudeProvider } from "../../src/lib/ai/provider";
 import { aktarimSql, denetle, yayinSql } from "../../src/lib/manual/paket";
 import { demoBitisDenetle } from "../../src/lib/tarih";
@@ -81,6 +85,22 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   const k = kaliteDegerlendir(p);
   cikti(kaliteMarkdown(`${p.urun.ad} ${p.urun.model} · ${p.kilavuz.dil} · ${p.kilavuz.revizyon}`, k), arg(rest, "cikti"));
   if (k.bulgular.some((b) => b.onem === "kritik")) process.exitCode = 3;
+} else if (komut === "karne") {
+  if (!rest[0]) {
+    console.error("PDF dosyası gerekli.");
+    process.exit(2);
+  }
+  void (async () => {
+    const o = await pdfSayfalari(new Uint8Array(readFileSync(rest[0])));
+    if (!o.tamam) throw new Error(o.neden);
+    const md = karneMarkdown(basename(rest[0]), karneCikar(o.sayfalar, { model: arg(rest, "model") }));
+    const dosya = arg(rest, "cikti");
+    if (dosya) writeFileSync(dosya, md, "utf8");
+    console.log(dosya ? `Karne yazıldı: ${dosya}` : md);
+  })().catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(2);
+  });
 } else if (komut === "fark") {
   const f = farkHesapla(paketOku(rest[0]), paketOku(rest[1]));
   cikti(farkMarkdown(f), arg(rest, "cikti"));

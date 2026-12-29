@@ -93,6 +93,32 @@ test("/admin/uyum/dosya: ürün uyum dosyası, 375px'te taşmaz, A4'e sığar, i
   await ctx.close();
 });
 
+test("/admin/uyum/karne: PDF yüklenir, eksikler listelenir, elle karar rapora geçer; 375px'te taşmaz", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
+  const page = await ctx.newPage();
+  await page.goto("/admin/uyum");
+  await page.getByTestId("karne-link").click();
+  await expect(page).toHaveURL(/\/admin\/uyum\/karne$/);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Kılavuz (PDF)").setInputFiles("testverisi/gida-avantco-177mg/kilavuz.pdf");
+  await page.getByLabel("Etiketteki model").fill("XYZ-9");
+  await page.getByRole("button", { name: "Karneyi çıkar" }).click();
+  const karne = page.getByTestId("karne");
+  await expect(karne).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("karne-model")).toHaveAttribute("data-durum", "yok");
+  await expect(page.getByTestId("karne-guvenli-bakim")).toContainText("Sayfa 3");
+  await expect(karne).toContainText("hukuki görüş ya da uygunluk belgesi değildir");
+  const ozet = await page.getByTestId("karne-ozet").textContent();
+  await page.getByLabel("Gürültü değerleri: karar").selectOption("bulundu");
+  await page.getByLabel("Gürültü değerleri: not").fill("Etikette yazıyor");
+  await expect(page.getByTestId("karne-ozet")).not.toHaveText(ozet!);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.emulateMedia({ media: "print" });
+  await expect(karne.getByText("Not: Etikette yazıyor")).toBeVisible();
+  await expect(page.getByTestId("karne-formu")).toBeHidden();
+  await ctx.close();
+});
+
 test("/admin/uyum/dosya: geçersiz ya da olmayan ürün güvenli cevap verir", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, httpCredentials: KIMLIK });
   const page = await ctx.newPage();
