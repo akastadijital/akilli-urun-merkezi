@@ -122,7 +122,7 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
     const uyariDayanakli = (a: ChatAnswer, q: string) => {
       if (a.handoff) return;
       const w = a.warning ?? "";
-      const alintilar = [...w.matchAll(/[“„]([^”“]+)[”“]/g)].map((m) => m[1].replace(/…$/, ""));
+      const alintilar = [...w.matchAll(/[“„]([^”“]+)[”“]/g)].map((m) => m[1].replace(/\s*…$/, ""));
       // Sayfalı biçim yalnız gerçekten kılavuz uyarısı taşıyan sayfaları söyleyebilir.
       const sayfalar = [...new Set(tumUyarilar.map((u) => u.sayfa))];
       const [, son] = messages[dil].eksikUyari([], [1]).split("1");

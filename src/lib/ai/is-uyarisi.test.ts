@@ -120,4 +120,13 @@ describe("güvenlik denetçisi, ikinci tur", () => {
     const a = (await answerQuestion({ productSlug: "p", locale: "en", sessionId: "s", question: "how many liters", history }, { store: { load: async () => ({ productId: null, manualLocale: "en", chunks: EMAX }) }, provider, mod: "tam" }))!;
     expect(a.warning).toContain("be sure system pressure is relieved");
   });
+  it("güncel iş, önceki turdaki işten önce gelir (üçüncü tur)", async () => {
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async () => JSON.stringify({ mode: "answer", kind: "info", parts: [{ text: "Deflection is 1/4 inch.", quote: "Deflection is 1/4 inch.", id: "ky", check: 0 }], sourceIds: ["ky"], warnings: [], question: "", options: [] }),
+    };
+    const history = [{ role: "user" as const, text: "i'm changing the oil" }, { role: "assistant" as const, text: "ok" }];
+    const a = (await answerQuestion({ productSlug: "p", locale: "en", sessionId: "s", question: "now i'm tensioning the belt, how much deflection", history }, { store: { load: async () => ({ productId: null, manualLocale: "en", chunks: [...EMAX, kayis] }) }, provider, mod: "tam" }))!;
+    expect(a.warning).toContain("relieve all system pressure then lock out power");
+  });
 });
