@@ -80,7 +80,7 @@ async function alanAdiKapisi(request: NextRequest, alan: string): Promise<NextRe
     hedef.pathname = `/c/${firma}`;
     return NextResponse.rewrite(hedef, { request: { headers: basliklar } });
   }
-  if (adminYolu(yol) || yol.startsWith("/demo/") || /^\/(tas|dogal-tas)(\/|$)/.test(yol) || (yol.startsWith("/c/") && yol.replace(/\/$/, "") !== `/c/${firma}`))
+  if (adminYolu(yol) || yol.startsWith("/demo/") || yol.startsWith("/tas/") || (yol.startsWith("/c/") && yol.replace(/\/$/, "") !== `/c/${firma}`))
     return new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   // Ürünün bu firmanın olup olmadığına sayfa bakar (ürünü zaten okuyor).
   if (yol.startsWith("/p/")) return NextResponse.next({ request: { headers: basliklar } });
@@ -134,7 +134,6 @@ export const config = {
     "/c/:path*",
     "/demo/:path*",
     "/tas/:path*",
-    "/dogal-tas",
     // Herkese açık sunucu eylemi istekleri (gövde sınırı); sayfa ve statik dosya istekleri proxy'den geçmez.
     { source: "/((?!admin|_next/static|_next/image).*)", has: [{ type: "header", key: "next-action" }] },
     // Başlıksız form gövdesi de Next'te olası eylemdir (olasiEylem): aynı sınır. Next de türü küçük harfle

@@ -14,7 +14,7 @@ Gerçek müşteri stoku (veritabanı, fotoğraf yükleme, panel), ziyaret ölç�
 3. Ayrı depo: şimdiden ikinci kurulum ve yayın yükü.
 
 ## Adresler
-`/dogal-tas` (tanıtım) · `/tas/<firma>` (stok) · `/tas/<firma>/<plaka>` (QR'ın açtığı sayfa) · `/tas/<firma>/teklif?…` (yazdırılabilir özet). Dil: `?dil=tr|en|ar`, yoksa telefonun dili.
+(Tanıtım sayfası `/dogal-tas` kaldırıldı; tanıtım Mechadux sitesinde.) `/tas/<firma>` (stok) · `/tas/<firma>/<plaka>` (QR'ın açtığı sayfa) · `/tas/<firma>/teklif?…` (yazdırılabilir özet). Dil: `?dil=tr|en|ar`, yoksa telefonun dili.
 
 ## Hesap
 - Net alan, alıcının girdiği m² ya da en × boy × adet satırlarının toplamıdır.
