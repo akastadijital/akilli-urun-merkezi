@@ -2,10 +2,11 @@
 // Sahip: B. Sihirbaz adım 7 (ürün başına): üretici onayı. Ad + unvan; CANLI dışında metin "TEST — üretici onayı
 // değildir" önekiyle başlar ve değiştirilemez (sunucu metni kendisi kurar; buradaki yalnızca önizleme).
 // "Yayınla" → kilavuz_yayinla; ad ve unvan yalnızca approvals'a yazılır, taslağa kaydedilmez.
+import Link from "next/link";
 import { useState } from "react";
 import type { IstekOzeti } from "@/modules/onay/deposu";
 import { onaylayanMetni } from "@/modules/kurulum/onay";
-import { MUREKKEP, SOLUK, YUZEY } from "../../_panel/stil";
+import { BAGLANTI, MUREKKEP, SOLUK, YUZEY } from "../../_panel/stil";
 import { onayBaglantisiOlustur, yayinla } from "../eylemler";
 import { ANA_DUGME, Alan, Dugmeler, GIRDI, GenelHata, alanAria, useFormGonder } from "./alanlar";
 
@@ -152,6 +153,15 @@ function OnayBaglantisi({
               : ""}
           {istek.ad ? ` · ${istek.ad}, ${istek.unvan ?? ""}` : ""}
           {istek.not ? ` · "${istek.not}"` : ""}
+        </p>
+      )}
+      {istek?.durum === "rejected" && !durum.baglanti && (
+        <p className={`mt-2 text-sm ${MUREKKEP}`}>
+          Düzeltmeyi yapmadan yeni bağlantı göndermeyin:{" "}
+          <Link href={`/admin/kurulum/${firma}?urun=${urun}&adim=3`} className={`${BAGLANTI} underline`}>
+            düzeltilmiş kılavuzu yükle
+          </Link>
+          .
         </p>
       )}
       <form onSubmit={onSubmit} noValidate className="mt-4 flex flex-col gap-4">

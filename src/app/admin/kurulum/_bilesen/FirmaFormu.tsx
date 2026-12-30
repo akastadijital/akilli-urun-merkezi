@@ -97,7 +97,7 @@ export function FirmaFormu({ canli, kapali, mevcut }: { canli: boolean; kapali?:
       <Alan
         ad="logo"
         etiket="Logo"
-        ipucu={mevcut?.logo ? "Yüklü logo kalır; yenisini seçerseniz değişir. PNG, JPG, WebP ya da SVG, en çok 5 MB." : "PNG, JPG, WebP ya da SVG, en çok 5 MB."}
+        ipucu={mevcut?.logo ? "Yüklü logo kalır; yenisini seçerseniz değişir. PNG, JPG, WebP ya da SVG, en çok 5 MB." : "Gerekli. PNG, JPG, WebP ya da SVG, en çok 5 MB."}
         hata={h.logo}
       >
         <div className="flex min-w-0 items-center gap-4">
@@ -117,7 +117,7 @@ export function FirmaFormu({ canli, kapali, mevcut }: { canli: boolean; kapali?:
 
       <fieldset className="flex min-w-0 flex-col gap-4">
         <legend className="text-sm font-medium">Servis kanalı</legend>
-        <p className={`-mt-2 text-xs ${SOLUK}`}>
+        <p className={`text-xs ${SOLUK}`}>
           {canli ? "Canlıda en az biri gerekli." : "Test ortamında boş bırakılabilir."} Son kullanıcı servise buradan ulaşır.
         </p>
         <Alan ad="whatsapp" etiket="WhatsApp" ipucu="Ülke koduyla, yalnızca rakam (ör. 905321234567)." hata={h.whatsapp}>
