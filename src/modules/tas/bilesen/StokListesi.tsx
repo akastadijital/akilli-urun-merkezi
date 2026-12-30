@@ -35,12 +35,15 @@ export function StokListesi({ firma, dil, elle, tur }: { firma: TasFirmasi; dil:
         <h1 className="baslik text-4xl leading-tight sm:text-5xl">{t.stokBaslik}</h1>
         <p className="mt-2 max-w-prose text-lg text-(--soluk)">{t.stokGiris}</p>
       </div>
-      <nav aria-label={t.filtre}>
-        <ul className="flex flex-wrap gap-2">
-          {cip(t.hepsi, null)}
-          {turler.map((x) => cip(t.tur[x], x))}
-        </ul>
-      </nav>
+      {turler.length > 1 && (
+        <nav aria-label={t.filtre}>
+          <ul className="flex flex-wrap gap-2">
+            {cip(t.hepsi, null)}
+            {turler.map((x) => cip(t.tur[x], x))}
+          </ul>
+        </nav>
+      )}
+      {firma.plakalar.length === 0 && <p className="text-lg">{t.stokBos}</p>}
       <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3" data-testid="tas-stok">
         {plakalar.map((p, i) => (
           <li key={p.id}>
@@ -50,13 +53,13 @@ export function StokListesi({ firma, dil, elle, tur }: { firma: TasFirmasi; dil:
                 src={p.doku.kucuk}
                 alt=""
                 width={720}
-                height={456}
+                height={Math.round((720 * p.boyCm) / p.enCm)}
                 loading={i < 2 ? "eager" : "lazy"}
                 className="w-full bg-(--cizgi) shadow-[0_10px_24px_-14px_rgba(23,32,31,.7)] transition-transform duration-300 motion-safe:group-hover:-translate-y-1"
               />
               <span className="mt-3 flex items-baseline justify-between gap-3">
                 <span className="baslik text-2xl">{p.ad[dil]}</span>
-                <Olcu className="shrink-0 font-semibold">{para(p.m2Sent, firma.paraBirimi, dil)}/m²</Olcu>
+                {p.m2Sent !== null && <Olcu className="shrink-0 font-semibold">{para(p.m2Sent, firma.paraBirimi, dil)}/m²</Olcu>}
               </span>
               <span className="mt-1 flex flex-wrap gap-x-3 text-(--soluk)">
                 <span>{t.tur[p.tur]}</span>

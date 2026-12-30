@@ -18,7 +18,7 @@ test.describe("/admin/gelisim (panel düzeni ve Gelişim)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Gelişim" })).toBeVisible();
 
     const gezinme = page.getByRole("navigation", { name: "Panel" });
-    await expect(gezinme.getByRole("link")).toHaveText(["İşler", "Firmalar", "Talepler", "Gelen kutusu", "Telefonda göster", "Uyum", "Raporlar", "Ölçüm", "İlgi", "Değişiklikler", "Veri", "Gelişim"]);
+    await expect(gezinme.getByRole("link")).toHaveText(["İşler", "Firmalar", "Talepler", "Gelen kutusu", "Taş showroom", "Telefonda göster", "Uyum", "Raporlar", "Ölçüm", "İlgi", "Değişiklikler", "Veri", "Gelişim"]);
     await expect(gezinme.getByRole("link", { name: "Gelişim" })).toHaveAttribute("aria-current", "page");
     await expect(gezinme.getByRole("link", { name: "Ölçüm" })).not.toHaveAttribute("aria-current", "page");
 
@@ -48,6 +48,7 @@ for (const [yol, baslik, gezinmeAdi] of [
   ["/admin/gelen-kutusu", "Gelen kutusu", "Gelen kutusu"],
   ["/admin/firmalar", "Firmalar", "Firmalar"],
   ["/admin/veri", "Veri", "Veri"],
+  ["/admin/tas", "Taş showroom", "Taş showroom"],
   ["/admin/degisiklikler", "Değişiklikler", "Değişiklikler"],
 ] as const) {
   test(`${yol}: anahtar yok mesajı, gezinme işareti, taşma yok`, async ({ page }) => {

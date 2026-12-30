@@ -13,6 +13,7 @@ import {
   bosRapor,
   geriYuklemeNotu,
   kilavuzSirasi,
+  TAS_PLAKA_ALANLARI,
   yedekDenetle,
   type HedefYayinli,
   type Rapor,
@@ -386,6 +387,28 @@ async function taslaklariEkle(sb: SupabaseClient, y: Yedek, r: Rapor) {
   }
 }
 
+/** Taş showroom'u: hedefte olmayan firma ve plaka eklenir; var olana dokunulmaz. */
+async function taslariEkle(sb: SupabaseClient, y: Yedek, r: Rapor) {
+  for (const t of y.taslar ?? []) {
+    try {
+      const { plakalar, slug, name, currency, whatsapp, email, published } = t;
+      const e = await sb.from("stone_companies").upsert({ slug, name, currency, whatsapp, email, published }, { onConflict: "slug", ignoreDuplicates: true });
+      if (e.error) throw e.error;
+      const f = await sb.from("stone_companies").select("id").eq("slug", slug).single();
+      if (f.error) throw f.error;
+      const company_id = (f.data as Satir).id;
+      if (plakalar.length === 0) continue;
+      const p = await sb.from("stone_slabs").upsert(
+        plakalar.map((x) => ({ company_id, ...Object.fromEntries(TAS_PLAKA_ALANLARI.map((a) => [a, x[a] ?? null])) })),
+        { onConflict: "company_id,code", ignoreDuplicates: true },
+      );
+      if (p.error) throw p.error;
+    } catch (e) {
+      sorun(r, `Taş firması ${t.slug}: ${hataMetni(e)}`);
+    }
+  }
+}
+
 export type IceAktarSonucu = { tamam: true; rapor: Rapor } | { tamam: false; neden: string };
 
 /** Zip baytlarını hedefe birleştirir. */
@@ -436,6 +459,7 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
       }
     }
     await taslaklariEkle(sb, yedek, r);
+    await taslariEkle(sb, yedek, r);
   } catch (e) {
     return { tamam: false, neden: `Yükleme yarıda kaldı: ${hataMetni(e)}` };
   }

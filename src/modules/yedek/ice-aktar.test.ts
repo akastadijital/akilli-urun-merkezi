@@ -62,7 +62,7 @@ function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUru
     const zincir = () => b;
     for (const m of ["select", "eq", "order", "limit", "upsert"]) b[m] = zincir;
     b.insert = zincir;
-    if (tablo === "deliveries" || tablo === "handovers") b.upsert = (v: unknown[]) => (teslimler.push(...v), b);
+    if (tablo === "deliveries" || tablo === "handovers" || tablo === "stone_slabs") b.upsert = (v: unknown[]) => (teslimler.push(...v), b);
     b.update = (v: unknown) => {
       guncellemeler.push(`${tablo}:${JSON.stringify(v)}`);
       return b;
@@ -113,6 +113,16 @@ describe("yedegiYukle", () => {
     y.firmalar[0].teslimler = [{ zaman: "2026-12-30T10:00:00Z", icerik: ["u · TR · r1"] }];
     expect((await yedegiYukle(sb, ziple(y))).tamam).toBe(true);
     expect(teslimler).toEqual([{ company_id: "companies-id", handed_at: "2026-12-30T10:00:00Z", contents: ["u · TR · r1"] }]);
+  });
+
+  it("taş showroom'u eklenir; tanınmayan alan yazılmaz", async () => {
+    const { sb, teslimler } = sahteIstemci();
+    const y = yedek([]);
+    y.taslar = [{ slug: "tas-a", name: "Taş A", currency: "USD", whatsapp: null, email: "a@b.example", published: true, plakalar: [{ code: "p1", status: "published", stock: 3, id: "sizinti" }] }];
+    expect(await yedegiYukle(sb, ziple(y))).toMatchObject({ tamam: true, rapor: { sorunlar: [] } });
+    expect(teslimler).toHaveLength(1);
+    expect(teslimler[0]).toMatchObject({ company_id: "stone_companies-id", code: "p1", stock: 3, m2_cents: null });
+    expect(teslimler[0]).not.toHaveProperty("id");
   });
 
   it("seri numarası kayıtları yayınlanmış revizyona eklenir (hedefte varsa ona); taslağa eklenmez ve rapora yazılır", async () => {

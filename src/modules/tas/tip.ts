@@ -21,11 +21,13 @@ export interface Plaka {
   kalinlikMm: number;
   /** Aynı lottan stoktaki plaka sayısı */
   stok: number;
-  /** m² başına fiyat, sent (kuruş hatası olmasın) */
-  m2Sent: number;
+  /** m² başına fiyat, sent (kuruş hatası olmasın). null: fiyat gösterilmez, alıcı sorar. */
+  m2Sent: number | null;
   /** Aynı bloktan ardışık kesim: kelebek dizilebilir */
   kelebek: boolean;
   doku: { buyuk: string; kucuk: string };
+  /** Satıldı ya da stoktan çıktı: listede yok, üstündeki QR "stokta değil" sayfasını açar. */
+  arsiv?: true;
 }
 
 export interface TasFirmasi {

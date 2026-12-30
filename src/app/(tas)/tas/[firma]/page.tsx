@@ -5,13 +5,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { StokListesi } from "@/modules/tas/bilesen/StokListesi";
 import { dilSec, METIN } from "@/modules/tas/metin";
-import { firmaBul } from "@/modules/tas/ornek";
+import { firmaOku } from "@/modules/tas/depo";
 import type { TasTuru } from "@/modules/tas/tip";
 
 type Ozellik = PageProps<"/tas/[firma]">;
 
 export async function generateMetadata({ params }: Ozellik): Promise<Metadata> {
-  const f = firmaBul((await params).firma);
+  const f = await firmaOku((await params).firma);
   return f ? { title: `${f.ad} · Stone showroom`, ...(f.ornek ? { robots: { index: false } } : {}) } : {};
 }
 
@@ -27,7 +27,7 @@ export default function FirmaSayfasi(props: Ozellik) {
 
 async function Icerik({ params, searchParams }: Ozellik) {
   const [{ firma }, q, h] = await Promise.all([params, searchParams, headers()]);
-  const f = firmaBul(firma);
+  const f = await firmaOku(firma);
   if (!f) notFound();
   const { dil, elle } = dilSec(q.dil, h.get("accept-language"));
   const tur = typeof q.tur === "string" && q.tur in METIN[dil].tur ? (q.tur as TasTuru) : null;

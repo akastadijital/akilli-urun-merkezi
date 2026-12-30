@@ -88,7 +88,7 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
     sonuc && yeni && kod
       ? t.mesaj({
           firma: firma.ad, plaka: p.ad[dil], lot: p.lot, dizilim: t.dizilim[dizilim], net: `${sayi(sonuc.netM2, dil)} m²`, adet: sonuc.plaka,
-          alinan: `${sayi(sonuc.alinanM2, dil)} m²`, tutar: para(sonuc.tutarSent, firma.paraBirimi, dil), kod, adres: `${kok}${ozetYolu}`,
+          alinan: `${sayi(sonuc.alinanM2, dil)} m²`, tutar: sonuc.tutarSent === null ? null : para(sonuc.tutarSent, firma.paraBirimi, dil), kod, adres: `${kok}${ozetYolu}`,
         })
       : "";
 
@@ -98,7 +98,7 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
     [t.olcu, <Olcu key="o">{`${p.enCm} × ${p.boyCm} cm`}</Olcu>],
     [t.kalinlik, <Olcu key="k">{`${p.kalinlikMm} mm`}</Olcu>],
     [t.stok, t.plakaAdet(p.stok)],
-    [t.fiyat, <Olcu key="f">{para(p.m2Sent, firma.paraBirimi, dil)}</Olcu>],
+    [t.fiyat, p.m2Sent === null ? t.fiyatSor : <Olcu key="f">{para(p.m2Sent, firma.paraBirimi, dil)}</Olcu>],
   ];
 
   return (
@@ -231,7 +231,7 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
                       [t.netAlan, `${sayi(sonuc.netM2, dil)} m²`],
                       [t.fireliAlan, `${sayi(sonuc.gerekliM2, dil)} m²`],
                       [t.alinanAlan, `${sayi(sonuc.alinanM2, dil)} m²`],
-                      [t.tutar, para(sonuc.tutarSent, firma.paraBirimi, dil)],
+                      ...(sonuc.tutarSent === null ? [] : [[t.tutar, para(sonuc.tutarSent, firma.paraBirimi, dil)] as const]),
                     ] as const
                   ).map(([ad, deger], i) => (
                     <div key={ad} className={`flex items-baseline justify-between gap-4 border-b border-white/20 py-2 ${i === 3 ? "text-xl font-semibold" : ""}`}>
@@ -251,7 +251,7 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
                   {sonuc.sigmayan.length > 0 && <li>{t.sigmayan(sonuc.sigmayan.map((i) => t.satir(i + 1)).join(virgul(dil)))}</li>}
                   {sonuc.kesimBelirledi && <li>{t.kesimNotu}</li>}
                   {KAT[dizilim] > 1 && <li>{t.katNotu(KAT[dizilim])}</li>}
-                  <li className="text-(--islak-soluk)">{t.tutarNotu}</li>
+                  <li className="text-(--islak-soluk)">{sonuc.tutarSent === null ? t.fiyatSorNotu : t.tutarNotu}</li>
                 </ul>
               </>
             )}

@@ -17,8 +17,8 @@ describe("yalıtım", () => {
     );
     expect(kacak).toEqual([]);
   });
-  it("uygulamanın geri kalanı showroom kodunu almaz", () => {
-    const disari = dosyalar(kok).filter((f) => !TAS.some((t) => f.startsWith(t)));
+  it("uygulamanın geri kalanı showroom kodunu almaz (panelin /admin/tas ekranı hariç)", () => {
+    const disari = dosyalar(kok).filter((f) => ![...TAS, path.join(kok, "app/admin/tas")].some((t) => f.startsWith(t)));
     expect(disari.filter((f) => alinan(f).some((y) => /modules\/tas(\/|$)|\(tas\)/.test(y))).map((f) => path.relative(kok, f))).toEqual([]);
   });
   it("showroom görselleri depoda var", async () => {

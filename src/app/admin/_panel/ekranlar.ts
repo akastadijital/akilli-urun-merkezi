@@ -12,6 +12,7 @@ export const GRUPLAR = [
   {
     ad: "Müşteriye",
     ekranlar: [
+      { ad: "Taş showroom", href: "/admin/tas" },
       { ad: "Telefonda göster", href: "/admin/goster" },
       { ad: "Uyum", href: "/admin/uyum" },
       { ad: "Raporlar", href: "/admin/rapor" },

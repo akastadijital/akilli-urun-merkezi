@@ -23,7 +23,3 @@ export const ORNEK_FIRMA: TasFirmasi = {
   eposta: null,
   plakalar,
 };
-
-const FIRMALAR = [ORNEK_FIRMA];
-export const firmaBul = (slug: string): TasFirmasi | null => FIRMALAR.find((f) => f.slug === slug) ?? null;
-export const plakaBul = (f: TasFirmasi, id: string): Plaka | null => f.plakalar.find((p) => p.id === id) ?? null;

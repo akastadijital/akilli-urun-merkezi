@@ -1363,3 +1363,51 @@ describe("firmaya teslim (A): handovers", () => {
     await expect(asAnon(() => db.query("insert into handovers (company_id, contents) values (gen_random_uuid(), array['x'])"))).rejects.toThrow();
   });
 });
+
+describe("taş showroom'u (A): stone_companies, stone_slabs", () => {
+  const plaka = (kod: string, durum = "draft", ek = "null, null") =>
+    db.exec(`insert into stone_slabs (company_id, code, name_tr, kind, finish, lot, width_cm, height_cm, thickness_mm, stock, status, photo_url, photo_small_url)
+      select id, '${kod}', 'Beyaz', 'mermer', 'cilali', 'L-1', 300, 190.5, 20, 4, '${durum}', ${ek} from stone_companies where slug = 'tas-a'`);
+  const FOTO = "'https://x.test/a.webp', 'https://x.test/b.webp'";
+
+  beforeAll(async () => {
+    await db.exec("insert into stone_companies (slug, name) values ('tas-a', 'Taş A')");
+  });
+
+  it("iletişimsiz firma ve fotoğrafsız plaka yayına çıkamaz; ayrılmış adresler verilmez", async () => {
+    await expect(db.exec("update stone_companies set published = true where slug = 'tas-a'")).rejects.toThrow(/iletisim/);
+    await expect(plaka("p1", "published")).rejects.toThrow(/foto/);
+    for (const k of ["teklif", "yeni", "etiketler", "A B"]) await expect(plaka(k), k).rejects.toThrow();
+    await expect(db.exec("insert into stone_companies (slug, name) values ('ornek-tas', 'x')")).rejects.toThrow();
+  });
+
+  it("anon yalnızca yayındaki firmanın taslak olmayan plakalarını okur, yazamaz", async () => {
+    await plaka("taslak");
+    await plaka("yayin", "published", FOTO);
+    await plaka("satilan", "archived", FOTO);
+    const oku = () => asAnon(async () => (await db.query<{ code: string }>("select code from stone_slabs order by code")).rows.map((x) => x.code));
+    expect(await oku()).toEqual([]);
+    expect(await asAnon(async () => (await db.query("select 1 from stone_companies")).rows)).toEqual([]);
+    await db.exec("update stone_companies set email = 'a@b.example', published = true where slug = 'tas-a'");
+    expect(await oku()).toEqual(["satilan", "yayin"]);
+    await asAnon(() => db.exec("update stone_slabs set stock = 99"));
+    expect(await count("select count(*) n from stone_slabs where stock = 99")).toBe(0);
+    await expect(asAnon(() => db.exec("insert into stone_companies (slug, name) values ('x', 'x')"))).rejects.toThrow();
+  });
+
+  it("basılı QR kalıcıdır: adres değişmez, yayınlanan plaka silinmez; taslak silinir", async () => {
+    await expect(db.exec("update stone_companies set slug = 'tas-b' where slug = 'tas-a'")).rejects.toThrow(/adresi değişmez/);
+    await expect(db.exec("update stone_slabs set code = 'z' where code = 'yayin'")).rejects.toThrow(/adresi değişmez/);
+    await expect(db.exec("update stone_slabs set status = 'draft' where code = 'satilan'")).rejects.toThrow(/taslağa dönmez/);
+    await expect(db.exec("delete from stone_slabs where code = 'yayin'")).rejects.toThrow(/silinmez/);
+    await expect(db.exec("delete from stone_companies where slug = 'tas-a'")).rejects.toThrow();
+    await db.exec("update stone_slabs set code = 'taslak-2' where code = 'taslak'");
+    await db.exec("delete from stone_slabs where code = 'taslak-2'");
+  });
+
+  it("fiyat değişikliği değişiklik kaydına düşer", async () => {
+    await db.exec("update stone_slabs set m2_cents = 7850 where code = 'yayin'");
+    const k = (await db.query<{ record: string; changes: unknown }>("select record, changes from change_log where entity = 'stone_slabs' order by id desc limit 1")).rows[0];
+    expect(k).toEqual({ record: "Taş A · Beyaz · L-1", changes: { m2_cents: [null, 7850] } });
+  });
+});
