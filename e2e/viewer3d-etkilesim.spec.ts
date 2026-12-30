@@ -268,6 +268,11 @@ test("patlatılmış görünüm: kaydırıcı parçaları merkezden ayırır, 0 
   const ayrik = await konumlar();
   // Konveyör (makinenin üstünde) yukarı kayar; en az bir parça yerinden oynar, hiçbiri NaN olmaz.
   expect(ayrik.konveyor[1]).toBeGreaterThan(ilk.konveyor[1]);
+  // Gövde yerinde kalır; dıştaki küçük parça makinenin yakınında durur (eskiden 0,76 m uzağa giderdi).
+  expect(ayrik.govde).toEqual(ilk.govde);
+  const yol = Math.hypot(...ayrik.acil_stop.map((v, i) => v - ilk.acil_stop[i]));
+  expect(yol).toBeGreaterThan(0.1);
+  expect(yol).toBeLessThan(0.5);
   for (const v of Object.values(ayrik).flat()) expect(Number.isFinite(v)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   // Listeden seçim ayrık görünümde de vurgular.
