@@ -85,6 +85,16 @@ describe("modeliHazirla", () => {
     await expect(modeliHazirla(ornekBelge(), { sadelestir: 0 })).rejects.toThrow(/0 ile 1/);
   });
 
+  it("makinenin ölçüsünü bozan sadeleştirme reddedilir", async () => {
+    // Gövdenin üstünde ince çıkıntı: kaba sadeleştirme siler ve yükseklik yanlış görünür.
+    const doc = ornekBelge(["govde"], 40);
+    const konum = doc.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute("POSITION")!;
+    const orta = Math.floor(konum.getCount() / 2);
+    const [x, y, z] = konum.getElement(orta, [0, 0, 0]);
+    konum.setElement(orta, [x, y, z + 0.08]);
+    await expect(modeliHazirla(doc, { sadelestir: 0.0005, hata: 1 })).rejects.toThrow(/ölçüsünü değiştirdi/);
+  });
+
   it("örnek PK-200 modeli katalogla uyumlu ve hazırlamadan geçer", async () => {
     const doc = await io().read("public/3d/ornek-pk-200.glb");
     const etiketler = ornekModel("pk-200", "tr")!.parts.map((p) => p.tag);

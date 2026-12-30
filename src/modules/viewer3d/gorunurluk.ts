@@ -24,6 +24,7 @@ type Nesne = {
   getWorldPosition?(hedef: V3): V3;
   worldToLocal?(v: V3): V3;
   visible: boolean;
+  userData?: { noHit?: boolean };
   material?: { name: string } | { name: string }[];
   geometry?: { boundingBox: Kutu | null; computeBoundingBox(): void };
   matrixWorld: { clone(): { invert(): unknown } };

@@ -14,7 +14,7 @@ import { ACILAR, olcuKoseleri, type Aci, type Olculer } from "./olcu";
 import { OlcuCizgileri } from "./OlcuCizgileri";
 import { STUDYO_FON, studyoIsigi } from "./studyo";
 import { teklifBaglantisi } from "./teklif";
-import { vurguUygula } from "./vurgu";
+import { camdanGecerek, vurguUygula } from "./vurgu";
 
 type RGB = [number, number, number];
 type MvMaterial = { name: string; readonly emissiveFactor: RGB; setEmissiveFactor(rgb: RGB): void };
@@ -715,14 +715,20 @@ export function ModelViewer3D({
                 basma.current = null;
                 if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) > SURUKLEME_PX) return;
                 const el = ref.current;
-                const m = el?.materialFromPoint(e.clientX, e.clientY);
+                const isabet = el
+                  ? camdanGecerek(sahneBul(el), () => {
+                      const m = el.materialFromPoint(e.clientX, e.clientY);
+                      return m && { m, p: el.positionAndNormalFromPoint(e.clientX, e.clientY)?.position };
+                    })
+                  : null;
+                const m = isabet?.m;
                 // Boşluğa dokunmak seçimi kaldırır.
                 if (el && !m) secimiKaldir();
                 if (!el || !m || !etiketler.has(m.name)) return;
                 setAci(null);
                 sec(m.name);
                 // Dokunulan nokta dönüş merkezi olur: seçilen parça ekranın ortasına gelir, etrafında döndürülür.
-                const p = el.positionAndNormalFromPoint(e.clientX, e.clientY)?.position;
+                const p = isabet.p;
                 if (p) el.cameraTarget = `${p.x}m ${p.y}m ${p.z}m`;
               }}
             >

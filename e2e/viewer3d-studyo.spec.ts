@@ -130,6 +130,37 @@ test("seçili parçanın adı 3D'de durur; boşluğa dokunmak seçimi bırakır"
   await ctx.close();
 });
 
+test("saydam kapağın arkasındaki parça dokunarak seçilir", async ({ browser }) => {
+  const { ctx, page, adres } = await ac(browser);
+  // Örnek makinenin gövdesi cam yapılır: önden bakınca arkasında konveyör ya da kontrol paneli kalır.
+  await page.route("**/ornek-pk-200.glb", async (r) => {
+    const b = await (await r.fetch()).body();
+    const n = b.readUInt32LE(12);
+    const j = JSON.parse(b.subarray(20, 20 + n).toString("utf8"));
+    const g = j.materials.find((m: { name: string }) => m.name === "govde");
+    g.alphaMode = "BLEND";
+    g.pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 0.2];
+    let json = Buffer.from(JSON.stringify(j));
+    json = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 0x20)]);
+    const bas = Buffer.from(b.subarray(0, 20));
+    bas.writeUInt32LE(20 + json.length + (b.length - 20 - n), 8);
+    bas.writeUInt32LE(json.length, 12);
+    await r.fulfill({ status: 200, contentType: "model/gltf-binary", body: Buffer.concat([bas, json, b.subarray(20 + n)]) });
+  });
+  await page.goto(adres);
+  await yuklendi(page);
+  await page.getByRole("button", { name: "Üst", exact: true }).click();
+  await page.waitForTimeout(1200);
+  await page.locator("model-viewer").scrollIntoViewIfNeeded();
+  // Üstten bakınca tam ortada makinenin tepe kapağı (gövde) durur, altında konveyör vardır.
+  const k = (await page.locator("model-viewer").boundingBox())!;
+  const nokta = { x: k.x + k.width / 2 + 30, y: k.y + k.height / 2 };
+  expect(await page.evaluate(({ x, y }) => ((document.querySelector("model-viewer") as unknown as Mv).materialFromPoint(x, y) as { name: string }).name, nokta)).toBe("govde");
+  await page.mouse.click(nokta.x, nokta.y);
+  await expect(page.getByTestId("secili-parca")).toContainText("Konveyör");
+  await ctx.close();
+});
+
 test("tam ekran: tarayıcı izin vermese de sayfayı kaplar; Escape ve düğme kapatır", async ({ browser }) => {
   const { ctx, page, adres } = await ac(browser);
   // iPhone: öğe tam ekranı yok.
