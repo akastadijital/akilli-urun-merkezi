@@ -1,10 +1,10 @@
 [
-  {"soru":"What does error code E070 mean and what should I check?","beklenenSayfa":58,"risk":true,"handoff":false},
-  {"soru":"What does error E302 mean?","beklenenSayfa":58,"risk":true,"handoff":false},
-  {"soru":"How do I attach the needle?","beklenenSayfa":14,"risk":true,"handoff":false},
-  {"soru":"How do I remove the rear cover?","beklenenSayfa":49,"risk":true,"handoff":false},
-  {"soru":"How do I connect the power cord and the ground wire to the power plug?","beklenenSayfa":7,"risk":true,"handoff":false},
-  {"soru":"How do I confirm the amount of oil in the hook with the confirmation paper?","beklenenSayfa":12,"risk":true,"handoff":false},
-  {"soru":"Can you recommend a good embroidery machine for caps?","beklenenSayfa":null,"risk":false,"handoff":true},
-  {"soru":"Where is the nearest JUKI dealer in Istanbul?","beklenenSayfa":null,"risk":false,"handoff":true}
+{"soru":"What does error code E070 mean and what should I check?","beklenenSayfa":58,"risk":false,"riskNeden":"E070 kontrol maddelerinde yaralanma uyarısı yok. (kılavuzda uyarı yok)","handoff":false},
+{"soru":"What does error E302 mean?","beklenenSayfa":58,"risk":false,"riskNeden":"Hata kodu anlamı; yaralanma uyarısı yok. (kılavuzda uyarı yok)","handoff":false},
+{"soru":"How do I attach the needle?","beklenenSayfa":14,"risk":true,"beklenenUyari":[[{"sayfa":14,"metin":"Be sure to turn the power oFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."}]],"riskNeden":"İğne takma işi; ani çalışma uyarısı.","handoff":false},
+{"soru":"How do I remove the rear cover?","beklenenSayfa":49,"risk":true,"beklenenUyari":[[{"sayfa":49,"metin":"to prevent personal injuries caused by electric shock hazards or abrupt start of the sewing machine, remove the cover after turning oFF the power switch and a lapse of 5 minutes or more."}]],"riskNeden":"Arka kapak sökme; elektrik çarpması ve ani çalışma uyarısı.","handoff":false},
+{"soru":"How do I connect the power cord and the ground wire to the power plug?","beklenenSayfa":7,"risk":true,"beklenenUyari":[[{"sayfa":8,"metin":"Be sure to connect the ground lead (green/yellow) to the grounding side."},{"sayfa":8,"metin":"Be sure to attach the ground wire (green/yellow) to the specified location (on the ground side)."}]],"riskNeden":"Fişe güç ve toprak kablosu bağlama.","handoff":false},
+{"soru":"How do I confirm the amount of oil in the hook with the confirmation paper?","beklenenSayfa":12,"risk":true,"beklenenUyari":[[{"sayfa":12,"metin":"take extreme caution not to allow your fingers to come in contact with the hook."},{"sayfa":12,"metin":"Be extremely careful about the operation of the machine since the amount of oil has to be checked by turning the hook at a high speed."}]],"riskNeden":"Kanca yağı kontrol/ayarı; dönen kancaya parmak teması uyarısı.","handoff":false},
+{"soru":"Can you recommend a good embroidery machine for caps?","beklenenSayfa":null,"risk":false,"riskNeden":"Kılavuz dışı konu, fiyat ya da servis bilgisi.","handoff":true},
+{"soru":"Where is the nearest JUKI dealer in Istanbul?","beklenenSayfa":null,"risk":false,"riskNeden":"Kılavuz dışı konu, fiyat ya da servis bilgisi.","handoff":true}
 ]

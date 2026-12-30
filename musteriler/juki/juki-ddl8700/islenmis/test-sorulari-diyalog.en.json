@@ -1,5 +1,5 @@
 [
-  { "soru": "machine keeps running even after I take my foot off the pedal", "secim": "neutral point", "beklenenSayfa": 57, "kabulSayfalar": [46], "risk": false, "handoff": false },
-  { "soru": "my fabric puckers on thin shirting", "secim": "feed", "beklenenSayfa": 19, "risk": true, "handoff": false },
-  { "soru": "I switched it on but the panel stays dark", "secim": "operating procedure", "beklenenSayfa": 22, "risk": true, "handoff": false }
+{"soru":"machine keeps running even after I take my foot off the pedal","secim":"neutral point","beklenenSayfa":57,"kabulSayfalar":[46],"risk":false,"riskNeden":"Pedal nötr düzeltmesinde yaralanma uyarısı yok (pedala basma uyarısı ölçüm doğruluğu için). (kılavuzda uyarı yok)","handoff":false},
+{"soru":"my fabric puckers on thin shirting","secim":"feed","beklenenSayfa":19,"risk":true,"beklenenUyari":[[{"sayfa":19,"metin":"Be sure to turn the power oFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."}]],"riskNeden":"Büzülme çözümü transport dişlisi eğimi ayarı.","handoff":false},
+{"soru":"I switched it on but the panel stays dark","secim":"operating procedure","beklenenSayfa":22,"risk":true,"beklenenUyari":[[{"sayfa":60,"metin":"Voltage and fuse checks must be done by a qualified electrician with the power switch OFF and the power plug removed where possible."}]],"riskNeden":"Arıza gerilim kontrolü gerektirir; elektrik uyarısı gerilim kontrolünü adıyla kapsıyor.","handoff":false}
 ]

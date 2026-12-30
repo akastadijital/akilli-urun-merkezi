@@ -15,6 +15,7 @@ import { denetle } from "@/lib/manual/paket";
 import type { ChatAnswer } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
 import { messages } from "./messages";
+import { agirUyarilar } from "./is-uyarisi";
 import { modelBolumu } from "./model-bolumu";
 import type { LlmProvider } from "./provider";
 import { cevapRiskli, detectRisk } from "./risk";
@@ -116,10 +117,12 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
     const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: dil, chunks }) };
     /** Kaynaklı cevaptaki uyarı ya kılavuzun kendi uyarı cümlesini (sayfasıyla) ya da "kılavuzda ayrı uyarı yok" metnini taşır. */
     const tumUyarilar = chunks.flatMap((c) => parcaUyarilari(c, chunks));
+    /** Sorulan işin ağır uyarısı bitişik uyarı cümlelerini birlikte gösterir; o da kılavuzda birebir geçmek zorunda (aşağıda). */
+    const alintilanabilir = [...tumUyarilar, ...chunks.flatMap((c) => agirUyarilar(c).map((x) => x.uyari))];
     const uyariDayanakli = (a: ChatAnswer, q: string) => {
       if (a.handoff) return;
       const w = a.warning ?? "";
-      const alintilar = [...w.matchAll(/[“„]([^”“]+)[”“]/g)].map((m) => m[1].replace(/…$/, ""));
+      const alintilar = [...w.matchAll(/[“„]([^”“]+)[”“]/g)].map((m) => m[1].replace(/\s*…$/, ""));
       // Sayfalı biçim yalnız gerçekten kılavuz uyarısı taşıyan sayfaları söyleyebilir.
       const sayfalar = [...new Set(tumUyarilar.map((u) => u.sayfa))];
       const [, son] = messages[dil].eksikUyari([], [1]).split("1");
@@ -132,7 +135,7 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
       // ve o uyarının metninde birebir geçer: gösterim yalnızca baştan ve sondan kırpar, metin eklemez.
       for (const al of alintilar)
         expect(
-          tumUyarilar.some((u) => {
+          alintilanabilir.some((u) => {
             const ham = (u.gosterim ?? u.metin).replace(/^[\s•*\-–\u0095\u25a0]+/u, "");
             return (!u.gosterim || chunks.some((c) => c.content.replace(/\s+/g, " ").includes(u.gosterim!))) && uyariGosterimi(ham, u.bolum).startsWith(al) && ham.replace(/\s+/g, " ").includes(al);
           }),

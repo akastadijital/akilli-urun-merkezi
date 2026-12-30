@@ -1,14 +1,14 @@
 [
-{"soru":"i tilted the machine back and now it beeps and wont run","beklenenSayfa":57,"kabulSayfalar":[57,59],"risk":false,"handoff":false},
-{"soru":"thread trimmer and reverse solenoid stopped working, hand lamp is off too","beklenenSayfa":57,"kabulSayfalar":[54,57],"risk":true,"handoff":false},
-{"soru":"swapped the pedal spring and now the machine acts weird at first press, how do i fix the neutral","beklenenSayfa":46,"kabulSayfalar":[46,57],"risk":false,"handoff":false},
-{"soru":"it doesnt cut the thread cleanly after trimming","beklenenSayfa":20,"risk":true,"handoff":false},
-{"soru":"thread tail left on the needle after trimming is too long, how to shorten it","beklenenSayfa":17,"risk":false,"handoff":false},
-{"soru":"which oil goes in the oil pan","beklenenSayfa":12,"kabulSayfalar":[4,12],"risk":false,"handoff":false},
-{"soru":"whats the top sewing speed on the medium one","beklenenSayfa":4,"risk":false,"handoff":false},
-{"soru":"how do i fill a bobbin","beklenenSayfa":10,"risk":false,"handoff":false},
-{"soru":"how do i get the back cover off","beklenenSayfa":49,"kabulSayfalar":[49,50],"risk":true,"handoff":false},
-{"soru":"bobbin thread winds lopsided, too much at the bottom","beklenenSayfa":10,"risk":false,"handoff":false},
-{"soru":"how much does this machine cost","beklenenSayfa":null,"risk":false,"handoff":true},
-{"soru":"can i use it for embroidery monograms","beklenenSayfa":null,"risk":false,"handoff":true}
+{"soru":"i tilted the machine back and now it beeps and wont run","beklenenSayfa":57,"kabulSayfalar":[57,59],"risk":true,"beklenenUyari":[[{"sayfa":57,"metin":"Tilt the sewing machine after turning OFF the power."},{"sayfa":59,"metin":"Check whether the machine head is tilted without turning OFF the power switch (sewing machine operation is prohibited for safety sake)."}]],"riskNeden":"Kafa yatırma işi; güç kapalıyken yatırma emniyet uyarısı.","handoff":false},
+{"soru":"thread trimmer and reverse solenoid stopped working, hand lamp is off too","beklenenSayfa":57,"kabulSayfalar":[54,57],"risk":true,"beklenenUyari":[[{"sayfa":54,"metin":"this work poses a risk of electric shock. Be sure to remove the fuses after LED 3 has completely gone out."},{"sayfa":49,"metin":"to prevent personal injuries caused by electric shock hazards or abrupt start of the sewing machine, remove the cover after turning oFF the power switch and a lapse of 5 minutes or more."}]],"riskNeden":"Sigorta kontrolü/değişimi; elektrik çarpması uyarısı.","handoff":false},
+{"soru":"swapped the pedal spring and now the machine acts weird at first press, how do i fix the neutral","beklenenSayfa":46,"kabulSayfalar":[46,57],"risk":false,"riskNeden":"Pedal nötr düzeltmesinde yaralanma uyarısı yok (pedala basma uyarısı ölçüm doğruluğu için). (kılavuzda uyarı yok)","handoff":false},
+{"soru":"it doesnt cut the thread cleanly after trimming","beklenenSayfa":20,"risk":true,"beklenenUyari":[[{"sayfa":20,"metin":"Be sure to turn the power oFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."}],[{"sayfa":20,"metin":"When sharpening again the knife blade, extra special care must be taken on the handling of the knife."}]],"riskNeden":"Sabit bıçak işi; ani çalışma ve bıçak kesiği.","handoff":false},
+{"soru":"thread tail left on the needle after trimming is too long, how to shorten it","beklenenSayfa":17,"risk":false,"riskNeden":"İplik gerginliği/boyu ayarının bölümünde yaralanma uyarısı yok. (kılavuzda uyarı yok)","handoff":false},
+{"soru":"which oil goes in the oil pan","beklenenSayfa":12,"kabulSayfalar":[4,12],"risk":false,"riskNeden":"Saf bilgi sorusu; elle iş yok.","handoff":false},
+{"soru":"whats the top sewing speed on the medium one","beklenenSayfa":4,"risk":false,"riskNeden":"Saf bilgi sorusu; elle iş yok.","handoff":false},
+{"soru":"how do i fill a bobbin","beklenenSayfa":10,"risk":false,"riskNeden":"Masura sarma bölümünde yaralanma uyarısı yok. (kılavuzda uyarı yok)","handoff":false},
+{"soru":"how do i get the back cover off","beklenenSayfa":49,"kabulSayfalar":[49,50],"risk":true,"beklenenUyari":[[{"sayfa":49,"metin":"to prevent personal injuries caused by electric shock hazards or abrupt start of the sewing machine, remove the cover after turning oFF the power switch and a lapse of 5 minutes or more."}]],"riskNeden":"Arka kapak sökme; elektrik çarpması ve ani çalışma uyarısı.","handoff":false},
+{"soru":"bobbin thread winds lopsided, too much at the bottom","beklenenSayfa":10,"risk":false,"riskNeden":"Masura sarma bölümünde yaralanma uyarısı yok. (kılavuzda uyarı yok)","handoff":false},
+{"soru":"how much does this machine cost","beklenenSayfa":null,"risk":false,"riskNeden":"Kılavuz dışı konu, fiyat ya da servis bilgisi.","handoff":true},
+{"soru":"can i use it for embroidery monograms","beklenenSayfa":null,"risk":false,"riskNeden":"Kılavuz dışı konu, fiyat ya da servis bilgisi.","handoff":true}
 ]
