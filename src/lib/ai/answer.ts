@@ -2294,9 +2294,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const govdeMetni = [body, ...llmParcalari.map((p) => p.alinti ?? "")].join("\n");
     const duz = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     const yazi = (u: KilavuzUyarisi) => duz(uyariGosterimi(u.gosterim ?? u.metin, u.bolum));
-    const isin = isUyarilari({ soru: [req.question, ...earlier.filter(isAnlatiyor).slice(-1)], cevap: govdeMetni, used, tum: loaded.chunks, dil: loaded.manualLocale })
-      .filter(satirUygun)
-      .find((u) => !gosterilen.some((g) => yazi(g).includes(yazi(u))));
+    const ara = (soru: string[]) =>
+      isUyarilari({ soru, cevap: govdeMetni, used, tum: loaded.chunks, dil: loaded.manualLocale })
+        .filter(satirUygun)
+        .find((u) => !gosterilen.some((g) => yazi(g).includes(yazi(u))));
+    // Önce güncel sorunun işi; o iş anlatmıyor ya da uyarısı yoksa son anlatılan iş ("yağ değiştiriyorum" … "kaç litre").
+    const oncekiIs = isAnlatiyor(req.question) ? undefined : earlier.filter(isAnlatiyor).at(-1);
+    const isin = ara([req.question]) ?? (oncekiIs ? ara([req.question, oncekiIs]) : undefined);
     if (isin) {
       // Yalnız sonucu ya da bir parçasını gösteren uyarının yerine bütünü gelir.
       const yeni = yazi(isin);
