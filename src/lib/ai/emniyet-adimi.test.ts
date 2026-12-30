@@ -45,6 +45,16 @@ describe("tehlikeyi önleyen adım cevaptan düşmez (5)", () => {
 const SIGORTA = parca("sig", 54, "1. replacing the fuse", '1. replacing the fuse\n1) Check that the sewing machine is at rest. Press the OFF button of the power switch to turn the power OFF.\n2) Check that the power switch is in the OFF state. Remove the power cord from the plug receptacle.\n3) Open the cover referring to "removing the rear cover".\n4) Remove fuses 1 and 2 by holding their glass section. (caution) this work poses a risk of electric shock. Be sure to remove the fuses after LED 3 has completely gone out.\n5) Use the fuse which has the specified fuse capacity.');
 const SIGORTA2 = parca("sig2", 50, "Fuses", "When a fuse has blown out, be sure to replace it with a new one with the same capacity.");
 
+it("ABI: ayar işinde 'traktör çalışırken asla ayarlama' uyarısı gösterilir (5)", async () => {
+  const kayak = parca("ky", 6, "Skid Adjustment", "With the Tiller attached to the tractor, raise and support the Tiller with secure blocking. Adjust the skids located on the sides of the tiller. Raise the Tiller and remove the blocking.");
+  const islet = parca("is", 9, "Operating Instructions", "Adjust the back plate with regulating chain until the desired mulching effect is achieved. NOTE: NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING. Do NOT allow the tractor to idle.");
+  const a = await sor("how do i set the skids so it tills the same depth on both sides", [kayak, islet], [
+    ["Raise and support the Tiller with secure blocking.", "raise and support the Tiller with secure blocking", "ky"],
+    ["Adjust the skids located on the sides of the tiller.", "Adjust the skids located on the sides of the tiller.", "ky"],
+  ]);
+  expect(a.warning).toContain("NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING");
+});
+
 describe("JUKI sigorta (6)", () => {
   const cevapla = () =>
     sor("fuse is blown, i want to replace it, which one do i need", [SIGORTA, SIGORTA2], [

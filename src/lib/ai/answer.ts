@@ -894,9 +894,9 @@ function kontrolleriKur(
   sonuclar: ParcaSonucu[],
   sira: Map<string, number>,
 ): KontrolSonucu {
-  /** Özgün PDF'teki sözüyle dayanak olan parçalar (yalnız eklenmiş uyarıya dayananın sayfası gösterilmez). */
-  const pdfte = new Set<ChunkRecord>();
   const tutulan = parcalar.map((p, i) => ({ p, s: sonuclar[i] })).filter((x) => x.s?.tutuldu);
+  /** Özgün PDF'teki sözüyle dayanak olan parçalar (yalnız eklenmiş uyarıya dayananın sayfası gösterilmez). */
+  const pdfte = new Set(tutulan.flatMap(({ s }) => (s.kaynak && !ekUyaridanMi(s.kaynak.content, s.alinti) ? [s.kaynak] : [])));
   if (tutulan.some(({ p }) => p.kontrol !== undefined && (!Number.isInteger(p.kontrol) || p.kontrol < 0 || p.kontrol > MAX_KONTROL)))
     return { ok: false, neden: "numara" };
   const giris: string[] = [];
@@ -937,7 +937,6 @@ function kontrolleriKur(
     }
     // Maddenin kılavuzdaki yeri: numaralı ilk dayanaklı parçası (önlem/giriş değil).
     if (!m.yer && s.kaynak) m.yer = [sira.get(s.kaynak.id) ?? -1, p.alinti ? alintiKonumu(s.kaynak, p.alinti) : -1];
-    if (s.kaynak && !ekUyaridanMi(s.kaynak.content, s.alinti)) pdfte.add(s.kaynak);
     ekle(m, m.metin.length === 0 ? kontrolMetni(s.metin) : s.metin, s.kaynak);
   }
   // Sondaki numarasız parçalar son maddeye eklenir; önlem olanlar zaten girişte (adımdan sonra tekrar okunmasın).
