@@ -6,9 +6,19 @@ import { KONTROL_METNI } from "./kontrol-metni";
 import { olcuKoseleri, olcuMetni } from "./olcu";
 import { camdanGecerek, SOLUK, vurguUygula } from "./vurgu";
 
-const malzeme = (name: string) => {
-  const color = { r: 1, g: 0.5, b: 0.25, setRGB: (r: number, g: number, b: number) => void Object.assign(color, { r, g, b }) };
-  return { name, transparent: false, opacity: 1, depthWrite: true, needsUpdate: false, color };
+type Boya = { onBeforeCompile?: (s: { fragmentShader: string }) => void };
+const malzeme = (name: string) => ({ name, transparent: false, opacity: 1, depthWrite: true, needsUpdate: false }) as Boya & {
+  name: string;
+  transparent: boolean;
+  opacity: number;
+  depthWrite: boolean;
+  needsUpdate: boolean;
+};
+/** Malzemenin gölgelendiricisi seçili parça mavisine boyuyor mu? */
+const mavi = (m: Boya) => {
+  const s = { fragmentShader: "#include <color_fragment>\n" };
+  m.onBeforeCompile?.(s);
+  return s.fragmentShader.includes("diffuseColor.rgb = mix(");
 };
 const sahneYap = (m: ReturnType<typeof malzeme>[]) =>
   ({ model: { traverse: (f: (n: unknown) => void) => m.forEach((material) => f({ isMesh: true, material })) }, queueRender: vi.fn(), queueShadowRender: vi.fn() }) as unknown as Sahne;
@@ -21,16 +31,17 @@ describe("parça vurgusu", () => {
     const s = sahneYap(m);
     vurguUygula(s, e, "kapak");
     expect(m[1]).toMatchObject({ transparent: false, opacity: 1 });
-    expect(m[1].color.b / m[1].color.r).toBeGreaterThan(0.5);
+    expect(m.map(mavi)).toEqual([false, true, false]);
     for (const x of [m[0], m[2]]) expect(x).toMatchObject({ transparent: true, opacity: SOLUK, depthWrite: true });
     // Parçadan parçaya geçiş birikmez.
     vurguUygula(s, e, "govde");
+    expect(m.map(mavi)).toEqual([true, false, false]);
     vurguUygula(s, e, "kapak");
     expect(m[0].opacity).toBe(SOLUK);
     vurguUygula(s, e, null);
     for (const x of m) {
       expect(x).toMatchObject({ transparent: false, opacity: 1 });
-      expect([x.color.r, x.color.g, x.color.b]).toEqual([1, 0.5, 0.25]);
+      expect(Object.hasOwn(x, "onBeforeCompile")).toBe(false);
     }
   });
 
@@ -55,6 +66,11 @@ describe("parça vurgusu", () => {
   });
 
   it("sahnesi olmayan öğede sahneBul null döner", () => expect(sahneBul({})).toBeNull());
+});
+
+it("three.js gölgelendiricisinde boyama satırı durur (kütüphane yükseltmesinde kırılırsa haber verir)", () => {
+  const kaynak = readFileSync("node_modules/three/src/renderers/shaders/ShaderLib/meshphysical.glsl.js", "utf8");
+  expect(kaynak.split("#include <color_fragment>")).toHaveLength(2);
 });
 
 describe("ölçüler", () => {

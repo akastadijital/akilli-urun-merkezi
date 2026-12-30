@@ -3,14 +3,33 @@
 // yalnızca model-viewer'ın genel malzeme arayüzündeki parlama (ModelViewer3D) kalır.
 import type { Sahne } from "./gorunurluk";
 
-type Renk = { r: number; g: number; b: number; setRGB(r: number, g: number, b: number): unknown };
-type Malzeme = { name: string; transparent: boolean; opacity: number; depthWrite: boolean; needsUpdate: boolean; color?: Renk };
-type Ozgun = { transparent: boolean; opacity: number; depthWrite: boolean; renk: [number, number, number] | null };
+type BoyaAlani = { onBeforeCompile?: (s: { fragmentShader: string }) => void; customProgramCacheKey?: () => string };
+type Malzeme = { name: string; transparent: boolean; opacity: number; depthWrite: boolean; needsUpdate: boolean } & BoyaAlani;
+type Ozgun = { transparent: boolean; opacity: number; depthWrite: boolean };
 
 /** Seçili olmayan parçanın görünürlüğü. */
 export const SOLUK = 0.3;
-/** Seçili parçanın rengi bu mavi tona çekilir (doğrusal RGB çarpanı). */
-const MAVI: [number, number, number] = [0.3, 0.58, 1];
+/**
+ * Seçili parça kendi renginden bağımsız aynı mavidir: yüzey renginin yalnızca açıklığı kalır (koyu yer koyu mavi, açık yer
+ * açık mavi; ekran, düğme, yazı seçilir). Renk çarpanı yetmez: kırmızı parça mor, sarı parça yeşil görünürdü. Değerler
+ * doğrusal RGB.
+ */
+const RENK_SATIRI = "#include <color_fragment>";
+const MAVI = `${RENK_SATIRI}
+	diffuseColor.rgb = mix( vec3( 0.008, 0.07, 0.36 ), vec3( 0.2, 0.48, 1.0 ), sqrt( clamp( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0, 1.0 ) ) );`;
+
+function maviBoya(m: Malzeme, acik: boolean): void {
+  if (Object.hasOwn(m, "onBeforeCompile") === acik) return;
+  if (acik) {
+    m.onBeforeCompile = (s) => void (s.fragmentShader = s.fragmentShader.replace(RENK_SATIRI, MAVI));
+    m.customProgramCacheKey = () => "secili-parca";
+  } else {
+    // Malzemenin kendi (üst sınıftaki) boş işlevleri geri gelir.
+    delete m.onBeforeCompile;
+    delete m.customProgramCacheKey;
+  }
+  m.needsUpdate = true;
+}
 
 const ozgunler = new WeakMap<object, Ozgun>();
 
@@ -53,7 +72,7 @@ export function vurguUygula(sahne: Sahne, etiketler: ReadonlySet<string>, secili
   for (const m of malzemeler) {
     let o = ozgunler.get(m);
     if (!o) {
-      o = { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite, renk: m.color ? [m.color.r, m.color.g, m.color.b] : null };
+      o = { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
       ozgunler.set(m, o);
     }
     const soluk = var_ && m.name !== secili;
@@ -63,10 +82,7 @@ export function vurguUygula(sahne: Sahne, etiketler: ReadonlySet<string>, secili
     m.opacity = soluk ? o.opacity * SOLUK : var_ ? Math.max(o.opacity, CAM_SECILI) : o.opacity;
     // Derinlik yazılır: arkadaki yüzeyler üst üste binip bulanık görünmez. Cam yazmaz: içindeki parçayı kapatırdı.
     m.depthWrite = soluk && !o.transparent ? true : o.depthWrite;
-    if (o.renk) {
-      const k = var_ && m.name === secili ? MAVI : [1, 1, 1];
-      m.color?.setRGB(o.renk[0] * k[0], o.renk[1] * k[1], o.renk[2] * k[2]);
-    }
+    maviBoya(m, var_ && m.name === secili);
   }
   sahne.queueRender();
 }
