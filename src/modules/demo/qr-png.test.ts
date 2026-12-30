@@ -26,7 +26,7 @@ describe("qrPng", () => {
     const p = parcalar(png);
     expect(p.map((x) => x.tur)).toEqual(["IHDR", "IDAT", "IEND"]);
     expect(p.every((x) => x.crcDogru)).toBe(true);
-    const n = encode(adres, { ecc: "M", border: 4 }).data.length;
+    const n = encode(adres, { ecc: "Q", border: 4 }).data.length;
     expect(p[0].veri.readUInt32BE(0)).toBe(n * 4);
     expect(p[0].veri.readUInt32BE(4)).toBe(n * 4);
   });
@@ -35,7 +35,7 @@ describe("qrPng", () => {
     const olcek = 3;
     const kenar = 4;
     const png = qrPng(adres, { olcek, kenar });
-    const { data } = encode(adres, { ecc: "M", border: kenar });
+    const { data } = encode(adres, { ecc: "Q", border: kenar });
     const w = data.length * olcek;
     const ham = inflateSync(parcalar(png)[1].veri);
     expect(ham.length).toBe((w + 1) * w);

@@ -176,6 +176,7 @@ export function UrunSekmeleri(p: UrunSekmeleriProps) {
               locale={p.sayfaDili}
               onPartSelect={setPart}
               selectedPart={part}
+              onSecimKalkti={() => setPart(null)}
               onAsistan={p.yalniz3d ? undefined : () => ac("asistan")}
               yuklenemedi={p.metin.ucYuklenemedi}
             />

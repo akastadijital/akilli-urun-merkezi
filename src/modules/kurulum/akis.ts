@@ -88,9 +88,27 @@ export function yeniFirmaAktarimi(v: KurulumVeri, cekirdekte: boolean, oncekiAkt
   return "Bu firma adresi başka bir kayıtta kullanılıyor; sayfayı yenileyin.";
 }
 
-/** Aktarılmış (kilitli) ürünün kılavuz bilgisi değişmez; değişebilirse null. */
-export function kilavuzDegisir(u: UrunTaslagi): string | null {
-  return u.kilitli ? "Bu ürünün kılavuzu aktarıldı; dil, revizyon ve PDF artık değiştirilemez." : null;
+/**
+ * Aktarılmış ama yayınlanmamış kılavuzun PDF'i ve tarihi düzeltilebilir (yanlış dosya, üretici reddi); dil ve revizyon
+ * veritabanındaki taslağın kimliğidir, değişmez. Değişebilirse null.
+ */
+export function kilavuzDegisir(u: UrunTaslagi, yeni: { dil: string; revizyon: string }): string | null {
+  if (u.yayinda) return "Bu kılavuz yayında; yeni sürüm firma sayfasından eklenir.";
+  if (u.kilitli && (yeni.dil !== u.kilavuz?.dil || yeni.revizyon !== u.kilavuz?.revizyon)) return "Kılavuz aktarıldı; dil ve revizyon artık değiştirilemez.";
+  return null;
+}
+
+/**
+ * 3. adım kaydı. Aktarılmış üründe veritabanındaki taslak eski dosyanındır: ürün 4. adıma döner, kontrol işaretleri ve
+ * öneriler silinir; yeniden işlenmeden onaya gidemez.
+ */
+export function kilavuzSonrasi(t: KurulumTaslagi, urunSlug: string, kilavuz: NonNullable<UrunTaslagi["kilavuz"]>): KurulumTaslagi {
+  const urunler = t.veri.urunler.map((u): UrunTaslagi => {
+    if (u.slug !== urunSlug) return u;
+    if (!u.kilitli) return { ...u, kilavuz, adim: Math.max(u.adim, 4) as UrunTaslagi["adim"] };
+    return { ...u, kilavuz, adim: 4, kontrol: undefined, uyariOnerileri: undefined, paketUyarilari: undefined };
+  });
+  return { ...t, adim: Math.max(t.adim, 4), veri: { ...t.veri, urunler } };
 }
 
 /** kilavuz_aktar'ın ek'i: firma logosu, ürün fotoğrafı, 3. adım PDF'i, servis kanalları; boşlar gönderilmez. */
@@ -258,7 +276,7 @@ export function kontrolSonrasi(
   devam: boolean,
 ): { t: KurulumTaslagi } | { neden: string } {
   const u = t.veri.urunler.find((x) => x.slug === urunSlug);
-  if (!u || !u.kilitli) return { neden: "Önce paketi aktarın (4. adım)." };
+  if (!u || !u.kilitli || u.adim < 5) return { neden: "Önce paketi aktarın (4. adım)." };
   const bilinen = new Set(maddeler);
   const kontrol: Record<string, true> = {};
   for (const a of isaretli) if (bilinen.has(a)) kontrol[a] = true;

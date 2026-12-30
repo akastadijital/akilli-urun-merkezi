@@ -18,8 +18,13 @@ describe("onay formu", () => {
     expect(form).not.toMatch(/\saction=/);
   });
 
+  it("karar önceden seçili değil: üretici seçmeden gönderemez", () => {
+    expect(html).not.toMatch(/<input[^>]*type="radio"[^>]*checked/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Önce kararınızı seçin/);
+  });
+
   it("odaklanılacak alanların id'leri var; girişler 16px", () => {
-    for (const id of ["ad", "unvan", "not", "okudum"]) expect(html).toContain(`id="${id}"`);
+    for (const id of ["ad", "unvan", "not"]) expect(html).toContain(`id="${id}"`);
     expect(html).not.toContain("text-[15px] text-[#1a2430]");
     expect(html.match(/<input id="ad"[^>]*>/)?.[0]).toContain("text-base");
   });

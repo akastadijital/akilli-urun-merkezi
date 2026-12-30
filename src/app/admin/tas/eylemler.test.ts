@@ -64,6 +64,8 @@ it("yeni firma kapalı açılır, adresi adından yapılır; örnek firmanın ad
 it("fotoğraf küçültülüp iki boyda yüklenir, konum bilgisi silinir; adres lottan çıkar", async () => {
   await expect(tasPlakaKaydet(BOS, fd({ ...PLAKA, foto: await foto() }))).rejects.toThrow("GIT /admin/tas/tas-a/kd-2041");
   expect(s.yuklenen.map((x) => x.yol.replace(/[0-9a-f]{12}/, "#")).sort()).toEqual(["tas-a/#-kd-2041-kucuk.webp", "tas-a/#-kd-2041.webp"]);
+  // Buffer değil düz Uint8Array: paylaşımlı bellekteki Buffer yüklenirken bozulur (v0.1.117).
+  for (const x of s.yuklenen) expect(Object.getPrototypeOf(x.bayt)).toBe(Uint8Array.prototype);
   const bilgi = await Promise.all(s.yuklenen.map((x) => sharp(x.bayt).metadata()));
   expect(bilgi.map((m) => [m.format, m.width, m.exif]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([["webp", 720, undefined], ["webp", 2000, undefined]]);
   expect(s.yazilan[0]).toMatchObject(["stone_slabs", "insert", { code: "kd-2041", company_id: "f1", status: "published", m2_cents: null }]);

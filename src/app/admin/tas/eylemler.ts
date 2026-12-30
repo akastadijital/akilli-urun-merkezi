@@ -61,7 +61,8 @@ async function fotoYukle(sb: SupabaseClient, firma: string, kod: string, d: File
     const kova = sb.storage.from("yayin");
     const adres = async (b: Buffer, ek: string) => {
       const yol = `${firma}/${randomBytes(6).toString("hex")}-${kod}${ek}.webp`;
-      const r = await kova.upload(yol, b, { contentType: "image/webp", upsert: false, cacheControl: "31536000" });
+      // Kopya şart: sharp'ın WASM sürümü paylaşımlı bellek döndürür, fetch onu metne çevirip görseli bozar.
+      const r = await kova.upload(yol, Uint8Array.from(b), { contentType: "image/webp", upsert: false, cacheControl: "31536000" });
       if (r.error) throw r.error;
       return kova.getPublicUrl(yol).data.publicUrl;
     };

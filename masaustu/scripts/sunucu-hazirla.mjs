@@ -4,11 +4,13 @@ import { createRequire } from "node:module";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { yapilandirma } from "./yapilandirma.mjs";
 
 const masaustu = join(dirname(fileURLToPath(import.meta.url)), "..");
 const kok = join(masaustu, "..");
 const sunucu = join(masaustu, "sunucu");
 
+if (process.env.MASAUSTU_ORTAM === "canli") yapilandirma(process.env); // yanlis adresle bosuna derlenmesin
 const sonuc = spawnSync("npm run build", {
   cwd: kok,
   stdio: "inherit",
@@ -32,6 +34,12 @@ if (process.platform === "win32" && !existsSync(join(standalone, "node_modules",
   process.exit(1);
 }
 
+// Kitapligi eksik sharp sessizce WASM surumune duser: paketlemeden dur.
+if (createRequire(join(standalone, "server.js"))("sharp").versions.emscripten) {
+  console.error("Pakette sharp'in yerel kitapligi (libvips) yok (next.config.ts outputFileTracingIncludes).");
+  process.exit(1);
+}
+
 rmSync(sunucu, { recursive: true, force: true });
 cpSync(standalone, sunucu, { recursive: true });
 mkdirSync(join(sunucu, ".next"), { recursive: true });
@@ -49,8 +57,5 @@ if (readdirSync(sunucu).some((ad) => ad.startsWith(".env"))) {
 // Next'in derlemede kullandigi .env dosyalarini ayni kurallarla yukle; yalnizca herkese acik adres yazilir.
 const { loadEnvConfig } = createRequire(import.meta.url)("@next/env");
 loadEnvConfig(kok, false, { info: () => {}, error: console.error });
-writeFileSync(
-  join(sunucu, "yapilandirma.json"),
-  JSON.stringify({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "" }) + "\n",
-);
+writeFileSync(join(sunucu, "yapilandirma.json"), JSON.stringify(yapilandirma(process.env)) + "\n");
 console.log("Hazir: masaustu/sunucu/server.js");

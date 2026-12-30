@@ -113,7 +113,7 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
         <h2 id="urunler" className={H2}>
           Ürünler
         </h2>
-        {f.urunler.length === 0 ? <Bos>Henüz ürün eklenmemiş.</Bos> : <Urunler firma={f.slug} urunler={f.urunler} />}
+        {f.urunler.length === 0 ? <Bos>Henüz ürün eklenmemiş.</Bos> : <Urunler firma={f.slug} urunler={f.urunler} qrVar={!!SITE_URL || !!f.detay?.alanDogrulandi} />}
       </section>
 
       <TeslimBolumu f={f} />
@@ -123,7 +123,7 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
   );
 }
 
-function Urunler({ firma, urunler }: { firma: string; urunler: DosyaUrunu[] }) {
+function Urunler({ firma, urunler, qrVar }: { firma: string; urunler: DosyaUrunu[]; qrVar: boolean }) {
   const alt = (u: DosyaUrunu, yol: string) => `/admin/firmalar/${firma}/${yol}/${u.slug}`;
   return (
     <ul className={`mt-3 divide-y rounded-xl px-5 ${AYRAC} ${YUZEY}`}>
@@ -165,9 +165,15 @@ function Urunler({ firma, urunler }: { firma: string; urunler: DosyaUrunu[] }) {
                 <Link href={`/p/${u.slug}`} className={LINK}>
                   Ürün sayfası
                 </Link>
-                <a href={`/admin/kurulum/${firma}/qr/${u.slug}`} download={`${u.slug}-qr.png`} className={LINK}>
-                  QR indir
-                </a>
+                {qrVar ? (
+                  <a href={`/admin/kurulum/${firma}/qr/${u.slug}`} className={LINK}>
+                    QR indir
+                  </a>
+                ) : (
+                  <span className={SOLUK} title="SITE_URL tanımlı değil: telefonda açılacak QR üretilemez">
+                    QR: site adresi yok
+                  </span>
+                )}
               </>
             )}
             {u.yeniSurum && <YeniSurumDugmesi firma={firma} urun={u.slug} etiket={u.kilavuzlar.length > 0 ? "Yeni kılavuz sürümü" : "Kılavuz ekle"} />}

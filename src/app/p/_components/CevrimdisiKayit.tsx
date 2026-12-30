@@ -63,6 +63,12 @@ const METIN: Record<SayfaDili, { hazir: string; uyari: string; ulasilamiyor: str
 /** Ürün sayfasının en üstündeki boş yuvanın id'si: çevrimdışı uyarı çubuğu buraya çizilir. */
 export const CEVRIMDISI_YUVA = "cevrimdisi-yuva";
 
+/** Kayıt birkaç dosya indirir: yavaş bağlantıda okunacak kılavuzla ve 3D ile yarışmasın. */
+async function sayfaBosalinca() {
+  if (document.readyState !== "complete") await new Promise((r) => window.addEventListener("load", r, { once: true }));
+  await new Promise<void>((r) => ("requestIdleCallback" in window ? window.requestIdleCallback(() => r(), { timeout: 4000 }) : setTimeout(r, 1500)));
+}
+
 function portalla(dugum: React.ReactElement) {
   const yuva = document.getElementById(CEVRIMDISI_YUVA);
   return yuva ? createPortal(dugum, yuva) : dugum;
@@ -113,6 +119,8 @@ export function CevrimdisiKayit({ locale, adresler }: { locale: SayfaDili; adres
     navigator.serviceWorker.startMessages?.();
     (async () => {
       try {
+        await sayfaBosalinca();
+        if (iptal) return;
         await navigator.serviceWorker.register("/sw.js", { scope: "/" });
         const reg = await navigator.serviceWorker.ready;
         if (iptal || !navigator.onLine || !reg.active) return;

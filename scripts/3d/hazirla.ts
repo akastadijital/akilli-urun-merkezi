@@ -19,6 +19,7 @@ import {
   modeliOlcekle,
   type ModelDenetimi,
   ozetCikar,
+  UCGEN_UYARI,
 } from "../../src/modules/viewer3d/hazirlik";
 import { type EtiketDosyasi, modeliEtiketle } from "../../src/modules/viewer3d/etiketle";
 
@@ -94,6 +95,7 @@ function etiketle(doc: Document, dosyaYolu: string) {
   if (s.hatalar.length > 0) cik(`\n${s.hatalar.length} hata: etiket kurallarını düzeltin (npm run 3d -- agac <girdi> adları gösterir).`);
   console.log(`Etiketler: ${Object.entries(s.sayilar).map(([t, n]) => `${t} (${n})`).join(", ")}`);
   if (s.cikarilan > 0) console.log(`Kuralla çıkarılan parça: ${s.cikarilan}`);
+  if (s.camiOpak.length > 0) console.error(`UYARI: ${s.camiOpak.join(", ")} hem saydam hem opak yüzey taşıyor, opak kaldı: camı ayrı etikete alın.`);
   if (s.eslesmeyen.length > 0) console.error(`UYARI: kurala uymayıp "${dosya.varsayilan}" etiketine giden parçalar (ilk 20): ${s.eslesmeyen.join("; ")}`);
 }
 
@@ -161,7 +163,7 @@ async function main() {
     }
     const ucgenSonra = ozetCikar(doc).ucgen;
     console.log(`Üçgen ${ucgenOnce.toLocaleString("tr-TR")} → ${ucgenSonra.toLocaleString("tr-TR")}`);
-    if (sadelestir !== undefined && ucgenSonra > ucgenOnce * sadelestir * 1.5) {
+    if (sadelestir !== undefined && ucgenSonra > ucgenOnce * sadelestir * 1.5 && ucgenSonra > UCGEN_UYARI) {
       console.error(
         `UYARI: sadeleştirme hedefe (%${Math.round(sadelestir * 100)}) ulaşamadı, hata sınırında durdu: --hata değerini artırın ya da CAD'den daha kaba ağ alın (dönüştürücüde daha büyük sapma).`,
       );

@@ -12,9 +12,28 @@ const HATA = "mt-1.5 text-sm text-[#b3261e] dark:text-[#f2b8b5]";
 
 export function KararFormu({ jeton, ortamTest }: { jeton: string; ortamTest: boolean }) {
   const [durum, gonder, bekliyor] = useActionState<KararDurumu, FormData>(kararGonder, {});
-  const [karar, setKarar] = useState<"onay" | "red">("onay");
+  const [karar, setKarar] = useState<"onay" | "red" | null>(null);
   const alanHata = (a: KararDurumu["alan"]) => (durum.alan === a ? durum.hata : undefined);
   const aciklama = (a: NonNullable<KararDurumu["alan"]>) => (alanHata(a) ? `${a}-hata` : undefined);
+  const saklama = `onay-notu:${jeton.slice(0, 12)}`;
+  // Uzun kılavuz bir oturuşta okunmaz: yazılan not bu cihazda kalır (her bağlantının notu ayrı).
+  useEffect(() => {
+    try {
+      const eski = localStorage.getItem(saklama);
+      const alan = document.getElementById("not");
+      if (eski && alan instanceof HTMLTextAreaElement && !alan.value) alan.value = eski;
+    } catch {
+      // depolama kapalı: not yalnızca sayfada durur
+    }
+  }, [saklama]);
+  const notuSakla = (metin: string) => {
+    try {
+      if (metin) localStorage.setItem(saklama, metin);
+      else localStorage.removeItem(saklama);
+    } catch {
+      // depolama kapalı
+    }
+  };
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -62,7 +81,8 @@ export function KararFormu({ jeton, ortamTest }: { jeton: string; ortamTest: boo
         <label htmlFor="not" className="text-sm font-medium">
           {karar === "red" ? "Değişiklik isteğiniz" : "Not (isteğe bağlı)"}
         </label>
-        <textarea id="not" name="not" rows={4} maxLength={2000} aria-invalid={alanHata("not") ? true : undefined} aria-describedby={aciklama("not")} className={`${GIRDI} mt-1.5`} />
+        {karar === "red" && <p className="mt-1 text-sm text-[#5a6672] dark:text-[#9aa6b2]">Her düzeltme için sayfa numarasını, yanlış ve doğru metni yazın.</p>}
+        <textarea id="not" name="not" rows={4} onChange={(e) => notuSakla(e.target.value)} maxLength={2000} aria-invalid={alanHata("not") ? true : undefined} aria-describedby={aciklama("not")} className={`${GIRDI} mt-1.5`} />
         {alanHata("not") && <p id="not-hata" className={HATA}>{alanHata("not")}</p>}
       </div>
       {karar === "onay" && (
@@ -76,10 +96,10 @@ export function KararFormu({ jeton, ortamTest }: { jeton: string; ortamTest: boo
       )}
       <button
         type="submit"
-        disabled={bekliyor}
+        disabled={bekliyor || karar === null}
         className="min-h-12 rounded-md bg-[#2b5a86] px-5 text-[15px] font-medium text-white hover:bg-[#244d73] disabled:opacity-50 dark:bg-[#8db4dc] dark:text-[#12171c]"
       >
-        {bekliyor ? "Gönderiliyor…" : karar === "onay" ? "Onayla ve yayınla" : "Değişiklik isteğini gönder"}
+        {bekliyor ? "Gönderiliyor…" : karar === "onay" ? "Onayla ve yayınla" : karar === "red" ? "Değişiklik isteğini gönder" : "Önce kararınızı seçin"}
       </button>
       <p className="text-xs text-[#5a6672] dark:text-[#9aa6b2]">
         Kararınız adınız ve unvanınızla birlikte kayda geçer. Onaydan sonra bu revizyon değiştirilemez; düzeltme yeni revizyonla yapılır.

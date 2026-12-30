@@ -2,6 +2,7 @@
 // Sahip: A. Sihirbaz adım 3 dosya alanı: PDF ya da Word (.docx). Word seçilince masaüstü uygulaması PDF'e çevirir ve alana PDF'i koyar;
 // form ve sunucu yalnızca PDF görür. Taranmış PDF'te metin tanıma önerilir (MetinTanima); sonuç yine bir PDF'tir.
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { PDF_KUCULTME, PDF_SINIRI } from "@/modules/kurulum/sinir";
 import { WORD_HATASI, wordDenetle, wordMu } from "@/modules/kurulum/word";
 import { masaustu } from "../../_panel/masaustu";
 import { BAGLANTI, SOLUK } from "../../_panel/stil";
@@ -36,6 +37,13 @@ export function KilavuzDosyasi({ hata, mesgul }: { hata: string | undefined; mes
       return;
     }
     if (!wordMu(dosya.name)) {
+      if (dosya.size > PDF_SINIRI) {
+        // Metin tanıma ve karşılaştırma saatler sürebilir: kabul edilmeyecek dosyada hiç başlamasın.
+        alan.value = "";
+        mesgul(false);
+        setDurum({ tur: "hata", neden: `Bu PDF ${Math.ceil(dosya.size / 1024 / 1024)} MB; sınır 50 MB. ${PDF_KUCULTME}` });
+        return;
+      }
       setDurum({ tur: "inceliyor" });
       mesgul(true);
       const m = await metinDurumuOku(dosya);

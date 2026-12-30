@@ -2,12 +2,13 @@
 import { randomBytes } from "node:crypto";
 import { kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { getServiceSupabase } from "@/lib/supabase";
+import { PDF_KUCULTME, PDF_SINIRI } from "./sinir";
 
 export type DosyaTuru = "pdf" | "gorsel" | "paket";
 
 const MB = 1024 * 1024;
 export const SINIRLAR: Record<DosyaTuru, { bayt: number; tipler: string[] }> = {
-  pdf: { bayt: 50 * MB, tipler: ["application/pdf"] },
+  pdf: { bayt: PDF_SINIRI, tipler: ["application/pdf"] },
   gorsel: { bayt: 5 * MB, tipler: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"] },
   paket: { bayt: 20 * MB, tipler: ["application/json"] },
 };
@@ -25,7 +26,8 @@ export function dosyaDenetle(d: { ad: string; tip: string; boyut: number }, tur:
   // Windows bazı makinelerde .json için boş tip bildirir: paket için ada bakılır (içerik sunucuda JSON olarak denetlenir).
   const bosTipJson = tur === "paket" && d.tip === "" && /\.json$/i.test(d.ad);
   if (!sinir.tipler.includes(d.tip) && !bosTipJson) return TUR_METNI[tur].tip;
-  if (d.boyut > sinir.bayt) return `${TUR_METNI[tur].buyuk} en çok ${sinir.bayt / MB} MB olabilir.`;
+  if (d.boyut > sinir.bayt)
+    return `${TUR_METNI[tur].buyuk} en çok ${sinir.bayt / MB} MB olabilir.${tur === "pdf" ? ` ${PDF_KUCULTME}` : ""}`;
   return null;
 }
 

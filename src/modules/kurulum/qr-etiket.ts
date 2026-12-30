@@ -2,11 +2,15 @@
 // Adresler kalıpla denetlenir. Anahtar varsa ürün bu firmanın olmalı (taslakta yayında ya da çekirdekte);
 // anahtarsız (yerel/e2e) yalnızca kalıp denetlenir: QR herkese açık kalıcı adresi taşır, gizli veri yok.
 import { qrPng } from "@/modules/demo/qr-png";
+import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { SLUG_KALIBI } from "./adres";
 import { cekirdekUrun, cekirdekUrunFirmasi, servisVar } from "./cekirdek";
 import { firmaKoku } from "@/modules/panel/firma-koku";
 import { qrMetni } from "./onay";
 import { taslakOku } from "./taslak";
+
+/** TEST ortamının QR'ı test adresini taşır: dosya adı matbaaya gitmeden söyler. */
+export const qrDosyaAdi = (urun: string) => `${ortamBilgisi().ortam === "CANLI" ? "" : "TEST-BASMAYIN-"}${urun}-qr.png`;
 
 const metinYanit = (durum: number, metin: string) =>
   new Response(metin, { status: durum, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
@@ -29,12 +33,14 @@ export async function qrYaniti(firma: string, urun: string, site: string | null)
       if (sahip.veri !== firma) return metinYanit(404, "Bu firmada böyle bir ürün yok.");
     }
   }
-  const png = qrPng(qrMetni(await firmaKoku(firma, site), urun), { olcek: 12, kenar: 4 });
+  const kok = await firmaKoku(firma, site);
+  if (!kok) return metinYanit(409, "Site adresi tanımlı değil: bu QR telefonda açılmaz, verilmedi.");
+  const png = qrPng(qrMetni(kok, urun), { olcek: 12, kenar: 4 });
   return new Response(new Uint8Array(png), {
     status: 200,
     headers: {
       "Content-Type": "image/png",
-      "Content-Disposition": `attachment; filename="${urun}-qr.png"`,
+      "Content-Disposition": `attachment; filename="${qrDosyaAdi(urun)}"`,
       "Cache-Control": "no-store",
     },
   });

@@ -24,6 +24,7 @@ type Nesne = {
   getWorldPosition?(hedef: V3): V3;
   worldToLocal?(v: V3): V3;
   visible: boolean;
+  userData?: { noHit?: boolean };
   material?: { name: string } | { name: string }[];
   geometry?: { boundingBox: Kutu | null; computeBoundingBox(): void };
   matrixWorld: { clone(): { invert(): unknown } };
@@ -72,13 +73,13 @@ export function gorunurlukUygula(sahne: Sahne, etiketler: ReadonlySet<string>, g
 
 /**
  * Bir parçanın model koordinatlarında (cameraTarget'ın beklediği) merkezi ve köşegen uzunluğu (m): "yalnız bunu
- * göster" kamerayı parçaya yaklaştırır. Parça modelde yoksa null.
+ * göster" kamerayı parçaya yaklaştırır; `ust` parça adının durduğu yükseklik. Parça modelde yoksa null.
  */
 export function parcaCercevesi(
   sahne: Sahne,
   etiketler: ReadonlySet<string>,
   etiket: string,
-): { merkez: Vec; kosegen: number } | null {
+): { merkez: Vec; ust: number; kosegen: number } | null {
   const model = sahne.model;
   if (!model) return null;
   model.updateWorldMatrix?.(true, true);
@@ -96,31 +97,83 @@ export function parcaCercevesi(
   const { min, max } = yerel;
   return {
     merkez: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 },
+    ust: max.y,
     kosegen: Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z),
   };
 }
 
 /** Patlatılmış görünümde en büyük ayırma: parça, model merkezine uzaklığının bu katı kadar dışa kayar... */
-export const AYIRMA_KAT = 1.2;
+export const AYIRMA_KAT = 0.4;
 /** ...artı model yarıçapının bu katı kadar sabit itme: içteki parça kapalı gövdenin dışına çıksın. */
-export const AYIRMA_ITME = 0.6;
+export const AYIRMA_ITME = 0.42;
 /** Merkeze bundan yakın (yarıçapa oranla) parça itilmez: kapalı gövde/kabuk yerinde kalır, yönü belirsiz titremez. */
 const MERKEZ_ESIGI = 0.05;
 
+/** Öbür parçalardan ayrılan parçanın önünde kalan boşluk (yarıçapa oranla). */
+export const AYIRMA_BOSLUK = 0.12;
+/** En büyük parçanın bu kadarını kaplayan parça da gövde sayılır (çerçeve ve boydan boya eksenleri). */
+const GOVDE_ORANI = 0.95;
+
+type Sinir = { min: Vec; max: Vec };
+const EKSENLER = ["x", "y", "z"] as const;
+const kutuMerkezi = (k: Sinir): Vec => ({ x: (k.min.x + k.max.x) / 2, y: (k.min.y + k.max.y) / 2, z: (k.min.z + k.max.z) / 2 });
+
+/** `parca`, `yon` (birim) boyunca kayarken `engel` kutusuyla hangi mesafeler arasında iç içedir? Hiç değmezse null. */
+function icIceAraligi(parca: Sinir, engel: Sinir, yon: Vec): [number, number] | null {
+  let [bas, son] = [-Infinity, Infinity];
+  for (const e of EKSENLER) {
+    const [a, b] = [engel.min[e] - parca.max[e], engel.max[e] - parca.min[e]];
+    if (Math.abs(yon[e]) < 1e-9) {
+      if (a >= 0 || b <= 0) return null;
+      continue;
+    }
+    const [t1, t2] = [a / yon[e], b / yon[e]];
+    bas = Math.max(bas, Math.min(t1, t2));
+    son = Math.min(son, Math.max(t1, t2));
+  }
+  return bas < son && son > 0 ? [bas, son] : null;
+}
+
+/** Kaydırma yolunda, en az `bosluk` uzakta, hiçbir engelle iç içe olmayan en yakın yer. */
+function ilkBosYer(parca: Sinir, engeller: readonly Sinir[], yon: Vec, bosluk: number): number {
+  const sirali = engeller
+    .map((k) => icIceAraligi(parca, k, yon))
+    .filter((x) => x !== null)
+    .sort((a, b) => a[0] - b[0]);
+  let yer = bosluk;
+  for (const [bas, son] of sirali) if (yer > bas && yer < son + bosluk) yer = son + bosluk;
+  return yer;
+}
+
 /**
  * Patlatılmış görünüm ofsetleri (saf): her parça model merkezinden kendi merkezine doğru kayar: uzaklığıyla orantılı
- * (göreli yerleşim korunur) + yarıçapla orantılı sabit itme (içteki parça dışarı çıkar). Merkezdeki gövde yerinde
- * kalır. `oran` 0..1, `yaricap` modelin yarı köşegeni.
+ * (göreli yerleşim korunur) + yarıçapla orantılı sabit itme (içteki parça dışarı çıkar). Dıştaki parça bu kadar gitmez:
+ * daha içteki parçaların yeni yerleriyle çakışmayan ilk boşlukta durur, yani küçük parça makineden uzağa uçmaz.
+ * Gövde (en büyük parça ve makineyi onun kadar kaplayanlar) ile merkezdeki parça yerinde kalır. `oran` 0..1, `yaricap` modelin yarı köşegeni.
  */
-export function ayirmaOfsetleri(merkezler: ReadonlyMap<string, Vec>, modelMerkez: Vec, oran: number, yaricap: number): Map<string, Vec> {
+export function ayirmaOfsetleri(kutular: ReadonlyMap<string, Sinir>, modelMerkez: Vec, oran: number, yaricap: number): Map<string, Vec> {
   const o = Math.min(1, Math.max(0, oran));
   const out = new Map<string, Vec>();
-  for (const [ad, c] of merkezler) {
+  const yerlesen: Sinir[] = [];
+  const parcalar = [...kutular].map(([ad, kutu]) => {
+    const c = kutuMerkezi(kutu);
     const d = { x: c.x - modelMerkez.x, y: c.y - modelMerkez.y, z: c.z - modelMerkez.z };
-    const uzak = Math.hypot(d.x, d.y, d.z);
-    const itme = yaricap > 0 && uzak > MERKEZ_ESIGI * yaricap ? (o * AYIRMA_ITME * yaricap) / uzak : 0;
-    const k = o * AYIRMA_KAT + itme;
-    out.set(ad, { x: d.x * k || 0, y: d.y * k || 0, z: d.z * k || 0 });
+    return { ad, kutu, d, uzak: Math.hypot(d.x, d.y, d.z) };
+  });
+  const hacim = ({ min, max }: Sinir) => (max.x - min.x) * (max.y - min.y) * (max.z - min.z);
+  const enBuyuk = Math.max(0, ...parcalar.map((p) => hacim(p.kutu)));
+  const govde = (p: (typeof parcalar)[number]) => parcalar.length > 1 && hacim(p.kutu) >= enBuyuk * GOVDE_ORANI;
+  // Önce gövde, sonra içten dışa: her parça, kendinden önce yerleşenlerin tam ayrılmış yerine göre durur.
+  for (const p of parcalar.sort((a, b) => Number(govde(b)) - Number(govde(a)) || a.uzak - b.uzak)) {
+    const { ad, kutu, d, uzak } = p;
+    let yol = govde(p) ? 0 : uzak * AYIRMA_KAT;
+    const yon = uzak > 0 ? { x: d.x / uzak, y: d.y / uzak, z: d.z / uzak } : { x: 0, y: 0, z: 0 };
+    if (!govde(p) && yaricap > 0 && uzak > MERKEZ_ESIGI * yaricap) {
+      yol = Math.min(yol + AYIRMA_ITME * yaricap, ilkBosYer(kutu, yerlesen, yon, AYIRMA_BOSLUK * yaricap));
+    }
+    const kaydir = (v: Vec, k: number): Vec => ({ x: v.x + yon.x * k, y: v.y + yon.y * k, z: v.z + yon.z * k });
+    yerlesen.push({ min: kaydir(kutu.min, yol), max: kaydir(kutu.max, yol) });
+    out.set(ad, { x: yon.x * yol * o || 0, y: yon.y * yol * o || 0, z: yon.z * yol * o || 0 });
   }
   return out;
 }
@@ -156,9 +209,8 @@ export function ayirmaUygula(sahne: Sahne, etiketler: ReadonlySet<string>, oran:
     tum = tum ? tum.union(d.clone()) : d.clone();
   }
   if (tum && oran > 0) {
-    const merkez = (k: Kutu): Vec => ({ x: (k.min.x + k.max.x) / 2, y: (k.min.y + k.max.y) / 2, z: (k.min.z + k.max.z) / 2 });
     const yaricap = Math.hypot(tum.max.x - tum.min.x, tum.max.y - tum.min.y, tum.max.z - tum.min.z) / 2;
-    const ofset = ayirmaOfsetleri(new Map([...kutular].map(([ad, k]) => [ad, merkez(k)])), merkez(tum), oran, yaricap);
+    const ofset = ayirmaOfsetleri(kutular, kutuMerkezi(tum), oran, yaricap);
     for (const { n, ad } of meshler) {
       const d = ofset.get(ad);
       if (!d) continue;

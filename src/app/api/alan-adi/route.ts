@@ -2,7 +2,8 @@
 import { alanAdiFirmasi, yabanciAlan } from "@/lib/alan-adi";
 
 export async function GET(istek: Request): Promise<Response> {
-  const alan = yabanciAlan(istek.headers.get("host"));
+  // `?domain=`: Caddy sertifika almadan önce sorar (barindirma/Caddyfile). İstek müşteri adresinden geldiyse o adres geçerlidir.
+  const alan = yabanciAlan(istek.headers.get("host")) ?? yabanciAlan(new URL(istek.url).searchParams.get("domain"));
   const firma = alan ? await alanAdiFirmasi(alan) : null;
   return Response.json({ firma }, { status: firma ? 200 : 404, headers: { "Cache-Control": "no-store" } });
 }

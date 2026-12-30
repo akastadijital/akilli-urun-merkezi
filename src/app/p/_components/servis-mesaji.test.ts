@@ -21,7 +21,13 @@ describe("servisBaglantisi", () => {
 
   it("ek yoksa ya da WhatsApp değilse bağlantı aynen döner", () => {
     expect(servisBaglantisi(temel, { etiket })).toBe(temel);
-    expect(servisBaglantisi("mailto:servis@ornek.test", { soru: "x", etiket })).toBe("mailto:servis@ornek.test");
+    expect(servisBaglantisi("tel:+90500", { soru: "x", etiket })).toBe("tel:+90500");
+  });
+  it("yalnız e-postası olan firmada gövdeye eklenir (boşluk %20, satır sonu CRLF)", () => {
+    const u = servisBaglantisi("mailto:s@ornek.test?subject=S&body=Merhaba", { soru: "ısı yok", adres: "https://o.test/p/x", etiket })!;
+    expect(u.startsWith("mailto:s@ornek.test?subject=S&body=")).toBe(true);
+    expect(u).not.toContain("+");
+    expect(decodeURIComponent(u.split("body=")[1])).toBe("Merhaba\r\nSorun: ısı yok\r\nÜrün sayfası: https://o.test/p/x");
     expect(servisBaglantisi("https://wa.me.kotu.test/90?text=a", { soru: "x", etiket })).toBe("https://wa.me.kotu.test/90?text=a");
     expect(servisBaglantisi("bozuk adres", { soru: "x", etiket })).toBe("bozuk adres");
     expect(servisBaglantisi(null, { soru: "x", etiket })).toBeNull();

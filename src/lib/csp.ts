@@ -9,7 +9,8 @@
 //
 // İstisnalar ve gerekçeleri:
 //  - img-src https: üretici logosu / ürün görseli başka alan adında olabilir (Storage, üreticinin sitesi).
-//  - connect-src https: 3D model (GLB) Storage ya da R2'den <model-viewer> ile çekilir.
+//  - connect-src https: 3D model (GLB) Storage ya da R2'den <model-viewer> ile çekilir. blob: modelin içindeki doku
+//    görselleri bellekten okunur; yoksa dokulu model renksiz kalır.
 //  - script-src 'wasm-unsafe-eval': model-viewer/three.js WebAssembly derleyebilir (eval değil).
 //  - worker-src blob: three.js çözücüleri blob işçisinde çalışabilir; 'self': çevrimdışı hizmet çalışanı.
 //  - style-src 'unsafe-inline': React style niteliği ve model-viewer'ın gölge DOM stilleri.
@@ -23,7 +24,7 @@ export function cspBaslik(gelistirme: boolean): string {
     ["style-src", ["'self'", "'unsafe-inline'"]],
     ["img-src", ["'self'", "data:", "blob:", "https:"]],
     ["font-src", ["'self'", "data:"]],
-    ["connect-src", ["'self'", "https:", ...(gelistirme ? ["ws:"] : [])]],
+    ["connect-src", ["'self'", "blob:", "https:", ...(gelistirme ? ["ws:"] : [])]],
     ["media-src", ["'self'"]],
     ["worker-src", ["'self'", "blob:"]],
     ["manifest-src", ["'self'"]],

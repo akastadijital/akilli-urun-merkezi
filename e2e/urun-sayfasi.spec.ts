@@ -218,3 +218,18 @@ test("gizlilik sayfası Türkçe açılır; site altbilgisinde bağlantısı var
   await expect(page.getByTestId("gizlilik")).toContainText("Çerez kullanılmaz.");
   await ctx.close();
 });
+
+test("kılavuz okuyucu bağlantı düşünce bir kez kendisi dener; sonra 'Tekrar dene' metni getirir", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  let deneme = 0;
+  await page.route(/\/api\/export\?.*format=json/, (r) => (++deneme <= 2 ? r.abort() : r.continue()));
+  await page.goto("/p/pk-200?dil=tr");
+  const dugme = page.getByRole("button", { name: "Tekrar dene" });
+  await expect(dugme).toBeVisible();
+  expect(deneme).toBe(2);
+  expect((await dugme.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await dugme.click();
+  await expect(page.getByTestId("okuyucu")).toBeVisible();
+  await ctx.close();
+});
