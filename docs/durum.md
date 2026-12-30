@@ -22,6 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
+| A | Mermer ve doğal taş showroom demosu + tanıtım sayfası | a/mermer-showroom | yeni: `src/modules/tas`, `src/app/(tas)`, `public/tas`, `scripts/tas`; küçük: `(site)/page.tsx`, `sitemap.ts` | 2026-12-30 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
