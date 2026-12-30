@@ -1,4 +1,5 @@
 // Bağımsız denetim 2026-12-31, bulgu 5-8. Kılavuz metinleri gerçek (3M s.22-23, RIDGID s.25/28, JUKI s.50/54, EMAX s.29).
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { answerQuestion } from "./answer";
 import { cokDilliCevap } from "./cok-dilli";
@@ -46,11 +47,13 @@ const SIGORTA = parca("sig", 54, "1. replacing the fuse", '1. replacing the fuse
 const SIGORTA2 = parca("sig2", 50, "Fuses", "When a fuse has blown out, be sure to replace it with a new one with the same capacity.");
 
 it("ABI: ayar işinde 'traktör çalışırken asla ayarlama' uyarısı gösterilir (5)", async () => {
-  const kayak = parca("ky", 6, "Skid Adjustment", "With the Tiller attached to the tractor, raise and support the Tiller with secure blocking. Adjust the skids located on the sides of the tiller. Raise the Tiller and remove the blocking.");
-  const islet = parca("is", 9, "Operating Instructions", "Adjust the back plate with regulating chain until the desired mulching effect is achieved. NOTE: NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING. Do NOT allow the tractor to idle.");
-  const a = await sor("how do i set the skids so it tills the same depth on both sides", [kayak, islet], [
-    ["Raise and support the Tiller with secure blocking.", "raise and support the Tiller with secure blocking", "ky"],
-    ["Adjust the skids located on the sides of the tiller.", "Adjust the skids located on the sides of the tiller.", "ky"],
+  // Kural makinenin adını sıklığından tanır; bu yüzden kılavuzun tamamı verilir.
+  const paket = JSON.parse(readFileSync("musteriler/abi-attachments/abi-tiller-70176/islenmis/paket.en.json", "utf8")) as { parcalar: { baslik: string; metin: string; sayfaBaslangic: number }[] };
+  const abi = paket.parcalar.map((c, i) => parca(`abi${i}`, c.sayfaBaslangic, c.baslik, c.metin));
+  const id = abi.find((c) => c.content.includes("Adjust the skids located"))!.id;
+  const a = await sor("how do i set the skids so it tills the same depth on both sides", abi, [
+    ["Raise and support the Tiller with secure blocking.", "raise and support the Tiller with secure blocking", id],
+    ["Adjust the skids located on the sides of the tiller.", "Adjust the skids located on the sides of the tiller.", id],
   ]);
   expect(a.warning).toContain("NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING");
 });
