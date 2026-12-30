@@ -6,6 +6,7 @@
 // Belirleyici ve saf: aynı metin her zaman aynı uyarıları verir (veritabanı/migration değişmez, yayındaki kılavuzlarda çalışır).
 import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru } from "./risk";
 import { normalize, trHarf } from "./text";
+import { adimListeleri } from "./adim-listesi";
 import type { ChunkRecord } from "./store";
 
 export interface KilavuzUyarisi {
@@ -943,9 +944,26 @@ export function beklemeliOnkosul(
   const isKok = new Set(isler.flatMap((x) => kokler(x.n)));
   const ortak = (t: string) => isler.some((x) => x.joker) || kokler(t).some((x) => isKok.has(x));
   const sayfa = Math.min(...used.map((c) => c.pageStart));
-  return kapsamliOnkosullar(tum)
+  const dogrudan = kapsamliOnkosullar(tum)
     .filter((k) => k.kapsam !== "hepsi" && sureli(k.uyari.metin) && onkosulIseUyar(k.uyari.metin, isler, false) && ortak(k.uyari.metin) && uygun(k.uyari))
     .sort((a, b) => Math.abs(a.uyari.sayfa - sayfa) - Math.abs(b.uyari.sayfa - sayfa))[0]?.uyari;
+  if (dogrudan) return dogrudan;
+  // Anlatılan işten önceki adım başka bölüme gönderiyorsa ('3) Open the cover referring to "13. removing the rear cover"') o bölümün
+  // süreli önlemi bu işin de önkoşuludur; cevap gönderen adımı atlasa bile (canlı v0.1.114, JUKI sigorta: 5 dakika bekleme yoktu).
+  const ad = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").replace(/^[\s\d]+/, "").trim();
+  const yalin = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  for (const c of used)
+    for (const liste of adimListeleri(c.content)) {
+      const son = Math.max(-1, ...isler.flatMap((x) => liste.flatMap((a, i) => ((nesne.metinler ?? []).some((q) => yalin(q).split(" ").length >= 3 && x.n.includes(normalize(q)) && yalin(a.metin).includes(yalin(q))) ? [i] : []))));
+      for (const a of liste.slice(0, Math.max(0, son)))
+        for (const [, baslik] of a.metin.matchAll(/["“„]([^"“”„\n]{6,90})["”“]/gu)) {
+          if (ad(baslik).split(" ").length < 3) continue;
+          const hedef = tum.filter((t) => t.id !== c.id && ad(t.sectionTitle.replace(/\(part \d+\)/i, "")) === ad(baslik));
+          for (const t of hedef)
+            for (const metin of uyariCumleleri(t.content)) if (sureli(metin) && uygun(uyariNesnesi(t, metin))) return uyariNesnesi(t, metin);
+        }
+    }
+  return undefined;
 }
 
 /**

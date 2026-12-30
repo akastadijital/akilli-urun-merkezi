@@ -648,9 +648,22 @@ function tamAdim(metin: string, alinti: string, c: ChunkRecord, digerleri: Cevap
   if (!digerleri.some((p) => p.alinti && sozcukSayisi(p.alinti) >= 3 && duz(p.alinti) !== duz(alinti) && liste.includes(duz(p.alinti)))) return false;
   return !yasakGiris(c, satirlar, bas) && !GIRIS_KOSULU.test(normalize(satirlar.slice(Math.max(0, bas - 3), bas).join(" ").split(/[.!?:]\s+|:\s*$/).filter((x) => x.trim()).at(-1) ?? ""));
 }
+/**
+ * "Führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet haben": listeyi yasaklamaz, işin önkoşuludur
+ * (canlı v0.1.114, JUKI DE: "erst" ve "vermeiden" yüzünden bütün yordam yasak listesi sanılıyordu). Yalnız bu iki söz atılır; kalan
+ * cümlede yasak, yetki kısıtı ("nur von Fachpersonal", "only a qualified electrician") ve tehlike sözü eskisi gibi aranır.
+ */
+const onkosulGirisiSade = (t: string): string => {
+  const n = normalize(t);
+  if (!/\b(?:folgende\w*)\s+arbeit\w*\b.*\berst\b.*\bnachdem\b/.test(n) || !enerjiKesmeUyarisi(t)) return t;
+  return n.replace(/\bum\b[^,.;:]{1,160}\bzu (?:vermeiden|verhindern|verhuten)\b/, " ").replace(/\berst\b/, " ");
+};
 /** `bas` satırında başlayan liste yasak, tehlike ya da sınırlama listesi mi (giriş, üst başlık ya da bölüm adı). */
 export function yasakGiris(c: ChunkRecord, satirlar: string[], bas: number): boolean {
-  const yasak = (t: string) => olumsuz(t) || /\b(?:unsafe|danger\w*|hazard\w*|mistakes?|avoid\w*|gefahrlich\w*|unsicher\w*|vermeiden|tehlikeli|hatalar\w*|kacin\w*)\b/.test(normalize(t)) || UYGUNSUZ.test(normalize(t)) || HUCRE_YASAK.test(normalize(t)) || YALNIZ.test(normalize(t));
+  const yasak = (ham: string) => {
+    const t = onkosulGirisiSade(ham);
+    return olumsuz(t) || /\b(?:unsafe|danger\w*|hazard\w*|mistakes?|avoid\w*|gefahrlich\w*|unsicher\w*|vermeiden|tehlikeli|hatalar\w*|kacin\w*)\b/.test(normalize(t)) || UYGUNSUZ.test(normalize(t)) || HUCRE_YASAK.test(normalize(t)) || YALNIZ.test(normalize(t));
+  };
   const girisler = satirlar.slice(Math.max(0, bas - 3), bas).join(" ").split(/[.!?:]\s+|:\s*$/).filter((x) => x.trim());
   const giris = girisler.at(-1) ?? "";
   if (yasak(giris) || yasak(c.sectionTitle)) return true;
