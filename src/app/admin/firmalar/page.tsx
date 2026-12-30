@@ -26,7 +26,7 @@ export default function FirmalarSayfasi() {
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
           <h1 className={H1}>Firmalar</h1>
-          <p className={ACIKLAMA}>Müşteri firmalar, ürün sayıları ve yayın durumları.</p>
+          <p className={ACIKLAMA}>Firmaya tıklayın: ürünleri, sıradaki işleri, teslimi ve ayarları tek sayfada.</p>
         </div>
         <Link
           href="/admin/kurulum/yeni"
@@ -48,12 +48,12 @@ async function Icerik() {
   if (sonuc.durum === "yok") return <div className="mt-6"><Yok neden={sonuc.neden} /></div>;
   if (sonuc.veri.length === 0) return <div className="mt-6"><Bos>Henüz firma yok; &quot;Yeni firma&quot; ile ilk firmayı kurun.</Bos></div>;
   return (
-    <ul className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {sonuc.veri.map((f) => (
         <li key={f.slug} className="min-w-0">
           <Link
-            href={f.kurulum ? `/admin/kurulum/${f.slug}` : `/admin/firmalar/${f.slug}`}
-            className={`flex h-full min-w-0 flex-col gap-6 rounded-xl px-6 py-5 transition-colors hover:bg-[#e9edf1] dark:hover:bg-[#212a33] ${YUZEY} ${ODAK}`}
+            href={`/admin/firmalar/${f.slug}`}
+            className={`flex h-full min-w-0 flex-col gap-4 rounded-xl px-5 py-4 transition-colors hover:bg-[#e9edf1] dark:hover:bg-[#212a33] ${YUZEY} ${ODAK}`}
           >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">

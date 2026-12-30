@@ -110,6 +110,16 @@ async function bayileriEkle(sb: SupabaseClient, firmaId: string, f: YedekFirma, 
   if (e1 || e2) sorun(r, `${f.slug}: bayiler alınamadı: ${(e1 ?? e2)!.message}`);
 }
 
+/** Firmaya teslim kayıtları: aynı andaki kayıt varsa dokunulmaz. */
+async function firmaTeslimleriEkle(sb: SupabaseClient, firmaId: string, f: YedekFirma, r: Rapor) {
+  if (!f.teslimler?.length) return;
+  const e = await sb.from("handovers").upsert(
+    f.teslimler.map((t) => ({ company_id: firmaId, handed_at: t.zaman, contents: t.icerik })),
+    { onConflict: "company_id,handed_at", ignoreDuplicates: true },
+  );
+  if (e.error) sorun(r, `${f.slug}: teslim kayıtları yazılamadı (${e.error.message}).`);
+}
+
 async function firmaEkle(sb: SupabaseClient, f: YedekFirma, r: Rapor): Promise<string | null> {
   const var_ = await sb
     .from("companies")
@@ -402,6 +412,7 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
         const firmaId = await firmaEkle(sb, f, r);
         if (!firmaId) continue;
         await bayileriEkle(sb, firmaId, f, r);
+        await firmaTeslimleriEkle(sb, firmaId, f, r);
         for (const u of f.urunler) {
           try {
             const urun = await urunEkle(sb, firmaId, u, r);

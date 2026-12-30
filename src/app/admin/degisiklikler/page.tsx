@@ -18,8 +18,7 @@ export default function DegisikliklerSayfasi({ searchParams }: { searchParams: P
       <header>
         <h1 className={H1}>Değişiklikler</h1>
         <p className={ACIKLAMA}>
-          Firma, ürün, kılavuz, parça, 3D model, bayi ve elle düzeltilen çevirilerde kimin neyi ne zaman değiştirdiği. Kayıt
-          değiştirilemez ve silinemez. En yeni 200 değişiklik gösterilir.
+          Kim, neyi, ne zaman değiştirdi: en yeni 200 kayıt. Kayıt silinemez.
         </p>
       </header>
       <Suspense fallback={<div className={`mt-10 h-64 ${YER_TUTUCU}`} aria-hidden />}>

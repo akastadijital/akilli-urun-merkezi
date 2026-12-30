@@ -30,14 +30,13 @@ function Durum({ d }: { d: UyumDurumu }) {
   );
 }
 
-export default function UyumSayfasi() {
+export default function UyumSayfasi({ searchParams }: { searchParams: Promise<{ firma?: string | string[] }> }) {
   return (
     <div className={SAYFA}>
       <header>
         <h1 className={H1}>Uyum (2023/1230)</h1>
         <p className={ACIKLAMA}>
-          Dijital kılavuzun yönetmelik şartları, ürün başına ve kanıtıyla. Yazdırıp üreticiye verilebilir. Hukuki görüş
-          değildir: sistemin karşıladığı şartları ve üreticinin tamamlaması gerekenleri gösterir.
+          Dijital kılavuz şartları, ürün başına. Pazar dilleri, GTIN ve uygunluk beyanı da burada girilir. Hukuki görüş değildir.
         </p>
         <p className="mt-3 print:hidden">
           <a href="/admin/uyum/karne" className="text-sm underline underline-offset-4" data-testid="karne-link">
@@ -46,24 +45,26 @@ export default function UyumSayfasi() {
         </p>
       </header>
       <Suspense fallback={<div className={`mt-10 h-64 ${YER_TUTUCU}`} aria-hidden />}>
-        <Icerik />
+        <Icerik searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function veriGetir(): Promise<UyumGirdisi[] | null> {
+async function veriGetir(firma?: string): Promise<UyumGirdisi[] | null> {
   const db = getServiceSupabase();
-  if (db) return supabaseUyumGirdileri(db);
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return ornekUyumGirdileri();
+  if (db) return supabaseUyumGirdileri(db, firma ? { firma } : {});
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return ornekUyumGirdileri().filter((g) => !firma || g.firma.slug === firma);
   return null;
 }
 
-async function Icerik() {
+async function Icerik({ searchParams }: { searchParams: Promise<{ firma?: string | string[] }> }) {
   await connection();
+  const { firma: istenen } = await searchParams;
+  const firma = typeof istenen === "string" ? istenen : undefined;
   let girdiler: UyumGirdisi[] | null;
   try {
-    girdiler = await veriGetir();
+    girdiler = await veriGetir(firma);
   } catch (e) {
     console.error("uyum verisi okunamadı:", e instanceof Error ? e.message : e);
     return <Yok neden="Veri okunamadı; bağlantıyı ve migration'ları denetleyin." />;
@@ -79,6 +80,11 @@ async function Icerik() {
 
   return (
     <div className="mt-8 flex flex-col gap-10">
+      {firma && (
+        <a href="/admin/uyum" className="-mb-6 text-sm underline underline-offset-4 print:hidden">
+          Bütün firmaları göster
+        </a>
+      )}
       <p className={`text-sm ${SOLUK}`}>
         {sonuclar.length} ürün · {toplam.tamam} tamam · {toplam.uyari} gözden geçir · {toplam.eksik} eksik ·{" "}
         denetim tarihi: {bugunTr()}

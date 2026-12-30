@@ -144,6 +144,16 @@ describe("yedekOlustur", () => {
     expect(yedekDenetle(yedek).hatalar.join()).toMatch(/teslim kaydı geçersiz/);
   });
 
+  it("firmaya teslim kayıtları yedeklenir; denetimden geçer; boş içerik reddedilir", async () => {
+    const k = temel();
+    k.tablolar.handovers = [{ company_id: "f1", handed_at: "2026-12-30T10:00:00Z", contents: ["u · TR · r1"] }];
+    const { yedek } = await yedekOlustur(sahteDb(k).sb, false);
+    expect(yedek.firmalar[0].teslimler).toEqual([{ zaman: "2026-12-30T10:00:00Z", icerik: ["u · TR · r1"] }]);
+    expect(yedekDenetle(yedek).hatalar).toEqual([]);
+    yedek.firmalar[0].teslimler![0].icerik = [];
+    expect(yedekDenetle(yedek).hatalar.join()).toMatch(/teslim kaydı geçersiz/);
+  });
+
   it("bin satırı aşan kılavuz bölümleri eksiksiz ve sırasıyla okunur", async () => {
     const k = temel();
     k.tablolar.manual_chunks = Array.from({ length: 2345 }, (_, i) => bolum(i));

@@ -21,8 +21,11 @@ export const VURGU = "text-[#2b5a86] dark:text-[#8db4dc]";
 export const ODAK =
   "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b5a86] dark:focus-visible:outline-[#8db4dc]";
 
+// Sunucu bileşenleri de kullanır: "use client" dosyasından alınan sabit orada boş gelir.
+export const ANA_DUGME = `min-h-11 rounded-md bg-[#2b5a86] px-5 text-[15px] font-medium text-white hover:bg-[#244d73] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#8db4dc] dark:text-[#12171c] ${ODAK}`;
+
 // Sayfa iskeleti ve başlıklar: her ekran aynı ritimde.
-export const SAYFA = "mx-auto w-full max-w-6xl flex-1 px-5 pt-10 pb-16 sm:px-8";
+export const SAYFA = "w-full max-w-[88rem] flex-1 px-5 pt-6 pb-12 sm:px-8";
 export const H1 = `${BASLIK_YAZISI} text-[1.75rem] leading-tight font-semibold tracking-[0.01em] ${MUREKKEP}`;
 export const H2 = `${BASLIK_YAZISI} text-lg leading-snug font-semibold tracking-[0.01em] ${MUREKKEP}`;
 export const ACIKLAMA = `mt-2 max-w-prose text-[15px] leading-relaxed ${SOLUK}`;

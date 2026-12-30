@@ -2,9 +2,10 @@
 // Sahip: B. Sihirbaz formlarının ortak parçaları: alan (etiket + ipucu + hata), düğmeler, gönderim kancası.
 import Link from "next/link";
 import { startTransition, useActionState, type FormEvent } from "react";
-import { CIZGI, MUREKKEP, ODAK, SOLUK, ZEMIN } from "../../_panel/stil";
+import { ANA_DUGME, CIZGI, MUREKKEP, ODAK, SOLUK, ZEMIN } from "../../_panel/stil";
 import { BOS_DURUM, type FormDurumu } from "./durum";
 
+export { ANA_DUGME };
 export const GIRDI = `block w-full min-w-0 min-h-11 rounded-md border px-3 py-2 text-[15px] ${CIZGI} ${ZEMIN} ${MUREKKEP} ${ODAK} read-only:bg-[#f3f5f7] read-only:text-[#5a6672] dark:read-only:bg-[#1a2128] dark:read-only:text-[#9aa6b2] aria-invalid:border-[#b3261e] dark:aria-invalid:border-[#f2b8b5]`;
 export const DOSYA = `block w-full min-w-0 text-sm ${SOLUK} file:mr-3 file:min-h-11 file:rounded-md file:border-0 file:bg-[#e9edf1] file:px-4 file:text-[#1a2430] dark:file:bg-[#26303a] dark:file:text-[#e6eaee]`;
 const HATA = "mt-1.5 text-sm text-[#b3261e] dark:text-[#f2b8b5]";
@@ -86,7 +87,6 @@ export function GenelHata({ durum }: { durum: FormDurumu }) {
   );
 }
 
-export const ANA_DUGME = `min-h-11 rounded-md bg-[#2b5a86] px-5 text-[15px] font-medium text-white hover:bg-[#244d73] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#8db4dc] dark:text-[#12171c] ${ODAK}`;
 export const IKINCIL_DUGME = `flex min-h-11 items-center rounded-md px-4 text-[15px] ${MUREKKEP} hover:bg-[#e9edf1] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-[#212a33] ${ODAK}`;
 
 export function Dugmeler({

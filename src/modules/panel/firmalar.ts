@@ -20,6 +20,8 @@ export const adimBul = (urun: number, yayindaUrun: number): FirmaKarti["adim"] =
 /** Taslağın kart etiketi; ürünlerin hepsi yayındaysa kurulum bitmiştir (null). */
 export function kurulumEtiketi(t: KurulumTaslagi): string | null {
   const urunler = t.veri.urunler ?? [];
+  // Var olan firmaya ürün ekleme açılmış ama ürün yok: süren bir iş değil.
+  if (urunler.length === 0 && t.veri.urunEkleme) return null;
   const yayinda = urunler.filter((u) => u.yayinda).length;
   if (urunler.length > 0 && yayinda === urunler.length) return null;
   if (yayinda > 0) return `kurulumda: ${yayinda}/${urunler.length} ürün yayında`;

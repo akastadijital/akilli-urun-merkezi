@@ -1360,6 +1360,6 @@ describe("firmaya teslim (A): handovers", () => {
   it("anon göremez ve yazamaz", async () => {
     await ekle("array['pk · TR · r1']");
     expect(await asAnon(async () => (await db.query("select 1 from handovers").catch(() => ({ rows: [] }))).rows)).toEqual([]);
-    await expect(asAnon(() => ekle("array['x']", "2027-01-01T10:00:00Z"))).rejects.toThrow();
+    await expect(asAnon(() => db.query("insert into handovers (company_id, contents) values (gen_random_uuid(), array['x'])"))).rejects.toThrow();
   });
 });

@@ -62,7 +62,7 @@ function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUru
     const zincir = () => b;
     for (const m of ["select", "eq", "order", "limit", "upsert"]) b[m] = zincir;
     b.insert = zincir;
-    if (tablo === "deliveries") b.upsert = (v: unknown[]) => (teslimler.push(...v), b);
+    if (tablo === "deliveries" || tablo === "handovers") b.upsert = (v: unknown[]) => (teslimler.push(...v), b);
     b.update = (v: unknown) => {
       guncellemeler.push(`${tablo}:${JSON.stringify(v)}`);
       return b;
@@ -105,6 +105,14 @@ describe("yedegiYukle", () => {
     expect(rpcler).toContain("kilavuz_yayinla");
     expect(rpcler).toContain("kilavuz_eskit");
     expect(rpcler.filter((x) => x === "kilavuz_aktar")).toHaveLength(2);
+  });
+
+  it("firmaya teslim kayıtları firmaya eklenir", async () => {
+    const { sb, teslimler } = sahteIstemci();
+    const y = yedek([]);
+    y.firmalar[0].teslimler = [{ zaman: "2026-12-30T10:00:00Z", icerik: ["u · TR · r1"] }];
+    expect((await yedegiYukle(sb, ziple(y))).tamam).toBe(true);
+    expect(teslimler).toEqual([{ company_id: "companies-id", handed_at: "2026-12-30T10:00:00Z", contents: ["u · TR · r1"] }]);
   });
 
   it("seri numarası kayıtları yayınlanmış revizyona eklenir (hedefte varsa ona); taslağa eklenmez ve rapora yazılır", async () => {

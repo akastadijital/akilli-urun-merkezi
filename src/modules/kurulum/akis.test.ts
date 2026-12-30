@@ -21,6 +21,8 @@ import {
   yayinKaydet,
   yayinOncesi,
   yayinSonrasi,
+  yeniRevizyonBaslat,
+  yeniRevizyondanVazgec,
 } from "./akis";
 import type { KurulumTaslagi, UrunTaslagi } from "./taslak";
 
@@ -410,5 +412,28 @@ describe("kaliteGirdisi", () => {
     expect(g.parcalar.map((p) => [p.sayfaBaslangic, p.sayfaBitis])).toEqual([[3, 4], [9, 11]]);
     expect(g.parcalar[1].parcaEtiketi).toBe("motor");
     expect(g.hataKodlari[0].cozumAdimlari).toBeNull();
+  });
+});
+
+describe("yeni kılavuz sürümü", () => {
+  const kurulu = (urunler: UrunTaslagi[]): KurulumTaslagi => ({ firmaSlug: "f", adim: 8, guncelleme: "d", veri: { firma: { slug: "f", ad: "F" }, firmaKilitli: true, urunEkleme: true, urunler } });
+  const kimlik = { slug: "pk-200", ad: "Paketleme", model: "PK-200" };
+
+  it("yayındaki ürün 3. adımdan temiz başlar; kılavuz bilgisi girilebilir; yayınlanınca işaret kalkar", () => {
+    const t = yeniRevizyonBaslat(kurulu([urun({ adim: 8, kilitli: true, yayinda: true, foto: "x.png", kontrol: { a: true }, kilavuz: { dil: "tr", revizyon: "r1", tarih: "2026-01-01" } })]), kimlik)!;
+    expect(t.veri.urunler).toEqual([{ ...kimlik, foto: "x.png", adim: 3, kilitli: false, yeniRevizyon: true }]);
+    expect(kilavuzDegisir(t.veri.urunler[0])).toBeNull();
+    const s = yayinSonrasi(aktarimSonrasi(t, "pk-200", []), "pk-200").veri.urunler[0];
+    expect(s).toMatchObject({ yayinda: true, kilitli: true, adim: 8 });
+    expect(s.yeniRevizyon).toBeUndefined();
+  });
+  it("süren sürüm silinmez; sihirbazda hiç olmayan ürün eklenir", () => {
+    expect(yeniRevizyonBaslat(kurulu([urun({ adim: 5, kilitli: true })]), kimlik)).toBeNull();
+    expect(yeniRevizyonBaslat(kurulu([]), kimlik)!.veri.urunler).toHaveLength(1);
+  });
+  it("vazgeçme yalnızca süren yeni sürümü çıkarır; ilk kurulumdaki ya da yayındaki ürüne dokunmaz", () => {
+    expect(yeniRevizyondanVazgec(yeniRevizyonBaslat(kurulu([]), kimlik)!, "pk-200")!.veri.urunler).toEqual([]);
+    expect(yeniRevizyondanVazgec(kurulu([urun()]), "pk-200")).toBeNull();
+    expect(yeniRevizyondanVazgec(kurulu([urun({ yayinda: true, yeniRevizyon: true })]), "pk-200")).toBeNull();
   });
 });

@@ -30,9 +30,8 @@ export default function GelenKutusuSayfasi() {
       <header>
         <h1 className={H1}>Gelen kutusu</h1>
         <p className={ACIKLAMA}>
-          Asistanın kılavuzdan cevaplayamayıp servise aktardığı sorular ve kılavuzda uyarısı eksik çıkan cevaplar (asistan
-          tehlikeli bir adım anlattı ama kılavuzda o adım için uyarı yoktu: üretici kılavuzu düzeltmeli), son 30 gün. Soru metni
-          saklanmaz; yalnızca konu görünür.
+          Son 30 gün: asistanın servise aktardığı sorular ve kılavuzda uyarısı eksik çıkan adımlar (üretici düzeltmeli). Yalnızca
+          konu saklanır.
         </p>
       </header>
       <Suspense fallback={<div className={`mt-10 h-64 ${YER_TUTUCU}`} aria-hidden />}>

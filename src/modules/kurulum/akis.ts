@@ -272,6 +272,24 @@ export function kontrolSonrasi(
   };
 }
 
+/**
+ * Kurulu ürüne yeni kılavuz sürümü: ürün 3. adımdan yeniden başlar. Kimlik çekirdekten gelir (paket uyumu onunla karşılaştırır).
+ * Süren bir sürüm varsa dokunulmaz (null). Eski sürüm yenisi onaylanana kadar yayında kalır.
+ */
+export function yeniRevizyonBaslat(t: KurulumTaslagi, urun: { slug: string; ad: string; model: string; seri?: string }): KurulumTaslagi | null {
+  const var_ = t.veri.urunler.find((x) => x.slug === urun.slug);
+  if (var_ && !var_.yayinda) return null;
+  const yeni: UrunTaslagi = { ...urun, foto: var_?.foto, adim: 3, kilitli: false, yeniRevizyon: true };
+  return { ...t, adim: Math.max(t.adim, 3), veri: { ...t.veri, urunler: [...t.veri.urunler.filter((x) => x.slug !== urun.slug), yeni] } };
+}
+
+/** Yeni sürümden vazgeçilir: kayıt sihirbazdan çıkar; ürün, yayındaki kılavuzu ve QR'ı olduğu gibi kalır. */
+export function yeniRevizyondanVazgec(t: KurulumTaslagi, urunSlug: string): KurulumTaslagi | null {
+  const u = t.veri.urunler.find((x) => x.slug === urunSlug);
+  if (!u?.yeniRevizyon || u.yayinda) return null;
+  return { ...t, veri: { ...t.veri, urunler: t.veri.urunler.filter((x) => x.slug !== urunSlug) } };
+}
+
 const AKTARILMADI = "Önce paketi aktarın (4. adım).";
 const KONTROL_BITMEDI = "Önce 5. adımda her maddeyi gözden geçirin.";
 const URUN_YOK = "Ürün bu kurulumda yok; Ürünler adımından seçin.";
@@ -315,7 +333,7 @@ export function yayinSonrasi(t: KurulumTaslagi, urunSlug: string): KurulumTaslag
     adim: Math.max(t.adim, 8),
     veri: {
       ...t.veri,
-      urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, yayinda: true, adim: 8 } : x)),
+      urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? { ...x, yayinda: true, adim: 8, yeniRevizyon: undefined } : x)),
     },
   };
 }

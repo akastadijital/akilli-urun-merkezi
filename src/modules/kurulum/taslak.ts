@@ -18,6 +18,8 @@ export interface UrunTaslagi {
   /** 5. adım: uyarısız tehlikeli adımlar için yapay zekâ önerileri (anahtar: akis.eksikAnahtari). Karar insanda. */
   uyariOnerileri?: Record<string, UyariOnerisi>;
   yayinda?: boolean;
+  /** Ürün zaten kurulu: bu kayıt yeni kılavuz sürümü (ya da ilk kılavuzu) içindir. Adres, ad, model kilitli; eski sürüm onaya kadar yayında. */
+  yeniRevizyon?: boolean;
 }
 export interface UyariOnerisi {
   /** Önerilen uyarı metni (kılavuz dilinde); gerekli görülmediyse boş */
