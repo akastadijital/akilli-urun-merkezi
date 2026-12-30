@@ -1,12 +1,15 @@
 import { createServer } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bosPortBul, gizle, sunucuOrtami, sunucuyuBekle, type SunucuAyari } from "./sunucu";
+import { bosPortBul, gizle, sunucuOrtami, sunucuyuBekle, yapilandirmaOku, type SunucuAyari } from "./sunucu";
+// @ts-expect-error derleme betiği (.mjs), tipi yok
+import { yapilandirma } from "../scripts/yapilandirma.mjs";
 import type { Anahtarlar } from "./anahtarlar";
 
 const ayar: SunucuAyari = {
   port: 4123,
   surum: "0.1.0",
   ortam: "test",
+  siteUrl: "",
   guncelleme: "guncel",
   yetki: { kullanici: "k", parola: "p" },
   kullaniciAdi: "Ayşe",
@@ -40,6 +43,25 @@ describe("sunucuOrtami", () => {
   });
   it("anthropic varsa ANTHROPIC_API_KEY eklenir", () => {
     expect(sunucuOrtami({ ...anahtar, anthropic: "an" }, ayar).ANTHROPIC_API_KEY).toBe("an");
+  });
+});
+
+describe("ortam", () => {
+  it("CANLI site adresini sunucuya verir; TEST vermez", () => {
+    expect(sunucuOrtami(anahtar, ayar)).not.toHaveProperty("SITE_URL");
+    expect(sunucuOrtami(anahtar, { ...ayar, ortam: "canli", siteUrl: "https://ornek.com" })).toMatchObject({ SITE_URL: "https://ornek.com", UYGULAMA_ORTAMI: "canli" });
+  });
+  it("eski, eksik ya da bozuk yapılandırma TEST sayılır", () => {
+    expect(yapilandirmaOku('{"supabaseUrl":"https://t"}')).toEqual({ ortam: "test", supabaseUrl: "https://t", siteUrl: "" });
+    for (const m of ["", "null", "{", '{"ortam":"CANLI"}']) expect(yapilandirmaOku(m).ortam).toBe("test");
+  });
+  it("CANLI derlemesi eksik ya da TEST'e bakan adresle durur", () => {
+    const e = { MASAUSTU_ORTAM: "canli", SITE_URL: "https://ornek.com", NEXT_PUBLIC_SUPABASE_URL: "https://c", NEXT_PUBLIC_SUPABASE_ANON_KEY: "k", TEST_SUPABASE_URL: "https://t" };
+    expect(yapilandirma(e)).toEqual({ ortam: "canli", supabaseUrl: "https://c", siteUrl: "https://ornek.com" });
+    for (const SITE_URL of ["", "http://ornek.com", "https://ornek.com/", "https://ornek.com/x", "ornek.com", "https://localhost"]) expect(() => yapilandirma({ ...e, SITE_URL })).toThrow(/SITE_URL/);
+    expect(() => yapilandirma({ ...e, TEST_SUPABASE_URL: "https://c/" })).toThrow(/TEST/);
+    expect(() => yapilandirma({ ...e, NEXT_PUBLIC_SUPABASE_ANON_KEY: "" })).toThrow();
+    expect(yapilandirma({ ...e, MASAUSTU_ORTAM: undefined })).toMatchObject({ ortam: "test", siteUrl: "" });
   });
 });
 

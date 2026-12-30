@@ -1,4 +1,4 @@
-# Barındırma imajı (herhangi bir AB sunucusu ya da konteyner barındırması). Kurulum: docs/oneriler/2026-12-11-canliya-cikis.md
+# Barındırma imajı (herhangi bir AB sunucusu ya da konteyner barındırması). Kurulum: docs/canliya-gecis.md
 # NEXT_PUBLIC_* ve SITE_URL derlemede gömülür: her ortam (TEST/CANLI) için ayrı imaj. Gizli anahtarlar (servis rolü, LLM, /admin)
 # YALNIZCA çalıştırırken verilir; derleme argümanı yapılmaz (imaj katmanında kalır).
 FROM node:24-bookworm-slim AS derleme

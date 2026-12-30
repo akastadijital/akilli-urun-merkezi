@@ -2,6 +2,8 @@
 
 **Kimden:** A (yigittopuz) · **Tarih:** 2026-12-11 · **Durum:** karar bekliyor (A + B)
 
+**Uygulama sırası artık [`docs/canliya-gecis.md`](../canliya-gecis.md) (2026-12-30).** Aşağısı karar geçmişidir.
+
 Yazılım tarafı pilot için büyük ölçüde hazır; ilk gerçek QR'ı basmamızı engelleyen şey kod değil, aşağıdaki üç karar. Bu belge kararları ve karar sonrası adımları tek yerde toplar. Fiyat ve sağlayıcı karşılaştırması burada yok; karar anında güncel fiyatla yapılmalı.
 
 ## 1. Kararlar (sırayla)
@@ -15,7 +17,7 @@ Yazılım tarafı pilot için büyük ölçüde hazır; ilk gerçek QR'ı basmam
 ## 2. Karar bekleyen işler (kod hazır, adres/ortam yok)
 | İş | Ne bekliyor |
 | --- | --- |
-| Basılı QR, QR PNG, A4 etiket | `SITE_URL` (şu an QR göreli adres taşıyor) |
+| Basılı QR, QR PNG, A4 etiket | `SITE_URL` (yoksa QR üretilmez) |
 | Üretici onay bağlantısı `/onay/<jeton>` | Site yayında + `SITE_URL` |
 | Telefonda çevrimdışı kılavuz | HTTPS alan adı (hizmet çalışanı güvenli bağlam ister) |
 | GS1 Digital Link `/01/<GTIN>` | Alan adı; GS1 Resolver kaydı (isteğe bağlı) |

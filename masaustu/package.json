@@ -7,7 +7,8 @@
     "sunucu": "node scripts/sunucu-hazirla.mjs",
     "derle": "tsc -p .",
     "test": "vitest run",
-    "paketle": "npm run sunucu && npm run derle && electron-builder --win nsis"
+    "paketle": "npm run sunucu && npm run derle && electron-builder --win nsis",
+    "paketle:canli": "npm run sunucu && npm run derle && electron-builder --win nsis --config electron-builder-canli.cjs"
   },
   "devDependencies": {
     "electron": "^45.6.1",

@@ -1,0 +1,41 @@
+# CANLI site: tek AB sunucusunda uygulama + otomatik HTTPS (Caddy). Adımlar: docs/canliya-gecis.md
+# Değerler bu klasördeki .env dosyasında (örnek: ortam-ornegi.txt); depoya girmez.
+name: urun-merkezi
+services:
+  uygulama:
+    build:
+      context: ..
+      args:
+        SITE_URL: https://${ALAN_ADI:?.env içinde ALAN_ADI yok}
+        NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:?.env içinde SUPABASE_URL yok}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_YAYINLANABILIR:?.env içinde SUPABASE_YAYINLANABILIR yok}
+    restart: unless-stopped
+    environment:
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVIS:?.env içinde SUPABASE_SERVIS yok}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?.env içinde ANTHROPIC_API_KEY yok}
+      ADMIN_KULLANICI: ${ADMIN_KULLANICI:?.env içinde ADMIN_KULLANICI yok}
+      ADMIN_PAROLA: ${ADMIN_PAROLA:?.env içinde ADMIN_PAROLA yok}
+      EPOSTA_API_KEY: ${EPOSTA_API_KEY:-}
+      EPOSTA_GONDEREN: ${EPOSTA_GONDEREN:-}
+    # Dışarıya port açılmaz: tek giriş Caddy'dir.
+    expose: ["3000"]
+    logging: &kayit
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      uygulama:
+        condition: service_healthy
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ALAN_ADI: ${ALAN_ADI}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - sertifika:/data
+      - ayar:/config
+    logging: *kayit
+volumes:
+  sertifika:
+  ayar:
