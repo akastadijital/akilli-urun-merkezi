@@ -4,6 +4,7 @@
 //  - riskte kırmızı uyarı + yetkili teknisyen;
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
 import { eksikAdimlariEkle } from "./eksik-adim";
+import { emniyetAdimlariniKoru } from "./emniyet-adimi";
 import { dogrulamaEkle, etiketleriKoru, kesmeyiOneAl, ortadanBaslayan, sayacNotu, uydurmaKosuluSil } from "./is-sirasi";
 import { modelBolumu } from "./model-bolumu";
 import { tablosuz } from "@/lib/manual/tablo";
@@ -28,7 +29,7 @@ import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { kilavuzMetni, kodMetni, konusmadaYabanciModel, modelKodlari } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
 import { degerSorusu } from "./deger-sorusu";
-import { isAnlatiyor, isUyarilari } from "./is-uyarisi";
+import { agirUyarilar, isAnlatiyor, isUyarilari } from "./is-uyarisi";
 import { sohbetCumlesi } from "./sohbet";
 import { atlatmaIsrari, atlatmaIstegi, elektrikDogaclama } from "./atlatma";
 import { denendiBildirimi } from "./denendi";
@@ -1565,6 +1566,26 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       adimli.d = yeniden.d;
       adimli.parcalar = yeniden.parcalar;
     }
+    // Tehlikeyi önleyen söz (kendiliğinden hareket, geri takma, fişten sonra yapılacak iş) kılavuzdan korunur (emniyet-adimi.ts).
+    const emniyetli = adimli ? emniyetAdimlariniKoru(adimli.parcalar, adimli.d, loaded.chunks, birlestir) : null;
+    if (emniyetli && adimli) {
+      if (emniyetli.siraHatasi) {
+        // İş enerji kesilmeden önce yazılı ve yeri değiştirilemiyor: cevap bu hâliyle gösterilmez.
+        deps.izle?.("dayanak_red");
+        deps.tani?.("red", `iş enerji kesmeden önce: ${JSON.stringify(emniyetli.siraHatasi)}`);
+        return { ok: false, atilan: [emniyetli.siraHatasi], sayilar: [] };
+      }
+      if (emniyetli.tasinan.length > 0) {
+        d = adimli.d = emniyetli.d;
+        adimli.parcalar = emniyetli.parcalar;
+        deps.tani?.("sirasi_duzelen", JSON.stringify(emniyetli.tasinan));
+      }
+      if (emniyetli.eklenen.length > 0) {
+        adimli.d = emniyetli.d;
+        adimli.parcalar = emniyetli.parcalar;
+        adimli.eklenen.push(...emniyetli.eklenen);
+      }
+    }
     const sirasiz = yeniden?.duzeltilemeyen ?? sirali?.duzeltilemeyen ?? [];
     if (adimli && adimli.eklenen.length > 0) {
       d = adimli.d;
@@ -2258,6 +2279,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     }
   }
   let isinUyarisi = false;
+  // Uyarının yalnız adını gösteren cümle ("(caution) this work poses a risk of electric shock.") ardındaki önlemle birlikte
+  // gösterilir ("Be sure to remove the fuses after LED 3 has completely gone out", JUKI).
+  gosterilen = gosterilen.map((u) => {
+    const c = loaded.chunks.find((x) => x.id === u.parcaId);
+    const tam = c && agirUyarilar(c).find((x) => x.uyari.gosterim && x.uyari.metin === u.metin)?.uyari;
+    return tam && tam.gosterim!.length > (u.gosterim ?? u.metin).length ? { ...u, gosterim: tam.gosterim } : u;
+  });
   // Sorulan işin ağır yaralanma uyarısı (is-uyarisi.ts): cevap yalnız bir değer verse de kullanıcı işi yapıyor. Aynı uyarı
   // (ya da onu içeren) zaten gösterilenler arasındaysa eklenmez; en çok bir uyarı ekler, gösterilenlerin hiçbirini düşürmez.
   if (grounded) {
