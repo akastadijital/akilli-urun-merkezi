@@ -283,6 +283,16 @@ export default function SiteAnaSayfa() {
         </div>
       </section>
 
+      {/* Doğal taş ihracatçıları ayrı sayfaya: ana sayfanın makine odağı dağılmaz. */}
+      <aside className="border-t border-[var(--cizgi)] bg-white">
+        <p className="mx-auto max-w-6xl px-5 py-4 text-[var(--grafit-2)]">
+          Mermer ya da doğal taş mı ihraç ediyorsunuz?{" "}
+          <Link href="/dogal-tas" className="inline-flex min-h-11 items-center font-medium text-[var(--makine)] underline underline-offset-4">
+            Taş showroom&apos;unu görün
+          </Link>
+        </p>
+      </aside>
+
       {/* Kapanış */}
       <section aria-labelledby="kapanis" className="border-t border-[var(--cizgi)]">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-16 md:flex-row md:items-center md:justify-between">

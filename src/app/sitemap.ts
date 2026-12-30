@@ -4,5 +4,8 @@ import { SITE_URL } from "./(site)/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   if (!SITE_URL) return [];
-  return [{ url: `${SITE_URL}/`, changeFrequency: "monthly", priority: 1 }];
+  return [
+    { url: `${SITE_URL}/`, changeFrequency: "monthly", priority: 1 },
+    { url: `${SITE_URL}/dogal-tas`, changeFrequency: "monthly", priority: 0.7 },
+  ];
 }
