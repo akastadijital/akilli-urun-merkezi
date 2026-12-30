@@ -32,15 +32,17 @@ docker compose up -d --build
 ```
 HTTPS sertifikası kendiliğinden alınır ve yenilenir. Müşterinin kendi alan adı (`qr.firma.com`) için de ek iş yoktur: DNS'i sunucuya yönelir ve panelde kaydedilirse sertifikası ilk açılışta alınır.
 
-- **Güncelleme:** yeni migration varsa önce CANLI SQL Editor'da uygula, sonra `git pull && docker compose up -d --build`.
+- **Güncelleme:** `git checkout main && git pull && docker compose up -d --build`.
+- **Yeni migration varsa** güncellemeden önce CANLI SQL Editor'da çalıştır, sonuna kaydını ekle (dosya adındaki sayı ve ad), yoksa panel eksik gösterir:
+  `insert into supabase_migrations.schema_migrations (version, name) values ('<sayı>', '<ad>');`
 - **Geri dönüş:** `git checkout <önceki sürümün kısa kodu> && docker compose up -d --build`.
 - **Günlük:** `docker compose logs -f uygulama`.
 
 ## 5. Duman testi
 ```powershell
-npm run canli '--' duman https://<alan-adi> --canli --sohbet
+npm run canli '--' duman https://<alan-adi> --canli
 ```
-**Doğru mu:** son satır GEÇTİ. HTTPS, güvenlik başlıkları, panel parolası, site haritasının alan adı ve sohbet denetlenir; kredi harcamaz.
+**Doğru mu:** son satır GEÇTİ. HTTPS, güvenlik başlıkları, panel parolası, ve site haritasının alan adı denetlenir. Asistan ve servis anahtarı henüz denenmiş değildir: yayında ürün olunca 7. bölümde denenir.
 
 ## 6. CANLI masaüstü uygulaması
 TEST uygulamasıyla yan yana kurulan ayrı bir uygulamadır; anahtarları ve yedekleri ayrı durur. GitHub → Settings → Secrets and variables → Actions → **Variables** (secret değil, servis anahtarı buraya girmez):
@@ -51,13 +53,13 @@ TEST uygulamasıyla yan yana kurulan ayrı bir uygulamadır; anahtarları ve yed
 | `CANLI_SUPABASE_URL` | CANLI projenin adresi |
 | `CANLI_SUPABASE_PUBLISHABLE` | CANLI projenin yayınlanabilir anahtarı |
 
-Sonraki sürümde Releases'te `akilli-urun-merkezi-canli-setup-….exe` de çıkar. Adres yanlış biçimdeyse ya da TEST'i gösteriyorsa derleme bilerek durur. Kur, CANLI servis anahtarını gir. **Doğru mu:** üst çubukta `CANLI` yazar.
+Sonra Actions → **Masaüstü sürümü** → **Run workflow** (main). Bitince Releases'te `akilli-urun-merkezi-canli-setup-….exe` de çıkar. Adres yanlış biçimdeyse ya da TEST'i gösteriyorsa derleme bilerek durur. Kur; CANLI servis anahtarını, GitHub belirtecini (`BASLA.md`, Masaüstü uygulaması 3. adım) ve Anthropic anahtarını gir. **Doğru mu:** üst çubukta `CANLI` yazar.
 
 ## 7. İlk müşteri (hedef 48 saat)
 1. Kılavuz PDF ya da Word, logo, ürün fotoğrafı ve servis numarası gelir. Firmalar → **Yeni firma**.
 2. Taranmış kılavuzda sayfaları görüntüsüyle karşılaştır; en uzun iş budur.
 3. Kontrol adımını bitir, onay bağlantısını üreticiye gönder. Reddederse 3. adımda PDF'i değiştir.
-4. Onaydan sonra yayındaki ürünle bir kez daha: `npm run canli '--' duman https://<alan-adi> --urun <urun> --canli --sohbet`.
+4. Onaydan sonra yayındaki ürünle bir kez daha (sohbet de denenir, kredi harcamaz): `npm run canli '--' duman https://<alan-adi> --urun <urun> --canli --sohbet`.
 5. Tek bir QR bas, iki farklı telefonla (mobil veriyle) okut: sayfa, PDF, asistan, "Servise ulaşın". Sonra toplu baskı.
 
 **İlk taş ihracatçısı:** panel → **Taş showroom**. Firma, plakalar (fotoğraf, ölçü, stok, isteğe bağlı fiyat), etiketler. Plaka QR'ını da önce tek tane basıp okut.

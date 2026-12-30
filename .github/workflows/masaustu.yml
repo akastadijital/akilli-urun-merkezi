@@ -52,6 +52,8 @@ jobs:
               uc=$(git rev-parse origin/main)
               echo "son sürüm: $tag ($son), main: $uc"
               if [ -n "$son" ] && [ "$son" = "$uc" ]; then atla=true; fi
+              # CANLI açıkken son sürümde CANLI paketi yoksa (iş düştü ya da değişkenler yeni tanımlandı) yeniden derlenir.
+              if [ -n "${{ vars.CANLI_SUPABASE_URL }}" ] && ! gh release view "$tag" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -qx canli.yml; then atla=false; fi
             else
               echo "Henüz sürüm yok, derlenecek."
             fi
@@ -130,4 +132,11 @@ jobs:
       - name: Paketle ve GitHub Releases'e yayımla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Aksi hâlde 2 saatten eski sürüme yükleme sessizce atlanır ve iş yeşil görünür.
+          EP_GH_IGNORE_TIME: "true"
         run: npm run paketle:canli --prefix masaustu -- --publish always
+      - name: CANLI paketi sürümde mi
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release view "v0.1.${{ github.run_number }}" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -qx canli.yml

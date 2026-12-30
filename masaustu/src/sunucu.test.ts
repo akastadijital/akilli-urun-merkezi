@@ -56,11 +56,13 @@ describe("ortam", () => {
     for (const m of ["", "null", "{", '{"ortam":"CANLI"}']) expect(yapilandirmaOku(m).ortam).toBe("test");
   });
   it("CANLI derlemesi eksik ya da TEST'e bakan adresle durur", () => {
-    const e = { MASAUSTU_ORTAM: "canli", SITE_URL: "https://ornek.com", NEXT_PUBLIC_SUPABASE_URL: "https://c", NEXT_PUBLIC_SUPABASE_ANON_KEY: "k", TEST_SUPABASE_URL: "https://t" };
+    const e = { MASAUSTU_ORTAM: "canli", SITE_URL: "https://ornek.com", NEXT_PUBLIC_SUPABASE_URL: "https://c", NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_k", TEST_SUPABASE_URL: "https://t" };
     expect(yapilandirma(e)).toEqual({ ortam: "canli", supabaseUrl: "https://c", siteUrl: "https://ornek.com" });
     for (const SITE_URL of ["", "http://ornek.com", "https://ornek.com/", "https://ornek.com/x", "ornek.com", "https://localhost"]) expect(() => yapilandirma({ ...e, SITE_URL })).toThrow(/SITE_URL/);
     expect(() => yapilandirma({ ...e, TEST_SUPABASE_URL: "https://c/" })).toThrow(/TEST/);
-    expect(() => yapilandirma({ ...e, NEXT_PUBLIC_SUPABASE_ANON_KEY: "" })).toThrow();
+    const jwt = (role: string) => `a.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.b`;
+    for (const k of ["", "sb_secret_x", jwt("service_role")]) expect(() => yapilandirma({ ...e, NEXT_PUBLIC_SUPABASE_ANON_KEY: k })).toThrow(/yayinlanabilir/);
+    expect(yapilandirma({ ...e, NEXT_PUBLIC_SUPABASE_ANON_KEY: jwt("anon") }).ortam).toBe("canli");
     expect(yapilandirma({ ...e, MASAUSTU_ORTAM: undefined })).toMatchObject({ ortam: "test", siteUrl: "" });
   });
 });
