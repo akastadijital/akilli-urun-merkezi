@@ -1334,3 +1334,32 @@ describe("teslim kaydı (A): deliveries", () => {
     await expect(asAnon(() => ekle("r1", ["A-9"]))).rejects.toThrow();
   });
 });
+
+describe("firmaya teslim (A): handovers", () => {
+  const ekle = (icerik: string, zaman = "2026-12-30T10:00:00Z") =>
+    db.query(`insert into handovers (company_id, handed_at, contents) select id, '${zaman}', ${icerik} from companies where slug = 'firma-teslim' returning id`);
+  const kayitlar = async () =>
+    (await db.query<{ action: string; company_slug: string; changes: Record<string, unknown> }>("select action, company_slug, changes from change_log where entity = 'handovers' order by id")).rows;
+
+  beforeAll(async () => {
+    await db.exec("insert into companies (slug, name) values ('firma-teslim', 'Firma Teslim')");
+  });
+
+  it("teslim ve geri alınması değişiklik kaydına içeriğiyle düşer; boş içerik ve aynı an reddedilir", async () => {
+    await ekle("array['pk · TR · r1']");
+    await expect(ekle("array['pk · TR · r1']")).rejects.toThrow();
+    await expect(ekle("'{}'", "2026-12-31T10:00:00Z")).rejects.toThrow();
+    await db.exec("delete from handovers");
+    const k = await kayitlar();
+    expect(k.map((x) => [x.action, x.company_slug, x.changes.contents])).toEqual([
+      ["insert", "firma-teslim", [null, ["pk · TR · r1"]]],
+      ["delete", "firma-teslim", [["pk · TR · r1"], null]],
+    ]);
+  });
+
+  it("anon göremez ve yazamaz", async () => {
+    await ekle("array['pk · TR · r1']");
+    expect(await asAnon(async () => (await db.query("select 1 from handovers").catch(() => ({ rows: [] }))).rows)).toEqual([]);
+    await expect(asAnon(() => ekle("array['x']", "2027-01-01T10:00:00Z"))).rejects.toThrow();
+  });
+});
