@@ -58,7 +58,7 @@ it("kılavuzu olmayan ürün: yalnızca 3D sekmesi; 3D de yoksa kılavuz ve asis
 });
 
 it("okuyucu: Arapça sayfada İngilizce kılavuz; uyarı Arapça ve sağdan sola, metin İngilizce", () => {
-  const t = { icindekiler: "i", sayfa: "صفحة", hataKodlari: "h", risk: "خطر", yukleniyor: "", yuklenemedi: "" };
+  const t = { icindekiler: "i", sayfa: "صفحة", hataKodlari: "h", risk: "خطر", yukleniyor: "", yuklenemedi: "", tekrar: "" };
   const hazir = { revizyon: "", hataKodlari: [], bolumler: [{ no: 1, baslik: "Blade", sayfa: 3, parcalar: [{ sayfa: 3, risk: true, metin: "" }] }] };
   const h = renderToStaticMarkup(createElement(KilavuzOkuyucu, { hazir, revizyon: "", dil: "en", yon: "ltr", sayfaDili: "ar", sayfaYon: "rtl", t }));
   expect(h).toContain('<ol lang="en" dir="ltr"');

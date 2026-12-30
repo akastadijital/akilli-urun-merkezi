@@ -2,7 +2,6 @@
 // Sahip: B. Sihirbaz adım 5 (ürün başına): aktarılan taslak kılavuzda uyarısız tehlikeli adımlar (uyarı ekle ya da
 // "gerek yok"), risk işaretli bölümler, paket uyarıları ("üreticiye sor") ve hata kodları. Her madde işaretlenmeden
 // (ya da uyarısı eklenmeden) Devam kapalı.
-import Link from "next/link";
 import { useId, useState } from "react";
 import type { KontrolMaddesi } from "@/modules/kurulum/akis";
 import { Kisalt } from "../../_panel/Parcalar";
@@ -23,14 +22,12 @@ export function KontrolAdimi({
   guncelleme,
   maddeler,
   isaretli,
-  geri,
 }: {
   firma: string;
   urun: string;
   guncelleme: string;
   maddeler: KontrolMaddesi[];
   isaretli: string[];
-  geri: string;
 }) {
   const { durum, bekliyor, onSubmit } = useFormGonder(kontrolKaydet);
   const [secili, setSecili] = useState(() => new Set(isaretli.filter((a) => maddeler.some((m) => m.anahtar === a))));
@@ -135,9 +132,9 @@ export function KontrolAdimi({
           <button type="submit" name="islem" value="kaydet" disabled={bekliyor} className={IKINCIL_DUGME}>
             İşaretleri kaydet
           </button>
-          <Link href={geri} className={IKINCIL_DUGME}>
-            Geri
-          </Link>
+          <button type="submit" name="islem" value="geri" disabled={bekliyor} className={IKINCIL_DUGME}>
+            Kaydet ve geri dön
+          </button>
         </div>
         {!hepsi && (
           <p className={`-mt-4 text-sm ${SOLUK}`}>

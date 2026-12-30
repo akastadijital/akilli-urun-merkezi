@@ -20,7 +20,6 @@ const ciz = (oneriler = {}) =>
       guncelleme: "g",
       maddeler: kontrolMaddeleri(icerik, [], { dil: "tr", oneriler }),
       isaretli: [],
-      geri: "/geri",
     }),
   );
 

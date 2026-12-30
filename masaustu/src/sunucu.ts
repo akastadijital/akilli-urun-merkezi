@@ -38,11 +38,15 @@ export function sunucuOrtami(a: Anahtarlar, s: SunucuAyari): Record<string, stri
   return o;
 }
 
-export function bosPortBul(): Promise<number> {
+/**
+ * `tercih`: önceki açılışın portu. Tarayıcı deposu (yarım kalan metin denetimi) adrese bağlıdır; port değişirse kaybolur.
+ * O port doluysa boş bir port seçilir.
+ */
+export function bosPortBul(tercih = 0): Promise<number> {
   return new Promise((coz, hata) => {
     const sunucu = createServer();
-    sunucu.once("error", hata);
-    sunucu.listen(0, "127.0.0.1", () => {
+    sunucu.once("error", (e) => (tercih ? coz(bosPortBul()) : hata(e)));
+    sunucu.listen(tercih, "127.0.0.1", () => {
       const adres = sunucu.address();
       if (!adres || typeof adres === "string") {
         sunucu.close();

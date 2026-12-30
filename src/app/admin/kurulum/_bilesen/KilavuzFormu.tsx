@@ -1,7 +1,9 @@
 "use client";
 // Sahip: B. Sihirbaz adım 3 (ürün başına): kılavuz dili, revizyonu, yayın tarihi ve PDF'i (Word de seçilebilir, KilavuzDosyasi).
+import Link from "next/link";
 import { useState } from "react";
 import { DILLER, DIL_ADI } from "@/modules/kurulum/form";
+import { Uyari } from "../../_panel/Parcalar";
 import { BAGLANTI } from "../../_panel/stil";
 import { kilavuzKaydet } from "../eylemler";
 import { Alan, Dugmeler, GIRDI, GenelHata, alanAria, useFormGonder } from "./alanlar";
@@ -19,13 +21,18 @@ export function KilavuzFormu({
   urun,
   guncelleme,
   mevcut,
+  aktarildi = false,
   geri,
+  ileri,
 }: {
   firma: string;
   urun: string;
   guncelleme: string;
   mevcut?: KilavuzMevcut;
+  /** Taslak veritabanında: PDF ve tarih düzeltilebilir, dil ve revizyon değişmez. */
+  aktarildi?: boolean;
   geri: string;
+  ileri: string;
 }) {
   const { durum, bekliyor, onSubmit } = useFormGonder(kilavuzKaydet);
   const [ceviriyor, setCeviriyor] = useState(false);
@@ -36,10 +43,19 @@ export function KilavuzFormu({
       <input type="hidden" name="urun" value={urun} />
       <input type="hidden" name="guncelleme" value={guncelleme} />
       <GenelHata durum={durum} />
+      {aktarildi && (
+        <Uyari baslik="Bu kılavuz aktarıldı, henüz yayında değil">
+          PDF&apos;i ya da tarihi değiştirirseniz üreticiye gönderdiğiniz onay bağlantısı kapanır; işleme ve kontrol yeniden yapılır,
+          elle eklediğiniz uyarılar silinir.
+          <Link href={ileri} className={`mt-2 flex min-h-11 items-center underline ${BAGLANTI}`}>
+            Değiştirmeden işleme adımına geç
+          </Link>
+        </Uyari>
+      )}
 
       <Alan ad="dil" etiket="Kılavuz dili" hata={h.dil}>
         <select {...alanAria("dil", h.dil)} defaultValue={mevcut?.dil ?? "tr"} className={GIRDI}>
-          {DILLER.map((d) => (
+          {(aktarildi && mevcut ? DILLER.filter((d) => d === mevcut.dil) : DILLER).map((d) => (
             <option key={d} value={d}>
               {DIL_ADI[d]}
             </option>
@@ -47,7 +63,7 @@ export function KilavuzFormu({
         </select>
       </Alan>
       <Alan ad="revizyon" etiket="Revizyon" ipucu="Kılavuzda yazdığı gibi (ör. Rev. 3)." hata={h.revizyon}>
-        <input {...alanAria("revizyon", h.revizyon, true)} type="text" defaultValue={mevcut?.revizyon ?? ""} className={GIRDI} />
+        <input {...alanAria("revizyon", h.revizyon, true)} type="text" readOnly={aktarildi} defaultValue={mevcut?.revizyon ?? ""} className={GIRDI} />
       </Alan>
       <Alan ad="tarih" etiket="Yayın tarihi" hata={h.tarih}>
         <input {...alanAria("tarih", h.tarih)} type="date" defaultValue={mevcut?.tarih ?? ""} className={GIRDI} />

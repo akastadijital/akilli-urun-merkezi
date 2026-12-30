@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { safeHttpUrl } from "@/lib/export/html";
 import { defaultLocale, dict, dilAdi, kaynakDiliMi, sayfaDilleri, yon } from "@/lib/i18n";
+import { SISTEM_METNI } from "@/lib/sistem-metni";
 import type { OkuyucuKilavuz } from "@/lib/manual/okuyucu";
 import type { Company, Locale, ManualVersion, Product, SayfaDili } from "@/lib/types";
 import { BAYI_METNI, bayiTeklifi, type Bayi } from "@/modules/bayi/metin";
@@ -65,6 +66,12 @@ export function UrunEkrani({
   const whatsappHref = company?.serviceWhatsapp
     ? `https://wa.me/${company.serviceWhatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(t.serviceMessage(product.name, product.model))}`
     : null;
+  // Yalnız e-postası olan firmada da servis yolu kapanmaz.
+  const servisHref =
+    whatsappHref ??
+    (company?.serviceEmail
+      ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(`${t.contactService}: ${product.model}`)}&body=${encodeURIComponent(t.serviceMessage(product.name, product.model))}`
+      : null);
   const declarationHref = product.declarationUrl
     ? (safeHttpUrl(product.declarationUrl) ?? (product.declarationUrl === "#" ? "#" : null))
     : null;
@@ -83,7 +90,7 @@ export function UrunEkrani({
     yon: yon(kilavuzDili ?? dil),
     sayfaDili: dil,
     sayfaYon: yon(dil),
-    t: { icindekiler: t.contents, sayfa: t.page, hataKodlari: t.errorCodes, risk: t.riskSection, yukleniyor: t.manualLoading, yuklenemedi: t.manualFailed },
+    t: { icindekiler: t.contents, sayfa: t.page, hataKodlari: t.errorCodes, risk: t.riskSection, yukleniyor: t.manualLoading, yuklenemedi: t.manualFailed, tekrar: SISTEM_METNI[dil].tekrar },
   };
 
   // Çevrimdışı kayıt: yayındaki her dilin kılavuz HTML'i ve güvenlik föyü, gösterilen kılavuzun okuyucu verisi.
@@ -308,7 +315,7 @@ export function UrunEkrani({
           ucYuklenemedi: t.view3dFailed,
         }}
         demo={Boolean(demo)}
-        serviceHref={whatsappHref}
+        serviceHref={servisHref}
         serviceEmail={company?.serviceEmail || null}
         kartEtiketi={`AI · ${product.model}`}
         ornekSorular={demo?.ornekSorular}
@@ -316,8 +323,8 @@ export function UrunEkrani({
 
       <footer className="mt-auto flex flex-col items-center gap-1 px-4 py-4 text-center text-xs text-fg-muted">
         {!demo && <CevrimdisiKayit locale={dil} adresler={cevrimdisiAdresler} />}
-        {whatsappHref && (
-          <a href={whatsappHref} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-fg underline underline-offset-2">
+        {servisHref && (
+          <a href={servisHref} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-fg underline underline-offset-2">
             {t.contactService}
           </a>
         )}

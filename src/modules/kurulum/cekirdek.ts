@@ -90,6 +90,21 @@ export async function firmaGuncelle(
   }
 }
 
+/** Çekirdekteki ürünün fotoğrafı; ürün bu firmanın olmalı. */
+export async function urunFotografiYaz(firmaSlug: string, urunSlug: string, adres: string): Promise<{ tamam: true } | { tamam: false; neden: string }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { tamam: false, neden: ANAHTAR_YOK };
+  try {
+    const f = await sb.from("companies").select("id").eq("slug", firmaSlug).maybeSingle();
+    if (f.error) throw f.error;
+    const r = await sb.from("products").update({ image_url: adres }).eq("slug", urunSlug).eq("company_id", f.data?.id ?? "").select("slug");
+    if (r.error) throw r.error;
+    return (r.data ?? []).length > 0 ? { tamam: true } : { tamam: false, neden: "Ürün veritabanında bulunamadı." };
+  } catch {
+    return { tamam: false, neden: ULASILAMADI };
+  }
+}
+
 /** Sunucu anahtarı tanımlı mı (yazma ekranları anahtarsız kapalı gösterilir). */
 export const servisVar = (): boolean => getServiceSupabase() !== null;
 

@@ -4,7 +4,7 @@ const servis = vi.hoisted(() => ({ istemci: null as unknown }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
 
 import type { Paket } from "@/lib/manual/paket";
-import { cekirdekFirma, cekirdekUrunFirmasi, firmaGuncelle, kilavuzAktar, kilavuzDurumu, kilavuzYayinla, taslakIcerik } from "./cekirdek";
+import { cekirdekFirma, cekirdekUrunFirmasi, firmaGuncelle, kilavuzAktar, kilavuzDurumu, kilavuzYayinla, taslakIcerik, urunFotografiYaz } from "./cekirdek";
 
 type Yanit = { data: unknown; error: { code?: string; message: string } | null };
 
@@ -262,5 +262,19 @@ describe("firmaGuncelle", () => {
     expect((await firmaGuncelle("f", { logo_url: "b" })).tamam).toBe(false);
     servis.istemci = sahte({ hata: true });
     expect(await firmaGuncelle("f", { logo_url: "b" })).toEqual({ tamam: false, neden: "Veritabanına ulaşılamadı" });
+  });
+});
+
+describe("urunFotografiYaz", () => {
+  it("yalnızca kendi firmasının ürününe yazar", async () => {
+    const urunler = [
+      { slug: "u", company_id: "1", image_url: null as string | null },
+      { slug: "baska", company_id: "2", image_url: null as string | null },
+    ];
+    servis.istemci = sahte({ tablolar: { companies: [{ id: "1", slug: "f" }], products: urunler } });
+    expect(await urunFotografiYaz("f", "u", "https://y/a.jpg")).toEqual({ tamam: true });
+    expect(await urunFotografiYaz("f", "baska", "https://y/a.jpg")).toMatchObject({ tamam: false });
+    expect(await urunFotografiYaz("yok", "u", "https://y/b.jpg")).toMatchObject({ tamam: false });
+    expect(urunler.map((u) => u.image_url)).toEqual(["https://y/a.jpg", null]);
   });
 });

@@ -17,7 +17,8 @@ export interface TeslimUrunu {
   model3d: Uint8Array | null;
   /** Uyum dosyası (HTML); yoksa pakete girmez */
   uyum?: string;
-  qr: Uint8Array;
+  /** Kalıcı adres yoksa null: açılmayan QR müşterinin eline geçmez. */
+  qr: Uint8Array | null;
 }
 export interface TeslimFirmasi {
   slug: string;
@@ -73,7 +74,7 @@ export function teslimDosyalari(f: TeslimFirmasi, urunler: TeslimUrunu[], tarih:
       `${kok}/index.html`,
       sayfa(ilk, `${u.ad} ${u.model}`, `<p><a href="../../c/${f.slug}/index.html">${esc(f.ad)}</a></p>\n<h1>${esc(u.ad)} ${esc(u.model)}</h1>\n${guncel}\n${eski ? `<details>\n<summary>${esc(dict[ilk].previousRevisions)}</summary>\n${eski}\n</details>\n` : ""}${iletisim ? `<ul style="margin-top:2rem">\n${iletisim}\n</ul>` : ""}`),
     );
-    yaz(`qr/${u.slug}.png`, u.qr);
+    if (u.qr) yaz(`qr/${u.slug}.png`, u.qr);
     if (u.uyum) yaz(`uyum/${u.slug}.html`, u.uyum);
     if (u.model3d) yaz(`3d/${u.slug}.glb`, u.model3d);
   }
@@ -90,7 +91,7 @@ export function teslimDosyalari(f: TeslimFirmasi, urunler: TeslimUrunu[], tarih:
       "  index.html           ürün listesi",
       "  p/<ürün>/            ürünün kılavuzları (HTML, PDF), güvenlik föyü ve önceki revizyonları",
       "  c/<firma>/           firma QR'ının açtığı liste",
-      "  qr/                  ürün QR etiketleri (PNG)",
+      ...(f.kok ? ["  qr/                  ürün QR etiketleri (PNG)"] : []),
       "  3d/                  3D modeller (GLB)",
       ...(urunler.some((u) => u.uyum) ? ["  uyum/                2023/1230 uyum dosyaları (sizin kaydınız için; web sunucusuna koymayın)"] : []),
       "",
@@ -98,7 +99,7 @@ export function teslimDosyalari(f: TeslimFirmasi, urunler: TeslimUrunu[], tarih:
       "  uyum/ dışındaki klasör ve dosyaları web sunucusunun köküne kopyalayın. Veritabanı ya da program gerekmez.",
       f.kok
         ? `  Basılı QR'lar ${f.kok}/p/<ürün> adresini açar. Etiketler yalnızca bu alan adı yeni sunucuya yönlendirilirse çalışmaya devam eder.`
-        : "  QR etiketleri henüz kalıcı bir adres taşımıyor; basmayın.",
+        : "  Kalıcı adres henüz tanımlı olmadığı için QR etiketleri bu pakette yok.",
       "",
       "Yapay zekâ asistanı, 3D görüntüleyici ve ölçüm sunucu hizmetidir; bu pakette yoktur.",
       "",

@@ -159,12 +159,10 @@ test("/admin/kurulum/<firma> 8. adım (QR) anahtarsız: neden gösterilir, taşm
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
-test("QR rotası anahtarsız da PNG döner (indirme); geçersiz adres 400; kimliksiz 401", async ({ request, baseURL }) => {
+test("QR rotası site adresi yokken 409 (açılmayan QR verilmez); geçersiz adres 400; kimliksiz 401", async ({ request, baseURL }) => {
   const r = await request.get("/admin/kurulum/ornek-makine/qr/pk-200");
-  expect(r.status()).toBe(200);
-  expect(r.headers()["content-type"]).toBe("image/png");
-  expect(r.headers()["content-disposition"]).toBe('attachment; filename="pk-200-qr.png"');
-  expect((await r.body()).subarray(1, 4).toString("ascii")).toBe("PNG");
+  expect(r.status()).toBe(409);
+  expect(await r.text()).toContain("Site adresi tanımlı değil");
   expect((await request.get("/admin/kurulum/ornek-makine/qr/PK_200")).status()).toBe(400);
   const kimliksiz = await fetch(`${baseURL}/admin/kurulum/ornek-makine/qr/pk-200`, { redirect: "manual" });
   expect(kimliksiz.status).toBe(401);

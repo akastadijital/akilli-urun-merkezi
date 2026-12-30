@@ -2,6 +2,8 @@
 // Kişisel veri: mesaj kullanıcının KENDİ WhatsApp'ında açılır, kullanıcı görüp kendisi gönderir; bizim sunucumuza gitmez,
 // hiçbir yerde saklanmaz. Soru metni yalnızca kullanıcının yazdığıdır; özet sunucunun kişisel veri içermeyen arıza özetidir.
 
+import { numaraEkle } from "@/modules/talep/numara";
+
 export interface ServisEki {
   /** Servise aktarılan cevaptan önceki kullanıcı sorusu */
   soru?: string;
@@ -19,8 +21,8 @@ const tekSatir = (s: string) => s.replace(/\s+/g, " ").trim();
 const kirp = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 /**
- * WhatsApp bağlantısıysa (https://wa.me/<numara>?text=…) metnin sonuna soru, özet ve ürün adresini ekler.
- * Başka bağlantı (mailto, tel…) ya da bozuk adres aynen döner; ek boşsa da aynen döner.
+ * WhatsApp (https://wa.me/<numara>?text=…) ya da e-posta bağlantısında metnin sonuna soru, özet ve ürün adresini ekler.
+ * Başka bağlantı (tel…) ya da bozuk adres aynen döner; ek boşsa da aynen döner.
  */
 export function servisBaglantisi(temel: string | null | undefined, ek: ServisEki): string | null {
   if (!temel) return null;
@@ -30,7 +32,8 @@ export function servisBaglantisi(temel: string | null | undefined, ek: ServisEki
   } catch {
     return temel;
   }
-  if (url.protocol !== "https:" || url.hostname !== "wa.me" || !/^\/\d+$/.test(url.pathname)) return temel;
+  const eposta = url.protocol === "mailto:";
+  if (!eposta && (url.protocol !== "https:" || url.hostname !== "wa.me" || !/^\/\d+$/.test(url.pathname))) return temel;
 
   const satirlar: string[] = [];
   const soru = ek.soru ? tekSatir(ek.soru) : "";
@@ -39,6 +42,7 @@ export function servisBaglantisi(temel: string | null | undefined, ek: ServisEki
   if (ozet) satirlar.push(`${ek.etiket.ozet}: ${kirp(ozet, SORU_SINIRI)}`);
   if (ek.adres && /^https?:\/\//.test(ek.adres)) satirlar.push(`${ek.etiket.adres}: ${ek.adres}`);
   if (satirlar.length === 0) return temel;
+  if (eposta) return numaraEkle(temel, kirp(satirlar.join("\n"), METIN_SINIRI).replace(/\n/g, "\r\n"));
 
   const ilk = url.searchParams.get("text") ?? "";
   const metin = kirp([ilk, ...satirlar].filter(Boolean).join("\n"), METIN_SINIRI);

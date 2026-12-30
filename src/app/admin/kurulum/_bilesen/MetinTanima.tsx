@@ -3,6 +3,7 @@
 // üstündedir. Bütün sayfalar karşılaştırılıp işaretlenmeden metin kullanılmaz: motorun emin olduğu yanlış sayılar olabiliyor.
 import { useEffect, useRef, useState } from "react";
 import { metinKatmaniEkle } from "@/lib/manual/metin-katmani";
+import { PDF_KUCULTME, PDF_SINIRI } from "@/modules/kurulum/sinir";
 import { isaret, type TaninanSatir } from "@/modules/kurulum/tanima";
 import { CIZGI, MUREKKEP, SOLUK, YUZEY } from "../../_panel/stil";
 import { ANA_DUGME, GIRDI, IKINCIL_DUGME } from "./alanlar";
@@ -12,17 +13,26 @@ type Denetim = { metinler: string[]; ek: string; tamam: boolean };
 type Kayit = Record<number, Denetim>;
 
 const ANAHTAR = "metin-tanima:";
-/** Yarım kalan denetim bu bilgisayarda saklanır (yalnızca son dosya); aynı PDF yeniden seçilince sürer. */
+/** Yarım kalan denetim bu bilgisayarda saklanır; aynı PDF yeniden seçilince sürer. */
 async function kayitAnahtari(dosya: Blob, dil: string) {
   const o = new Uint8Array(await crypto.subtle.digest("SHA-256", await dosya.arrayBuffer()));
   return `${ANAHTAR}${dil}:${[...o.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 function kayitOku(anahtar: string): Kayit {
   try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith(ANAHTAR) && k !== anahtar) localStorage.removeItem(k);
     return JSON.parse(localStorage.getItem(anahtar) ?? "{}") as Kayit;
   } catch {
     return {};
+  }
+}
+
+/** Başka kılavuzların yarım denetimi silinmez: yer yoksa kullanıcıya söylenir. */
+function kayitYaz(anahtar: string, deger: string): boolean {
+  try {
+    localStorage.setItem(anahtar, deger);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -109,6 +119,7 @@ export function MetinTanima({ dosya, sayfalar, dil, hazir, vazgec }: { dosya: Fi
   const [sira, setSira] = useState(0);
   const [hata, setHata] = useState("");
   const [yaziyor, setYaziyor] = useState(false);
+  const [saklanamadi, setSaklanamadi] = useState(false);
   const anahtar = useRef("");
 
   useEffect(() => {
@@ -140,12 +151,8 @@ export function MetinTanima({ dosya, sayfalar, dil, hazir, vazgec }: { dosya: Fi
   const degis = (n: number, d: Denetim) => {
     const yeni = { ...denetim, [n]: d };
     setDenetim(yeni);
-    try {
-      // Henüz okunmamış sayfaların eski kaydı ezilmesin.
-      localStorage.setItem(anahtar.current, JSON.stringify({ ...kayitOku(anahtar.current), ...yeni }));
-    } catch {
-      // Yer yoksa denetim yalnızca bu pencerede durur.
-    }
+    // Henüz okunmamış sayfaların eski kaydı ezilmesin.
+    setSaklanamadi(!kayitYaz(anahtar.current, JSON.stringify({ ...kayitOku(anahtar.current), ...yeni })));
   };
 
   const okundu = Object.keys(okunan).length;
@@ -159,6 +166,11 @@ export function MetinTanima({ dosya, sayfalar, dil, hazir, vazgec }: { dosya: Fi
       const katman = sayfalar.map((x) => katmanYap(okunan[x], denetim[x].metinler, denetim[x].ek));
       const pdf = await metinKatmaniEkle(new Uint8Array(await dosya.arrayBuffer()), katman);
       const sonuc = new File([pdf], dosya.name, { type: "application/pdf" });
+      if (sonuc.size > PDF_SINIRI) {
+        setHata(`Metin eklenince PDF 50 MB sınırını aştı. ${PDF_KUCULTME}`);
+        setYaziyor(false);
+        return;
+      }
       if (!(await metinTamMi(sonuc, katman))) throw new Error("eksik satır");
       hazir(sonuc);
     } catch {
@@ -177,6 +189,11 @@ export function MetinTanima({ dosya, sayfalar, dil, hazir, vazgec }: { dosya: Fi
         Asistan bu metinden cevap verir. İşaretli satırlara özellikle bakın; işaretsiz satırda da hata olabilir. Gereksiz satırı boş bırakın.
         Yarıda bırakırsanız aynı dosyayı yeniden seçince kaldığınız yerden sürer.
       </p>
+      {saklanamadi && (
+        <p role="alert" className="mt-3 text-sm text-[#b3261e] dark:text-[#f2b8b5]">
+          Bu bilgisayarda yer kalmadı: işaretleriniz yalnızca bu pencerede duruyor. Bitirip kaydetmeden sayfadan ayrılmayın.
+        </p>
+      )}
       {hata && (
         <p role="alert" className="mt-3 text-sm text-[#b3261e] dark:text-[#f2b8b5]">
           {hata}

@@ -170,7 +170,7 @@ async function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; ad
       {u.yeniRevizyon && !u.yayinda && <YeniSurumNotu firma={t.firmaSlug} urun={u.slug} guncelleme={t.guncelleme} />}
       {adim < 7 && u.yayinda && !u.kilavuz ? (
         <Yok neden="Ürün yayında. Yeni kılavuz sürümü firma sayfasından eklenir." />
-      ) : adim === 3 && u.kilitli && u.kilavuz ? (
+      ) : adim === 3 && u.yayinda && u.kilavuz ? (
         <KilavuzSaltOkunur u={u} ileri={baglanti(4)} />
       ) : adim === 3 ? (
         <KilavuzFormu
@@ -178,6 +178,8 @@ async function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; ad
           urun={u.slug}
           guncelleme={t.guncelleme}
           mevcut={u.kilavuz}
+          aktarildi={u.kilitli}
+          ileri={baglanti(4)}
           geri={yol(t.firmaSlug, "?adim=2")}
         />
       ) : adim === 4 ? (
@@ -186,10 +188,10 @@ async function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; ad
           urun={u}
           guncelleme={t.guncelleme}
           geri={baglanti(3)}
-          kontrol={u.kilitli ? baglanti(5) : undefined}
+          kontrol={u.kilitli && u.adim >= 5 ? baglanti(5) : undefined}
         />
       ) : adim === 5 ? (
-        <KontrolBolumu t={t} u={u} geri={baglanti(4)} />
+        <KontrolBolumu t={t} u={u} />
       ) : adim === 6 ? (
         <OnizlemeBolumu t={t} u={u} geri={baglanti(5)} ileri={u.adim >= 7 ? baglanti(7) : undefined} />
       ) : adim === 7 ? (
@@ -217,7 +219,7 @@ async function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; ad
   );
 }
 
-/** Aktarılmış ürünün kılavuz bilgisi (3. adım): kilitli, değiştirilemez. */
+/** Yayındaki ürünün kılavuz bilgisi (3. adım): kilitli, değiştirilemez. */
 function KilavuzSaltOkunur({ u, ileri }: { u: UrunTaslagi; ileri: string }) {
   const k = u.kilavuz!;
   return (
@@ -241,7 +243,7 @@ function KilavuzSaltOkunur({ u, ileri }: { u: UrunTaslagi; ileri: string }) {
         </dd>
       </dl>
       <p className={`mt-4 text-sm ${SOLUK}`}>
-        Paket aktarıldığı için kılavuz bilgileri kilitli. Yeni sürüm, yayından sonra firma sayfasından eklenir.
+        Kılavuz yayında, bilgileri kilitli. Yeni sürüm firma sayfasından eklenir.
       </p>
       <Link href={ileri} className={`mt-4 inline-flex min-h-11 items-center ${BAGLANTI} underline`}>
         İşleme adımına geç
@@ -296,7 +298,7 @@ async function OnizlemeBolumu({ t, u, geri, ileri }: { t: KurulumTaslagi; u: Uru
 }
 
 /** 5. adım: taslak kılavuzun içeriği veritabanından okunur, maddeler sunucuda hesaplanır. */
-async function KontrolBolumu({ t, u, geri }: { t: KurulumTaslagi; u: UrunTaslagi; geri: string }) {
+async function KontrolBolumu({ t, u }: { t: KurulumTaslagi; u: UrunTaslagi }) {
   if (!u.kilavuz || !u.kilitli) return <Yok neden="Önce paketi aktarın (4. adım)." />;
   const r = await taslakIcerik(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
   if (r.durum === "yok") return <Yok neden={r.neden} />;
@@ -311,7 +313,6 @@ async function KontrolBolumu({ t, u, geri }: { t: KurulumTaslagi; u: UrunTaslagi
         guncelleme={t.guncelleme}
         maddeler={maddeler}
         isaretli={Object.keys(u.kontrol ?? {})}
-        geri={geri}
       />
     </div>
   );
