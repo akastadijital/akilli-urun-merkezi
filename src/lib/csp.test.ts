@@ -27,6 +27,10 @@ describe("cspBaslik", () => {
     expect(uretim).not.toMatch(/\*(?!\.)/); // joker kaynak yok
   });
 
+  it("dokulu 3D model için bellekteki görsel (blob:) okunabilir", () => {
+    expect(yonerge(uretim, "connect-src")).toContain("blob:");
+  });
+
   it("geliştirmede yalnızca eval ve websocket eklenir", () => {
     const gel = cspBaslik(true);
     expect(yonerge(gel, "script-src")).toContain("'unsafe-eval'");

@@ -96,7 +96,7 @@ describe("3D model yükleme eylemi", () => {
     const r = await modelYukle({ adim: "bos" }, form({ ...temel, model: glb() }));
     expect(r.adim).toBe("tamam");
     if (r.adim !== "tamam") return;
-    expect(r.ozet).toMatch(/^5 parça, 60 üçgen/);
+    expect(r.ozet).toMatch(/^5 parça, 12\.916 üçgen/);
     expect(r.eksikParcalar).toEqual([]);
     expect(db.depo).toHaveLength(2);
     expect(db.depo[0]).toMatch(/^kaynak:ornek-makine\/3d\/[0-9a-f]{12}-pk-200-model\.glb$/);
