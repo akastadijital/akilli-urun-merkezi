@@ -19,6 +19,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    // 3D model dokunulana kadar kendiliğinden döner; konum karşılaştıran testler sabit sahne ister. Dönüşün kendisi
+    // e2e/viewer3d-studyo.spec.ts'te hareket açıkken sınanır.
+    contextOptions: { reducedMotion: "reduce" },
   },
   projects: [
     {

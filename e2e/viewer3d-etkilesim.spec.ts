@@ -207,7 +207,7 @@ test("veri tasarrufunda 3D kendiliğinden inmez: düğmede boyut, liste çalış
   const istekler: string[] = [];
   page.on("request", (r) => istekler.push(r.url()));
   await page.goto("/demo/ornek-makine/pk-200?sekme=3d");
-  const ac = page.getByRole("button", { name: "3D modeli aç (7 KB)" });
+  const ac = page.getByRole("button", { name: "3D modeli aç (334 KB)" });
   await expect(ac).toBeVisible();
   await expect(page.getByTestId("3d-ac")).toContainText("3D görünüm otomatik açılmadı");
   await page.waitForTimeout(1000);

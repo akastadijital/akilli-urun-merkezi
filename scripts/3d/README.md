@@ -39,4 +39,8 @@ npm run 3d -- hazirla <model.glb> <cikti.glb> [--etiketler ...] [--sadelestir 0.
 
 Neden meshopt/Draco değil: model-viewer bunlar için harici çözücü betiği (CDN) yükletir. `KHR_mesh_quantization` three.js'te yerleşik; ek istek, KVKK veya çevrimdışı riski yok.
 
-`ornek-model.mjs`: örnek (sahte) PK-200 modelini üretir (`public/3d/ornek-pk-200.glb`).
+`ornek-model.mjs`: örnek (sahte) PK-200 modelini üretir (`public/3d/ornek-pk-200.glb`). Boyut değişirse `katalog.ts`, `supabase/seed.sql` ve testteki sayılar da değişir. Ardından `ornek-poster.mjs <adres>`: modelin açılış karesi (`ornek-pk-200.webp`), model yüklenirken gösterilir.
+
+`studyo-isik.mjs`: bütün modellerin yansıttığı stüdyo ışığı (`public/3d/studyo.hdr`).
+
+**Yön:** görüntüleyicinin "Ön" düğmesi ve En × Boy × Yükseklik ölçüleri glTF kuralına göredir: +Y yukarı, makinenin önü +Z, eni X. CAD dosyası başka yöne bakıyorsa dışa aktarırken döndürün. **Malzeme:** metal gerçekçi görünsün diye metallik ve pürüz değerleri modelde olmalı; düz gri malzeme stüdyo ışığında da düz görünür.

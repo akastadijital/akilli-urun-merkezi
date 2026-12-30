@@ -1,15 +1,20 @@
 "use client";
 // Sahip: B. <model-viewer> ile 3D görünüm + parça seçici. AR yalnızca yerleştirme içindir.
 // Parça seçimi iki yoldan: modelde parçaya dokunmak (malzeme adı = parts.tag) ya da alttaki parça listesi.
-import { useEffect, useRef, useState, type HTMLAttributes, type Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from "react";
 import type { PartTag, ProductSlug } from "../../lib/contracts";
 import type { StokDurumu } from "../../lib/parca";
 import type { SayfaDili } from "../../lib/types";
 import { track } from "../olcum";
 import { TalepBaglantisi } from "../talep/TalepBaglantisi";
 import { ayirmaUygula, gorunurlukUygula, parcaCercevesi, sahneBul } from "./gorunurluk";
+import { KontrolCubugu } from "./KontrolCubugu";
 import type { Model3D } from "./katalog";
+import { ACILAR, olcuKoseleri, type Aci, type Olculer } from "./olcu";
+import { OlcuCizgileri } from "./OlcuCizgileri";
+import { STUDYO_FON, studyoIsigi } from "./studyo";
 import { teklifBaglantisi } from "./teklif";
+import { vurguUygula } from "./vurgu";
 
 type RGB = [number, number, number];
 type MvMaterial = { name: string; readonly emissiveFactor: RGB; setEmissiveFactor(rgb: RGB): void };
@@ -24,6 +29,12 @@ type MvElement = HTMLElement & {
   updateComplete: Promise<boolean>;
   requestUpdate(name: string, oldValue: unknown): void;
   model?: { materials: MvMaterial[] };
+  autoRotate: boolean;
+  turntableRotation: number;
+  resetTurntableRotation(theta?: number): void;
+  getDimensions(): { x: number; y: number; z: number };
+  getBoundingBoxCenter(): { x: number; y: number; z: number };
+  updateHotspot(h: { name: string; position: string }): void;
 };
 
 declare module "react" {
@@ -38,7 +49,16 @@ declare module "react" {
         "camera-controls"?: boolean;
         "touch-action"?: string;
         "shadow-intensity"?: string;
+        "shadow-softness"?: string;
+        "environment-image"?: string;
+        "tone-mapping"?: string;
+        exposure?: string;
+        "auto-rotate-delay"?: string;
+        "rotation-per-second"?: string;
+        "interaction-prompt"?: string;
         "camera-orbit"?: string;
+        "min-camera-orbit"?: string;
+        "max-camera-orbit"?: string;
         "ar-scale"?: string;
         a11y?: string;
         ref?: Ref<HTMLElement>;
@@ -261,7 +281,8 @@ export function Viewer3DIskelet({ locale }: { locale: SayfaDili }) {
         {t.baslik}
       </h2>
       <p className="mt-1 text-sm text-white/75">{t.ipucu}</p>
-      <div className="mt-3 aspect-square w-full animate-pulse rounded-md bg-ink-card motion-reduce:animate-none" />
+      <div className={`mt-3 aspect-square w-full animate-pulse rounded-lg motion-reduce:animate-none ${STUDYO_FON}`} />
+      <div className="mt-2 h-[106px] rounded-lg bg-ink-card sm:h-[54px]" />
       <p className="mt-3 min-h-6" />
       <h3 className="etiket mt-3 text-white/75">{t.parcalar}</h3>
       <div className="mt-2 min-h-11" />
@@ -271,9 +292,11 @@ export function Viewer3DIskelet({ locale }: { locale: SayfaDili }) {
 
 const IKINCIL =
   "min-h-11 rounded-md border border-white/25 px-3 text-sm font-medium hover:border-white/50";
-const VURGU: RGB = [0.35, 0.3, 0];
+const VURGU: RGB = [0, 0.05, 0.22];
 const SIFIR: RGB = [0, 0, 0];
-const ILK_YORUNGE = "35deg 70deg auto";
+const ILK_YORUNGE = ACILAR.izo;
+/** Model merkezli koordinat → model-viewer bağlantı noktası biçimi. */
+const konum = (v: { x: number; y: number; z: number }) => `${v.x}m ${v.y}m ${v.z}m`;
 /** Bu kadar pikselden fazla kayan basış sürüklemedir (döndürme): bıraktıktan sonra gelen click parça seçmez. */
 const SURUKLEME_PX = 8;
 
@@ -323,6 +346,7 @@ export function ModelViewer3D({
   olcum = true,
   hemenYukle = false,
   onAsistan,
+  onSecimKalkti,
 }: {
   model: Model3D;
   productSlug: ProductSlug;
@@ -336,6 +360,8 @@ export function ModelViewer3D({
   hemenYukle?: boolean;
   /** Verilirse seçili parçada "asistana sor" düğmesi çıkar (sohbet başka sekmede). */
   onAsistan?: () => void;
+  /** Seçim dışarıdan denetleniyorsa boşluğa dokununca çağrılır; verilmezse denetimli seçim 3D'den kaldırılamaz. */
+  onSecimKalkti?: () => void;
 }) {
   const t = METIN[locale];
   const ref = useRef<MvElement | null>(null);
@@ -354,12 +380,21 @@ export function ModelViewer3D({
   const ozgun = useRef<Map<string, RGB> | null>(null);
   const basma = useRef<{ x: number; y: number } | null>(null);
   const arSayildi = useRef(false);
+  const dokunuldu = useRef(false);
   // Gizlenen parçalar: kapalı gövdeli makinede panel gizlenince içteki parçaya dokunulabilir.
   const [gizli, setGizli] = useState<ReadonlySet<PartTag>>(new Set());
   const [gizlemeVar, setGizlemeVar] = useState(false);
   // Patlatılmış görünüm: 0 özgün model, 100 en çok ayrılmış.
   const [ayirma, setAyirma] = useState(0);
   const ayrildi = useRef(false);
+  const [isik, setIsik] = useState("neutral");
+  // Hazır açılardan hangisinde (kullanıcı döndürünce hiçbiri).
+  const [aci, setAci] = useState<Aci | null>("izo");
+  const [olculer, setOlculer] = useState<Olculer | null>(null);
+  const [olcuAcik, setOlcuAcik] = useState(false);
+  const [tam, setTam] = useState(false);
+  const [adYeri, setAdYeri] = useState<string | null>(null);
+  const cerceve = useRef<HTMLDivElement | null>(null);
 
   // Karar tarayıcıda (bağlantı bilgisi orada); ilk çizimden sonra.
   useEffect(() => {
@@ -374,8 +409,12 @@ export function ModelViewer3D({
     if (!yukle) return;
     let iptal = false;
     // WebGL yoksa kütüphane hiç indirilmez; açıklama ve liste gösterilir.
-    (webglVar() ? import("@google/model-viewer") : Promise.reject(new Error("WebGL yok")))
-      .then(() => !iptal && setHazir(true))
+    (webglVar() ? Promise.all([import("@google/model-viewer"), studyoIsigi()]) : Promise.reject(new Error("WebGL yok")))
+      .then(([, harita]) => {
+        if (iptal) return;
+        setIsik(harita);
+        setHazir(true);
+      })
       .catch(() => !iptal && setYuklenemedi(true));
     return () => {
       iptal = true;
@@ -391,6 +430,11 @@ export function ModelViewer3D({
     const yuklendi = () => {
       setModelYuklendi(true);
       setGizlemeVar(sahneBul(el) !== null);
+      // Kopya alınır: patlatılmış görünümde model-viewer kutuyu yeniden hesaplar, makinenin ölçüsü değişmez.
+      const [b, m] = [el.getDimensions(), el.getBoundingBoxCenter()];
+      setOlculer({ boyut: { x: b.x, y: b.y, z: b.z }, merkez: { x: m.x, y: m.y, z: m.z } });
+      // Kendiliğinden yavaş dönüş ilk dokunuşa kadar sürer; hareket azaltma açıksa hiç başlamaz.
+      el.autoRotate = !dokunuldu.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (sayildi) return;
       sayildi = true;
       if (olcum) track({ event: "view_3d", productSlug, locale });
@@ -417,6 +461,9 @@ export function ModelViewer3D({
     if (mats.length === 0) return;
     if (!ozgun.current) ozgun.current = new Map(mats.map((m) => [m.name, [...m.emissiveFactor] as RGB]));
     for (const m of mats) m.setEmissiveFactor(m.name === secili ? VURGU : (ozgun.current.get(m.name) ?? SIFIR));
+    const sahne = ref.current && sahneBul(ref.current);
+    if (sahne) vurguUygula(sahne, new Set(etiketlerListesi), secili);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- etiket listesi modelle sabit
   }, [secili, modelYuklendi]);
 
   // Gizli parçalar model yüklenince de uygulanır (model yeniden yüklenirse görünürlük sıfırlanır).
@@ -440,9 +487,108 @@ export function ModelViewer3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- etiket listesi modelle sabit
   }, [ayirma, modelYuklendi]);
 
+  // Seçili parçanın adı 3D üzerinde parçanın üst ortasında durur; patlatılmış görünümde parçayla birlikte kayar.
+  const adGorunur = modelYuklendi && gizlemeVar && secili !== null && etiketler.has(secili) && !gizli.has(secili);
+  useEffect(() => {
+    const el = ref.current;
+    const sahne = el && adGorunur ? sahneBul(el) : null;
+    const c = sahne && secili ? parcaCercevesi(sahne, new Set(etiketlerListesi), secili) : null;
+    const yer = c && konum({ ...c.merkez, y: c.ust });
+    // İlk gösterimde konum özniteliktendir (nokta henüz kayıtlı değil), sonraki değişiklikte güncellenir.
+    if (el && yer) el.updateHotspot({ name: "hotspot-secili", position: yer });
+    setAdYeri(yer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- etiket listesi modelle sabit
+  }, [adGorunur, secili, ayirma]);
+
+  // Tam ekran: tarayıcı izin verirse gerçek tam ekran, vermezse (iPhone) görüntüleyici sayfayı kaplar.
+  useEffect(() => {
+    if (!tam) return;
+    const kapat = () => !document.fullscreenElement && setTam(false);
+    const tus = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setTam(false);
+      // Odak kaplanan sayfanın görünmeyen yerine kaçmasın.
+      const odaklar = [...(cerceve.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input") ?? [])].filter((x) => x.offsetParent !== null);
+      if (e.key !== "Tab" || odaklar.length === 0) return;
+      const [ilk, son] = [odaklar[0], odaklar[odaklar.length - 1]];
+      const disarida = !cerceve.current?.contains(document.activeElement);
+      if (disarida || document.activeElement === (e.shiftKey ? ilk : son)) {
+        e.preventDefault();
+        (e.shiftKey ? son : ilk).focus();
+      }
+    };
+    const kaydirma = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("fullscreenchange", kapat);
+    document.addEventListener("keydown", tus);
+    return () => {
+      document.body.style.overflow = kaydirma;
+      document.removeEventListener("fullscreenchange", kapat);
+      document.removeEventListener("keydown", tus);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    };
+  }, [tam]);
+
+  function tamEkran() {
+    if (tam) return setTam(false);
+    setTam(true);
+    try {
+      void cerceve.current?.requestFullscreen?.()?.catch(() => {});
+    } catch {
+      // Desteklenmiyor: sayfayı kaplayan görünüm yeter.
+    }
+  }
+
+  /** Kullanıcı 3D'ye dokundu: kendiliğinden dönüş bir daha başlamaz. */
+  function durdur() {
+    dokunuldu.current = true;
+    if (ref.current) ref.current.autoRotate = false;
+  }
+
+  /** Kamerayı hazır bir açıya götürür; `aninda` değilse yumuşak geçer. */
+  function acayaGit(a: Aci, aninda: boolean, olculu = olcuAcik) {
+    const el = ref.current;
+    if (!el) return;
+    durdur();
+    setAci(a);
+    const donus = el.turntableRotation;
+    el.resetTurntableRotation();
+    const git = () => {
+      el.cameraTarget = "auto auto auto";
+      // Ölçü çizgileri makinenin dışından geçer: açıkken kamera biraz geriden bakar.
+      el.cameraOrbit = olculu ? ACILAR[a].replace("auto", "125%") : ACILAR[a];
+      el.fieldOfView = "auto";
+      // Değer aynı kalınca (ör. kullanıcı yalnızca döndürdü) Lit güncellemeyi atlar: zorla
+      // (model-viewer kendi kodunda da aynısını yapar).
+      for (const ad of ["cameraTarget", "cameraOrbit", "fieldOfView"] as const) el.requestUpdate(ad, el[ad]);
+    };
+    if (aninda) {
+      git();
+      // Anında: yeni hedef model-viewer'ın bir sonraki güncellemesinde işlenir; ondan sonra atlanır
+      // (önce atlanırsa eski hedefe atlar, yeni hedefe yavaş cihazda saniyelerce kayar).
+      void el.updateComplete.then(() => el.jumpCameraToGoal());
+      return;
+    }
+    if (donus === 0) return git();
+    // Model kendi ekseninde dönmüştü: dönüş kameraya aktarılır, görüntü sıçramadan yeni açıya kayar.
+    const { theta, phi } = el.getCameraOrbit();
+    el.cameraOrbit = `${theta - donus}rad ${phi}rad auto`;
+    void el.updateComplete.then(() => {
+      el.jumpCameraToGoal();
+      git();
+    });
+  }
+
+  function secimiKaldir() {
+    if (!secili) return;
+    setSecili(null);
+    onSecimKalkti?.();
+  }
+
   const gorunenSayisi = etiketlerListesi.filter((tag) => !gizli.has(tag)).length;
 
   function yalnizGoster(tag: PartTag) {
+    durdur();
+    setAci(null);
     setGizli(new Set(etiketlerListesi.filter((x) => x !== tag)));
     // Kamera parçaya yaklaşır: küçük parça tüm makinenin çerçevesinde kaybolmasın.
     const el = ref.current;
@@ -454,11 +600,16 @@ export function ModelViewer3D({
     el.cameraOrbit = `${theta}rad ${phi}rad ${Math.max(c.kosegen * 1.2, 0.05)}m`;
   }
 
+  const seciliRef = useRef<PartTag | null>(null);
+  useEffect(() => {
+    seciliRef.current = secili;
+  }, [secili]);
   const seciliParca = secili ? model.parts.find((p) => p.tag === secili) : undefined;
   const teklifHref = seciliParca ? teklifBaglantisi(model.iletisim, locale, model.urun, { ad: seciliParca.label, no: seciliParca.no }) : null;
 
   function sec(tag: PartTag) {
     if (!etiketler.has(tag)) return;
+    durdur();
     // Listeden gizli parça seçilirse görünür olur: vurgusu ve kendisi görülsün.
     if (gizli.has(tag)) setGizli((g) => new Set([...g].filter((x) => x !== tag)));
     setSecili(tag);
@@ -472,101 +623,191 @@ export function ModelViewer3D({
       </h2>
       <p className="mt-1 text-sm text-white/75">{t.ipucu}</p>
 
-      <div className="relative mt-3 aspect-square w-full overflow-hidden rounded-md border border-ink-line bg-ink-card">
-        {yukle === false && !yuklenemedi && (
-          <div data-testid="3d-ac" className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-            <button
-              type="button"
-              onClick={() => setYukle(true)}
-              className="min-h-11 rounded-md bg-white px-5 text-sm font-semibold text-fg"
-            >
-              {t.ac}
-              {model.boyut ? ` (${boyutMetni(model.boyut, locale)})` : ""}
-            </button>
-            <p className="text-sm text-white/80">{t.acNot}</p>
-          </div>
-        )}
-        {yuklenemedi && (
-          <p role="status" data-testid="3d-yuklenemedi" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">
-            {t.yuklenemedi}
-          </p>
-        )}
-        {hazir && !yuklenemedi && (
-          <model-viewer
-            ref={(el) => {
-              ref.current = el as MvElement | null;
-            }}
-            src={model.glbUrl}
-            alt={`${model.urun.name} ${model.urun.model}: ${t.alt}`}
-            a11y={JSON.stringify({ "interaction-prompt": t.etkilesim })}
-            camera-controls
-            touch-action="pan-y"
-            shadow-intensity="0.6"
-            camera-orbit={ILK_YORUNGE}
-            ar
-            ar-modes="webxr scene-viewer quick-look"
-            // Gerçek ölçek kilitli: AR'ın amacı "makine buraya sığar mı"; kullanıcı modeli büyütüp küçültemez.
-            ar-scale="fixed"
-            style={{ width: "100%", height: "100%" }}
-            onPointerDown={(e) => {
-              basma.current = { x: e.clientX, y: e.clientY };
-            }}
-            onClick={(e) => {
-              // Fareyle sürükleyip döndürmek bırakınca click üretir: parça seçmesin.
-              const b = basma.current;
-              basma.current = null;
-              if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) > SURUKLEME_PX) return;
-              const el = ref.current;
-              const m = el?.materialFromPoint(e.clientX, e.clientY);
-              if (!el || !m || !etiketler.has(m.name)) return;
-              sec(m.name);
-              // Dokunulan nokta dönüş merkezi olur: seçilen parça ekranın ortasına gelir, etrafında döndürülür.
-              const p = el.positionAndNormalFromPoint(e.clientX, e.clientY)?.position;
-              if (p) el.cameraTarget = `${p.x}m ${p.y}m ${p.z}m`;
-            }}
-          >
-            {/* Hazır kaydırma imi modelin tam ortasında 8 px'lik bir ölü nokta bırakır (oradan başlayan sürükleme döndürmez). */}
-            <span slot="pan-target" className="pointer-events-none" />
-            {/* Kendi AR düğmemiz: metin kullanıcının dilinde ve dokunuş her AR yolunda (WebXR, Scene Viewer, Quick
-                Look) sayılır. model-viewer düğmeyi yalnızca cihaz AR açabiliyorsa gösterir, dokununca AR'ı kendisi açar. */}
-            <button
-              type="button"
-              slot="ar-button"
-              data-testid="ar-dugmesi"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (arSayildi.current) return;
-                arSayildi.current = true;
-                if (olcum) track({ event: "view_ar", productSlug, locale });
+      <div
+        ref={cerceve}
+        data-testid="3d-cerceve"
+        data-tam={tam || undefined}
+        className={tam ? "fixed inset-0 z-50 flex flex-col bg-ink p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" : "mt-3"}
+      >
+        <div className={`relative w-full overflow-hidden rounded-lg text-fg ${STUDYO_FON} ${tam ? "min-h-0 flex-1" : "aspect-square"}`}>
+          {!modelYuklendi && !yuklenemedi && (
+            <div aria-hidden data-testid="3d-poster" className="absolute inset-0">
+              {model.gorsel ? (
+                // eslint-disable-next-line @next/next/no-img-element -- üreticinin deposundaki görsel; alan adı firmaya göre değişir
+                <img src={model.gorsel} alt="" className={`size-full object-contain mix-blend-multiply ${model.gorselTam ? "" : "p-8"} ${yukle === false ? "opacity-35" : ""}`} />
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={0.6} strokeLinejoin="round" className="absolute inset-0 m-auto size-28 text-fg-muted/50">
+                  <path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7zM3.5 7 12 11.5 20.5 7M12 11.5v10" />
+                </svg>
+              )}
+            </div>
+          )}
+          {yukle === false && !yuklenemedi && (
+            <div data-testid="3d-ac" className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+              <button
+                type="button"
+                onClick={() => setYukle(true)}
+                className="min-h-11 rounded-md bg-ink px-5 text-sm font-semibold text-white shadow-lg"
+              >
+                {t.ac}
+                {model.boyut ? ` (${boyutMetni(model.boyut, locale)})` : ""}
+              </button>
+              <p className="rounded-md bg-white/85 px-3 py-2 text-sm text-fg">{t.acNot}</p>
+            </div>
+          )}
+          {yuklenemedi && (
+            <p role="status" data-testid="3d-yuklenemedi" className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-fg">
+              {t.yuklenemedi}
+            </p>
+          )}
+          {hazir && !yuklenemedi && (
+            <model-viewer
+              ref={(el) => {
+                ref.current = el as MvElement | null;
               }}
-              className="absolute inset-x-3 bottom-3 min-h-11 rounded-md bg-white px-4 text-sm font-semibold text-fg"
+              src={model.glbUrl}
+              alt={`${model.urun.name} ${model.urun.model}: ${t.alt}`}
+              a11y={JSON.stringify({ "interaction-prompt": t.etkilesim })}
+              camera-controls
+              touch-action="pan-y"
+              environment-image={isik}
+              // Renkleri koruyan tonlama: boya ve marka rengi olduğu gibi görünür.
+              tone-mapping="neutral"
+              exposure="1"
+              // Soluk gövdenin içinden zemin gölgesi koyu leke gibi görünür: parça seçiliyken hafifler.
+              shadow-intensity={secili && gizlemeVar ? "0.35" : "1.1"}
+              shadow-softness="0.8"
+              camera-orbit={ILK_YORUNGE}
+              // Üstten bakış için: kütüphanenin alt sınırı 22,5°.
+              min-camera-orbit="auto 0deg auto"
+              max-camera-orbit="auto auto 130%"
+              auto-rotate-delay="600"
+              rotation-per-second="7deg"
+              // Dokunma ipucu yazıyla üstte; el simgesi modelin önünü kapatmasın.
+              interaction-prompt="none"
+              ar
+              ar-modes="webxr scene-viewer quick-look"
+              // Gerçek ölçek kilitli: AR'ın amacı "makine buraya sığar mı"; kullanıcı modeli büyütüp küçültemez.
+              ar-scale="fixed"
+              style={{ width: "100%", height: "100%", background: "transparent", "--progress-bar-color": "#2563d9", "--min-hotspot-opacity": "1" } as CSSProperties}
+              // Yakalama aşaması: kütüphane işlediği tuşu yukarı bırakmaz.
+              onWheelCapture={() => {
+                durdur();
+                setAci(null);
+              }}
+              onKeyDownCapture={(e) => {
+                if (e.key === "Escape" && !tam) secimiKaldir();
+                if (!e.key.startsWith("Arrow") && !e.key.startsWith("Page")) return;
+                durdur();
+                setAci(null);
+              }}
+              onPointerMove={(e) => {
+                const b = basma.current;
+                if (aci && b && Math.hypot(e.clientX - b.x, e.clientY - b.y) > SURUKLEME_PX) setAci(null);
+              }}
+              onPointerDown={(e) => {
+                durdur();
+                basma.current = { x: e.clientX, y: e.clientY };
+              }}
+              onClick={(e) => {
+                // Fareyle sürükleyip döndürmek bırakınca click üretir: parça seçmesin.
+                const b = basma.current;
+                basma.current = null;
+                if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) > SURUKLEME_PX) return;
+                const el = ref.current;
+                const m = el?.materialFromPoint(e.clientX, e.clientY);
+                // Boşluğa dokunmak seçimi kaldırır.
+                if (el && !m) secimiKaldir();
+                if (!el || !m || !etiketler.has(m.name)) return;
+                setAci(null);
+                sec(m.name);
+                // Dokunulan nokta dönüş merkezi olur: seçilen parça ekranın ortasına gelir, etrafında döndürülür.
+                const p = el.positionAndNormalFromPoint(e.clientX, e.clientY)?.position;
+                if (p) el.cameraTarget = `${p.x}m ${p.y}m ${p.z}m`;
+              }}
             >
-              {t.ar}
-            </button>
-          </model-viewer>
-        )}
-        {hazir && !yuklenemedi && modelYuklendi && (
-          <button
-            type="button"
-            data-testid="3d-sifirla"
-            onClick={() => {
-              const el = ref.current;
-              if (!el) return;
+              {/* Hazır kaydırma imi modelin tam ortasında 8 px'lik bir ölü nokta bırakır (oradan başlayan sürükleme döndürmez). */}
+              <span slot="pan-target" className="pointer-events-none" />
+              {/* Kendi AR düğmemiz: metin kullanıcının dilinde ve dokunuş her AR yolunda (WebXR, Scene Viewer, Quick
+                  Look) sayılır. model-viewer düğmeyi yalnızca cihaz AR açabiliyorsa gösterir, dokununca AR'ı kendisi açar. */}
+              <button
+                type="button"
+                slot="ar-button"
+                data-testid="ar-dugmesi"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  // iPhone AR dosyasını ekrandaki sahneden üretir: vurgu ve soluk parçalar gerçek makineye taşınmasın.
+                  const el = ref.current;
+                  const sahne = el && sahneBul(el);
+                  if (sahne) {
+                    vurguUygula(sahne, new Set(etiketlerListesi), null);
+                    setTimeout(() => vurguUygula(sahne, new Set(etiketlerListesi), seciliRef.current), 4000);
+                  }
+                  if (arSayildi.current) return;
+                  arSayildi.current = true;
+                  if (olcum) track({ event: "view_ar", productSlug, locale });
+                }}
+                className="absolute inset-x-3 bottom-3 min-h-11 rounded-md bg-ink px-4 text-sm font-semibold text-white shadow-lg"
+              >
+                {t.ar}
+              </button>
+              {adGorunur && adYeri && !olcuAcik && (
+                <span slot="hotspot-secili" data-position={adYeri} data-testid="3d-parca-adi" aria-hidden className="pointer-events-none! block size-0">
+                  <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-accent px-2 py-1 text-xs font-semibold whitespace-nowrap text-white shadow-md after:absolute after:top-full after:left-1/2 after:h-2 after:w-px after:bg-accent">
+                    {etiketler.get(secili!)}
+                  </span>
+                </span>
+              )}
+              {olcuAcik &&
+                olculer &&
+                Object.entries(olcuKoseleri(olculer)).map(([ad, v]) => (
+                  <span key={ad} slot={`hotspot-olcu-${ad}`} data-position={konum(v)} aria-hidden className="pointer-events-none! block size-0" />
+                ))}
+            </model-viewer>
+          )}
+          {olcuAcik && olculer && !yuklenemedi && <OlcuCizgileri mv={ref} olculer={olculer} dil={locale} />}
+        </div>
+        {!yuklenemedi && (
+          <KontrolCubugu
+            dil={locale}
+            hazir={modelYuklendi}
+            aci={aci}
+            olcu={olcuAcik}
+            tam={tam}
+            sifirlaAdi={t.sifirla}
+            onAci={(a) => acayaGit(a, false)}
+            onSifirla={() => {
               setAyirma(0);
-              el.cameraTarget = "auto auto auto";
-              el.cameraOrbit = ILK_YORUNGE;
-              el.fieldOfView = "auto";
-              // Değer aynı kalınca (ör. kullanıcı yalnızca döndürdü) Lit güncellemeyi atlar: zorla
-              // (model-viewer kendi kodunda da aynısını yapar).
-              for (const ad of ["cameraTarget", "cameraOrbit", "fieldOfView"] as const) el.requestUpdate(ad, el[ad]);
-              // Anında: yeni hedef model-viewer'ın bir sonraki güncellemesinde işlenir; ondan sonra atlanır
-              // (önce atlanırsa eski hedefe atlar, yeni hedefe yavaş cihazda saniyelerce kayar).
-              void el.updateComplete.then(() => el.jumpCameraToGoal());
+              acayaGit("izo", true);
             }}
-            className="absolute top-2 left-2 min-h-11 rounded-md bg-ink/70 px-3 text-sm font-medium text-white"
-          >
-            {t.sifirla}
-          </button>
+            onOlcu={() => {
+              durdur();
+              // Ölçü bütün makinenindir: ayrılmış parçalarla birlikte gösterilmez.
+              if (!olcuAcik) setAyirma(0);
+              setOlcuAcik(!olcuAcik);
+              acayaGit(aci ?? "izo", false, !olcuAcik);
+            }}
+            onTam={tamEkran}
+          />
+        )}
+        {gizlemeVar && modelYuklendi && etiketlerListesi.length > 1 && (
+          <label className="mt-1 flex min-h-11 items-center gap-3 text-sm" data-testid="3d-ayirma">
+            <span className="shrink-0">{t.ayir}</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={ayirma}
+              aria-valuetext={`${ayirma}%`}
+              onChange={(e) => {
+                durdur();
+                setOlcuAcik(false);
+                setAyirma(Number(e.target.value));
+              }}
+              className="h-11 min-w-0 flex-1 accent-accent-bright"
+            />
+          </label>
         )}
       </div>
 
@@ -577,21 +818,6 @@ export function ModelViewer3D({
           </>
         )}
       </p>
-      {gizlemeVar && modelYuklendi && etiketlerListesi.length > 1 && (
-        <label className="mt-2 flex min-h-11 items-center gap-3 text-sm" data-testid="3d-ayirma">
-          <span className="shrink-0">{t.ayir}</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={ayirma}
-            aria-valuetext={`${ayirma}%`}
-            onChange={(e) => setAyirma(Number(e.target.value))}
-            className="h-11 min-w-0 flex-1 accent-accent-bright"
-          />
-        </label>
-      )}
       {gizlemeVar && (secili || gizli.size > 0) && (
         <div className="mt-2 flex flex-wrap gap-2" data-testid="3d-gorunurluk">
           {secili && gizli.has(secili) && (

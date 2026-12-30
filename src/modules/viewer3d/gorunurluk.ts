@@ -72,13 +72,13 @@ export function gorunurlukUygula(sahne: Sahne, etiketler: ReadonlySet<string>, g
 
 /**
  * Bir parçanın model koordinatlarında (cameraTarget'ın beklediği) merkezi ve köşegen uzunluğu (m): "yalnız bunu
- * göster" kamerayı parçaya yaklaştırır. Parça modelde yoksa null.
+ * göster" kamerayı parçaya yaklaştırır; `ust` parça adının durduğu yükseklik. Parça modelde yoksa null.
  */
 export function parcaCercevesi(
   sahne: Sahne,
   etiketler: ReadonlySet<string>,
   etiket: string,
-): { merkez: Vec; kosegen: number } | null {
+): { merkez: Vec; ust: number; kosegen: number } | null {
   const model = sahne.model;
   if (!model) return null;
   model.updateWorldMatrix?.(true, true);
@@ -96,14 +96,15 @@ export function parcaCercevesi(
   const { min, max } = yerel;
   return {
     merkez: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 },
+    ust: max.y,
     kosegen: Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z),
   };
 }
 
 /** Patlatılmış görünümde en büyük ayırma: parça, model merkezine uzaklığının bu katı kadar dışa kayar... */
-export const AYIRMA_KAT = 1.2;
+export const AYIRMA_KAT = 0.4;
 /** ...artı model yarıçapının bu katı kadar sabit itme: içteki parça kapalı gövdenin dışına çıksın. */
-export const AYIRMA_ITME = 0.6;
+export const AYIRMA_ITME = 0.42;
 /** Merkeze bundan yakın (yarıçapa oranla) parça itilmez: kapalı gövde/kabuk yerinde kalır, yönü belirsiz titremez. */
 const MERKEZ_ESIGI = 0.05;
 

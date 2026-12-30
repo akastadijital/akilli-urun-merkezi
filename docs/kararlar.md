@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-30 | **3D sahne bütün müşterilerde aynı açık stüdyodur; ışık haritası kendi üretimimizdir.** Seçilmeyen parçalar gizlenmez, yarı saydam kalır. Ölçüler modelin kendi kutusundan okunur, elle girilmez | Koyu fonda koyu makine ve zemin gölgesi kayboluyordu. Yarı saydamlık kapalı gövdenin içindeki parçayı da gösterir. Hazır ışık haritalarında telif ve boyut sorunu var (bizimki 10 KB) | A |
 | 2026-12-30 | **CANLI, TEST'ten ayrı bir masaüstü uygulamasıdır; site tek AB sunucusunda Docker + Caddy ile çalışır (`barindirma/`).** İkisi de CANLI değişkenleri tanımlanınca devreye girer; o güne kadar bir şey değişmez. | Aynı uygulamada ortam değiştirmek yanlış veritabanına yayın riski taşır; Caddy müşteri alan adlarının sertifikasını kendiliğinden alır | A |
 | 2026-12-30 | **Aktarılmış ama yayınlanmamış kılavuzun PDF'i ve tarihi değiştirilebilir; dil, revizyon ve adres değişmez.** Değişince açık onay bağlantısı kapanır, ürün 4. adıma döner, kontrol baştan yapılır. | Üretici reddedince ya da yanlış dosya yüklenince kurulum tıkanıyordu; eski metnin onaylanması da engellenmeli | A |
 | 2026-12-30 | **Site adresi (`SITE_URL` ya da firmanın doğrulanmış alan adı) yoksa QR hiç üretilmez.** | Açılmayan QR makineye basılırsa geri dönüşü yok; ekrandaki uyarı dosya matbaaya gidince görünmüyordu | A |

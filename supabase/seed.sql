@@ -40,7 +40,7 @@ on conflict (product_id, tag) do nothing;
 -- 3D: tek doğru kaynak assets_3d (Viewer3D buradan okur). products.model_3d_url ürün sayfasının
 -- "3D var" işaretidir ve aynı GLB'yi gösterir (docs/kararlar.md 2026-12-07).
 insert into assets_3d (product_id, glb_url, size_bytes)
-select p.id, '/3d/ornek-pk-200.glb', 7164 from products p
+select p.id, '/3d/ornek-pk-200.glb', 341560 from products p
 where p.slug = 'pk-200'
   and not exists (select 1 from assets_3d a where a.product_id = p.id and a.glb_url = '/3d/ornek-pk-200.glb');
 
