@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { EXTMeshoptCompression } from "@gltf-transform/extensions";
 import { AZAMI_BAYT, ciktiDenetle, modelDenetle, modeliHazirla, modeliOlcekle, ozetCikar } from "./hazirlik";
@@ -83,6 +84,53 @@ describe("modeliHazirla", () => {
     await modeliHazirla(doc, { sadelestir: 0.1, hata: 0.01 });
     expect(ozetCikar(doc).ucgen).toBeLessThan(once / 2);
     await expect(modeliHazirla(ornekBelge(), { sadelestir: 0 })).rejects.toThrow(/0 ile 1/);
+  });
+
+  it("keskin kenarlı CAD ağı da sadeleşir; iki rengin sınırı yerinde kalır", async () => {
+    // Her dilimi ayrı yönlü (köşeleri paylaşılmayan) boru: alt yarısı bir renk, üst yarısı başka renk.
+    const doc = new Document();
+    const buf = doc.createBuffer();
+    const [konum, yon, renk, idx]: number[][] = [[], [], [], []];
+    const N = 240;
+    for (let d = 0; d < N; d++) {
+      const [a, b] = [(d / N) * 2 * Math.PI, ((d + 1) / N) * 2 * Math.PI];
+      const o = (a + b) / 2;
+      for (let kat = 0; kat < 8; kat++) {
+        const ilk = konum.length / 3;
+        for (const [t, y] of [[a, kat], [b, kat], [b, kat + 1], [a, kat + 1]]) {
+          konum.push(Math.cos(t), y, Math.sin(t));
+          yon.push(Math.cos(o), 0, Math.sin(o));
+          renk.push(kat < 4 ? 0.25 : 0.75, 0.5);
+        }
+        idx.push(ilk, ilk + 2, ilk + 1, ilk, ilk + 3, ilk + 2);
+      }
+    }
+    const ekle = (tur: "VEC2" | "VEC3", d: number[]) => doc.createAccessor().setType(tur).setArray(new Float32Array(d)).setBuffer(buf);
+    const p = doc
+      .createPrimitive()
+      .setAttribute("POSITION", ekle("VEC3", konum))
+      .setAttribute("NORMAL", ekle("VEC3", yon))
+      .setAttribute("TEXCOORD_0", ekle("VEC2", renk))
+      .setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(idx)).setBuffer(buf));
+    const png = await sharp(Buffer.from([200, 0, 0, 0, 0, 200]), { raw: { width: 2, height: 1, channels: 3 } }).png().toBuffer();
+    const doku = doc.createTexture("palet").setMimeType("image/png").setImage(new Uint8Array(png));
+    p.setMaterial(doc.createMaterial("govde").setBaseColorTexture(doku));
+    doc.createScene().addChild(doc.createNode().setMesh(doc.createMesh().addPrimitive(p)));
+
+    await modeliHazirla(doc, { sadelestir: 0.2, hata: 0.01 });
+    expect(ozetCikar(doc).ucgen).toBeLessThan(860); // yalnız düz kenarlarda sadeleşen yöntem 956'da durur
+    const s = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+    const [K, U, I] = [s.getAttribute("POSITION")!, s.getAttribute("TEXCOORD_0")!, s.getIndices()!];
+    const dugum = doc.getRoot().listNodes().find((n) => n.getMesh())!;
+    const [, ty] = dugum.getTranslation();
+    const sy = dugum.getScale()[1];
+    for (let t = 0; t < I.getCount(); t += 3) {
+      const k = [0, 1, 2].map((j) => I.getScalar(t + j));
+      const u = k.map((i) => U.getElement(i, [0, 0])[0]);
+      expect(Math.max(...u) - Math.min(...u)).toBeLessThan(0.01); // üçgen iki rengi karıştırmaz
+      const y = k.reduce((x, i) => x + K.getElement(i, [0, 0, 0])[1] * sy + ty, 0) / 3;
+      expect(y > 4).toBe(u[0] > 0.5); // renk kendi yarısında
+    }
   });
 
   it("makinenin ölçüsünü bozan sadeleştirme reddedilir", async () => {
