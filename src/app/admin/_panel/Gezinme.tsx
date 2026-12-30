@@ -1,23 +1,10 @@
 "use client";
-// Sahip: B. Panel gezinmesi. Geçerli ekran aria-current="page" ile işaretlenir (koyu metin + vurgu çizgisi).
-// Dar ekranda sekmeler kendi kabında yatay kayar (sayfa taşmaz).
+// Panel gezinmesi: geniş ekranda solda gruplu menü, dar ekranda üstte yatay kayan sekmeler (sayfa taşmaz).
+// Geçerli ekran aria-current="page" ile işaretlenir.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ODAK } from "./stil";
-
-const OGELER = [
-  { ad: "Gelişim", href: "/admin/gelisim" },
-  { ad: "Firmalar", href: "/admin/firmalar" },
-  { ad: "Telefonda göster", href: "/admin/goster" },
-  { ad: "Ölçüm", href: "/admin" },
-  { ad: "Raporlar", href: "/admin/rapor" },
-  { ad: "Uyum", href: "/admin/uyum" },
-  { ad: "Gelen kutusu", href: "/admin/gelen-kutusu" },
-  { ad: "Talepler", href: "/admin/talepler" },
-  { ad: "İlgi", href: "/admin/ilgi" },
-  { ad: "Değişiklikler", href: "/admin/degisiklikler" },
-  { ad: "Veri", href: "/admin/veri" },
-] as const;
+import { GRUPLAR } from "./ekranlar";
+import { ODAK, SOLUK } from "./stil";
 
 // Kurulum sihirbazı Firmalar'ın parçası sayılır.
 const EK_YOLLAR: Record<string, string[]> = { "/admin/firmalar": ["/admin/kurulum"] };
@@ -28,20 +15,29 @@ const etkinMi = (yol: string, href: string) =>
 export function Gezinme() {
   const yol = usePathname();
   return (
-    <nav aria-label="Panel" className="-mx-3 -mb-px overflow-x-auto px-1 pt-1">
-      <ul className="flex min-w-max gap-3">
-        {OGELER.map((o) => (
-          <li key={o.href}>
-            <Link
-              href={o.href}
-              aria-current={etkinMi(yol, o.href) ? "page" : undefined}
-              className={`${ODAK} flex min-h-11 items-center border-b-2 border-transparent px-2 text-[15px] text-[#5a6672] hover:text-[#1a2430] aria-[current=page]:border-[#2b5a86] aria-[current=page]:font-medium aria-[current=page]:text-[#1a2430] dark:text-[#9aa6b2] dark:hover:text-[#e6eaee] dark:aria-[current=page]:border-[#8db4dc] dark:aria-[current=page]:text-[#e6eaee]`}
-            >
-              {o.ad}
-            </Link>
-          </li>
+    <nav aria-label="Panel" className="-mx-3 overflow-x-auto px-1 lg:mx-0 lg:overflow-visible lg:px-0">
+      <div className="flex min-w-max gap-1 lg:min-w-0 lg:flex-col lg:gap-5">
+        {GRUPLAR.map((g) => (
+          <div key={g.ad}>
+            <p aria-hidden className={`hidden px-3 pb-1 text-xs lg:block ${SOLUK}`}>
+              {g.ad}
+            </p>
+            <ul aria-label={g.ad} className="flex gap-1 lg:flex-col lg:gap-0.5">
+              {g.ekranlar.map((o) => (
+                <li key={o.href}>
+                  <Link
+                    href={o.href}
+                    aria-current={etkinMi(yol, o.href) ? "page" : undefined}
+                    className={`${ODAK} flex min-h-11 items-center rounded-md px-3 text-[15px] text-[#4d5965] hover:bg-[#e9edf1] hover:text-[#1a2430] aria-[current=page]:bg-[#e2e9f0] aria-[current=page]:font-medium aria-[current=page]:text-[#1a2430] lg:min-h-9 dark:text-[#9aa6b2] dark:hover:bg-[#212a33] dark:hover:text-[#e6eaee] dark:aria-[current=page]:bg-[#26303a] dark:aria-[current=page]:text-[#e6eaee]`}
+                  >
+                    {o.ad}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
     </nav>
   );
 }

@@ -3,7 +3,7 @@
 // anahtarsız (yerel/e2e) yalnızca kalıp denetlenir: QR herkese açık kalıcı adresi taşır, gizli veri yok.
 import { qrPng } from "@/modules/demo/qr-png";
 import { SLUG_KALIBI } from "./adres";
-import { cekirdekUrunFirmasi, servisVar } from "./cekirdek";
+import { cekirdekUrun, cekirdekUrunFirmasi, servisVar } from "./cekirdek";
 import { firmaKoku } from "@/modules/panel/firma-koku";
 import { qrMetni } from "./onay";
 import { taslakOku } from "./taslak";
@@ -17,8 +17,12 @@ export async function qrYaniti(firma: string, urun: string, site: string | null)
     const t = await taslakOku(firma);
     if (t.durum === "yok") return metinYanit(503, t.neden);
     const taslaktaki = t.veri?.veri.urunler.find((u) => u.slug === urun);
-    // Taslaktaki ürün: QR yalnızca yayından sonra (8. adım).
-    if (taslaktaki && !taslaktaki.yayinda) return metinYanit(404, "Ürün henüz yayında değil.");
+    // Taslaktaki ürün: QR yalnızca yayından sonra. Yeni sürümü süren ürün zaten yayındadır; veritabanı bilir.
+    if (taslaktaki && !taslaktaki.yayinda) {
+      const c = await cekirdekUrun(firma, urun);
+      if (c.durum === "yok") return metinYanit(503, c.neden);
+      if (!c.veri?.yayinda) return metinYanit(404, "Ürün henüz yayında değil.");
+    }
     if (!taslaktaki) {
       const sahip = await cekirdekUrunFirmasi(urun);
       if (sahip.durum === "yok") return metinYanit(503, sahip.neden);

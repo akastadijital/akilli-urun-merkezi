@@ -31,6 +31,25 @@ export async function cekirdekFirma(slug: string): Promise<Bolum<CekirdekFirma |
   }
 }
 
+/** Çekirdekteki ürünün kimliği (bu firmanınsa); yoksa null. Yeni kılavuz sürümü bununla başlar. */
+export async function cekirdekUrun(firmaSlug: string, urunSlug: string): Promise<Bolum<{ slug: string; ad: string; model: string; seri?: string; yayinda: boolean } | null>> {
+  const sb = getServiceSupabase();
+  if (!sb) return { durum: "yok", neden: ANAHTAR_YOK };
+  try {
+    const r = await sb
+      .from("products")
+      .select("slug, name, model, serial_range, status, companies!inner(slug)")
+      .eq("slug", urunSlug)
+      .eq("companies.slug", firmaSlug)
+      .maybeSingle<{ slug: string; name: string; model: string | null; serial_range: string | null; status: string }>();
+    if (r.error) throw r.error;
+    const u = r.data;
+    return { durum: "tamam", veri: u && { slug: u.slug, ad: u.name, model: u.model ?? "", ...(u.serial_range ? { seri: u.serial_range } : {}), yayinda: u.status === "published" } };
+  } catch {
+    return { durum: "yok", neden: ULASILAMADI };
+  }
+}
+
 /** Çekirdekte bu adresle ürün varsa firmasının adresi, yoksa null; anahtar yok ya da okunamadıysa "yok". */
 export async function cekirdekUrunFirmasi(urunSlug: string): Promise<Bolum<string | null>> {
   const sb = getServiceSupabase();
@@ -132,6 +151,20 @@ export async function kilavuzYayinla(g: {
     return { tamam: true };
   } catch {
     return { tamam: false, neden: ULASILAMADI };
+  }
+}
+
+/** Kılavuzun açık onay bağlantısını kapatır: vazgeçilen sürümü üretici sonradan onaylayıp yayına alamasın. */
+export async function onayBaglantisiKapat(firmaSlug: string, urunSlug: string, dil: string, revizyon: string): Promise<boolean> {
+  const sb = getServiceSupabase();
+  if (!sb) return false;
+  try {
+    const k = await kilavuzBul(sb, firmaSlug, urunSlug, dil, revizyon);
+    if (!k) return true;
+    const r = await sb.from("approval_requests").update({ status: "revoked" }).eq("manual_id", k.id).eq("status", "open");
+    return !r.error;
+  } catch {
+    return false;
   }
 }
 

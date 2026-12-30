@@ -11,4 +11,5 @@ export async function talepKapat(fd: FormData): Promise<void> {
   if (yetki !== "izin" || typeof no !== "string") return;
   await talepDurumu(no, fd.get("kapali") === "1");
   revalidatePath("/admin/talepler");
+  revalidatePath("/admin/isler");
 }

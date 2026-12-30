@@ -12,27 +12,28 @@ export const metadata: Metadata = { title: "Panel · Talepler", robots: { index:
 
 const ULKELER = new Intl.DisplayNames(["tr"], { type: "region" });
 
-export default function TaleplerSayfasi() {
+type Sorgu = Promise<{ firma?: string | string[] }>;
+
+export default function TaleplerSayfasi({ searchParams }: { searchParams: Sorgu }) {
   return (
     <div className={SAYFA}>
       <header>
         <h1 className={H1}>Talepler</h1>
         <p className={ACIKLAMA}>
-          Ürün sayfasında servis, yedek parça ya da basılı kopya düğmesine dokununca açılan numaralı kayıtlar ve üreticinin kendi
-          sayfasından gönderdiği istekler. Aynı numara kullanıcının servise gönderdiği mesajda da yazar. Kullanıcının kim olduğu ve
-          mesajın kendisi burada tutulmaz.
+          Son kullanıcının servis, parça ve basılı kopya talepleri; üreticinin bizden istekleri. Son kullanıcının kimliği tutulmaz.
         </p>
       </header>
       <Suspense fallback={<div className={`mt-10 h-64 ${YER_TUTUCU}`} aria-hidden />}>
-        <Icerik />
+        <Icerik searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Icerik() {
+async function Icerik({ searchParams }: { searchParams: Sorgu }) {
   await connection();
-  const liste = await talepler(null);
+  const { firma } = await searchParams;
+  const liste = await talepler(typeof firma === "string" ? firma : null);
   if (!liste) return <div className="mt-6"><Yok neden="Talepler okunamadı (veritabanı ya da migration 20261230090000_core_talepler)" /></div>;
   if (liste.length === 0) return <div className="mt-6"><Bos>Henüz talep yok.</Bos></div>;
   const dosyalar = new Map(await Promise.all(liste.filter((t) => t.dosya).map(async (t) => [t.no, await istekDosyasi(t.dosya as string)] as const)));

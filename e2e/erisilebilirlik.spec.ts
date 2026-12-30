@@ -127,8 +127,10 @@ test.describe("panel ekranları", () => {
   for (const yol of [
     "/admin",
     "/admin/gelisim",
+    "/admin/isler",
     "/admin/firmalar",
     "/admin/firmalar/ornek-makine",
+    "/admin/firmalar/ornek-dolum",
     "/admin/firmalar/ornek-makine/3d/pk-200",
     "/admin/firmalar/ornek-makine/seri/pk-200",
     "/admin/firmalar/ornek-makine/ceviri/pk-200?kaynak=tr&dil=fr",

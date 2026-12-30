@@ -30,7 +30,7 @@ import { rastgeleYetki, yetkiBasligi } from "./yetki";
 
 const BASLIK = "Akıllı Ürün Merkezi";
 /** Masaüstü uygulaması Gelişim ekranında açılır. */
-const ACILIS_YOLU = "/admin/gelisim";
+const ACILIS_YOLU = "/admin/isler";
 const ORTAM: SunucuAyari["ortam"] = "test";
 const GUNCELLEME_ZAMAN_ASIMI_MS = 10_000;
 const SAATLIK_MS = 60 * 60 * 1000;

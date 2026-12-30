@@ -82,7 +82,7 @@ Branch adı `a/<konu>` veya `b/<konu>`. Her iş PR ile main'e; PR öncesi `npm r
 `docs/durum.md`'de kendi kulvar satırına "ortak kurulum tamam, tarih" yaz (küçük PR veya kullanıcı onayıyla), kullanıcıya şunu özetle: hangi adımlar geçti, hangisi takıldı, sıradaki öneri iş.
 
 ## Masaüstü uygulaması
-Yönetim paneli (Gelişim, Gelen kutusu, Firmalar) kod bilmeden kullanılan, kendini güncelleyen bir Windows uygulamasıdır. Kurulum:
+Yalnızca iki ortağın kullandığı iş aracıdır, müşteriye verilmez: müşterinin işi burada yapılır ve teslim edilir. Kod bilmeden kullanılan, kendini güncelleyen bir Windows uygulamasıdır. Kurulum:
 
 1. Depoda **Releases** sayfasını aç (https://github.com/akastadijital/akilli-urun-merkezi/releases), en yeni sürümden `…Setup….exe` dosyasını indir ve çalıştır.
 2. Windows SmartScreen uyarırsa: **Ek bilgi → Yine de çalıştır** (uygulama henüz imzalı değil).
@@ -93,9 +93,12 @@ Yönetim paneli (Gelişim, Gelen kutusu, Firmalar) kod bilmeden kullanılan, ken
 7. Bir anahtarın süresi dolarsa ya da geçersiz olursa uygulama kurulum ekranını açar ve hangi anahtarın sorunlu olduğunu yazar; yalnızca onu yenile (GitHub belirteci için 3. adımı tekrarla). Mevcut belirtece Pull requests ve Actions: Read-only izinleri Edit ile eklenebilir.
 8. **Yeni firma kurmak:** Firmalar → **Yeni firma**. Sihirbaz 8 adımdır (Firma, Ürünler, Kılavuz, İşleme, Kontrol, Önizleme, Onay, QR); yarıda bırakılırsa Firmalar kartından devam edilir. 3. adımda kılavuz PDF ya da Word (`.docx`) olabilir; Word belgesini çevirmek için bilgisayarda Microsoft Word kurulu olmalı, yoksa PDF yükle. Taranmış (resim) PDF seçilirse **Metni tanı** çıkar: her satırı üstündeki görüntüyle karşılaştır, sayfaları işaretle, sonra kaydet. 4. adımda (İşleme) kılavuz PDF'i Claude Code'da `/kilavuz-isle` ile işlenir, çıkan `paket.<dil>.json` dosyası sihirbaza yüklenir. Test ortamında onay metni "TEST — üretici onayı değildir" ile başlar, QR etiketinde "TEST — basmayın" yazar. İki ortak da firma kurabilir; aynı firmayı aynı anda iki bilgisayarda düzenlerseniz sonra kaydeden "sayfayı yenileyin" uyarısı alır.
 9. **Yedek:** uygulama açıkken her gün kendiliğinden yedek alır, son 14 yedeği saklar. 60 MB üstü yedek panele yüklenemez; yanındaki `-dosyasiz.zip` yüklenir, PDF ve 3D dosyaları büyük zip’in içindedir. Menüden **Uygulama → Şimdi yedek al** ve **Yedek klasörünü aç**. Dosyalar müşteri kılavuzu taşır; paylaşma. Bilgisayar bozulursa bu yedekler de gider: ayda bir, birini şifreli harici diske kopyala.
-10. **Müşteriye kendi sayfasını vermek:** Firmalar → firma → **Müşteri sayfası → Bağlantı oluştur**. Bağlantı yalnızca bir kez gösterilir; müşteriye güvenli kanaldan gönder. Yanlış kişiye giderse **Yenisini oluştur** eskisini kapatır.
+10. **Müşteriye kendi sayfasını vermek:** Firmalar → firma → **Ayarlar → Müşteri sayfası → Bağlantı oluştur**. Bağlantı yalnızca bir kez gösterilir; müşteriye güvenli kanaldan gönder. Yanlış kişiye giderse **Yenisini oluştur** eskisini kapatır.
 11. **Fotoğraftan parça tanımayı açmak:** Firmalar → ürün → 3D model → **Fotoğraftan tanımayı hazırla** (parça başına birkaç saniye; yeni 3D model yüklenince yeniden). Yerelde denemek için önce `npm run parca-model`. Ayrıntı: `docs/oneriler/2026-12-26-parca-tanima.md`.
 12. **Seri numarası kaydı:** Firmalar → ürün → **Seri numaraları**. Makineyi teslim ederken seri numarasını ve verilen kılavuzu kaydet (Excel'den yapıştırılabilir). Kılavuz değişince aynı ekran yeni revizyonu almayan makineleri listeler; müşteriye iletmek üreticinin işidir.
+13. **Günlük iş:** uygulama **İşler** ekranıyla açılır; satırdaki düğme işin kaldığı yeri açar. **Ctrl+K** ile firma, ürün ya da ekran aranır.
+14. **Teslim:** Firmalar → firma → **Teslim** listesindeki eksikleri tamamla, **Teslim et**'e bas: zip iner ve teslim kaydedilir. Sonradan yayınlanan değişiklik İşler'de çıkar.
+15. **Yeni kılavuz sürümü:** Firmalar → firma → üründe **Yeni kılavuz sürümü**. QR ve adres değişmez; eski sürüm üretici yenisini onaylayana kadar yayında kalır. Yayınlanınca eski çeviriler düşer, İşler'den yeniden çevrilir.
 
 ## Bilinen tuzaklar
 - Windows'ta `winget install GitHub.cli` sonrası `gh` aynı terminalde bulunmaz; terminali yeniden aç ya da `"C:\Program Files\GitHub CLI\gh.exe"` kullan. `gh` yoksa da klonlama Git Credential Manager ile `git clone https://github.com/...` olarak çalışır.

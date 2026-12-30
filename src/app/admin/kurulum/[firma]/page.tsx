@@ -38,6 +38,7 @@ import { OnayAdimi, YayinTamamla } from "../_bilesen/OnayAdimi";
 import { OnizlemeAdimi } from "../_bilesen/OnizlemeAdimi";
 import { QrAdimi } from "../_bilesen/QrAdimi";
 import { UrunEklemeBaslat } from "../_bilesen/UrunEklemeBaslat";
+import { YeniSurumNotu } from "../_bilesen/YeniSurum";
 import { UrunlerFormu } from "../_bilesen/UrunlerFormu";
 
 export const metadata: Metadata = {
@@ -48,9 +49,6 @@ export const metadata: Metadata = {
 export default function KurulumSayfasi({ params, searchParams }: PageProps<"/admin/kurulum/[firma]">) {
   return (
     <div className={SAYFA}>
-      <Link href="/admin/firmalar" className={`${BAGLANTI} text-sm print:hidden ${SOLUK}`}>
-        ← Tüm firmalar
-      </Link>
       <Suspense fallback={<div className={`mt-8 h-96 ${YER_TUTUCU}`} aria-hidden />}>
         <Icerik params={params} searchParams={searchParams} />
       </Suspense>
@@ -92,7 +90,10 @@ async function Icerik({ params, searchParams }: Pick<PageProps<"/admin/kurulum/[
 
 function Baslik({ t, alt, baskidaGizli }: { t: KurulumTaslagi; alt?: string; baskidaGizli?: boolean }) {
   return (
-    <header className={`mt-6 ${baskidaGizli ? "print:hidden" : "print:mt-0"}`}>
+    <header className={`${baskidaGizli ? "print:hidden" : "print:mt-0"}`}>
+      <Link href={`/admin/firmalar/${t.firmaSlug}`} className={`${BAGLANTI} mb-3 inline-block text-sm print:hidden ${SOLUK}`}>
+        ← Firma sayfası
+      </Link>
       <h1 className={`${H1} break-words`}>{t.veri.firma.ad || t.firmaSlug}</h1>
       <p className={`mt-2 text-[15px] ${SOLUK}`}>
         {t.veri.urunEkleme ? "Ürün ekleme" : "Firma kurulumu"}
@@ -123,7 +124,7 @@ function FirmaAdimi({ t, adim }: { t: KurulumTaslagi; adim: 1 | 2 }) {
         <UrunlerFormu
           firma={t.firmaSlug}
           guncelleme={t.guncelleme}
-          urunler={t.veri.urunler.map(({ slug, ad, model, seri, foto, kilitli }) => ({ slug, ad, model, seri, foto, kilitli }))}
+          urunler={t.veri.urunler.map(({ slug, ad, model, seri, foto, kilitli, yeniRevizyon }) => ({ slug, ad, model, seri, foto, kilitli: kilitli || !!yeniRevizyon }))}
           geri={yol(t.firmaSlug, "?adim=1")}
         />
       )}
@@ -166,7 +167,10 @@ async function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; ad
           Tüm ürünler
         </Link>
       </p>
-      {adim === 3 && u.kilitli && u.kilavuz ? (
+      {u.yeniRevizyon && !u.yayinda && <YeniSurumNotu firma={t.firmaSlug} urun={u.slug} guncelleme={t.guncelleme} />}
+      {adim < 7 && u.yayinda && !u.kilavuz ? (
+        <Yok neden="Ürün yayında. Yeni kılavuz sürümü firma sayfasından eklenir." />
+      ) : adim === 3 && u.kilitli && u.kilavuz ? (
         <KilavuzSaltOkunur u={u} ileri={baglanti(4)} />
       ) : adim === 3 ? (
         <KilavuzFormu
@@ -237,7 +241,7 @@ function KilavuzSaltOkunur({ u, ileri }: { u: UrunTaslagi; ileri: string }) {
         </dd>
       </dl>
       <p className={`mt-4 text-sm ${SOLUK}`}>
-        Paket aktarıldığı için kılavuz bilgileri kilitli. Yeni revizyon ayrı bir kılavuz olarak eklenir.
+        Paket aktarıldığı için kılavuz bilgileri kilitli. Yeni sürüm, yayından sonra firma sayfasından eklenir.
       </p>
       <Link href={ileri} className={`mt-4 inline-flex min-h-11 items-center ${BAGLANTI} underline`}>
         İşleme adımına geç
@@ -346,11 +350,6 @@ function Ozet({ t }: { t: KurulumTaslagi }) {
         <Link href={yol(t.firmaSlug, "?adim=2")} className={`${BAGLANTI} underline`}>
           Ürünleri düzenle
         </Link>
-        {t.veri.urunler.some((u) => u.yayinda) && (
-          <Link href={`/admin/firmalar/${t.firmaSlug}`} className={`${BAGLANTI} underline`}>
-            Firma sayfası (3D model, servis iletişimi)
-          </Link>
-        )}
       </p>
     </>
   );

@@ -18,7 +18,7 @@ test.describe("/admin/gelisim (panel düzeni ve Gelişim)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Gelişim" })).toBeVisible();
 
     const gezinme = page.getByRole("navigation", { name: "Panel" });
-    await expect(gezinme.getByRole("link")).toHaveText(["Gelişim", "Firmalar", "Telefonda göster", "Ölçüm", "Raporlar", "Uyum", "Gelen kutusu", "Talepler", "İlgi", "Değişiklikler", "Veri"]);
+    await expect(gezinme.getByRole("link")).toHaveText(["İşler", "Firmalar", "Talepler", "Gelen kutusu", "Telefonda göster", "Uyum", "Raporlar", "Ölçüm", "İlgi", "Değişiklikler", "Veri", "Gelişim"]);
     await expect(gezinme.getByRole("link", { name: "Gelişim" })).toHaveAttribute("aria-current", "page");
     await expect(gezinme.getByRole("link", { name: "Ölçüm" })).not.toHaveAttribute("aria-current", "page");
 
@@ -61,10 +61,53 @@ for (const [yol, baslik, gezinmeAdi] of [
   });
 }
 
-test("/admin/firmalar/ornek-makine: anahtar yok mesajı, Firmalar işaretli, taşma yok", async ({ page }) => {
+test("/admin/isler: sıra bizde ve üreticide ayrı; düğme işin adımını açar; taşma yok", async ({ page }) => {
+  await page.goto("/admin/isler");
+  const bizde = page.getByRole("region", { name: /Sıra bizde/ });
+  await expect(bizde.getByTestId("is").first()).toContainText("Üretici değişiklik istedi");
+  await expect(bizde.getByTestId("is").first()).toContainText("Sayfa 12'deki basınç değeri 6 bar olmalı");
+  await expect(bizde.getByRole("link", { name: /Notu gör/ })).toHaveAttribute("href", "/admin/kurulum/ornek-dolum?urun=dl-100&adim=7");
+  await expect(page.getByRole("region", { name: /Üreticiden bekliyoruz/ }).getByTestId("is")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await bizde.getByRole("link", { name: /Teslim et/ }).click();
+  await expect(page.getByRole("region", { name: "Teslim" })).toBeInViewport();
+});
+
+test("Ctrl+K firmayı Türkçe harfe bakmadan bulur, Enter açar; Esc kapatır", async ({ page }) => {
+  await page.goto("/admin/isler");
+  await expect(page.getByTestId("is").first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("ornek makine a");
+  await expect(page.getByRole("option").first()).toContainText("Örnek Makine A.Ş.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/admin\/firmalar\/ornek-makine$/);
+  await page.getByRole("button", { name: /^Ara/ }).click();
+  await expect(page.getByRole("dialog", { name: "Ara" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Ara" })).toBeHidden();
+});
+
+test("/admin/firmalar/ornek-dolum: kurulumdaki firma da iş dosyasıyla açılır", async ({ page }) => {
+  await page.goto("/admin/firmalar/ornek-dolum");
+  await expect(page.getByRole("heading", { level: 1, name: "Örnek Dolum Ltd." })).toBeVisible();
+  await expect(page.getByTestId("urun")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /teslim et/i })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("/admin/firmalar/ornek-makine: ürün, teslim listesi, kapalı ayarlar; paket hazırlanamazsa kayıt denenmez; taşma yok", async ({ page }) => {
   const yanit = await page.goto("/admin/firmalar/ornek-makine");
   expect(yanit?.status()).toBe(200);
-  await expect(page.getByText("Sunucu anahtarı yok")).toBeVisible();
+  await expect(page.getByTestId("urun")).toContainText("PK-200");
+  await expect(page.getByRole("list", { name: "Teslim listesi" }).getByRole("listitem")).toHaveCount(7);
+  await page.getByRole("button", { name: "Eksiklerle teslim et" }).click();
+  await expect(page.getByText("Sunucu anahtarı yok; paket hazırlanamaz.")).toBeVisible();
+  await page.getByRole("button", { name: "Yeni kılavuz sürümü" }).click();
+  await expect(page.getByText("Sunucu anahtarı yok; kayıt yapılamaz.")).toBeVisible();
+  await expect(page.getByTestId("iletisim-formu")).toBeHidden();
+  await page.getByRole("link", { name: "Alan adını gir" }).click();
+  await expect(page.getByTestId("iletisim-formu")).toBeVisible();
   const gezinme = page.getByRole("navigation", { name: "Panel" });
   await expect(gezinme.getByRole("link", { name: "Firmalar" })).toHaveAttribute("aria-current", "page");
   await expect(gezinme.getByRole("link", { name: "Ölçüm" })).not.toHaveAttribute("aria-current", "page");

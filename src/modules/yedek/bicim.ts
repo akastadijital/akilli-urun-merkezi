@@ -81,6 +81,8 @@ export interface YedekFirma {
   /** Potansiyel müşteri bildirimi adresi ve bayiler (core_bayi_ilgi). İsteğe bağlı: eski yedeklerde yok. */
   satisEposta?: string | null;
   bayiler?: YedekBayi[];
+  /** Firmaya verilen teslim paketleri (handovers). İsteğe bağlı: eski yedeklerde yok. */
+  teslimler?: { zaman: string; icerik: string[] }[];
   urunler: YedekUrun[];
 }
 
@@ -130,6 +132,8 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
     }
     if (f.bayiler !== undefined && !(Array.isArray(f.bayiler) && f.bayiler.every((b) => nesne(b) && metin(b.kod) && BAYI_KODU.test(b.kod) && metin(b.ad) && metin(b.dil))))
       ekle(`${f.slug}: bayi listesi geçersiz.`);
+    if (f.teslimler !== undefined && !(Array.isArray(f.teslimler) && f.teslimler.every((t) => nesne(t) && metin(t.zaman) && !Number.isNaN(Date.parse(t.zaman)) && Array.isArray(t.icerik) && t.icerik.length > 0 && t.icerik.every(metin))))
+      ekle(`${f.slug}: teslim kaydı geçersiz.`);
     for (const u of f.urunler as unknown[]) {
       if (!nesne(u) || !metin(u.slug) || !SLUG.test(u.slug) || !metin(u.ad) || !metin(u.model)) {
         ekle(`${f.slug}: geçersiz ürün.`);

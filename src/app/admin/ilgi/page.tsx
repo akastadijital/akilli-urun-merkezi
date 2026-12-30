@@ -24,8 +24,8 @@ export default function IlgiSayfasi() {
       <header>
         <h1 className={H1}>İlgi</h1>
         <p className={ACIKLAMA}>
-          Artırılmış gerçeklik (AR), teklif ya da yedek parça düğmesine dokunan ziyaretçiler, son 30 gün. Kim oldukları bilinmez; teklif
-          mesajını kendileri gönderir. Bildirim bayinin ve üreticinin satış e-postasına gider (Firmalar → firma → Bayiler).
+          Son 30 gün: AR, teklif ya da yedek parça düğmesine dokunan ziyaretçiler. Kimlikleri bilinmez. Bildirim adresi: firma
+          sayfası → Ayarlar.
         </p>
       </header>
       <Suspense fallback={<div className={`mt-10 h-64 ${YER_TUTUCU}`} aria-hidden />}>
