@@ -96,3 +96,28 @@ describe("güvenlik denetçisi 2026-12-31", () => {
     expect(agirUyarilar(parca("s", 1, "X", "The unit is blue. Serious injury could result.")).map((x) => x.uyari.gosterim ?? x.uyari.metin)).toEqual([]);
   });
 });
+
+describe("güvenlik denetçisi, ikinci tur", () => {
+  const kayis = parca("ky", 30, "Belts", "To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor. Deflection is 1/4 inch.");
+  it("tekil ad çoğul başlıkla eşleşir", () => {
+    expect(isUyarilari({ soru: "i'm tensioning the belt, how much deflection", cevap: "1/4 inch", used: [kayis], tum: [kayis, ...EMAX], dil: "en" })[0]?.sayfa).toBe(30);
+  });
+  it("başka vananın bölümündeki uyarı getirilmez", () => {
+    const vana = parca("sv", 31, "Safety Valve", "TO AVOID SERIOUS INJURY OR DEATH, NEVER ATTEMPT TO TAMPER WITH SAFETY VALVE.");
+    expect(isUyarilari({ soru: "i'm replacing the inlet valve, what size is it", cevap: "1 inch", used: [DOLGU[0]], tum: [vana, ...EMAX], dil: "en" })).toEqual([]);
+  });
+  it("kızak ayarı 'set' ile sorulsa da çalışırken ayar yasağı gelir", () => {
+    const yasak = parca("y", 9, "Operating Instructions", "NEVER ATTEMPT TO ADJUST THE TILLER WHILE THE TRACTOR IS RUNNING.");
+    const dolgu = Array.from({ length: 12 }, (_, i) => parca(`t${i}`, 20 + i, `Tiller ${i}`, `The tiller and the tractor, topic ${i}.`));
+    expect(isUyarilari({ soru: "i'm setting the skids, which hole do they go in", cevap: "The second hole.", used: [dolgu[0]], tum: [yasak, ...dolgu], dil: "en" })).toHaveLength(1);
+  });
+  it("iş birkaç tur önce söylenmişse uyarı yine gösterilir", async () => {
+    const provider: LlmProvider = {
+      name: "sahte",
+      complete: async () => JSON.stringify({ mode: "answer", kind: "info", parts: [{ text: "Add 6 liters.", quote: "20 HP – 6 liters", id: "depo", check: 0 }], sourceIds: ["depo"], warnings: [], question: "", options: [] }),
+    };
+    const history = ["i'm changing the oil", "it's the 20 hp one"].flatMap((text) => [{ role: "user" as const, text }, { role: "assistant" as const, text: "ok" }]);
+    const a = (await answerQuestion({ productSlug: "p", locale: "en", sessionId: "s", question: "how many liters", history }, { store: { load: async () => ({ productId: null, manualLocale: "en", chunks: EMAX }) }, provider, mod: "tam" }))!;
+    expect(a.warning).toContain("be sure system pressure is relieved");
+  });
+});

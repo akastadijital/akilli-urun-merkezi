@@ -40,6 +40,8 @@ const YALNIZ_SONUC = /^\W*(?:(?:severe|serious|fatal|personal|bodily)\s+)*(?:inj
  */
 const CALISIRKEN_YASAK =
   /\b(?:never|do not|don'?t|must not)\b[^.;]{3,120}\b(?:while|when|with|during)\b[^.;]{0,60}\b(?:running|in operation|in motion|moving|operating|under pressure|pressurized|energized|plugged in|turning)\b|\b(?:nie|niemals|nicht)\b[^.;]{3,120}\b(?:lauf(?:t|end\w*)|in betrieb|unter (?:druck|spannung))\b|\b(?:laufend\w*|wahrend [^.;]{0,60}(?:lauft|in betrieb))\b[^.;]{0,120}\b(?:nie|niemals|nicht)\b|\b(?:calisirken|calisir (?:halde|durumda)\w*|basinc altinda\w*|enerji altinda\w*)\b[^.;]{0,120}\w(?:mayin|meyin)(?:iz)?\b/;
+/** Ne yapılacağını söylemeden sonucu bildiren cümle ("Touching the damaged area could cause electrical shock …"): önlem önceki cümlededir. */
+const SONUCA_BAGLI = /\b(?:could|can|may|might|will) (?:cause|result|lead)\b|\b(?:kann|konnen)\b[^.;]*\b(?:verursachen|fuhren)\b|\b(?:neden|yol|sebep) (?:olabilir|acabilir)\b/;
 /** Cümlenin sonuna sonraki maddenin harfi yapışmış ("… serious injury. k.") ya da cümle yeni maddeyle başlıyor. */
 const MADDE_SONU = /[.!?]\s+[a-z\d]{1,2}[.)]$/iu;
 const MADDE_BASI = /^(?:[a-z\d]{1,2}[.)]|[•●▪■])\s/iu;
@@ -89,7 +91,7 @@ export function agirUyarilar(c: ChunkRecord): AgirUyari[] {
             break;
           }
         }
-      } else if (ONCEKINE_BAGLI.test(metin) || (uyariMi(onceki) && TEHLIKELI_PARCA.test(normalize(onceki)))) blok = bitisik(`${onceki} ${metin}`) ?? blok;
+      } else if ((!KENDI_ONLEMI.test(normalize(metin)) && SONUCA_BAGLI.test(normalize(metin)) && !MADDE_BASI.test(metin) && (KENDI_ONLEMI.test(normalize(onceki)) || IS.some((re) => re.test(normalize(onceki))))) || ONCEKINE_BAGLI.test(metin) || (uyariMi(onceki) && TEHLIKELI_PARCA.test(normalize(onceki)))) blok = bitisik(`${onceki} ${metin}`) ?? blok;
     }
     // Neyin tehlikeli olduğunu söylemeyen tek başına sonuç cümlesi uyarı olarak gösterilmez.
     if (yalniz && blok === etiketsiz(metin)) continue;
@@ -99,7 +101,7 @@ export function agirUyarilar(c: ChunkRecord): AgirUyari[] {
       blok = uzun;
       alinan.add(sirali[j]);
     }
-    sonuc.push({ uyari: blok === metin ? temel : { ...temel, gosterim: blok }, kok: new Set(tokenize(blok).map(stem)) });
+    sonuc.push({ uyari: blok === metin ? temel : { ...temel, gosterim: blok }, kok: koklar(blok) });
   }
   onbellek.set(c, sonuc);
   return sonuc;
@@ -113,7 +115,9 @@ const GENEL = new Set(
     .split(" ")
     .map(stem),
 );
-const koklar = (t: string) => new Set(tokenize(t).filter((x) => x.length >= 3 && !/^\d/.test(x)).map(stem).filter((k) => !GENEL.has(k)));
+/** Kök, İngilizce çoğul eki olmadan: "belt" ile "belts" aynı parçadır. */
+const kokle = (t: string) => stem(t).replace(/(?<=\p{L}{3}[^s])s$/u, "");
+const koklar = (t: string) => new Set(tokenize(t).filter((x) => x.length >= 3 && !/^\d/.test(x)).map(kokle).filter((k) => !GENEL.has(k)));
 
 const siklik = new WeakMap<ChunkRecord[], Map<string, number>>();
 function parcaSikligi(tum: ChunkRecord[]): Map<string, number> {
@@ -130,13 +134,16 @@ function parcaSikligi(tum: ChunkRecord[]): Map<string, number> {
  * Bölüm başlığı sorulan işin adı mı: başlığın anlamlı sözcüklerinin en az ikisi ve en az üçte ikisi soruda; ya da başlığın nesnesi
  * soruda ve iş türü aynı ("Changing Oil" ↔ "how much oil do i put in", "Belts" ↔ "i'm tensioning the belts").
  */
-function baslikIsi(baslik: string, soruKok: Set<string>, turler: Set<string>, fiilli: boolean): boolean {
+function baslikIsi(baslik: string, soruKok: Set<string>, soruTum: Set<string>, turler: Set<string>, fiilli: boolean): boolean {
   const ad = baslik.replace(/\((?:part|teil|bölüm|continued)[^)]*\)/gi, "");
   const k = [...koklar(ad)];
   const ortak = k.filter((x) => soruKok.has(x)).length;
   if (ortak >= 2 && ortak * 3 >= k.length * 2) return true;
-  const fiil = new Set(tokenize(ad).filter((t) => isTurleri([t]).size > 0 || IS.some((re) => re.test(` ${normalize(t)} `))).map(stem));
+  const fiil = new Set(tokenize(ad).filter((t) => isTurleri([t]).size > 0 || IS.some((re) => re.test(` ${normalize(t)} `))).map(kokle));
   const nesne = k.filter((x) => !fiil.has(x));
+  // Atılan genel sözcük başlıkta parçayı niteliyorsa soruda da aranır: "Safety Valve" başka vananın ("inlet valve") bölümü değildir.
+  const niteleyen = tokenize(ad).filter((t) => t.length >= 3 && !/^(?:the|and|for|your|der|die|das|und|ile)$/.test(t)).map(kokle).filter((x) => !k.includes(x) && !fiil.has(x));
+  if (!niteleyen.every((x) => soruTum.has(x))) return false;
   if (!fiilli || nesne.length === 0 || nesne.length > 2 || !nesne.every((x) => soruKok.has(x))) return false;
   const bolumTuru = isTurleri([ad]);
   return bolumTuru.size === 0 || turler.size === 0 || [...bolumTuru].some((t) => turler.has(t));
@@ -152,22 +159,25 @@ export function isUyarilari(o: { soru: string | string[]; cevap: string; used: C
   const isTurlari = [o.soru].flat().filter(isAnlatiyor);
   if (talimatlar.length === 0 && isTurlari.length === 0) return [];
   const turler = isTurleri([...talimatlar, ...isTurlari]);
+  // "i'm setting the skids": menü ya da değer girişi değilse elle ayardır.
+  if (isTurlari.some((t) => /\b(?:set|setting) (?:the|my|our|up|both|these|those)\b/.test(normalize(t)) && !/\b(?:menu|display|screen|password|parameter|clock|language|temp\w*)\b/.test(normalize(t)))) turler.add("ayar");
   const df = parcaSikligi(o.tum);
   const seyrek = Math.max(2, o.tum.length * 0.15);
   const soruKok = koklar([o.soru].flat().join(" "));
+  const soruTum = new Set(tokenize([o.soru].flat().join(" ")).map(kokle));
   const cevapKok = koklar(o.cevap);
   const fiilli = isTurlari.some(isFiiliVar);
   const adaylar: { u: KilavuzUyarisi; puan: number }[] = [];
   const kullanilan = new Set(o.used.map((c) => c.id));
   for (const c of o.tum) {
-    const isBolumu = baslikIsi(c.sectionTitle, soruKok, turler, fiilli);
+    const isBolumu = baslikIsi(c.sectionTitle, soruKok, soruTum, turler, fiilli);
     for (const { uyari, kok } of agirUyarilar(c)) {
       const ozel = [...kok].filter((k) => !GENEL.has(k) && (df.get(k) ?? 0) <= seyrek);
       if (!isBolumu && !kullanilan.has(c.id)) {
         // Başka bölümde ama makinenin bütünü için yazılmış yasak: "never attempt to adjust the tiller while the tractor is
         // running" her ayar işine uyar. Belirli bir parçayı anıyorsa (seyrek sözcük) yalnız kendi bölümünde geçerlidir.
         const yasakTuru = CALISIRKEN_YASAK.test(normalize(uyari.metin)) ? isTurleri([uyari.metin]) : null;
-        const isFiili = new Set(tokenize(uyari.metin).filter((t) => isTurleri([t]).size > 0).map(stem));
+        const isFiili = new Set(tokenize(uyari.metin).filter((t) => isTurleri([t]).size > 0).map(kokle));
         if (yasakTuru && [...yasakTuru].some((t) => turler.has(t)) && ozel.every((k) => isFiili.has(k))) adaylar.push({ u: uyari, puan: 1 });
         continue;
       }

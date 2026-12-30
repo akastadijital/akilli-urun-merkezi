@@ -2264,7 +2264,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const govdeMetni = [body, ...llmParcalari.map((p) => p.alinti ?? "")].join("\n");
     const duz = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     const yazi = (u: KilavuzUyarisi) => duz(uyariGosterimi(u.gosterim ?? u.metin, u.bolum));
-    const isin = isUyarilari({ soru: [req.question, ...earlier.slice(-1)], cevap: govdeMetni, used, tum: loaded.chunks, dil: loaded.manualLocale })
+    const isin = isUyarilari({ soru: [req.question, ...earlier.filter(isAnlatiyor).slice(-1)], cevap: govdeMetni, used, tum: loaded.chunks, dil: loaded.manualLocale })
       .filter(satirUygun)
       .find((u) => !gosterilen.some((g) => yazi(g).includes(yazi(u))));
     if (isin) {
