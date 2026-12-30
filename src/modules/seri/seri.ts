@@ -65,6 +65,19 @@ export interface Makine {
   eksikDiller: string[];
 }
 
+/**
+ * Formdaki sıra: yayındaki revizyon hep önce (ilk sıradaki kendiliğinden seçilir), sonra yeniden eskiye.
+ * Yayın tarihi gün olarak durur; aynı gün yayınlananlarda büyük revizyon yenidir, tarihi bilinmeyen sona gider.
+ */
+export const kilavuzSirala = (k: TeslimKilavuzu[]): TeslimKilavuzu[] =>
+  [...k].sort(
+    (a, b) =>
+      Number(b.yayinda) - Number(a.yayinda) ||
+      (b.yayinTarihi ?? "").localeCompare(a.yayinTarihi ?? "") ||
+      b.revizyon.localeCompare(a.revizyon, "tr", { numeric: true }) ||
+      a.dil.localeCompare(b.dil),
+  );
+
 /** Kayıtları makineye göre toplar; güncel revizyonu almayanlar önce, sonra seri sırası. */
 export function makineler(kayitlar: TeslimKaydi[], kilavuzlar: TeslimKilavuzu[]): Makine[] {
   const kil = new Map(kilavuzlar.map((k) => [k.id, k]));

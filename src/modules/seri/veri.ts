@@ -3,7 +3,7 @@ import { demoCompanies, demoProducts } from "@/lib/demo-data";
 import { getServiceSupabase } from "@/lib/supabase";
 import type { Bolum } from "@/modules/gelisim/veri";
 import { tumunuOku } from "@/modules/kurulum/oku";
-import { makineler, type Makine, type TeslimKaydi, type TeslimKilavuzu } from "./seri";
+import { kilavuzSirala, makineler, type Makine, type TeslimKaydi, type TeslimKilavuzu } from "./seri";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 export const MIGRATION = "20270102090000_core_teslim_kaydi";
@@ -45,14 +45,15 @@ export async function urunSerileri(firma: string, urun: string): Promise<Bolum<U
         .select("id, locale, revision, status, published_at")
         .eq("product_id", id)
         .in("status", ["published", "superseded"])
-        .order("published_at", { ascending: false })
         .returns<{ id: string; locale: string; revision: string; status: string; published_at: string | null }[]>(),
       tumunuOku<{ id: string; manual_id: string; serial: string; delivered_on: string; customer: string | null }>(
         (bas, son) => sb.from("deliveries").select("id, manual_id, serial, delivered_on, customer, manuals!inner(product_id)").eq("manuals.product_id", id).order("id").range(bas, son),
       ),
     ]);
     if (k.error) throw k.error;
-    const kilavuzlar = k.data.map((x) => ({ id: x.id, dil: x.locale, revizyon: x.revision, yayinda: x.status === "published", yayinTarihi: x.published_at?.slice(0, 10) ?? null }));
+    const kilavuzlar = kilavuzSirala(
+      k.data.map((x) => ({ id: x.id, dil: x.locale, revizyon: x.revision, yayinda: x.status === "published", yayinTarihi: x.published_at?.slice(0, 10) ?? null })),
+    );
     const kayitlar = d.map((x): TeslimKaydi => ({ id: x.id, kilavuz: x.manual_id, seri: x.serial, tarih: x.delivered_on, musteri: x.customer }));
     return {
       durum: "tamam",
