@@ -87,6 +87,8 @@ jobs:
           docker run -d --name um -p 3000:3000 urun-merkezi
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3000/api/saglik && break; sleep 1; done
           curl -fsS -o /dev/null http://127.0.0.1:3000/api/saglik || (docker logs um; exit 1)
+          # Görsel kütüphanesi yerel sürüm mü (eksikse sessizce WASM'a düşer)
+          docker exec um node -e 'process.exit(require("sharp").versions.emscripten ? 1 : 0)'
           curl -fsS http://127.0.0.1:3000/demo/ornek-makine/pk-200 | grep -q "PK-200"
           # Caddy'nin sertifika sorusu: kayıtlı müşteri alan adı 200, yabancı alan adı 404
           curl -fsS -H 'host: uygulama:3000' "http://127.0.0.1:3000/api/alan-adi?domain=qr.ornek-makine.example" | grep -q ornek-makine
