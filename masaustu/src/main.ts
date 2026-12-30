@@ -1,7 +1,7 @@
 // Electron ana süreci: kurulum → güncelleme denetimi → yerel Next sunucusu → panel penceresi.
 // Birim testi yok; parçalar (anahtarlar, sunucu, dogrula, guncelleme) ayrı test edilir.
 import { CancellationToken } from "builder-util-runtime";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces, userInfo } from "node:os";
 import { gosterimAc, yerelIp, type Gosterim } from "./goster";
 import { join } from "node:path";
@@ -151,12 +151,33 @@ function windowsKullanicisi(): string {
   }
 }
 
+function eskiPort(dosya: string): number {
+  try {
+    const n = Number(readFileSync(dosya, "utf8"));
+    return Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Sunucuyu başlatır ve /admin 200 verene kadar bekler. Başarısızsa günlükle birlikte fırlatır. */
 async function sunucuyuAc(a: Anahtarlar): Promise<string> {
+  // Anahtar değişince eski süreç portu bırakmadan yenisi aranmasın.
+  const eski = sunucu?.surec;
+  const kapandi = eski && new Promise<void>((r) => eski.once("exit", () => r()));
   sunucuyuDurdur();
+  if (kapandi) await Promise.race([kapandi, new Promise((r) => setTimeout(r, 3000))]);
   kasitliDurdurma = false;
   const yetki = rastgeleYetki();
-  port = await bosPortBul();
+  const portDosyasi = join(app.getPath("userData"), "port.txt");
+  const kayitli = eskiPort(portDosyasi);
+  port = await bosPortBul(kayitli);
+  try {
+    // Kayıtlı port bu kez doluysa kayıt durur: sonraki açılış ona döner.
+    if (!kayitli) writeFileSync(portDosyasi, String(port));
+  } catch {
+    // yazılamazsa sonraki açılış başka port seçer
+  }
   const ayar: SunucuAyari = {
     port,
     surum: app.getVersion(),

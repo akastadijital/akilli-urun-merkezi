@@ -40,9 +40,11 @@ describe("teslim paketi", () => {
     expect(Object.keys(d).filter((x) => x.includes("guvenlik"))).toEqual(["p/d-1/tr-guvenlik.html"]);
     expect(oku(d, "p/d-1/tr-guvenlik.html")).toContain("https://qr.firma.example/p/d-1");
   });
-  it("adlar kaçırılır; kalıcı adres yoksa QR için basmayın denir", () => {
+  it("adlar kaçırılır; kalıcı adres yoksa QR pakete girmez ve nedeni yazar", () => {
     expect(oku(d, "index.html")).toContain("Dolum &lt;1&gt;");
-    expect(oku(teslimDosyalari({ ...firma, kok: null }, [urun([{ m: man(), pdf }])], "t"), "OKU-BENI.txt")).toMatch(/basmayın/);
+    const adressiz = teslimDosyalari({ ...firma, kok: null }, [urun([{ m: man(), pdf }], { qr: null })], "t");
+    expect(oku(adressiz, "OKU-BENI.txt")).toMatch(/QR etiketleri bu pakette yok/);
+    expect(Object.keys(adressiz).some((x) => x.startsWith("qr/"))).toBe(false);
     expect(oku(d, "OKU-BENI.txt")).toContain("https://qr.firma.example/p/<ürün>");
   });
 });

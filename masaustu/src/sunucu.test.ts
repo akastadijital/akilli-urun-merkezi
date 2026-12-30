@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bosPortBul, gizle, sunucuOrtami, sunucuyuBekle, type SunucuAyari } from "./sunucu";
 import type { Anahtarlar } from "./anahtarlar";
@@ -46,6 +47,16 @@ describe("bosPortBul", () => {
   it("geçerli bir port döner", async () => {
     const p = await bosPortBul();
     expect(p).toBeGreaterThan(0);
+  });
+  it("önceki port boşsa onu, doluysa başkasını verir", async () => {
+    const p = await bosPortBul();
+    expect(await bosPortBul(p)).toBe(p);
+    const dolu = createServer();
+    await new Promise<void>((r) => dolu.listen(p, "127.0.0.1", r));
+    const baska = await bosPortBul(p);
+    dolu.close();
+    expect(baska).toBeGreaterThan(0);
+    expect(baska).not.toBe(p);
   });
 });
 

@@ -54,7 +54,7 @@ export async function teslimVerisi(sb: SupabaseClient, firma: string, site: stri
       kilavuzlar,
       uyum: uyum.get(p.slug as string),
       model3d: await indir(uc3dYol, "yayin"),
-      qr: new Uint8Array(qrPng(qrMetni(kok, p.slug as string), { olcek: 12, kenar: 4 })),
+      qr: kok ? new Uint8Array(qrPng(qrMetni(kok, p.slug as string), { olcek: 12, kenar: 4 })) : null,
     });
   }
   return {

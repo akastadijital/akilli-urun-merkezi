@@ -71,7 +71,7 @@ async function Icerik({ params }: { params: Promise<{ jeton: string }> }) {
         <>
           <Icindekiler o={o} jeton={jeton} />
           <section aria-labelledby="karar" className="rounded-xl bg-[#f3f5f7] px-5 py-6 dark:bg-[#1a2128]">
-            <h2 id="karar" className="mb-4 text-lg font-semibold">
+            <h2 id="karar" className="mb-4 scroll-mt-4 text-lg font-semibold">
               Kararınız
             </h2>
             <KararFormu jeton={jeton} ortamTest={ortamBilgisi().ortam !== "CANLI"} />
@@ -104,7 +104,10 @@ function Durum({ o }: { o: OnayIcerigi }) {
     return (
       <p className="text-[15px] leading-relaxed">
         Bu kılavuz sizin onayınızı bekliyor. Onayladığınızda yayınlanır: ürüne konan QR kodu okutan herkes bu kılavuzu görür ve servis
-        asistanı yalnızca bu içerikten, kaynak sayfa göstererek cevap verir. Bağlantı {tarih(o.bitis)} tarihine kadar geçerlidir.
+        asistanı yalnızca bu içerikten, kaynak sayfa göstererek cevap verir. Bağlantı {tarih(o.bitis)} tarihine kadar geçerlidir.{" "}
+        <a href="#karar" className="inline-flex min-h-11 items-center underline underline-offset-4">
+          Okudum, karara git
+        </a>
       </p>
     );
   }

@@ -10,6 +10,7 @@ import {
   aktarimSonrasi,
   formDamgasi,
   kilavuzDegisir,
+  kilavuzSonrasi,
   urunSahipligi,
   eksikAnahtari,
   kontrolMaddeleri,
@@ -76,11 +77,24 @@ describe("urunSahipligi", () => {
 });
 
 describe("kilavuzDegisir", () => {
-  it("kilitli üründe kılavuz değiştirilemez", () => {
-    expect(kilavuzDegisir(urun())).toBeNull();
-    expect(kilavuzDegisir(urun({ kilitli: true }))).toBe(
-      "Bu ürünün kılavuzu aktarıldı; dil, revizyon ve PDF artık değiştirilemez.",
-    );
+  const kilavuz = { dil: "tr" as const, revizyon: "r1", tarih: "2026-01-01", pdf: "https://y/eski.pdf" };
+  it("aktarılmış kılavuzda dil ve revizyon kilitli, PDF ve tarih açık; yayındaki kılavuz hiç değişmez", () => {
+    expect(kilavuzDegisir(urun(), { dil: "de", revizyon: "r9" })).toBeNull();
+    const k = urun({ kilitli: true, kilavuz });
+    expect(kilavuzDegisir(k, { dil: "tr", revizyon: "r1" })).toBeNull();
+    expect(kilavuzDegisir(k, { dil: "tr", revizyon: "r2" })).toMatch(/değiştirilemez/);
+    expect(kilavuzDegisir(k, { dil: "en", revizyon: "r1" })).toMatch(/değiştirilemez/);
+    expect(kilavuzDegisir(urun({ kilitli: true, yayinda: true, kilavuz }), { dil: "tr", revizyon: "r1" })).toMatch(/yayında/);
+  });
+  it("PDF değişince ürün 4. adıma döner; eski içerik işlenmeden kontrole, onaya, yayına gidemez", () => {
+    const t = { ...taslak(), veri: { ...taslak().veri, urunler: [urun({ slug: "u", kilitli: true, adim: 7, kilavuz, kontrol: { a: true }, uyariOnerileri: {}, paketUyarilari: ["x"] })] } };
+    const s = kilavuzSonrasi(t, "u", { ...kilavuz, pdf: "https://y/yeni.pdf" });
+    expect(s.veri.urunler[0]).toMatchObject({ adim: 4, kilitli: true, kilavuz: { pdf: "https://y/yeni.pdf" } });
+    expect(s.veri.urunler[0].kontrol).toBeUndefined();
+    expect(kontrolSonrasi(s, "u", [], [], true)).toHaveProperty("neden");
+    expect(onizlemeSonrasi(s, "u")).toHaveProperty("neden");
+    expect(yayinOncesi(s, "u")).toHaveProperty("neden");
+    expect(aktarimSonrasi(s, "u", []).veri.urunler[0].adim).toBe(5);
   });
 });
 
@@ -422,7 +436,7 @@ describe("yeni kılavuz sürümü", () => {
   it("yayındaki ürün 3. adımdan temiz başlar; kılavuz bilgisi girilebilir; yayınlanınca işaret kalkar", () => {
     const t = yeniRevizyonBaslat(kurulu([urun({ adim: 8, kilitli: true, yayinda: true, foto: "x.png", kontrol: { a: true }, kilavuz: { dil: "tr", revizyon: "r1", tarih: "2026-01-01" } })]), kimlik)!;
     expect(t.veri.urunler).toEqual([{ ...kimlik, foto: "x.png", adim: 3, kilitli: false, yeniRevizyon: true }]);
-    expect(kilavuzDegisir(t.veri.urunler[0])).toBeNull();
+    expect(kilavuzDegisir(t.veri.urunler[0], { dil: "tr", revizyon: "r2" })).toBeNull();
     const s = yayinSonrasi(aktarimSonrasi(t, "pk-200", []), "pk-200").veri.urunler[0];
     expect(s).toMatchObject({ yayinda: true, kilitli: true, adim: 8 });
     expect(s.yeniRevizyon).toBeUndefined();

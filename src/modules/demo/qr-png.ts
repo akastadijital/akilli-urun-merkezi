@@ -1,5 +1,5 @@
 // Sahip: B. Demo linki için QR PNG (WhatsApp/LinkedIn'e görsel olarak eklenir). Yalnızca Node (betikler) kullanır.
-// Ek bağımlılık yok: uqr matrisi → 8 bit gri PNG (zlib). Hata düzeltme "M": baskı/ekran için yeterli, daha seyrek desen.
+// Ek bağımlılık yok: uqr matrisi → 8 bit gri PNG (zlib). Hata düzeltme "Q": makinedeki etiket çizilir, yağlanır.
 import { crc32, deflateSync } from "node:zlib";
 import { encode } from "uqr";
 
@@ -20,7 +20,7 @@ function parca(tur: string, veri: Buffer): Buffer {
  */
 export function qrPng(metin: string, { olcek = 10, kenar = 4 }: { olcek?: number; kenar?: number } = {}): Buffer {
   if (!Number.isInteger(olcek) || olcek < 1 || olcek > 40) throw new Error("olcek 1–40 arası tam sayı olmalı.");
-  const { data } = encode(metin, { ecc: "M", border: kenar });
+  const { data } = encode(metin, { ecc: "Q", border: kenar });
   const n = data.length;
   const genislik = n * olcek;
 

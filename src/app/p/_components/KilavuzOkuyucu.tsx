@@ -14,8 +14,10 @@ export interface OkuyucuMetni {
   risk: string;
   yukleniyor: string;
   yuklenemedi: string;
+  tekrar: string;
 }
 
+const ZAMAN_ASIMI_MS = 15_000;
 const SATIR = "flex min-h-11 w-full items-center justify-between gap-3 py-2 text-start text-sm";
 
 export function KilavuzOkuyucu({
@@ -45,19 +47,22 @@ export function KilavuzOkuyucu({
   t: OkuyucuMetni;
 }) {
   const bolumAcildi = useBolumOlcumu(olcumSlug ? { productSlug: olcumSlug, locale: sayfaDili, manual: { locale: dil, revision: revizyon } } : undefined);
+  const [deneme, setDeneme] = useState(0);
   const [gelen, setGelen] = useState<{ adres: string; k: OkuyucuKilavuz | null } | null>(null);
 
   useEffect(() => {
     if (hazir || !adres) return;
     let iptal = false;
-    fetch(adres)
-      .then((r) => (r.ok ? (r.json() as Promise<OkuyucuKilavuz>) : null))
+    // Atölyede bağlantı takılabilir: süresiz beklenmez, bir kez kendiliğinden yeniden denenir.
+    const dene = () => fetch(adres, { signal: AbortSignal.timeout(ZAMAN_ASIMI_MS) }).then((r) => (r.ok ? (r.json() as Promise<OkuyucuKilavuz>) : null));
+    dene()
+      .catch(() => (iptal ? null : dene()))
       .then((k) => !iptal && setGelen({ adres, k: k && k.revizyon === revizyon && Array.isArray(k.bolumler) ? k : null }))
       .catch(() => !iptal && setGelen({ adres, k: null }));
     return () => {
       iptal = true;
     };
-  }, [adres, hazir, revizyon]);
+  }, [adres, hazir, revizyon, deneme]);
 
   const bekliyor = !hazir && gelen?.adres !== adres;
   const k = hazir ?? (bekliyor ? null : (gelen?.k ?? null));
@@ -65,9 +70,19 @@ export function KilavuzOkuyucu({
   if (bekliyor) return <p className="min-h-44 text-sm text-fg-muted">{t.yukleniyor}</p>;
   if (!k) {
     return (
-      <p role="status" data-testid="okuyucu-yok" className="text-sm text-fg-muted">
-        {t.yuklenemedi}
-      </p>
+      <div data-testid="okuyucu-yok" className="text-sm text-fg-muted">
+        <p role="status">{t.yuklenemedi}</p>
+        <button
+          type="button"
+          className="mt-2 min-h-11 font-medium text-fg underline underline-offset-2"
+          onClick={() => {
+            setGelen(null);
+            setDeneme(deneme + 1);
+          }}
+        >
+          {t.tekrar}
+        </button>
+      </div>
     );
   }
   if (k.bolumler.length === 0) return null;

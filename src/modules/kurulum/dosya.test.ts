@@ -4,6 +4,7 @@ const servis = vi.hoisted(() => ({ istemci: null as unknown }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => servis.istemci }));
 
 import { dosyaDenetle, dosyaYukle, icerikDenetle, kaynakPdfOku, SINIRLAR } from "./dosya";
+import { PDF_KUCULTME } from "./sinir";
 
 const MB = 1024 * 1024;
 const PDF = (n: number) => Uint8Array.from({ length: n }, (_, i) => "%PDF-".charCodeAt(i) || 0x20);
@@ -50,7 +51,7 @@ describe("dosyaDenetle", () => {
   });
   it("60 MB PDF, .docx, boş dosya reddedilir", () => {
     expect(dosyaDenetle({ ad: "a.pdf", tip: "application/pdf", boyut: 60 * MB }, "pdf")).toBe(
-      "PDF en çok 50 MB olabilir.",
+      `PDF en çok 50 MB olabilir. ${PDF_KUCULTME}`,
     );
     expect(
       dosyaDenetle(

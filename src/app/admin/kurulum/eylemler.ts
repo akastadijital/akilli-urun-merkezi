@@ -23,6 +23,7 @@ import {
   firmaKilitliMi,
   formDamgasi,
   kilavuzDegisir,
+  kilavuzSonrasi,
   eksikAnahtari,
   kontrolMaddeleri,
   kontrolSonrasi,
@@ -40,6 +41,7 @@ import {
 } from "@/modules/kurulum/akis";
 import {
   cekirdekFirma,
+  urunFotografiYaz,
   cekirdekUrun,
   cekirdekUrunFirmasi,
   firmaGuncelle,
@@ -263,6 +265,15 @@ export async function yeniRevizyonAc(_onceki: FormDurumu, fd: FormData): Promise
   redirect(kurulumYolu(firma, `?urun=${slug}`));
 }
 
+/** Üreticideki açık onay bağlantısını kapatır. Kapanamadıysa ya da üretici onayladıysa nedeni döner. */
+async function acikOnayiKapat(firma: string, urun: string, dil: string, revizyon: string): Promise<string | null> {
+  if (!(await onayBaglantisiKapat(firma, urun, dil, revizyon))) return "Onay bağlantısı kapatılamadı; hiçbir şey değişmedi. Tekrar deneyin.";
+  // Bağlantı kapandıktan sonra bakılır: üretici tam bu sırada onayladıysa da görülür.
+  const d = await kilavuzDurumu(firma, urun, dil, revizyon);
+  if (d.durum === "yok") return VT_YOK;
+  return d.veri === "published" || d.veri === "superseded" ? "Üretici bu sürümü onayladı, kılavuz yayında; değiştirilemez. 7. adımda kurulumu tamamlayın." : null;
+}
+
 /** Süren yeni sürümden vazgeçer; yayındaki kılavuza dokunmaz. */
 export async function yeniRevizyonVazgec(_onceki: FormDurumu, fd: FormData): Promise<FormDurumu> {
   if (!(await yetkili())) return yetkisiz();
@@ -276,14 +287,8 @@ export async function yeniRevizyonVazgec(_onceki: FormDurumu, fd: FormData): Pro
   if (!t) return { hatalar: {}, genel: "Vazgeçilecek yeni sürüm yok; sayfayı yenileyin." };
   const u = g.t.veri.urunler.find((x) => x.slug === urun);
   if (u?.kilitli && u.kilavuz) {
-    const { dil, revizyon } = u.kilavuz;
-    if (!(await onayBaglantisiKapat(g.t.firmaSlug, urun, dil, revizyon)))
-      return { hatalar: {}, genel: "Onay bağlantısı kapatılamadı; vazgeçilmedi. Tekrar deneyin." };
-    // Bağlantı kapandıktan sonra bakılır: üretici tam bu sırada onayladıysa da görülür.
-    const d = await kilavuzDurumu(g.t.firmaSlug, urun, dil, revizyon);
-    if (d.durum === "yok") return { hatalar: {}, genel: VT_YOK };
-    if (d.veri === "published" || d.veri === "superseded")
-      return { hatalar: {}, genel: "Üretici bu sürümü onayladı, kılavuz yayında; vazgeçilemez. 7. adımda kurulumu tamamlayın." };
+    const engel = await acikOnayiKapat(g.t.firmaSlug, urun, u.kilavuz.dil, u.kilavuz.revizyon);
+    if (engel) return { hatalar: {}, genel: engel };
   }
   const k = await taslakKaydet(t, damga.damga);
   if (!k.tamam) return { hatalar: {}, genel: k.neden };
@@ -378,6 +383,13 @@ export async function urunleriKaydet(_onceki: FormDurumu, fd: FormData): Promise
     damga.damga,
   );
   if (!k.tamam) return { hatalar: {}, genel: k.neden };
+  // Aktarılmış ürünün fotoğrafı artık taslaktan okunmaz: ürün sayfasına da yazılır.
+  for (const [i, s] of satirlar.entries()) {
+    const u = urunler[i];
+    if (!s.foto || !u.foto || !kilitliler.has(u.slug)) continue;
+    const y = await urunFotografiYaz(t.firmaSlug, u.slug, u.foto);
+    if (!y.tamam) return { hatalar: {}, genel: `Liste kaydedildi ama ${u.ad} fotoğrafı ürün sayfasına yazılamadı: ${y.neden} Sayfayı yenileyip fotoğrafı yeniden seçin.` };
+  }
   const sirada = urunler.find((u) => u.adim === 3);
   redirect(kurulumYolu(t.firmaSlug, sirada ? `?urun=${sirada.slug}&adim=3` : ""));
 }
@@ -392,13 +404,13 @@ export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<
   const urunSlug = metin(fd, "urun");
   const u = t.veri.urunler.find((x) => x.slug === urunSlug);
   if (!u) return { hatalar: {}, genel: "Ürün bu kurulumda yok; Ürünler adımından seçin." };
-  const kilitli = kilavuzDegisir(u);
-  if (kilitli) return { hatalar: {}, genel: kilitli };
-  const damga = formDamgasi(metin(fd, "guncelleme"));
+  const damga = formDamgasi(metin(fd, "guncelleme"), t.guncelleme);
   if (!damga.tamam) return { hatalar: {}, genel: damga.neden };
 
   const dil = metin(fd, "dil");
   const revizyon = metin(fd, "revizyon");
+  const degismez = kilavuzDegisir(u, { dil, revizyon });
+  if (degismez) return { hatalar: {}, genel: degismez };
   const tarih = metin(fd, "tarih");
   const pdf = dosya(fd, "pdf");
   const hatalar = kilavuzFormuDenetle({ dil, revizyon, tarih, pdfVar: !!pdf || !!u.kilavuz?.pdf });
@@ -411,6 +423,8 @@ export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<
     if (d.veri === "published" || d.veri === "superseded") hatalar.revizyon = "Bu sürüm daha önce yayınlandı; yeni sürümün adını yazın.";
   }
   if (hataVar(hatalar)) return { hatalar };
+  // Aktarılmış üründe değişiklik yoksa kontrol, elle eklenen uyarılar ve açık onay bağlantısı korunur.
+  if (u.kilitli && !pdf && tarih === u.kilavuz?.tarih) redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=4`));
 
   let pdfAdres = u.kilavuz?.pdf;
   if (pdf) {
@@ -419,20 +433,21 @@ export async function kilavuzKaydet(_onceki: FormDurumu, fd: FormData): Promise<
     if (!y.tamam) return { hatalar: { pdf: y.neden } };
     pdfAdres = y.adres;
   }
-  const yeni: UrunTaslagi = {
-    ...u,
-    kilavuz: { dil: dil as Dil, revizyon, tarih, pdf: pdfAdres },
-    adim: Math.max(u.adim, 4) as UrunTaslagi["adim"],
-  };
-  const k = await taslakKaydet(
-    {
-      ...t,
-      adim: Math.max(t.adim, 4),
-      veri: { ...t.veri, urunler: t.veri.urunler.map((x) => (x.slug === u.slug ? yeni : x)) },
-    },
-    damga.damga,
-  );
-  if (!k.tamam) return { hatalar: {}, genel: k.neden };
+  if (u.kilitli) {
+    const engel = await acikOnayiKapat(t.firmaSlug, u.slug, dil, revizyon);
+    if (engel) return { hatalar: {}, genel: engel };
+  }
+  const k = await taslakKaydet(kilavuzSonrasi(t, u.slug, { dil: dil as Dil, revizyon, tarih, pdf: pdfAdres }), damga.damga);
+  if (!k.tamam) return { hatalar: {}, genel: u.kilitli ? `${k.neden} Üreticideki onay bağlantısı kapandı; yenisini 7. adımda oluşturun.` : k.neden };
+  if (u.kilitli) {
+    // Kayıttan hemen önce başka sekmede açılmış bağlantı eski metni onaylatabilir. Ürün artık 4. adımda: yenisi açılamaz.
+    const engel = await acikOnayiKapat(t.firmaSlug, u.slug, dil, revizyon);
+    if (engel) {
+      // Eski içerik onaylandıysa ürün 7. adımda kalmalı ki kurulum tamamlanabilsin.
+      const geri = await taslakKaydet(t, k.guncelleme);
+      return { hatalar: {}, genel: geri.tamam ? `${engel} Sayfayı yenileyin.` : geri.neden };
+    }
+  }
   redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=4`));
 }
 
@@ -587,12 +602,13 @@ export async function kontrolKaydet(_onceki: FormDurumu, fd: FormData): Promise<
   if (icerik.durum === "yok") return { hatalar: {}, genel: icerik.neden };
   const maddeler = kontrolMaddeleri(icerik.veri, u.paketUyarilari ?? [], { dil: u.kilavuz.dil }).map((m) => m.anahtar);
   const isaretli = fd.getAll("kontrol").filter((v): v is string => typeof v === "string");
-  const devam = metin(fd, "islem") === "devam";
+  const islem = metin(fd, "islem");
+  const devam = islem === "devam";
   const s = kontrolSonrasi(t, u.slug, isaretli, maddeler, devam);
   if ("neden" in s) return { hatalar: {}, genel: s.neden };
   const k = await taslakKaydet(s.t, damga.damga);
   if (!k.tamam) return { hatalar: {}, genel: k.neden };
-  redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=${devam ? 6 : 5}`));
+  redirect(kurulumYolu(t.firmaSlug, `?urun=${u.slug}&adim=${devam ? 6 : islem === "geri" ? 4 : 5}`));
 }
 
 /**
@@ -656,11 +672,15 @@ export async function eksikUyariOner(_onceki: FormDurumu, fd: FormData): Promise
     kilavuz: { dil },
     parcalar: icerik.veri.parcalar.map((p) => ({ baslik: p.baslik, sayfaBaslangic: p.sayfaBaslangic ?? 1, metin: p.metin })),
   };
-  const adaylar = eksikUyariAdaylari(girdi).slice(0, 60);
+  const adaylar = eksikUyariAdaylari(girdi);
   if (adaylar.length === 0) return { hatalar: {}, genel: "Uyarısız tehlikeli adım yok." };
   let degerlendirilen;
   try {
-    degerlendirilen = denetimCevabiUygula(await saglayici.complete(denetimIstemi(girdi, adaylar)), adaylar);
+    // Uzun kılavuzda tek istek cevabı kesebilir: 60'lık parçalar.
+    const dilimler = Array.from({ length: Math.ceil(adaylar.length / 60) }, (_, i) => adaylar.slice(i * 60, (i + 1) * 60));
+    degerlendirilen = (
+      await Promise.all(dilimler.map(async (d) => denetimCevabiUygula(await saglayici.complete(denetimIstemi(girdi, d)), d)))
+    ).flat();
   } catch {
     return { hatalar: {}, genel: "Yapay zekâya ulaşılamadı; tekrar deneyin ya da uyarıyı elle yazın." };
   }
