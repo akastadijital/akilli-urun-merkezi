@@ -2257,29 +2257,29 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       deps.izle?.("faz_uzman_uyarisi");
     }
   }
-  let isinUyarisi = false;
+  let isinUyarisi: KilavuzUyarisi | null = null;
   // Sorulan işin ağır yaralanma uyarısı (is-uyarisi.ts): cevap yalnız bir değer verse de kullanıcı işi yapıyor. Aynı uyarı
   // (ya da onu içeren) zaten gösterilenler arasındaysa eklenmez; en çok bir uyarı ekler, gösterilenlerin hiçbirini düşürmez.
   if (grounded) {
     const govdeMetni = [body, ...llmParcalari.map((p) => p.alinti ?? "")].join("\n");
     const duz = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     const yazi = (u: KilavuzUyarisi) => duz(uyariGosterimi(u.gosterim ?? u.metin, u.bolum));
-    const isin = isUyarilari({ soru: [req.question, ...earlier].join(" "), cevap: govdeMetni, used, tum: loaded.chunks, dil: loaded.manualLocale })
+    const isin = isUyarilari({ soru: [req.question, ...earlier.slice(-1)], cevap: govdeMetni, used, tum: loaded.chunks, dil: loaded.manualLocale })
       .filter(satirUygun)
       .find((u) => !gosterilen.some((g) => yazi(g).includes(yazi(u))));
     if (isin) {
       // Yalnız sonucu ya da bir parçasını gösteren uyarının yerine bütünü gelir.
       const yeni = yazi(isin);
-      gosterilen = [isin, ...gosterilen.filter((u) => !yeni.includes(yazi(u)))];
-      serit += 1;
-      isinUyarisi = true;
+      gosterilen = gosterilen.filter((u) => !yeni.includes(yazi(u)));
+      isinUyarisi = isin;
       deps.izle?.("is_uyarisi");
     }
   }
   // Şerit en çok `serit` uyarı gösterir: ilk uyarı, enerji kesme (LOTO) ve farklı risk türleri öncelikli; düşenlerin sayfası
   // şeritte "kılavuzda başka uyarılar da var" diye yazar (emniyet incelemesi 2026-12-15, Ö1).
   const seritSecimi = seritUyarilari(gosterilen, serit, ayniDil && llmYazdi ? body : "");
-  gosterilen = seritSecimi.secilen;
+  // İşin uyarısı seçimden sonra başa eklenir: gösterilecek uyarıların hiçbirinin yerini almaz.
+  gosterilen = isinUyarisi ? [isinUyarisi, ...seritSecimi.secilen] : seritSecimi.secilen;
   if (beklemeli) {
     const b = beklemeli;
     gosterilen = [b, ...gosterilen.filter((u) => u.metin !== b.metin)];
@@ -2304,7 +2304,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       uyari = msg.kilavuzUyarisi(
         gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) + (u.eksik ? " …" : "") })),
         ceviri,
-        turler.some((t) => TEKNISYEN.includes(t)) || questionRisk || isinUyarisi,
+        turler.some((t) => TEKNISYEN.includes(t)) || questionRisk || isinUyarisi !== null,
         digerSayfalar(seritSecimi.kalan),
       );
     } else if (eksikUyari) {

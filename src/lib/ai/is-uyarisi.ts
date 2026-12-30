@@ -6,20 +6,30 @@
 // (2) bölümün başlığı işin adı ("Changing Oil" ↔ "doing an oil change"), cevap başka sayfadan gelse bile.
 // Saf bilgi sorusu ("emniyet valfi kaç psi'de açar") iş anlatmaz: uyarı eklenmez. Yalnız ekler, hiçbir uyarıyı kaldırmaz.
 import { IS } from "./deger-sorusu";
-import { cumleler, isTurleri, ONCEKINE_BAGLI, SONUC, talimatMi, uyariCumleleri, uyariNesnesi, type KilavuzUyarisi } from "./kilavuz-uyarisi";
+import { baglamliGosterim, cumleler, isTurleri, KENDI_ONLEMI, ONCEKINE_BAGLI, SONUC, talimatMi, uyariCumleleri, uyariNesnesi, type KilavuzUyarisi } from "./kilavuz-uyarisi";
 import type { ChunkRecord } from "./store";
 import { normalize, stem, tokenize } from "./text";
 
 /** Kullanıcı kendi işini anlatıyor: "can i use", "we are running", "döşeyeceğim", "ich will … anschließen". */
 const KENDI_ISI =
-  /\b(?:(?:can|could|should|shall|may|must|do|did|am|are|have) (?:i|we)|(?:i|we) \p{L}+|i'?m|i'?ll|i'?ve|we'?re|we'?ll|gonna|wanna|going to|trying to)\b|\b(?:kann|soll|muss|darf|will|mochte|mache|brauche) ich\b|\bich (?:kann|soll|muss|darf|will|mochte|mache|brauche|hab)\b|\p{L}{2,}(?:acag[ıi]m|ecegim|acam|ecem|cam|cem|iyorum|uyorum|iyom|uyom|ayim|eyim|abilir miyim|ebilir miyim|mam|mem|malıy[ıi]m|maliyim|meliyim)\b/u;
+  /\b(?:(?:can|could|should|shall|may|must|do|did|am|are|have) (?:i|we)|(?:i|we) \p{L}+|i'?m|i'?ll|i'?ve|we'?re|we'?ll|gonna|wanna|going to|trying to)\b|\b(?:kann|soll|muss|darf|will|mochte|mache|brauche) ich\b|\b(?:wir|ich) (?:kann|konnen|sollen|mussen|wollen|haben|machen|brauchen|soll|muss|darf|will|mochte|mache|brauche|hab)\b|\p{L}{2,}(?:acag[ıi]m|ecegim|acam|ecem|cam|cem|iyorum|uyorum|iyoruz|uyoruz|acag[ıi]z|eceg[ıi]z|al[ıi]m|elim|iyom|uyom|ayim|eyim|abilir miyim|ebilir miyim|mam|mem|malıy[ıi]m|maliyim|meliyim)\b/u;
 
-/** Makinenin kendi davranışı soruluyor ("at what psi does the valve open", "wann öffnet das Ventil"): iş fiili kullanıcının işi değil. */
-const MAKINENIN_ISI = /\b(?:does|do|did|will|is|are) (?:the|it|this|these|its)\b|\b(?:offnet|schliesst|schaltet) (?:das|die|der|es|sich)\b|\b\p{L}+(?:iliyor|uluyor|ilir|ulur|iyor|uyor) mu\b/u;
+/** Makinenin kendi davranışı soruluyor ("at what psi does the valve open", "wann öffnet das Ventil"): o yan cümledeki fiil kullanıcının işi değil. */
+const MAKINENIN_ISI =
+  /\b(?:does|do|did|will|is|are) (?:the|it|this|these|its)\b(?!\s+(?:\w+ )?(?:ok|okay|safe|alright|fine|hurt|bad|allowed|possible|dangerous)\b)[^,.;?!]*|\b(?:offnet|schliesst|schaltet) (?:das|die|der|es|sich)\b[^,.;?!]*|[^,.;?!]*\b\p{L}+(?:iliyor|uluyor|ilir|ulur|iyor|uyor) mu\b/gu;
+/** `IS` listesinde olmayan iş biçimleri: Almanca birleşik adlar (Ölwechsel), kaldırma, taşıma, bağlama, bakım. */
+const EK_IS =
+  /\b(?:lift(?:ing|ed)?|mov(?:e|ing)|hook\w* up|attach\w*|connect\w*|tension\w*|sharpen\w*|servic\w*|maintenance|top (?:it |up)\w*|unjam\w*)\b|\b\p{L}*(?:wechsel|tausch|einbau|ausbau|montage|reinigung|wartung)\b|\b(?:tasi\w+|kaldir\w+|bakim\w*|bagla\w+|gerdir\w+|bile(?:mek|yecegim|yim))\b/u;
 
+/** Soruda elle yapılan bir iş fiili var (makinenin kendi davranışı dışında). */
+function isFiiliVar(soru: string): boolean {
+  const kalan = ` ${normalize(soru)} `.replace(MAKINENIN_ISI, " ");
+  return EK_IS.test(kalan) || IS.some((re) => re.test(kalan));
+}
+
+/** Tek konuşma turu iş anlatıyor mu. */
 export function isAnlatiyor(soru: string): boolean {
-  const n = ` ${normalize(soru)} `;
-  return KENDI_ISI.test(n) || (!MAKINENIN_ISI.test(n) && IS.some((re) => re.test(n)));
+  return KENDI_ISI.test(` ${normalize(soru)} `) || isFiiliVar(soru);
 }
 
 /** Yalnız sonucu söyleyen cümle ("Serious injury or death could result."): neyin yasak olduğu önceki cümlededir. */
@@ -51,28 +61,45 @@ export function agirUyarilar(c: ChunkRecord): AgirUyari[] {
   const sirali = cumleler(c.content).map((x) => x.replace(/\s+/g, " ").trim());
   const uyarilar = uyariCumleleri(c.content);
   for (const x of sirali) if (x.length <= 300 && !x.includes("|") && CALISIRKEN_YASAK.test(normalize(x)) && !uyarilar.some((u) => x.endsWith(u) || u.includes(x))) uyarilar.push(x);
+  /** "Serious injury could result. WARNING": sondaki etiket sonraki uyarınındır. */
+  const etiketsiz = (x: string) => x.replace(/(?<=[.!])\s+(?:WARNING|CAUTION|DANGER|NOTICE|UYARI|D[İI]KKAT|WARNUNG|VORSICHT|GEFAHR)\W*$/u, "");
   const uyariMi = (x: string | undefined) => !!x && uyarilar.some((u) => u === x || x.endsWith(u));
   const sonuc: AgirUyari[] = [];
   const alinan = new Set<string>();
   for (const metin of uyarilar) {
     if ((!SONUC.test(normalize(metin)) && !CALISIRKEN_YASAK.test(normalize(metin))) || alinan.has(metin)) continue;
     const i = sirali.findIndex((x) => x === metin || x.endsWith(metin));
-    let blok = metin;
+    const temel = uyariNesnesi(c, metin);
+    // "(caution) this work poses a risk of electric shock." ardındaki önlemle birlikte ("… after LED 3 has gone out").
+    let blok = baglamliGosterim(metin, sirali, c.content).gosterim ?? etiketsiz(metin);
+    const yalniz = YALNIZ_SONUC.test(normalize(etiketsiz(metin)));
     const bitisik = (x: string) => (x.length <= BLOK_SINIRI && duz.includes(x) ? x : null);
     if (i > 0) {
       // Tehlikenin kendisi önceki cümlede: yasak ("Never use plastic pipe …") ya da basınçlı parça.
       // Önceki cümlenin başına yapışmış adım ("2. Push and release switch A WARNING – Do not put hands …") alınmaz.
       const onceki = uyarilar.find((u) => sirali[i - 1].endsWith(u)) ?? sirali[i - 1];
-      if (YALNIZ_SONUC.test(normalize(metin)) || ONCEKINE_BAGLI.test(metin) || (uyariMi(onceki) && TEHLIKELI_PARCA.test(normalize(onceki)))) blok = bitisik(`${onceki} ${metin}`) ?? blok;
+      if (yalniz) {
+        // Önlem birkaç cümle geride kalmış olabilir ("disconnect, lock out … This is especially important … Serious injury …").
+        for (let k = i - 1; k >= Math.max(0, i - 3) && !MADDE_BASI.test(sirali[k]); k--) {
+          const uzun = uyarilar.find((u) => sirali[k].endsWith(u)) ?? sirali[k];
+          const aday = [uzun, ...sirali.slice(k + 1, i), etiketsiz(metin)].join(" ");
+          if (aday.length > 420 || !duz.includes(aday)) break;
+          if (KENDI_ONLEMI.test(normalize(uzun))) {
+            blok = aday;
+            break;
+          }
+        }
+      } else if (ONCEKINE_BAGLI.test(metin) || (uyariMi(onceki) && TEHLIKELI_PARCA.test(normalize(onceki)))) blok = bitisik(`${onceki} ${metin}`) ?? blok;
     }
+    // Neyin tehlikeli olduğunu söylemeyen tek başına sonuç cümlesi uyarı olarak gösterilmez.
+    if (yalniz && blok === etiketsiz(metin)) continue;
     for (let j = i + 1; i >= 0 && j < sirali.length && uyariMi(sirali[j]) && !MADDE_BASI.test(sirali[j]) && !ETIKETLI.test(normalize(sirali[j])) && !MADDE_SONU.test(blok); j++) {
       const uzun = bitisik(`${blok} ${sirali[j]}`);
       if (!uzun) break;
       blok = uzun;
       alinan.add(sirali[j]);
     }
-    const uyari = uyariNesnesi(c, metin);
-    sonuc.push({ uyari: blok === metin ? uyari : { ...uyari, gosterim: blok }, kok: new Set(tokenize(blok).map(stem)) });
+    sonuc.push({ uyari: blok === metin ? temel : { ...temel, gosterim: blok }, kok: new Set(tokenize(blok).map(stem)) });
   }
   onbellek.set(c, sonuc);
   return sonuc;
@@ -99,29 +126,41 @@ function parcaSikligi(tum: ChunkRecord[]): Map<string, number> {
   return df;
 }
 
-/** Bölüm başlığı sorulan işin adı mı: başlığın anlamlı sözcüklerinin en az ikisi ve en az üçte ikisi soruda. */
-function baslikIsi(baslik: string, soruKok: Set<string>): boolean {
-  const k = [...koklar(baslik.replace(/\((?:part|teil|bölüm|continued)[^)]*\)/gi, ""))];
+/**
+ * Bölüm başlığı sorulan işin adı mı: başlığın anlamlı sözcüklerinin en az ikisi ve en az üçte ikisi soruda; ya da başlığın nesnesi
+ * soruda ve iş türü aynı ("Changing Oil" ↔ "how much oil do i put in", "Belts" ↔ "i'm tensioning the belts").
+ */
+function baslikIsi(baslik: string, soruKok: Set<string>, turler: Set<string>, fiilli: boolean): boolean {
+  const ad = baslik.replace(/\((?:part|teil|bölüm|continued)[^)]*\)/gi, "");
+  const k = [...koklar(ad)];
   const ortak = k.filter((x) => soruKok.has(x)).length;
-  return ortak >= 2 && ortak * 3 >= k.length * 2;
+  if (ortak >= 2 && ortak * 3 >= k.length * 2) return true;
+  const fiil = new Set(tokenize(ad).filter((t) => isTurleri([t]).size > 0 || IS.some((re) => re.test(` ${normalize(t)} `))).map(stem));
+  const nesne = k.filter((x) => !fiil.has(x));
+  if (!fiilli || nesne.length === 0 || nesne.length > 2 || !nesne.every((x) => soruKok.has(x))) return false;
+  const bolumTuru = isTurleri([ad]);
+  return bolumTuru.size === 0 || turler.size === 0 || [...bolumTuru].some((t) => turler.has(t));
 }
 
 /**
  * Sorulan işe ait ağır uyarılar (en ilgili önce). `cevap`: gösterilen metin + LLM'in kılavuz dilindeki alıntıları.
  * Boş dizi: soru da cevap da iş anlatmıyor ya da kılavuz bu iş için ağır uyarı yazmamış.
  */
-export function isUyarilari(o: { soru: string; cevap: string; used: ChunkRecord[]; tum: ChunkRecord[]; dil: "tr" | "en" | "de" }): KilavuzUyarisi[] {
+export function isUyarilari(o: { soru: string | string[]; cevap: string; used: ChunkRecord[]; tum: ChunkRecord[]; dil: "tr" | "en" | "de" }): KilavuzUyarisi[] {
   const talimatlar = cumleler(o.cevap).filter((c) => talimatMi(c, o.dil));
-  if (talimatlar.length === 0 && !isAnlatiyor(o.soru)) return [];
-  const turler = isTurleri(talimatlar);
+  // Turlar ayrı değerlendirilir: önceki turun bilgi sorusu yeni işi bastırmaz.
+  const isTurlari = [o.soru].flat().filter(isAnlatiyor);
+  if (talimatlar.length === 0 && isTurlari.length === 0) return [];
+  const turler = isTurleri([...talimatlar, ...isTurlari]);
   const df = parcaSikligi(o.tum);
   const seyrek = Math.max(2, o.tum.length * 0.15);
-  const soruKok = koklar(o.soru);
+  const soruKok = koklar([o.soru].flat().join(" "));
   const cevapKok = koklar(o.cevap);
+  const fiilli = isTurlari.some(isFiiliVar);
   const adaylar: { u: KilavuzUyarisi; puan: number }[] = [];
   const kullanilan = new Set(o.used.map((c) => c.id));
   for (const c of o.tum) {
-    const isBolumu = baslikIsi(c.sectionTitle, soruKok);
+    const isBolumu = baslikIsi(c.sectionTitle, soruKok, turler, fiilli);
     for (const { uyari, kok } of agirUyarilar(c)) {
       const ozel = [...kok].filter((k) => !GENEL.has(k) && (df.get(k) ?? 0) <= seyrek);
       if (!isBolumu && !kullanilan.has(c.id)) {

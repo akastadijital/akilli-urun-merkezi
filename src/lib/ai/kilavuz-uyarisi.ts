@@ -416,7 +416,7 @@ export function uyariGosterimi(metin: string, bolum?: string): string {
 export const ONCEKINE_BAGLI = trHarf(/^(?:doing (?:so|this)|failure to do (?:so|this)|otherwise|this (?:can|may|will|could)|andernfalls|ansonsten|sonst|bei nichtbeachtung|dies kann|aksi (?:halde|takdirde|durumda)|bunu yapmak)(?!\p{L})/iu);
 const YASAK_SOZU = /\b(?:never|do not|don.?t|must not|cannot|avoid|only|nie|niemals|nicht|keine?[nmrs]?|nur|asla|yalnizca|sadece)\b|\w(?:mayin|meyin)(?:iz)?\b/;
 /** Cümle ne yapılacağını kendisi söylüyor (tehlikenin adı yetmez). */
-const KENDI_ONLEMI = /\b(?:never|do not|don.?t|must|always|avoid|make sure|be sure|ensure|keep|wear|unplug|disconnect|turn|before|after|not to|careful|nie|niemals|nicht|immer|stets|bevor|vor|tragen|sicherstellen|asla|mutlaka|once|sonra|sakin|emin olun)\b|\w(?:mayin|meyin)(?:iz)?\b/;
+export const KENDI_ONLEMI = /\b(?:never|do not|don.?t|must|always|avoid|make sure|be sure|ensure|keep|wear|unplug|disconnect|turn|before|after|not to|careful|nie|niemals|nicht|immer|stets|bevor|vor|tragen|sicherstellen|asla|mutlaka|once|sonra|sakin|emin olun)\b|\w(?:mayin|meyin)(?:iz)?\b/;
 /** İşaretin ardından yalnızca tehlikeyi söyleyen cümle ("(caution) This work poses a risk of electric shock."). */
 const ONLEM_CUMLESI = trHarf(/^(?:be sure|make sure|do not|never|always|wait|ensure|nicht|niemals|unbedingt|stellen sie sicher|mutlaka|asla)(?!\p{L})/iu);
 /**
@@ -424,7 +424,7 @@ const ONLEM_CUMLESI = trHarf(/^(?:be sure|make sure|do not|never|always|wait|ens
  * işaretli uyarının hemen ardındaki önlem cümlesi. Anlamsal denetim v0.1.94: "Doing so will … cause fire" uyarısı "fişe takın"
  * cevabının üstünde fişe takmayı yasaklıyor gibi okunuyordu; sigorta uyarısı "LED 3 sönünce çıkarın" cümlesini göstermiyordu.
  */
-function baglamliGosterim(metin: string, sirali: string[], icerik: string): { gosterim?: string; eksik?: true } {
+export function baglamliGosterim(metin: string, sirali: string[], icerik: string): { gosterim?: string; eksik?: true } {
   const i = sirali.findIndex((x) => x === metin || x.endsWith(metin));
   if (i < 0) return {};
   // Kılavuzda birebir ve bitişik geçmeyen birleşim gösterilmez (araya başka metin girmiş olabilir).
