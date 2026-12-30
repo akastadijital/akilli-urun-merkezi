@@ -99,6 +99,7 @@ Yalnızca iki ortağın kullandığı iş aracıdır, müşteriye verilmez: mü�
 13. **Günlük iş:** uygulama **İşler** ekranıyla açılır; satırdaki düğme işin kaldığı yeri açar. **Ctrl+K** ile firma, ürün ya da ekran aranır.
 14. **Teslim:** Firmalar → firma → **Teslim** listesindeki eksikleri tamamla, **Teslim et**'e bas: zip iner ve teslim kaydedilir. Sonradan yayınlanan değişiklik İşler'de çıkar.
 15. **Yeni kılavuz sürümü:** Firmalar → firma → üründe **Yeni kılavuz sürümü**. QR ve adres değişmez; eski sürüm üretici yenisini onaylayana kadar yayında kalır. Yayınlanınca eski çeviriler düşer, İşler'den yeniden çevrilir.
+16. **CANLI uygulaması:** CANLI ortam açılınca Releases'te ikinci bir kurulum dosyası çıkar (`akilli-urun-merkezi-canli-setup-….exe`). TEST uygulamasının yanına kurulur; gerçek müşteri yalnızca onda kurulur. Adımlar: `docs/canliya-gecis.md`.
 
 ## Bilinen tuzaklar
 - Windows'ta `winget install GitHub.cli` sonrası `gh` aynı terminalde bulunmaz; terminali yeniden aç ya da `"C:\Program Files\GitHub CLI\gh.exe"` kullan. `gh` yoksa da klonlama Git Credential Manager ile `git clone https://github.com/...` olarak çalışır.

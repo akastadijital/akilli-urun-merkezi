@@ -17,6 +17,8 @@ jobs:
     name: Masaüstü uygulamasını derle ve yayımla
     runs-on: windows-latest
     timeout-minutes: 45
+    outputs:
+      atla: ${{ steps.denetim.outputs.atla }}
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE }}
@@ -50,6 +52,8 @@ jobs:
               uc=$(git rev-parse origin/main)
               echo "son sürüm: $tag ($son), main: $uc"
               if [ -n "$son" ] && [ "$son" = "$uc" ]; then atla=true; fi
+              # CANLI açıkken son sürümde CANLI paketi yoksa (iş düştü ya da değişkenler yeni tanımlandı) yeniden derlenir.
+              if [ -n "${{ vars.CANLI_SUPABASE_URL }}" ] && ! gh release view "$tag" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -qx canli.yml; then atla=false; fi
             else
               echo "Henüz sürüm yok, derlenecek."
             fi
@@ -95,3 +99,44 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run paketle --prefix masaustu -- --publish always
+
+  # CANLI Supabase değişkenleri tanımlanınca kendiliğinden devreye girer (docs/canliya-gecis.md).
+  canli:
+    name: CANLI uygulamasını derle ve aynı sürüme ekle
+    needs: surum
+    if: needs.surum.outputs.atla != 'true' && vars.CANLI_SUPABASE_URL != ''
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      MASAUSTU_ORTAM: canli
+      SITE_URL: ${{ vars.CANLI_SITE_URL }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.CANLI_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.CANLI_SUPABASE_PUBLISHABLE }}
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            masaustu/package-lock.json
+      - name: Sürüm numarası
+        shell: bash
+        run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version
+        working-directory: masaustu
+      - run: npm ci
+      - run: npm ci --prefix masaustu
+      - run: npm run parca-model
+      - name: Paketle ve GitHub Releases'e yayımla
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Aksi hâlde 2 saatten eski sürüme yükleme sessizce atlanır ve iş yeşil görünür.
+          EP_GH_IGNORE_TIME: "true"
+        run: npm run paketle:canli --prefix masaustu -- --publish always
+      - name: CANLI paketi sürümde mi
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release view "v0.1.${{ github.run_number }}" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -qx canli.yml

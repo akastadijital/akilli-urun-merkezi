@@ -1,4 +1,4 @@
-# Barındırma imajı (herhangi bir AB sunucusu ya da konteyner barındırması). Kurulum: docs/oneriler/2026-12-11-canliya-cikis.md
+# Barındırma imajı (herhangi bir AB sunucusu ya da konteyner barındırması). Kurulum: docs/canliya-gecis.md
 # NEXT_PUBLIC_* ve SITE_URL derlemede gömülür: her ortam (TEST/CANLI) için ayrı imaj. Gizli anahtarlar (servis rolü, LLM, /admin)
 # YALNIZCA çalıştırırken verilir; derleme argümanı yapılmaz (imaj katmanında kalır).
 FROM node:24-bookworm-slim AS derleme
@@ -13,7 +13,7 @@ ARG NEXT_PUBLIC_SUPABASE_URL=""
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY=""
 ENV KONTEYNER_DERLEME=1 NEXT_TELEMETRY_DISABLED=1 SITE_URL=$SITE_URL \
     NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
-RUN npm run parca-model && npm run build
+RUN node scripts/canli/acik-anahtar.mjs && npm run parca-model && npm run build
 
 FROM node:24-bookworm-slim
 WORKDIR /uygulama

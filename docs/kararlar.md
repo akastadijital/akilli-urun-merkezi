@@ -4,6 +4,7 @@ Her karar: tarih · karar · gerekçe · kim. En yeni en üstte.
 
 | Tarih | Karar | Gerekçe | Kim |
 | --- | --- | --- | --- |
+| 2026-12-30 | **CANLI, TEST'ten ayrı bir masaüstü uygulamasıdır; site tek AB sunucusunda Docker + Caddy ile çalışır (`barindirma/`).** İkisi de CANLI değişkenleri tanımlanınca devreye girer; o güne kadar bir şey değişmez. | Aynı uygulamada ortam değiştirmek yanlış veritabanına yayın riski taşır; Caddy müşteri alan adlarının sertifikasını kendiliğinden alır | A |
 | 2026-12-30 | **Aktarılmış ama yayınlanmamış kılavuzun PDF'i ve tarihi değiştirilebilir; dil, revizyon ve adres değişmez.** Değişince açık onay bağlantısı kapanır, ürün 4. adıma döner, kontrol baştan yapılır. | Üretici reddedince ya da yanlış dosya yüklenince kurulum tıkanıyordu; eski metnin onaylanması da engellenmeli | A |
 | 2026-12-30 | **Site adresi (`SITE_URL` ya da firmanın doğrulanmış alan adı) yoksa QR hiç üretilmez.** | Açılmayan QR makineye basılırsa geri dönüşü yok; ekrandaki uyarı dosya matbaaya gidince görünmüyordu | A |
 | 2026-12-30 | **Gerçek taş firmalarının stokunu biz panelden gireriz (`/admin/tas`); ihracatçıya giriş verilmez.** Fotoğraf plakanın dört köşesinden düzleştirilir ve yalnızca plaka yüklenir. Fiyat isteğe bağlıdır. Satılan plaka silinmez, arşivlenir. | Panel yalnızca ekibindir (aynı gün kararı) ve teslimi biz yaparız. İhracatçılar fiyatı çoğu zaman açık yazmaz. Plakaya yapışan QR satıştan sonra da bir yere varmalı. İhracatçının kendi girmesi istenirse ayrı, jetonlu sayfa gerekir. | A |

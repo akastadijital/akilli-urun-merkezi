@@ -1,7 +1,7 @@
 // Electron ana süreci: kurulum → güncelleme denetimi → yerel Next sunucusu → panel penceresi.
 // Birim testi yok; parçalar (anahtarlar, sunucu, dogrula, guncelleme) ayrı test edilir.
 import { CancellationToken } from "builder-util-runtime";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces, userInfo } from "node:os";
 import { gosterimAc, yerelIp, type Gosterim } from "./goster";
 import { join } from "node:path";
@@ -23,15 +23,17 @@ import { acilisKarari, anahtarDogrula, type DogrulamaSonucu } from "./dogrula";
 import { PANELE_DON_EKLE, PANELE_DON_KALDIR, panelDisiSayfa, pdfYolu, yerelAdres } from "./gezinme";
 import { guncellemeKarari, guncelleyiciKur, indir, kurVeYenidenAc } from "./guncelleme";
 import { KANAL_KAYDET, KANAL_MEVCUT, type KurulumMevcut } from "./kurulum/kanallar";
-import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, type SunucuAyari } from "./sunucu";
+import { bosPortBul, gizle, sunucuOrtami, sunucuyuBaslat, sunucuyuBekle, yapilandirmaOku, type SunucuAyari, type Yapilandirma } from "./sunucu";
 import { wordPdf, type WordSonucu } from "./word";
 import { SAKLANAN, yedekAl, yedekGerekli } from "./yedek";
 import { rastgeleYetki, yetkiBasligi } from "./yetki";
 
-const BASLIK = "Akıllı Ürün Merkezi";
 /** Masaüstü uygulaması Gelişim ekranında açılır. */
 const ACILIS_YOLU = "/admin/isler";
-const ORTAM: SunucuAyari["ortam"] = "test";
+/** Paketin ortamı derlemede belirlenir (scripts/yapilandirma.mjs); TEST ve CANLI ayrı uygulamalardır. */
+const YAPILANDIRMA = yapilandirmaDosyasi();
+const ORTAM = YAPILANDIRMA.ortam;
+const BASLIK = ORTAM === "canli" ? "Akıllı Ürün Merkezi CANLI" : "Akıllı Ürün Merkezi";
 const GUNCELLEME_ZAMAN_ASIMI_MS = 10_000;
 const SAATLIK_MS = 60 * 60 * 1000;
 const BEKLEME_MS = 30_000;
@@ -57,14 +59,11 @@ function sunucuKlasoru(): string {
 /** dist/ ile aynı seviyedeki src/ (kurulum ve hata sayfaları derlenmez). */
 const kaynak = (...p: string[]) => join(__dirname, "..", "src", ...p);
 
-function supabaseAdresi(): string {
+function yapilandirmaDosyasi(): Yapilandirma {
   try {
-    const d = join(sunucuKlasoru(), "yapilandirma.json");
-    if (!existsSync(d)) return "";
-    const j = JSON.parse(readFileSync(d, "utf8"));
-    return typeof j?.supabaseUrl === "string" ? j.supabaseUrl : "";
+    return yapilandirmaOku(readFileSync(join(sunucuKlasoru(), "yapilandirma.json"), "utf8"));
   } catch {
-    return "";
+    return yapilandirmaOku("");
   }
 }
 
@@ -182,6 +181,7 @@ async function sunucuyuAc(a: Anahtarlar): Promise<string> {
     port,
     surum: app.getVersion(),
     ortam: ORTAM,
+    siteUrl: YAPILANDIRMA.siteUrl,
     guncelleme: guncellemeDurumu,
     yetki,
     kullaniciAdi: windowsKullanicisi(),
@@ -421,7 +421,7 @@ function kurulumKanallari(): void {
     if (e.sender !== kurulumPenceresi?.webContents) throw new Error("izin yok");
     const b = birlestir(gelen, kasaAl().oku());
     if ("tamam" in b) return b;
-    const sonuc = await anahtarDogrula(b, supabaseAdresi());
+    const sonuc = await anahtarDogrula(b, YAPILANDIRMA.supabaseUrl);
     if (!sonuc.tamam) return sonuc;
     kasaAl().yaz(b);
     const bekleyen = kurulumBekleyen;
@@ -783,7 +783,7 @@ async function acilisAkisi(): Promise<void> {
     // Doğrulama, güncelleme ve sunucu beklemesi sürerken bir şey görünsün (geçişte çıkışı `gecis` engeller).
     acilisPenceresiniAc();
     // Kayıtlı anahtarlar dönmüş/süresi dolmuş olabilir: sunucu ve güncelleyiciden önce denetle.
-    const sonuc = await anahtarDogrula(a, supabaseAdresi());
+    const sonuc = await anahtarDogrula(a, YAPILANDIRMA.supabaseUrl);
     const karar = acilisKarari(sonuc);
     if (karar === "kurulum" && !sonuc.tamam) {
       // Kaydet, yeni anahtarları zaten doğrular; vazgeçilirse başlatılmaz.
@@ -796,7 +796,7 @@ async function acilisAkisi(): Promise<void> {
   }
 
   acilisPenceresiniAc();
-  if (app.isPackaged) guncelleyici = guncelleyiciKur(a.githubBelirteci);
+  if (app.isPackaged) guncelleyici = guncelleyiciKur(a.githubBelirteci, ORTAM);
   if (await acilisGuncellemesi()) return;
 
   await sunucuVePencere(a);

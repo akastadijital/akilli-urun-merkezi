@@ -71,16 +71,24 @@ export function kurVeYenidenAc(u: Pick<AppUpdater, "quitAndInstall">): void {
  * Özel GitHub deposundan güncelleme. Belirteç kullanıcının kasasından gelir; derlemeye/yml'e yazılmaz.
  * `electron-updater` tembel yüklenir ki saf fonksiyon testleri Electron olmadan çalışsın.
  */
-export function guncelleyiciKur(token: string): AppUpdater {
+export function guncelleyiciKur(token: string, ortam: "test" | "canli"): AppUpdater {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { autoUpdater } = require("electron-updater") as typeof import("electron-updater");
-  autoUpdater.setFeedURL({
-    provider: "github",
-    owner: "akastadijital",
-    repo: "akilli-urun-merkezi",
-    private: true,
-    token,
-  });
+  const depo = { owner: "akastadijital", repo: "akilli-urun-merkezi", private: true };
+  if (ortam === "canli") {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { PrivateGitHubProvider } = require("electron-updater/out/providers/PrivateGitHubProvider") as typeof import("electron-updater/out/providers/PrivateGitHubProvider");
+    // Özel depo sağlayıcısı kanalı yok sayıp hep latest.yml okur: CANLI uygulama TEST'i kurardı.
+    class CanliSaglayici extends PrivateGitHubProvider {
+      constructor(_o: unknown, u: AppUpdater, r: ConstructorParameters<typeof PrivateGitHubProvider>[3]) {
+        super({ provider: "github", ...depo }, u, token, r);
+      }
+      protected getDefaultChannelName(): string {
+        return "canli";
+      }
+    }
+    autoUpdater.setFeedURL({ provider: "custom", updateProvider: CanliSaglayici as never });
+  } else autoUpdater.setFeedURL({ provider: "github", ...depo, token });
   autoUpdater.autoDownload = false;
   // Özel depo sağlayıcısı fark dosyasını (.blockmap) yanlış adresten ister; GitHub onun yerine kurulum dosyasının tamamını
   // yollar ve ilerleme bildirilmez. Dosya büyüyünce `indir` bunu takılma sanıp iptal ediyordu (2026-12-26, v0.1.103 → v0.1.104).

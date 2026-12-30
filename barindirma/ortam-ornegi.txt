@@ -1,0 +1,15 @@
+# Sunucuda bu klasöre .env adıyla kopyalayın ve doldurun. Bu değerler sohbete, e-postaya, depoya yazılmaz.
+# Sonda ya da başta https:// ve / olmadan: ornek.com
+ALAN_ADI=
+# CANLI Supabase projesi → Project Settings → API
+SUPABASE_URL=
+SUPABASE_YAYINLANABILIR=
+SUPABASE_SERVIS=
+ANTHROPIC_API_KEY=
+# /admin girişi: rastgele parola; sunucuda üretin: openssl rand -hex 24
+# (değerde $ işareti varsa bütün değeri tek tırnak içine alın, yoksa sessizce kırpılır)
+ADMIN_KULLANICI=
+ADMIN_PAROLA=
+# İsteğe bağlı: potansiyel müşteri bildirimi (Resend). Boşsa ilgi yalnızca panelde görünür.
+EPOSTA_API_KEY=
+EPOSTA_GONDEREN=
