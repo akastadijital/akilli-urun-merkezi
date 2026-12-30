@@ -19,6 +19,7 @@ import {
   modeliOlcekle,
   type ModelDenetimi,
   ozetCikar,
+  UCGEN_UYARI,
 } from "../../src/modules/viewer3d/hazirlik";
 import { type EtiketDosyasi, modeliEtiketle } from "../../src/modules/viewer3d/etiketle";
 
@@ -162,7 +163,7 @@ async function main() {
     }
     const ucgenSonra = ozetCikar(doc).ucgen;
     console.log(`Üçgen ${ucgenOnce.toLocaleString("tr-TR")} → ${ucgenSonra.toLocaleString("tr-TR")}`);
-    if (sadelestir !== undefined && ucgenSonra > ucgenOnce * sadelestir * 1.5) {
+    if (sadelestir !== undefined && ucgenSonra > ucgenOnce * sadelestir * 1.5 && ucgenSonra > UCGEN_UYARI) {
       console.error(
         `UYARI: sadeleştirme hedefe (%${Math.round(sadelestir * 100)}) ulaşamadı, hata sınırında durdu: --hata değerini artırın ya da CAD'den daha kaba ağ alın (dönüştürücüde daha büyük sapma).`,
       );

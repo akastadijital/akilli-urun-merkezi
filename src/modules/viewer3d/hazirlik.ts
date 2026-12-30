@@ -8,8 +8,8 @@
 // CAD'den gelen modelin tipik hataları da burada yakalanır (A, 2026-12-16): milimetre birimi (AR'da 1000 kat büyük),
 // binlerce ayrı yüzey grubu (telefonda her biri ayrı çizim), büyük doku, saydam kapak, çizgi/nokta geometrisi,
 // sahneye bağlı olmayan mesh ve dış çözücü isteyen sıkıştırma.
-import { type Document, ImageUtils, type Node, PropertyType } from "@gltf-transform/core";
-import { dedup, flatten, getBounds, join, prune, quantize, reorder, simplify, weld } from "@gltf-transform/functions";
+import { type Accessor, type Document, ImageUtils, type Node, Primitive, PropertyType } from "@gltf-transform/core";
+import { compactPrimitive, dedup, flatten, getBounds, join, prune, quantize, reorder, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { yuzeysiz } from "./yuzey";
 
@@ -269,6 +269,56 @@ export interface HazirlamaSecenekleri {
   hata?: number;
 }
 
+/** Yüzey yönü (normal) değişiminin sadeleştirme hatasına katkısı: büyürse kenarlar keskin kalır, üçgen artar. */
+const YON_AGIRLIGI = 0.2;
+
+/**
+ * Üçgen azaltma. CAD ağında her keskin kenarda aynı noktada ayrı yönlü köşeler vardır; bunları koruyan sadeleştirme hedefe
+ * inemeden durur. Burada keskin kenarlar da sadeleşir ama yüzey yönü hataya katılır (gölgeleme bozulmaz). İki rengin
+ * buluştuğu köşeler birleştirilmez: renk komşu yüzeye taşmaz.
+ */
+function sadelestirici(oran: number, hata: number) {
+  return (doc: Document) => {
+    for (const mesh of doc.getRoot().listMeshes()) {
+      for (const p of mesh.listPrimitives()) {
+        const konum = p.getAttribute("POSITION");
+        const indis = p.getIndices();
+        if (p.getMode() !== Primitive.Mode.TRIANGLES || !konum || !indis) continue;
+        const n = konum.getCount();
+        const oku = (a: Accessor | null, boy: number) => {
+          const d = new Float32Array(n * boy);
+          for (let i = 0, e: number[] = []; a && i < n; i++) d.set(a.getElement(i, e), i * boy);
+          return d;
+        };
+        const P = oku(konum, 3);
+        const uv = p.getAttribute("TEXCOORD_0");
+        const U = oku(uv, 2);
+        const sinir = new Uint8Array(n);
+        if (uv) {
+          const anahtar = (i: number) => `${P[i * 3]},${P[i * 3 + 1]},${P[i * 3 + 2]}`;
+          const ilkKose = new Map<string, number>();
+          const farkli = new Set<string>();
+          for (let i = 0; i < n; i++) {
+            const j = ilkKose.get(anahtar(i));
+            if (j === undefined) ilkKose.set(anahtar(i), i);
+            else if (U[j * 2] !== U[i * 2] || U[j * 2 + 1] !== U[i * 2 + 1]) farkli.add(anahtar(i));
+          }
+          for (let i = 0; i < n; i++) if (farkli.has(anahtar(i))) sinir[i] = 2;
+        }
+        const w = p.getAttribute("NORMAL") ? YON_AGIRLIGI : 0;
+        const I = new Uint32Array(indis.getArray()!);
+        const hedef = Math.floor((I.length / 3) * oran) * 3;
+        const [yeni] = MeshoptSimplifier.simplifyWithAttributes(
+          I, P, 3, oku(p.getAttribute("NORMAL"), 3), 3, [w, w, w], sinir, hedef, hata, ["Permissive"],
+        );
+        p.setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(yeni)).setBuffer(indis.getBuffer()));
+        if (indis.listParents().length === 1) indis.dispose();
+        compactPrimitive(p);
+      }
+    }
+  };
+}
+
 /**
  * Web için küçültür: dedup (malzeme hariç) → prune → flatten → join → weld → [simplify] → reorder → quantize.
  * flatten + join aynı malzemeli (= aynı parça) yüzey gruplarını tek çizime indirir; malzemeler birleşmez.
@@ -291,7 +341,7 @@ export async function modeliHazirla(doc: Document, secenek: HazirlamaSecenekleri
     join({ keepNamed: false, cleanup: false }),
     prune({ keepAttributes: false }),
     weld(),
-    ...(sadelestir !== undefined && sadelestir < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio: sadelestir, error: hata })] : []),
+    ...(sadelestir !== undefined && sadelestir < 1 ? [sadelestirici(sadelestir, hata), prune({ keepAttributes: false })] : []),
     // Normal 8 bit: gözle fark edilmez, CAD modelinde dosyayı ~%10-15 küçültür (KHR_mesh_quantization içinde).
     quantize({ quantizeNormal: 8 }),
     // Yuvarlanınca aynı olan köşeler birleşir (CAD ağında yüzey sınırlarındaki neredeyse aynı normaller).
