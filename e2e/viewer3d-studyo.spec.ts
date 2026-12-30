@@ -138,6 +138,8 @@ test("seçili parça kendi renginden bağımsız mavidir: kırmızı buton mor, 
   const m = page.locator("model-viewer");
   /** Belirgin renkli noktaların ton dağılımı (0-360): kırmızı 0, sarı 60, yeşil 120, mavi 220, mor 280. */
   const tonlar = async () => {
+    // Ortada: üstteki sabit sekme çubuğunun yazıları (kenar pikselleri renklidir) kareye girmesin.
+    await m.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
     const { data, info } = await sharp(await m.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const out = { mavi: 0, baska: 0 };
     for (let i = 0; i < data.length; i += info.channels) {
@@ -151,10 +153,12 @@ test("seçili parça kendi renginden bağımsız mavidir: kırmızı buton mor, 
   };
   await expect.poll(async () => (await tonlar()).baska, { timeout: 10_000 }).toBeGreaterThan(100); // kırmızı buton, sarı kutu, koliler
   await page.getByRole("button", { name: "Acil stop butonu", exact: true }).click();
+  // Soluk kalan ikaz lambası ve koliler ölçüyü bozmasın: yalnızca seçili parça durur, kamera ona yaklaşır.
+  await page.getByRole("button", { name: "Yalnız bunu göster" }).click();
   // Ad etiketi de mavidir; ölçüyü bozmasın.
   await page.addStyleTag({ content: '[data-testid="3d-parca-adi"]{visibility:hidden}' });
   await expect.poll(async () => (await tonlar()).baska, { timeout: 10_000 }).toBeLessThan(15);
-  expect((await tonlar()).mavi).toBeGreaterThan(100);
+  expect((await tonlar()).mavi).toBeGreaterThan(500);
   await ctx.close();
 });
 
