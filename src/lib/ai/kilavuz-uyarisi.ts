@@ -47,7 +47,7 @@ const ONLEM = [
 ];
 
 /** Yaralanma/ölüm sonucu ("could cause serious injury or death", "Verletzungsgefahr", "yaralanmaya yol açabilir"). */
-const SONUC = /\b(injur\w*|death|fatal|kill\w*|burns?|shock|electrocut\w*|amputat\w*|blind\w*|verletz\w*|tod\w*|todlich\w*|verbrenn\w*|stromschlag|yaralan\w*|olum\w*|olume|yanik\w*|carpilma\w*|elektrik carp\w*)\b/;
+export const SONUC = /\b(injur\w*|death|fatal|kill\w*|burns?|shock|electrocut\w*|amputat\w*|blind\w*|verletz\w*|tod\w*|todlich\w*|verbrenn\w*|stromschlag|yaralan\w*|olum\w*|olume|yanik\w*|carpilma\w*|elektrik carp\w*)\b/;
 
 /**
  * Cümle başında uyarı etiketi ("CAUTION – Machine weighs 208 kg", "WARNING:", "UYARI:"). Parantezli "(caution)" sayılmaz:
@@ -413,7 +413,7 @@ export function uyariGosterimi(metin: string, bolum?: string): string {
 }
 
 /** Kendi başına anlamı olmayan uyarı: neyin yasak olduğu önceki cümlede ("Doing so will VOID YOUR WARRANTY and may cause fire"). */
-const ONCEKINE_BAGLI = trHarf(/^(?:doing (?:so|this)|failure to do (?:so|this)|otherwise|this (?:can|may|will|could)|andernfalls|ansonsten|sonst|bei nichtbeachtung|dies kann|aksi (?:halde|takdirde|durumda)|bunu yapmak)(?!\p{L})/iu);
+export const ONCEKINE_BAGLI = trHarf(/^(?:doing (?:so|this)|failure to do (?:so|this)|otherwise|this (?:can|may|will|could)|andernfalls|ansonsten|sonst|bei nichtbeachtung|dies kann|aksi (?:halde|takdirde|durumda)|bunu yapmak)(?!\p{L})/iu);
 const YASAK_SOZU = /\b(?:never|do not|don.?t|must not|cannot|avoid|only|nie|niemals|nicht|keine?[nmrs]?|nur|asla|yalnizca|sadece)\b|\w(?:mayin|meyin)(?:iz)?\b/;
 /** Cümle ne yapılacağını kendisi söylüyor (tehlikenin adı yetmez). */
 const KENDI_ONLEMI = /\b(?:never|do not|don.?t|must|always|avoid|make sure|be sure|ensure|keep|wear|unplug|disconnect|turn|before|after|not to|careful|nie|niemals|nicht|immer|stets|bevor|vor|tragen|sicherstellen|asla|mutlaka|once|sonra|sakin|emin olun)\b|\w(?:mayin|meyin)(?:iz)?\b/;
@@ -653,7 +653,7 @@ export type IsTuru = "ayar" | "yaglama" | "temizlik" | "degistirme" | "baglanti"
 const IS_FIILLERI: [IsTuru, RegExp][] = [
   [
     "ayar",
-    /\b(adjust\w*|readjust\w*|re-adjust\w*|realign\w*|align (the|both|each|it)\b|tension\w*|re-tension\w*|tighten\w*|retighten\w*|loosen\w*|reposition\w*|ayarla\w*|ayarini yap\w*|hizala\w*|gerdir\w*|sikin\w*|sikiniz|sikilastir\w*|gevset\w*|ortala\w*|konumlandir\w*|einstell\w*|einzustellen|eingestellt|justier\w*|ausricht\w*|ausgerichtet|nachstell\w*|nachspann\w*|spannen|gespannt|anziehen|angezogen|nachziehen|losen|gelost|zentrier\w*)\b/,
+    /\b(adjust\w*|readjust\w*|re-adjust\w*|realign\w*|align (the|both|each|it)\b|level(?:ing)? (?:the|both|each|it)\b|tension\w*|re-tension\w*|tighten\w*|retighten\w*|loosen\w*|reposition\w*|ayarla\w*|ayarini yap\w*|hizala\w*|gerdir\w*|sikin\w*|sikiniz|sikilastir\w*|gevset\w*|ortala\w*|konumlandir\w*|einstell\w*|einzustellen|eingestellt|justier\w*|ausricht\w*|ausgerichtet|nachstell\w*|nachspann\w*|spannen|gespannt|anziehen|angezogen|nachziehen|losen|gelost|zentrier\w*)\b/,
   ],
   [
     "yaglama",
@@ -847,7 +847,7 @@ function kapsamliOnkosullar(tum: ChunkRecord[]): KapsamliOnkosul[] {
   return sonuc;
 }
 
-function uyariNesnesi(c: ChunkRecord, metin: string): KilavuzUyarisi {
+export function uyariNesnesi(c: ChunkRecord, metin: string): KilavuzUyarisi {
   return {
     metin,
     sayfa: c.pageStart,

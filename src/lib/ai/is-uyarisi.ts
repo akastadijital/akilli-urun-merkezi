@@ -1,0 +1,142 @@
+// Sorulan İŞİN ağır yaralanma uyarısı (bağımsız denetim 2026-12-31, EMAX). Uyarı kararı cevabın yaptırdığı adıma bakıyordu:
+// "yağ değişimi yapıyorum, kaç litre koyayım" sorusunun cevabı yalnız "6 litre"dir, adım yoktur; bu yüzden kılavuzun o iş için
+// yazdığı "basınçlı tank, ciddi yaralanmayı önlemek için önce basıncı boşaltın" uyarısı gösterilmiyordu. Oysa kullanıcı işi
+// yapıyor. Kural: soru ya da cevap elle bir iş anlatıyorsa, kılavuzun O İŞ için yazdığı ağır uyarı gösterilir.
+// "O iş": (1) cevabın dayandığı bölümdeki ağır uyarı soruyla ya da cevapla seyrek bir sözcük paylaşıyor ("pipe"), ya da
+// (2) bölümün başlığı işin adı ("Changing Oil" ↔ "doing an oil change"), cevap başka sayfadan gelse bile.
+// Saf bilgi sorusu ("emniyet valfi kaç psi'de açar") iş anlatmaz: uyarı eklenmez. Yalnız ekler, hiçbir uyarıyı kaldırmaz.
+import { IS } from "./deger-sorusu";
+import { cumleler, isTurleri, ONCEKINE_BAGLI, SONUC, talimatMi, uyariCumleleri, uyariNesnesi, type KilavuzUyarisi } from "./kilavuz-uyarisi";
+import type { ChunkRecord } from "./store";
+import { normalize, stem, tokenize } from "./text";
+
+/** Kullanıcı kendi işini anlatıyor: "can i use", "we are running", "döşeyeceğim", "ich will … anschließen". */
+const KENDI_ISI =
+  /\b(?:(?:can|could|should|shall|may|must|do|did|am|are|have) (?:i|we)|(?:i|we) \p{L}+|i'?m|i'?ll|i'?ve|we'?re|we'?ll|gonna|wanna|going to|trying to)\b|\b(?:kann|soll|muss|darf|will|mochte|mache|brauche) ich\b|\bich (?:kann|soll|muss|darf|will|mochte|mache|brauche|hab)\b|\p{L}{2,}(?:acag[ıi]m|ecegim|acam|ecem|cam|cem|iyorum|uyorum|iyom|uyom|ayim|eyim|abilir miyim|ebilir miyim|mam|mem|malıy[ıi]m|maliyim|meliyim)\b/u;
+
+/** Makinenin kendi davranışı soruluyor ("at what psi does the valve open", "wann öffnet das Ventil"): iş fiili kullanıcının işi değil. */
+const MAKINENIN_ISI = /\b(?:does|do|did|will|is|are) (?:the|it|this|these|its)\b|\b(?:offnet|schliesst|schaltet) (?:das|die|der|es|sich)\b|\b\p{L}+(?:iliyor|uluyor|ilir|ulur|iyor|uyor) mu\b/u;
+
+export function isAnlatiyor(soru: string): boolean {
+  const n = ` ${normalize(soru)} `;
+  return KENDI_ISI.test(n) || (!MAKINENIN_ISI.test(n) && IS.some((re) => re.test(n)));
+}
+
+/** Yalnız sonucu söyleyen cümle ("Serious injury or death could result."): neyin yasak olduğu önceki cümlededir. */
+const YALNIZ_SONUC = /^\W*(?:(?:severe|serious|fatal|personal|bodily)\s+)*(?:injury|injuries|death|burns?|electrocution|shock)\b[^,;]{0,60}\b(?:result|occur|happen)\w*\W*$/;
+/**
+ * İşi makine çalışırken, basınç ya da gerilim altındayken yapma yasağı ("NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE
+ * TRACTOR IS RUNNING"): sonucu söylemese de ağırdır; kılavuz onu "NOTE:" diye yazmış olabilir.
+ */
+const CALISIRKEN_YASAK =
+  /\b(?:never|do not|don'?t|must not)\b[^.;]{3,120}\b(?:while|when|with|during)\b[^.;]{0,60}\b(?:running|in operation|in motion|moving|operating|under pressure|pressurized|energized|plugged in|turning)\b|\b(?:nie|niemals|nicht)\b[^.;]{3,120}\b(?:lauf(?:t|end\w*)|in betrieb|unter (?:druck|spannung))\b|\b(?:laufend\w*|wahrend [^.;]{0,60}(?:lauft|in betrieb))\b[^.;]{0,120}\b(?:nie|niemals|nicht)\b|\b(?:calisirken|calisir (?:halde|durumda)\w*|basinc altinda\w*|enerji altinda\w*)\b[^.;]{0,120}\w(?:mayin|meyin)(?:iz)?\b/;
+/** Cümlenin sonuna sonraki maddenin harfi yapışmış ("… serious injury. k.") ya da cümle yeni maddeyle başlıyor. */
+const MADDE_SONU = /[.!?]\s+[a-z\d]{1,2}[.)]$/iu;
+const MADDE_BASI = /^(?:[a-z\d]{1,2}[.)]|[•●▪■])\s/iu;
+/** Tehlikenin kendisini söyleyen cümle ("… is a pressurized component"): ardındaki önlemle birlikte anlaşılır. */
+const TEHLIKELI_PARCA = /\b(?:is|are|ist|sind)\b[^.;]{0,40}\b(?:pressurized|pressure|hot|sharp|live|heavy|druck\w*|heiss|scharf)\b|\bweigh/;
+/** Kendi etiketiyle başlayan cümle ayrı bir uyarıdır, öncekiyle birleştirilmez. */
+const ETIKETLI = /^\W*(?:warning|caution|danger|uyari|dikkat|tehlike|warnung|vorsicht|gefahr|achtung)\b/;
+/** Bitişik uyarı cümleleri tek uyarı olarak en çok bu uzunlukta birleşir. */
+const BLOK_SINIRI = 330;
+
+type AgirUyari = { uyari: KilavuzUyarisi; kok: Set<string> };
+const onbellek = new WeakMap<ChunkRecord, AgirUyari[]>();
+
+/** Parçanın ağır (yaralanma/ölüm/yanık/çarpılma söyleyen) uyarıları; hemen ardındaki uyarı cümleleriyle birlikte. */
+export function agirUyarilar(c: ChunkRecord): AgirUyari[] {
+  const hazir = onbellek.get(c);
+  if (hazir) return hazir;
+  const duz = c.content.replace(/\s+/g, " ");
+  const sirali = cumleler(c.content).map((x) => x.replace(/\s+/g, " ").trim());
+  const uyarilar = uyariCumleleri(c.content);
+  for (const x of sirali) if (x.length <= 300 && !x.includes("|") && CALISIRKEN_YASAK.test(normalize(x)) && !uyarilar.some((u) => x.endsWith(u) || u.includes(x))) uyarilar.push(x);
+  const uyariMi = (x: string | undefined) => !!x && uyarilar.some((u) => u === x || x.endsWith(u));
+  const sonuc: AgirUyari[] = [];
+  const alinan = new Set<string>();
+  for (const metin of uyarilar) {
+    if ((!SONUC.test(normalize(metin)) && !CALISIRKEN_YASAK.test(normalize(metin))) || alinan.has(metin)) continue;
+    const i = sirali.findIndex((x) => x === metin || x.endsWith(metin));
+    let blok = metin;
+    const bitisik = (x: string) => (x.length <= BLOK_SINIRI && duz.includes(x) ? x : null);
+    if (i > 0) {
+      // Tehlikenin kendisi önceki cümlede: yasak ("Never use plastic pipe …") ya da basınçlı parça.
+      // Önceki cümlenin başına yapışmış adım ("2. Push and release switch A WARNING – Do not put hands …") alınmaz.
+      const onceki = uyarilar.find((u) => sirali[i - 1].endsWith(u)) ?? sirali[i - 1];
+      if (YALNIZ_SONUC.test(normalize(metin)) || ONCEKINE_BAGLI.test(metin) || (uyariMi(onceki) && TEHLIKELI_PARCA.test(normalize(onceki)))) blok = bitisik(`${onceki} ${metin}`) ?? blok;
+    }
+    for (let j = i + 1; i >= 0 && j < sirali.length && uyariMi(sirali[j]) && !MADDE_BASI.test(sirali[j]) && !ETIKETLI.test(normalize(sirali[j])) && !MADDE_SONU.test(blok); j++) {
+      const uzun = bitisik(`${blok} ${sirali[j]}`);
+      if (!uzun) break;
+      blok = uzun;
+      alinan.add(sirali[j]);
+    }
+    const uyari = uyariNesnesi(c, metin);
+    sonuc.push({ uyari: blok === metin ? uyari : { ...uyari, gosterim: blok }, kok: new Set(tokenize(blok).map(stem)) });
+  }
+  onbellek.set(c, sonuc);
+  return sonuc;
+}
+
+/** Bölümün bütün işini kapsayan önlem: "before the following work", "die folgende Arbeit erst", "aşağıdaki işlemden önce". */
+const BU_BOLUMUN_ISI = /\b(?:the )?following (?:work|procedures?|operations?|steps?|tasks?)\b|\bfolgende[nr]? (?:arbeit\w*|schritt\w*)\b|\basagidaki (?:is|islem|adim)\w*/;
+/** Makinenin kendisi ve işi ayırt etmeyen sözcükler. */
+const GENEL = new Set(
+  "note machine unit equipment part work use make sure using manual power turn off time need want first new personal attempt never while running operating injury serious severe death risk result cause avoid prevent safety operator user person instruction follow maschine gerat teil arbeit makine parca cihaz"
+    .split(" ")
+    .map(stem),
+);
+const koklar = (t: string) => new Set(tokenize(t).filter((x) => x.length >= 3 && !/^\d/.test(x)).map(stem).filter((k) => !GENEL.has(k)));
+
+const siklik = new WeakMap<ChunkRecord[], Map<string, number>>();
+function parcaSikligi(tum: ChunkRecord[]): Map<string, number> {
+  let df = siklik.get(tum);
+  if (!df) {
+    df = new Map();
+    for (const c of tum) for (const k of koklar(`${c.sectionTitle} ${c.content}`)) df.set(k, (df.get(k) ?? 0) + 1);
+    siklik.set(tum, df);
+  }
+  return df;
+}
+
+/** Bölüm başlığı sorulan işin adı mı: başlığın anlamlı sözcüklerinin en az ikisi ve en az üçte ikisi soruda. */
+function baslikIsi(baslik: string, soruKok: Set<string>): boolean {
+  const k = [...koklar(baslik.replace(/\((?:part|teil|bölüm|continued)[^)]*\)/gi, ""))];
+  const ortak = k.filter((x) => soruKok.has(x)).length;
+  return ortak >= 2 && ortak * 3 >= k.length * 2;
+}
+
+/**
+ * Sorulan işe ait ağır uyarılar (en ilgili önce). `cevap`: gösterilen metin + LLM'in kılavuz dilindeki alıntıları.
+ * Boş dizi: soru da cevap da iş anlatmıyor ya da kılavuz bu iş için ağır uyarı yazmamış.
+ */
+export function isUyarilari(o: { soru: string; cevap: string; used: ChunkRecord[]; tum: ChunkRecord[]; dil: "tr" | "en" | "de" }): KilavuzUyarisi[] {
+  const talimatlar = cumleler(o.cevap).filter((c) => talimatMi(c, o.dil));
+  if (talimatlar.length === 0 && !isAnlatiyor(o.soru)) return [];
+  const turler = isTurleri(talimatlar);
+  const df = parcaSikligi(o.tum);
+  const seyrek = Math.max(2, o.tum.length * 0.15);
+  const soruKok = koklar(o.soru);
+  const cevapKok = koklar(o.cevap);
+  const adaylar: { u: KilavuzUyarisi; puan: number }[] = [];
+  const kullanilan = new Set(o.used.map((c) => c.id));
+  for (const c of o.tum) {
+    const isBolumu = baslikIsi(c.sectionTitle, soruKok);
+    for (const { uyari, kok } of agirUyarilar(c)) {
+      const ozel = [...kok].filter((k) => !GENEL.has(k) && (df.get(k) ?? 0) <= seyrek);
+      if (!isBolumu && !kullanilan.has(c.id)) {
+        // Başka bölümde ama makinenin bütünü için yazılmış yasak: "never attempt to adjust the tiller while the tractor is
+        // running" her ayar işine uyar. Belirli bir parçayı anıyorsa (seyrek sözcük) yalnız kendi bölümünde geçerlidir.
+        const yasakTuru = CALISIRKEN_YASAK.test(normalize(uyari.metin)) ? isTurleri([uyari.metin]) : null;
+        const isFiili = new Set(tokenize(uyari.metin).filter((t) => isTurleri([t]).size > 0).map(stem));
+        if (yasakTuru && [...yasakTuru].some((t) => turler.has(t)) && ozel.every((k) => isFiili.has(k))) adaylar.push({ u: uyari, puan: 1 });
+        continue;
+      }
+      const soruda = ozel.filter((k) => soruKok.has(k)).length;
+      const cevapta = ozel.filter((k) => cevapKok.has(k)).length;
+      if (!isBolumu && soruda === 0 && cevapta < 2 && !(BU_BOLUMUN_ISI.test(normalize(uyari.metin)) && c.id === o.used[0]?.id)) continue;
+      adaylar.push({ u: uyari, puan: (isBolumu ? 4 : 0) + (kullanilan.has(c.id) ? 2 : 0) + soruda * 2 + cevapta });
+    }
+  }
+  return adaylar.sort((a, b) => b.puan - a.puan).map((x) => x.u);
+}

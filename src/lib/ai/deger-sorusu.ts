@@ -24,7 +24,7 @@ const DEGER = [
 ];
 
 /** İş fiili: soru kullanıcının makinede yapacağı bir işi söylüyor (değer o işin parametresi). Şüphede iş sayılır. */
-const IS = [
+export const IS = [
   /\b(tighten\w*|loosen\w*|replac\w*|chang\w*|swap\w*|remov\w*|install\w*|mount\w*|take (off|out|apart)|disassembl\w*|clean\w*|grease|greas(e|ing)|lubricat\w*|oil(ing)? the|adjust\w*|set (it )?up|setting up|rewir\w*|wire|wiring|cut\w*|drill\w*|weld\w*|repair\w*|fix\w*|open\w*|bypass\w*|disabl\w*|drain\w*|bleed\w*|blow\w*|refill\w*|fill\w*|put in|add (oil|grease))\b/,
   /\b(anzieh\w*|nachzieh\w*|festzieh\w*|losen|lockern|wechsel\w*|tausch\w*|ersetz\w*|ausbau\w*|einbau\w*|abbau\w*|montier\w*|reinig\w*|schmier\w*|ol(en|t)|einstell\w*|verstell\w*|nachfull\w*|einfull\w*|ablass\w*|offn\w*|ausblas\w*|abblas\w*|uberbruck\w*|verkabel\w*|anschliess\w*|klemm\w*|schneid\w*|kurz\w*)\b/,
   /\b(sik\w*|gevset\w*|degis\w*|sok\w*|tak(mak|ar|tim|ayim|im|in|il\w*)?|temizl\w*|yagla\w*|ayarla\w*|kur(mak|ar|dum|ulum)|kablo\w*|kes(mek|ip|tim|er)|tamir\w*|onar\w*|ac(mak|ip|tim|ar)|bosalt\w*|doldur\w*|ufle\w*|koy(im|ayim|mak|uyoruz|acagim)|ekle\w*)\b/,

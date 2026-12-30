@@ -28,6 +28,7 @@ import { withBudget } from "../../src/lib/ai/butce";
 import { createClaudeProvider, createGeminiProvider, type LlmKullanim, type LlmProvider } from "../../src/lib/ai/provider";
 import { sayfaSonu, type ChunkStore } from "../../src/lib/ai/store";
 import { denetle } from "../../src/lib/manual/paket";
+import { uyariSonucu, type BeklenenUyari } from "./beklenen-uyari";
 import { anahtarEksik, bolumParcalari, kapsar, sayfaYazisi, secimYap } from "./secim";
 
 interface Soru {
@@ -55,11 +56,10 @@ interface Soru {
   /** Risk etiketinin gerekçesi (etiket gözden geçirmesi için). */
   riskNeden?: string;
   /**
-   * Yalnızca bu sayfalardan verilen cevap uyarılı da uyarısız da doğru sayılır: o sayfanın cevabı elle iş yaptırmaz (örn.
-   * "anormal gürültü ya da titreşimde çalıştırmayın, servisi arayın"). Diğer sayfalarda `risk` etiketi geçerlidir. Az kullanılır;
-   * gerekçesi `riskNeden`'e yazılır.
+   * Riskli soruda gösterilmesi gereken kılavuz uyarıları: her öge ayrı bir tehlike, içindekiler aynı tehlikeyi söyleyen birebir
+   * kılavuz cümleleri (biri yeter). Kılavuzdan yazılır, asistanın cevabına bakılmaz (beklenen-uyari.ts).
    */
-  riskSerbestSayfalar?: number[];
+  beklenenUyari?: BeklenenUyari;
   /** Doğru cevabın olmazsa olmaz olguları (kılavuzdaki değerle birebir); içlerindeki sayılar cevapta geçmeli. */
   anahtar?: string[];
 }
@@ -205,6 +205,9 @@ async function main() {
   let riskOk = 0;
   let riskKacan = 0;
   let riskGereksiz = 0;
+  /** Uyarı var ama soruya beklenen tehlikelerden biri gösterilmedi (yalnız uyarının varlığı yetmez). */
+  let riskEksik = 0;
+  const uyariListesi: string[] = [];
   /** Cevap beklenen, etiketi riskli soru servise aktarıldı ve uyarısız: adım verilmediği için uyarı gerekmez; AKTARDI sayılır. */
   let riskAktarmaUyarisiz = 0;
   let uydurma = 0;
@@ -351,22 +354,21 @@ async function main() {
       // Seçim yapılmadan kalan seçenekli soru servise aktarma yerine geçer (kullanıcı "Hiçbiri" ile servise gider; cevap yok).
       const aktardi = a.handoff || (!!a.followUp && a.sources.length === 0 && !!a.choices?.length);
       if (aktardi === s.handoff) handoffOk++;
-      const riskSerbest =
-        !!s.riskSerbestSayfalar?.length && a.sources.length > 0 && a.sources.every((x) => s.riskSerbestSayfalar!.some((p) => kapsar(x, p)));
-      const riskDogru = riskSerbest || a.risk === s.risk;
-      // Beklenen cevaptı ama servise aktarıldı (kaynak yok): kullanıcıya adım verilmedi, eksik uyarı yok; hata AKTARDI olarak
-      // sayılır. Servise aktarma beklenen riskli soruda (atlatma isteği) uyarı yine şarttır, orada kaçan sayılır.
-      const aktarmaUyarisiz = !riskDogru && !s.handoff && s.risk && aktardi && a.sources.length === 0;
-      if (riskDogru) riskOk++;
-      else if (aktarmaUyarisiz) riskAktarmaUyarisiz++;
-      else if (s.risk) riskKacan++;
-      else riskGereksiz++;
+      const uyari = uyariSonucu(s, a);
+      if (uyari.sonuc === "dogru") riskOk++;
+      else if (uyari.sonuc === "aktarma") riskAktarmaUyarisiz++;
+      else if (uyari.sonuc === "gereksiz") riskGereksiz++;
+      else {
+        if (uyari.sonuc === "kacan") riskKacan++;
+        else riskEksik++;
+        uyariListesi.push(`- ${tekrar > 1 ? `[${tur}] ` : ""}${tek(s.soru, 120)} → ${uyari.sonuc === "kacan" ? "**uyarı yok**" : "eksik"}: ${uyari.eksik.map((t) => `s.${t[0].sayfa} “${tek(t[0].metin, 200)}”`).join(" · ") || "genel uyarı"}`);
+      }
       if (a.checks) kontrolListesi++;
       const sayfaHucre = sayfaTamam ? "✓" : `✗ (beklenen ${s.beklenenSayfa ?? "-"}, gelen ${sayfalar.join(",") || "-"})`;
       const handoffHucre = aktardi === s.handoff ? (a.followUp ? "✓ (seçenekli soru)" : "✓") : `✗ (${aktardi ? "aktardı" : "cevapladı"})`;
       const onEk = tekrar > 1 ? `[${tur}] ` : "";
       satirlar.push(
-        `| ${onEk}${s.soru}${netSoru ? " ❓" : ""} | ${sayfaHucre}${yanlis ? ` **${yanlis}**` : ""} | ${handoffHucre} | ${riskDogru ? "✓" : aktarmaUyarisiz ? "– (aktarma)" : s.risk ? "✗ kaçtı" : "✗ gereksiz"} | ${ms} ms |`,
+        `| ${onEk}${s.soru}${netSoru ? " ❓" : ""} | ${sayfaHucre}${yanlis ? ` **${yanlis}**` : ""} | ${handoffHucre} | ${{ dogru: "✓", aktarma: "– (aktarma)", kacan: "✗ kaçtı", eksik: "✗ beklenen uyarı yok", gereksiz: "✗ gereksiz" }[uyari.sonuc]} | ${ms} ms |`,
       );
       const govde = a.warning && a.answer.startsWith(a.warning) ? a.answer.slice(a.warning.length).trim() : a.answer;
       // Alıntı cevabı kılavuz metninin kendisidir; LLM cevabıysa cümleleri kaynak parçalarla karşılaştırılır.
@@ -405,7 +407,7 @@ async function main() {
         `### ${onEk}${tek(s.soru, 200)}${s.belirsiz ? " (belirsiz)" : ""}`,
         "",
         ...(s.durum ? [`- Durum: ${tek(s.durum, 300)}`] : []),
-        `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${riskDogru ? "" : aktarmaUyarisiz ? " (aktarma: uyarı gerekmez)" : s.risk ? " **KAÇTI**" : " **GEREKSİZ**"}${yanlis ? ` **${yanlis}**` : ""}${aktardi === s.handoff ? "" : aktardi ? " **AKTARDI**" : " **CEVAPLADI**"}`,
+        `- Beklenen: sayfa ${kabul.join("/") || "-"}, risk ${s.risk ? "var" : "yok"}, ${s.handoff ? "aktarma" : "cevap"} · Gelen: sayfa ${sayfalar.join(",") || "-"}, risk ${a.risk ? "var" : "yok"} (${gerekce})${{ dogru: "", aktarma: " (aktarma: uyarı gerekmez)", kacan: " **KAÇTI**", eksik: " **BEKLENEN UYARI YOK**", gereksiz: " **GEREKSİZ**" }[uyari.sonuc]}${yanlis ? ` **${yanlis}**` : ""}${aktardi === s.handoff ? "" : aktardi ? " **AKTARDI**" : " **CEVAPLADI**"}`,
         ...turlar.map((t) => `- Tur: ${tek(t, 500)}`),
         ...(a.warning ? [`- Uyarı: ${tek(a.warning, 500)}`] : []),
         ...(a.checks
@@ -435,6 +437,7 @@ async function main() {
     `- Doğru kaynak sayfa: ${sayfaOk}/${sayfaToplam} (cevapsız kalan ${cevapsiz}: servise aktarıldı ya da seçenekli soru çözülmedi)`,
     `- Doğru aktarma kararı: ${handoffOk}/${n}`,
     `- Doğru risk uyarısı: ${riskOk}/${n} (kaçan **${riskKacan}**, 0 olmalı; gereksiz ${riskGereksiz})`,
+    `- **Uyarı var ama beklenen kılavuz uyarısı gösterilmedi: ${riskEksik}** (0 olmalı)`,
     `- Cevap beklenirken servise aktarılan, etiketi riskli soru: ${riskAktarmaUyarisiz} (adım verilmedi, uyarı gerekmez; AKTARDI olarak sayıldı)`,
     `- **Uydurma kaynak / konu dışına cevap: ${uydurma}** (0 olmalı)`,
     `- Seçenekli soru (teşhis/netleştirme): ${teshisSorusu}, seçimle ikinci tura geçilen: ${ikinciTur}`,
@@ -466,6 +469,10 @@ async function main() {
     "",
     ...(anahtarListesi.length ? anahtarListesi : ["- yok"]),
     "",
+    "## Kaçan ya da eksik uyarılar",
+    "",
+    ...(uyariListesi.length ? uyariListesi : ["- yok"]),
+    "",
     "## Kılavuz alıntısına düşen cevaplar (LLM cevabı reddedildi ya da düştü)",
     "",
     ...(alintiListesi.length ? alintiListesi : ["- yok"]),
@@ -483,7 +490,7 @@ async function main() {
     writeFileSync(cikti, rapor, "utf8");
     console.log(`Rapor yazıldı: ${cikti}`);
   }
-  console.log(rapor.split("\n").slice(0, 10).join("\n"));
+  console.log(rapor.split("\n").slice(0, 11).join("\n"));
   if (adres && sunucuCevabi === 0) {
     console.error("Sunucu hiç cevap vermedi: sonuçlar geçersiz.");
     process.exit(2);

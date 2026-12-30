@@ -28,6 +28,7 @@ import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { kilavuzMetni, kodMetni, konusmadaYabanciModel, modelKodlari } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
 import { degerSorusu } from "./deger-sorusu";
+import { isAnlatiyor, isUyarilari } from "./is-uyarisi";
 import { sohbetCumlesi } from "./sohbet";
 import { atlatmaIsrari, atlatmaIstegi, elektrikDogaclama } from "./atlatma";
 import { denendiBildirimi } from "./denendi";
@@ -178,6 +179,7 @@ export type TamOlay =
   | "llm_hatasi"
   | "onkosul_uyarisi"
   | "faz_uzman_uyarisi"
+  | "is_uyarisi"
   | "el_temas_uyarisi"
   | "el_temas_nesne_uyarisi"
   | "nadir_ifade_adayi";
@@ -2169,7 +2171,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const alintiTalimatlari = llmYazdi
       ? []
       : cumleler(body).filter((c) => talimatMi(c, loaded.manualLocale) && isEmriBasta(c, loaded.manualLocale));
-    const talimatlar = [...cevapTalimatlari, ...alintiTalimatlari];
+    // Düz alıntıda işi kullanıcının sorusu söyler ("how do I clean a clogged extruder"): alıntı emirle başlamasa da iş yapılacak.
+    const soruIsi = !llmYazdi && isAnlatiyor(req.question) ? [req.question] : [];
+    const talimatlar = [...cevapTalimatlari, ...alintiTalimatlari, ...soruIsi];
     // Talimatın nesnesi kılavuz dilindeki alıntısında da aranır (TR/DE cevap, EN kılavuz: "İğneyi değiştirin" ↔ "needle");
     // alıntısı olmayan farklı dildeki talimatta nesne şartı aranmaz (güvenlik incelemesi 2026-12-15, madde 2).
     const yalinT = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -2180,7 +2184,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         .map((p) => p.alinti)
         .join(" ");
     };
-    const nesneMetinleri = [...cevapTalimatlari.map(talimatAlintisi), ...alintiTalimatlari.map(() => "")];
+    const nesneMetinleri = [...cevapTalimatlari.map(talimatAlintisi), ...alintiTalimatlari.map(() => ""), ...soruIsi.map(() => "")];
     const nesne = {
       metinler: nesneMetinleri,
       joker: talimatlar.map((_, i) => i < cevapTalimatlari.length && !ayniDil && nesneMetinleri[i] === ""),
@@ -2253,6 +2257,25 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       deps.izle?.("faz_uzman_uyarisi");
     }
   }
+  let isinUyarisi = false;
+  // Sorulan işin ağır yaralanma uyarısı (is-uyarisi.ts): cevap yalnız bir değer verse de kullanıcı işi yapıyor. Aynı uyarı
+  // (ya da onu içeren) zaten gösterilenler arasındaysa eklenmez; en çok bir uyarı ekler, gösterilenlerin hiçbirini düşürmez.
+  if (grounded) {
+    const govdeMetni = [body, ...llmParcalari.map((p) => p.alinti ?? "")].join("\n");
+    const duz = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const yazi = (u: KilavuzUyarisi) => duz(uyariGosterimi(u.gosterim ?? u.metin, u.bolum));
+    const isin = isUyarilari({ soru: [req.question, ...earlier].join(" "), cevap: govdeMetni, used, tum: loaded.chunks, dil: loaded.manualLocale })
+      .filter(satirUygun)
+      .find((u) => !gosterilen.some((g) => yazi(g).includes(yazi(u))));
+    if (isin) {
+      // Yalnız sonucu ya da bir parçasını gösteren uyarının yerine bütünü gelir.
+      const yeni = yazi(isin);
+      gosterilen = [isin, ...gosterilen.filter((u) => !yeni.includes(yazi(u)))];
+      serit += 1;
+      isinUyarisi = true;
+      deps.izle?.("is_uyarisi");
+    }
+  }
   // Şerit en çok `serit` uyarı gösterir: ilk uyarı, enerji kesme (LOTO) ve farklı risk türleri öncelikli; düşenlerin sayfası
   // şeritte "kılavuzda başka uyarılar da var" diye yazar (emniyet incelemesi 2026-12-15, Ö1).
   const seritSecimi = seritUyarilari(gosterilen, serit, ayniDil && llmYazdi ? body : "");
@@ -2281,7 +2304,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       uyari = msg.kilavuzUyarisi(
         gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) + (u.eksik ? " …" : "") })),
         ceviri,
-        turler.some((t) => TEKNISYEN.includes(t)) || questionRisk,
+        turler.some((t) => TEKNISYEN.includes(t)) || questionRisk || isinUyarisi,
         digerSayfalar(seritSecimi.kalan),
       );
     } else if (eksikUyari) {
