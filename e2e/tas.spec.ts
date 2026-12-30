@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-// Sahip: A. Doğal taş showroom'u ve tanıtım sayfası, telefon (375px), tr/en/ar.
+// Sahip: A. Doğal taş showroom'u, telefon (375px), tr/en/ar.
 const DILLER = ["tr", "en", "ar"] as const;
 const PLAKA = "/tas/ornek-tas/al-1187";
 const TEKLIF = "/tas/ornek-tas/teklif?plaka=al-1187&dizilim=ikili&fire=20&m2=45.5";
@@ -20,10 +20,10 @@ async function saglam(page: Page, ad: string) {
 }
 
 for (const dil of DILLER) {
-  test(`${dil}: tanıtım, stok, plaka ve özet sayfaları taşmaz, erişilebilir, doğru yönde`, async ({ page }) => {
+  test(`${dil}: stok, plaka ve özet sayfaları taşmaz, erişilebilir, doğru yönde`, async ({ page }) => {
     // Açılış canlandırması ortasında renk karşıtlığı ölçülmesin.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const yol of ["/dogal-tas", "/tas/ornek-tas", PLAKA, TEKLIF]) {
+    for (const yol of ["/tas/ornek-tas", PLAKA, TEKLIF]) {
       await page.goto(`${yol}${yol.includes("?") ? "&" : "?"}dil=${dil}`);
       const kok = page.locator(".tas > div, .tas main > div").first();
       await expect(kok).toHaveAttribute("dir", dil === "ar" ? "rtl" : "ltr");
@@ -127,23 +127,18 @@ test("teklif özeti tek A4 sayfa, düğmesiz; bozuk bağlantı açıklanır", as
 });
 
 test("Arapça sayfada Arapça yazı tipi gerçekten kullanılır", async ({ page }) => {
-  await page.goto("/dogal-tas?dil=ar");
+  await page.goto("/tas/ornek-tas?dil=ar");
   await expect
     .poll(() => page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family).join()))
     .toMatch(/Reem Kufi.*Plex Sans Arabic|Plex Sans Arabic.*Reem Kufi/);
 });
 
 test("müşterinin kendi alan adında taş showroom'u açılmaz", async ({ request }) => {
-  for (const yol of ["/dogal-tas", "/tas/ornek-tas"]) expect((await request.get(yol, { headers: { host: "qr.ornek-makine.example" } })).status(), yol).toBe(404);
+  expect((await request.get("/tas/ornek-tas", { headers: { host: "qr.ornek-makine.example" } })).status()).toBe(404);
 });
 
-test("tanıtım: ana sayfadan geçilir, QR gerçek plakayı gösterir, görsel hazır görünümü açar", async ({ page, request }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "Taş showroom'unu görün" }).click();
-  await expect(page).toHaveURL(/\/dogal-tas$/);
-  await page.goto("/dogal-tas?dil=tr");
-  await expect(page.getByTestId("tas-qr")).toHaveAccessibleName(/QR: http:\/\/localhost:\d+\/tas\/ornek-tas\/bk-0415/);
-  await page.getByRole("link", { name: /Otel lobisi/ }).click();
+test("bağlantı hazır görünümü açar; kurgusal stok dizine girmez", async ({ page, request }) => {
+  await page.goto("/tas/ornek-tas/gs-0932?gorunum=lobi&dizilim=dortlu");
   await expect(page.getByTestId("tas-mekan")).toHaveAttribute("data-hazir", "lobi|gs-0932|dortlu");
   // Kurgusal stok arama motoruna girmez.
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);

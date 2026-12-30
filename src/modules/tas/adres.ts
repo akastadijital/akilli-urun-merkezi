@@ -1,7 +1,6 @@
 // Adres kurma. Yalnızca sunucuda çağrılır.
 import type { TasDili } from "./tip";
 
-export const TANITIM_YOLU = "/dogal-tas";
 export const firmaYolu = (firma: string) => `/tas/${firma}`;
 /** QR'ın ve paylaşımın adresi; yayına çıkan plaka için değişmez. */
 export const plakaYolu = (firma: string, plaka: string) => `/tas/${firma}/${plaka}`;

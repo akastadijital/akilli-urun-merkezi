@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { yol } from "./adres";
 import { dilSec, METIN } from "./metin";
-import { TANITIM } from "./tanitim-metni";
 
 describe("dil", () => {
   it("elle seçim, sonra telefonun tercih sırası, yoksa İngilizce", () => {
@@ -24,10 +23,8 @@ const duz = (o: unknown, yer = ""): [string, string][] =>
   typeof o === "string" ? [[yer, o]] : o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => duz(v, `${yer}.${k}`)) : [];
 describe("metinler", () => {
   it("Arapça metnin hepsi Arapça, Türkçe ve İngilizce metinde Arapça harf yok", () => {
-    for (const kaynak of [METIN, TANITIM]) {
-      for (const [y, m] of duz(kaynak.ar)) expect(m, y).toMatch(/[\u0600-\u06ff]/);
-      for (const d of ["tr", "en"] as const) for (const [y, m] of duz(kaynak[d])) expect(m, y).toMatch(/^[^\u0600-\u06ff]+$/);
-    }
+    for (const [y, m] of duz(METIN.ar)) expect(m, y).toMatch(/[\u0600-\u06ff]/);
+    for (const d of ["tr", "en"] as const) for (const [y, m] of duz(METIN[d])) expect(m, y).toMatch(/^[^\u0600-\u06ff]+$/);
   });
   it("hazır mesaj her dilde lot, metraj, tutar, kod ve adresi taşır", () => {
     const alan = { firma: "F1", plaka: "P1", lot: "L-1", dizilim: "D1", net: "N1", adet: 7, alinan: "A1", tutar: "T1", kod: "K1", adres: "https://x.test/t" };
