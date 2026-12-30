@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EN_COK_SERI, eksikListesi, makineler, seriListesi, teslimCsv, type TeslimKaydi, type TeslimKilavuzu } from "./seri";
+import { EN_COK_SERI, eksikListesi, kilavuzSirala, makineler, seriListesi, teslimCsv, type TeslimKaydi, type TeslimKilavuzu } from "./seri";
 
 const KIL: TeslimKilavuzu[] = [
   { id: "de1", dil: "de", revizyon: "r1", yayinda: false, yayinTarihi: "2025-01-01" },
@@ -35,6 +35,16 @@ describe("seriListesi", () => {
     expect(l.satirlar).toEqual([]);
     expect(l.hatalar).toEqual(["Satır 2: seri numarası boş.", "Satır 3: seri numarası en çok 60 karakter."]);
     expect(seriListesi(Array.from({ length: EN_COK_SERI + 1 }, (_, i) => `S${i}`).join("\n")).hatalar).toHaveLength(1);
+  });
+});
+
+describe("kilavuzSirala", () => {
+  const k = (id: string, revizyon: string, yayinda: boolean, yayinTarihi: string | null): TeslimKilavuzu => ({ id, dil: "en", revizyon, yayinda, yayinTarihi });
+  it("aynı gün yayınlananlarda da yayındaki revizyon ilk sırada; eskiler yeniden eskiye, tarihsiz sonda", () => {
+    const g = "2026-12-29";
+    const liste = [k("a", "TEST r7", false, g), k("b", "TEST r2", false, null), k("c", "TEST r10", false, g), k("d", "TEST r11", true, g), k("e", "TEST r1", false, "2026-12-10")];
+    expect(kilavuzSirala(liste).map((x) => x.id)).toEqual(["d", "c", "a", "e", "b"]);
+    expect(kilavuzSirala([k("yeni", "r2", false, g), k("yayinda", "r1", true, null)])[0].id).toBe("yayinda");
   });
 });
 
