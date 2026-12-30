@@ -27,7 +27,7 @@ const ADIMLAR: [string, string][] = [
     "Biz hazırlarız",
     "Bölümlere ayırır, hata kodlarını çıkarır, teknik terim sözlüğüyle çevirir ve her dil için ayrı denetleriz.",
   ],
-  ["Siz onaylarsınız", "Onayınız olmadan hiçbir sayfa ve hiçbir cevap yayına çıkmaz."],
+  ["Siz onaylarsınız", "Onayınız olmadan hiçbir sayfa yayına çıkmaz; asistan yalnızca onayladığınız kılavuzdan cevap verir."],
   [
     "QR makineye gider",
     "Lazer plaka ya da endüstriyel etiket. Adres en az 10 yıl değişmez; kılavuz güncellenince aynı QR yeni revizyonu açar.",
@@ -68,7 +68,7 @@ const PAKETLER: { ad: string; kime: string; icerik: string }[] = [
 const SORULAR: [string, string][] = [
   [
     "Asistan yanlış bilgi verirse ne olur?",
-    "Asistan yalnızca sizin onayladığınız kılavuzdan cevap verir ve her cevabın altında kaynak sayfayı gösterir. Kılavuzda bulamadığı soruda tahmin yürütmek yerine kullanıcıyı servisinize yönlendirir; yüksek voltaj, basınç ya da emniyet sensörü gibi riskli konularda kırmızı uyarı verir. Yapay zekâ yine de hata yapabilir: bağlayıcı olan kılavuzdur, bu yüzden kaynak sayfa hep görünür ve sayfada bu açıkça yazar.",
+    "Asistan yalnızca sizin onayladığınız kılavuzdan cevap verir ve kılavuzdan verdiği her cevabın altında kaynak sayfayı gösterir. Kılavuzda bulamadığı soruda tahmin yürütmek yerine kullanıcıyı servisinize yönlendirir. Yüksek voltaj ya da basınç gibi riskli konularda kılavuzunuzun güvenlik uyarısını kırmızı şeritte göstermek üzere tasarlandı. Yapay zekâ yine de hata yapabilir, bir uyarıyı kaçırabilir. Bağlayıcı olan kılavuzdur; bu yüzden cevapta kaynak sayfa gösterilir ve sohbette kontrol edilmesi istenir.",
   ],
   [
     "Siz kapanırsanız QR'lar ne olur?",
@@ -155,7 +155,7 @@ export default function SiteAnaSayfa() {
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-[var(--grafit-2)]">
             QR&apos;ı okutur, sayfa Almanca açılır. Hata kodunu yazar; cevap sizin kılavuzunuzdan, sayfa numarasıyla gelir.
-            Adım tehlikeliyse cevabın en üstünde kırmızı güvenlik uyarısı çıkar.
+            Asistan, kılavuzunuzda o iş için bir güvenlik uyarısı bulursa cevabın en üstünde kırmızıyla gösterir.
           </p>
           <p className="mt-4 leading-relaxed text-[var(--grafit-2)]">
             Sorun çözülmezse operatör tek dokunuşla servisinize yazar. Mesajda makine modeli, sorduğu soru ve varsa hata kodu
@@ -186,7 +186,7 @@ export default function SiteAnaSayfa() {
             </div>
           </div>
           <figcaption className="mt-3 text-center text-sm text-[var(--grafit-2)]">
-            Örnek görünüm. Riskli adımlarda kırmızı uyarı çıkar.
+            Örnek görünüm: bu cevapta kılavuzun güvenlik uyarısı en üstte, kırmızı gösteriliyor.
           </figcaption>
         </figure>
       </section>

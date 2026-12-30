@@ -1,7 +1,8 @@
 "use client";
 // Sahip: A. Servise aktarma kartı: konuşma hangi dilde olursa olsun servise 10 saniyede okunan TÜRKÇE özet (/api/servis-ozeti) gider.
 // Mesaj kullanıcının KENDİ WhatsApp'ında/e-postasında açılır; kullanıcı görür ve kendisi gönderir. Özet hazırlanamazsa
-// (ağ, hız sınırı) sabit bağlantı (`yedekHref`) kalır: servis yolu asla kapanmaz.
+// (ağ, hız sınırı) sabit bağlantı (`yedekHref`) kalır: servis yolu asla kapanmaz. Özet hazırlanırken de (30 sn sürebilir) aynı
+// bağlantı hemen durur; özet gelince mesaja eklenir.
 import { useEffect, useRef, useState } from "react";
 import type { ChatTurn, HandoffReason } from "@/lib/contracts";
 import { oturumKimligi } from "@/lib/oturum";
@@ -94,16 +95,14 @@ export function ServisKarti({ t, productSlug, demo, neden, gecmis, denenen, parc
     };
   }, []);
 
-  if (durum === "hazirlaniyor") {
-    return (
-      <p data-testid="servis-karti" role="status" className="mt-2 rounded-md border border-line bg-surface px-3 py-3 text-sm">
-        {t.summaryPreparing}
-      </p>
-    );
-  }
-  if (durum === "olmadi" || !ozet) {
+  if (durum !== "hazir" || !ozet) {
     return (
       <div data-testid="servis-karti" className="mt-2 flex flex-col items-start gap-2">
+        {durum === "hazirlaniyor" && (
+          <p role="status" className="rounded-md border border-line bg-surface px-3 py-3 text-sm">
+            {t.summaryPreparing}
+          </p>
+        )}
         {yedekOzet && (
           <p data-testid="sohbet-ozet" className="text-xs break-words opacity-80 [overflow-wrap:anywhere]">
             {t.summary}: {yedekOzet}
