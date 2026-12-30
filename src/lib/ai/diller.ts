@@ -42,7 +42,7 @@ export const SABIT: Record<EkDil, SabitMetin> = {
     teshisHicbiri: "Aucun ne correspond, service après-vente agréé",
     soruOnek: "Pour vous donner les bonnes étapes, j'ai besoin d'une précision :",
     ceviriOlmadi: "Je n'ai pas pu traduire cette réponse de façon fiable. Voici le texte dans la langue de la notice :",
-    ozgunSatir: "Non traduit, texte d'origine :",
+    ozgunSatir: "Non traduit, dans la langue de la notice :",
   },
   es: {
     riskOnek: "⚠ ADVERTENCIA DE SEGURIDAD:",
@@ -58,7 +58,7 @@ export const SABIT: Record<EkDil, SabitMetin> = {
     teshisHicbiri: "Ninguno encaja, servicio técnico autorizado",
     soruOnek: "Para darle los pasos correctos, necesito preguntarle una cosa:",
     ceviriOlmadi: "No he podido traducir esta respuesta de forma fiable. Este es el texto en el idioma del manual:",
-    ozgunSatir: "Sin traducir, texto original:",
+    ozgunSatir: "Sin traducir, en el idioma del manual:",
   },
   it: {
     riskOnek: "⚠ AVVERTENZA DI SICUREZZA:",
@@ -74,7 +74,7 @@ export const SABIT: Record<EkDil, SabitMetin> = {
     teshisHicbiri: "Nessuno corrisponde, assistenza autorizzata",
     soruOnek: "Per indicarle i passaggi corretti, devo chiederle una cosa:",
     ceviriOlmadi: "Non è stato possibile tradurre questa risposta in modo affidabile. Ecco il testo nella lingua del manuale:",
-    ozgunSatir: "Non tradotto, testo originale:",
+    ozgunSatir: "Non tradotto, nella lingua del manuale:",
   },
   pl: {
     riskOnek: "⚠ OSTRZEŻENIE:",
@@ -90,7 +90,7 @@ export const SABIT: Record<EkDil, SabitMetin> = {
     teshisHicbiri: "Żaden nie pasuje, autoryzowany serwis",
     soruOnek: "Żeby podać właściwe kroki, muszę o coś zapytać:",
     ceviriOlmadi: "Nie udało się wiarygodnie przetłumaczyć tej odpowiedzi. Oto tekst w języku instrukcji:",
-    ozgunSatir: "Nieprzetłumaczone, tekst oryginalny:",
+    ozgunSatir: "Nieprzetłumaczone, w języku instrukcji:",
   },
   ru: {
     riskOnek: "⚠ ПРЕДУПРЕЖДЕНИЕ:",
@@ -106,7 +106,7 @@ export const SABIT: Record<EkDil, SabitMetin> = {
     teshisHicbiri: "Ни один не подходит, авторизованный сервис",
     soruOnek: "Чтобы дать правильные шаги, мне нужно уточнить одно:",
     ceviriOlmadi: "Не удалось надёжно перевести этот ответ. Вот текст на языке руководства:",
-    ozgunSatir: "Не переведено, исходный текст:",
+    ozgunSatir: "Не переведено, на языке руководства:",
   },
   ar: {
     riskOnek: "⚠ تحذير سلامة:",
@@ -122,7 +122,7 @@ export const SABIT: Record<EkDil, SabitMetin> = {
     teshisHicbiri: "لا شيء منها مناسب، مركز الخدمة المعتمد",
     soruOnek: "لأعطيك الخطوات الصحيحة أحتاج إلى توضيح واحد:",
     ceviriOlmadi: "تعذّرت ترجمة هذه الإجابة بشكل موثوق. إليك النص بلغة الدليل:",
-    ozgunSatir: "لم تُترجم، النص الأصلي:",
+    ozgunSatir: "غير مترجم، بلغة الدليل:",
   },
 };
 

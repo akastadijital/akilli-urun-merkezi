@@ -894,6 +894,8 @@ function kontrolleriKur(
   sonuclar: ParcaSonucu[],
   sira: Map<string, number>,
 ): KontrolSonucu {
+  /** Özgün PDF'teki sözüyle dayanak olan parçalar (yalnız eklenmiş uyarıya dayananın sayfası gösterilmez). */
+  const pdfte = new Set<ChunkRecord>();
   const tutulan = parcalar.map((p, i) => ({ p, s: sonuclar[i] })).filter((x) => x.s?.tutuldu);
   if (tutulan.some(({ p }) => p.kontrol !== undefined && (!Number.isInteger(p.kontrol) || p.kontrol < 0 || p.kontrol > MAX_KONTROL)))
     return { ok: false, neden: "numara" };
@@ -935,6 +937,7 @@ function kontrolleriKur(
     }
     // Maddenin kılavuzdaki yeri: numaralı ilk dayanaklı parçası (önlem/giriş değil).
     if (!m.yer && s.kaynak) m.yer = [sira.get(s.kaynak.id) ?? -1, p.alinti ? alintiKonumu(s.kaynak, p.alinti) : -1];
+    if (s.kaynak && !ekUyaridanMi(s.kaynak.content, s.alinti)) pdfte.add(s.kaynak);
     ekle(m, m.metin.length === 0 ? kontrolMetni(s.metin) : s.metin, s.kaynak);
   }
   // Sondaki numarasız parçalar son maddeye eklenir; önlem olanlar zaten girişte (adımdan sonra tekrar okunmasın).
@@ -951,7 +954,7 @@ function kontrolleriKur(
   return {
     ok: true,
     intro: parcalariBirlestir([...new Set([...giris, ...adlar])]),
-    items: maddeler.map((m) => ({ text: parcalariBirlestir(m.metin), sources: m.kaynak.map(toSource) })),
+    items: maddeler.map((m) => ({ text: parcalariBirlestir(m.metin), sources: m.kaynak.filter((k) => pdfte.has(k)).map(toSource) })),
   };
 }
 
@@ -1242,7 +1245,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   if (deps.atlatma || atlatmaIstegi(req.question) || (!olayVar && atlatmaIsrari(req.question, earlier))) {
     const kanit = atlatmaKaniti(req.question, earlier, loaded.chunks);
     const cevap: ChatAnswer = {
-      answer: `${msg.atlatma}\n\n${msg.atlatmaGovde}${kanit ? `\n${msg.quote(kanit.uyari.sayfa, kanit.uyari.sayfaBitis)} “${kisalt(kanit.uyari.metin, kanit.uyari.bolum)}”` : ""}`,
+      answer: `${msg.atlatma}\n\n${msg.atlatmaGovde}${kanit ? `\n${ekUyariAyir(kanit.uyari.metin) !== null ? msg.ekUyariBasligi : msg.quote(kanit.uyari.sayfa, kanit.uyari.sayfaBitis)} “${kisalt(ekUyariAyir(kanit.uyari.metin) ?? kanit.uyari.metin, kanit.uyari.bolum)}”` : ""}`,
       sources: kanit ? [toSource(kanit.parca)] : [],
       risk: true,
       handoff: true,
@@ -1626,7 +1629,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       eksikListe = (adimli.yalnizSon ? msg.eksikSon : msg.eksikAdim)(Math.min(...sayfalar), Math.max(...sayfalar));
     }
     if (!eksikListe && adimli && tur === "steps") {
-      const yordam = ortadanBaslayan(d, loaded.chunks);
+      // Emniyet için sonradan eklenen cümlenin bölümü anlatılan yordam değildir.
+      const eklenen = emniyetli?.eklenen ?? [];
+      const yordam = ortadanBaslayan({ ...d, parcalar: d.parcalar.filter((x) => !eklenen.includes(x.metin)) }, loaded.chunks);
       if (yordam.length > 0) eksikListe = msg.eksikAdim(yordam[0].pageStart, Math.max(...yordam.map((c) => c.pageEnd ?? c.pageStart)));
     }
     // Fiş sırası uyarısı başka not varken de düşmez.
@@ -2019,7 +2024,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (soruUyarilari.length > 0) {
       const turler = birlesik(riskTurleri(soruUyarilari.map((u) => u.metin).join(" ")));
       const kilavuzdan = msg.kilavuzUyarisi(
-        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) + (u.eksik ? " …" : "") })),
+        soruUyarilari.map(uyariAlintisi),
         [],
         turler.some((t) => TEKNISYEN.includes(t)),
         digerSayfalar(soruSerit.kalan),
@@ -2336,12 +2341,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       // Kılavuz başka dildeyse (TR soru, EN kılavuz) risk türü sayfa dilinde de yazılır.
       const ceviri = loaded.manualLocale !== req.locale ? adlar : [];
       uyari = msg.kilavuzUyarisi(
-        gosterilen.map((u) => {
-          // Denetimde eklenen uyarı özgün PDF'te yazmaz: "kılavuz uyarır (sayfa N)" diye sunulmaz.
-          const ham = u.gosterim ?? u.metin;
-          const ek = ekUyariAyir(ham);
-          return { sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(ek ?? ham, u.bolum) + (u.eksik ? " …" : ""), ...(ek !== null ? { ek: true } : {}) };
-        }),
+        gosterilen.map(uyariAlintisi),
         ceviri,
         turler.some((t) => TEKNISYEN.includes(t)) || questionRisk || isinUyarisi !== null,
         digerSayfalar(seritSecimi.kalan),
@@ -2574,6 +2574,13 @@ function tekil<T extends KilavuzUyarisi>(liste: T[]): T[] {
 /** Şeritteki biçim: başlık/şekil artığı atılır, uzun cümle sözcük sınırında kesilir. */
 /** Şeride sığmayan uyarıların sayfaları (benzersiz, artan). */
 const digerSayfalar = (kalan: KilavuzUyarisi[]): number[] => [...new Set(kalan.map((u) => u.sayfa))].sort((a, b) => a - b);
+
+/** Şeride giden alıntı. Denetimde eklenen uyarı özgün PDF'te yazmaz: "kılavuz uyarır (sayfa N)" diye sunulmaz (`ek`). */
+function uyariAlintisi(u: KilavuzUyarisi): { sayfa: number; sayfaBitis?: number; metin: string; ek?: true } {
+  const ham = u.gosterim ?? u.metin;
+  const ek = ekUyariAyir(ham);
+  return { sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(ek ?? ham, u.bolum) + (u.eksik ? " …" : ""), ...(ek !== null ? { ek: true as const } : {}) };
+}
 
 function kisalt(t: string, bolum?: string): string {
   const s = uyariGosterimi(t.replace(/^[\s•*\-–\u0095\u25a0]+/u, ""), bolum).trim();

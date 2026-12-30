@@ -88,6 +88,10 @@ describe("eksik uyarı denetimi (yayın öncesi)", () => {
 });
 
 describe("uyariSatiriEkle (sihirbaz 5. adım)", () => {
+  it("numaralı adımın numarasıyla metninin arasına girmez", () => {
+    expect(uyariSatiriEkle("RAISE THE KNIFE:\n1. Remove the guard.\n2. Lift.", "Remove the guard.", "Unplug first.", "en")).toMatch(/KNIFE:\n+⚠ ADDED WARNING: Unplug first\.\n1\. Remove the guard\.\n2\. Lift\./);
+  });
+
   const metin = "Elektronik kutusunun kapağını açın. Sigortayı yenisiyle değiştirin.";
   it("uyarıyı talimatın hemen önüne, kendi satırına yazar; ikinci kez yazmaz", () => {
     const y = uyariSatiriEkle(metin, "Elektronik kutusunun kapağını açın.", "Fişi prizden çekin.", "tr");

@@ -38,6 +38,10 @@ const NITELIK = new Set(["proper", "correct", "appropriate", "right", "machine",
 
 /** İçeride elle yapılan iş: değiştirme, çıkarma. */
 const EL_ISI = /\b(?:replac\w*|remov\w*|install\w*|insert\w*|ersetz\w*|austausch\w*|entfern\w*|wechseln|einsetzen|degistir\w*|cikar\w*|sokun\w*)\b/;
+/** Taşınmayan ama elle yapılan öteki işler: böyle bir cümle de fişten önce kalıyorsa sıra taşıyarak düzelmez. */
+const OTEKI_IS = /\b(?:take (?:off|out|apart)|lift (?:off|out)|loosen\w*|unscrew\w*|open|pull|clean|detach|adjust|disassembl\w*|abnehm\w*|losen|offnen|reinigen|herausziehen|demontier\w*|gevset\w*|acin\w*|temizle\w*|cekin\w*|ayarla\w*)\b/;
+/** Makineyi yeniden enerjileyen ya da çalıştıran cümle. */
+const CALISTIRAN = /\bplug (?:\p{L}+ ){0,4}in\b|\b(?:turn|switch|power) (?:\p{L}+ ){0,4}on\b|\b(?:restart|start|run|operate|reconnect)\b|\b(?:einschalt\w*|starten|einstecken|calistir\w*|fisi tak\w*)\b/u;
 const BAGLI = /^(?:then|next|after|once|when|if|now|finally|also|danach|dann|nachdem|sobald|wenn|falls|anschlie\w*|sonra|ardindan|ayrica|simdi)\b/;
 /** "Before replacing, turn off …", "Use a fuse …": işi yaptırmaz, önlem ya da seçim söyler. */
 const ONCE = /\b(?:before|prior to|bevor|\p{L}+meden once|\p{L}+madan once)\b/u;
@@ -73,7 +77,11 @@ export function emniyetAdimlariniKoru(parcalar: CevapParcasi[], d: DayanakSonucu
     const yanlis = s.flatMap((x, i) => (i < fis && isMi(x) && !(yeri(x) >= 0 && fisYeri >= 0 && yeri(x) < fisYeri) ? [i] : []));
     if (yanlis.length > 0) {
       const sonraki = s[yanlis[yanlis.length - 1] + 1];
-      if (kontrollu || yanlis.length > 2 || yanlis.some((i) => BAGLI.test(normalize(maddesiz(s[i].metin)).trim())) || (sonraki && sonraki !== s[fis] && BAGLI.test(normalize(maddesiz(sonraki.metin)).trim())))
+      const kalanIs = s.some((x, i) => {
+        const n = normalize(maddesiz(x.metin)).trim();
+        return i < fis && !yanlis.includes(i) && x.tutuldu && !x.giris && !olumsuz(x.metin) && !ONCE.test(n) && ((OTEKI_IS.test(n) && !(yeri(x) >= 0 && fisYeri >= 0 && yeri(x) < fisYeri)) || (i > yanlis[0] && CALISTIRAN.test(n)));
+      });
+      if (kalanIs || kontrollu || yanlis.length > 2 || yanlis.some((i) => BAGLI.test(normalize(maddesiz(s[i].metin)).trim())) || (sonraki && sonraki !== s[fis] && BAGLI.test(normalize(maddesiz(sonraki.metin)).trim())))
         return { ...ayni, siraHatasi: s[yanlis[0]].metin };
       const [tp, ts] = [yanlis.map((i) => p[i]), yanlis.map((i) => s[i])];
       for (const i of [...yanlis].reverse()) {
@@ -132,7 +140,9 @@ export function emniyetAdimlariniKoru(parcalar: CevapParcasi[], d: DayanakSonucu
         const sokuluKalir = kullanilan.some((k) => cumleler(k.content).some((y) => /\b(?:should|must|soll\w*|muss|mussen)\b[^.;]*\b(?:removed|entfernt)\b|\bsokulu olmali/.test(normalize(y)) && ad.every((w) => kokler(y).includes(w))));
         const metin = !sokulen || takilan || sokuluKalir ? null : adimMetni(x);
         if (!metin || eklenen.includes(metin)) continue;
-        ekle(s.length, c, x, metin);
+        // Makineyi yeniden çalıştıran adımdan önce; kontrol kartında tek bir dalın içinde kalmasın diye baştan.
+        const calistiran = s.findIndex((y, i) => y.tutuldu && !y.giris && !olumsuz(y.metin) && CALISTIRAN.test(normalize(y.metin)) && s.slice(0, i).some((z) => z.tutuldu && SOKEN.test(normalize(z.metin))));
+        ekle(kontrollu ? 0 : calistiran > 0 ? calistiran : s.length, c, x, metin);
         kalan--;
         break;
       }

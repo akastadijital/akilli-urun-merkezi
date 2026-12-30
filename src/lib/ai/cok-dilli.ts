@@ -48,9 +48,9 @@ const CEVIRI_OLMADI: Record<Locale, string> = {
 };
 
 const OZGUN_SATIR: Record<Locale, string> = {
-  tr: "Çevrilemedi, özgün metin:",
-  en: "Not translated, original text:",
-  de: "Nicht übersetzt, Originaltext:",
+  tr: "Çevrilemedi, kılavuzun dilinde:",
+  en: "Not translated, in the language of the manual:",
+  de: "Nicht übersetzt, in der Sprache der Betriebsanleitung:",
 };
 
 /** Dilin sabit metinleri; sabit metni olmayan dilde İngilizce. */
@@ -502,7 +502,7 @@ async function cevabiCevir(
   const harita = ceviri;
   const cevrilemeyen = (x: string) => !sabitCeviri.has(x) && !harita.has(x) && /\p{L}/u.test(x);
   /** Çevrilemeyen satır işaretli ve özgün dilde: kullanıcı eksik adım sanmasın, çeviri diye okumasın. */
-  const satirCevir = (x: string) => sabitCeviri.get(x) ?? harita.get(x) ?? (cevrilemeyen(x) ? `[${sabit.ozgunSatir} ${x}]` : x);
+  const satirCevir = (x: string) => sabitCeviri.get(x) ?? harita.get(x) ?? (cevrilemeyen(x) ? `[${sabit.ozgunSatir} ${dil === "ar" ? `\u2068${x}\u2069` : x}]` : x);
   const cevir = (t: string) => t.split("\n").map((s) => bol(s.trim()).map(satirCevir).join(" ")).join("\n");
   const uyari = a.warning ? (sabitCeviri.get(a.warning) ?? `${satirlar(uyariSatirlari).some(cevrilemeyen) ? `${sabit.risk}\n` : uyariBasi ? `${RISK_ONEK[dil] ?? sabit.riskOnek} ` : ""}${cevir(uyariSatirlari)}`) : undefined;
   const yeniAdimlar = adimlar.map((x) => ({ ...x, text: cevir(x.text) }));

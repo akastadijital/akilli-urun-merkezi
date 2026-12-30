@@ -105,8 +105,30 @@ describe("tek satırın çevirisi tutmazsa ötekiler kullanıcının dilinde kal
     const a = (await cokDilliCevap({ productSlug: "p", locale: "tr", sessionId: "s-123456", question: "yarma bıçağını nasıl indiririm acaba" }, { store: depo([BICAK]), provider: cevirmen(parts, /^Locate/), mod: "tam", sayfaDili: "tr" }))!;
     expect(a.lang).toBe("tr");
     expect(a.answer).toContain("kam kolunu saat yönünde çevirin");
-    expect(a.answer).toContain("[Çevrilemedi, özgün metin: Locate the locking cam lever A near the base of the riving knife.]");
+    expect(a.answer).toContain("[Çevrilemedi, kılavuzun dilinde: Locate the locking cam lever A near the base of the riving knife.]");
     expect(a.answer).not.toContain("99");
     expect(a.original?.text).toContain("Locate the locking");
+  });
+});
+
+const TESTERE = parca("ts", 14, "Changing the blade", "1. Unplug the saw.\n2. Remove the blade nut.\n3. Lift off the blade.\n4. Install the new blade.");
+const TESTERE2 = parca("ts2", 15, "Blade notes", "Remove the blade nut with the wrench supplied. Lift off the old blade with gloves on.");
+describe("güvenlik denetçisi, ikinci dal", () => {
+  it("kardeş iş fişten önce kalacaksa cümle taşınmaz; cevap bu hâliyle gösterilmez", async () => {
+    const a = await sor("how do i change the blade", [TESTERE, TESTERE2], [
+      ["Remove the blade nut with the wrench supplied.", "Remove the blade nut with the wrench supplied.", "ts2"],
+      ["Lift off the old blade with gloves on.", "Lift off the old blade with gloves on.", "ts2"],
+      ["Unplug the saw.", "Unplug the saw.", "ts"],
+    ]);
+    const govde = a.answer.slice((a.warning ?? "").length);
+    expect(govde).toContain("From the manual");
+    expect(govde).not.toMatch(/Lift off the old blade[\s\S]*Unplug the saw[\s\S]*Remove the blade nut with/);
+    expect(a.steps).toBeUndefined();
+  });
+  it("atlatma reddinde kanıt eklenmiş uyarıysa kılavuzun sözü diye gösterilmez", async () => {
+    const c = parca("k", 25, "Guard", "⚠ ADDED WARNING: Never remove the blade guard while cutting; serious injury can result.\nThe guard covers the blade.");
+    const a = await sor("can i remove the blade guard and run without it", [c], []);
+    expect(a.answer).not.toContain("ADDED WARNING");
+    if (a.answer.includes("Never remove the blade guard")) expect(a.answer).toContain("not in the original manual PDF");
   });
 });

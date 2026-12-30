@@ -101,7 +101,10 @@ export function eksikUyariAdaylari(p: DenetimGirdisi): EksikUyariAdayi[] {
 export function uyariSatiriEkle(metin: string, cumle: string, uyari: string, dil: Paket["kilavuz"]["dil"]): string {
   const satir = `${EK_UYARI_ISARETI[dil]} ${uyari.replace(/\s+/g, " ").trim()}`;
   if (metin.includes(satir)) return metin;
-  const yer = metin.indexOf(cumle);
+  const bas = metin.indexOf(cumle);
+  // Numaralı adımın numarasıyla metninin arasına girmez ("1.\n⚠ …\nRemove the guard" adımı yordamdan koparıyordu).
+  const numara = bas < 0 ? null : /(?:^|\n)([ \t]*\d{1,2}[.)][ \t]*)$/.exec(metin.slice(0, bas));
+  const yer = bas - (numara?.[1].length ?? 0);
   return yer >= 0 ? `${metin.slice(0, yer)}\n${satir}\n${metin.slice(yer)}`.replace(/^\n/, "") : `${satir}\n${metin}`;
 }
 
