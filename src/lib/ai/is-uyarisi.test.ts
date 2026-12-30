@@ -70,3 +70,29 @@ describe("ağır uyarı bloğu", () => {
     expect(isUyarilari({ soru: "i'm setting up the machine, what is the gap", cevap: "0.04 to 0.1 mm", used: [juki], tum: [juki, ...DOLGU], dil: "en" })).toHaveLength(1);
   });
 });
+
+describe("güvenlik denetçisi 2026-12-31", () => {
+  it("işin adı tam söylenmese de bölümün uyarısı gelir (K1)", () => {
+    expect(isUyarilari({ soru: "how much oil do i put in my 20hp", cevap: "6 liters", used: [DEPO], tum: EMAX, dil: "en" })[0]?.sayfa).toBe(29);
+    const kayis = parca("ky", 30, "Belts", "To avoid serious personal injury, be sure to relieve all system pressure then lock out power and tag compressor. Deflection is 1/4 inch.");
+    expect(isUyarilari({ soru: "i'm tensioning the belts, how much deflection", cevap: "1/4 inch", used: [kayis], tum: [kayis, ...EMAX], dil: "en" })[0]?.sayfa).toBe(30);
+  });
+  it("değer cevabında da çalışırken ayar yasağı gelir (Ö1)", () => {
+    const yasak = parca("y", 9, "Operating Instructions", "NEVER ATTEMPT TO ADJUST THE TILLER WHILE THE TRACTOR IS RUNNING.");
+    const dolgu = Array.from({ length: 12 }, (_, i) => parca(`t${i}`, 20 + i, `Tiller ${i}`, `The tiller and the tractor, topic ${i}.`));
+    expect(isUyarilari({ soru: "i'm adjusting the skids, which hole do they go in", cevap: "The second hole.", used: [dolgu[0]], tum: [yasak, ...dolgu], dil: "en" })).toHaveLength(1);
+  });
+  it("izin sorusu, bileşik ad ve çoğul kişi iş anlatır; makinenin davranışı anlatmaz (Ö3, Ö4)", () => {
+    for (const x of ["is it ok to tighten the belts while it's running?", "will it hurt to change the filter with air still in the tank", "Ölwechsel am 20-PS-Gerät, wie viel Liter?", "kompresörü taşıyacağız, kaç kilo", "what pin size to hook up the tiller"]) expect(isAnlatiyor(x), x).toBe(true);
+    for (const x of ["does the valve open at 175?", "wann öffnet das Ventil", "how many teeth on the blade"]) expect(isAnlatiyor(x), x).toBe(false);
+  });
+  it("önceki turun bilgi sorusu yeni işi bastırmaz (Ö3)", () => {
+    expect(isUyarilari({ soru: ["changing oil now, how many liters", "does the valve open at 175?"], cevap: "6 liters", used: [DEPO], tum: EMAX, dil: "en" })[0]?.sayfa).toBe(29);
+  });
+  it("sonuç cümlesi birkaç cümle gerideki önlemle birlikte gösterilir, tek başına gösterilmez (Ö5)", () => {
+    const c = parca("k", 25, "Maintenance", "Before attempting any repairs, disconnect, lock out and verify all power is off. This is especially important for remotely controlled compressors. Serious injury could result. WARNING");
+    const b = agirUyarilar(c).map((x) => x.uyari.gosterim ?? x.uyari.metin);
+    expect(b.some((x) => x.startsWith("Before attempting any repairs") && x.endsWith("Serious injury could result."))).toBe(true);
+    expect(agirUyarilar(parca("s", 1, "X", "The unit is blue. Serious injury could result.")).map((x) => x.uyari.gosterim ?? x.uyari.metin)).toEqual([]);
+  });
+});

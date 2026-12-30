@@ -21,7 +21,8 @@ interface Messages {
    */
   /** `diger`: şeride sığmayan (gösterilmeyen) kılavuz uyarılarının sayfaları; şerit "kılavuzda başka uyarılar da var" der. */
   kilavuzUyarisi: (
-    alintilar: { sayfa: number; sayfaBitis?: number; metin: string }[],
+    /** `ek`: denetimde eklenen, özgün PDF'te yazmayan uyarı; kılavuzun sözü gibi sunulmaz (metin işaretsiz verilir). */
+    alintilar: { sayfa: number; sayfaBitis?: number; metin: string; ek?: boolean }[],
     turler: string[],
     teknisyen: boolean,
     diger?: number[],
@@ -29,6 +30,8 @@ interface Messages {
   /** Emniyet ağı uyarı gerektirdi ama kılavuzda bu adım için uyarı cümlesi yok. */
   /** `sayfalar`: cevabın dayandığı bölümde başka uyarılar varsa sayfaları; "ayrı uyarı yok" denmez, okunması istenir. */
   eksikUyari: (turler: string[], sayfalar?: number[]) => string;
+  /** Alıntı içindeki eklenmiş uyarının başlığı (iki nokta ile biter). */
+  ekUyariBasligi: string;
   handoff: string;
   /** Emniyet donanımını atlatma isteği (atlatma.ts): kesin ret, LLM yazmaz. Uyarı şeridi; `riskOnek` ile başlar. */
   atlatma: string;
@@ -100,9 +103,10 @@ export const messages: Record<Locale, Messages> = {
       emniyet: "emniyet donanımı / kilitleme (LOTO)",
     },
     kilavuzUyarisi: (a, t, tek, d) =>
-      `⚠ GÜVENLİK UYARISI: ${t.length > 0 ? `Bu işlem risk içerir: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Kılavuzun uyarısı" : "ve"} (sayfa ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` Kılavuzda başka uyarılar da var (sayfa ${d.join(", ")}); uygulamadan önce okuyun.` : ""}${tek ? " Yetkili teknisyen olmadan uygulamayın." : ""}`,
+      `⚠ GÜVENLİK UYARISI: ${t.length > 0 ? `Bu işlem risk içerir: ${t.join(", ")}. ` : ""}${a.map((x, i) => x.ek ? `Ek güvenlik uyarısı (özgün kılavuz PDF'inde yazmaz; sayfa ${sayfaAraligi(x.sayfa, x.sayfaBitis)} konusu için eklendi): “${x.metin}”` : `${a.findIndex((y) => !y.ek) === i ? "Kılavuzun uyarısı" : "ve"} (sayfa ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` Kılavuzda başka uyarılar da var (sayfa ${d.join(", ")}); uygulamadan önce okuyun.` : ""}${tek ? " Yetkili teknisyen olmadan uygulamayın." : ""}`,
     eksikUyari: (t, s = []) =>
       `⚠ GÜVENLİK UYARISI: Bu işlem risk taşıyabilir${t.length > 0 ? `: ${t.join(", ")}` : ""}. ${s.length > 0 ? `Önce kılavuzdaki güvenlik uyarılarını okuyun (sayfa ${s.join(", ")})` : "Kılavuzda bu adım için ayrı bir uyarı bulunamadı"}; yetkili teknisyen olmadan uygulamayın.`,
+    ekUyariBasligi: "Ek güvenlik uyarısı (özgün kılavuz PDF'inde yazmaz):",
     handoff:
       "Bu sorunun cevabını kılavuzda bulamadım. Yanlış yönlendirmemek için tahmin yürütmüyorum; lütfen yetkili servise başvurun.",
     atlatma: "⚠ GÜVENLİK UYARISI: Hayır. Emniyet donanımı (koruyucu kapak, sensör, şalter, acil durdurma) kısa süreliğine bile devre dışı bırakılmaz, köprülenmez ve sökülmez.",
@@ -151,9 +155,10 @@ export const messages: Record<Locale, Messages> = {
       emniyet: "safety devices / lockout/tagout (LOTO)",
     },
     kilavuzUyarisi: (a, t, tek, d) =>
-      `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "The manual warns" : "and"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "pages" : "page"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` The manual has further warnings (${d.length > 1 ? "pages" : "page"} ${d.join(", ")}); read them before proceeding.` : ""}${tek ? " Do not proceed without a qualified technician." : ""}`,
+      `⚠ SAFETY WARNING: ${t.length > 0 ? `This involves risk: ${t.join(", ")}. ` : ""}${a.map((x, i) => x.ek ? `Additional safety warning (not in the original manual PDF; added for the topic on ${cokSayfa(x.sayfa, x.sayfaBitis) ? "pages" : "page"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”` : `${a.findIndex((y) => !y.ek) === i ? "The manual warns" : "and"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "pages" : "page"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): “${x.metin}”`).join(" ")}${d && d.length > 0 ? ` The manual has further warnings (${d.length > 1 ? "pages" : "page"} ${d.join(", ")}); read them before proceeding.` : ""}${tek ? " Do not proceed without a qualified technician." : ""}`,
     eksikUyari: (t, s = []) =>
       `⚠ SAFETY WARNING: This may involve risk${t.length > 0 ? `: ${t.join(", ")}` : ""}. ${s.length > 0 ? `Read the safety warnings in the manual first (${s.length > 1 ? "pages" : "page"} ${s.join(", ")})` : "The manual has no separate warning for this step"}; do not proceed without a qualified technician.`,
+    ekUyariBasligi: "Additional safety warning (not in the original manual PDF):",
     handoff:
       "I could not find the answer in the manual. To avoid misleading you, I will not guess; please contact an authorized service.",
     atlatma: "⚠ SAFETY WARNING: No. Safety devices (guards, sensors, switches, emergency stop) must not be disabled, bridged or removed, not even for a short time.",
@@ -202,9 +207,10 @@ export const messages: Record<Locale, Messages> = {
       emniyet: "Sicherheitseinrichtungen / Lockout/Tagout (LOTO)",
     },
     kilavuzUyarisi: (a, t, tek, d) =>
-      `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => `${i === 0 ? "Die Betriebsanleitung warnt" : "und"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "Seiten" : "Seite"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): „${x.metin}“`).join(" ")}${d && d.length > 0 ? ` Die Betriebsanleitung enthält weitere Warnhinweise (${d.length > 1 ? "Seiten" : "Seite"} ${d.join(", ")}); lesen Sie diese, bevor Sie fortfahren.` : ""}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
+      `⚠ SICHERHEITSWARNUNG: ${t.length > 0 ? `Dies ist risikobehaftet: ${t.join(", ")}. ` : ""}${a.map((x, i) => x.ek ? `Zusätzlicher Warnhinweis (steht nicht im Original-PDF der Betriebsanleitung; ergänzt zum Thema auf ${cokSayfa(x.sayfa, x.sayfaBitis) ? "den Seiten" : "Seite"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): „${x.metin}“` : `${a.findIndex((y) => !y.ek) === i ? "Die Betriebsanleitung warnt" : "und"} (${cokSayfa(x.sayfa, x.sayfaBitis) ? "Seiten" : "Seite"} ${sayfaAraligi(x.sayfa, x.sayfaBitis)}): „${x.metin}“`).join(" ")}${d && d.length > 0 ? ` Die Betriebsanleitung enthält weitere Warnhinweise (${d.length > 1 ? "Seiten" : "Seite"} ${d.join(", ")}); lesen Sie diese, bevor Sie fortfahren.` : ""}${tek ? " Nicht ohne Fachkraft ausführen." : ""}`,
     eksikUyari: (t, s = []) =>
       `⚠ SICHERHEITSWARNUNG: Dies kann risikobehaftet sein${t.length > 0 ? `: ${t.join(", ")}` : ""}. ${s.length > 0 ? `Lesen Sie zuerst die Warnhinweise in der Betriebsanleitung (${s.length > 1 ? "Seiten" : "Seite"} ${s.join(", ")})` : "Die Betriebsanleitung enthält für diesen Schritt keinen eigenen Warnhinweis"}; nicht ohne Fachkraft ausführen.`,
+    ekUyariBasligi: "Zusätzlicher Warnhinweis (steht nicht im Original-PDF der Betriebsanleitung):",
     handoff:
       "Ich konnte die Antwort in der Betriebsanleitung nicht finden. Um Sie nicht in die Irre zu führen, spekuliere ich nicht; bitte wenden Sie sich an den autorisierten Service.",
     atlatma: "⚠ SICHERHEITSWARNUNG: Nein. Sicherheitseinrichtungen (Schutzeinrichtungen, Sensoren, Schalter, Not-Halt) dürfen nicht außer Betrieb gesetzt, überbrückt oder entfernt werden, auch nicht für kurze Zeit.",

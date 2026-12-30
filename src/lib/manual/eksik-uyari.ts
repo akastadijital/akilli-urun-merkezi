@@ -4,30 +4,12 @@
 // ama kendisinde ve bölümün önceki parçasında uyarı cümlesi yok. İnsan her adayı kabul ya da ret eder; kabul edilen uyarı
 // parçanın metnine işaretli bir cümle olarak girer, üretici onay sayfasında ayrıca görür ve onayla kılavuzun parçası olur.
 import { bolumAdi, tehlikeliTalimatlar, uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
+import { EK_UYARI_ISARETI, ekUyariAyir } from "@/lib/ai/ek-uyari-isareti";
+export { EK_UYARI_ISARETI, ekUyariAyir };
 export { talimatMi } from "@/lib/ai/kilavuz-uyarisi";
 import { riskTurleri, type RiskTuru } from "@/lib/ai/risk";
 import { normalize } from "@/lib/ai/text";
-import type { SayfaDili } from "@/lib/types";
 import type { Paket } from "./paket";
-
-/** Eklenen uyarının işareti (kılavuz dilinde). Ayıklayıcı bunu uyarı cümlesi sayar; onay sayfası ayrıca gösterir. */
-export const EK_UYARI_ISARETI: Record<SayfaDili, string> = {
-  tr: "⚠ EK UYARI:",
-  en: "⚠ ADDED WARNING:",
-  de: "⚠ ERGÄNZTER WARNHINWEIS:",
-  // Kılavuz çevirileri (src/lib/ceviri): işaret çevrilmez, dilin kendi biçimi yazılır.
-  fr: "⚠ AVERTISSEMENT AJOUTÉ :",
-  it: "⚠ AVVERTENZA AGGIUNTA:",
-  es: "⚠ ADVERTENCIA AÑADIDA:",
-  ar: "⚠ تحذير مضاف:",
-};
-
-/** Satır eklenmiş uyarıysa işaretsiz metni, değilse null. */
-export function ekUyariAyir(satir: string): string | null {
-  const s = satir.trim();
-  const isaret = Object.values(EK_UYARI_ISARETI).find((i) => s.startsWith(i));
-  return (isaret && s.slice(isaret.length).trim()) || null;
-}
 
 export interface EksikUyariAdayi {
   /** paket.parcalar içindeki sıra */

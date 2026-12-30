@@ -31,7 +31,7 @@ const yanCumle = (t: string) => {
 
 /** "The throat plate must be in place at all times", "Schutzhaube muss montiert sein", "kapak takılı olmalıdır". */
 const YERINDE =
-  /^(?:the |a |all )?(?<en>[\p{L} -]{3,60}?) (?:must|shall|should|has to|have to) (?:always )?be (?:in place|installed|fitted|closed|secured|attached|mounted)\b|^(?:die |der |das |alle )?(?<de>[\p{L} -]{3,60}?) (?:muss|mussen)\b[^.;]{0,60}\b(?:montiert|angebracht|eingebaut|eingesetzt|geschlossen|installiert) sein\b|^(?<tr>[\p{L} -]{3,60}?) (?:her zaman |mutlaka |daima )?(?:yerinde|takili|kapali|monte edilmis) olmali/u;
+  /^(?:the |a |all )?([\p{L} -]{3,60}?) (?:must|shall|should|has to|have to) (?:always )?be (?:in place|installed|fitted|closed|secured|attached|mounted)\b|^(?:die |der |das |alle )?([\p{L} -]{3,60}?) (?:muss|mussen)\b[^.;]{0,60}\b(?:montiert|angebracht|eingebaut|eingesetzt|geschlossen|installiert) sein\b|^([\p{L} -]{3,60}?) (?:her zaman |mutlaka |daima )?(?:yerinde|takili|kapali|monte edilmis) olmali/u;
 const SOKEN = /\b(?:remov\w*|detach\w*|take off|entfern\w*|abnehm\w*|demontier\w*|ausbau\w*|cikar\w*|sokun\w*|sokup)\b/;
 const TAKAN = /\b(?:re-?install\w*|re-?fit\w*|re-?plac\w*|install\w*|put (?:\w+ ){0,4}back|re-?attach\w*|in place|montier\w*|einbau\w*|einsetz\w*|anbring\w*|tak(?:in|iniz|ili)\w*|yerine\w*|yerinde)\b/;
 const NITELIK = new Set(["proper", "correct", "appropriate", "right", "machine", "richtig", "passend", "dogru", "uygun"].map(stem));
@@ -112,7 +112,10 @@ export function emniyetAdimlariniKoru(parcalar: CevapParcasi[], d: DayanakSonucu
     }
 
   // 2. Söktürülen, "her zaman yerinde olmalı" denen parça.
-  const soken = s.filter((x) => x.tutuldu && !x.giris && SOKEN.test(normalize(x.metin)) && !olumsuz(x.metin));
+  // Yalnız sökülen parçalar sayılır: "Remove the guard and pawls, raise the riving knife" yarma bıçağını söktürmez.
+  const soken = s
+    .filter((x) => x.tutuldu && !x.giris && !olumsuz(x.metin) && !ONCE.test(normalize(x.metin)))
+    .flatMap((x) => normalize(x.metin).split(/[.;]\s|\b(?:then|raise|lower|adjust|re-?install|install|re-?place|put|lift|loosen|dann|sonra)\b/).filter((y) => SOKEN.test(y)));
   if (soken.length > 0) {
     const kullanilan = [...new Set(s.flatMap((x) => (x.tutuldu && x.kaynak ? [x.kaynak] : [])))];
     let kalan = 2;
@@ -120,10 +123,10 @@ export function emniyetAdimlariniKoru(parcalar: CevapParcasi[], d: DayanakSonucu
       if (kalan === 0) break;
       for (const ham of cumleler(c.content)) {
         const x = maddesiz(ham.replace(/\s+/g, " ").trim());
-        const g = YERINDE.exec(normalize(x))?.groups;
-        const ad = kokler(g?.en ?? g?.de ?? g?.tr ?? "").filter((w) => !NITELIK.has(w));
+        const g = YERINDE.exec(normalize(x));
+        const ad = kokler(g?.[1] ?? g?.[2] ?? g?.[3] ?? "").filter((w) => !NITELIK.has(w));
         if (ad.length < 2 || ad.length > 4) continue;
-        const sokulen = soken.some((y) => ad.every((w) => kokler(y.metin).includes(w)));
+        const sokulen = soken.some((y) => ad.every((w) => kokler(y).includes(w)));
         const takilan = s.some((y) => y.tutuldu && TAKAN.test(normalize(y.metin)) && !SOKEN.test(normalize(y.metin)) && ad.every((w) => kokler(y.metin).includes(w)));
         // Kılavuz bu işte parçanın sökülü kalmasını istiyorsa ("guard removed") geri taktırılmaz.
         const sokuluKalir = kullanilan.some((k) => cumleler(k.content).some((y) => /\b(?:should|must|soll\w*|muss|mussen)\b[^.;]*\b(?:removed|entfernt)\b|\bsokulu olmali/.test(normalize(y)) && ad.every((w) => kokler(y).includes(w))));
