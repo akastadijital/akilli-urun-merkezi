@@ -13,6 +13,7 @@ import { teslimdenSonra } from "@/modules/isler/liste";
 import type { TeslimMaddesi } from "@/modules/isler/teslim-listesi";
 import { acikBaglanti } from "@/modules/musteri/veri";
 import type { FirmaDetay } from "@/modules/panel/firma-detay";
+import { CapayaGit } from "../../_panel/CapayaGit";
 import { IsSatirlari } from "../../_panel/IsSatirlari";
 import { Bos, Yok } from "../../_panel/Parcalar";
 import { AYRAC, CIP, CIZGI, H1, H2, MUREKKEP, ODAK, SAYFA, SOLUK, VURGU, YER_TUTUCU, YUZEY } from "../../_panel/stil";
@@ -117,6 +118,7 @@ async function Icerik({ params }: { params: Promise<{ slug: string }> }) {
 
       <TeslimBolumu f={f} />
       {f.detay && <Ayarlar f={f.detay} />}
+      <CapayaGit />
     </>
   );
 }

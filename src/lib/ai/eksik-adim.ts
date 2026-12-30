@@ -5,9 +5,10 @@ import { karsitDegisim, olumsuz, yasakGiris, type CevapParcasi, type DayanakSonu
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
 import { devamMi } from "./yordam-devami";
+import { type Adim, adimListeleri, EN_AZ_ADIM } from "./adim-listesi";
 
-/** Cevap yordamın en az bu kadar adımını anlatıyor olmalı; yoksa kullanıcı yalnızca bir bilgiyi soruyordur. */
-const EN_AZ_ADIM = 3;
+export { type Adim, adimListeleri } from "./adim-listesi";
+
 /** Anlatılan aralığın en az bu kadarı alıntılı olmalı. */
 const YORDAM_PAYI = 0.6;
 /** Bundan çok adım eksikse cevap bilerek özettir: araya kılavuz metni doldurulmaz. */
@@ -16,27 +17,6 @@ const ADIM_SINIR = 480;
 
 const duz = (t: string) => ` ${normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
 const kokler = (t: string) => (normalize(t).match(/\p{L}{4,}/gu) ?? []).map(stem);
-
-export interface Adim {
-  no: number;
-  metin: string;
-}
-
-/** Satır başında 1'den kesintisiz artan numaralı listeler. */
-export function adimListeleri(icerik: string): Adim[][] {
-  const isaretler = [...icerik.matchAll(/(?:^|\n)[^\S\n]*(\d{1,2})[.)](?=\s)/g)].map((m) => ({ no: Number(m[1]), bas: m.index, son: m.index + m[0].length }));
-  const listeler: Adim[][] = [];
-  let l: Adim[] = [];
-  for (const [i, m] of isaretler.entries()) {
-    if (m.no === 1) listeler.push((l = []));
-    else if (l.length === 0 || m.no !== l[l.length - 1].no + 1) {
-      l = [];
-      continue;
-    }
-    l.push({ no: m.no, metin: icerik.slice(m.son, isaretler[i + 1]?.bas ?? icerik.length).trim() });
-  }
-  return listeler.filter((x) => x.length >= EN_AZ_ADIM);
-}
 
 /** Adımın tek başına okunur metni; şekil artığı, tablo ya da bozuk karakter taşıyorsa null. */
 export function adimMetni(metin: string): string | null {
@@ -67,6 +47,9 @@ const yonCelisir = (adim: string, baska: string) => {
  */
 const KESME = /\b(?:shut|turn|switch)(?:ed|ing)? (?:\w+ ){0,5}off\b|\b(?:disconnect|unplug|depressuri[sz]e|bleed)\w*\b|\brelease (?:\w+ ){0,3}pressure\b/;
 
+/** Makineyi yeniden enerjileyen ya da çalıştıran iş. */
+const ACMA_GUC = /\bplug (?:\w+ ){0,4}in\b|\b(?:turn|switch|power) (?:\w+ ){0,4}on\b|\b(?:restart|start|run|energi[sz]e|reconnect)\b|\b(?:einschalt\w*|starten|einstecken|calistir\w*|fisi tak\w*)\b/;
+
 /** Makineyi prizden ayıran iş (kablo, konnektör ya da sensör fişi değil). */
 const FIS_CEKME = /\bunplug\w* (?:the |your )?(?:\w+ ){0,2}(?:machine|saw|printer|unit|appliance|tool|power|cord|equipment|compressor)\b|\bunplug it\b|\b(?:disconnect|remove|draw out|pull|pull out|take out|detach)\w* (?:the )?(?:power|mains|electrical|electric) (?:\w+ )?(?:cord|plug|cable|supply)\b|\bnetz(?:stecker|kabel)\w*\b[^.]{0,60}\b\w*(?:zieh|zog|trenn)\w*\b|\b(?:ziehen|trennen) sie\b[^.]{0,40}\bnetz(?:stecker|kabel)\w*\b|\bdisconnect\w* (?:the )?(?:\w+ )?(?:machine|saw|printer|unit|appliance|equipment|compressor) from (?:the )?(?:power|mains|electric\w*|outlet|socket)\b|\bfis\w*\b[^.]{0,30}\b(?:cek|cikar)\w*\b/;
 /** Söz fişi çektiriyor mu ("Do not unplug …" değil; "Unplug the machine. Never pull by the cord." evet: yan cümle yan cümle bakılır). */
@@ -82,10 +65,10 @@ const ENERJI_ADI = /\b(?:air|electric|power|oil|water|gas|hydraulic|pressure|ste
 
 /** Gevşetilen bağlantı ve onu geri sıkan adım. */
 const GEVSET = /\b(?:loosen\w*|unscrew\w*|losen|gelost|lockern|gevset\w*)\b/;
-const SIK = /\b(?:re-?)?tighten\w*\b|\b(?:fest)?(?:anziehen|festziehen)\b|\b(?:sikin\w*|sikistir\w*)\b/;
+export const SIK = /\b(?:re-?)?tighten\w*\b|\b(?:fest)?(?:anziehen|festziehen)\b|\b(?:sikin\w*|sikistir\w*)\b/;
 
 /** Söküp açan iş: yarıda kalan böyle bir yordam yanlış iş yaptırır (neden ya da seçenek listesi değil). */
-const SOKME = /\b(?:loosen\w*|unscrew\w*|unlock\w*|release|remove|losen|abnehmen|entfernen|gevset\w*|cikarin\w*|sokun\w*)\b/;
+export const SOKME = /\b(?:loosen\w*|unscrew\w*|unlock\w*|release|remove|losen|abnehmen|entfernen|gevset\w*|cikarin\w*|sokun\w*)\b/;
 /** Adımın sıkan yan cümlesi ("then tighten screw 1"). */
 const sikanYan = (t: string) => t.split(/[,.;]\s+/).find((x) => SIK.test(duz(x)));
 const numaralar = (t: string): string[] => normalize(t).match(/(?<![\d.,])\d{1,2}(?![\d.,]*\d)/g) ?? [];
@@ -133,7 +116,7 @@ type Durum = "var" | "belirsiz" | "yok";
  * kılavuzun kendi metniyle ve sırasıyla eklenir. Hepsi ya da hiçbiri: koruyucuyu takma adımının yeri belirsizken "fişi takın"
  * eklenemez (güvenlik denetçisi 2026-12-29, K1).
  */
-function kuyruk(liste: Adim[], olan: number[], sonAlintilar: string[], durum: (t: string) => Durum, anlatim: string): Kuyruk {
+function kuyruk(liste: Adim[], olan: number[], sonAlintilar: string[], durum: (t: string) => Durum, anlatim: string, sonuAnlatildi: (cumle: string) => boolean): Kuyruk {
   const NOT: Kuyruk = { yaz: [], not: true };
   const son = olan[olan.length - 1];
   const kalan: { metin: string; alinti: string }[] = [];
@@ -147,6 +130,9 @@ function kuyruk(liste: Adim[], olan: number[], sonAlintilar: string[], durum: (t
       if (atilir(x)) continue;
       const v = durum(x);
       if (v === "var") continue;
+      // "Schrauben 2 und 3 lösen, Schraube 2 … anziehen. Dann Schraube 3 anziehen.": önündeki iş anlatılmadan sıkma yazılmaz.
+      const onceki = cumleler[cumleler.indexOf(x) - 1];
+      if (SIK.test(duz(x)) && kalan.at(-1)?.metin !== onceki && !sonuAnlatildi(onceki)) return NOT;
       if (v === "belirsiz" || KOSUL.test(normalize(x)) || adimMetni(x) === null) return NOT;
       kalan.push({ metin: x, alinti: x });
     }
@@ -184,7 +170,7 @@ function kuyruk(liste: Adim[], olan: number[], sonAlintilar: string[], durum: (t
 }
 
 /** Liste baştan sona yapılacak bir iş mi: yasak, uyarı ya da seçenek listesi değil. */
-function yordamMi(c: ChunkRecord, liste: Adim[]): boolean {
+export function yordamMi(c: ChunkRecord, liste: Adim[]): boolean {
   const satirlar = c.content.split("\n").filter((x) => x.trim());
   const ilkSoz = liste[0].metin.split("\n")[0];
   const bas = satirlar.findIndex((x) => /^\s*1[.)]\s/.test(x) && x.includes(ilkSoz));
@@ -225,14 +211,42 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
       };
       // Cevap bir vidayı gevşettirip aynı yordamın onu sıkan sonraki adımını atlıyorsa, kaç adım anlattığına bakılmaz: cevap eksik
       // olduğunu söyler (canlı v0.1.109, JUKI iğne mili: "Feststellschraube 1 lösen", sıkma adımı yok).
+      // Alıntı cümlenin tamamı olup söz yalnız başını ("lösen") anlatmış olabilir: cümlenin son işi de söylenmiş olmalı.
+      const sonuAnlatildi = (adim: Adim, cumle: string): boolean => {
+        const sonIs = kokler(cumle.split(/[,;]\s+|\s(?:and|then|und|dann|ve|sonra)\s/i).at(-1)!);
+        const adimSozu = kokler(s.filter((y) => y.tutuldu && y.kaynak === c && !!y.alinti && duz(adim.metin).includes(duz(y.alinti))).map((y) => y.metin).join(" "));
+        return sonIs.length > 0 && sonIs.every((w) => adimSozu.includes(w));
+      };
+      const sikildi = (yan: string) => s.some((x) => x.tutuldu && SIK.test(duz(x.metin)) && (numaralar(yan).length ? numaralar(yan).every((n) => numaralar(x.metin).includes(n)) : kokler(yan).some((w) => !SIK.test(w) && kokler(x.metin).includes(w))));
       const gevseten = olan.find((i) => GEVSET.test(duz(liste[i].metin)) && s.some((x) => x.tutuldu && x.kaynak === c && GEVSET.test(duz(x.metin))));
       if (gevseten !== undefined && olan.length > 1)
         for (const a of liste.slice(gevseten + 1).filter((a) => anlatan(a) < 0)) {
           const yan = sikanYan(a.metin);
           // Aynı bağlantı: numarası (yoksa adı) gevşetilen adımda geçer.
           const ayniBag = yan && (numaralar(yan).length ? numaralar(yan).some((n) => numaralar(liste[gevseten].metin).includes(n)) : kokler(yan).some((w) => !SIK.test(w) && kokler(liste[gevseten].metin).includes(w)));
-          if (yan && ayniBag && !s.some((x) => x.tutuldu && SIK.test(duz(x.metin)) && (numaralar(yan).length ? numaralar(yan).every((n) => numaralar(x.metin).includes(n)) : kokler(yan).some((w) => !SIK.test(w) && kokler(x.metin).includes(w))))) bildir();
+          if (yan && ayniBag && !sikildi(yan)) bildir();
         }
+      // Gevşeten adımın kendi son cümlesi de ("… Schraube 2 … fest anziehen. Dann Schraube 3 anziehen.", canlı v0.1.114, JUKI 8700L):
+      // önündeki cümle sonuna kadar anlatıldıysa kılavuzdan yazılır, yoksa cevap eksik olduğunu söyler.
+      if (gevseten !== undefined && yordamMi(c, liste)) {
+        const cs = cumlele(liste[gevseten].metin);
+        for (const [n, x] of cs.entries()) {
+          if (n === 0 || !SIK.test(duz(x)) || olumsuz(x) || sikildi(x)) continue;
+          const nolar = numaralar(x);
+          if (!(nolar.length ? nolar.some((y) => numaralar(cs.slice(0, n).join(" ")).includes(y)) : kokler(x).some((w) => !SIK.test(w) && kokler(cs.slice(0, n).join(" ")).includes(w)))) continue;
+          const onceki = s.findLastIndex((y) => y.tutuldu && y.kaynak === c && !!y.alinti && duz(cs[n - 1]).endsWith(duz(y.alinti)));
+          const m = onceki < 0 || !sonuAnlatildi(liste[gevseten], cs[n - 1]) || gevseten === liste.length - 1 || KOSUL.test(normalize(x)) ? null : adimMetni(x);
+          if (!m) {
+            bildir();
+            break;
+          }
+          const kontrol = p[onceki].kontrol;
+          p.splice(onceki + 1, 0, { metin: m, alinti: x, id: c.id, ...(kontrol !== undefined ? { kontrol } : {}) });
+          s.splice(onceki + 1, 0, { metin: m, tutuldu: true, giris: false, kaynak: c, alinti: x, cumle: true });
+          eklenen.push(m);
+          for (const [k, y] of yerler.entries()) if (y > onceki) yerler[k] = y + 1;
+        }
+      }
       const sirali = olan.every((k, n) => n === 0 || yerler[k] >= yerler[olan[n - 1]]);
       // Yarıda biten yordam: baştan (ilk iki adımdan biriyle) başlayıp sırayla ve sık anlatan cevap.
       // Aynı parçada ortak adımları olan başka yordam (başka model ya da iş) tamamlanmaz: listenin alıntılarından en az biri
@@ -248,7 +262,28 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
       const rakip = kaynaklar.flatMap((k) => adimListeleri(k.content)).some((l) => !ayniListe(l) && (iceren(l).size > buListe.length || buListe.every((n) => iceren(l).has(n)) || (iceren(l).size === buListe.length && buListe.some((n) => iceren(l).has(n)) && bosluk(l) <= bosluk(liste))));
       const baslar = olan.length >= 2 && olan[0] <= 1 && sirali && olan.length >= (olan[olan.length - 1] - olan[0] + 1) * YORDAM_PAYI;
       // Kısa cevap da olsa aradaki fişi çekme adımı düştüyse cevap eksik olduğunu söyler (canlı v0.1.110, JUKI: "gücü kapatın, sigortayı değiştirin").
-      if (sirali && olan.length >= 2 && liste.slice(olan[0] + 1, olan[olan.length - 1]).some((a) => anlatan(a) < 0 && fisCeker(a.metin)) && !s.some((x) => x.tutuldu && fisCeker(x.metin))) bildir();
+      if (sirali && olan.length >= 2 && !s.some((x) => x.tutuldu && fisCeker(x.metin))) {
+        const i = liste.findIndex((a, n) => n > olan[0] && n < olan[olan.length - 1] && anlatan(a) < 0 && fisCeker(a.metin));
+        if (i >= 0) {
+          // Yalnız not yetmez: sigortayı çıkartan cevapta "fişi çekin" hiç geçmiyordu (canlı v0.1.114, JUKI). Cümle, sonraki anlatılan
+          // adımın önüne kılavuzdan yazılır; öbür eksikler için not yine çıkar.
+          const x = cumlele(liste[i].metin).find((y) => fisCeker(y))!;
+          const sonraki = olan.find((k) => k > i)!;
+          // Aradaki atlanan adım makineyi yeniden çalıştırıyorsa fişi çekme sonraki işten önceye yazılamaz.
+          const yenidenAcar = liste.slice(i, sonraki).some((a, n) => ACMA_GUC.test(duz(n === 0 ? a.metin.replace(/\s+/g, " ").split(x)[1] ?? a.metin : a.metin)));
+          const m = KOSUL.test(normalize(x)) || yenidenAcar || !yordamMi(c, liste) ? null : adimMetni(x);
+          const yer = yerler[sonraki];
+          if (m) {
+            const kontrol = p[yer].kontrol;
+            p.splice(yer, 0, { metin: m, alinti: x, id: c.id, ...(kontrol !== undefined ? { kontrol } : {}) });
+            s.splice(yer, 0, { metin: m, tutuldu: true, giris: false, kaynak: c, alinti: x, cumle: true });
+            eklenen.push(m);
+            for (const [n, y] of yerler.entries()) if (y >= yer) yerler[n] = y + 1;
+            yerler[i] = yer;
+          }
+          bildir();
+        }
+      }
       // Anlatılan adımın fişi çektiren cümlesi düşmüş, cevap sonraki adımla sürüyorsa cümle kendi adımının ardına eklenir (canlı
       // v0.1.111, JUKI: "Check that the power switch is OFF." yazılmış, aynı adımın "Remove the power cord …" cümlesi yazılmamış).
       if (sirali && olan.length >= 2 && !s.some((x) => x.tutuldu && fisCeker(x.metin)))
@@ -356,7 +391,7 @@ export function eksikAdimlariEkle(parcalar: CevapParcasi[], d: DayanakSonucu, bi
           return v;
         };
         // İlk adımı (çoğu kez enerji kesme) atlayan kısa cevap tamamlanıp tam yordam gibi gösterilmez (Ö1).
-        const k: Kuyruk = basEksik && olan.length < EN_AZ_ADIM ? { yaz: [], not: false } : kuyruk(liste, olan, sonAlintilar, durum, anlatim);
+        const k: Kuyruk = basEksik && olan.length < EN_AZ_ADIM ? { yaz: [], not: false } : kuyruk(liste, olan, sonAlintilar, durum, anlatim, (x) => sonuAnlatildi(liste[son], x));
         let yer = ardi(yerler[son] + 1, liste[son].metin);
         for (const x of k.yaz) ekle(yer++, x.metin, x.alinti);
         // Yordam sonraki sayfada sürüyorsa cevabın sonu orada kalmıştır.
