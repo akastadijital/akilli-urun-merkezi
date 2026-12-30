@@ -6,12 +6,13 @@ import type { TasDili, TasFirmasi } from "../tip";
 import { BIRINCIL, DilSecici, Olcu, OrnekUyarisi } from "./ortak";
 import { TeklifDugmeleri } from "./TeklifDugmeleri";
 
-export function TeklifYok({ firma, dil, elle }: { firma: TasFirmasi; dil: TasDili; elle: boolean }) {
+/** `satildi`: arşivlenen plakanın QR'ı da bir yere varır. */
+export function TeklifYok({ firma, dil, elle, satildi = false }: { firma: TasFirmasi; dil: TasDili; elle: boolean; satildi?: boolean }) {
   const t = METIN[dil];
   return (
     <div lang={dil} dir={yon(dil)} className="mx-auto flex w-full max-w-xl flex-col items-start gap-4 px-4 py-12" data-testid="tas-ozet-yok">
-      <h1 className="baslik text-4xl">{t.ozetYok}</h1>
-      <p className="text-lg text-(--soluk)">{t.ozetYokNotu}</p>
+      <h1 className="baslik text-4xl">{satildi ? t.satildi : t.ozetYok}</h1>
+      <p className="text-lg text-(--soluk)">{satildi ? t.satildiNotu : t.ozetYokNotu}</p>
       <Link href={yol(firmaYolu(firma.slug), elle ? dil : null)} className={BIRINCIL}>
         {t.geri}
       </Link>
@@ -38,11 +39,11 @@ export function TeklifOzeti({ firma, teklif, dil, elle, adres, tarih }: { firma:
     [`${t.fireliAlan} (${dil === "tr" ? `%${sayi(secim.fire, dil)}` : `${sayi(secim.fire, dil)}%`})`, <Olcu key="g">{alan(s.gerekliM2)}</Olcu>],
     [t.gerekenPlaka, <Olcu key="p">{s.plaka}</Olcu>],
     [t.alinanAlan, <Olcu key="a">{alan(s.alinanM2)}</Olcu>],
-    [t.birimFiyat, <Olcu key="b">{para(p.m2Sent, firma.paraBirimi, dil)}</Olcu>],
+    [t.birimFiyat, p.m2Sent === null ? t.fiyatSor : <Olcu key="b">{para(p.m2Sent, firma.paraBirimi, dil)}</Olcu>],
   ];
   const mesaj = t.mesaj({
     firma: firma.ad, plaka: p.ad[dil], lot: p.lot, dizilim: t.dizilim[secim.dizilim], net: alan(s.netM2), adet: s.plaka, alinan: alan(s.alinanM2),
-    tutar: para(s.tutarSent, firma.paraBirimi, dil), kod, adres,
+    tutar: s.tutarSent === null ? null : para(s.tutarSent, firma.paraBirimi, dil), kod, adres,
   });
   return (
     <div lang={dil} dir={yon(dil)} className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-4 print:max-w-none print:p-0">
@@ -80,7 +81,7 @@ export function TeklifOzeti({ firma, teklif, dil, elle, adres, tarih }: { firma:
         <div className="mt-5 grid gap-5 sm:grid-cols-[13rem_1fr] print:grid-cols-[13rem_1fr]">
           <figure>
             {/* eslint-disable-next-line @next/next/no-img-element -- yazdırmada da görünmeli, hazır WebP */}
-            <img src={p.doku.kucuk} alt="" width={720} height={456} className="w-full" />
+            <img src={p.doku.kucuk} alt="" width={720} height={Math.round((720 * p.boyCm) / p.enCm)} className="w-full" />
             <figcaption className="baslik mt-2 text-2xl">{p.ad[dil]}</figcaption>
           </figure>
           <dl className="border-t border-(--cizgi)">
@@ -90,12 +91,14 @@ export function TeklifOzeti({ firma, teklif, dil, elle, adres, tarih }: { firma:
                 <dd className="text-end font-semibold">{deger}</dd>
               </div>
             ))}
-            <div className="flex justify-between gap-4 py-3 text-xl font-semibold">
-              <dt>{t.tutar}</dt>
-              <dd data-testid="tas-tutar">
-                <Olcu>{para(s.tutarSent, firma.paraBirimi, dil)}</Olcu>
-              </dd>
-            </div>
+            {s.tutarSent !== null && (
+              <div className="flex justify-between gap-4 py-3 text-xl font-semibold">
+                <dt>{t.tutar}</dt>
+                <dd data-testid="tas-tutar">
+                  <Olcu>{para(s.tutarSent, firma.paraBirimi, dil)}</Olcu>
+                </dd>
+              </div>
+            )}
           </dl>
         </div>
         <ul className="mt-2 flex flex-col gap-1 text-sm">

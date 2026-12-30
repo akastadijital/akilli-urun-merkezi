@@ -6,6 +6,7 @@ import type { Paket } from "@/lib/manual/paket";
 import { tumunuOku } from "@/modules/kurulum/oku";
 import {
   KOVALAR,
+  TAS_PLAKA_ALANLARI,
   YEDEK_BICIMI,
   yedeklenir,
   YEDEK_SURUMU,
@@ -13,6 +14,7 @@ import {
   type Yedek,
   type YedekDosya,
   type YedekFirma,
+  type YedekTasFirmasi,
   type YedekKilavuz,
   type YedekUrun,
 } from "./bicim";
@@ -146,6 +148,30 @@ async function firmaTeslimleri(sb: SupabaseClient): Promise<Map<string, NonNulla
   }
 }
 
+/** Taş showroom'u (core_tas_showroom uygulanmamış ortamda yedek yine alınır). */
+async function tasFirmalari(sb: SupabaseClient): Promise<YedekTasFirmasi[]> {
+  try {
+    const [f, p] = await Promise.all([
+      oku(sb, "stone_companies", "id, slug, name, currency, whatsapp, email, published", ["slug"]),
+      oku(sb, "stone_slabs", `company_id, ${TAS_PLAKA_ALANLARI.join(", ")}`, ["company_id", "code"]),
+    ]);
+    const plaka = grupla(p, "company_id");
+    return f.map((x) => ({
+      slug: s(x.slug),
+      name: s(x.name),
+      currency: s(x.currency),
+      whatsapp: sn(x.whatsapp),
+      email: sn(x.email),
+      published: x.published === true,
+      plakalar: (plaka.get(s(x.id)) ?? []).map((r) => Object.fromEntries(TAS_PLAKA_ALANLARI.map((a) => [a, r[a] ?? null])) as YedekTasFirmasi["plakalar"][number]),
+    }));
+  } catch (e) {
+    // Yalnızca tablo yoksa; başka hata yedeği durdurur (eksik yedek sessizce verilmesin).
+    if (!["42P01", "PGRST205"].includes((e as { code?: string }).code ?? "")) throw e;
+    return [];
+  }
+}
+
 /** Açık `yayin` kovasının adres öneki (sonu `/`). */
 export function yayinOnegi(sb: SupabaseClient): string {
   const adres = sb.storage.from("yayin").getPublicUrl("x").data.publicUrl;
@@ -156,7 +182,8 @@ export function yayinOnegi(sb: SupabaseClient): string {
 export async function veritabaniYedegi(
   sb: SupabaseClient,
 ): Promise<Omit<Yedek, "dosyalar" | "olusturma" | "yayinOnek" | "bicim" | "surum">> {
-  const [firmaTeslim, teslim, bayi, hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+  const [taslar, firmaTeslim, teslim, bayi, hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+    tasFirmalari(sb),
     firmaTeslimleri(sb),
     teslimleri(sb),
     bayileri(sb),
@@ -283,6 +310,7 @@ export async function veritabaniYedegi(
   });
 
   return {
+    ...(taslar.length ? { taslar } : {}),
     firmalar: cikti,
     taslaklar: taslaklar.map((t) => ({ firma_slug: s(t.firma_slug), adim: Number(t.adim), veri: t.veri })),
   };

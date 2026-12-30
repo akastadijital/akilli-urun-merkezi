@@ -15,7 +15,8 @@ export interface Sonuc {
   plaka: number;
   /** Satın alınan alan: plakalar bütün satılır */
   alinanM2: number;
-  tutarSent: number;
+  /** Fiyat verilmemişse null */
+  tutarSent: number | null;
   /** Stokta eksik kalan plaka (0: yeterli) */
   eksik: number;
   /** Plakaya tek parça sığmayan satırların sırası (0'dan) */
@@ -74,7 +75,7 @@ export function hesapla(
     gerekliM2: yuvarla2(gerekliCm2 / 10_000),
     plaka: plakaSayisi,
     alinanM2: yuvarla2(alinanCm2 / 10_000),
-    tutarSent: Math.round((alinanCm2 * plaka.m2Sent) / 10_000),
+    tutarSent: plaka.m2Sent === null ? null : Math.round((alinanCm2 * plaka.m2Sent) / 10_000),
     eksik: Math.max(0, plakaSayisi - plaka.stok),
     sigmayan,
     kesimBelirledi: enAz > alanPlaka,

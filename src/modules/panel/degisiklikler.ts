@@ -18,6 +18,8 @@ const VARLIK: Record<string, string> = {
   translation_items: "Çeviri (elle)",
   deliveries: "Seri numarası kaydı",
   handovers: "Firmaya teslim",
+  stone_companies: "Taş firması",
+  stone_slabs: "Taş plaka",
 };
 const ISLEM = { insert: "eklendi", update: "değişti", delete: "silindi" } as const;
 
@@ -78,6 +80,22 @@ const ALAN: Record<string, string> = {
   customer: "Müşteri firma",
   handed_at: "Teslim zamanı",
   contents: "Teslim edilenler",
+  currency: "Para birimi",
+  published: "Yayında",
+  name_tr: "Ad (Türkçe)",
+  name_en: "Ad (İngilizce)",
+  name_ar: "Ad (Arapça)",
+  kind: "Taş türü",
+  finish: "Yüzey",
+  lot: "Lot",
+  width_cm: "En (cm)",
+  height_cm: "Boy (cm)",
+  thickness_mm: "Kalınlık (mm)",
+  stock: "Stok (plaka)",
+  m2_cents: "m² fiyatı (sent)",
+  bookmatch: "Kelebek dizilir",
+  photo_url: "Fotoğraf",
+  photo_small_url: "Küçük fotoğraf",
 };
 const DEGER: Record<string, string> = {
   draft: "taslak",

@@ -29,5 +29,10 @@ describe("metinler", () => {
   it("hazır mesaj her dilde lot, metraj, tutar, kod ve adresi taşır", () => {
     const alan = { firma: "F1", plaka: "P1", lot: "L-1", dizilim: "D1", net: "N1", adet: 7, alinan: "A1", tutar: "T1", kod: "K1", adres: "https://x.test/t" };
     for (const m of Object.values(METIN)) for (const v of Object.values(alan)) expect(m.mesaj(alan)).toContain(String(v));
+    // Fiyat verilmemişse tutar satırı hiç yazılmaz.
+    for (const m of Object.values(METIN)) {
+      expect(m.mesaj({ ...alan, tutar: null })).not.toMatch(/null|T1/);
+      expect(m.mesaj({ ...alan, tutar: null }).split("\n")).toHaveLength(m.mesaj(alan).split("\n").length - 1);
+    }
   });
 });

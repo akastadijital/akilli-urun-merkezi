@@ -86,6 +86,21 @@ export interface YedekFirma {
   urunler: YedekUrun[];
 }
 
+/** Taş showroom'u firması (stone_companies, stone_slabs): satırlar tablodaki adlarıyla. */
+export interface YedekTasFirmasi {
+  slug: string;
+  name: string;
+  currency: string;
+  whatsapp: string | null;
+  email: string | null;
+  published: boolean;
+  plakalar: ({ code: string; status: string } & Record<string, unknown>)[];
+}
+/** Plakanın yedeğe giren sütunları; başka alan içeri alınmaz. */
+export const TAS_PLAKA_ALANLARI = [
+  "code", "name_tr", "name_en", "name_ar", "kind", "finish", "lot", "width_cm", "height_cm", "thickness_mm", "stock", "m2_cents", "bookmatch", "photo_url", "photo_small_url", "status",
+] as const;
+
 export interface YedekDosya {
   yol: string;
   kovalar: Kova[];
@@ -102,6 +117,8 @@ export interface Yedek {
   firmalar: YedekFirma[];
   taslaklar: { firma_slug: string; adim: number; veri: unknown }[];
   dosyalar: YedekDosya[];
+  /** İsteğe bağlı: eski yedeklerde yok. */
+  taslar?: YedekTasFirmasi[];
 }
 
 const nesne = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -196,6 +213,16 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
       ekle("Geçersiz kurulum taslağı.");
     }
   }
+  if (
+    girdi.taslar !== undefined &&
+    !(
+      Array.isArray(girdi.taslar) &&
+      girdi.taslar.every(
+        (t) => nesne(t) && metin(t.slug) && SLUG.test(t.slug) && metin(t.name) && metin(t.currency) && Array.isArray(t.plakalar) && t.plakalar.every((p) => nesne(p) && metin(p.code) && SLUG.test(p.code) && metin(p.status)),
+      )
+    )
+  )
+    ekle("Taş showroom kaydı geçersiz.");
   for (const d of girdi.dosyalar as unknown[]) {
     if (
       !nesne(d) ||

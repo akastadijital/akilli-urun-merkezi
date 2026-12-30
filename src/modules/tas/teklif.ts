@@ -50,7 +50,7 @@ export interface Teklif {
 
 export function teklifKur(firma: TasFirmasi, secim: TeklifSecimi | null): Teklif | null {
   const plaka = secim && firma.plakalar.find((p) => p.id === secim.plaka);
-  if (!plaka || (secim.dizilim !== "duz" && !plaka.kelebek)) return null;
+  if (!plaka || plaka.arsiv || (secim.dizilim !== "duz" && !plaka.kelebek)) return null;
   const sonuc = hesapla(plaka, secim.olcu, secim.dizilim, secim.fire);
   return sonuc && { secim, plaka, sonuc, kod: ozetKodu(firma, secim, plaka) };
 }

@@ -6,7 +6,7 @@ import { ANA_DUGME, CIZGI, MUREKKEP, ODAK, SOLUK, ZEMIN } from "../../_panel/sti
 import { BOS_DURUM, type FormDurumu } from "./durum";
 
 export { ANA_DUGME };
-export const GIRDI = `block w-full min-w-0 min-h-11 rounded-md border px-3 py-2 text-[15px] ${CIZGI} ${ZEMIN} ${MUREKKEP} ${ODAK} read-only:bg-[#f3f5f7] read-only:text-[#5a6672] dark:read-only:bg-[#1a2128] dark:read-only:text-[#9aa6b2] aria-invalid:border-[#b3261e] dark:aria-invalid:border-[#f2b8b5]`;
+export const GIRDI = `block w-full min-w-0 min-h-11 rounded-md border px-3 py-2 text-[15px] ${CIZGI} ${ZEMIN} ${MUREKKEP} ${ODAK} [&[readonly]]:bg-[#f3f5f7] [&[readonly]]:text-[#5a6672] dark:[&[readonly]]:bg-[#1a2128] dark:[&[readonly]]:text-[#9aa6b2] aria-invalid:border-[#b3261e] dark:aria-invalid:border-[#f2b8b5]`;
 export const DOSYA = `block w-full min-w-0 text-sm ${SOLUK} file:mr-3 file:min-h-11 file:rounded-md file:border-0 file:bg-[#e9edf1] file:px-4 file:text-[#1a2430] dark:file:bg-[#26303a] dark:file:text-[#e6eaee]`;
 const HATA = "mt-1.5 text-sm text-[#b3261e] dark:text-[#f2b8b5]";
 

@@ -154,6 +154,17 @@ describe("yedekOlustur", () => {
     expect(yedekDenetle(yedek).hatalar.join()).toMatch(/teslim kaydı geçersiz/);
   });
 
+  it("taş showroom'u fiyatsız ve satılmış plakasıyla yedeklenir; bozuk kayıt reddedilir", async () => {
+    const k = temel();
+    k.tablolar.stone_companies = [{ id: "t1", slug: "tas-a", name: "Taş A", currency: "USD", whatsapp: null, email: "a@b.example", published: true }];
+    k.tablolar.stone_slabs = [{ company_id: "t1", code: "p1", name_tr: "Beyaz", stock: 0, bookmatch: false, m2_cents: null, status: "archived" }];
+    const { yedek } = await yedekOlustur(sahteDb(k).sb, false);
+    expect(yedek.taslar).toMatchObject([{ slug: "tas-a", published: true, plakalar: [{ code: "p1", stock: 0, bookmatch: false, m2_cents: null, status: "archived" }] }]);
+    expect(yedekDenetle(yedek).hatalar).toEqual([]);
+    yedek.taslar![0].plakalar[0].code = "../x";
+    expect(yedekDenetle(yedek).hatalar.join()).toMatch(/Taş showroom kaydı geçersiz/);
+  });
+
   it("bin satırı aşan kılavuz bölümleri eksiksiz ve sırasıyla okunur", async () => {
     const k = temel();
     k.tablolar.manual_chunks = Array.from({ length: 2345 }, (_, i) => bolum(i));

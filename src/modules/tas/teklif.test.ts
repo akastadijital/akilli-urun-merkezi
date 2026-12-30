@@ -18,7 +18,7 @@ describe("teklif bağlantısı", () => {
   });
   it("bağlantıya yazılan fiyat yok sayılır: fiyat stoktan", () => {
     const t = teklifKur(ORNEK_FIRMA, coz(`${teklifSorgusu(secim)}&fiyat=1&m2Sent=1`))!;
-    expect(t.sonuc.tutarSent).toBe(Math.round((t.sonuc.plaka * p.enCm * p.boyCm * p.m2Sent) / 10_000));
+    expect(t.sonuc.tutarSent).toBe(Math.round((t.sonuc.plaka * p.enCm * p.boyCm * p.m2Sent!) / 10_000));
   });
   it("olmayan plaka, sınır dışı ölçü ve kelebek olmayan plakada kelebek: özet yok", () => {
     expect(teklifKur(ORNEK_FIRMA, { ...secim, plaka: "yok" })).toBeNull();
@@ -32,7 +32,7 @@ describe("teklif bağlantısı", () => {
     expect(kod).toMatch(/^[2-9A-HJ-NP-Z]{6}$/);
     expect(teklifKur(ORNEK_FIRMA, secim)!.kod).toBe(kod);
     expect(teklifKur(ORNEK_FIRMA, { ...secim, olcu: { m2: 45.6 } })!.kod).not.toBe(kod);
-    const zamli = { ...ORNEK_FIRMA, plakalar: [{ ...p, m2Sent: p.m2Sent + 100 }] };
+    const zamli = { ...ORNEK_FIRMA, plakalar: [{ ...p, m2Sent: p.m2Sent! + 100 }] };
     expect(teklifKur(zamli, secim)!.kod).not.toBe(kod);
   });
 });

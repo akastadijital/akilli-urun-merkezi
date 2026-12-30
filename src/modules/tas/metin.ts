@@ -35,7 +35,8 @@ export interface MesajAlani {
   net: string;
   adet: number;
   alinan: string;
-  tutar: string;
+  /** Fiyat verilmemişse null: satır yazılmaz */
+  tutar: string | null;
   kod: string;
   adres: string;
 }
@@ -57,6 +58,11 @@ export interface TasMetni {
   lot: string;
   stok: string;
   fiyat: string;
+  fiyatSor: string;
+  fiyatSorNotu: string;
+  stokBos: string;
+  satildi: string;
+  satildiNotu: string;
   plakaAdet: (n: number) => string;
   gorunum: string;
   plakaGorunumu: string;
@@ -140,6 +146,11 @@ export const METIN: Record<TasDili, TasMetni> = {
     lot: "Lot",
     stok: "Stok",
     fiyat: "m² fiyatı",
+    fiyatSor: "Fiyat sorunuz",
+    fiyatSorNotu: "Fiyatı ihracatçı bildirir; hesabınızı göndererek teklif isteyin.",
+    stokBos: "Şu anda listelenen plaka yok.",
+    satildi: "Bu plaka artık stokta değil",
+    satildiNotu: "Stoktaki diğer plakalara bakabilirsiniz.",
     plakaAdet: (n) => `${n} plaka`,
     gorunum: "Görünüm",
     plakaGorunumu: "Plaka",
@@ -189,7 +200,7 @@ export const METIN: Record<TasDili, TasMetni> = {
     eposta: "E-posta ile gönder",
     gizlilik: "Adınızı ya da telefonunuzu istemiyoruz. Mesaj kendi uygulamanızda açılır, göndermeden değiştirebilirsiniz.",
     mesaj: (m) =>
-      `Merhaba ${m.firma}, bu plaka için teklif rica ediyorum:\n${m.plaka} (lot ${m.lot})\nDizilim: ${m.dizilim}\nNet alan: ${m.net}\nPlaka: ${m.adet} (${m.alinan})\nTahmini tutar: ${m.tutar}\nÖzet kodu: ${m.kod}\n${m.adres}`,
+      `Merhaba ${m.firma}, bu plaka için teklif rica ediyorum:\n${m.plaka} (lot ${m.lot})\nDizilim: ${m.dizilim}\nNet alan: ${m.net}\nPlaka: ${m.adet} (${m.alinan})${m.tutar ? `\nTahmini tutar: ${m.tutar}` : ""}\nÖzet kodu: ${m.kod}\n${m.adres}`,
     konu: (p, k) => `Teklif talebi: ${p} (${k})`,
     ozetBaslik: "Teklif özeti",
     ozetDegil: "Tahminidir; proforma fatura ya da bağlayıcı teklif değildir.",
@@ -230,6 +241,11 @@ export const METIN: Record<TasDili, TasMetni> = {
     lot: "Lot",
     stok: "In stock",
     fiyat: "Price per m²",
+    fiyatSor: "On request",
+    fiyatSorNotu: "The exporter provides the price. Send your quantities to request a quote.",
+    stokBos: "No slabs are listed right now.",
+    satildi: "This slab is no longer in stock",
+    satildiNotu: "You can look at the other slabs in stock.",
     plakaAdet: (n) => `${n} ${n === 1 ? "slab" : "slabs"}`,
     gorunum: "View",
     plakaGorunumu: "Slab",
@@ -279,7 +295,7 @@ export const METIN: Record<TasDili, TasMetni> = {
     eposta: "Send by email",
     gizlilik: "We do not ask for your name or phone number. The message opens in your own app and you can edit it before sending.",
     mesaj: (m) =>
-      `Hello ${m.firma}, I would like a quote for this slab:\n${m.plaka} (lot ${m.lot})\nLayout: ${m.dizilim}\nNet area: ${m.net}\nSlabs: ${m.adet} (${m.alinan})\nEstimated total: ${m.tutar}\nSummary code: ${m.kod}\n${m.adres}`,
+      `Hello ${m.firma}, I would like a quote for this slab:\n${m.plaka} (lot ${m.lot})\nLayout: ${m.dizilim}\nNet area: ${m.net}\nSlabs: ${m.adet} (${m.alinan})${m.tutar ? `\nEstimated total: ${m.tutar}` : ""}\nSummary code: ${m.kod}\n${m.adres}`,
     konu: (p, k) => `Quote request: ${p} (${k})`,
     ozetBaslik: "Quote summary",
     ozetDegil: "This is an estimate, not a proforma invoice or a binding offer.",
@@ -320,6 +336,11 @@ export const METIN: Record<TasDili, TasMetni> = {
     lot: "الدفعة",
     stok: "المخزون",
     fiyat: "سعر المتر المربع",
+    fiyatSor: "عند الطلب",
+    fiyatSorNotu: "يحدّد المصدّر السعر. أرسل الكميات المطلوبة للحصول على عرض سعر.",
+    stokBos: "لا توجد ألواح معروضة حاليًا.",
+    satildi: "لم يعد هذا اللوح متوفرًا",
+    satildiNotu: "يمكنك الاطلاع على الألواح الأخرى المتوفرة.",
     plakaAdet: (n) => `عدد الألواح: ${n}`,
     gorunum: "العرض",
     plakaGorunumu: "اللوح",
@@ -369,7 +390,7 @@ export const METIN: Record<TasDili, TasMetni> = {
     eposta: "أرسل بالبريد الإلكتروني",
     gizlilik: "لا نطلب اسمك أو رقم هاتفك. تُفتح الرسالة في تطبيقك ويمكنك تعديلها قبل الإرسال.",
     mesaj: (m) =>
-      `مرحبًا ${m.firma}، أرغب في الحصول على عرض سعر لهذا اللوح:\n${m.plaka} (الدفعة ${m.lot})\nطريقة التركيب: ${m.dizilim}\nالمساحة الصافية: ${m.net}\nعدد الألواح: ${m.adet} (${m.alinan})\nالإجمالي التقديري: ${m.tutar}\nرمز الملخص: ${m.kod}\n${m.adres}`,
+      `مرحبًا ${m.firma}، أرغب في الحصول على عرض سعر لهذا اللوح:\n${m.plaka} (الدفعة ${m.lot})\nطريقة التركيب: ${m.dizilim}\nالمساحة الصافية: ${m.net}\nعدد الألواح: ${m.adet} (${m.alinan})${m.tutar ? `\nالإجمالي التقديري: ${m.tutar}` : ""}\nرمز الملخص: ${m.kod}\n${m.adres}`,
     konu: (p, k) => `طلب عرض سعر: ${p} (${k})`,
     ozetBaslik: "ملخص عرض السعر",
     ozetDegil: "هذا تقدير، وليس فاتورة مبدئية (Proforma) ولا عرضًا ملزمًا.",
