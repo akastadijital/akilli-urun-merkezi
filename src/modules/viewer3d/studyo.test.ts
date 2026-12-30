@@ -4,7 +4,7 @@ import { sahneBul, type Sahne } from "./gorunurluk";
 import { ornekModel } from "./katalog";
 import { KONTROL_METNI } from "./kontrol-metni";
 import { olcuKoseleri, olcuMetni } from "./olcu";
-import { SOLUK, vurguUygula } from "./vurgu";
+import { camdanGecerek, SOLUK, vurguUygula } from "./vurgu";
 
 const malzeme = (name: string) => {
   const color = { r: 1, g: 0.5, b: 0.25, setRGB: (r: number, g: number, b: number) => void Object.assign(color, { r, g, b }) };
@@ -38,6 +38,20 @@ describe("parça vurgusu", () => {
     const m = [malzeme("govde")];
     vurguUygula(sahneYap(m), e, "kapak");
     expect(m[0]).toMatchObject({ transparent: false, opacity: 1 });
+  });
+
+  it("cam dokunmayı geçirir, arkası boşsa kendisi seçilir; solan parça cam sayılmaz", () => {
+    const cam = { ...malzeme("kapak"), transparent: true, opacity: 0.2 };
+    const m = [cam, malzeme("govde")];
+    const dugum = m.map((material) => ({ isMesh: true, material, userData: {} as { noHit?: boolean } }));
+    const s = { model: { traverse: (f: (n: unknown) => void) => dugum.forEach(f) }, queueRender: vi.fn(), queueShadowRender: vi.fn() } as unknown as Sahne;
+    const isabet = (adlar: string[]) => () => dugum.find((d) => adlar.includes(d.material.name) && !d.userData.noHit)?.material.name ?? null;
+    expect(camdanGecerek(s, isabet(["kapak", "govde"]))).toBe("govde");
+    expect(camdanGecerek(s, isabet(["kapak"]))).toBe("kapak");
+    vurguUygula(s, e, "kapak");
+    expect(cam.opacity).toBeGreaterThanOrEqual(0.5); // seçilen cam görünür
+    expect(camdanGecerek(s, isabet(["govde"]))).toBe("govde");
+    expect(dugum.every((d) => !d.userData.noHit)).toBe(true);
   });
 
   it("sahnesi olmayan öğede sahneBul null döner", () => expect(sahneBul({})).toBeNull());

@@ -11,6 +11,7 @@
 import { type Document, ImageUtils, type Node, PropertyType } from "@gltf-transform/core";
 import { dedup, flatten, getBounds, join, prune, quantize, reorder, simplify, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
+import { yuzeysiz } from "./yuzey";
 
 /** CLAUDE.md: 3D dosyalar 5 MB altı */
 export const AZAMI_BAYT = 5 * 1024 * 1024;
@@ -20,6 +21,8 @@ export const ETIKET = /^[a-z0-9_]{1,64}$/;
 export const UCGEN_UYARI = 200_000;
 /** Hazırlanmış (yayınlanacak) modelde üçgen tavanı: üstü orta sınıf telefonda takılır. */
 export const UCGEN_HATA = 500_000;
+/** Hazırlamanın makine ölçüsünde yapabileceği en büyük oransal değişiklik. */
+export const OLCU_PAYI = 0.005;
 /** Ayrı çizilen yüzey grubu (çizim çağrısı) sayısı; hazırlama aynı parçanın gruplarını birleştirir. */
 export const CIZIM_UYARI = 150;
 /** Doku kenarı (piksel): Android Scene Viewer ve çoğu telefon için önerilen üst sınır. */
@@ -186,8 +189,14 @@ export function modelDenetle(doc: Document, beklenen?: readonly string[]): Model
     .listMaterials()
     .filter((x) => x.listParents().some((p) => p.propertyType === PropertyType.PRIMITIVE));
   const saydam = kullanilanMalzemeler.filter((x) => x.getAlphaMode() === "BLEND").map((x) => x.getName());
+  const duz = kullanilanMalzemeler.filter(yuzeysiz).map((x) => x.getName());
+  if (duz.length > 0) {
+    uyarilar.push(
+      `Yüzey bilgisi yok (tam metal + tam mat): ${duz.slice(0, 8).join(", ")}. Model düz ve karanlık görünür; "hazirla --kurallar" yüzeyi ve CAD renklerini ekler.`,
+    );
+  }
   if (saydam.length > 0) {
-    uyarilar.push(`Saydam malzeme: ${saydam.join(", ")}. Dokunma saydam yüzeyde durur, arkasındaki parça seçilemez; gerekmiyorsa opak yapın.`);
+    uyarilar.push(`Saydam malzeme: ${saydam.join(", ")}. Dokunma camın arkasındaki parçayı seçer; cam parça yalnızca listeden ya da arkası boşken seçilir.`);
   }
   const parlak = kullanilanMalzemeler.filter((x) => x.getEmissiveFactor().some((v) => v > 0)).map((x) => x.getName());
   if (parlak.length > 0) {
@@ -267,7 +276,8 @@ export interface HazirlamaSecenekleri {
  * Malzeme adları değişirse (parça seçimi bozulur) hata fırlatır.
  */
 export async function modeliHazirla(doc: Document, secenek: HazirlamaSecenekleri = {}): Promise<void> {
-  const once = ozetCikar(doc).parcalar.join(",");
+  const ilk = ozetCikar(doc);
+  const once = ilk.parcalar.join(",");
   const { sadelestir, hata = 0.001 } = secenek;
   if (sadelestir !== undefined && !(sadelestir > 0 && sadelestir <= 1)) throw new Error("sadelestir 0 ile 1 arasında olmalı.");
 
@@ -282,13 +292,21 @@ export async function modeliHazirla(doc: Document, secenek: HazirlamaSecenekleri
     prune({ keepAttributes: false }),
     weld(),
     ...(sadelestir !== undefined && sadelestir < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio: sadelestir, error: hata })] : []),
-    reorder({ encoder: MeshoptEncoder, target: "size" }),
     // Normal 8 bit: gözle fark edilmez, CAD modelinde dosyayı ~%10-15 küçültür (KHR_mesh_quantization içinde).
     quantize({ quantizeNormal: 8 }),
+    // Yuvarlanınca aynı olan köşeler birleşir (CAD ağında yüzey sınırlarındaki neredeyse aynı normaller).
+    weld(),
+    reorder({ encoder: MeshoptEncoder, target: "size" }),
   );
 
   for (const e of doc.getRoot().listExtensionsUsed()) if (e.extensionName === "EXT_meshopt_compression") e.dispose();
 
-  const sonra = ozetCikar(doc).parcalar.join(",");
+  const son = ozetCikar(doc);
+  const sonra = son.parcalar.join(",");
   if (once !== sonra) throw new Error(`Optimizasyon parça listesini değiştirdi (${once} → ${sonra}); işlem durduruldu.`);
+  // Ekrandaki En × Boy × Yükseklik modelden okunur: fazla sadeleştirme çıkıntıyı silip ölçüyü yanlış gösterir.
+  const cm = (b: readonly number[]) => b.map((v) => (v * 100).toFixed(1)).join(" × ");
+  if (ilk.boyut && son.boyut && ilk.boyut.some((v, i) => Math.abs(v - son.boyut![i]) > Math.max(v * OLCU_PAYI, 0.0005))) {
+    throw new Error(`Sadeleştirme makinenin ölçüsünü değiştirdi (${cm(ilk.boyut)} → ${cm(son.boyut)} cm): --hata değerini küçültün.`);
+  }
 }
