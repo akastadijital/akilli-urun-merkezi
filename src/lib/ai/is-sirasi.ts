@@ -1,8 +1,8 @@
 // Sahip: A. Cümleleri tek tek doğru ama bütünü yanlış ya da yarım kalan işi düzeltir (canlı sınav v0.1.110): fişi kapaktan sonra
 // çektiren sıra (JUKI sigorta), numarası düşen gösterge ("LED 3" yerine "the LED"), onarımdan sonra düşen doğrulama (Prusa eksen),
 // parça değişince sıfırlanması istenen bakım sayacı (EMAX). Yalnız aynı dilde ve kabul edilmiş cevapta; yazılan her söz kılavuzundur.
-import type { CevapParcasi, DayanakSonucu, ParcaSonucu } from "./dayanak";
-import { adimListeleri, adimMetni, fisCeker } from "./eksik-adim";
+import { olumsuz, type CevapParcasi, type DayanakSonucu, type ParcaSonucu } from "./dayanak";
+import { adimListeleri, adimMetni, fisCeker, SIK, SOKME, yordamMi } from "./eksik-adim";
 import type { ChunkRecord } from "./store";
 import { normalize, stem } from "./text";
 
@@ -208,4 +208,72 @@ export function ortadanBaslayan(d: DayanakSonucu, hepsi: ChunkRecord[]): ChunkRe
     if (yordam.length > 1 && !yordam.slice(0, -1).some((x) => kaynaklar.has(x.id))) return yordam;
   }
   return [];
+}
+
+/** Cümlenin başındaki koşul yan cümlesi ("If the clutch slips too much or needs adjusting: …"). */
+const BAS_KOSUL = /^(\s*(?:\d{1,2}[.)]\s+)?)((?:If|When|Whenever|In case|Falls|Wenn|Sofern)\s[^.:,;!?]{3,140}|[^.:,;!?]{3,140}(?:yorsa|\sise)|Eğer\s[^.:,;!?]{3,140})\s*[:,]\s+/u;
+const KOSUL_IZI = /\b(?:if|when|whenever|unless|in case|should|falls|wenn|sofern|sobald|eger|ise)\b|\p{L}{3,}(?:rsa|rse|yorsa|diysa|diyse)\b/u;
+/** Yalnız belirti ya da gerek duyma söyleyen koşul silinir ("slips too much or needs adjusting"). */
+const BELIRTI_KOSULU = /\b(?:too|need\w*|necessary|required|keeps?|continues?|zu (?:viel|stark|locker|lose|fest|stramm|weit)|notig|erforderlich|weiterhin|cok|fazla|hala|gerek\w*)\b/;
+/** Önkoşul, önlem ya da yapılmış iş söyleyen koşul hiç silinmez ("when the engine has cooled down", "when the seal is installed"). */
+const ONKOSUL_SOZU =
+  /\b(?:off|unplug\w*|disconnect\w*|power\w*|stop\w*|cool\w*|hot|warm|pressure|depressuri\w*|only|not|never|after|before|until|remov\w*|install\w*|replac\w*|fitted|reassembl\w*|clos\w*|open\w*|lock\w*|block\w*|guard\w*|cover\w*|clean\w*|dry|safe\w*|aus\w*|strom\w*|netz\w*|druck\w*|kalt|heiss|abgekuhlt|stillst\w*|nicht|nur|nach|vor|montiert|eingebaut|geschlossen|kapali|kapat\w*|fis\w*|sicak|sogu\w*|basinc\w*|dur\w*|yalniz\w*|once|sonra|degil|takili|degistir\w*)\b/;
+/** Söküleni yerine getiren iş. */
+const GERI_GETIR = /\b(?:re-?assembl\w*|re-?install\w*|re-?attach\w*|re-?connect\w*|put back|wieder (?:\w+ )?(?:einbau\w*|montier\w*|anbring\w*)|geri tak\w*|yerine tak\w*)\b/;
+
+/**
+ * Kılavuzun koşulsuz sıraladığı "geri sıkın / yeniden takın" adımına LLM kendi koşulunu eklemiş: yayı gevşeten adımlardan sonra gelen
+ * "yayı sıkın" adımı "çok kayıyorsa" yapılacak iş gibi görünüyordu (canlı v0.1.114, ABI kavrama). Aynı yordamın söken adımı cevapta
+ * anlatıldıysa ve kılavuz bölümünde böyle bir koşul yoksa koşul silinir, adım olduğu gibi kalır.
+ */
+export function uydurmaKosuluSil(parcalar: CevapParcasi[], d: DayanakSonucu): { parcalar: CevapParcasi[]; d: DayanakSonucu; silinen: string[] } {
+  const silinen: string[] = [];
+  if (d.red || parcalar.length !== d.parcalar.length) return { parcalar, d, silinen };
+  const [p, s] = [[...parcalar], [...d.parcalar]];
+  let metin = d.metin;
+  for (const [i, x] of s.entries()) {
+    const c = x.kaynak;
+    const kosul = x.tutuldu && !x.giris && c && x.alinti ? BAS_KOSUL.exec(x.metin) : null;
+    if (!kosul || !c || KOSUL_IZI.test(normalize(x.alinti!))) continue;
+    if (!BELIRTI_KOSULU.test(normalize(kosul[2])) || ONKOSUL_SOZU.test(normalize(kosul[2]))) continue;
+    const alinti = duz(maddesiz(x.alinti!));
+    const uyan = adimListeleri(c.content).flatMap((l) => l.flatMap((a, n) => (duz(a.metin).includes(alinti) ? [{ l, n }] : [])));
+    if (uyan.length !== 1) continue;
+    const { l, n } = uyan[0];
+    if (!(SIK.test(alinti) || GERI_GETIR.test(alinti)) || !yordamMi(c, l)) continue;
+    const adim = duz(l[n].metin);
+    // Adım kendi içinde ya da üstündeki ara başlıkla koşula bağlıysa dokunulmaz.
+    if (KOSUL_IZI.test(adim.slice(0, adim.indexOf(alinti)))) continue;
+    // Alıntının dışında kalan sınır ("… only after a leak test") koşulu taşıyor olabilir.
+    const [tek, soz] = [l[n].metin, maddesiz(x.alinti!).replace(/[.!]\s*$/, "")].map((y) => normalize(y).replace(/\s+/g, " ").trim());
+    const konum = tek.indexOf(soz);
+    if (konum < 0) continue;
+    const ardi = tek.slice(konum + soz.length).split(/[.!?]/)[0];
+    if (KOSUL_IZI.test(ardi) || /\b(?:only|after|before|until|provided|nur|erst|nachdem|bevor|bis|yalniz\w*|once|sonra|sadece)\b/.test(ardi)) continue;
+    if (n > 0 && l[n - 1].metin.split("\n").slice(1).some((y) => /:\s*$/.test(y) || KOSUL_IZI.test(normalize(y)))) continue;
+    const soken = s.some((y, j) => j < i && y.tutuldu && y.kaynak === c && !!y.alinti && SOKME.test(duz(y.metin)) && l.slice(0, n).some((a) => duz(a.metin).includes(duz(maddesiz(y.alinti!)))));
+    if (!soken) continue;
+    // Koşul kılavuzun bölümünde geçiyorsa LLM uydurmamıştır.
+    const k = kokler(kosul[2]);
+    // Aynı işi başka sözle koşula bağlayan cümle ("When the joint is loose, tighten the fitting") ya da koşullu bölüm adı da yeter.
+    const alintiKok = kokler(x.alinti!).filter((w) => !SIK.test(w) && !GERI_GETIR.test(w));
+    const kilavuzda =
+      KOSUL_IZI.test(normalize(c.sectionTitle)) ||
+      c.content.split(/\n+|(?<=[.!?])\s+/).some((y) => {
+        const yk = kokler(y);
+        if (!KOSUL_IZI.test(normalize(y))) return false;
+        if ((SIK.test(duz(y)) || GERI_GETIR.test(duz(y))) && alintiKok.some((w) => yk.includes(w))) return true;
+        return olumsuz(y) === olumsuz(kosul[2]) && k.length > 0 && k.filter((w) => yk.includes(w)).length >= k.length * 0.6;
+      });
+    if (kilavuzda) continue;
+    // Kalan söz, alıntının işiyle başlamalı; değilse koşulun nerede bittiği bilinmez.
+    const kalan = x.metin.slice(kosul[0].length);
+    if (!kalan || kokler(kalan)[0] !== kokler(maddesiz(x.alinti!))[0] || metin.split(x.metin).length !== 2) continue;
+    const yeni = `${kosul[1]}${kalan[0].toLocaleUpperCase("en")}${kalan.slice(1)}`;
+    metin = metin.replace(x.metin, () => yeni);
+    s[i] = { ...x, metin: yeni };
+    p[i] = { ...p[i], metin: yeni };
+    silinen.push(kosul[2]);
+  }
+  return silinen.length === 0 ? { parcalar, d, silinen } : { parcalar: p, d: { ...d, metin, parcalar: s }, silinen };
 }

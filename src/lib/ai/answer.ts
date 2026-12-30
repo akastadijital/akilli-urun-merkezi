@@ -4,7 +4,7 @@
 //  - riskte kırmızı uyarı + yetkili teknisyen;
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
 import { eksikAdimlariEkle } from "./eksik-adim";
-import { dogrulamaEkle, etiketleriKoru, kesmeyiOneAl, ortadanBaslayan, sayacNotu } from "./is-sirasi";
+import { dogrulamaEkle, etiketleriKoru, kesmeyiOneAl, ortadanBaslayan, sayacNotu, uydurmaKosuluSil } from "./is-sirasi";
 import { modelBolumu } from "./model-bolumu";
 import { tablosuz } from "@/lib/manual/tablo";
 import { alintiMetni, MAX_ALINTI } from "./alinti-pencere";
@@ -59,11 +59,13 @@ import { maskPersonal, normalize, stem, tokenize } from "./text";
 import type { ChatLogger, ChunkRecord, ChunkStore } from "./store";
 import { guncelKullanim, kullanimAlani } from "./kullanim";
 import {
+  alintiBaglamiSinif,
   alintiKonumu,
   birlestir,
   dayanakDenetle,
   kontrolMetni,
   metniParcala,
+  olumsuz,
   parcalariBirlestir,
   secenekDayanagi,
   eksikNedenleriEkle,
@@ -134,6 +136,7 @@ export type TaniAdi =
   | "ceviri_giris"
   | "ceviri_cikis"
   /** Tam modda yüklenen kılavuz parçalarının kimlikleri, kılavuz sırasıyla (kayıtlı cevabı yeniden oynatmak için). */
+  | "silinen_kosul"
   | "kimlikler";
 
 /** Tanı kaydı için isabet listesi: "c12 s.36 Soft start (part 1)". */
@@ -620,6 +623,27 @@ function kimlikCoz(id: string, alinti: string | undefined, hits: Scored[]): stri
   return uyan.length === 1 ? uyan[0].chunk.id : undefined;
 }
 
+/**
+ * Alıntı gösterilen parçada yok, kılavuzda birden çok parçada birebir geçiyor: aynı cümle iki bölümde yinelenmiştir (canlı v0.1.114,
+ * RIDGID: "NEVER rip a workpiece shorter than 10 inches (254mm)." s.8 ve s.27'de; LLM iki turda da yanlış kimlik yazdı, doğru cevap
+ * reddedildi). Yalnız alıntı bütün kopyalarda baştan sona tam bir cümleyse, cümle hepsinde aynı bağlamdaysa ve hiçbir kopya gösterilen
+ * parçada olmayan bir model kodu taşımıyorsa ilk kopya alınır; tablo satırının kopyası olmaz (sütunları başka olabilir). Yalnız yasak ya da sınır söyleyen
+ * cümle: aynı adım başka bir işin yordamında da geçer (Prusa s.49 nozul değişiminin altında temizlik adımları yinelenir).
+ */
+function yinelenenCumle(alinti: string, gosterilen: ChunkRecord, hits: Scored[]): string | undefined {
+  const a = sadeMetin(alinti);
+  if (a.split(" ").length < 5 || alinti.includes("|")) return undefined;
+  // Sayısız yasak zaten parça kimliğine bağlı değildir; burada yalnız sayısı yüzünden reddedilen sınır cümlesi kurtarılır.
+  if (!olumsuz(alinti) || !/\d/.test(alinti)) return undefined;
+  const kopyalar = hits.map((h) => h.chunk).filter((c) => ` ${sadeParca(c)} `.includes(` ${a} `));
+  if (kopyalar.length < 2) return undefined;
+  const kodlar = new Set(modelKodlari(gosterilen.content));
+  const tamCumle = (c: ChunkRecord) => c.content.split(/\n+|(?<=[.!?])\s+/).filter((x) => !x.includes("|") && /[.!]["”)]?\s*$/.test(x) && sadeMetin(x.replace(/^\s*(?:\d{1,2}[.)]|[•–-])\s+/, "")) === a).length === 1;
+  const baglam = (c: ChunkRecord) => [...alintiBaglamiSinif(alinti, c)].sort().join();
+  const uygun = kopyalar.every((c) => tamCumle(c) && baglam(c) === baglam(kopyalar[0]) && modelKodlari(`${c.sectionTitle}\n${c.content}`).every((k) => kodlar.has(k) || /^(?:pc|hp|cn|sw)\d$/.test(k)));
+  return uygun ? kopyalar[0].id : undefined;
+}
+
 /** Sağlayıcı cevabını doğrula: yalnızca getirilen parçalara atıf yapılmış ve boş olmayan cevap kabul edilir. */
 function parseProviderAnswer(
   raw: string,
@@ -699,6 +723,11 @@ function parseProviderAnswer(
       if (yer && kapsam !== undefined && modelKodlari(kapsam).every((k) => kodlar.has(k) || /^(?:pc|hp|cn|sw)\d$/.test(k))) {
         cevrilen.set(id, new Set([...(cevrilen.get(id) ?? []), yer]));
         return yer;
+      }
+      const kopya = yer ? undefined : yinelenenCumle(alinti, c, hits);
+      if (kopya) {
+        cevrilen.set(id, new Set([...(cevrilen.get(id) ?? []), kopya]));
+        return kopya;
       }
     }
     return id;
@@ -1513,6 +1542,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (sirali) {
       d = sirali.d;
       if (sirali.tasinan.length > 0) deps.tani?.("sirasi_duzelen", JSON.stringify(sirali.tasinan));
+    }
+    // Koşulsuz adıma LLM'in eklediği koşul silinir (sökülen parçayı geri sıktıran adım isteğe bağlı görünmesin).
+    const kosulsuz = sirali ? uydurmaKosuluSil(sirali.parcalar, d) : null;
+    if (sirali && kosulsuz && kosulsuz.silinen.length > 0) {
+      sirali.parcalar = kosulsuz.parcalar;
+      d = kosulsuz.d;
+      deps.tani?.("silinen_kosul", JSON.stringify(kosulsuz.silinen));
     }
     const adimli = sirali ? eksikAdimlariEkle(sirali.parcalar, d, birlestir, [req.question, ...earlier].join(" "), tur, loaded.chunks) : null;
     const dogrulama = adimli ? dogrulamaEkle(adimli.parcalar, adimli.d, birlestir) : null;
