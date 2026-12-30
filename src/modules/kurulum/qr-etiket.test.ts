@@ -4,8 +4,9 @@ const d = vi.hoisted(() => ({
   servis: true,
   taslak: { durum: "tamam", veri: null } as unknown,
   sahip: { durum: "tamam", veri: null } as unknown,
+  urun: { durum: "tamam", veri: null } as unknown,
 }));
-vi.mock("./cekirdek", () => ({ servisVar: () => d.servis, cekirdekUrunFirmasi: async () => d.sahip }));
+vi.mock("./cekirdek", () => ({ servisVar: () => d.servis, cekirdekUrun: async () => d.urun, cekirdekUrunFirmasi: async () => d.sahip }));
 vi.mock("./taslak", () => ({ taslakOku: async () => d.taslak }));
 
 import { qrYaniti } from "./qr-etiket";
@@ -47,6 +48,13 @@ describe("qrYaniti", () => {
   it("taslakta var ama yayında değil: 404", async () => {
     d.taslak = taslak(["pk-200"], false);
     expect((await qrYaniti("ornek-makine", "pk-200", null)).status).toBe(404);
+  });
+  it("yeni kılavuz sürümü sürerken yayındaki ürünün QR'ı iner", async () => {
+    d.taslak = taslak(["pk-200"], false);
+    d.urun = { durum: "tamam", veri: { slug: "pk-200", yayinda: true } };
+    expect((await qrYaniti("ornek-makine", "pk-200", null)).status).toBe(200);
+    d.urun = { durum: "yok", neden: "Veritabanına ulaşılamadı" };
+    expect((await qrYaniti("ornek-makine", "pk-200", null)).status).toBe(503);
   });
   it("taslakta olmayan ama çekirdekte bu firmanın ürünü: PNG", async () => {
     d.taslak = taslak(["pk-300"]);

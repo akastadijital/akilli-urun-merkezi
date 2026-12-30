@@ -97,9 +97,11 @@ export function kilavuzDegisir(u: UrunTaslagi): string | null {
 export function aktarimEki(t: KurulumTaslagi, u: UrunTaslagi): AktarimEki {
   const f = t.veri.firma;
   const ek: AktarimEki = {};
-  if (f.logo) ek.logo_url = f.logo;
-  if (u.foto) ek.image_url = u.foto;
   if (u.kilavuz?.pdf) ek.pdf_url = u.kilavuz.pdf;
+  if (u.foto && !u.yeniRevizyon) ek.image_url = u.foto;
+  // Kurulu firmanın iletişimi firma sayfasından değişir; taslaktaki eski değer yenisini ezmesin.
+  if (t.veri.firmaKilitli) return ek;
+  if (f.logo) ek.logo_url = f.logo;
   if (f.whatsapp) ek.service_whatsapp = f.whatsapp;
   if (f.eposta) ek.service_email = f.eposta;
   return ek;
@@ -283,11 +285,13 @@ export function yeniRevizyonBaslat(t: KurulumTaslagi, urun: { slug: string; ad: 
   return { ...t, adim: Math.max(t.adim, 3), veri: { ...t.veri, urunler: [...t.veri.urunler.filter((x) => x.slug !== urun.slug), yeni] } };
 }
 
-/** Yeni sürümden vazgeçilir: kayıt sihirbazdan çıkar; ürün, yayındaki kılavuzu ve QR'ı olduğu gibi kalır. */
+/** Yeni sürümden vazgeçilir: ürün sihirbazda yeniden "yayında" olur; yayındaki kılavuzu ve QR'ı olduğu gibi kalır. */
 export function yeniRevizyondanVazgec(t: KurulumTaslagi, urunSlug: string): KurulumTaslagi | null {
   const u = t.veri.urunler.find((x) => x.slug === urunSlug);
   if (!u?.yeniRevizyon || u.yayinda) return null;
-  return { ...t, veri: { ...t.veri, urunler: t.veri.urunler.filter((x) => x.slug !== urunSlug) } };
+  const { slug, ad, model, seri, foto } = u;
+  const eski: UrunTaslagi = { slug, ad, model, seri, foto, adim: 8, kilitli: true, yayinda: true };
+  return { ...t, veri: { ...t.veri, urunler: t.veri.urunler.map((x) => (x.slug === urunSlug ? eski : x)) } };
 }
 
 const AKTARILMADI = "Önce paketi aktarın (4. adım).";

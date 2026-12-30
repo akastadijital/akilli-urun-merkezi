@@ -17,7 +17,7 @@ export function IsSatirlari({ isler, firmaGoster }: { isler: Is[]; firmaGoster: 
           {(firmaGoster || i.urunAd) && (
             <p className={`min-w-0 text-sm break-words lg:w-72 ${SOLUK}`}>
               {firmaGoster && (
-                <Link href={`/admin/firmalar/${i.firma}`} className={BAGLANTI}>
+                <Link href={`/admin/firmalar/${i.firma}`} className={`${BAGLANTI} underline`}>
                   {i.firmaAd}
                 </Link>
               )}

@@ -81,9 +81,10 @@ export function teslimdenSonra(once: string[], simdi: string[]): string[] {
  */
 export function dusenCeviriler(u: IsUrunu): { dil: string; kaynak: string }[] {
   const yayinda = u.kilavuzlar.filter((k) => k.durum === "published");
+  const guncel = (k: IsKilavuzu) => !k.kaynak || yayinda.some((y) => y.dil === k.kaynak!.dil && y.revizyon === k.kaynak!.revizyon);
   const sonuc = new Map<string, string>();
   for (const k of u.kilavuzlar) {
-    if (k.durum !== "superseded" || !k.kaynak || u.kilavuzlar.some((x) => x.dil === k.dil && x.durum !== "superseded")) continue;
+    if (k.durum !== "superseded" || !k.kaynak || u.kilavuzlar.some((x) => x.dil === k.dil && (x.durum === "published" || (x.durum === "draft" && guncel(x))))) continue;
     const ozgun = yayinda.find((x) => !x.kaynak && x.dil === k.kaynak!.dil);
     if (ozgun) sonuc.set(k.dil, ozgun.dil);
   }
@@ -145,9 +146,11 @@ function firmaIsleri(f: IsFirmasi, teslimVar: boolean, simdi: number): Taslak[] 
       for (const [dil, adet] of k.durum === "published" ? Object.entries(k.kontrol) : [])
         ekle(5, { sira: "biz", ...urun, ne: `${dilAdi(dil)} çeviriyi kontrol edin`, ayrinti: `${adet} bölüm bekliyor`, gun: null, dugme: "Kontrol et", href: ceviriYolu(k.dil, dil) });
       if (!k.kaynak) continue;
+      // Kaynağı eskiyen çeviri taslağı yayınlanamaz; iş sayılmaz (yeni sürümden yeniden çevrilir).
+      if (!u.kilavuzlar.some((x) => x.durum === "published" && x.dil === k.kaynak!.dil && x.revizyon === k.kaynak!.revizyon)) continue;
       const o = onayIsi(k, simdi);
       if (o) ekle(o.oncelik, { ...urun, sira: o.sira, ne: `${dilAdi(k.dil)} çeviri: ${o.ne.toLocaleLowerCase("tr")}`, ayrinti: o.ayrinti, gun: o.gun, dugme: o.dugme, href: ceviriYolu(k.kaynak.dil, k.dil) });
-      else if (k.durum === "draft" && u.kilavuzlar.some((x) => x.durum === "published" && x.dil === k.kaynak!.dil && x.revizyon === k.kaynak!.revizyon))
+      else if (k.durum === "draft")
         ekle(5, { sira: "biz", ...urun, ne: `${dilAdi(k.dil)} çeviriyi onaya gönderin`, ayrinti: "Taslak hazır", gun: null, dugme: "Aç", href: ceviriYolu(k.kaynak.dil, k.dil) });
     }
     if (u.yayinda)

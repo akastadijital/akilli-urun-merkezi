@@ -56,6 +56,9 @@ describe("kurulum, çeviri, talep, teslim işleri", () => {
     expect(ne([kil(), cev({ durum: "draft", istek: istek("open") })])).toEqual([["Fransızca çeviri: kılavuz onayı bekleniyor", yol]]);
     expect(ne([kil({ revizyon: "r2" }), kil({ durum: "superseded" }), cev({ durum: "superseded" })])).toEqual([["Fransızca kılavuz yayından düştü", yol]]);
     expect(ne([kil(), cev({})])).toEqual([]);
+    // Kaynağı eskiyen taslağın onay işi çıkmaz; düşen dil yine yeniden çevrilecek işidir.
+    expect(ne([kil({ revizyon: "r2" }), cev({ durum: "draft", istek: istek("rejected") })])).toEqual([]);
+    expect(ne([kil({ revizyon: "r2" }), cev({ durum: "superseded", kaynak: { dil: "tr", revizyon: "r0" } }), cev({ durum: "draft", istek: istek("open") })])).toEqual([["Fransızca kılavuz yayından düştü", yol]]);
     expect(dusenCeviriler(urun({ kilavuzlar: [kil({ dil: "en" }), cev({ durum: "superseded" })] }))).toEqual([]);
   });
   it("teslim: hazır, değişmemiş, değişmiş; yarım ürün varken hazır denmez; tablo yoksa susar", () => {

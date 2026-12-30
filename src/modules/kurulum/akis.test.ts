@@ -431,8 +431,13 @@ describe("yeni kılavuz sürümü", () => {
     expect(yeniRevizyonBaslat(kurulu([urun({ adim: 5, kilitli: true })]), kimlik)).toBeNull();
     expect(yeniRevizyonBaslat(kurulu([]), kimlik)!.veri.urunler).toHaveLength(1);
   });
-  it("vazgeçme yalnızca süren yeni sürümü çıkarır; ilk kurulumdaki ya da yayındaki ürüne dokunmaz", () => {
-    expect(yeniRevizyondanVazgec(yeniRevizyonBaslat(kurulu([]), kimlik)!, "pk-200")!.veri.urunler).toEqual([]);
+  it("yeni sürüm firma iletişimini ve ürün görselini ezmez, yalnız PDF gider", () => {
+    const t = yeniRevizyonBaslat(kurulu([urun({ yayinda: true, foto: "x.png" })]), kimlik)!;
+    const dolu = { ...t, veri: { ...t.veri, firma: { ...t.veri.firma, whatsapp: "900", eposta: "eski@f.com", logo: "l.png" } } };
+    expect(aktarimEki(dolu, { ...t.veri.urunler[0], kilavuz: { dil: "tr", revizyon: "r2", tarih: "2026-12-30", pdf: "k.pdf" } })).toEqual({ pdf_url: "k.pdf" });
+  });
+  it("vazgeçme ürünü yeniden yayında gösterir; ilk kurulumdaki ya da yayındaki ürüne dokunmaz", () => {
+    expect(yeniRevizyondanVazgec(yeniRevizyonBaslat(kurulu([]), kimlik)!, "pk-200")!.veri.urunler).toEqual([{ ...kimlik, adim: 8, kilitli: true, yayinda: true }]);
     expect(yeniRevizyondanVazgec(kurulu([urun()]), "pk-200")).toBeNull();
     expect(yeniRevizyondanVazgec(kurulu([urun({ yayinda: true, yeniRevizyon: true })]), "pk-200")).toBeNull();
   });

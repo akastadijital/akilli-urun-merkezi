@@ -168,7 +168,9 @@ async function UrunAdimi({ t, u, adim }: { t: KurulumTaslagi; u: UrunTaslagi; ad
         </Link>
       </p>
       {u.yeniRevizyon && !u.yayinda && <YeniSurumNotu firma={t.firmaSlug} urun={u.slug} guncelleme={t.guncelleme} />}
-      {adim === 3 && u.kilitli && u.kilavuz ? (
+      {adim < 7 && u.yayinda && !u.kilavuz ? (
+        <Yok neden="Ürün yayında. Yeni kılavuz sürümü firma sayfasından eklenir." />
+      ) : adim === 3 && u.kilitli && u.kilavuz ? (
         <KilavuzSaltOkunur u={u} ileri={baglanti(4)} />
       ) : adim === 3 ? (
         <KilavuzFormu

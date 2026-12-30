@@ -275,8 +275,16 @@ export async function yeniRevizyonVazgec(_onceki: FormDurumu, fd: FormData): Pro
   const t = yeniRevizyondanVazgec(g.t, urun);
   if (!t) return { hatalar: {}, genel: "Vazgeçilecek yeni sürüm yok; sayfayı yenileyin." };
   const u = g.t.veri.urunler.find((x) => x.slug === urun);
-  if (u?.kilitli && u.kilavuz && !(await onayBaglantisiKapat(g.t.firmaSlug, urun, u.kilavuz.dil, u.kilavuz.revizyon)))
-    return { hatalar: {}, genel: "Onay bağlantısı kapatılamadı; vazgeçilmedi. Tekrar deneyin." };
+  if (u?.kilitli && u.kilavuz) {
+    const { dil, revizyon } = u.kilavuz;
+    if (!(await onayBaglantisiKapat(g.t.firmaSlug, urun, dil, revizyon)))
+      return { hatalar: {}, genel: "Onay bağlantısı kapatılamadı; vazgeçilmedi. Tekrar deneyin." };
+    // Bağlantı kapandıktan sonra bakılır: üretici tam bu sırada onayladıysa da görülür.
+    const d = await kilavuzDurumu(g.t.firmaSlug, urun, dil, revizyon);
+    if (d.durum === "yok") return { hatalar: {}, genel: VT_YOK };
+    if (d.veri === "published" || d.veri === "superseded")
+      return { hatalar: {}, genel: "Üretici bu sürümü onayladı, kılavuz yayında; vazgeçilemez. 7. adımda kurulumu tamamlayın." };
+  }
   const k = await taslakKaydet(t, damga.damga);
   if (!k.tamam) return { hatalar: {}, genel: k.neden };
   redirect(`/admin/firmalar/${g.t.firmaSlug}`);
