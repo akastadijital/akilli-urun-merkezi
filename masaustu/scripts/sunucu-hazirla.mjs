@@ -34,6 +34,12 @@ if (process.platform === "win32" && !existsSync(join(standalone, "node_modules",
   process.exit(1);
 }
 
+// Kitapligi eksik sharp sessizce WASM surumune duser: paketlemeden dur.
+if (createRequire(join(standalone, "server.js"))("sharp").versions.emscripten) {
+  console.error("Pakette sharp'in yerel kitapligi (libvips) yok (next.config.ts outputFileTracingIncludes).");
+  process.exit(1);
+}
+
 rmSync(sunucu, { recursive: true, force: true });
 cpSync(standalone, sunucu, { recursive: true });
 mkdirSync(join(sunucu, ".next"), { recursive: true });

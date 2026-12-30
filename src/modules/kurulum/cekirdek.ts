@@ -283,7 +283,7 @@ export async function taslakIcerik(
           .range(bas, son),
       ),
       tumunuOku<K>((bas, son) =>
-        sb.from("error_codes").select("code, meaning, page, solution_steps").eq("manual_id", id).order("page").order("id").range(bas, son),
+        sb.from("error_codes").select("code, meaning, page, solution_steps").eq("manual_id", id).order("page").order("code").order("id").range(bas, son),
       ),
     ]);
     return {
