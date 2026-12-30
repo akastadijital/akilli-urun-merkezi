@@ -10,7 +10,7 @@ const plakalar: Plaka[] = [
   { id: "bk-0415", ad: { tr: "Bal Oniks", en: "Honey Onyx", ar: "أونيكس عسلي" }, tur: "oniks", yuzey: "cilali", lot: "BK-0415", enCm: 270, boyCm: 171, kalinlikMm: 20, stok: 8, m2Sent: 32000, kelebek: true, doku: doku("oniks") },
   { id: "oz-0778", ad: { tr: "Orman Yeşili", en: "Forest Green", ar: "أخضر الغابة" }, tur: "mermer", yuzey: "cilali", lot: "OZ-0778", enCm: 285, boyCm: 180, kalinlikMm: 20, stok: 10, m2Sent: 18900, kelebek: true, doku: doku("yesil") },
   { id: "kv-1503", ad: { tr: "Kestane Kahve", en: "Chestnut Brown", ar: "بني كستنائي" }, tur: "mermer", yuzey: "cilali", lot: "KV-1503", enCm: 280, boyCm: 177, kalinlikMm: 20, stok: 30, m2Sent: 8600, kelebek: true, doku: doku("kahve") },
-  { id: "tr-3320", ad: { tr: "Ova Traverten", en: "Plain Travertine", ar: "ترافرتين السهل" }, tur: "traverten", yuzey: "dolgulu", lot: "TR-3320", enCm: 300, boyCm: 190, kalinlikMm: 20, stok: 42, m2Sent: 5400, kelebek: true, doku: doku("traverten") },
+  { id: "tr-3320", ad: { tr: "Ova Traverten", en: "Meadow Travertine", ar: "ترافرتين السهول" }, tur: "traverten", yuzey: "dolgulu", lot: "TR-3320", enCm: 300, boyCm: 190, kalinlikMm: 20, stok: 42, m2Sent: 5400, kelebek: true, doku: doku("traverten") },
   { id: "gr-2266", ad: { tr: "Kaya Gri Granit", en: "Rock Grey Granite", ar: "غرانيت رمادي صخري" }, tur: "granit", yuzey: "honlu", lot: "GR-2266", enCm: 310, boyCm: 196, kalinlikMm: 30, stok: 36, m2Sent: 6900, kelebek: false, doku: doku("granit") },
 ];
 

@@ -7,12 +7,16 @@ import numpy as np
 W, H = 2000, 1267  # 300 x 190 cm plaka
 
 
+_ACI = np.arange(65536, dtype=np.float32) * (2 * np.pi / 65536)
+_COS, _SIN = np.cos(_ACI), np.sin(_ACI)
+
+
 def _g(i, j, s):
-    """Izgara noktası için rastgele açı (tekrarlanabilir)."""
+    """Izgara noktası için rastgele yön (tekrarlanabilir)."""
     n = (i.astype(np.int64) * 374761393 + j.astype(np.int64) * 668265263 + s * 1442695041) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
-    n = n ^ (n >> 16)
-    return (n & 0xFFFF).astype(np.float32) * (2 * np.pi / 65536)
+    n = (n ^ (n >> 16)) & 0xFFFF
+    return _COS[n], _SIN[n]
 
 
 def perlin(x, y, s):
@@ -22,7 +26,7 @@ def perlin(x, y, s):
 
     def k(dx, dy):
         a = _g(xi + dx, yi + dy, s)
-        return np.cos(a) * (xf - dx) + np.sin(a) * (yf - dy)
+        return a[0] * (xf - dx) + a[1] * (yf - dy)
 
     a = k(0, 0) * (1 - u) + k(1, 0) * u
     b = k(0, 1) * (1 - u) + k(1, 1) * u
@@ -33,6 +37,17 @@ def fbm(x, y, s, okt=5, kazanc=0.5):
     t, g, n = 0, 1.0, 0
     for o in range(okt):
         t = t + g * perlin(x * 2**o + 17.3 * o, y * 2**o - 9.1 * o, s + o * 101)
+        n += g
+        g *= kazanc
+    return t / n
+
+
+def donuk(x, y, s, okt=6, kazanc=0.55):
+    """fbm, her katman döndürülmüş: büyük lekelerde ızgara yönü belli olmaz."""
+    t, g, n = 0, 1.0, 0
+    for o in range(okt):
+        c, d = np.cos(0.6 + o * 1.1), np.sin(0.6 + o * 1.1)
+        t = t + g * perlin((x * c - y * d) * 2**o + 13.7 * o, (x * d + y * c) * 2**o + 5.3 * o, s + o * 101)
         n += g
         g *= kazanc
     return t / n
@@ -90,13 +105,16 @@ def altin(x, y):
 
 
 def kahve(x, y):
-    b = fbm(x * 2.2 + 0.7 * fbm(x * 2, y * 2, 2), y * 2.2, 13, 7, 0.6)
-    r = np.ones((H, W, 3), np.float32) * renk("#4a3226")
-    r = karis(r, renk("#77543c"), yumusak(-0.05, 0.45, b) * 0.85)
-    r = karis(r, renk("#2c1c15"), yumusak(0.02, 0.45, -b) * 0.8)
-    r = karis(r, renk("#c4a27d"), damar(x, y, 31, 2.1, 1.0, 2.0) * 0.72)
-    r = karis(r, renk("#b08c68"), damar(x, y, 37, 4.6, 0.8, 1.2) * 0.5)
-    r = karis(r, renk("#e2cbab"), damar(x, y, 55, 0.9, 1.6, 2.6, 0.5) * 0.7)
+    wx, wy = donuk(x * 1.6, y * 1.6, 13), donuk(x * 1.6 + 8, y * 1.6, 14)
+    b = donuk(x * 2.4 + 1.6 * wx, y * 2.4 + 1.6 * wy, 15, 8, 0.68)
+    kirik = donuk(x * 7 + 2 * wx, y * 7 + 2 * wy, 16, 6, 0.7)
+    r = np.ones((H, W, 3), np.float32) * renk("#553b2c")
+    r = karis(r, renk("#8a6549"), yumusak(-0.02, 0.38, b) * 0.9)
+    r = karis(r, renk("#2b1b14"), yumusak(0.0, 0.36, -b) * 0.85)
+    r = karis(r, renk("#a98362"), yumusak(0.12, 0.4, kirik) * 0.55)
+    r = karis(r, renk("#1f130e"), yumusak(0.14, 0.4, -kirik) * 0.5)
+    for s, o, g, k in ((31, 1.5, 3.0, 0.9), (37, 3.4, 1.7, 0.75), (43, 5.6, 1.2, 0.6), (55, 0.9, 4.5, 0.9)):
+        r = karis(r, renk("#dcc3a0"), damar(x, y, s, o, 2.0, g, s * 0.7, 1.2, 0.25) * k)
     return r
 
 
@@ -110,26 +128,34 @@ def siyah(x, y):
 
 
 def yesil(x, y):
-    b = fbm(x * 1.6 + 1.1 * fbm(x * 1.3, y * 1.3, 8), y * 1.6, 27, 7, 0.58)
-    r = np.ones((H, W, 3), np.float32) * renk("#1f3a31")
-    r = karis(r, renk("#3f6a57"), yumusak(-0.02, 0.4, b) * 0.9)
-    r = karis(r, renk("#0f211c"), yumusak(0.0, 0.4, -b) * 0.85)
-    r = karis(r, renk("#a9c7b4"), damar(x, y, 41, 1.3, 1.6, 3.0, 0.3) * 0.7)
-    r = karis(r, renk("#dfeae0"), damar(x, y, 47, 2.6, 1.4, 1.1, 0.9) * 0.6)
+    c, d = np.cos(0.5), np.sin(0.5)
+    a, b = x * c + y * d, -x * d + y * c
+    w = donuk(x * 0.9, y * 0.9, 27, 5)
+    akis = donuk(a * 0.9 + 0.5 * w, b * 3.4 + 2.2 * w, 28, 8, 0.66)
+    ince = donuk(a * 2.5 + w, b * 15 + 8 * w, 29, 6, 0.65)
+    r = np.ones((H, W, 3), np.float32) * renk("#24463a")
+    r = karis(r, renk("#5d8d76"), yumusak(0.0, 0.38, akis) * 0.9)
+    r = karis(r, renk("#0c1d18"), yumusak(0.0, 0.34, -akis) * 0.9)
+    r = karis(r, renk("#93b9a3"), yumusak(0.1, 0.42, ince) * 0.45)
+    r = karis(r, renk("#0a1613"), yumusak(0.1, 0.42, -ince) * 0.5)
+    for s, o, g, k in ((41, 1.1, 5.0, 0.9), (47, 2.6, 2.0, 0.7), (49, 4.4, 1.3, 0.5)):
+        r = karis(r, renk("#e3ede4"), damar(x, y, s, o, 2.1, g, 0.5, 2.0, 0.25) * k)
     return r
 
 
 def traverten(x, y):
-    yy = y + 0.05 * fbm(x * 0.8, y * 1.2, 6, 4)
-    bant = 0.7 * fbm(x * 0.35, yy * 5.5, 33, 6, 0.6) + 0.45 * fbm(x * 1.5 + 0.8 * fbm(x, y, 34), y * 2.4, 35, 6, 0.6)
-    ince = fbm(x * 0.8, yy * 34, 39, 4, 0.6)
-    r = np.ones((H, W, 3), np.float32) * renk("#d8c3a2")
-    r = karis(r, renk("#ead9bd"), yumusak(-0.05, 0.4, bant))
-    r = karis(r, renk("#b4936a"), yumusak(0.05, 0.5, -bant) * 0.85)
-    r = karis(r, renk("#a07f58"), yumusak(0.1, 0.5, ince) * 0.3)
-    # Gözenek: yatay uzamış küçük boşluklar, yalnız bazı bantlarda.
-    p = perlin(x * 26, yy * 85, 51) + 0.35 * perlin(x * 60, yy * 150, 53)
-    r = karis(r, renk("#7d6142"), yumusak(0.42, 0.72, p) * yumusak(-0.1, 0.25, fbm(x * 0.6, yy * 5, 57, 3)) * 0.85)
+    w = donuk(x * 0.7, y * 0.9, 33, 5)
+    yy = y + 0.10 * w
+    bant = 0.6 * donuk(x * 0.5, yy * 4.5, 34, 7, 0.62) + 0.4 * fbm(x * 0.3, yy * 9, 35, 5, 0.6)
+    leke = donuk(x * 3 + w, y * 4.5, 36, 7, 0.7)
+    r = np.ones((H, W, 3), np.float32) * renk("#d6c8b1")
+    r = karis(r, renk("#ece3d3"), yumusak(-0.02, 0.3, bant))
+    r = karis(r, renk("#b7a184"), yumusak(0.02, 0.32, -bant) * 0.9)
+    r = karis(r, renk("#f3ece0"), yumusak(0.05, 0.4, leke) * 0.55)
+    r = karis(r, renk("#a48c6d"), yumusak(0.1, 0.42, -leke) * 0.4)
+    # Dolgulu gözenek: dolgu rengi, düzensiz ve bazı bantlarda.
+    p = donuk(x * 16, yy * 42, 51, 4, 0.7)
+    r = karis(r, renk("#8f7858"), yumusak(0.27, 0.42, p) * yumusak(-0.05, 0.2, fbm(x * 0.8, yy * 5, 57, 4)) * 0.75)
     return r
 
 

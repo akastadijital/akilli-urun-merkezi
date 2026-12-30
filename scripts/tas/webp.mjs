@@ -1,5 +1,5 @@
 // Ham dokuları (scripts/tas/doku.py) ve mekân görsellerini (scripts/tas/mekan.py) web boyutuna çevirir.
-// Kullanım: node scripts/tas/webp.mjs doku <ham klasör>  |  node scripts/tas/webp.mjs mekan <png klasörü>
+// Kullanım: node scripts/tas/webp.mjs doku <ham klasör>  |  node scripts/tas/webp.mjs mekan <ham klasör>
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
@@ -16,9 +16,12 @@ if (tur === "doku") {
     }),
   );
 } else {
+  // Sahnede saydam bölgenin rengi önemsiz; ışık haritasında bantlaşma görünür, o yüzden kalite yüksek.
   await Promise.all(
-    readdirSync(klasor).filter((f) => f.endsWith(".png")).map((f) =>
-      sharp(path.join(klasor, f)).webp({ quality: 82, alphaQuality: 95 }).toFile(path.join(hedef, f.replace(".png", ".webp"))),
-    ),
+    readdirSync(klasor).filter((f) => f.endsWith(".rgba")).map((f) => {
+      const g = sharp(readFileSync(path.join(klasor, f)), { raw: { width: 960, height: 1200, channels: 4 } });
+      const alfa = f.includes("-sahne");
+      return (alfa ? g : g.removeAlpha()).webp({ quality: 86, alphaQuality: 100, smartSubsample: true }).toFile(path.join(hedef, f.replace(".rgba", ".webp")));
+    }),
   );
 }

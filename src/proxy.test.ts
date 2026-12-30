@@ -126,7 +126,7 @@ describe("proxy: müşteri alan adı", () => {
     expect(r.headers.get("x-middleware-request-x-alan-adi-firmasi")).toBe("ornek-makine");
   });
   it("panel, demo ve başka firmanın listesi bu adreste yok; kendi listesi var", async () => {
-    for (const yol of ["/admin", "/admin/firmalar", "/demo/a/b", "/c/baska"]) expect((await git(M, yol)).status, yol).toBe(404);
+    for (const yol of ["/admin", "/admin/firmalar", "/demo/a/b", "/c/baska", "/tas/ornek-tas", "/dogal-tas"]) expect((await git(M, yol)).status, yol).toBe(404);
     expect((await git(M, "/c/ornek-makine")).status).toBe(200);
   });
   it("sitenin kendi adresi, yerel makine, IP ve tanınmayan alan adı eskisi gibi", async () => {
