@@ -31,6 +31,7 @@ Tek doğru kaynak: `supabase/migrations/` (tablolar, RLS, görünümler) ve örn
 - `20270103090000_core_firma_teslimi.sql` (A): `handovers` (firmaya hangi paket ne zaman verildi; `contents` = o anda yayındaki ürün · dil · revizyon ve 3D dosyaları). Seri numarası kaydından (`deliveries`) ayrıdır. Yalnızca `service_role` okur, ekler, siler (güncelleme yok); değişiklik kaydına ve yedeğe girer.
 - `20270104090000_core_tas_showroom.sql` (A): `stone_companies`, `stone_slabs` (taş showroom'unun gerçek stoku; `companies`/`products`'tan bağımsız). anon yalnızca yayındaki firmayı ve taslak olmayan plakalarını okur; yazma `service_role`. Firma adresi ve yayınlanmış plakanın adresi değişmez, yayınlanmış plaka silinmez (arşivlenir). `m2_cents` boşsa "fiyat sorunuz". Değişiklik kaydına ve yedeğe girer; kendi tetikleyicisi vardır (`tas_degisiklik_kaydet`).
 - `20270105090000_core_onay_kaniti.sql` (A): `showroom_approvals.note`; `yalniz_3d_yayinla(…, kanit)` kanıtsız yayınlamaz; `onay_istegi_oku` süresi dolmuş bağlantıda ad, unvan ve notu vermez. Kılavuz onayının kanıtı `approvals.note`'ta "Kanıt: …" (`src/lib/onay-kaniti.ts`).
+- `20270106090000_core_saklama_suresi.sql` (A): `eski_kayitlari_sil()` (yalnızca `service_role` ve pg_cron `saklama-suresi`, her gece 03.23 UTC). Süreler `src/lib/saklama.ts`, SQL ve gizlilik metninde aynı olmalı (`tests/db/saklama.test.ts`).
 
 ## Planlanan eklemeler (henüz yok)
 

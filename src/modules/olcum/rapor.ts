@@ -1,6 +1,8 @@
 // Sahip: B. Firma bazlı dönem raporu (aylık rapor + pilot dönem sonu raporu). YALNIZCA sunucuda:
 // servis rolüyle rapor_ozet (migration 20261208110000_ext_aylik_rapor.sql). Yalnızca sayı ve konu özeti; kişisel veri yok.
+import { olcumBasi } from "../../lib/saklama";
 import { getServiceSupabase } from "../../lib/supabase";
+import { istanbulBugun } from "./huni";
 
 // Türkiye 2016'dan beri sabit UTC+3 (yaz saati yok): dönem sınırları İstanbul gece yarısı.
 const TR = "+03:00";
@@ -149,8 +151,9 @@ export function bayiKirilimi(satirlar: { kind: string; dealers: { name: string }
 export interface Gosterge {
   ad: string;
   deger: number;
-  onceki: number;
-  /** Önceki döneme göre yüzde değişim; önceki 0 ise null. */
+  /** null: önceki dönem okunamadı ya da saklama süresi dolduğu için silindi */
+  onceki: number | null;
+  /** Önceki döneme göre yüzde değişim; önceki 0 ya da yoksa null. */
   degisim: number | null;
 }
 
@@ -207,10 +210,10 @@ export function raporKur(ham: RaporHam, onceki: RaporHam | null, donem: Donem, b
   const oT = o ? toplamAl(o.urunler) : null;
 
   const gostergeler: Gosterge[] = [
-    { ad: "QR açılışı", deger: toplam.acilis, onceki: oT?.acilis ?? 0 },
-    { ad: "Kılavuzdan cevaplanan soru", deger: r.sohbet.kaynakli, onceki: o?.sohbet.kaynakli ?? 0 },
-    { ad: "Teklif isteği", deger: toplam.teklif, onceki: oT?.teklif ?? 0 },
-  ].map((g) => ({ ...g, degisim: yuzdeDegisim(g.deger, g.onceki) }));
+    { ad: "QR açılışı", deger: toplam.acilis, onceki: oT ? oT.acilis : null },
+    { ad: "Kılavuzdan cevaplanan soru", deger: r.sohbet.kaynakli, onceki: o ? o.sohbet.kaynakli : null },
+    { ad: "Teklif isteği", deger: toplam.teklif, onceki: oT ? oT.teklif : null },
+  ].map((g) => ({ ...g, degisim: g.onceki === null ? null : yuzdeDegisim(g.deger, g.onceki) }));
 
   const s = r.sohbet;
   const donemAdi = donem.tur === "ay" ? "Bu ay" : "Pilot döneminde";
@@ -294,6 +297,8 @@ export type RaporVerisi =
 
 export async function raporVerisi(firmaSlug: string, donem: Donem): Promise<RaporVerisi> {
   const onceki = oncekiDonem(donem);
+  // Silinmiş dönem sıfır görünürdü ("%∞ artış"): karşılaştırma hiç yapılmaz.
+  const onceSilindi = onceki.bas < olcumBasi(istanbulBugun(new Date()));
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
     const ham = ornekRaporHam(firmaSlug);
     if (!ham) return { durum: "firma-yok" };
@@ -321,20 +326,22 @@ export async function raporVerisi(firmaSlug: string, donem: Donem): Promise<Rapo
   return {
     durum: "tamam",
     ornek: false,
-    rapor: raporKur(simdi.data as RaporHam, once.error ? null : (once.data as RaporHam | null), donem, bolumler.error ? null : (bolumler.data as BolumOzeti | null), bayiler),
+    rapor: raporKur(simdi.data as RaporHam, once.error || onceSilindi ? null : (once.data as RaporHam | null), donem, bolumler.error ? null : (bolumler.data as BolumOzeti | null), bayiler),
   };
 }
 
 /** İstenen dönem: pilot tarihleri, ay ya da içinde bulunulan ay. Geçersizse bu ay + kullanıcıya söylenecek neden. */
 export function donemOku(a: { ay?: string; bas?: string; son?: string }, bugun: string): { donem: Donem; hata?: string } {
   const buAy = ayDonemi(bugun.slice(0, 7))!;
+  const silindi = (d: Donem) =>
+    d.bas < olcumBasi(bugun) ? { donem: buAy, hata: `${tarihYaz(olcumBasi(bugun))} öncesinin kayıtları, saklama süresi dolduğu için silindi. Bu ay gösteriliyor.` } : { donem: d };
   if (a.bas || a.son) {
     const d = pilotDonemi(a.bas ?? "", a.son ?? "");
-    return d ? { donem: d } : { donem: buAy, hata: "Pilot tarihleri geçersiz (başlangıç ≤ bitiş, en fazla 1 yıl). Bu ay gösteriliyor." };
+    return d ? silindi(d) : { donem: buAy, hata: "Pilot tarihleri geçersiz (başlangıç ≤ bitiş, en fazla 1 yıl). Bu ay gösteriliyor." };
   }
   if (!a.ay) return { donem: buAy };
   const d = ayDonemi(a.ay);
-  return d ? { donem: d } : { donem: buAy, hata: "Ay YYYY-AA olmalı. Bu ay gösteriliyor." };
+  return d ? silindi(d) : { donem: buAy, hata: "Ay YYYY-AA olmalı. Bu ay gösteriliyor." };
 }
 
 /** Rapor dizini için firmalar (servis rolü). Örnek veri modunda örnek firma. */
