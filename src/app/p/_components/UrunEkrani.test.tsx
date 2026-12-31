@@ -3,7 +3,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { getDict, sayfaDilleri } from "@/lib/i18n";
+import { dict, sayfaDilleri } from "@/lib/i18n";
 import type { ManualVersion, Product, SayfaDili } from "@/lib/types";
 import { KilavuzOkuyucu } from "./KilavuzOkuyucu";
 import { kaynakDiliSec, kilavuzSec, UrunEkrani } from "./UrunEkrani";
@@ -63,7 +63,7 @@ describe("kılavuzu olmayan ürün: sayfada kılavuz yok notu, istek bağlantıs
   const h = (dil: SayfaDili, company: ReturnType<typeof firma> | null, mod = model) => renderToStaticMarkup(createElement(UrunEkrani, { product: urun(), company, dil, dilElle: true, sekme: "3d", model: mod }));
   it.each(sayfaDilleri)("%s", (dil) => {
     const s = h(dil, firma({ serviceWhatsapp: "+90 500 000 00 00" }));
-    const t = getDict(dil);
+    const t = dict[dil];
     expect(s).toContain(t.noManual);
     expect(s).toContain(t.safetyGeneral);
     expect(s).toContain(`https://wa.me/905000000000?text=${encodeURIComponent(t.requestManualMessage("Makine", "X-1"))}`);
@@ -74,7 +74,7 @@ describe("kılavuzu olmayan ürün: sayfada kılavuz yok notu, istek bağlantıs
   it("yalnız e-posta: e-posta bağlantısı; kanal yoksa bağlantı yok, not durur; 3D'siz üründe tek kez", () => {
     expect(h("tr", firma({ serviceEmail: "s@a.co" }))).toContain("mailto:s@a.co?subject=K%C4%B1lavuzu%20isteyin");
     const s = h("tr", firma({}));
-    expect(s).toContain(getDict("tr").noManual);
+    expect(s).toContain(dict.tr.noManual);
     expect(s).not.toMatch(/wa\.me|mailto:/);
     expect(h("tr", firma({}), null).match(/data-testid="kilavuz-yok"/g)).toHaveLength(1);
   });
