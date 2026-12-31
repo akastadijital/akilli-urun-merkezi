@@ -48,7 +48,7 @@ async function Icerik() {
         </h2>
         <p className={`mt-2 text-[15px] leading-relaxed ${SOLUK}`}>
           Firmalar, ürünler, parçalar, 3D modeller, kılavuzlar ve onayları, hata kodları, bayiler, teslim kayıtları,
-          talepler ve ekleri, taş showroom’u, kurulum taslakları ve bütün dosyalar.
+          talepler ve ekleri, taş showroom’u ve ihracatçı bildirimleri, kurulum taslakları ve bütün dosyalar.
         </p>
         <details className={`mt-2 text-sm ${SOLUK}`}>
           <summary className="cursor-pointer py-3">Yedeğe girmeyenler</summary>

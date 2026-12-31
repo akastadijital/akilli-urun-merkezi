@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hesapla, plakadanCikan, sayiOku } from "./hesap";
+import { belirsizSayi, hesapla, sayiOku } from "./hesap";
+import { plakadanCikan } from "./yerlesim";
 
 // 300 × 200 cm = 6 m², 100,00/m²
 const p = { enCm: 300, boyCm: 200, stok: 10, m2Sent: 10_000 };
@@ -25,6 +26,18 @@ describe("hesapla", () => {
     const s = hesapla(p, { parcalar: [{ enCm: 200, boyCm: 160, adet: 10 }] }, "duz", 0)!;
     expect(s).toMatchObject({ netM2: 32, plaka: 10, kesimBelirledi: true });
   });
+  it("kesirleri toplamaz, parçaları yerleştirir: 300×60 ile 150×190 aynı plakadan çıkmaz", () => {
+    const s = hesapla({ enCm: 300, boyCm: 190, stok: 1, m2Sent: 10_000 }, { parcalar: [{ enCm: 300, boyCm: 60, adet: 1 }, { enCm: 150, boyCm: 190, adet: 1 }] }, "duz", 10)!;
+    expect(s).toMatchObject({ plaka: 2, eksik: 1, kesimBelirledi: true, sigmayan: [] });
+  });
+  it("aynı plakaya sığan iki farklı parça bir plaka ister", () => {
+    const s = hesapla({ enCm: 300, boyCm: 190, stok: 5, m2Sent: null }, { parcalar: [{ enCm: 190, boyCm: 190, adet: 1 }, { enCm: 100, boyCm: 180, adet: 1 }] }, "duz", 5)!;
+    expect(s).toMatchObject({ plaka: 1, kesimBelirledi: false });
+  });
+  it("sığmayan satır yalnız en boş plakanın artığını kullanır", () => {
+    const s = hesapla(p, { parcalar: [{ enCm: 200, boyCm: 160, adet: 10 }, { enCm: 600, boyCm: 280, adet: 1 }] }, "duz", 0)!;
+    expect(s).toMatchObject({ plaka: 13, sigmayan: [1], kesimBelirledi: true });
+  });
   it("parça döndürülerek de sığar", () => {
     expect(plakadanCikan(p, { enCm: 100, boyCm: 150 })).toBe(4);
     expect(plakadanCikan(p, { enCm: 150, boyCm: 250 })).toBe(1);
@@ -47,9 +60,18 @@ describe("hesapla", () => {
 
 describe("sayiOku", () => {
   it("virgül, nokta, Arap ve Fars rakamı", () => {
-    expect(["12,5", "12.5", "١٢٫٥", "۱۲.۵", " 40 "].map(sayiOku)).toEqual([12.5, 12.5, 12.5, 12.5, 40]);
+    expect(["12,5", "12.5", "١٢٫٥", "۱۲.۵", " 40 ", "0,125", "٠٫١٢٥", "78,50", "٧٨٫٥٠", "1250", "١٢٥٠", "۱۲۵۰", "1250,5", "1250.125"].map(sayiOku)).toEqual([
+      12.5, 12.5, 12.5, 12.5, 40, 0.125, 0.125, 78.5, 78.5, 1250, 1250, 1250, 1250.5, 1250.125,
+    ]);
   });
-  it("belirsiz yazım tahmin edilmez", () => {
-    for (const s of ["", "-1", "1.200,5", "1,2,3", "12a", "1e5"]) expect(sayiOku(s)).toBeNull();
+  it("binlik mi ondalık mı belli olmayan yazım reddedilir ve açıklanır", () => {
+    for (const s of ["1.250", "1,250", " 12.500 ", "999,999", "١٫٢٥٠", "١٬٢٥٠", "۱٬۲۵۰", "1.200,5", "1.250.000"]) {
+      expect(sayiOku(s), s).toBeNull();
+      expect(belirsizSayi(s), s).toBe(true);
+    }
+    for (const s of ["1250", "0,125", "0.500", "78,50", "1,25", "1250,125", "", "abc", "1,2,3"]) expect(belirsizSayi(s), s).toBe(false);
+  });
+  it("anlaşılmayan yazım tahmin edilmez", () => {
+    for (const s of ["", "-1", "1,2,3", "12a", "1e5", "١٬٢٥", "٬٥"]) expect(sayiOku(s)).toBeNull();
   });
 });

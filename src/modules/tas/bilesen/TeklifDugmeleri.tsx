@@ -1,10 +1,13 @@
 "use client";
 import { useState } from "react";
 import { METIN } from "../metin";
+import type { OlcumHedefi } from "../olcum";
+import type { Kanallar } from "../teklif";
 import type { TasDili } from "../tip";
-import { BIRINCIL, IKINCIL } from "./ortak";
+import { AcilisOlcumu, KanalDugmeleri } from "./Olcum";
+import { BIRINCIL, GizlilikBaglantisi, IKINCIL } from "./ortak";
 
-export function TeklifDugmeleri({ dil, whatsapp, eposta, adres }: { dil: TasDili; whatsapp: string; eposta: string; adres: string }) {
+export function TeklifDugmeleri({ dil, kanal, hedef, adres }: { dil: TasDili; kanal: Kanallar; hedef: OlcumHedefi; adres: string }) {
   const t = METIN[dil];
   const [kopyalandi, setKopyalandi] = useState(false);
   const paylas = async () => {
@@ -17,21 +20,19 @@ export function TeklifDugmeleri({ dil, whatsapp, eposta, adres }: { dil: TasDili
   };
   return (
     <div className="yazdirma flex flex-col gap-3">
+      <AcilisOlcumu hedef={hedef} olay="summary" />
       <button type="button" onClick={() => window.print()} className={BIRINCIL}>
         {t.yazdir}
       </button>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={IKINCIL}>
-          {t.whatsapp}
-        </a>
-        <a href={eposta} className={IKINCIL}>
-          {t.eposta}
-        </a>
+      <div className="grid gap-3 sm:auto-cols-fr sm:grid-flow-col">
+        <KanalDugmeleri dil={dil} kanal={kanal} hedef={hedef} />
         <button type="button" onClick={paylas} className={IKINCIL}>
           <span aria-live="polite">{kopyalandi ? t.kopyalandi : t.paylas}</span>
         </button>
       </div>
+      {!hedef && <p className="text-sm font-semibold">{t.ornekAlici}</p>}
       <p className="text-sm text-(--soluk)">{t.yazdirNotu}</p>
+      <GizlilikBaglantisi dil={dil} />
     </div>
   );
 }

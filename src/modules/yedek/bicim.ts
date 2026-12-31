@@ -120,11 +120,16 @@ export interface YedekTasFirmasi {
   email: string | null;
   published: boolean;
   plakalar: ({ code: string; status: string } & Record<string, unknown>)[];
+  /** İhracatçının bildirdiği bilginin kanıtları (stone_evidence); plakalar numarayla gösterir. İsteğe bağlı: eski yedeklerde yok. */
+  kanitlar?: ({ id: string } & Record<string, unknown>)[];
 }
 /** Plakanın yedeğe giren sütunları; başka alan içeri alınmaz. */
 export const TAS_PLAKA_ALANLARI = [
   "code", "name_tr", "name_en", "name_ar", "kind", "finish", "lot", "width_cm", "height_cm", "thickness_mm", "stock", "m2_cents", "bookmatch", "photo_url", "photo_small_url", "status",
 ] as const;
+/** Plakanın gösterdiği kanıtlar. Doğrulama tarihleri girmez: veritabanı kanıttan hesaplar. */
+export const TAS_PLAKA_KANITLARI = ["evidence_id", "price_evidence_id", "stock_evidence_id"] as const;
+export const TAS_KANIT_ALANLARI = ["id", "kind", "informant", "channel", "stated_on", "place", "created_at"] as const;
 
 export interface YedekDosya {
   yol: string;
@@ -156,6 +161,7 @@ export interface Yedek {
   onayliVar?: boolean;
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const nesne = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const metin = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 
@@ -305,7 +311,8 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
     !(
       Array.isArray(girdi.taslar) &&
       girdi.taslar.every(
-        (t) => nesne(t) && metin(t.slug) && SLUG.test(t.slug) && metin(t.name) && metin(t.currency) && Array.isArray(t.plakalar) && t.plakalar.every((p) => nesne(p) && metin(p.code) && SLUG.test(p.code) && metin(p.status)),
+        (t) => nesne(t) && metin(t.slug) && SLUG.test(t.slug) && metin(t.name) && metin(t.currency) && Array.isArray(t.plakalar) && t.plakalar.every((p) => nesne(p) && metin(p.code) && SLUG.test(p.code) && metin(p.status)) &&
+          (t.kanitlar === undefined || (Array.isArray(t.kanitlar) && t.kanitlar.every((k) => nesne(k) && metin(k.id) && UUID.test(k.id) && metin(k.kind) && metin(k.stated_on) && metin(k.place)))),
       )
     )
   )

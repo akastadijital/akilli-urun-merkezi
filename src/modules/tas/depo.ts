@@ -3,6 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { ORNEK_FIRMA } from "./ornek";
+import { bugunTr, tazele } from "./tazelik";
 import type { CokDilli, Plaka, TasFirmasi } from "./tip";
 
 export interface PlakaSatiri {
@@ -22,6 +23,9 @@ export interface PlakaSatiri {
   photo_url: string | null;
   photo_small_url: string | null;
   status: "draft" | "published" | "archived";
+  /** İhracatçının bilgiyi verdiği gün. Yok: tarih bilinmiyor ya da 20270110090000 uygulanmamış; ikisi de eski sayılır. */
+  price_verified_on?: string | null;
+  stock_verified_on?: string | null;
 }
 export interface FirmaSatiri {
   slug: string;
@@ -34,10 +38,15 @@ export interface FirmaSatiri {
 export const PLAKA_SUTUNLARI =
   "code, name_tr, name_en, name_ar, kind, finish, lot, width_cm, height_cm, thickness_mm, stock, m2_cents, bookmatch, photo_url, photo_small_url, status";
 
+export const TARIH_SUTUNLARI = "price_verified_on, stock_verified_on";
+
 /** Çevirisi girilmemiş ad: İngilizce yoksa Türkçesi, Arapça yoksa İngilizcesi. */
 const adlar = (p: PlakaSatiri): CokDilli => ({ tr: p.name_tr, en: p.name_en ?? p.name_tr, ar: p.name_ar ?? p.name_en ?? p.name_tr });
 
-export const plakaCevir = (p: PlakaSatiri): Plaka => ({
+/** Eski ya da tarihi bilinmeyen stok sayısı ve fiyat burada düşer; alıcının tarayıcısına hiç gitmez. */
+export const plakaCevir = (p: PlakaSatiri, bugun: string = bugunTr()): Plaka =>
+  tazele(duzCevir(p), p.stock_verified_on ?? null, p.price_verified_on ?? null, bugun);
+const duzCevir = (p: PlakaSatiri): Plaka => ({
   id: p.code,
   ad: adlar(p),
   tur: p.kind,
@@ -52,14 +61,14 @@ export const plakaCevir = (p: PlakaSatiri): Plaka => ({
   doku: { buyuk: p.photo_url ?? "", kucuk: p.photo_small_url ?? "" },
   ...(p.status === "archived" ? { arsiv: true as const } : {}),
 });
-export const firmaCevir = (f: FirmaSatiri): TasFirmasi => ({
+export const firmaCevir = (f: FirmaSatiri, bugun?: string): TasFirmasi => ({
   slug: f.slug,
   ad: f.name,
   ornek: false,
   paraBirimi: f.currency,
   whatsapp: f.whatsapp,
   eposta: f.email,
-  plakalar: f.stone_slabs.map(plakaCevir),
+  plakalar: f.stone_slabs.map((p) => plakaCevir(p, bugun)),
 });
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -70,13 +79,17 @@ async function oku(slug: string, suzgec: { sutun: "status" | "code"; deger: stri
   const anahtar = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anahtar || !SLUG.test(slug)) return null;
   const sb = createClient(url, anahtar, { auth: { persistSession: false }, db: { timeout: 10_000 } });
-  const r = await sb
-    .from("stone_companies")
-    .select(`slug, name, currency, whatsapp, email, stone_slabs(${PLAKA_SUTUNLARI})`)
-    .eq("slug", slug)
-    .eq(`stone_slabs.${suzgec.sutun}`, suzgec.deger)
-    .order("created_at", { referencedTable: "stone_slabs", ascending: false })
-    .maybeSingle<FirmaSatiri>();
+  const sor = (sutunlar: string) =>
+    sb
+      .from("stone_companies")
+      .select(`slug, name, currency, whatsapp, email, stone_slabs(${sutunlar})`)
+      .eq("slug", slug)
+      .eq(`stone_slabs.${suzgec.sutun}`, suzgec.deger)
+      .order("created_at", { referencedTable: "stone_slabs", ascending: false })
+      .maybeSingle<FirmaSatiri>();
+  let r = await sor(`${PLAKA_SUTUNLARI}, ${TARIH_SUTUNLARI}`);
+  // Doğrulama tarihi henüz kurulmamış ortam: sayfa açılır, tarih bilinmediği için stok ve fiyat "sorun" yazar.
+  if (r.error?.code === "42703") r = await sor(PLAKA_SUTUNLARI);
   if (r.error) {
     // Tablo henüz kurulmamış ortam: firma yok demektir.
     if (r.error.code === "PGRST205" || r.error.code === "42P01") return null;

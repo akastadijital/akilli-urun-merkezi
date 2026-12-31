@@ -50,12 +50,17 @@ it("yalnızca süresi geçen kayıt silinir; açık talep ve PDF ekli istek kal�
       ('T-KAPANN', 'servis', null, null, now() - interval '23 months'),
       ('T-ESKXYZ', 'servis', null, null, now() - interval '25 months'),
       ('T-PDFXYZ', 'istek', 'Yeni kılavuz ektedir', 'a/istek/T-PDFXYZ.pdf', now() - interval '25 months')) x(no, kind, note, dosya, kapanis)`);
+  await d.exec(`insert into stone_companies (slug, name) values ('tas-a', 'Taş A');
+    insert into stone_slabs (company_id, code, name_tr, kind, finish, lot, width_cm, height_cm, thickness_mm, stock) select id, 'p1', 'P', 'mermer', 'cilali', 'L', 300, 190, 20, 1 from stone_companies;
+    insert into stone_events (slab_id, event, locale, session_id, created_at) select id, 'open', 'tr', 'oturum-' || x.s, x.z from stone_slabs,
+      (values ('yeni', now()), ('sinirda', '${sinir}'::timestamptz), ('eski', '${sinir}'::timestamptz - interval '1 second')) x(s, z)`);
   await d.exec("set role service_role");
   const r = await d.query<{ r: unknown }>("select public.eski_kayitlari_sil() as r");
   await d.exec("reset role");
-  expect(r.rows[0].r).toEqual({ olcum: 1, sohbet: 1, ilgi: 1, talep: 1 });
+  expect(r.rows[0].r).toEqual({ olcum: 1, sohbet: 1, ilgi: 1, talep: 1, tas: 1 });
   expect(await sayilar("analytics_events")).toEqual(["oturum-sinirda", "oturum-yeni"]);
   expect(await sayilar("chat_logs")).toEqual(["oturum-sinirda", "oturum-yeni"]);
+  expect(await sayilar("stone_events")).toEqual(["oturum-sinirda", "oturum-yeni"]);
   expect(await sayilar("leads")).toEqual(["oturum-orta", "oturum-yeni"]);
   expect(await sayilar("requests")).toEqual(["T-ACXK22", "T-KAPANN", "T-PDFXYZ"]);
 });
@@ -79,7 +84,8 @@ it("PDF ekli istek: yalnızca süresi dolan listelenir ve silinir; yalnızca ser
 it("süreler gizlilik metninde ve SQL'de aynı", () => {
   const istek = readFileSync(join(dir, "20270108090000_core_istek_dosyasi_saklama.sql"), "utf8");
   expect(istek.split(`closed_at < now() - interval '${SAKLAMA_AY.talep} months'`)).toHaveLength(3);
-  const sql = readFileSync(join(dir, "20270106090000_core_saklama_suresi.sql"), "utf8");
+  // eski_kayitlari_sil'in yürürlükteki tanımı: taş sayımını da silen son sürüm.
+  const sql = readFileSync(join(dir, "20270110090000_core_tas_kanit_olcum.sql"), "utf8");
   expect(sql).toContain(`v_ay - interval '${SAKLAMA_AY.olcum - 1} months'`);
   expect(sql).toContain(`v_ay - interval '${SAKLAMA_AY.ilgi - 1} months'`);
   expect(sql).toContain(`closed_at < now() - interval '${SAKLAMA_AY.talep} months'`);

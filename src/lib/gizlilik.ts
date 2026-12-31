@@ -67,6 +67,14 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         ],
       },
       {
+        baslik: "Doğal taş showroom'u",
+        maddeler: [
+          "Taş plakasının sayfası ya da teklif özeti açılınca, WhatsApp ya da e-posta düğmesine dokunulunca bu sayılır: hangi plaka, işlemin türü ve zamanı, sayfanın dili ve rastgele oturum numarası. Ülke ve IP adresi bu kayda girmez; örnek showroom sayılmaz.",
+          "Yazdığınız ölçüler, hazırlanan mesaj ve kim olduğunuz kaydedilmez. Mesaj kendi uygulamanızda açılır ve doğrudan ihracatçıya gider. Teklif özetinin bağlantısı ölçülerinizi taşır; bağlantıyı paylaştığınız herkes onları görür.",
+          "Bu sayımlar en çok 13 ay tutulur, sonra kendiliğinden silinir. Plakanın ölçü, stok ya da fiyatını bildiren ihracatçı yetkilisinin adı, bilgiyi nasıl ve ne zaman verdiği ve kanıtın yeri kaydedilir; alıcıya gösterilmez ve kendiliğinden silinmez.",
+        ],
+      },
+      {
         baslik: "Üretici yetkilileri (onay bağlantısı ve müşteri sayfası)",
         maddeler: [
           "Üreticinin yetkilisi kılavuzu onay bağlantısından onaylar ya da değişiklik isterse adı, unvanı, kararı, notu ve zamanı kaydedilir. Onay başka yoldan verildiyse aynı bilgileri, nasıl verildiğini ve kanıtının açıklamasını bu hizmeti işleten kaydeder. Amaç, kılavuzu kimin onayladığını kanıtlamaktır.",
@@ -129,6 +137,14 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "To prevent abuse, the IP address is used briefly to limit the number of questions, photos, service summaries, requests and downloads. The IP address itself is not recorded; for the question, photo, service summary and request counters, separate irreversible hashes of the IP address and of the session number, made with a secret key, are kept in the database. Counters older than one day are deleted automatically from time to time as new traffic comes in.",
           "Data is kept on servers in the European Union (for questions sent to the AI service, see above).",
           "Retention: activity records and question summaries are kept for up to 13 months; records of the augmented reality, quote and spare-part buttons for up to 24 months. A request record and any PDF attached to it are deleted 24 months after the request is closed; open requests are not deleted. Records are deleted automatically once their period ends; requests may remain in our backup copies for a further period.",
+        ],
+      },
+      {
+        baslik: "Natural stone showroom",
+        maddeler: [
+          "When the page of a stone slab or a quote summary is opened, or the WhatsApp or email button is tapped, this is counted: which slab, the type and time of the action, the page language and the random session number. Country and IP address are not part of this record; the sample showroom is not counted.",
+          "The sizes you enter, the prepared message and who you are are not stored. The message opens in your own app and goes directly to the exporter. The link to a quote summary carries your sizes; anyone you share the link with can see them.",
+          "These counts are kept for at most 13 months and then deleted automatically. The name of the exporter's representative who reported a slab's size, stock or price, how and when they reported it and where the evidence is kept are stored; this is not shown to buyers and is not deleted automatically.",
         ],
       },
       {
@@ -197,6 +213,14 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         ],
       },
       {
+        baslik: "Naturstein-Showroom",
+        maddeler: [
+          "Wenn die Seite einer Steinplatte oder eine Angebotsübersicht geöffnet oder die WhatsApp- oder E-Mail-Schaltfläche angetippt wird, wird dies gezählt: welche Platte, Art und Zeitpunkt der Aktion, die Seitensprache und die zufällige Sitzungsnummer. Land und IP-Adresse gehören nicht zu diesem Eintrag; der Muster-Showroom wird nicht gezählt.",
+          "Die eingegebenen Maße, die vorbereitete Nachricht und wer Sie sind, werden nicht gespeichert. Die Nachricht öffnet sich in Ihrer eigenen App und geht direkt an den Exporteur. Der Link zur Angebotsübersicht enthält Ihre Maße; jeder, mit dem Sie den Link teilen, kann sie sehen.",
+          "Diese Zählungen werden höchstens 13 Monate aufbewahrt und dann automatisch gelöscht. Gespeichert werden der Name des Vertreters des Exporteurs, der Maße, Bestand oder Preis einer Platte mitgeteilt hat, wie und wann dies geschah und wo der Nachweis liegt; Käufern wird dies nicht angezeigt, und es wird nicht automatisch gelöscht.",
+        ],
+      },
+      {
         baslik: "Vertreter des Herstellers (Freigabelink und Kundenseite)",
         maddeler: [
           "Wenn ein Vertreter des Herstellers die Betriebsanleitung über den Freigabelink freigibt oder Änderungen verlangt, werden Name, Funktion, Entscheidung, Anmerkung und Zeitpunkt gespeichert. Wurde die Freigabe auf anderem Weg erteilt, speichert der Betreiber dieses Dienstes dieselben Angaben, die Art der Erteilung und eine Beschreibung des Nachweises. Zweck ist der Nachweis, wer die Betriebsanleitung freigegeben hat.",
@@ -259,6 +283,14 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "Pour éviter les abus, l’adresse IP est utilisée brièvement afin de limiter le nombre de questions, de photos, de résumés pour le service, de demandes et de téléchargements. L’adresse IP elle-même n’est pas enregistrée ; pour les compteurs de questions, de photos, de résumés et de demandes, des empreintes irréversibles distinctes de l’adresse IP et du numéro de session, calculées avec une clé secrète, sont conservées dans la base de données. Les compteurs de plus d’un jour sont supprimés automatiquement de temps à autre, à mesure que de nouvelles requêtes arrivent.",
           "Les données sont conservées sur des serveurs situés dans l’Union européenne (pour les questions transmises au service d’IA, voir ci-dessus).",
           "Durée de conservation : les enregistrements d’activité et les résumés des questions sont conservés 13 mois au maximum ; ceux des boutons de réalité augmentée, de devis et de pièces de rechange, 24 mois au maximum. L’enregistrement d’une demande et le PDF qui y est joint sont supprimés 24 mois après la clôture de la demande ; les demandes ouvertes ne sont pas supprimées. Les enregistrements arrivés à échéance sont supprimés automatiquement ; les demandes peuvent subsister encore un certain temps dans nos copies de sauvegarde.",
+        ],
+      },
+      {
+        baslik: "Showroom de pierre naturelle",
+        maddeler: [
+          "Lorsque la page d’une tranche de pierre ou un récapitulatif de devis est ouvert, ou que le bouton WhatsApp ou e-mail est touché, cela est compté : la tranche concernée, le type et l’heure de l’action, la langue de la page et le numéro de session aléatoire. Le pays et l’adresse IP n’y figurent pas ; le showroom d’exemple n’est pas compté.",
+          "Les dimensions que vous saisissez, le message préparé et votre identité ne sont pas enregistrés. Le message s’ouvre dans votre propre application et va directement à l’exportateur. Le lien du récapitulatif contient vos dimensions ; toute personne avec qui vous le partagez peut les voir.",
+          "Ces comptages sont conservés 13 mois au maximum, puis supprimés automatiquement. Le nom du représentant de l’exportateur qui a communiqué les dimensions, le stock ou le prix d’une tranche, la manière et la date de cette communication et l’emplacement du justificatif sont enregistrés ; ils ne sont pas montrés aux acheteurs et ne sont pas supprimés automatiquement.",
         ],
       },
       {
@@ -327,6 +359,14 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         ],
       },
       {
+        baslik: "Showroom di pietra naturale",
+        maddeler: [
+          "Quando si apre la pagina di una lastra o il riepilogo di un preventivo, oppure si tocca il pulsante WhatsApp o e-mail, l’azione viene contata: quale lastra, tipo e ora dell’azione, lingua della pagina e numero di sessione casuale. Il Paese e l’indirizzo IP non fanno parte di questa registrazione; lo showroom di esempio non viene contato.",
+          "Le misure inserite, il messaggio preparato e la Sua identità non vengono salvati. Il messaggio si apre nella Sua applicazione e va direttamente all’esportatore. Il link al riepilogo contiene le misure; chiunque riceva il link può vederle.",
+          "Questi conteggi sono conservati al massimo per 13 mesi, poi vengono eliminati automaticamente. Vengono registrati il nome del rappresentante dell’esportatore che ha comunicato misure, disponibilità o prezzo di una lastra, come e quando li ha comunicati e dove si trova la prova; non sono mostrati agli acquirenti e non vengono eliminati automaticamente.",
+        ],
+      },
+      {
         baslik: "Rappresentanti del fabbricante (link di approvazione e pagina cliente)",
         maddeler: [
           "Quando il rappresentante del fabbricante approva il manuale o chiede modifiche tramite il link di approvazione, vengono registrati nome, funzione, decisione, nota, data e ora. Se l’approvazione è stata data in altro modo, il gestore di questo servizio registra le stesse informazioni, il modo in cui è stata data e una descrizione della prova. Lo scopo è dimostrare chi ha approvato il manuale.",
@@ -392,6 +432,14 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         ],
       },
       {
+        baslik: "Showroom de piedra natural",
+        maddeler: [
+          "Cuando se abre la página de una tabla de piedra o el resumen de un presupuesto, o se toca el botón de WhatsApp o de correo electrónico, se cuenta: qué tabla, el tipo y la hora de la acción, el idioma de la página y el número de sesión aleatorio. El país y la dirección IP no forman parte de este registro; el showroom de ejemplo no se cuenta.",
+          "Las medidas que introduce, el mensaje preparado y su identidad no se guardan. El mensaje se abre en su propia aplicación y va directamente al exportador. El enlace del resumen contiene sus medidas; cualquier persona con quien lo comparta puede verlas.",
+          "Estos recuentos se conservan como máximo 13 meses y después se eliminan automáticamente. Se guardan el nombre del representante del exportador que comunicó las medidas, las existencias o el precio de una tabla, cómo y cuándo los comunicó y dónde está la prueba; no se muestran a los compradores y no se eliminan automáticamente.",
+        ],
+      },
+      {
         baslik: "Representantes del fabricante (enlace de aprobación y página del cliente)",
         maddeler: [
           "Cuando el representante del fabricante aprueba el manual o solicita cambios mediante el enlace de aprobación, se registran su nombre, cargo, decisión, nota y la fecha y hora. Si la aprobación se dio por otra vía, quien opera este servicio registra los mismos datos, cómo se dio y una descripción de la prueba. El objetivo es demostrar quién aprobó el manual.",
@@ -454,6 +502,14 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "لمنع إساءة الاستخدام، يُستخدم عنوان IP لفترة قصيرة للحد من عدد الأسئلة والصور وملخصات الخدمة والطلبات والتنزيلات. لا يُسجَّل عنوان IP نفسه؛ وتُحفظ في قاعدة البيانات لعدّادات الأسئلة والصور والملخصات والطلبات بصمات منفصلة لا يمكن عكسها لعنوان IP ولرقم الجلسة، تُنشأ بمفتاح سري. وتُحذف العدّادات الأقدم من يوم واحد تلقائيًا من حين إلى آخر مع ورود اتصالات جديدة.",
           "تُحفظ البيانات على خوادم في الاتحاد الأوروبي (بالنسبة إلى الأسئلة المرسلة إلى خدمة الذكاء الاصطناعي، انظر أعلاه).",
           "مدة الحفظ: تُحفظ سجلات الاستخدام وملخصات الأسئلة 13 شهرًا كحد أقصى، وتُحفظ سجلات أزرار الواقع المعزز وعرض السعر وقطع الغيار 24 شهرًا كحد أقصى. ويُحذف سجل الطلب وملف PDF المرفق به بعد 24 شهرًا من إغلاق الطلب، ولا تُحذف الطلبات المفتوحة. وتُحذف السجلات تلقائيًا بعد انتهاء مدتها، وقد تبقى الطلبات في نسخنا الاحتياطية مدة إضافية.",
+        ],
+      },
+      {
+        baslik: "معرض الحجر الطبيعي",
+        maddeler: [
+          "عند فتح صفحة لوح حجري أو ملخص عرض سعر، أو عند الضغط على زر واتساب أو البريد الإلكتروني، يُحتسب ذلك: أي لوح، ونوع الإجراء ووقته، ولغة الصفحة، ورقم الجلسة العشوائي. لا يتضمن هذا السجل البلد ولا عنوان IP، ولا يُحتسب المعرض النموذجي.",
+          "لا تُحفظ المقاسات التي تكتبها ولا الرسالة المُعدّة ولا هويتك. تُفتح الرسالة في تطبيقك وتذهب مباشرة إلى المصدّر. يحمل رابط ملخص العرض مقاساتك، ويمكن لكل من تشاركه الرابط أن يراها.",
+          "تُحفظ هذه الأعداد مدة أقصاها 13 شهرًا ثم تُحذف تلقائيًا. ويُسجَّل اسم ممثل المصدّر الذي أبلغ عن مقاسات اللوح أو مخزونه أو سعره، وكيف ومتى أبلغ عنها، ومكان حفظ الدليل؛ ولا يُعرض ذلك على المشترين ولا يُحذف تلقائيًا.",
         ],
       },
       {

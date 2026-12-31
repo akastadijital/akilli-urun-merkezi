@@ -60,6 +60,9 @@ from (
   select 'saklama süresi geçmiş sohbet kaydı', min(created_at)::text from public.chat_logs
   having min(created_at) < now() - interval '13 months 2 days'
   union all
+  select 'saklama süresi geçmiş taş sayım kaydı', min(created_at)::text from public.stone_events
+  having min(created_at) < now() - interval '13 months 2 days'
+  union all
   select 'saklama süresi geçmiş ilgi kaydı', min(created_at)::text from public.leads
   having min(created_at) < now() - interval '24 months 2 days'
   union all

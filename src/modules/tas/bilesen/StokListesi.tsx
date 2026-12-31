@@ -59,12 +59,13 @@ export function StokListesi({ firma, dil, elle, tur }: { firma: TasFirmasi; dil:
               />
               <span className="mt-3 flex items-baseline justify-between gap-3">
                 <span className="baslik text-2xl">{p.ad[dil]}</span>
+                {p.fiyatEski && <span className="shrink-0 text-sm text-(--soluk)">{t.guncelFiyat}</span>}
                 {p.m2Sent !== null && <Olcu className="shrink-0 font-semibold">{para(p.m2Sent, firma.paraBirimi, dil)}/m²</Olcu>}
               </span>
               <span className="mt-1 flex flex-wrap gap-x-3 text-(--soluk)">
                 <span>{t.tur[p.tur]}</span>
                 <Olcu>{`${p.enCm} × ${p.boyCm} cm`}</Olcu>
-                <span>{t.plakaAdet(p.stok)}</span>
+                <span>{p.stok === null ? t.guncelStok : t.plakaAdet(p.stok)}</span>
                 <Olcu className="font-semibold text-(--boya)">{p.lot}</Olcu>
               </span>
             </Link>

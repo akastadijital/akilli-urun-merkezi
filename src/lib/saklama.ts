@@ -1,4 +1,4 @@
-// Sahip: A. Kayıtların saklama süresi. Silmeyi veritabanı her gece yapar (eski_kayitlari_sil, migration 20270106090000);
+// Sahip: A. Kayıtların saklama süresi. Silmeyi veritabanı her gece yapar (eski_kayitlari_sil, son tanımı migration 20270110090000);
 // süreler orada ve gizlilik metninde de yazar, tests/db/saklama.test.ts üçünü karşılaştırır.
 export const SAKLAMA_AY = { olcum: 13, ilgi: 24, talep: 24 } as const;
 

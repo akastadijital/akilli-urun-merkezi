@@ -2,12 +2,12 @@
 // Yeni tablo eklenince kapsam.test.ts düşer: YEDEKTE'ye ekleyip disa-aktar/ice-aktar'a yaz ya da YEDEK_DISI'na nedenini yaz.
 export const YEDEKTE = [
   "companies", "products", "parts", "assets_3d", "manuals", "manual_chunks", "error_codes", "approvals", "showroom_approvals",
-  "dealers", "lead_contacts", "deliveries", "handovers", "requests", "kurulum_taslagi", "stone_companies", "stone_slabs",
+  "dealers", "lead_contacts", "deliveries", "handovers", "requests", "kurulum_taslagi", "stone_companies", "stone_slabs", "stone_evidence",
 ] as const;
 
 /** Tablolar, ekranda görünen ad ve neden. */
 export const YEDEK_DISI: { tablolar: readonly string[]; ad: string; neden: string }[] = [
-  { tablolar: ["analytics_events", "chat_logs", "leads"], ad: "Ölçüm, sohbet ve ilgi kayıtları", neden: "oturum numarası taşır ve süreyle saklanır; kopyası bilgisayarlarda birikmesin" },
+  { tablolar: ["analytics_events", "chat_logs", "leads", "stone_events"], ad: "Ölçüm, sohbet ve ilgi kayıtları", neden: "oturum numarası taşır ve süreyle saklanır; kopyası bilgisayarlarda birikmesin" },
   { tablolar: ["change_log"], ad: "Değişiklik kaydı", neden: "kişi adı taşır ve bulunduğu ortamın kanıtıdır; yeni ortam kendi kaydını tutar" },
   { tablolar: ["approval_requests"], ad: "Üretici onay bağlantıları ve red kararları", neden: "gizli bağlantı bilgisi taşır; verilmiş onaylar kılavuzla birlikte girer. Reddedilmiş taslağı geri yükledikten sonra yayınlamayın, yeni onay bağlantısı gönderin" },
   { tablolar: ["customer_links"], ad: "Müşteri sayfası bağlantıları", neden: "gizli bağlantı bilgisi taşır; yeni ortamda yeniden oluşturulur" },

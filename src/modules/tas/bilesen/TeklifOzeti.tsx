@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { firmaYolu, plakaYolu, yol } from "../adres";
 import { METIN, virgul, yon } from "../metin";
-import { epostaBaglantisi, para, sayi, type Teklif, teklifSorgusu, whatsappBaglantisi } from "../teklif";
+import { olcumHedefi } from "../olcum";
+import { kanallar, para, sayi, tarihYaz, type Teklif, teklifSorgusu } from "../teklif";
 import type { TasDili, TasFirmasi } from "../tip";
 import { BIRINCIL, DilSecici, Olcu, OrnekUyarisi } from "./ortak";
 import { TeklifDugmeleri } from "./TeklifDugmeleri";
@@ -39,7 +40,15 @@ export function TeklifOzeti({ firma, teklif, dil, elle, adres, tarih }: { firma:
     [`${t.fireliAlan} (${dil === "tr" ? `%${sayi(secim.fire, dil)}` : `${sayi(secim.fire, dil)}%`})`, <Olcu key="g">{alan(s.gerekliM2)}</Olcu>],
     [t.gerekenPlaka, <Olcu key="p">{s.plaka}</Olcu>],
     [t.alinanAlan, <Olcu key="a">{alan(s.alinanM2)}</Olcu>],
-    [t.birimFiyat, p.m2Sent === null ? t.fiyatSor : <Olcu key="b">{para(p.m2Sent, firma.paraBirimi, dil)}</Olcu>],
+    [
+      t.birimFiyat,
+      p.m2Sent === null ? (p.fiyatEski ? t.guncelFiyat : t.fiyatSor) : (
+        <span key="b">
+          <Olcu>{para(p.m2Sent, firma.paraBirimi, dil)}</Olcu>
+          {p.fiyatTarihi && <span className="block text-sm font-normal text-(--soluk)">{t.dogrulandi(tarihYaz(p.fiyatTarihi))}</span>}
+        </span>
+      ),
+    ],
   ];
   const mesaj = t.mesaj({
     firma: firma.ad, plaka: p.ad[dil], lot: p.lot, dizilim: t.dizilim[secim.dizilim], net: alan(s.netM2), adet: s.plaka, alinan: alan(s.alinanM2),
@@ -102,7 +111,8 @@ export function TeklifOzeti({ firma, teklif, dil, elle, adres, tarih }: { firma:
           </dl>
         </div>
         <ul className="mt-2 flex flex-col gap-1 text-sm">
-          {s.eksik > 0 && <li className="font-semibold text-(--boya)">{t.eksik(p.stok, s.eksik)}</li>}
+          {p.stok === null && <li>{t.guncelStokNotu}</li>}
+          {p.stok !== null && s.eksik > 0 && <li className="font-semibold text-(--boya)">{t.eksik(p.stok, s.eksik)}</li>}
           {s.sigmayan.length > 0 && <li className="font-semibold">{t.sigmayan(s.sigmayan.map(satir).join(virgul(dil)))}</li>}
         </ul>
         <section aria-label={t.doldur} className="mt-5">
@@ -128,8 +138,8 @@ export function TeklifOzeti({ firma, teklif, dil, elle, adres, tarih }: { firma:
       <TeklifDugmeleri
         dil={dil}
         adres={adres}
-        whatsapp={whatsappBaglantisi(firma.whatsapp, mesaj)}
-        eposta={epostaBaglantisi(firma.eposta, t.konu(p.ad[dil], kod), mesaj)}
+        kanal={kanallar(firma, t.konu(p.ad[dil], kod), mesaj)}
+        hedef={olcumHedefi(firma, p.id, dil)}
       />
     </div>
   );

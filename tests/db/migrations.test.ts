@@ -90,12 +90,11 @@ describe("migration'lar", () => {
     expect(anon).toBe(1);
   });
 
-  it("TrackEventName tipi analytics_events kısıtıyla birebir aynı", () => {
-    const sql = migrationFiles.map((f) => readFileSync(join(dir, "migrations", f), "utf8")).join("\n");
-    // Kısıtı genişleten migration sonuncusudur.
-    const m = [...sql.matchAll(/check\s*\(event in \(([^)]*)\)/g)].at(-1);
-    expect(m).toBeDefined();
-    const dbNames = m![1].split(",").map((s) => s.trim().replace(/'/g, "")).sort();
+  it("TrackEventName tipi analytics_events kısıtıyla birebir aynı", async () => {
+    // Kısıt veritabanından okunur: başka tablonun (stone_events) event kısıtı karışmasın.
+    const r = await db.query<{ k: string }>("select pg_get_constraintdef(oid) as k from pg_constraint where conrelid = 'analytics_events'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%''open''%'");
+    expect(r.rows).toHaveLength(1);
+    const dbNames = [...r.rows[0].k.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]).sort();
     expect(dbNames).toEqual([...TRACK_EVENT_NAMES].sort());
   });
 });
@@ -1367,12 +1366,15 @@ describe("firmaya teslim (A): handovers", () => {
 
 describe("taş showroom'u (A): stone_companies, stone_slabs", () => {
   const plaka = (kod: string, durum = "draft", ek = "null, null") =>
-    db.exec(`insert into stone_slabs (company_id, code, name_tr, kind, finish, lot, width_cm, height_cm, thickness_mm, stock, status, photo_url, photo_small_url)
-      select id, '${kod}', 'Beyaz', 'mermer', 'cilali', 'L-1', 300, 190.5, 20, 4, '${durum}', ${ek} from stone_companies where slug = 'tas-a'`);
+    db.exec(`insert into stone_slabs (company_id, code, name_tr, kind, finish, lot, width_cm, height_cm, thickness_mm, stock, status, photo_url, photo_small_url, evidence_id, stock_evidence_id)
+      select c.id, '${kod}', 'Beyaz', 'mermer', 'cilali', 'L-1', 300, 190.5, 20, 4, '${durum}', ${ek}, k.id, k.id from stone_companies c left join lateral (select e.id from stone_evidence e where e.company_id = c.id and '${durum}' <> 'draft' order by created_at desc limit 1) k on true where slug = 'tas-a'`);
+  const kanit = () => db.exec("insert into stone_evidence (company_id, kind, informant, channel, stated_on, place) select id, 'full', 'Ali Veli', 'E-posta', current_date - 1, 'Fiyat listesi, satış klasörü' from stone_companies where slug = 'tas-a'");
   const FOTO = "'https://x.test/a.webp', 'https://x.test/b.webp'";
 
   beforeAll(async () => {
     await db.exec("insert into stone_companies (slug, name) values ('tas-a', 'Taş A')");
+    // Yayın ihracatçının kanıtını ister (20270110090000); kuralın kendisi tests/db/tas-kanit.test.ts'te.
+    await kanit();
   });
 
   it("iletişimsiz firma ve fotoğrafsız plaka yayına çıkamaz; ayrılmış adresler verilmez", async () => {
@@ -1407,8 +1409,9 @@ describe("taş showroom'u (A): stone_companies, stone_slabs", () => {
   });
 
   it("fiyat değişikliği değişiklik kaydına düşer", async () => {
-    await db.exec("update stone_slabs set m2_cents = 7850 where code = 'yayin'");
+    await kanit();
+    await db.exec("update stone_slabs set m2_cents = 7850, evidence_id = e.id, price_evidence_id = e.id from (select id from stone_evidence order by created_at desc limit 1) e where code = 'yayin'");
     const k = (await db.query<{ record: string; changes: unknown }>("select record, changes from change_log where entity = 'stone_slabs' order by id desc limit 1")).rows[0];
-    expect(k).toEqual({ record: "Taş A · Beyaz · L-1", changes: { m2_cents: [null, 7850] } });
+    expect(k).toMatchObject({ record: "Taş A · Beyaz · L-1", changes: { m2_cents: [null, 7850], price_evidence_id: [null, expect.stringMatching(/^Ali Veli · E-posta · /)] } });
   });
 });

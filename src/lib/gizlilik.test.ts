@@ -57,6 +57,15 @@ const KANIT: Record<string, Record<SayfaDili, RegExp>> = {
     es: /fuera de la Unión Europea/,
     ar: /خارج الاتحاد الأوروبي/,
   },
+  "taş showroom'u: plaka ve düğme sayılır, girilen ölçü kaydedilmez": {
+    tr: /Taş plakasının sayfası[^]*Yazdığınız ölçüler[^]*kaydedilmez/,
+    en: /page of a stone slab[^]*The sizes you enter[^]*not stored/,
+    de: /Seite einer Steinplatte[^]*Die eingegebenen Maße[^]*nicht gespeichert/,
+    fr: /page d’une tranche de pierre[^]*Les dimensions que vous saisissez[^]*pas enregistrés/,
+    it: /pagina di una lastra[^]*Le misure inserite[^]*non vengono salvati/,
+    es: /página de una tabla de piedra[^]*Las medidas que introduce[^]*no se guardan/,
+    ar: /صفحة لوح حجري[^]*لا تُحفظ المقاسات/,
+  },
   "oturum numarası veritabanında da durur": {
     tr: /veritabanında da saklanır/,
     en: /also stored in the database/,

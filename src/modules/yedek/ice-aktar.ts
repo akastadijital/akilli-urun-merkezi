@@ -17,7 +17,9 @@ import {
   bosRapor,
   asilOnay,
   kilavuzSirasi,
+  TAS_KANIT_ALANLARI,
   TAS_PLAKA_ALANLARI,
+  TAS_PLAKA_KANITLARI,
   yedekDenetle,
   type HedefYayinli,
   type Rapor,
@@ -458,19 +460,42 @@ async function taslaklariEkle(sb: SupabaseClient, y: Yedek, r: Rapor) {
   }
 }
 
-/** Taş showroom'u: hedefte olmayan firma ve plaka eklenir; var olana dokunulmaz. */
+/**
+ * Taş showroom'u: hedefte olmayan firma, kanıt ve plaka eklenir; var olana dokunulmaz. Yayındaki plaka kanıtıyla döner;
+ * kanıtı olmayan (eski) plaka taslak eklenir ve rapora yazılır: veritabanı kanıtsız yayını reddeder, uydurma kanıt yazılmaz.
+ */
 async function taslariEkle(sb: SupabaseClient, y: Yedek, r: Rapor) {
-  for (const t of y.taslar ?? []) {
+  if (!y.taslar?.length) return;
+  const yok = await sb.from("stone_evidence").select("id").limit(1);
+  const kanitVar = !["42P01", "PGRST205"].includes((yok.error as { code?: string } | null)?.code ?? "");
+  for (const t of y.taslar) {
     try {
-      const { plakalar, slug, name, currency, whatsapp, email, published } = t;
+      const { plakalar, kanitlar = [], slug, name, currency, whatsapp, email, published } = t;
       const e = await sb.from("stone_companies").upsert({ slug, name, currency, whatsapp, email, published }, { onConflict: "slug", ignoreDuplicates: true });
       if (e.error) throw e.error;
       const f = await sb.from("stone_companies").select("id").eq("slug", slug).single();
       if (f.error) throw f.error;
       const company_id = (f.data as Satir).id;
-      if (plakalar.length === 0) continue;
+      if (kanitlar.length > 0) {
+        if (!kanitVar) sorun(r, `Taş firması ${slug}: kanıt kayıtları alınamadı; önce 20270110090000_core_tas_kanit_olcum uygulanmalı.`);
+        else {
+          const k = await sb.from("stone_evidence").upsert(
+            kanitlar.map((x) => ({ company_id, ...Object.fromEntries(TAS_KANIT_ALANLARI.map((a) => [a, x[a] ?? null])) })),
+            { onConflict: "id", ignoreDuplicates: true },
+          );
+          if (k.error) throw k.error;
+        }
+      }
+      const var_ = await sb.from("stone_slabs").select("code").eq("company_id", company_id);
+      if (var_.error) throw var_.error;
+      const eskiler = new Set((var_.data as Satir[]).map((x) => x.code));
+      const eksikler = plakalar.filter((x) => !eskiler.has(x.code));
+      if (eksikler.length === 0) continue;
+      const kanitsiz = kanitVar ? eksikler.filter((x) => x.status === "published" && (!x.evidence_id || !x.stock_evidence_id || (x.m2_cents != null && !x.price_evidence_id))) : [];
+      if (kanitsiz.length > 0) sorun(r, `Taş firması ${slug}: ihracatçı kanıtı olmayan ${kanitsiz.length} plaka taslak eklendi (${kanitsiz.map((x) => x.code).join(", ")}); panelden kanıtını girip yayınlayın.`);
+      const sutunlar = [...TAS_PLAKA_ALANLARI, ...(kanitVar ? TAS_PLAKA_KANITLARI : [])];
       const p = await sb.from("stone_slabs").upsert(
-        plakalar.map((x) => ({ company_id, ...Object.fromEntries(TAS_PLAKA_ALANLARI.map((a) => [a, x[a] ?? null])) })),
+        eksikler.map((x) => ({ company_id, ...Object.fromEntries(sutunlar.map((a) => [a, x[a] ?? null])), ...(kanitsiz.includes(x) ? { status: "draft" } : {}) })),
         { onConflict: "company_id,code", ignoreDuplicates: true },
       );
       if (p.error) throw p.error;

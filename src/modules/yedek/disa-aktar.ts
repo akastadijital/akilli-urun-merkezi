@@ -8,7 +8,9 @@ import {
   ISTEK_YOLU,
   KOVALAR,
   suresiGecenleriAt,
+  TAS_KANIT_ALANLARI,
   TAS_PLAKA_ALANLARI,
+  TAS_PLAKA_KANITLARI,
   YEDEK_BICIMI,
   yedeklenir,
   YEDEK_SURUMU,
@@ -180,12 +182,25 @@ async function talepleri(sb: SupabaseClient): Promise<Map<string, YedekTalep[]>>
   }
 }
 
+/** İhracatçı kanıtları; core_tas_kanit_olcum uygulanmamış ortamda null (yedek yine alınır). */
+async function tasKanitlari(sb: SupabaseClient): Promise<Satir[] | null> {
+  try {
+    return await oku(sb, "stone_evidence", `company_id, ${TAS_KANIT_ALANLARI.join(", ")}`, ["company_id", "created_at", "id"]);
+  } catch (e) {
+    if (!["42P01", "PGRST205"].includes((e as { code?: string }).code ?? "")) throw e;
+    return null;
+  }
+}
+
 /** Taş showroom'u (core_tas_showroom uygulanmamış ortamda yedek yine alınır). */
 async function tasFirmalari(sb: SupabaseClient): Promise<YedekTasFirmasi[]> {
   try {
+    const k = await tasKanitlari(sb);
+    const sutunlar = [...TAS_PLAKA_ALANLARI, ...(k ? TAS_PLAKA_KANITLARI : [])];
+    const kanit = grupla(k ?? [], "company_id");
     const [f, p] = await Promise.all([
       oku(sb, "stone_companies", "id, slug, name, currency, whatsapp, email, published", ["slug"]),
-      oku(sb, "stone_slabs", `company_id, ${TAS_PLAKA_ALANLARI.join(", ")}`, ["company_id", "code"]),
+      oku(sb, "stone_slabs", `company_id, ${sutunlar.join(", ")}`, ["company_id", "code"]),
     ]);
     const plaka = grupla(p, "company_id");
     return f.map((x) => ({
@@ -195,7 +210,8 @@ async function tasFirmalari(sb: SupabaseClient): Promise<YedekTasFirmasi[]> {
       whatsapp: sn(x.whatsapp),
       email: sn(x.email),
       published: x.published === true,
-      plakalar: (plaka.get(s(x.id)) ?? []).map((r) => Object.fromEntries(TAS_PLAKA_ALANLARI.map((a) => [a, r[a] ?? null])) as YedekTasFirmasi["plakalar"][number]),
+      plakalar: (plaka.get(s(x.id)) ?? []).map((r) => Object.fromEntries(sutunlar.map((a) => [a, r[a] ?? null])) as YedekTasFirmasi["plakalar"][number]),
+      ...(kanit.has(s(x.id)) ? { kanitlar: kanit.get(s(x.id))!.map((r) => Object.fromEntries(TAS_KANIT_ALANLARI.map((a) => [a, r[a] ?? null])) as NonNullable<YedekTasFirmasi["kanitlar"]>[number]) } : {}),
     }));
   } catch (e) {
     // Yalnızca tablo yoksa; başka hata yedeği durdurur (eksik yedek sessizce verilmesin).
