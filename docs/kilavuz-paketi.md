@@ -44,7 +44,7 @@ npm run kilavuz -- kalite  musteriler/<firma>/<model>/islenmis/paket.<dil>.json 
 npm run kilavuz -- uyari-denetimi musteriler/<firma>/<model>/islenmis/paket.<dil>.json [--saglayici claude] --cikti adaylar.json
 npm run kilavuz -- uyari-ekle      musteriler/<firma>/<model>/islenmis/paket.<dil>.json adaylar.json --cikti paket.<dil>.json
 npm run kilavuz -- fark    musteriler/<firma>/<model>/islenmis/<eski>.json musteriler/<firma>/<model>/islenmis/<yeni>.json --cikti fark.md
-npm run kilavuz -- yayinla --urun <slug> --dil tr --revizyon "Rev. 1.1" --onaylayan "<üretici teknik sorumlusu>" --cikti yayin.sql
+npm run kilavuz -- yayinla --urun <slug> --dil tr --revizyon "Rev. 1.1" --onaylayan "<üretici teknik sorumlusu>" --not "Kanıt: <nasıl>, <tarih>. <nerede duruyor>" --cikti yayin.sql
 ```
 
 Üretilen SQL, Supabase → SQL Editor'a yapıştırılıp çalıştırılır (gerekirse "destructive" uyarısı onaylanır: taslak parçaların yenilenmesi).
@@ -53,7 +53,7 @@ npm run kilavuz -- yayinla --urun <slug> --dil tr --revizyon "Rev. 1.1" --onayla
 - **karne:** `npm run kilavuz -- karne <kilavuz.pdf> [--model "<etiketteki ad>"]`; panelde Uyum → "Kılavuz karnesi çıkar". İşlemeden önce, müşterinin elindeki PDF'te 2023/1230 EK III 1.7.4.2'nin istediği 24 bilgiden hangisi var, hangi sayfada, hangisi eksik. Otomatik sonuç taslaktır: üreticiye vermeden önce her madde kılavuzla karşılaştırılır, karar ve not panelde düzeltilir, sonra yazdırılır. Uygunluk belgesi değildir.
 - **uyari-denetimi / uyari-ekle:** yayın öncesi eksik uyarı denetimi. Kılavuzun yakınında uyarı olmadan anlattığı tehlikeli adımları (gerilim, sıcak yüzey, hareketli parça, basınç… taşıyan talimat) listeler; `--saglayici` verilirse yapay zekâ her biri için "gerekli mi" ve uyarı metni önerir. İnsan `adaylar.json`'da her adayı `kabul` true/false yapar, `uyari-ekle` kabul edilenleri talimatın önüne "⚠ EK UYARI:" satırıyla yazar (parça riskli olur). Üretici onay sayfasında eklenen uyarıları ayrıca görür. **Sihirbazda** aynı denetim 5. adımda (Kontrol) "Uyarısız tehlikeli adımlar" olarak çıkar: "Yapay zekâdan uyarı önerisi al", her adımda "Uyarıyı kılavuza ekle" ya da "Gerek yok"; hepsi bitmeden Devam açılmaz. Uyarı yalnızca taslak kılavuza eklenir.
 - **fark:** iki revizyon paketini karşılaştırır (eklenen/silinen/değişen bölüm, taşınan sayfa, hata kodu değişikliği). Risk işareti kaldırılır ya da riskli bölüm silinirse "Onaydan önce mutlaka bakın" altında öne çıkar ve çıkış kodu 3 olur. Yeni revizyonu üreticiye onaya sunarken fark.md'yi ekleyin.
-- **yayinla:** `approvals` kaydı (onaylayan zorunlu) + kılavuzu ve ürünü `published` yapar; aynı dilin önceki yayını `superseded` olur (erişilebilir kalır). Üretici onayı olmadan SQL üretilmez.
+- **yayinla:** `approvals` kaydı (onaylayan ve onayın kanıtı zorunlu; TEST onayında kanıt gerekmez) + kılavuzu ve ürünü `published` yapar; aynı dilin önceki yayını `superseded` olur (erişilebilir kalır). Üretici onayı olmadan SQL üretilmez.
 - Sıra: PDF işle → `denetle` → `uyari-denetimi` (+ `uyari-ekle`) → soru dosyası → CI (`npm run check`, kalite testi) → `aktar` → üreticiye önizleme/onay → `yayinla`.
 
 - **Çeviri:** yayındaki kılavuz panelde çevrilir (Firmalar → ürün → "Kılavuzu çevir"; 7 dil). fr/it/es/ar için paket dosyası hazırlanmaz.

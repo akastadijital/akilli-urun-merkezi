@@ -1,6 +1,7 @@
 "use client";
 // Panel "3D model": GLB yükle (sunucu denetler, hata varsa yüklenmez), ürün sayfasından kaldır, modeldeki parçaları
 // parça listesine ekle. Önizleme ürün sayfasındaki görüntüleyicinin aynısıdır (ölçüm olayı gönderilmez).
+import { KanitAlanlari } from "@/app/admin/kurulum/_bilesen/KanitAlanlari";
 import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
 import { ModelViewer3D } from "@/modules/viewer3d/ModelViewer3D";
 import type { Model3D } from "@/modules/viewer3d/katalog";
@@ -248,6 +249,7 @@ export function Yalniz3dFormu({ firma, urun }: { firma: string; urun: string }) 
             <input name={a} maxLength={120} autoComplete="off" className={GIRDI} />
           </label>
         ))}
+        <KanitAlanlari hatalar={{}} />
         <div>
           <button type="submit" disabled={bekliyor} className={ANA_DUGME}>
             {bekliyor ? "Yayınlanıyor…" : "Yayınla"}

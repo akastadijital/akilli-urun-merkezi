@@ -115,7 +115,7 @@ function Durum({ o }: { o: OnayIcerigi }) {
     return (
       <Mesaj
         baslik="Onaylandı"
-        metin={`${o.karar.ad}, ${o.karar.unvan} tarafından ${tarih(o.karar.zaman)} tarihinde onaylandı. Kılavuz yayında; bu bağlantı artık kullanılamaz.`}
+        metin={`${o.karar.ad ? `${o.karar.ad}, ${o.karar.unvan} tarafından ` : ""}${tarih(o.karar.zaman)} tarihinde onaylandı. Kılavuz yayında; bu bağlantı artık kullanılamaz.`}
       />
     );
   }
@@ -123,7 +123,7 @@ function Durum({ o }: { o: OnayIcerigi }) {
     return (
       <Mesaj
         baslik="Değişiklik istendi"
-        metin={`${o.karar.ad}, ${o.karar.unvan} (${tarih(o.karar.zaman)}): ${o.karar.not ?? ""} Kılavuz yayınlanmadı; düzeltilmiş sürüm için yeni bir bağlantı gelecek.`}
+        metin={`${o.karar.ad ? `${o.karar.ad}, ${o.karar.unvan} (${tarih(o.karar.zaman)}): ${o.karar.not ?? ""}` : `${tarih(o.karar.zaman)} tarihinde değişiklik istendi.`} Kılavuz yayınlanmadı; düzeltilmiş sürüm için yeni bir bağlantı gelecek.`}
       />
     );
   }

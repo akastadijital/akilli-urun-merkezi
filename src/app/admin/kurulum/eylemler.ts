@@ -56,6 +56,8 @@ import {
 import { dosyaDenetle, dosyaYukle, kaynakPdfOku } from "@/modules/kurulum/dosya";
 import { firmaFormuDenetle, kilavuzFormuDenetle, urunFormuDenetle, type AlanHatalari, type Dil } from "@/modules/kurulum/form";
 import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
+import { kanitDenetle, kanitMetni } from "@/lib/onay-kaniti";
+import { istanbulBugun } from "@/modules/olcum/huni";
 import { istekOlustur } from "@/modules/onay/deposu";
 import { jetonUret, onayAdresi } from "@/modules/onay/jeton";
 import { paketUyumu } from "@/modules/kurulum/paket-uyum";
@@ -717,6 +719,7 @@ export async function onizlemeGec(_onceki: FormDurumu, fd: FormData): Promise<Fo
  * Adım 7 (ürün başına): onaylayanın adı + unvanı → kilavuz_yayinla (approvals kaydı fonksiyonun içinde).
  * Yayından ÖNCE: damga kayıtlıyla aynı, ürün aktarılmış ve kontrolü bitmiş. Onay metni yalnızca burada, ortama
  * göre kurulur (CANLI dışında "TEST — üretici onayı değildir" öneki; istemciden gelen metne güvenilmez).
+ * Onay bağlantısı kullanılmadığı için kanıt zorunludur ve onay kaydının notuna yazılır (src/lib/onay-kaniti.ts).
  * Ad ve unvan taslağa yazılmaz; yalnızca approvals'a gider. Sonra ürün yayında, 8. adımda (QR).
  * Yeniden denenebilir: kılavuz çekirdekte zaten yayındaysa (önceki deneme yayınlayıp taslağı kaydedemedi)
  * kilavuz_yayinla atlanır, yalnızca taslak tamamlanır (ad/unvan istenmez). Taslak kaydı çakışırsa bir kez
@@ -741,13 +744,15 @@ export async function yayinla(_onceki: FormDurumu, fd: FormData): Promise<FormDu
   if (karar === "yayinla") {
     const ad = metin(fd, "ad");
     const unvan = metin(fd, "unvan");
-    const hatalar = onayDenetle(ad, unvan);
+    const kanit = { kanitYolu: metin(fd, "kanitYolu"), kanitTarihi: metin(fd, "kanitTarihi"), kanit: metin(fd, "kanit") };
+    const hatalar = { ...onayDenetle(ad, unvan), ...kanitDenetle(kanit, istanbulBugun(new Date())) };
     if (hataVar(hatalar)) return { hatalar };
     const y = await kilavuzYayinla({
       urun: once.u.slug,
       dil: once.kilavuz.dil,
       revizyon: once.kilavuz.revizyon,
       onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan),
+      not: kanitMetni(kanit),
     });
     if (!y.tamam) return { hatalar: {}, genel: y.neden };
   }

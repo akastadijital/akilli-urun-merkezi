@@ -126,7 +126,7 @@ const denetle = (girdiler: UyumGirdisi[]) =>
 /** Uyum maddesinin başlığı olması gereken durumu söyler ("üretici tarafından onaylı"); iş listesinde yapılacak iş yazılır. */
 const UYUM_ISI: Record<UyumKodu, string> = {
   kimlik: "Model, seri aralığı ve revizyon tamamlanmalı",
-  onay: "Kılavuzun üretici onayı tamamlanmalı",
+  onay: "Kılavuzun üretici onayı ya da onayın kanıtı tamamlanmalı",
   indirme: "Üreticinin kılavuz PDF'i eklenmeli",
   dil: "Satış yapılan ülkelerin dilleri tamamlanmalı",
   erisim: "Ürün ve kılavuzu yayına alınmalı",

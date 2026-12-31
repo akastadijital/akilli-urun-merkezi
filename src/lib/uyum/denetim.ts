@@ -3,6 +3,7 @@
 // "tamam" = sistemin kendi tarafındaki şart karşılanmış; "eksik" = yayın/satış öncesi kapatılmalı; "uyari" = gözden geçirilmeli.
 import type { Locale } from "@/lib/types";
 import { testOnayiMi } from "@/lib/test-onayi"; // test/deneme onayı üretici onayı sayılmaz (yedek içe aktarmayla aynı kural)
+import { onayKaniti } from "@/lib/onay-kaniti";
 import { dilAdi } from "./diller";
 
 export type UyumDurumu = "tamam" | "uyari" | "eksik";
@@ -82,11 +83,12 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
   {
     const onaysiz = yayinda.filter((k) => !k.onaylayan?.trim());
     const test = yayinda.filter((k) => k.onaylayan && testOnayiMi(k.onaylayan, k.onayNotu));
+    const kanitsiz = yayinda.filter((k) => !onayKaniti(k.onaylayan, k.onayNotu));
     m.push({
       kod: "onay",
       baslik: "Yayındaki kılavuz üretici tarafından onaylı",
       dayanak: "Değişmez kural: üretici onayı olmadan yayın yok",
-      durum: yayinda.length === 0 || onaysiz.length > 0 ? "eksik" : test.length > 0 ? "uyari" : "tamam",
+      durum: yayinda.length === 0 || onaysiz.length > 0 ? "eksik" : test.length > 0 || kanitsiz.length > 0 ? "uyari" : "tamam",
       aciklama:
         yayinda.length === 0
           ? "Yayında kılavuz yok."
@@ -94,7 +96,9 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
             ? `Onay kaydı olmayan yayın: ${onaysiz.map((k) => dilAdi(k.dil)).join(", ")}.`
             : test.length > 0
               ? `Test onayı (üretici onayı değil): ${test.map((k) => dilAdi(k.dil)).join(", ")}.`
-              : `Onaylayan: ${[...new Set(yayinda.map((k) => k.onaylayan))].join(", ")}.`,
+              : kanitsiz.length > 0
+                ? `Kanıtı kayıtlı olmayan onay (onay bağlantısı kullanılmamış): ${kanitsiz.map((k) => dilAdi(k.dil)).join(", ")}.`
+                : `Onaylayan: ${[...new Set(yayinda.map((k) => k.onaylayan))].join(", ")}.`,
     });
   }
 

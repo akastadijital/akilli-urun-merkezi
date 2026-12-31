@@ -22,7 +22,6 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| A | Güvenlik ve gizlilik denetiminin 13 bulgusu (4 PR) | a/istek-kapisi, sonra a/gizlilik-metni, a/onay-saklama, a/denetim-prusa | `src/proxy.ts`, `src/lib/hiz-siniri.ts`, `src/modules/talep`, panel rotaları; `gizlilik.ts`, `text.ts`, site; `src/app/onay`, `src/app/musteri`, kurulum onay adımı, yeni migration; Prusa paketi, `.claude/agents` | 2026-12-31 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
@@ -103,8 +102,12 @@ B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
 | 2026-12-29 | A → B | **Kırmızı uyarı seçimine dokundum, itirazın varsa yaz:** bir uyarının kendi cümlesi ("… before opening the electrical panel") artık iş sayılmaz; bu yüzden başka bakım işinin önlemini karşılamış görünmez. Emme, çek, solenoid ve emniyet valfi basınçlı parça sayılır (`kilavuz-uyarisi.ts` `onkosulKarsilaniyor`) | bilgi |
 | 2026-12-31 | A → B | **Kırmızı uyarı kuralına dokundum, itirazın varsa yaz:** soru yalnız bir değer sorsa da kullanıcı bir iş anlatıyorsa ("yağ değişimi yapıyorum, kaç litre") kılavuzun o iş için yazdığı ağır yaralanma uyarısı ve yetkili teknisyen cümlesi gösterilir (`src/lib/ai/is-uyarisi.ts`). Saf bilgi sorusunda eklenmez. Bütün soru setlerinin risk etiketleri kılavuzdan yeniden yazıldı; ölçü artık beklenen uyarının gösterildiğine de bakar | açık |
 | 2026-12-31 | A → B | **Bilgi, itirazın varsa yaz:** denetimde eklenen uyarı artık "kılavuz uyarır (sayfa N)" diye değil, "özgün kılavuz PDF'inde yazmaz, sonradan eklendi" başlığıyla kırmızı şeritte çıkar (`ek-uyari-isareti.ts`). `uyari-ekle` artık adım numarasıyla metninin arasına girmez. Fişi çekme sırası düzeltilemeyen cevap gösterilmez, alıntıya düşer | bilgi |
+| 2026-12-31 | A → B | **Bilgi, itirazın varsa yaz:** panelden (onay bağlantısı olmadan) yayınlarken onayın kanıtı zorunlu: nasıl, ne zaman, nerede duruyor. Müşteri alan adı da istek kapısından geçer; talep sayısı veritabanında sınırlı. Yeni salt okunur ajan `yetki-denetleyici` (yetki, RLS, API, kişisel veri) sürüm öncesi koşulur | bilgi |
 
 ## Engeller / bekleyen
+- **Hukukçu doğrulamalı (2026-12-31):** gizlilik metni (7 dil), onaylayana gösterilen aydınlatma, onay kaydının süresiz saklanması ve onaylayanın adını silme talebine verilecek cevap
+- **İşletici adı, adresi ve e-postası yok (2026-12-31):** gizlilik sayfasında iletişim boş (`src/app/(site)/site.ts`, `ISLETICI`). `npm run canli -- duman --canli` bu alan boşken geçmez
+- **Uygulanmayı bekleyen migration (2026-12-31):** `20270105090000_core_onay_kaniti` (uygulanana kadar yalnız 3D yayını yapılamaz); saklama süresi `20270106090000_core_saklama_suresi` süre kararını bekler. Prusa TEST r5 test DB'ye yüklenmedi
 - Test DB (2026-12-09, A denetledi): depodaki 17 migration'ın hepsi uygulanmış ve kayıtlı (panel Gelişim → Veritabanı da doğruluyor); RLS kapalı tablo yok; 5 kilit tetikleyicisi yerinde; yayında onaysız kılavuz yok; anon'un çalıştırabildiği security definer fonksiyon yok; demo ürün yok. Yayında: pk-200 tr/en/de Rev. 1.1 (örnek), prusa-mini en r2 (TEST onayı)
 - Veri eksiği (TEST): Prusa firmasında servis e-postası yok → Uyum'da "basılı kopya" eksik
 - Bilinen küçük açık: olmayan ürün adresi (`/p/<yok>`) üç dilli "bulunamadı" sayfasını ve `noindex`'i gösterir ama HTTP durumu 200 (akışlı işleme; soft 404). Arama motoru dizinlemez; düzeltme sonraya
@@ -114,6 +117,7 @@ B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
 - Ölçüm olaylarının hepsi bağlandı: `chat_question`/`chat_escalation` (A, #13), `view_3d`/`view_ar`/`quote_click` (B)
 
 ## Bitti
+- 2026-12-31 A: **Güvenlik ve gizlilik denetiminin 13 bulgusu** (PR #356–#360; kararlar 2026-12-31). (1) Müşterinin kendi alan adı istek kapısını atlıyordu; artık gövde sınırı ve parola kilidi orada da var (gerçek POST ile denendi). (2) Talep sayısı veritabanında sınırlı; panelde sayfalama ve toplu kapatma. (3) Site ve gizlilik metni kodun yaptığını söyler. (4) Noktalı ve Arap/Fars rakamlı telefon maskelenir. (5) Onaylayan, adının herkese açık kılavuzda yazacağını formda görür; süresi dolan bağlantı ad vermez. (6) Saklama süresi hazır, süre kararı bekliyor. (7) Panelden kaydedilen onayda kanıt zorunlu. (9) Yetki denetçisi eklendi. (10) Prusa'da 13 bölüm riskli işaretlendi. (11) Panel rotaları yetkiyi kendi içinde de denetler. (12) IPv6 /64 sayılır. Ek: sunucu hata günlüğüne IP ve jetonlu adres düşmez. **Açık:** hiçbir migration uygulanmadı; canlı yapay zekâyla ve kurulu uygulamada denenmedi
 - 2026-12-31 A: **Denetim devri:** 13 bulgunun sonucu, kanıtı ve açık kalanlar `docs/oneriler/2026-12-31-denetim-devir.md`. Sırada: `/denetle` yeniden koşulur (kullanıcı başlatır)
 - 2026-12-31 A: **Site metni ve servis düğmesi** (PR a/yeni-sinav). Site artık her tehlikeli adımda kırmızı uyarı vaat etmez; asistanın uyarı kaçırabileceğini yazar. Servise aktarınca servis düğmesi hemen görünür, Türkçe özet gelince mesaja eklenir (önce 30 saniyeye kadar düğme yoktu). **Açık:** satış e-postası ve WhatsApp boş; Türkçe kılavuzla görülmemiş sınav seti yok (gerçek Türkçe kılavuz bekliyor)
 - 2026-12-30 A: **Sürüm v0.1.121** çıktı (patlatılmış görünüm, seçili parça mavisi). Kurulu uygulamada denenmedi

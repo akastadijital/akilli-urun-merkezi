@@ -39,6 +39,15 @@ const KANIT: Record<string, Record<SayfaDili, RegExp>> = {
     es: /el idioma en que escribe/,
     ar: /اللغة التي تكتب بها/,
   },
+  "onaylayanın adı herkese açık yazar": {
+    tr: /HTML kopyasında ve güvenlik föyünde yazar; bunları ürün sayfasını açan herkes/,
+    en: /HTML copy of the manual and in the safety sheet; anyone/,
+    de: /HTML-Fassung der Betriebsanleitung und im Sicherheitsblatt; beide kann jeder/,
+    fr: /copie HTML de la notice et dans la fiche de sécurité, visibles par toute personne/,
+    it: /copia HTML del manuale e nella scheda di sicurezza, visibili a chiunque/,
+    es: /copia HTML del manual y en la hoja de seguridad, visibles para cualquiera/,
+    ar: /نسخة HTML من الدليل وفي ورقة السلامة/,
+  },
   "yapay zekâ hizmeti AB dışında olabilir": {
     tr: /Avrupa Birliği dışındaki sunucularda/,
     en: /outside the European Union/,
