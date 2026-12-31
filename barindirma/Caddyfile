@@ -24,6 +24,9 @@
 		header_up -CF-Connecting-IP
 		header_up -X-Vercel-Forwarded-For
 		header_up -X-Real-IP
+		# Ülke başlığını bu kurulumda kimse yazmaz: gelen değer istemcinindir. Ülke raporda boş kalır, sahte olmaz.
+		header_up -CF-IPCountry
+		header_up -X-Vercel-IP-Country
 	}
 }
 

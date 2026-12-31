@@ -143,12 +143,12 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
   // 5. Makinenin ömrü boyunca, en az 10 yıl çevrimiçi; eski revizyonlar erişilebilir
   m.push({
     kod: "erisim",
-    baslik: "En az 10 yıl kalıcı adres; eski revizyonlar erişilebilir",
+    baslik: "Kalıcı adres; eski revizyonlar erişilebilir",
     dayanak: "2023/1230 Md. 10(7)",
     durum: g.urun.durum === "published" && yayinda.length > 0 ? "tamam" : "eksik",
     aciklama:
       g.urun.durum === "published" && yayinda.length > 0
-        ? `/p/${g.urun.slug} adresi veritabanında kilitli (değiştirilemez, silinemez); ${eski.length} eski revizyon onayıyla erişilebilir.`
+        ? `/p/${g.urun.slug} adresi veritabanında kilitli (değiştirilemez, silinemez); onaylı ${eski.length} eski revizyon erişilebilir. En az 10 yıl yayında kalması hizmet sözleşmesine ve alan adının yenilenmesine bağlıdır; bu denetim süreyi doğrulamaz.`
         : "Ürün yayında değil: QR açıldığında kılavuz görünmez.",
   });
 

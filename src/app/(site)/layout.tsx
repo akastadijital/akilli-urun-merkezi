@@ -20,7 +20,7 @@ const barlowDar = Barlow_Condensed({
 });
 
 const ACIKLAMA =
-  "Makinenize tek kalıcı QR: kullanıcının dilinde, 2023/1230'a uygun dijital kılavuz ve yalnızca kılavuzdan, sayfa numarasıyla cevap veren servis asistanı.";
+  "Makinenize tek kalıcı QR: kullanıcının dilinde, onayladığınız son kılavuz ve yalnızca kılavuzdan, sayfa numarasıyla cevap veren servis asistanı.";
 
 export const metadata: Metadata = {
   ...(SITE_URL ? { metadataBase: new URL(SITE_URL) } : {}),
@@ -71,8 +71,8 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       <footer className="border-t border-[var(--cizgi)] text-sm text-[var(--grafit-2)]">
         <div className="mx-auto grid max-w-6xl gap-4 px-5 py-8 md:grid-cols-[1fr_auto]">
           <p className="max-w-prose">
-            {MARKA}. Makine kullanıcısından ad, telefon veya e-posta almıyoruz; sayfa yalnızca oturum, ürün kodu ve dil
-            bilgisini sayar. Servise yazışma kullanıcının kendi WhatsApp&apos;ından ya da e-postasından yapılır.
+            {MARKA}. Makine kullanıcısından ad, telefon veya e-posta almıyoruz; sayfa rastgele bir oturum numarası, ürün,
+            dil, ülke kodu ve yapılan işlemi kaydeder. Servise yazışma kullanıcının kendi WhatsApp&apos;ından ya da e-postasından yapılır.
           </p>
           <p>
             <Link href={ORNEK_YOL} className="underline underline-offset-2 hover:text-[var(--grafit)]">
