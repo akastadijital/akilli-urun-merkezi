@@ -19,7 +19,7 @@ type Ek = { kaynakDil?: string; kaynakRevizyon?: string };
 
 const aktar = (p: unknown) => d.query("select public.kilavuz_aktar($1::jsonb, '{}'::jsonb)", [JSON.stringify(p)]);
 const yayinla = (dil: string, rev: string) =>
-  d.query("select public.kilavuz_yayinla($1, $2, $3, $4, null)", ["ceviri-urun", dil, rev, "TEST"]);
+  d.query("select public.kilavuz_yayinla($1, $2, $3, $4, null)", ["ceviri-urun", dil, rev, "TEST — üretici onayı değildir"]);
 const durum = async (dil: string, rev: string) =>
   (await d.query<{ status: string }>(
     "select m.status from manuals m join products p on p.id = m.product_id where p.slug = 'ceviri-urun' and m.locale = $1 and m.revision = $2",

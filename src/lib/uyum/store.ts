@@ -10,7 +10,7 @@ interface KilavuzSatiri {
   revision: string;
   status: UyumKilavuzu["durum"];
   pdf_url: string | null;
-  approvals: { approved_by: string; note?: string | null; approved_at?: string }[] | null;
+  approvals: { approved_by: string; note?: string | null; approved_at?: string; request_id?: string | null }[] | null;
 }
 interface UrunSatiri {
   slug: string;
@@ -44,7 +44,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
     let q = db
       .from("products")
       .select(
-        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies${secenek.firma === undefined ? "" : "!inner"}(slug, name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(approved_by, note, approved_at))`,
+        `slug, name, model, serial_range, status, ${istege.map((a) => `${a}, `).join("")}companies${secenek.firma === undefined ? "" : "!inner"}(slug, name, service_email, service_whatsapp), manuals(id, locale, revision, status, pdf_url, approvals(*))`,
       )
       .is("demo_until", null);
     if (secenek.slug !== undefined) q = q.eq("slug", secenek.slug);
@@ -81,6 +81,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
             onaylayan: k.approvals?.[0]?.approved_by ?? null,
             onayNotu: k.approvals?.[0]?.note ?? null,
             onayZamani: k.approvals?.[0]?.approved_at ?? null,
+            onayBaglantisi: Boolean(k.approvals?.[0]?.request_id),
             parcaSayisi,
             riskliParca,
           };

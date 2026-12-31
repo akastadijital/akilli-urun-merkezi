@@ -1,7 +1,18 @@
 "use client";
 // Sahip: A. Onay başka yoldan alındıysa kanıt alanları (sihirbaz 7. adım, çeviri, yalnız 3D). Kural sunucuda: src/lib/onay-kaniti.ts
 import { KANIT_YOLLARI } from "@/lib/onay-kaniti";
+import { MUREKKEP } from "../../_panel/stil";
 import { Alan, GIRDI, alanAria } from "./alanlar";
+
+/** Üretici bu içeriği reddetti: onay formunun yerine neden. */
+export function PanelKapali({ engel }: { engel: string }) {
+  return (
+    <section aria-label="Panelden yayın kapalı">
+      <h2 className={`text-lg font-semibold ${MUREKKEP}`}>Onay buradan kaydedilemez</h2>
+      <p className={`mt-1 text-[15px] break-words ${MUREKKEP}`}>{engel}</p>
+    </section>
+  );
+}
 
 export function KanitAlanlari({ hatalar }: { hatalar: Record<string, string> }) {
   return (

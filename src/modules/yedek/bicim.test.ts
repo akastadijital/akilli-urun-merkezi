@@ -5,7 +5,7 @@ import {
   YEDEK_BICIMI,
   YEDEK_SURUMU,
   adresleriCevir,
-  geriYuklemeNotu,
+  asilOnay,
   kilavuzSirasi,
   yedekDenetle,
   yedekDosyaAdi,
@@ -155,12 +155,17 @@ describe("kilavuzSirasi: çeviriler", () => {
   });
 });
 
-describe("geriYuklemeNotu / yedekDosyaAdi", () => {
-  it("asıl notu korur, iz ekler", () => {
-    expect(geriYuklemeNotu({ onaylayan: "A", not: "tamam", tarih: "T" })).toBe(
-      "tamam [yedekten geri yüklendi; asıl onay: T]",
-    );
-    expect(geriYuklemeNotu({ onaylayan: "A", not: null, tarih: "T" })).toBe("[yedekten geri yüklendi; asıl onay: T]");
+describe("asilOnay / yedekDosyaAdi", () => {
+  it("tarih ve not aynen kalır; eski yedekteki izden asıl tarih okunur", () => {
+    expect(asilOnay({ onaylayan: "A", not: "tamam", tarih: "2026-12-08" })).toEqual({ tarih: "2026-12-08", not: "tamam" });
+    const iz = (t: string) => `[yedekten geri yüklendi; asıl onay: ${t}]`;
+    expect(asilOnay({ onaylayan: "A", not: `tamam ${iz("2026-12-01")} ${iz("2026-12-05")}`, tarih: "2026-12-08" })).toEqual({ tarih: "2026-12-01", not: "tamam" });
+    expect(asilOnay({ onaylayan: "A", not: iz("bozuk"), tarih: "2026-12-08" })).toEqual({ tarih: "2026-12-08", not: null });
+  });
+  it("bağlantı onayının kanıtı geri yüklemede kaybolmaz, ikinci yedekte de durur", () => {
+    const bir = asilOnay({ onaylayan: "A", not: "Uygundur", tarih: "2026-12-08", baglanti: true });
+    expect(bir.not).toBe("Kanıt: üretici onay bağlantısı (yedekteki bilgiye göre; kaydı kaynak ortamda, burada doğrulanamaz). Uygundur");
+    expect(asilOnay({ onaylayan: "A", ...bir })).toEqual(bir);
   });
   it("dosya adı tarih-saat taşır", () => {
     expect(yedekDosyaAdi(new Date("2026-12-08T14:05:00Z"))).toBe("urun-merkezi-yedek-2026-12-08-1405.zip");

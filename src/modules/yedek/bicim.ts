@@ -9,6 +9,7 @@ import { GLB_YOLU } from "@/lib/glb-yolu";
 import { BAYI_KODU } from "@/modules/bayi/metin";
 import { gtinGecerli } from "@/lib/gs1/gtin";
 import type { Paket } from "@/lib/manual/paket";
+import { YEDEK_BAGLANTI_KANITI } from "@/lib/onay-kaniti";
 
 export const YEDEK_BICIMI = "aum-yedek";
 export const YEDEK_SURUMU = 1;
@@ -29,7 +30,8 @@ export type KilavuzDurumu = "draft" | "published" | "superseded";
 
 export interface YedekKilavuz {
   durum: KilavuzDurumu;
-  onay: { onaylayan: string; not: string | null; tarih: string } | null;
+  /** baglanti: üretici kaynak ortamda kendi onay bağlantısından onayladı (jeton kaydı yedeğe girmez). */
+  onay: { onaylayan: string; not: string | null; tarih: string; baglanti?: boolean } | null;
   /** kilavuz_aktar'ın girdisiyle aynı biçim */
   paket: Paket;
   /** Bu revizyonun verildiği makineler (deliveries). İsteğe bağlı: eski yedeklerde yok. */
@@ -204,6 +206,8 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
         }
         if (k.durum !== "draft" && !(nesne(k.onay) && metin(k.onay.onaylayan))) {
           ekle(`${u.slug} ${kil.dil}/${kil.revizyon}: yayınlanmış kılavuzun onay kaydı yok; içeri alınmaz.`);
+        } else if (k.durum !== "draft" && Number.isNaN(Date.parse(String((k.onay as Record<string, unknown>).tarih)))) {
+          ekle(`${u.slug} ${kil.dil}/${kil.revizyon}: onay tarihi okunamadı; içeri alınmaz.`);
         }
       }
     }
@@ -316,10 +320,19 @@ export function kilavuzSirasi(
   );
 }
 
-/** Onay notu: asıl not korunur, geri yükleme izi eklenir (asıl onay tarihi dahil). */
-export function geriYuklemeNotu(onay: NonNullable<YedekKilavuz["onay"]>): string {
-  const iz = `[yedekten geri yüklendi; asıl onay: ${onay.tarih}]`;
-  return onay.not ? `${onay.not} ${iz}` : iz;
+const ESKI_IZ = /\s*\[yedekten geri yüklendi; asıl onay: ([^\]]+)\]/g;
+
+/**
+ * Geri yüklenecek onayın asıl tarihi ve notu. Eski sürümler tarihi geri yükleme günü yazıp aslını nota ekliyordu:
+ * ilk iz asıl tarihtir. Bağlantıyla verilmiş onayın kanıtı nota geçer (bağlantı kaydı kaynak ortamda kalır).
+ */
+export function asilOnay(onay: NonNullable<YedekKilavuz["onay"]>): { tarih: string; not: string | null } {
+  const iz = [...(onay.not ?? "").matchAll(ESKI_IZ)][0]?.[1];
+  const not = (onay.not ?? "").replace(ESKI_IZ, "").trim();
+  return {
+    tarih: iz && !Number.isNaN(Date.parse(iz)) ? iz : onay.tarih,
+    not: (onay.baglanti === true ? `${YEDEK_BAGLANTI_KANITI} ${not}`.trim() : not) || null,
+  };
 }
 
 export interface Rapor {

@@ -64,6 +64,8 @@ const ALAN: Record<string, string> = {
   active: "Açık",
   approved_by: "Onaylayan",
   approved_at: "Onay zamanı",
+  request_id: "Onay bağlantısı kaydı",
+  restored_at: "Yedekten geri yüklenme",
   note: "Not",
   section_title: "Bölüm başlığı",
   title: "Başlık",

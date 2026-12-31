@@ -5,8 +5,9 @@ import { useActionState, useEffect, useRef, useState, startTransition, type Form
 import { yon } from "@/lib/i18n";
 import type { Metinler } from "@/modules/ceviri/oge";
 import { onaylayanMetni } from "@/modules/kurulum/onay";
-import { KanitAlanlari } from "@/app/admin/kurulum/_bilesen/KanitAlanlari";
+import { KanitAlanlari, PanelKapali } from "@/app/admin/kurulum/_bilesen/KanitAlanlari";
 import type { IstekOzeti } from "@/modules/onay/deposu";
+import { panelEngeli } from "@/modules/onay/engel";
 import { Alan, alanAria, ANA_DUGME, DOSYA, GenelHata, GIRDI, IKINCIL_DUGME, useFormGonder } from "../../../../kurulum/_bilesen/alanlar";
 import { BOS_DURUM } from "../../../../kurulum/_bilesen/durum";
 import { masaustu } from "../../../../_panel/masaustu";
@@ -315,6 +316,7 @@ export function OnayBolumu({
   const y = useFormGonder(ceviriYayinla);
   const [ad, setAd] = useState("");
   const [unvan, setUnvan] = useState("");
+  const engel = istek && panelEngeli(istek);
   return (
     <div className="mt-8 flex max-w-xl flex-col gap-8">
       <form onSubmit={b.onSubmit} noValidate className="flex flex-col gap-3">
@@ -343,7 +345,7 @@ export function OnayBolumu({
           </button>
         </div>
       </form>
-      <form onSubmit={y.onSubmit} noValidate className="flex flex-col gap-4">
+      {engel ? <PanelKapali engel={engel} /> : <form onSubmit={y.onSubmit} noValidate className="flex flex-col gap-4">
         <Gizli a={adres} />
         <h3 className={`text-[15px] font-semibold ${MUREKKEP}`}>Ya da onayı burada kaydedin</h3>
         <GenelHata durum={y.durum} />
@@ -360,7 +362,7 @@ export function OnayBolumu({
             {y.bekliyor ? "Yayınlanıyor…" : "Yayınla"}
           </button>
         </div>
-      </form>
+      </form>}
     </div>
   );
 }

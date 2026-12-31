@@ -4,7 +4,6 @@
 export const KANIT_YOLLARI = ["E-posta", "İmzalı belge", "WhatsApp yazışması", "Toplantı", "Telefon"] as const;
 
 const ONEK = "Kanıt: ";
-const BAGLANTI_EKI = "(onay bağlantısıyla)";
 const EN_AZ = 10;
 const EN_COK = 500;
 
@@ -32,8 +31,20 @@ export function kanitDenetle(g: KanitGirdisi, bugun: string): Record<string, str
 /** Onay kaydının notuna yazılan metin. */
 export const kanitMetni = (g: KanitGirdisi): string => `${ONEK}${g.kanitYolu}, ${g.kanitTarihi}. ${sade(g.kanit)}`;
 
+/** Yedekten dönen bağlantı onayının notu: bağlantı kaydı kaynak ortamda kalır. Panelden bu biçimde not yazılamaz (kanitMetni, veritabanı). */
+export const YEDEK_BAGLANTI_KANITI = "Kanıt: üretici onay bağlantısı (yedekteki bilgiye göre; kaydı kaynak ortamda, burada doğrulanamaz).";
+
+/** Veritabanının kabul ettiği biçim (20270107090000): "Kanıt: <nasıl>, <YYYY-AA-GG>. <nerede>". Komut satırı bununla denetler. */
+export const kanitNotuGecerli = (not: string | null | undefined): boolean => /^Kanıt: .+, \d{4}-\d\d-\d\d\. .{10,}/.test(not ?? "");
+
+export interface OnayKaydi {
+  not: string | null | undefined;
+  /** approvals.request_id dolu: üretici kendi onay bağlantısından onayladı. Ada yazılan söz kanıt sayılmaz. */
+  baglanti: boolean;
+}
+
 /** Onay kaydının kanıtı; üretici onay bağlantısını kullandıysa bağlantının kendisi. Kayıt yoksa null. */
-export function onayKaniti(onaylayan: string | null | undefined, not: string | null | undefined): string | null {
-  if (onaylayan?.trimEnd().endsWith(BAGLANTI_EKI)) return "Kanıt: üretici onay bağlantısı";
-  return not?.startsWith(ONEK) ? not : null;
+export function onayKaniti(k: OnayKaydi): string | null {
+  if (k.baglanti) return "Kanıt: üretici onay bağlantısı";
+  return k.not?.startsWith(ONEK) ? k.not : null;
 }

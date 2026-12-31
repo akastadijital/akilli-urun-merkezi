@@ -212,7 +212,8 @@ export async function veritabaniYedegi(
       "ord",
     ]),
     oku(sb, "error_codes", "manual_id, code, meaning, cause, solution_steps, page", ["manual_id", "code"]),
-    oku(sb, "approvals", "manual_id, approved_by, approved_at, note", ["manual_id", "approved_at"]),
+    // Bütün sütunlar: request_id (core_onay_veritabani) uygulanmamış ortamda yoktur, yedek yine alınır.
+    oku(sb, "approvals", "*", ["manual_id", "approved_at"]),
     oku(sb, "kurulum_taslagi", "firma_slug, adim, veri", ["firma_slug"]),
     ]),
   ]);
@@ -270,7 +271,7 @@ export async function veritabaniYedegi(
           return {
             durum,
             onay: ilkOnay
-              ? { onaylayan: s(ilkOnay.approved_by), not: sn(ilkOnay.note), tarih: s(ilkOnay.approved_at) }
+              ? { onaylayan: s(ilkOnay.approved_by), not: sn(ilkOnay.note), tarih: s(ilkOnay.approved_at), ...(ilkOnay.request_id ? { baglanti: true } : {}) }
               : null,
             paket,
             ...(teslim.has(s(k.id)) ? { teslimler: teslim.get(s(k.id)) } : {}),

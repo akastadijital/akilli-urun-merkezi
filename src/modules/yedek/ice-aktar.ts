@@ -11,7 +11,7 @@ import { yayinOnegi } from "./disa-aktar";
 import {
   adresleriCevir,
   bosRapor,
-  geriYuklemeNotu,
+  asilOnay,
   kilavuzSirasi,
   TAS_PLAKA_ALANLARI,
   yedekDenetle,
@@ -33,6 +33,16 @@ const hataMetni = (e: unknown): string => {
   const m = (e as { message?: unknown } | null)?.message;
   return typeof m === "string" && m ? m : "bilinmeyen hata";
 };
+
+/**
+ * asil_tarih'i tanımayan (eski) veritabanında onaylı kılavuz alınmaz: yarım kalan taslak, sonraki yüklemede "zaten var" sayılırdı.
+ * Geçersiz ürün adıyla yoklanır: yeni fonksiyon "urunSlug geçersiz" der, hiçbir şey yazılmaz.
+ */
+async function onayFonksiyonuEksik(sb: SupabaseClient, y: Yedek): Promise<boolean> {
+  if (!y.firmalar.some((f) => f.urunler.some((u) => u.kilavuzlar.some((k) => k.durum !== "draft")))) return false;
+  const r = await sb.rpc("kilavuz_yayinla", { urun: "-", dil: "", revizyon: "", onaylayan: "", not_: null, asil_tarih: y.olusturma });
+  return r.error?.code === "PGRST202";
+}
 
 /** Zip'i açar; yedek.json'u ve dosyaları döndürür. Hatalı/bomba zip için Türkçe neden. */
 export function zipAc(
@@ -291,6 +301,13 @@ async function teslimleriEkle(sb: SupabaseClient, kilavuzId: string, k: YedekKil
   }
 }
 
+/** Onayı yazılamayan kılavuzun az önce eklenen taslağı geri alınır; yoksa yedek yeniden yüklendiğinde "zaten var" diye atlanır. */
+async function yarimSil(sb: SupabaseClient, aktarilan: unknown, e: { message: string }): Promise<Error> {
+  const id = (aktarilan as { kilavuz_id?: string } | null)?.kilavuz_id;
+  const g = id ? await sb.from("manuals").delete().eq("id", id).eq("status", "draft") : null;
+  return new Error(`alınmadı: ${e.message}${g?.error ? " (yarım kalan taslak silinemedi; panelden kontrol edin)" : ""}`);
+}
+
 async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: string, u: YedekUrun, r: Rapor) {
   const testOrtami = ortamBilgisi().ortam === "TEST";
   const adimlar = kilavuzSirasi(u.kilavuzlar, await hedefYayinlilar(sb, urunId));
@@ -339,15 +356,17 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
       if (a.error) throw a.error;
       if (yol2 !== "taslak") {
         if (!k.onay) throw new Error("onay kaydı yok");
+        const asil = asilOnay(k.onay);
         if (yol2 === "yayinla") {
           const y = await sb.rpc("kilavuz_yayinla", {
             urun: u.slug,
             dil,
             revizyon: rev,
             onaylayan: k.onay.onaylayan,
-            not_: geriYuklemeNotu(k.onay),
+            not_: asil.not,
+            asil_tarih: asil.tarih,
           });
-          if (y.error) throw y.error;
+          if (y.error) throw await yarimSil(sb, a.data, y.error);
         } else {
           // Eski sürüm: onay kaydı + "superseded"; hedefteki yayına dokunulmaz.
           const o = await sb.rpc("kilavuz_eskit", {
@@ -355,9 +374,10 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
             dil,
             revizyon: rev,
             onaylayan: k.onay.onaylayan,
-            not_: geriYuklemeNotu(k.onay),
+            not_: asil.not,
+            asil_tarih: asil.tarih,
           });
-          if (o.error) throw o.error;
+          if (o.error) throw await yarimSil(sb, a.data, o.error);
         }
       }
       r.kilavuzYeni++;
@@ -426,6 +446,8 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
   }
   const { yedek, hatalar } = yedekDenetle(ham);
   if (!yedek) return { tamam: false, neden: hatalar.join(" ") };
+
+  if (await onayFonksiyonuEksik(sb, yedek)) return { tamam: false, neden: "Hiçbir şey yüklenmedi: migration uygulanmamış (20270107090000_core_onay_veritabani)." };
 
   const r = bosRapor();
   try {
