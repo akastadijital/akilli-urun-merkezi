@@ -1,6 +1,6 @@
 # "3D, AR ve taş showroom" denetimi (1a43112): 15 bulgunun sonucu
 
-Denetimin kararı REDDEDİLDİ idi. Her bulgu önce kodda doğrulandı; geçersiz çıkan yok. "Düzeldi" = düzeltmesi yazıldı ve testi eski kodda düşüp yenisinde geçti. **PR'lar birleşmedi, iki migration hiçbir veritabanına uygulanmadı, yeni sürüm çıkmadı:** düzeltmelerin hiçbiri TEST'te ya da kurulu uygulamada denenmedi.
+Denetimin kararı REDDEDİLDİ idi. Her bulgu önce kodda doğrulandı; geçersiz çıkan yok. "Düzeldi" = düzeltmesi yazıldı ve testi eski kodda düşüp yenisinde geçti. PR'lar birleşti (sürüm v0.1.125) ve iki migration 2026-12-31'de TEST'e uygulandı. TEST'te denenen: veritabanı kilitleri (onaysız model, parça adı ve kanıtsız stok reddedildi), anon yetkileri ve taş plakası sayfasında gizlenen stok ile fiyat. **Denenmedi:** panelde 3D onayı ve taş bildirimi girme, yeni ekranlar.
 
 | No | Önem | Sonuç | Ne değişti | Kanıt | PR |
 | --- | --- | --- | --- | --- | --- |
