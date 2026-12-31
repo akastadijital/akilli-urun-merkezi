@@ -12,8 +12,8 @@
   },
   "kilavuz": {
     "dil": "de",
-    "revizyon": "Rev. 1.1 (BEISPIEL)",
-    "yayinTarihi": "2026-12-08",
+    "revizyon": "Rev. 1.2 (BEISPIEL)",
+    "yayinTarihi": "2026-12-31",
     "pdfUrl": "https://ornek.test/pk-200-kilavuz-de.pdf"
   },
   "parcalar": [
@@ -23,8 +23,7 @@
       "sayfaBitis": 8,
       "metin": "BEISPIELTEXT. Wischen Sie die Bandoberfläche am Schichtende mit einem feuchten Tuch ab. Verwenden Sie keine Lösungsmittel oder scheuernden Reiniger. Stellen Sie vor der Reinigung sicher, dass die Maschine vollständig stillsteht.",
       "parcaEtiketi": "konveyor",
-      "risk": false,
-      "riskGozdenGecirildi": "yapay-zeka"
+      "risk": true
     },
     {
       "baslik": "BEISPIEL: Wartung des Drucksensors",
@@ -73,14 +72,14 @@
       "kod": "E-12",
       "anlam": "Bandstau (Band blockiert)",
       "olasiNeden": "Produktreste auf dem Band oder falsche Produktlänge",
-      "cozumAdimlari": "Maschine stoppen und Energie sperren (LOTO); Reste entfernen; Band von Hand drehen und prüfen; Sperre aufheben und neu starten.",
+      "cozumAdimlari": "Maschine stoppen und Energie sperren (LOTO); Produktreste entfernen; Band von Hand drehen und prüfen, dass es frei läuft; Sperre erst aufheben und neu starten, nachdem sich alle entfernt haben; wenn der Fehler erneut auftritt, den autorisierten Service rufen.",
       "sayfa": 20
     },
     {
       "kod": "E-07",
       "anlam": "Heizelementtemperatur hat den Grenzwert überschritten",
       "olasiNeden": "Ausfall des Temperatursensors oder unzureichende Kühlung",
-      "cozumAdimlari": "Abkühlen lassen; Alarm zurücksetzen; bei Fortbestehen eine Fachkraft kontaktieren.",
+      "cozumAdimlari": "Keine heißen Oberflächen berühren, bis das Heizelement abgekühlt ist; Alarm nach dem Abkühlen am Bedienfeld zurücksetzen; bleibt der Alarm bestehen, eine Fachkraft kontaktieren.",
       "sayfa": 21
     }
   ]

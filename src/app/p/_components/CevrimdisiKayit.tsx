@@ -60,6 +60,17 @@ const METIN: Record<SayfaDili, { hazir: string; uyari: string; ulasilamiyor: str
   },
 };
 
+/** Kılavuzu olmayan (yalnız 3D/AR) sayfada: kaydedilmiş bir kılavuzdan söz edilmez. */
+const KILAVUZSUZ: Record<SayfaDili, string> = {
+  tr: "Bağlantı yok. Bu sayfanın cihazda kayıtlı kopyası gösteriliyor; güncel olmayabilir. Bağlanınca sayfayı yenileyin.",
+  en: "No connection. Showing the copy of this page saved on your device; it may be out of date. Reload when connected.",
+  de: "Keine Verbindung. Angezeigt wird die auf Ihrem Gerät gespeicherte Kopie dieser Seite; sie ist möglicherweise nicht aktuell. Bei Verbindung neu laden.",
+  fr: "Pas de connexion. La copie de cette page enregistrée sur votre appareil est affichée ; elle n’est peut-être pas à jour. Rechargez la page une fois connecté.",
+  it: "Nessuna connessione. Viene mostrata la copia di questa pagina salvata sul dispositivo; potrebbe non essere aggiornata. Ricarichi la pagina quando è connesso.",
+  es: "Sin conexión. Se muestra la copia de esta página guardada en su dispositivo; puede no estar actualizada. Vuelva a cargar la página cuando tenga conexión.",
+  ar: "لا يوجد اتصال. تُعرض نسخة هذه الصفحة المحفوظة على جهازك، وقد لا تكون محدّثة. أعد تحميل الصفحة عند عودة الاتصال.",
+};
+
 /** Ürün sayfasının en üstündeki boş yuvanın id'si: çevrimdışı uyarı çubuğu buraya çizilir. */
 export const CEVRIMDISI_YUVA = "cevrimdisi-yuva";
 
@@ -74,7 +85,7 @@ function portalla(dugum: React.ReactElement) {
   return yuva ? createPortal(dugum, yuva) : dugum;
 }
 
-export function CevrimdisiKayit({ locale, adresler }: { locale: SayfaDili; adresler: string[] }) {
+export function CevrimdisiKayit({ locale, adresler, kilavuzVar }: { locale: SayfaDili; adresler: string[]; kilavuzVar: boolean }) {
   const [hazir, setHazir] = useState(false);
   const [durum, setDurum] = useState<BaglantiDurumu>("cevrimici");
   const anahtar = adresler.join("|");
@@ -153,13 +164,13 @@ export function CevrimdisiKayit({ locale, adresler }: { locale: SayfaDili; adres
         data-testid="cevrimdisi-uyari"
         className="sticky top-0 z-50 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden"
       >
-        {durum === "cevrimdisi" ? t.uyari : t.ulasilamiyor}
+        {!kilavuzVar ? KILAVUZSUZ[locale] : durum === "cevrimdisi" ? t.uyari : t.ulasilamiyor}
       </p>
     ) : null;
   return (
     <>
       {cubuk && portalla(cubuk)}
-      {hazir && durum === "cevrimici" && (
+      {hazir && kilavuzVar && durum === "cevrimici" && (
         <p data-testid="cevrimdisi-hazir" className="text-center text-xs text-fg-muted print:hidden">
           {t.hazir}
         </p>

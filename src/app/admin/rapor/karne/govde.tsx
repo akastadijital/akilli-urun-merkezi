@@ -19,7 +19,7 @@ export async function uyumOku(firma: string): Promise<UyumGirdisi[] | null> {
   const db = getServiceSupabase();
   if (!db) return null;
   try {
-    return await supabaseUyumGirdileri(db, { firma });
+    return await supabaseUyumGirdileri(db, { firma, kilavuzsuzlar: true });
   } catch (e) {
     console.error("karne uyum verisi okunamadı:", e instanceof Error ? e.message : e);
     return null;

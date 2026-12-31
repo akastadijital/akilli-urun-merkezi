@@ -78,7 +78,10 @@ type Dict = {
   contactService: string;
   serviceMessage: (product: string, model: string) => string;
   chooseProduct: string;
+  /** Kılavuzu bizde olmayan ya da henüz yayınlanmamış ürün */
   noManual: string;
+  requestManual: string;
+  requestManualMessage: (product: string, model: string) => string;
   /** Sayfa içi kılavuz okuyucu */
   contents: string;
   page: string;
@@ -107,7 +110,7 @@ export const dict: Record<SayfaDili, Dict> = {
     safetySheet: "Güvenlik föyü (yazdır)",
     safetyHead: "Güvenlik uyarısı",
     safetyGeneral:
-      "Bakım, temizlik veya arıza gidermeden önce makineyi durdurun ve enerjisini kilitleyin (LOTO). Elektrik, basınç, sıcak yüzey, hareketli parça ve emniyet donanımı işlerini yalnızca yetkili teknisyen yapar.",
+      "Bakım, temizlik veya arıza gidermeden önce makineyi durdurun ve enerjisini kilitleyin (LOTO). Elektrik, basınç, sıcak yüzey, hareketli parça ve emniyet donanımı işlerini yalnızca yetkili teknisyen yapar. Emniyet donanımını devre dışı bırakmayın.",
     previousRevisions: "Önceki revizyonlar",
     documents: "Belgeler",
     manualOtherLanguage: (l) => `Bu dilde kılavuz henüz yok; kılavuzun dili: ${l}.`,
@@ -120,7 +123,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Servise ulaşın",
     serviceMessage: (p, m) => `Merhaba, ${p} (${m}) için servis desteği istiyorum.`,
     chooseProduct: "Ürününüzü seçin",
-    noManual: "Bu ürünün kılavuzu henüz yayında değil.",
+    noManual: "Bu sayfada kullanım kılavuzu yok. Makineyi kullanmadan önce üreticinin kılavuzunu okuyun.",
+    requestManual: "Kılavuzu iste",
+    requestManualMessage: (p, m) => `Merhaba, ${p} (${m}) için kullanım kılavuzunu istiyorum.`,
     contents: "İçindekiler",
     page: "Sayfa",
     errorCodes: "Hata kodları",
@@ -145,7 +150,7 @@ export const dict: Record<SayfaDili, Dict> = {
     safetySheet: "Safety sheet (print)",
     safetyHead: "Safety warning",
     safetyGeneral:
-      "Before maintenance, cleaning or troubleshooting, stop the machine and lock out its energy (LOTO). Work on electricity, pressure, hot surfaces, moving parts and safety devices must only be done by a qualified technician.",
+      "Before maintenance, cleaning or troubleshooting, stop the machine and lock out its energy (LOTO). Work on electricity, pressure, hot surfaces, moving parts and safety devices must only be done by a qualified technician. Do not disable safety devices.",
     previousRevisions: "Previous revisions",
     documents: "Documents",
     manualOtherLanguage: (l) => `No manual in this language yet; the manual is in ${l}.`,
@@ -158,7 +163,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Contact service",
     serviceMessage: (p, m) => `Hello, I need service support for ${p} (${m}).`,
     chooseProduct: "Choose your product",
-    noManual: "The manual for this product is not published yet.",
+    noManual: "There are no operating instructions on this page. Read the manufacturer’s operating instructions before using the machine.",
+    requestManual: "Request the manual",
+    requestManualMessage: (p, m) => `Hello, I would like to request the operating instructions for ${p} (${m}).`,
     contents: "Contents",
     page: "Page",
     errorCodes: "Error codes",
@@ -183,7 +190,7 @@ export const dict: Record<SayfaDili, Dict> = {
     safetySheet: "Sicherheitsblatt (drucken)",
     safetyHead: "Sicherheitshinweis",
     safetyGeneral:
-      "Vor Wartung, Reinigung oder Störungsbehebung die Maschine stoppen und die Energie sperren (LOTO). Arbeiten an Elektrik, Druck, heißen Oberflächen, beweglichen Teilen und Sicherheitseinrichtungen nur durch eine Fachkraft.",
+      "Vor Wartung, Reinigung oder Störungsbehebung die Maschine stoppen und die Energie sperren (LOTO). Arbeiten an Elektrik, Druck, heißen Oberflächen, beweglichen Teilen und Sicherheitseinrichtungen nur durch eine Fachkraft. Sicherheitseinrichtungen nicht außer Kraft setzen.",
     previousRevisions: "Frühere Revisionen",
     documents: "Dokumente",
     manualOtherLanguage: (l) => `Noch keine Betriebsanleitung in dieser Sprache; Sprache der Anleitung: ${l}.`,
@@ -196,7 +203,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Service kontaktieren",
     serviceMessage: (p, m) => `Hallo, ich benötige Service-Unterstützung für ${p} (${m}).`,
     chooseProduct: "Wählen Sie Ihr Produkt",
-    noManual: "Die Anleitung zu diesem Produkt ist noch nicht veröffentlicht.",
+    noManual: "Auf dieser Seite gibt es keine Betriebsanleitung. Lesen Sie vor der Benutzung der Maschine die Betriebsanleitung des Herstellers.",
+    requestManual: "Betriebsanleitung anfordern",
+    requestManualMessage: (p, m) => `Hallo, ich möchte die Betriebsanleitung für ${p} (${m}) anfordern.`,
     contents: "Inhalt",
     page: "Seite",
     errorCodes: "Fehlercodes",
@@ -221,7 +230,7 @@ export const dict: Record<SayfaDili, Dict> = {
     safetySheet: "Fiche de sécurité (à imprimer)",
     safetyHead: "Avertissement de sécurité",
     safetyGeneral:
-      "Avant toute maintenance, tout nettoyage ou tout dépannage, arrêtez la machine et consignez ses énergies (LOTO). Les interventions sur l’électricité, la pression, les surfaces chaudes, les pièces en mouvement et les dispositifs de sécurité sont réservées à un technicien qualifié.",
+      "Avant toute maintenance, tout nettoyage ou tout dépannage, arrêtez la machine et consignez ses énergies (LOTO). Les interventions sur l’électricité, la pression, les surfaces chaudes, les pièces en mouvement et les dispositifs de sécurité sont réservées à un technicien qualifié. Ne neutralisez pas les dispositifs de sécurité.",
     previousRevisions: "Révisions précédentes",
     documents: "Documents",
     manualOtherLanguage: (l) => `Pas encore de notice dans cette langue ; langue de la notice : ${l}.`,
@@ -234,7 +243,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Contacter le service",
     serviceMessage: (p, m) => `Bonjour, j’ai besoin d’une assistance technique pour ${p} (${m}).`,
     chooseProduct: "Choisissez votre produit",
-    noManual: "La notice de ce produit n’est pas encore publiée.",
+    noManual: "Cette page ne contient pas de notice d’instructions. Lisez la notice du fabricant avant d’utiliser la machine.",
+    requestManual: "Demander la notice",
+    requestManualMessage: (p, m) => `Bonjour, je souhaite recevoir la notice d’instructions pour ${p} (${m}).`,
     contents: "Sommaire",
     page: "Page",
     errorCodes: "Codes d’erreur",
@@ -259,7 +270,7 @@ export const dict: Record<SayfaDili, Dict> = {
     safetySheet: "Scheda di sicurezza (da stampare)",
     safetyHead: "Avvertenza di sicurezza",
     safetyGeneral:
-      "Prima di manutenzione, pulizia o ricerca guasti, arrestare la macchina e bloccarne le fonti di energia (LOTO). Gli interventi su elettricità, pressione, superfici calde, parti in movimento e dispositivi di sicurezza sono riservati a un tecnico qualificato.",
+      "Prima di manutenzione, pulizia o ricerca guasti, arrestare la macchina e bloccarne le fonti di energia (LOTO). Gli interventi su elettricità, pressione, superfici calde, parti in movimento e dispositivi di sicurezza sono riservati a un tecnico qualificato. Non disattivare i dispositivi di sicurezza.",
     previousRevisions: "Revisioni precedenti",
     documents: "Documenti",
     manualOtherLanguage: (l) => `Manuale non ancora disponibile in questa lingua; lingua del manuale: ${l}.`,
@@ -272,7 +283,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Contatta l’assistenza",
     serviceMessage: (p, m) => `Buongiorno, ho bisogno di assistenza per ${p} (${m}).`,
     chooseProduct: "Scelga il prodotto",
-    noManual: "Il manuale di questo prodotto non è ancora pubblicato.",
+    noManual: "In questa pagina non sono presenti le istruzioni per l’uso. Leggere le istruzioni del costruttore prima di utilizzare la macchina.",
+    requestManual: "Richiedi le istruzioni",
+    requestManualMessage: (p, m) => `Buongiorno, vorrei ricevere le istruzioni per l’uso di ${p} (${m}).`,
     contents: "Indice",
     page: "Pagina",
     errorCodes: "Codici di errore",
@@ -297,7 +310,7 @@ export const dict: Record<SayfaDili, Dict> = {
     safetySheet: "Hoja de seguridad (para imprimir)",
     safetyHead: "Advertencia de seguridad",
     safetyGeneral:
-      "Antes del mantenimiento, la limpieza o la solución de averías, pare la máquina y bloquee sus fuentes de energía (LOTO). Los trabajos en electricidad, presión, superficies calientes, piezas en movimiento y dispositivos de seguridad solo debe realizarlos un técnico cualificado.",
+      "Antes del mantenimiento, la limpieza o la solución de averías, pare la máquina y bloquee sus fuentes de energía (LOTO). Los trabajos en electricidad, presión, superficies calientes, piezas en movimiento y dispositivos de seguridad solo debe realizarlos un técnico cualificado. No anule los dispositivos de seguridad.",
     previousRevisions: "Revisiones anteriores",
     documents: "Documentos",
     manualOtherLanguage: (l) => `Todavía no hay manual en este idioma; idioma del manual: ${l}.`,
@@ -310,7 +323,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Contactar con el servicio",
     serviceMessage: (p, m) => `Hola, necesito asistencia técnica para ${p} (${m}).`,
     chooseProduct: "Elija su producto",
-    noManual: "El manual de este producto aún no está publicado.",
+    noManual: "En esta página no hay manual de instrucciones. Lea el manual del fabricante antes de utilizar la máquina.",
+    requestManual: "Solicitar el manual",
+    requestManualMessage: (p, m) => `Hola, quisiera solicitar el manual de instrucciones de ${p} (${m}).`,
     contents: "Índice",
     page: "Página",
     errorCodes: "Códigos de error",
@@ -335,7 +350,7 @@ export const dict: Record<SayfaDili, Dict> = {
     safetySheet: "ورقة السلامة (للطباعة)",
     safetyHead: "تحذير السلامة",
     safetyGeneral:
-      "قبل الصيانة أو التنظيف أو إصلاح الأعطال، أوقف الآلة واعزل مصادر طاقتها مع القفل (LOTO). يجب ألا يقوم بأعمال الكهرباء والضغط والأسطح الساخنة والأجزاء المتحركة وتجهيزات السلامة إلا فني مؤهل.",
+      "قبل الصيانة أو التنظيف أو إصلاح الأعطال، أوقف الآلة واعزل مصادر طاقتها مع القفل (LOTO). يجب ألا يقوم بأعمال الكهرباء والضغط والأسطح الساخنة والأجزاء المتحركة وتجهيزات السلامة إلا فني مؤهل. لا تعطّل تجهيزات السلامة.",
     previousRevisions: "المراجعات السابقة",
     documents: "المستندات",
     manualOtherLanguage: (l) => `لا يوجد دليل بهذه اللغة بعد؛ لغة الدليل: ${l}.`,
@@ -348,7 +363,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "تواصل مع مركز الخدمة",
     serviceMessage: (p, m) => `مرحبًا، أحتاج إلى دعم فني للمنتج ${p} (${m}).`,
     chooseProduct: "اختر منتجك",
-    noManual: "لم يُنشر دليل هذا المنتج بعد.",
+    noManual: "لا يوجد دليل تشغيل في هذه الصفحة. اقرأ دليل الشركة المصنّعة قبل استخدام الآلة.",
+    requestManual: "اطلب الدليل",
+    requestManualMessage: (p, m) => `مرحبًا، أود الحصول على دليل التشغيل للمنتج ${p} (${m}).`,
     contents: "المحتويات",
     page: "صفحة",
     errorCodes: "رموز الخطأ",

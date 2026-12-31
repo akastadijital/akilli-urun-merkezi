@@ -12,8 +12,8 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "Rev. 1.1 (EXAMPLE)",
-    "yayinTarihi": "2026-12-08",
+    "revizyon": "Rev. 1.2 (EXAMPLE)",
+    "yayinTarihi": "2026-12-31",
     "pdfUrl": "https://ornek.test/pk-200-kilavuz-en.pdf"
   },
   "parcalar": [
@@ -23,8 +23,7 @@
       "sayfaBitis": 8,
       "metin": "EXAMPLE TEXT. At the end of each shift, wipe the belt surface with a damp cloth. Do not use solvents or abrasive cleaners. Before cleaning, make sure the machine has come to a complete stop.",
       "parcaEtiketi": "konveyor",
-      "risk": false,
-      "riskGozdenGecirildi": "yapay-zeka"
+      "risk": true
     },
     {
       "baslik": "EXAMPLE: Pressure sensor maintenance",
@@ -73,14 +72,14 @@
       "kod": "E-12",
       "anlam": "Belt jam",
       "olasiNeden": "Product residue on the belt or wrong product length",
-      "cozumAdimlari": "Stop the machine and lock out the energy (LOTO); clear the residue; check by turning the belt by hand; remove the lock and restart.",
+      "cozumAdimlari": "Stop the machine and lock out the energy (LOTO); clear the product residue; turn the belt by hand to check that it moves freely; remove the lock and restart only after everyone has moved away; if the error repeats, call the authorized service.",
       "sayfa": 20
     },
     {
       "kod": "E-07",
       "anlam": "Heater temperature exceeded the limit",
       "olasiNeden": "Temperature sensor failure or insufficient cooling",
-      "cozumAdimlari": "Wait for it to cool down; reset the alarm; if it persists, contact a qualified technician.",
+      "cozumAdimlari": "Do not touch hot surfaces until the heater has cooled down; after it has cooled, reset the alarm on the control panel; if the alarm persists, contact a qualified technician.",
       "sayfa": 21
     }
   ]

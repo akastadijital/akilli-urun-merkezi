@@ -51,6 +51,13 @@ describe("karneKur", () => {
     expect(alan(karneKur(rapor(), null), "uyum")).toMatchObject({ durum: "veri-yok", sayi: "—" });
     expect(alan(karneKur(rapor(), []), "uyum")).toMatchObject({ durum: "eksik", aciklama: "Yayında ürün yok." });
   });
+  it("uyum: kılavuzu bizde olmayan ürün uygun sayılmaz, denetlenmediği yazar", () => {
+    const yalniz3d = urun("U-1", { kilavuzlar: [], kilavuzsuz: true });
+    const k = alan(karneKur(rapor(), [urun("A-1"), yalniz3d]), "uyum");
+    expect(k).toMatchObject({ durum: "dikkat", sayi: "1 / 1" });
+    expect(k.aciklama).toMatch(/1 ürünün kılavuzu bizde değil, denetlenmedi/);
+    expect(alan(karneKur(rapor(), [yalniz3d]), "uyum")).toMatchObject({ durum: "veri-yok", sayi: "—", aciklama: "1 ürünün kılavuzu bizde değil, denetlenmedi." });
+  });
 
   it("işler: emniyet isteği en başta, aynı uyum eksiği modelleriyle tek satır, sığmayan iş sayısı yazılır", () => {
     const k = karneKur(

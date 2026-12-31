@@ -35,8 +35,9 @@ async function parcaSay(db: SupabaseClient, manualId: string, yalnizRiskli: bool
 }
 
 /** `firma` (adresi) verilirse yalnızca onun ürünleri okunur (yönetim karnesi).
+ * `kilavuzsuzlar`: kılavuzu olmayan yalnız 3D ürünler de işaretli gelir.
  * `slug` verilirse yalnızca o ürün okunur (uyum dosyası tek ürün ister; bütün ürünlerin parça sayımı gereksiz). */
-export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?: string; firma?: string } = {}): Promise<UyumGirdisi[]> {
+export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?: string; firma?: string; kilavuzsuzlar?: boolean } = {}): Promise<UyumGirdisi[]> {
   // Sonradan eklenen isteğe bağlı alanlar: migration'ı (core_hedef_pazar, core_uygunluk_beyani) uygulanmamış ortamda
   // masaüstü uygulaması önce güncellenebilir; hata o alanı adıyla söylerse alan çıkarılıp yeniden denenir (madde uyarı olur).
   const istege = ["target_locales", "declaration_url", "gtin", "showroom_approvals(product_id)"];
@@ -60,8 +61,10 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
     ({ data, error } = await sorgu());
   }
   if (error) throw new Error(`products sorgusu başarısız: ${error.message}`);
-  // Yalnız 3D sayfası olarak yayınlanan, kılavuzu hiç olmayan ürün kılavuz denetimine girmez.
-  const urunler = ((data ?? []) as unknown as UrunSatiri[]).filter((u) => !(u.showroom_approvals && (u.manuals ?? []).length === 0));
+  // Yalnız 3D sayfası olarak yayınlanan, kılavuzu hiç olmayan ürün denetlenemez. `kilavuzsuzlar` istenirse işaretli gelir
+  // (Uyum ekranı ve karne "denetlenmedi" yazar), istenmezse hiç gelmez.
+  const yalniz3d = (u: UrunSatiri) => Boolean(u.showroom_approvals) && (u.manuals ?? []).length === 0;
+  const urunler = ((data ?? []) as unknown as UrunSatiri[]).filter((u) => secenek.kilavuzsuzlar || !yalniz3d(u));
 
   return Promise.all(
     urunler.map(async (u) => {
@@ -96,6 +99,7 @@ export async function supabaseUyumGirdileri(db: SupabaseClient, secenek: { slug?
           servisWhatsapp: u.companies?.service_whatsapp ?? null,
         },
         kilavuzlar,
+        ...(yalniz3d(u) ? { kilavuzsuz: true } : {}),
         // boş liste = hedef pazar bilinmiyor (denetimde uyarı)
         ...(u.target_locales && u.target_locales.length > 0 ? { hedefDiller: u.target_locales } : {}),
         beyanUrl: u.declaration_url ?? null,

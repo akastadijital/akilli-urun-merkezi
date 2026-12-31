@@ -61,7 +61,8 @@ const PAKETLER: { ad: string; kime: string; icerik: string }[] = [
   {
     ad: "Tam Ürün Merkezi",
     kime: "Çok modelli ya da karmaşık makine",
-    icerik: "AI Servis'e ek olarak 3D ve AR, parçaya dokunarak arıza seçimi ve seçilen parça için teklif isteme.",
+    icerik:
+      "AI Servis'e ek olarak onayladığınız 3D model, parçaya dokunarak soru sorma ve seçilen parça için teklif isteme. Destekleyen telefonlarda model kamerayla mekâna yerleştirilebilir (AR). Bayileriniz için bağlantı.",
   },
 ];
 
@@ -77,6 +78,14 @@ const SORULAR: [string, string][] = [
   [
     "Zaten bir kılavuzumuz var.",
     "Onu kullanıyoruz. Farkı şu: makinenin üstündeki QR'dan her zaman güncel revizyonu açılıyor, müşterinizin dilinde ve sorulara sayfa numarasıyla cevap veriyor.",
+  ],
+  [
+    "Bayilerimiz bunu nasıl kullanır?",
+    "Her bayi için ayrı bağlantı ve QR hazırlanır. Bağlantı ürünlerinizi 3D görünümüyle açar; ziyaretçi teklif isterse mesaj o bayinin WhatsApp'ına ya da e-postasına hazır gelir. Bayi için ayrı hesap, fiyat listesi ya da sipariş ekranı yoktur.",
+  ],
+  [
+    "3D ve AR her telefonda çalışır mı?",
+    "3D model güncel tarayıcılarda sayfanın içinde döner. AR, yalnızca destekleyen telefonlarda açılır; desteklemeyende düğme görünmez, 3D görünüm kalır. AR yerleştirme içindir, arıza ve parça seçimi 3D görünümde yapılır.",
   ],
   [
     "CAD dosyamızı vermek istemiyoruz.",

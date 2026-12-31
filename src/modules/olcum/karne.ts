@@ -102,26 +102,28 @@ function satis(r: Rapor): KarneAlani {
   };
 }
 
-function uyum(denetimler: ReturnType<typeof denetle> | null): KarneAlani {
+function uyum(denetimler: ReturnType<typeof denetle> | null, kilavuzsuz: number): KarneAlani {
   const ortak = { kod: "uyum" as const, ad: "Kılavuz uyumu (2023/1230)", sayiAdi: "ürün eksiksiz (bugün)", onceki: null };
   if (!denetimler) return { ...ortak, durum: "veri-yok", sayi: "—", aciklama: "Uyum denetimi okunamadı." };
+  const ek = kilavuzsuz > 0 ? ` ${fmt.format(kilavuzsuz)} ürünün kılavuzu bizde değil, denetlenmedi.` : "";
+  if (denetimler.length === 0 && kilavuzsuz > 0) return { ...ortak, durum: "veri-yok", sayi: "—", aciklama: ek.trim() };
   if (denetimler.length === 0) return { ...ortak, durum: "eksik", sayi: "0", aciklama: "Yayında ürün yok." };
   const say = (d: string) => denetimler.filter((x) => x.sonuc.genel === d).length;
   const eksik = say("eksik");
   const uyari = say("uyari");
   return {
     ...ortak,
-    durum: eksik > 0 ? "eksik" : uyari > 0 ? "dikkat" : "iyi",
+    durum: eksik > 0 ? "eksik" : uyari + kilavuzsuz > 0 ? "dikkat" : "iyi",
     sayi: `${fmt.format(say("tamam"))} / ${fmt.format(denetimler.length)}`,
     aciklama:
-      eksik + uyari === 0
-        ? "Yayındaki bütün ürünlerde denetlenen maddeler tamam."
-        : [eksik > 0 && `${fmt.format(eksik)} üründe eksik madde`, uyari > 0 && `${fmt.format(uyari)} üründe gözden geçirilecek madde`].filter(Boolean).join(", ") + " var.",
+      (eksik + uyari === 0
+        ? "Denetlenen bütün ürünlerde maddeler tamam."
+        : [eksik > 0 && `${fmt.format(eksik)} üründe eksik madde`, uyari > 0 && `${fmt.format(uyari)} üründe gözden geçirilecek madde`].filter(Boolean).join(", ") + " var.") + ek,
   };
 }
 
 const denetle = (girdiler: UyumGirdisi[]) =>
-  girdiler.filter((g) => g.urun.durum === "published").map((g) => ({ girdi: g, sonuc: uyumDenetle(g) }));
+  girdiler.filter((g) => g.urun.durum === "published" && !g.kilavuzsuz).map((g) => ({ girdi: g, sonuc: uyumDenetle(g) }));
 
 /** Uyum maddesinin başlığı olması gereken durumu söyler ("üretici tarafından onaylı"); iş listesinde yapılacak iş yazılır. */
 const UYUM_ISI: Record<UyumKodu, string> = {
@@ -196,7 +198,7 @@ export function karneKur(r: Rapor, uyumGirdileri: UyumGirdisi[] | null): Karne {
       r.toplam.acilis === 0
         ? "Bu dönemde ürün sayfalarınız açılmadı."
         : `Ürün sayfalarınız ${fmt.format(r.toplam.acilis)} kez ziyaret edildi, asistan ${fmt.format(r.sohbet.kaynakli)} soruyu kılavuzdan cevapladı, ${fmt.format(r.toplam.teklif)} ziyarette teklif ya da yedek parça istendi.`,
-    alanlar: [kullanim(r), destek(r), satis(r), uyum(denetimler)],
+    alanlar: [kullanim(r), destek(r), satis(r), uyum(denetimler, uyumGirdileri?.filter((g) => g.kilavuzsuz && g.urun.durum === "published").length ?? 0)],
     isler: isler.slice(0, EN_COK_IS),
     kalanIs: Math.max(0, isler.length - EN_COK_IS),
   };

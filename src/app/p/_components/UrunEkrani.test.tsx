@@ -3,7 +3,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { sayfaDilleri } from "@/lib/i18n";
+import { dict, sayfaDilleri } from "@/lib/i18n";
 import type { ManualVersion, Product, SayfaDili } from "@/lib/types";
 import { KilavuzOkuyucu } from "./KilavuzOkuyucu";
 import { kaynakDiliSec, kilavuzSec, UrunEkrani } from "./UrunEkrani";
@@ -55,6 +55,29 @@ it("kılavuzu olmayan ürün: yalnızca 3D sekmesi; 3D de yoksa kılavuz ve asis
   expect(h(model, urun())).toContain('id="sekme-3d"');
   expect(h(model, urun())).not.toMatch(/sekme-kilavuz|sekme-asistan/);
   for (const x of [h(null, urun()), h(model, urun("tr"))]) expect(x).toMatch(/id="sekme-kilavuz"[\s\S]*id="sekme-asistan"/);
+});
+
+describe("kılavuzu olmayan ürün: sayfada kılavuz yok notu, istek bağlantısı ve genel güvenlik kutusu", () => {
+  const model = { glbUrl: "/3d/a.glb", boyut: null, parts: [], urun: { name: "M", model: "1" }, iletisim: null } as unknown as Parameters<typeof UrunEkrani>[0]["model"];
+  const firma = (ek: object) => ({ slug: "x", name: "Firma", logoUrl: null, serviceWhatsapp: null, serviceEmail: null, ...ek }) as unknown as Parameters<typeof UrunEkrani>[0]["company"];
+  const h = (dil: SayfaDili, company: ReturnType<typeof firma> | null, mod = model) => renderToStaticMarkup(createElement(UrunEkrani, { product: urun(), company, dil, dilElle: true, sekme: "3d", model: mod }));
+  it.each(sayfaDilleri)("%s", (dil) => {
+    const s = h(dil, firma({ serviceWhatsapp: "+90 500 000 00 00" }));
+    const t = dict[dil];
+    expect(s).toContain(t.noManual);
+    expect(s).toContain(t.safetyGeneral);
+    expect(s).toContain(`https://wa.me/905000000000?text=${encodeURIComponent(t.requestManualMessage("Makine", "X-1"))}`);
+    expect(s).not.toContain(t.safetySheet);
+    // Not ve kutu sekmelerin dışındadır: 3D sekmesindeyken de görünür.
+    expect(s.indexOf('data-testid="kilavuz-yok"')).toBeLessThan(s.indexOf('id="sekme-3d"'));
+  });
+  it("yalnız e-posta: e-posta bağlantısı; kanal yoksa bağlantı yok, not durur; 3D'siz üründe tek kez", () => {
+    expect(h("tr", firma({ serviceEmail: "s@a.co" }))).toContain("mailto:s@a.co?subject=K%C4%B1lavuzu%20iste");
+    const s = h("tr", firma({}));
+    expect(s).toContain(dict.tr.noManual);
+    expect(s).not.toMatch(/wa\.me|mailto:/);
+    expect(h("tr", firma({}), null).match(/data-testid="kilavuz-yok"/g)).toHaveLength(1);
+  });
 });
 
 it("okuyucu: Arapça sayfada İngilizce kılavuz; uyarı Arapça ve sağdan sola, metin İngilizce", () => {

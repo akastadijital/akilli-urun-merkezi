@@ -242,6 +242,12 @@ test("yalnız 3D ürün sayfası (kılavuzsuz): 3D açılır, kılavuz ve asista
   await expect(page.getByRole("tab", { name: "3D & AR" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Kılavuz" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "AI Destek" })).toHaveCount(0);
+  // Kılavuzsuz üründe not, istek bağlantısı ve genel güvenlik kutusu 3D sekmesinin üstünde görünür.
+  const not = page.getByTestId("kilavuz-yok");
+  await expect(not).toContainText("Bu sayfada kullanım kılavuzu yok. Makineyi kullanmadan önce üreticinin kılavuzunu okuyun.");
+  await expect(not.getByRole("link", { name: "Kılavuzu iste" })).toHaveAttribute("href", /^(https:\/\/wa\.me\/|mailto:)/);
+  await expect(page.getByText("Güvenlik uyarısı")).toBeVisible();
+  await expect(page.getByTestId("guvenlik-foyu")).toHaveCount(0);
   await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });
   await page.getByRole("button", { name: "Basınç sensörü" }).click();
   await expect(page.getByText("200-PS-01")).toBeVisible();
