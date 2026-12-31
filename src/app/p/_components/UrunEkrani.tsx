@@ -350,7 +350,7 @@ export function UrunEkrani({
       />
 
       <footer className="mt-auto flex flex-col items-center gap-1 px-4 py-4 text-center text-xs text-fg-muted">
-        {!demo && <CevrimdisiKayit locale={dil} adresler={cevrimdisiAdresler} />}
+        {!demo && <CevrimdisiKayit locale={dil} adresler={cevrimdisiAdresler} kilavuzVar={manual !== null} />}
         {servisHref && (
           <a href={servisHref} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-fg underline underline-offset-2">
             {t.contactService}

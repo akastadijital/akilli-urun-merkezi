@@ -72,7 +72,7 @@ describe("kılavuzu olmayan ürün: sayfada kılavuz yok notu, istek bağlantıs
     expect(s.indexOf('data-testid="kilavuz-yok"')).toBeLessThan(s.indexOf('id="sekme-3d"'));
   });
   it("yalnız e-posta: e-posta bağlantısı; kanal yoksa bağlantı yok, not durur; 3D'siz üründe tek kez", () => {
-    expect(h("tr", firma({ serviceEmail: "s@a.co" }))).toContain("mailto:s@a.co?subject=K%C4%B1lavuzu%20isteyin");
+    expect(h("tr", firma({ serviceEmail: "s@a.co" }))).toContain("mailto:s@a.co?subject=K%C4%B1lavuzu%20iste");
     const s = h("tr", firma({}));
     expect(s).toContain(dict.tr.noManual);
     expect(s).not.toMatch(/wa\.me|mailto:/);

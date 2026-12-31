@@ -245,7 +245,7 @@ test("yalnız 3D ürün sayfası (kılavuzsuz): 3D açılır, kılavuz ve asista
   // Kılavuzsuz üründe not, istek bağlantısı ve genel güvenlik kutusu 3D sekmesinin üstünde görünür.
   const not = page.getByTestId("kilavuz-yok");
   await expect(not).toContainText("Bu sayfada kullanım kılavuzu yok. Makineyi kullanmadan önce üreticinin kılavuzunu okuyun.");
-  await expect(not.getByRole("link", { name: "Kılavuzu isteyin" })).toHaveAttribute("href", /^(https:\/\/wa\.me\/|mailto:)/);
+  await expect(not.getByRole("link", { name: "Kılavuzu iste" })).toHaveAttribute("href", /^(https:\/\/wa\.me\/|mailto:)/);
   await expect(page.getByText("Güvenlik uyarısı")).toBeVisible();
   await expect(page.getByTestId("guvenlik-foyu")).toHaveCount(0);
   await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });

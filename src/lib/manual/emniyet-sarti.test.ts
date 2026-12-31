@@ -27,10 +27,19 @@ describe.each(["tr", "en", "de"])("örnek paket %s", (dil) => {
 });
 
 it.each([
-  ["Fişi prizden çekin, sonra kapağı açın. E1", "Kapağı açın.", "fişin çekilmesi"],
-  ["Unplug the machine before opening the cover. E1", "Open the cover.", "fişin çekilmesi"],
-  ["Ziehen Sie den Netzstecker. E1", "Abdeckung öffnen.", "fişin çekilmesi"],
+  ["Fişi prizden çekin, sonra kapağı açın. E1", "Kapağı açın.", "fişin ya da elektriğin kesilmesi"],
+  ["Unplug the machine before opening the cover. E1", "Open the cover.", "fişin ya da elektriğin kesilmesi"],
+  ["Ziehen Sie den Netzstecker. E1", "Abdeckung öffnen.", "fişin ya da elektriğin kesilmesi"],
   ["Hat basıncını boşaltın. E1", "Filtreyi değiştirin.", "basıncın boşaltılması"],
+  ["FİŞİ PRİZDEN ÇEKİN. E1", "Kapağı açın.", "fişin"],
+  ["Fişini elektrik prizinden çekin. E1", "Kapağı açın.", "fişin"],
+  ["Makinenin elektriğini kesin. E1", "Kapağı açın.", "elektriğin kesilmesi"],
+  ["Schalten Sie die Maschine aus. E1", "Abdeckung öffnen.", "gücün kapatılması"],
+  ["Gegen Wiedereinschalten sichern. E1", "Abdeckung öffnen.", "kilitlenmesi"],
+  ["Druck abbauen. E1", "Filter wechseln.", "basıncın"],
+  ["Depressurize the system. E1", "Replace the filter.", "basıncın"],
+  ["Allow to cool before touching. E1", "Replace the belt.", "sıcak yüzeye"],
+  ["Alarm sürerse yetkili teknisyene başvurun. E1", "Alarmı sıfırlayın.", "yetkili teknisyen"],
   ["Turn the power OFF. E1", "Replace the board.", "gücün kapatılması"],
 ])("%s → %s: %s", (metin, cozum, sart) => {
   expect(emniyetSartiUyarilari([bolum(metin)], [{ kod: "E1", sayfa: 5, cozumAdimlari: cozum }]).join()).toContain(sart);
@@ -39,6 +48,16 @@ it.each([
 it("şartı taşıyan çözüm, çözümsüz kod, başka sayfa ve 'makine durur' anlatımı uyarı vermez", () => {
   const b = [bolum("Unplug the machine. E1"), { ...bolum("Butona basınca makine durur.", false), sayfaBaslangic: 9, sayfaBitis: 9 }];
   expect(emniyetSartiUyarilari(b, [{ kod: "E1", sayfa: 5, cozumAdimlari: "Unplug the machine; replace the belt." }, { kod: "E2", sayfa: 5 }, { kod: "E3", sayfa: 7, cozumAdimlari: "Replace." }])).toEqual([]);
+});
+
+it.each(["Parçaları tamamen durulayın.", "Yanıcı maddeleri uzaklaştırın.", "Remove the drain plug.", "Netzstecker einstecken.", "Drain the oil and check the air filter.", "Shut the valve off.", "Soğutma fanına dokunmayın."])("zararsız cümle şart sayılmaz: %s", (m) => {
+  expect(emniyetSartiUyarilari([bolum(m)], [{ kod: "E1", sayfa: 5, cozumAdimlari: "-" }])).toEqual([]);
+});
+it.each(["Wait for the blade to stop.", "Bıçak durana kadar bekleyin.", "Warten Sie, bis das Messer steht.", "MAKİNENİN DURDUĞUNDAN EMİN OLUN."])("risksiz işaretli bölümde durma şartı: %s", (m) => {
+  expect(emniyetSartiUyarilari([bolum(m, false)], [])).toHaveLength(1);
+});
+it("makine durur, neden durduğuna bakın: şart değil", () => {
+  expect(emniyetSartiUyarilari([bolum("Before restarting, check why the machine stopped.", false)], [])).toEqual([]);
 });
 
 it("depodaki bütün paketlerde yanlış alarm yok", () => {
