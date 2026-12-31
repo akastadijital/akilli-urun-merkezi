@@ -1,5 +1,6 @@
 // Sahip: A. Panel "3D model" ekranının verisi: ürün, yayındaki model (assets_3d'nin en yenisi), onay bekleyen taslak, son onay ve parçalar.
 // Modelin parça adları (malzemeler) kendi kovamızdaki GLB okunarak çıkarılır: veritabanında olmayan parçalar listelenir.
+import { createHash } from "node:crypto";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { IMZA_SURESI, yayinOneki } from "@/lib/export/pdf-depo";
@@ -23,6 +24,8 @@ export interface Urun3D {
   taslak: { adres: string | null; model: boolean; boyut: number | null; parcaDegisti: boolean } | null;
   /** Son üretici onayı */
   onay: { onaylayan: string; kanit: string; tarih: string } | null;
+  /** true: yayındaki dosyanın içeriği onaylanan dosya değil (depoda değiştirilmiş) */
+  dosyaDegismis: boolean;
   /** Onaya sunulan içeriğin özeti (uc3d_ozeti); null: core_3d_onay uygulanmamış, 3D değiştirilemez. */
   ozet: string | null;
   /** Onay bekleyen parçalar, yoksa yayındakiler; stok hep yayındaki. */
@@ -120,7 +123,7 @@ export async function urun3d(firma: string, urun: string): Promise<Bolum<Urun3D>
       sb.from("assets_3d").select("glb_url, size_bytes, created_at").eq("product_id", u.data.id).order("created_at", { ascending: false }).limit(1),
       sb.from("parts").select("tag, label, labels, sku, stock_status, lead_days, stock_date").eq("product_id", u.data.id).order("tag"),
       sb.from("model_drafts").select("glb_path, size_bytes, parts").eq("product_id", id).maybeSingle(),
-      sb.from("model_approvals").select("approved_by, note, approved_at").eq("product_id", id).order("seq", { ascending: false }).limit(1),
+      sb.from("model_approvals").select("approved_by, note, approved_at, glb_url, glb_sha256").eq("product_id", id).order("seq", { ascending: false }).limit(1),
       sb.rpc("uc3d_ozeti", { p_urun: id }),
     ]);
     for (const e of [t.error, o.error, z.error]) if (e && !tabloYok(e)) throw e;
@@ -137,8 +140,10 @@ export async function urun3d(firma: string, urun: string): Promise<Bolum<Urun3D>
         const c = canliParcalar.find((y) => y.tag === x.tag);
         return { ...x, stock_status: c?.stock_status, lead_days: c?.lead_days, stock_date: c?.stock_date };
       }) ?? canliParcalar;
+    const canliGlb = kayit ? await kovadanGlb(kayit.glb_url as string) : null;
+    const sonOnay = o.data?.[0];
     const [modelde, imza] = await Promise.all([
-      modelParcalari(yol ? await kaynakGlb(yol) : kayit ? await kovadanGlb(kayit.glb_url as string) : null),
+      modelParcalari(yol ? await kaynakGlb(yol) : canliGlb),
       yol ? sb.storage.from("kaynak").createSignedUrl(yol, IMZA_SURESI) : null,
     ]);
     const dbde = new Set(parcalar.map((x) => x.tag));
@@ -150,6 +155,7 @@ export async function urun3d(firma: string, urun: string): Promise<Bolum<Urun3D>
         model: kayit ? { adres: kayit.glb_url as string, boyut: (kayit.size_bytes as number | null) ?? null, tarih: kayit.created_at as string } : null,
         taslak: t.data ? { adres: imza?.data?.signedUrl ?? null, model: yol !== null, boyut: (t.data.size_bytes as number | null) ?? null, parcaDegisti: taslakParcalar !== null } : null,
         onay: o.data?.[0] ? { onaylayan: o.data[0].approved_by as string, kanit: o.data[0].note as string, tarih: o.data[0].approved_at as string } : null,
+        dosyaDegismis: Boolean(canliGlb && sonOnay && sonOnay.glb_url === kayit!.glb_url && createHash("sha256").update(canliGlb).digest("hex") !== sonOnay.glb_sha256),
         ozet: t.error || o.error || z.error ? null : (z.data as string),
         parcalar,
         parcaBilgisiVar: !eski,
@@ -175,6 +181,7 @@ function ornekVeri(firma: string, urun: string): Bolum<Urun3D> | null {
       model: m ? { adres: m.glbUrl, boyut: null, tarih: "2026-12-07T00:00:00Z" } : null,
       taslak: null,
       onay: null,
+      dosyaDegismis: false,
       ozet: "0".repeat(64),
       parcalar: m ? m.parts.map((p) => ({ tag: p.tag, label: p.label, sku: p.no, stock_status: p.stok?.durum, lead_days: p.stok?.gun })) : [],
       parcaBilgisiVar: true,

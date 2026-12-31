@@ -152,8 +152,8 @@ async function firmaTeslimleri(sb: SupabaseClient): Promise<Map<string, NonNulla
   }
 }
 
-type Uc3dEki = Pick<YedekUrun, "onaylar3d" | "onaysiz3d" | "taslak3d">;
-/** 3D onayları, onay bekleyen taslak ve "onay kaydı yok" işareti, ürüne göre (core_3d_onay uygulanmamış ortamda boş). */
+type Uc3dEki = Pick<YedekUrun, "onaylar3d" | "taslak3d">;
+/** 3D onayları ve onay bekleyen taslak, ürüne göre (core_3d_onay uygulanmamış ortamda boş). */
 async function uc3dEkleri(sb: SupabaseClient): Promise<Map<string, Uc3dEki>> {
   const m = new Map<string, Uc3dEki>();
   const al = (x: Record<string, unknown>) => {
@@ -162,15 +162,12 @@ async function uc3dEkleri(sb: SupabaseClient): Promise<Map<string, Uc3dEki>> {
     return m.get(k)!;
   };
   try {
-    const [onaylar, taslaklar, eski] = await Promise.all([
+    const [onaylar, taslaklar] = await Promise.all([
       oku(sb, "model_approvals", "*", ["seq"]),
       oku(sb, "model_drafts", "*", ["product_id"]),
-      oku(sb, "model_unapproved", "product_id", ["product_id"]),
     ]);
-    for (const x of eski) al(x).onaysiz3d = true;
     for (const x of onaylar) {
       const u = al(x);
-      delete u.onaysiz3d;
       (u.onaylar3d ??= []).push({
         glb: s(x.glb_url),
         usdz: sn(x.usdz_url),

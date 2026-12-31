@@ -271,13 +271,9 @@ describe("üretici onayıyla 3D yayını", () => {
     expect(db.rpc[1][1]).toMatchObject({ urunu_yayinla: true });
   });
 
-  it("veritabanı reddederse nedeni söylenir ve dosya açık kovadan geri alınır; o sırada yayınlanmış dosyaya dokunulmaz", async () => {
+  it("veritabanı reddederse nedeni söylenir; açık kovadaki kopya burada silinmez (aynı anda yayınlayan istek kullanıyor olabilir)", async () => {
     db.rpcHatasi = { message: "İçerik onay ekranı açıldıktan sonra değişti", code: "P0001" };
     expect(await gonder()).toEqual({ adim: "hata", neden: "İçerik onay ekranı açıldıktan sonra değişti" });
-    expect(db.silinen).toEqual([`yayin:${TASLAK_YOLU}`]);
-    db.silinen = [];
-    db.canliModel = `https://cdn.test/storage/v1/object/public/yayin/${TASLAK_YOLU}`;
-    await gonder();
     expect(db.silinen).toEqual([]);
     db.rpcHatasi = { message: "connection refused to 10.0.0.1", code: "08006" };
     expect(await gonder()).toEqual({ adim: "hata", neden: "Yayınlanamadı." });

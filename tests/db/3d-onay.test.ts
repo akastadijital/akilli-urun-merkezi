@@ -181,8 +181,38 @@ describe("kayıtlar ve yetki", () => {
   });
   it("yayındaki ürüne yedek onayı ya da 'onaysız eski' işareti yazılarak kilit açılamaz", async () => {
     await yayinda();
-    await expect(yaz("insert into model_unapproved (product_id, assets, parts) values ($1, '[]', '[]')", [id])).rejects.toThrow(/işaretlenemez/);
-    await expect(yaz("insert into model_approvals (product_id, glb_url, glb_sha256, parts, dimensions, approved_by, note, approved_at, restored_at) values ($1, 'https://x.co/z.glb', $2, '[]', '{}', 'Ayşe', '', '2026-01-01', now())", [id, sha("e")])).rejects.toThrow(/yedekten 3D onayı/);
+    await expect(yaz("insert into model_unapproved (product_id, assets, parts) values ($1, '[]', '[]')", [id])).rejects.toThrow(/permission denied/);
+    await expect(yaz("insert into model_approvals (product_id, glb_url, glb_sha256, parts, dimensions, approved_by, note, approved_at, restored_at) values ($1, 'https://x.co/z.glb', $2, '[]', '{}', 'Ayşe', $3, '2026-01-01', now())", [id, sha("e"), KANIT])).rejects.toThrow(/yedekten 3D onayı/);
+  });
+  it("taslağa alınan ürüne 'onaysız eski' işareti yazılamaz (servis anahtarı ve SQL)", async () => {
+    const ekle = "insert into model_unapproved (product_id, assets, parts) values ($1, '[]', '[]')";
+    await expect(yaz(ekle, [id])).rejects.toThrow(/permission denied/);
+    await expect(d.query(ekle, [id])).rejects.toThrow(/onaysız işaretlenemez/);
+  });
+  it("yedek onayı yalnız hiç onayı olmamış ürüne ve kanıtıyla yazılır", async () => {
+    const ekle = (not: string) =>
+      yaz("insert into model_approvals (product_id, glb_url, glb_sha256, parts, dimensions, approved_by, note, approved_at, restored_at) values ($1, 'https://x.co/z.glb', $2, '[]', '{}', 'Ayşe', $3, '2026-01-01', now())", [id, sha("e"), not]);
+    await expect(ekle("")).rejects.toThrow(/kanıtı gerekli/);
+    await ekle(KANIT);
+    await ekle(KANIT); // yedekte birden çok sürüm olabilir
+    await d.query("insert into parts (product_id, tag, label) values ($1, 'x', 'X') on conflict do nothing", [id]);
+    await taslak("a");
+    await yayinla("a", { urunu: true });
+    await yaz("update products set status = 'draft' where id = $1", [id]);
+    await expect(ekle(KANIT)).rejects.toThrow(/yedekten 3D onayı/);
+  });
+  it("onay tabloları TRUNCATE ile boşaltılamaz; onayı olan ürün silinemez", async () => {
+    await yayinda();
+    for (const t of ["model_approvals", "model_unapproved", "showroom_approvals", "parts", "assets_3d"]) {
+      await expect(d.exec(`truncate ${t} cascade`), t).rejects.toThrow(/TRUNCATE/);
+    }
+    await expect(yaz("truncate showroom_approvals")).rejects.toThrow(/permission denied/);
+    await yaz("update products set status = 'archived' where id = $1", [id]);
+    await expect(yaz("delete from products where id = $1", [id])).rejects.toThrow(/silme_kilidi/);
+  });
+  it("kilit ürün satırını kilitleyerek okur (aynı andaki yayına alma beklesin)", async () => {
+    const f = await d.query<{ s: string }>("select prosrc as s from pg_proc where proname = 'uc3d_kilidi'");
+    expect(f.rows[0].s).toMatch(/for share/);
   });
   it("anon ve authenticated tabloları okuyamaz, işlevleri çağıramaz", async () => {
     for (const rol of ["anon", "authenticated"]) {

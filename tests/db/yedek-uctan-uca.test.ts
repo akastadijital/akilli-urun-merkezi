@@ -279,15 +279,19 @@ it("3D: onaylar asıl tarihiyle döner, bekleyen taslak yayına çıkmaz ve yaln
   await expect(hedef.db.exec("update assets_3d set glb_url = 'https://x.co/z.glb'")).rejects.toThrow(/onay/);
 }, 60_000);
 
-it("3D: onayı olmayan (eski yedek), onayı içeriğe uymayan ve TEST onaylı model yayına çıkmaz; 'onay kaydı yok' işaretli eski model açık kalır", async () => {
+it("3D: onayı olmayan (eski yedek), onayı içeriğe uymayan ve TEST onaylı model yayına çıkmaz; dosyası yalnız özel kovaya girer", async () => {
   const tasi = async (zip: Uint8Array) => {
     await hedef.db.close();
     hedef = await kur("hedef");
     return yedegiYukle(hedef.sb, zip);
   };
-  const eski = await tasi(degisik((u) => (delete u.onaylar3d, delete u.taslak3d)));
+  const dosyali = unzipSync(dolu.zip);
+  dosyali["yedek.json"] = new TextEncoder().encode(JSON.stringify({ ...JSON.parse(new TextDecoder().decode(unzipSync(degisik((u) => (delete u.onaylar3d, delete u.taslak3d)))["yedek.json"])), dosyalar: dolu.yedek.dosyalar }));
+  const eski = await tasi(zipSync(dosyali));
   expect(eski.tamam && eski.rapor.sorunlar.join()).toMatch(/onay bekleyen taslak olarak alındı/);
   expect(await uc3dHedef()).toEqual({ status: "draft", model: false, asset: 0, taslak: "alfa/3d/bbbbbbbbbbbb-model.glb", onay: 0 });
+  // Onaysız modelin dosyası yedekte açık kovadan gelse de hedefte yalnız özel kovaya konur.
+  expect([...hedef.depo.keys()].filter((x) => x.includes("bbbb"))).toEqual(["kaynak/alfa/3d/bbbbbbbbbbbb-model.glb"]);
 
   const uymaz = await tasi(degisik((u) => (u.onaylar3d!.at(-1)!.glb = "https://x.co/baska.glb")));
   expect(uymaz.tamam && uymaz.rapor.sorunlar.join()).toMatch(/onaylanan sürüm değil/);
@@ -298,10 +302,9 @@ it("3D: onayı olmayan (eski yedek), onayı içeriğe uymayan ve TEST onaylı mo
   vi.unstubAllEnvs();
   expect(await uc3dHedef()).toMatchObject({ status: "draft", asset: 0, taslak: "alfa/3d/bbbbbbbbbbbb-model.glb" });
 
-  const isaretli = await tasi(degisik((u) => (delete u.onaylar3d, delete u.taslak3d, (u.onaysiz3d = true))));
-  expect(isaretli.tamam && isaretli.rapor.sorunlar).toEqual([]);
-  expect(await uc3dHedef()).toEqual({ status: "published", model: true, asset: 1, taslak: null, onay: 0 });
-  expect((await yedekOlustur(hedef.sb, false)).yedek.firmalar[0].urunler.find((x) => x.slug === "alfa-3d")).toMatchObject({ onaysiz3d: true });
+  // Bekleyen değişiklik yalnız parça: onaysız modelin dosyası da taslağa girer, sessizce düşmez.
+  await tasi(degisik((u) => (delete u.onaylar3d, (u.taslak3d = { yol: null, sha: null, boyut: null, parcalar: [{ tag: "x", label: "X", labels: {}, sku: null }] }))));
+  expect(await uc3dHedef()).toMatchObject({ taslak: "alfa/3d/bbbbbbbbbbbb-model.glb" });
 }, 60_000);
 
 it("TEST onaylı 3D sayfa TEST dışında yayınlanmaz", async () => {

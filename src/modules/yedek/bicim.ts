@@ -70,8 +70,6 @@ export interface YedekUrun {
   yalniz3d?: { onaylayan: string; not: string | null; tarih: string };
   /** 3D modelin sürüm sürüm üretici onayları, eskiden yeniye (model_approvals). Bu alanı olmayan yedekteki model onay bekleyen taslak olur. */
   onaylar3d?: YedekOnay3d[];
-  /** Model onay kuralından önce yayınlanmış, onay kaydı yok (model_unapproved). */
-  onaysiz3d?: boolean;
   /** Onay bekleyen 3D değişikliği (model_drafts); yol özel kovadadır. */
   taslak3d?: { yol: string | null; sha: string | null; boyut: number | null; parcalar: unknown[] | null };
 }

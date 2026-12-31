@@ -12,7 +12,9 @@
 --   text, text, text, text, int, jsonb, boolean, text, text, boolean), uc3d_ozeti(uuid), uc3d_parcalari(uuid), uc3d_parca_sirala(jsonb);
 --   drop trigger model_approvals_degismez, model_approvals_kural on model_approvals; drop trigger showroom_approvals_degismez on
 --   showroom_approvals; drop table model_drafts, model_unapproved, model_approvals; drop function onay3d_degismez(),
---   model_approvals_kural(), model_unapproved_kural(); yalniz_3d_yayinla eski tanımı 20270105090000 dosyasında.
+--   model_approvals_kural(), model_unapproved_kural(); drop trigger parts_truncate_yasak on parts, assets_3d_truncate_yasak on assets_3d,
+--   showroom_approvals_truncate_yasak on showroom_approvals; products_silme_kilidi eski tanımı 20261212090000,
+--   yalniz_3d_yayinla eski tanımı 20270105090000 dosyasında.
 
 create table if not exists public.model_approvals (
   seq bigint generated always as identity primary key,
@@ -140,13 +142,16 @@ as $$
 declare
   v_urun uuid;
   v_sorun text;
+  v_durum text;
 begin
   foreach v_urun in array case
       when tg_table_name = 'products' then array[(to_jsonb(new) ->> 'id')::uuid]
       when tg_op = 'INSERT' then array[(to_jsonb(new) ->> 'product_id')::uuid]
       when tg_op = 'DELETE' then array[(to_jsonb(old) ->> 'product_id')::uuid]
       else array[(to_jsonb(old) ->> 'product_id')::uuid, (to_jsonb(new) ->> 'product_id')::uuid] end loop
-    if exists (select 1 from public.products p where p.id = v_urun and p.status = 'published') then
+    -- Satır kilidi: parça ya da model değişirken aynı anda yayına alma (ve tersi) sırasını bekler, biri ötekinin yazdığını görür.
+    select p.status into v_durum from public.products p where p.id = v_urun for share;
+    if v_durum = 'published' then
       v_sorun := public.uc3d_sorun(v_urun);
       if v_sorun is not null then raise exception '%', v_sorun; end if;
     end if;
@@ -155,7 +160,7 @@ begin
 end;
 $$;
 
--- Onay kayıtları değişmez; yalnızca ürünün kendisi silinirse onunla gider.
+-- Onay kayıtları değişmez ve silinmez; onayı olan ürün de silinemez (products_silme_kilidi, aşağıda).
 create or replace function public.onay3d_degismez()
 returns trigger
 language plpgsql
@@ -163,7 +168,6 @@ security definer
 set search_path = ''
 as $$
 begin
-  if tg_op = 'DELETE' and not exists (select 1 from public.products p where p.id = old.product_id) then return old; end if;
   raise exception '3D onay kaydı değiştirilemez ve silinemez.';
 end;
 $$;
@@ -182,27 +186,32 @@ set search_path = ''
 as $$
 begin
   new.parts := public.uc3d_parca_sirala(new.parts);
+  if new.note !~ '^Kanıt: .+, \d{4}-\d\d-\d\d\. .{10,}'
+     or lower(translate(new.note, 'İIıĞğ', 'iiigg')) ~ '^kanit: [^,]*onay\s+baglanti' then
+    raise exception 'Onayın kanıtı gerekli: "Kanıt: <nasıl>, <YYYY-AA-GG>. <nerede duruyor>".';
+  end if;
   if new.restored_at is not null then
     if new.approved_at is null or new.approved_at > now() then raise exception 'Yedekteki onay tarihi geçersiz.'; end if;
-    -- Yedek yalnızca yeni açılan (taslak) ürüne onay getirir; yayındaki ürünün onayı yedekle değişmez.
-    if exists (select 1 from public.products p where p.id = new.product_id and p.status <> 'draft') then
-      raise exception 'Yayındaki ürüne yedekten 3D onayı yazılamaz.';
+    -- Yedek yalnızca yeni açılan ürüne onay getirir: burada onaylanmış ya da yayınlanmış ürün taslağa alınsa da onayı yedekle değişmez.
+    if exists (select 1 from public.products p where p.id = new.product_id and p.status <> 'draft')
+       or exists (select 1 from public.model_approvals o where o.product_id = new.product_id and o.restored_at is null)
+       or exists (select 1 from public.model_unapproved e where e.product_id = new.product_id)
+       or exists (select 1 from public.showroom_approvals s where s.product_id = new.product_id)
+       or exists (select 1 from public.manuals k where k.product_id = new.product_id and k.status <> 'draft') then
+      raise exception 'Yayınlanmış ya da onaylanmış ürüne yedekten 3D onayı yazılamaz.';
     end if;
     new.restored_at := now();
     return new;
   end if;
   new.approved_at := now();
-  if new.note !~ '^Kanıt: .+, \d{4}-\d\d-\d\d\. .{10,}'
-     or lower(translate(new.note, 'İIıĞğ', 'iiigg')) ~ '^kanit: [^,]*onay\s+baglanti' then
-    raise exception 'Onayın kanıtı gerekli: "Kanıt: <nasıl>, <YYYY-AA-GG>. <nerede duruyor>".';
-  end if;
   return new;
 end;
 $$;
 drop trigger if exists model_approvals_kural on public.model_approvals;
 create trigger model_approvals_kural before insert on public.model_approvals for each row execute function public.model_approvals_kural();
 
--- Eski yayının kaydı yalnızca taslak ürüne yazılabilir (yedekten dönüş): yayındaki ürünün onaysız modeli bu yolla açılamaz.
+-- Eski yayının kaydını yalnızca bu dosya yazar (tetikleyici aşağıda, kayıtlardan sonra kurulur): yoksa taslağa alınan ürünün
+-- onaysız modeli "eski" diye işaretlenip yayına çıkabilirdi. Yedekten dönen onaysız model taslak olur.
 create or replace function public.model_unapproved_kural()
 returns trigger
 language plpgsql
@@ -210,11 +219,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if exists (select 1 from public.products p where p.id = new.product_id and p.status <> 'draft') then
-    raise exception 'Yayındaki ürünün 3D modeli onaysız işaretlenemez.';
-  end if;
-  new.parts := public.uc3d_parca_sirala(new.parts);
-  return new;
+  raise exception '3D model onaysız işaretlenemez.';
 end;
 $$;
 
@@ -249,10 +254,36 @@ create trigger uc3d_kilidi after insert or update or delete on public.assets_3d 
 drop trigger if exists uc3d_kilidi on public.parts;
 create trigger uc3d_kilidi after insert or delete or update of product_id, tag, label, labels, sku on public.parts for each row execute function public.uc3d_kilidi();
 
+-- Onayı olan ürün silinemez: silinip aynı adresle onaysız açılamaz, onay kaydı kaybolmaz. Kılavuz kuralı 20261212090000 ile aynı.
+create or replace function public.products_silme_kilidi()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.manuals m where m.product_id = old.id and m.status in ('published', 'superseded')) then
+    raise exception 'silme_kilidi: yayinlanmis kilavuzu olan urun silinemez (arsivleyin)'
+      using errcode = 'check_violation';
+  end if;
+  if exists (select 1 from public.model_approvals o where o.product_id = old.id)
+     or exists (select 1 from public.model_unapproved o where o.product_id = old.id)
+     or exists (select 1 from public.showroom_approvals o where o.product_id = old.id) then
+    raise exception 'silme_kilidi: 3D onayi olan urun silinemez (arsivleyin)'
+      using errcode = 'check_violation';
+  end if;
+  return old;
+end;
+$$;
+
 do $$
 declare
   t text;
 begin
+  foreach t in array array['model_approvals', 'model_unapproved', 'showroom_approvals', 'parts', 'assets_3d'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_truncate_yasak', t);
+    execute format('create trigger %I before truncate on public.%I for each statement execute function public.truncate_yasak()', t || '_truncate_yasak', t);
+  end loop;
   foreach t in array array['model_approvals', 'model_drafts', 'model_unapproved', 'showroom_approvals'] loop
     execute format('drop trigger if exists degisiklik_kaydi on public.%I', t);
     execute format('create trigger degisiklik_kaydi after insert or update or delete on public.%I for each row execute function public.degisiklik_kaydet()', t);
@@ -351,8 +382,10 @@ begin
       public.model_yayinla(text, text, text, text, text, int, jsonb, boolean, text, text, boolean) from anon, authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    revoke all on table public.model_approvals, public.model_unapproved from service_role;
-    grant select, insert on table public.model_approvals, public.model_unapproved to service_role;
+    revoke all on table public.model_approvals, public.model_unapproved, public.showroom_approvals from service_role;
+    grant select, insert on table public.model_approvals, public.showroom_approvals to service_role;
+    grant select on table public.model_unapproved to service_role;
+    revoke truncate on table public.parts, public.assets_3d from service_role;
     grant select, insert, update, delete on table public.model_drafts to service_role;
     grant execute on function public.uc3d_parca_sirala(jsonb), public.uc3d_parcalari(uuid), public.uc3d_ozeti(uuid), public.uc3d_sorun(uuid),
       public.yalniz_3d_yayinla(text, text, text, text),

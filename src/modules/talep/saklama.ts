@@ -2,6 +2,7 @@
 // (migration 20270108090000). Sürekli açık sunucuda günde bir çalışır (src/instrumentation.ts); aynı anda iki sunucuda çalışması zararsızdır.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceSupabase } from "@/lib/supabase";
+import { onaysizGlbleriSil } from "@/modules/panel/glb-temizlik";
 
 const GUN_MS = 24 * 60 * 60 * 1000;
 const ILK_MS = 5 * 60 * 1000;
@@ -72,6 +73,8 @@ async function calistir() {
     if (s.silinen || s.kalan) console.info(`saklama: ${s.silinen} istek silindi, ${s.kalan} silinemedi`);
     const n = await sahipsizEkleriSil(sb);
     if (n) console.info(`saklama: kaydı olmayan ${n} istek eki silindi`);
+    const g = await onaysizGlbleriSil(sb);
+    if (g) console.info(`saklama: onaysız ${g} 3D dosyası açık kovadan kaldırıldı`);
   } catch (e) {
     // Sunucu etkilenmez; ertesi gün yeniden denenir, geciken silmeyi supabase/denetim.sql gösterir.
     console.error("saklama: istek dosyaları silinemedi", (e as { code?: string }).code ?? "");

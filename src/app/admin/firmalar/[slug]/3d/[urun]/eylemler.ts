@@ -164,10 +164,14 @@ export async function modelOnayla(_onceki: ParcaBilgiDurumu, fd: FormData): Prom
   if (!olcu) return olmadi("Modelin ölçüsü okunamadı.");
 
   if (i.yol) {
-    const y = await sb.storage.from("yayin").upload(i.yol, bayt, { contentType: "model/gltf-binary", upsert: true });
+    // Var olan dosyanın üstüne yazılmaz (onaylanan sürümün içeriği değişmesin); aynı dosya zaten oradaysa devam edilir.
+    const y = await sb.storage.from("yayin").upload(i.yol, bayt, { contentType: "model/gltf-binary", upsert: false });
     if (y.error) {
-      console.error("3D yayını (yayin):", y.error.message);
-      return olmadi("Dosya yayın deposuna kopyalanamadı.");
+      const duran = await kovadanGlb(sb.storage.from("yayin").getPublicUrl(i.yol).data.publicUrl);
+      if (!duran || sha256(duran) !== sha256(bayt)) {
+        console.error("3D yayını (yayin):", y.error.message);
+        return olmadi("Dosya yayın deposuna kopyalanamadı.");
+      }
     }
   }
   const adres = i.yol ? sb.storage.from("yayin").getPublicUrl(i.yol).data.publicUrl : eskiAdres!;
@@ -185,9 +189,7 @@ export async function modelOnayla(_onceki: ParcaBilgiDurumu, fd: FormData): Prom
     urunu_yayinla: fd.get("yalniz3d") === "on",
   });
   if (r.error) {
-    // Yayınlanmayan dosya açık kovada kalmasın. Aynı anda gelen başka istek bu modeli yayınladıysa dosyasına dokunulmaz.
-    const kullanan = i.yol ? await sb.from("assets_3d").select("id").eq("glb_url", adres).limit(1) : null;
-    if (i.yol && kullanan && !kullanan.error && !kullanan.data?.length) await sb.storage.from("yayin").remove([i.yol]).catch(() => undefined);
+    // Açık kovadaki kopya burada silinmez: aynı anda gelen başka istek onu yayınlıyor olabilir. Günlük temizlik siler (panel/glb-temizlik).
     console.error("3D yayını:", r.error.message);
     if (r.error.code === "PGRST202") return olmadi(MIGRATION);
     return olmadi(r.error.code === "P0001" ? r.error.message : "Yayınlanamadı.");

@@ -92,6 +92,11 @@ async function Icerik({ params }: { params: Params }) {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
+          {v.dosyaDegismis && (
+            <p role="alert" className="text-sm font-semibold">
+              Yayındaki 3D dosyası onaylanan dosya değil: depoda değiştirilmiş. Modeli kaldırın, yeniden yükleyip onaylatın.
+            </p>
+          )}
           {v.ozet === null && <p className="text-sm font-medium">3D değiştirmek için 20270109090000_core_3d_onay migration&apos;ı uygulanmalı.</p>}
           <YuklemeFormu firma={v.urun.firma} urun={v.urun.slug} modelVar={Boolean(v.model)} />
           {v.ozet && gosterilen && v.urun.durum !== "archived" && (v.taslak || !v.onay || v.urun.durum === "draft") && (
