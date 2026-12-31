@@ -50,8 +50,9 @@ Sıfırdan kurulacaksa (örn. yeni proje): bölge AB; "Enable Data API" açık; 
 | `CLAUDE.md` | Proje kuralları; Claude her oturumda okur | Evet |
 | `.mcp.json` | Supabase, Cloudflare dokümanları, Context7, Playwright | Evet |
 | `.claude/settings.json` | Pluginler, marketplace'ler, `.env` okuma yasağı | Evet |
-| `.claude/skills/` | `/kilavuz-isle`, `/demo-hazirla`, `/ceviri-denetle`, `/aylik-rapor` | Evet |
-| `.claude/agents/` | `ceviri-denetleyici`, `guvenlik-denetleyici` alt ajanları | Evet |
+| `.claude/skills/` | `/kilavuz-isle`, `/demo-hazirla`, `/ceviri-denetle`, `/cevap-denetle`, `/aylik-rapor`, `/denetle` | Evet |
+| `.claude/agents/` | `ceviri-denetleyici`, `guvenlik-denetleyici`, `cevap-denetleyici`, `denetci` alt ajanları | Evet |
+| `.claude/hooks/denetci-kilidi.mjs` | `denetci` ajanının Bash komutlarını salt-okunur tutan beyaz liste | Evet |
 | `docs/kararlar.md`, `docs/terim-sozlugu.md` | Kararlar kaydı ve çeviri sözlüğü | Evet |
 | `docs/kulvarlar.md`, `docs/sozlesmeler.md` | A/B iş bölümü, klasör sahipliği, arayüz sözleşmeleri | Evet |
 | `.github/CODEOWNERS` | Klasör sahipliği; karşı kulvara PR'da otomatik reviewer | Evet |
