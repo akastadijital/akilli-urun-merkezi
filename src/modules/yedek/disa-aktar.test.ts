@@ -5,7 +5,7 @@ import { denetle } from "@/lib/manual/paket";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { yedekDenetle } from "./bicim";
+import { atlananOzeti, yedekDenetle } from "./bicim";
 import { yedekOlustur } from "./disa-aktar";
 
 type Satir = Record<string, unknown>;
@@ -197,6 +197,7 @@ describe("yedekOlustur", () => {
         kaynak: [
           { yol: "firma/0123456789ab-kilavuz.pdf", tip: "application/pdf", icerik: "asil" },
           { yol: "firma/0123456789ab-betik.html", tip: "text/html" },
+          { yol: "firma/istek/T-ACXK22.pdf", tip: "application/pdf", icerik: "istek" },
         ],
         yayin: [
           { yol: "firma/0123456789ab-kilavuz.pdf", tip: "application/pdf", icerik: "kopya" },
@@ -208,17 +209,22 @@ describe("yedekOlustur", () => {
       },
     };
     const dosyasiz = sahteDb(k);
-    expect((await yedekOlustur(dosyasiz.sb, false)).yedek.dosyalar).toEqual([]);
+    const liste = await yedekOlustur(dosyasiz.sb, false);
+    // İçerik girmez, liste girer: geri yüklemede eksikler tek tek yazılabilsin.
+    expect(liste.yedek.dosyalar.map((x) => x.yol).sort()).toEqual(["firma/0123456789ab-beyan.pdf", "firma/0123456789ab-kilavuz.pdf", "firma/3d/0123456789ab-model.glb", "firma/istek/T-ACXK22.pdf"]);
+    expect(Object.keys(unzipSync(liste.zip))).toEqual(["yedek.json"]);
     expect(dosyasiz.sayac.indirilen).toEqual([]);
 
     const { sb, sayac } = sahteDb(k);
-    const { yedek, zip, atlananDosya } = await yedekOlustur(sb, true);
+    const { yedek, zip, atlanan } = await yedekOlustur(sb, true);
     const z = unzipSync(zip);
     expect(strFromU8(z["dosyalar/firma/0123456789ab-kilavuz.pdf"])).toBe("asil");
     expect(strFromU8(z["dosyalar/firma/0123456789ab-beyan.pdf"])).toBe("beyan");
     expect(yedek.dosyalar.find((d) => d.yol.endsWith("kilavuz.pdf"))?.kovalar).toEqual(["kaynak", "yayin"]);
     expect(sayac.indirilen).not.toContain("yayin/firma/0123456789ab-kilavuz.pdf");
-    expect(atlananDosya.sort()).toEqual(["kaynak/firma/0123456789ab-betik.html", "yayin/../kacak.pdf", "yayin/firma/3d/0123456789ab-model.exe"]);
+    expect(strFromU8(z["dosyalar/firma/istek/T-ACXK22.pdf"])).toBe("istek");
+    expect(atlananOzeti(atlanan)).toMatch(/^3 dosyanın adı ya da türü tanınmıyor \(kaynak\/firma\/0123456789ab-betik\.html, /);
+    expect(atlanan.map((a) => a.yol).sort()).toEqual(["kaynak/firma/0123456789ab-betik.html", "yayin/../kacak.pdf", "yayin/firma/3d/0123456789ab-model.exe"]);
     expect(strFromU8(z["dosyalar/firma/3d/0123456789ab-model.glb"])).toBe("glTF");
     expect(Object.keys(z).some((a) => a.includes("betik") || a.includes("kacak"))).toBe(false);
     expect(yedekDenetle(JSON.parse(strFromU8(z["yedek.json"]))).hatalar).toEqual([]);

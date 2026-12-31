@@ -1,0 +1,65 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { afterEach, expect, it, vi } from "vitest";
+import { eskiIstekleriSil } from "./saklama";
+
+const YOL = "a/istek/T-ACXK22.pdf";
+function sahte(o: { depo?: string[]; silmeHatasi?: boolean; etkisiz?: boolean; listeHatasi?: boolean; migrationYok?: boolean } = {}) {
+  const depo = new Set(o.depo ?? [YOL]);
+  const olay: string[] = [];
+  const sb = {
+    rpc: async (f: string, a?: { p_no: string }) => {
+      if (o.migrationYok) return { data: null, error: { code: "PGRST202" } };
+      if (f === "suresi_gecen_istekler") return { data: [{ no: "T-ACXK22", file_path: YOL }], error: null };
+      olay.push(`kayıt ${a!.p_no}`);
+      return { data: true, error: null };
+    },
+    storage: {
+      from: (kova: string) => ({
+        remove: async ([yol]: string[]) => {
+          olay.push(`dosya ${kova}/${yol}`);
+          if (o.silmeHatasi) return { data: null, error: { message: "x" } };
+          if (!o.etkisiz) depo.delete(yol);
+          return { data: [], error: null };
+        },
+        list: async (klasor: string, s: { search: string }) =>
+          o.listeHatasi
+            ? { data: null, error: { message: "x" } }
+            : { data: [...depo].filter((y) => y.startsWith(`${klasor}/`) && y.includes(s.search)).map((y) => ({ name: y.split("/").pop() })), error: null },
+      }),
+    },
+  };
+  return { sb: sb as unknown as SupabaseClient, olay, depo };
+}
+afterEach(() => vi.unstubAllEnvs());
+
+it("önce dosya, sonra kayıt silinir; hiç yüklenmemiş dosyanın kaydı da silinir", async () => {
+  const x = sahte();
+  expect(await eskiIstekleriSil(x.sb)).toEqual({ silinen: 1, kalan: 0 });
+  expect(x.olay).toEqual([`dosya kaynak/${YOL}`, "kayıt T-ACXK22"]);
+  expect(await eskiIstekleriSil(sahte({ depo: [] }).sb)).toEqual({ silinen: 1, kalan: 0 });
+});
+
+it.each([{ silmeHatasi: true }, { etkisiz: true }, { listeHatasi: true }])("dosyanın gittiği görülmezse kayıt durur: %j", async (o) => {
+  const x = sahte(o);
+  expect(await eskiIstekleriSil(x.sb)).toEqual({ silinen: 0, kalan: 1 });
+  expect(x.olay).toEqual([`dosya kaynak/${YOL}`]);
+});
+
+it("migration uygulanmamışsa dosyaya dokunulmaz", async () => {
+  const x = sahte({ migrationYok: true });
+  await expect(eskiIstekleriSil(x.sb)).rejects.toMatchObject({ code: "PGRST202" });
+  expect([...x.depo]).toEqual([YOL]);
+});
+
+it("sunucu açılışında yalnızca üretimde ve Node'da zamanlanır", async () => {
+  const saat = vi.spyOn(globalThis, "setTimeout").mockReturnValue({ unref: () => undefined } as unknown as ReturnType<typeof setTimeout>);
+  const { register } = await import("../../instrumentation");
+  vi.stubEnv("NEXT_RUNTIME", "edge");
+  vi.stubEnv("NODE_ENV", "production");
+  await register();
+  expect(saat).not.toHaveBeenCalled();
+  vi.stubEnv("NEXT_RUNTIME", "nodejs");
+  await register();
+  expect(saat).toHaveBeenCalledTimes(1);
+  saat.mockRestore();
+});

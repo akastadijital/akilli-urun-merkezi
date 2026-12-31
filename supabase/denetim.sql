@@ -65,6 +65,10 @@ from (
   union all
   select 'saklama süresi geçmiş kapalı talep', min(closed_at)::text from public.requests where file_path is null
   having min(closed_at) < now() - interval '24 months 2 days'
+  union all
+  -- PDF ekli istek: dosyayı ve kaydı uygulama sunucusu siler (src/modules/talep/saklama.ts). Yedi gün pay.
+  select 'saklama süresi geçmiş PDF ekli istek (sunucu silmiyor)', min(closed_at)::text from public.requests where file_path is not null
+  having min(closed_at) < now() - interval '24 months 7 days'
 ) bulgular
 order by bulgu, nesne;
 

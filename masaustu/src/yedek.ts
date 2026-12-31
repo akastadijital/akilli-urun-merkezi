@@ -4,8 +4,7 @@ import { join } from "node:path";
 
 /** Yalnızca bizim yazdığımız dosyalar sayılır ve silinir; klasöre elle konan dosyaya dokunulmaz. `-eksik`: bazı dosyalar okunamadı. */
 const AD = /^urun-merkezi-yedek-\d{4}-\d{2}-\d{2}-\d{6}(-eksik)?\.zip$/;
-/** Panelin geri yükleme sınırı (src/modules/yedek/ice-aktar.ts ZIP_SINIRI). Büyük yedeğin yanına yüklenebilir dosyasız eşi konur. */
-export const YUKLEME_SINIRI = 60 * 1024 * 1024;
+/** Eski sürümlerin büyük yedeğin yanına koyduğu dosyasız eş; panel artık büyük yedeği de yükler. Eskiler asıllarıyla silinir. */
 const esi = (ad: string) => ad.replace(/\.zip$/, "-dosyasiz.zip");
 export const SAKLANAN = 14;
 /** Her gün aynı saatte açılan uygulama bir gün atlamasın diye 24 saatten kısa. */
@@ -40,16 +39,17 @@ function zipMi(b: Buffer): boolean {
 
 export interface YedekSonucu {
   yol: string;
-  /** Depodan okunamayıp yedeğe giremeyen dosya sayısı */
+  /** Yedeğe giremeyen dosya sayısı ve nedeni (panelin cümlesi). */
   eksikDosya: number;
+  neden: string;
 }
 
-async function indir(url: string, yetki: string, getir: typeof fetch): Promise<{ icerik: Buffer; eksikDosya: number }> {
+async function indir(url: string, yetki: string, getir: typeof fetch): Promise<{ icerik: Buffer; eksikDosya: number; neden: string }> {
   const r = await getir(url, { headers: { Authorization: yetki }, redirect: "error" });
   if (!r.ok) throw new Error(`yedek indirilemedi (${r.status})`);
   const icerik = Buffer.from(await r.arrayBuffer());
   if (!zipMi(icerik)) throw new Error("yedek dosyası eksik geldi");
-  return { icerik, eksikDosya: Number(r.headers.get("X-Atlanan-Dosya")) || 0 };
+  return { icerik, eksikDosya: Number(r.headers.get("X-Atlanan-Dosya")) || 0, neden: decodeURIComponent(r.headers.get("X-Atlanan-Neden") ?? "") };
 }
 
 async function yaz(yol: string, icerik: Buffer): Promise<void> {
@@ -69,12 +69,10 @@ async function yaz(yol: string, icerik: Buffer): Promise<void> {
  */
 export async function yedekAl(d: { adres: string; yetki: string; klasor: string; simdi?: Date; getir?: typeof fetch }): Promise<YedekSonucu> {
   const getir = d.getir ?? fetch;
-  const url = `${d.adres}/admin/veri/indir`;
-  const { icerik, eksikDosya } = await indir(url, d.yetki, getir);
+  const { icerik, eksikDosya, neden } = await indir(`${d.adres}/admin/veri/indir`, d.yetki, getir);
   await mkdir(d.klasor, { recursive: true });
   const ad = dosyaAdi(d.simdi ?? new Date(), eksikDosya > 0);
   const yol = join(d.klasor, ad);
-  if (icerik.length > YUKLEME_SINIRI) await yaz(join(d.klasor, esi(ad)), (await indir(`${url}?dosya=0`, d.yetki, getir)).icerik);
   await yaz(yol, icerik);
   const hepsi = await yedekler(d.klasor);
   for (const eksik of [true, false]) {
@@ -82,5 +80,5 @@ export async function yedekAl(d: { adres: string; yetki: string; klasor: string;
     // Bilgisayar saati geri alınmışsa yeni yedek en eski görünür: az önce yazılan hiç silinmez.
     for (const eski of tur.slice(0, -SAKLANAN)) if (eski !== ad) for (const x of [eski, esi(eski)]) await rm(join(d.klasor, x), { force: true });
   }
-  return { yol, eksikDosya };
+  return { yol, eksikDosya, neden };
 }

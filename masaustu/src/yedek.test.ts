@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { SAKLANAN, yedekAl, yedekGerekli, YUKLEME_SINIRI } from "./yedek";
+import { SAKLANAN, yedekAl, yedekGerekli } from "./yedek";
 
 const ZIP = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.alloc(40), Buffer.from([0x50, 0x4b, 5, 6]), Buffer.alloc(18)]);
 const cevap = (govde: Buffer, durum = 200, ek: Record<string, string> = {}) => vi.fn(async () => new Response(new Uint8Array(govde), { status: durum, headers: ek })) as unknown as typeof fetch;
@@ -13,9 +13,9 @@ afterEach(() => rm(klasor, { recursive: true, force: true }));
 const al = (getir: typeof fetch, simdi = new Date(2026, 11, 24, 9, 5, 7)) => yedekAl({ adres: "http://127.0.0.1:1", yetki: "Basic x", klasor, simdi, getir });
 
 it("yetkiyle indirir, yazar; eksik dosya sayısını söyler", async () => {
-  const getir = cevap(ZIP, 200, { "X-Atlanan-Dosya": "2" });
+  const getir = cevap(ZIP, 200, { "X-Atlanan-Dosya": "2", "X-Atlanan-Neden": encodeURIComponent("2 dosya depodan okunamadı (a, b)") });
   const r = await al(getir);
-  expect(r.eksikDosya).toBe(2);
+  expect(r).toMatchObject({ eksikDosya: 2, neden: "2 dosya depodan okunamadı (a, b)" });
   expect(await readdir(klasor)).toEqual(["urun-merkezi-yedek-2026-12-24-090507-eksik.zip"]);
   expect(getir).toHaveBeenCalledWith("http://127.0.0.1:1/admin/veri/indir", expect.objectContaining({ headers: { Authorization: "Basic x" } }));
 });
@@ -51,11 +51,9 @@ it("eksik yedekler tam yedekleri düşürmez; saat geri alınmışsa yeni yedek 
   expect(kalan).toContain("urun-merkezi-yedek-2020-01-01-000000.zip");
 });
 
-it("panele yüklenemeyecek kadar büyük yedeğin yanına dosyasız eşi yazılır, birlikte silinir", async () => {
-  const buyuk = Buffer.concat([ZIP.subarray(0, 44), Buffer.alloc(YUKLEME_SINIRI), ZIP.subarray(44)]);
-  const getir = vi.fn(async (u: string) => new Response(new Uint8Array(u.endsWith("?dosya=0") ? ZIP : buyuk))) as unknown as typeof fetch;
-  await al(getir, new Date(2026, 9, 1));
-  expect((await readdir(klasor)).sort()).toEqual(["urun-merkezi-yedek-2026-10-01-000000-dosyasiz.zip", "urun-merkezi-yedek-2026-10-01-000000.zip"]);
+it("eski sürümün yazdığı dosyasız eş, asıl yedekle birlikte silinir", async () => {
+  await al(cevap(ZIP), new Date(2026, 9, 1));
+  await writeFile(join(klasor, "urun-merkezi-yedek-2026-10-01-000000-dosyasiz.zip"), "x");
   for (let g = 1; g <= SAKLANAN; g++) await al(vi.fn(async () => new Response(new Uint8Array(ZIP))) as unknown as typeof fetch, new Date(2026, 10, g));
   expect((await readdir(klasor)).filter((a) => a.includes("2026-10"))).toEqual([]);
 });

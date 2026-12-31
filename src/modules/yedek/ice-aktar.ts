@@ -7,9 +7,12 @@ import { icerikDenetle } from "@/modules/kurulum/dosya";
 import { testOnayiMi } from "@/lib/test-onayi";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { denetle } from "@/lib/manual/paket";
-import { yayinOnegi } from "./disa-aktar";
+import { kovaYollari, yayinOnegi } from "./disa-aktar";
 import {
   adresleriCevir,
+  adresYollari,
+  KOVALAR,
+  suresiGecenleriAt,
   bosRapor,
   asilOnay,
   kilavuzSirasi,
@@ -77,10 +80,7 @@ function sorun(r: Rapor, m: string) {
 async function dosyalariYukle(sb: SupabaseClient, y: Yedek, baytlar: Map<string, Uint8Array>, r: Rapor) {
   for (const d of y.dosyalar) {
     const b = baytlar.get(d.yol);
-    if (!b) {
-      sorun(r, `Dosya zip'te yok: ${d.yol}`);
-      continue;
-    }
+    if (!b) continue; // eksikleriYaz: hedefte de yoksa rapora girer
     if (b.byteLength > DOSYA_SINIRI) {
       sorun(r, `Dosya çok büyük, atlandı: ${d.yol}`);
       continue;
@@ -104,6 +104,46 @@ async function dosyalariYukle(sb: SupabaseClient, y: Yedek, baytlar: Map<string,
     }
     if (yeni) r.dosyaYeni++;
     else r.dosyaVar++;
+  }
+}
+
+/** Zip'te olmayan ve hedefin deposunda da bulunmayan dosyalar tek tek rapora yazılır. `adresler`: kayıtlarda geçen dosya yolları. */
+async function eksikleriYaz(sb: SupabaseClient, y: Yedek, adresler: string[], baytlar: Map<string, Uint8Array>, r: Rapor) {
+  const aday = [...new Set([...y.dosyalar.map((d) => d.yol), ...adresler])].filter((yol) => !baytlar.has(yol));
+  if (aday.length) {
+    try {
+      const var_ = new Set((await Promise.all(KOVALAR.map((k) => kovaYollari(sb, k)))).flat().map((x) => x.yol));
+      r.eksikDosyalar.push(...aday.filter((yol) => !var_.has(yol)));
+    } catch (e) {
+      sorun(r, `Eksik dosya denetimi yapılamadı (${hataMetni(e)}); ${aday.length} dosya bu yüklemede yoktu.`);
+    }
+  }
+  for (const a of y.atlanan ?? []) r.eksikDosyalar.push(`${a.yol} (yedeğe hiç girmemişti: ${a.neden === "okunamadı" ? "depodan okunamadı" : "adı ya da türü tanınmıyor"})`);
+}
+
+/** Talepler: numarası hedefte varsa dokunulmaz. Ürünü gelmeyen talep eklenmez. */
+async function talepleriEkle(sb: SupabaseClient, firmaId: string, f: YedekFirma, urunler: Map<string, string>, r: Rapor) {
+  const hepsi = f.talepler ?? [];
+  const l = hepsi.filter((t) => !t.urun || urunler.has(t.urun));
+  if (l.length < hepsi.length) sorun(r, `${f.slug}: ürünü alınamayan ${hepsi.length - l.length} talep eklenmedi.`);
+  for (let i = 0; i < l.length; i += 500) {
+    const satirlar = l.slice(i, i + 500).map((t) => ({
+      no: t.no,
+      company_id: firmaId,
+      product_id: t.urun ? urunler.get(t.urun) : null,
+      kind: t.tur,
+      part_tag: t.parca,
+      error_code: t.kod,
+      note: t.not,
+      file_path: t.dosya,
+      country: t.ulke,
+      locale: t.dil,
+      created_at: t.acilis,
+      closed_at: t.kapanis,
+    }));
+    const e = await sb.from("requests").upsert(satirlar, { onConflict: "no", ignoreDuplicates: true }).select("no");
+    if (e.error) return sorun(r, `${f.slug}: talepler yazılamadı (${e.error.message}).`);
+    r.talepYeni += (e.data ?? []).length;
   }
 }
 
@@ -283,6 +323,16 @@ async function hedefYayinlilar(sb: SupabaseClient, urunId: string): Promise<Map<
   return harita;
 }
 
+/** Yalnız 3D yayının onayı, asıl tarihiyle; yalnızca bu yüklemede açılan ürüne. TEST onayı TEST dışında yazılmaz (ürün taslak kalır). */
+async function onay3dEkle(sb: SupabaseClient, urunId: string, u: YedekUrun, r: Rapor) {
+  const o = u.yalniz3d;
+  if (!o) return;
+  if (ortamBilgisi().ortam !== "TEST" && testOnayiMi(o.onaylayan, o.not))
+    return sorun(r, `${u.slug}: TEST onaylı 3D sayfa yalnızca TEST ortamında yayınlanır; onayı alınmadı.`);
+  const e = await sb.from("showroom_approvals").insert({ product_id: urunId, approved_by: o.onaylayan, approved_at: o.tarih, ...(o.not ? { note: o.not } : {}) });
+  if (e.error) sorun(r, `${u.slug}: 3D onayı yazılamadı (${e.error.message}).`);
+}
+
 /**
  * TEST onayıyla (üretici onayı değildir) alınmış kılavuz yalnızca açıkça TEST ortamına (UYGULAMA_ORTAMI=test) yayın/eski
  * olarak girer; başka her ortamda (CANLI, değişken tanımsız) taslak kalır. Değişkeni unutulmuş bir üretim sunucusu
@@ -444,29 +494,34 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
   } catch {
     return { tamam: false, neden: "yedek.json okunamadı." };
   }
-  const { yedek, hatalar } = yedekDenetle(ham);
-  if (!yedek) return { tamam: false, neden: hatalar.join(" ") };
+  const { yedek: okunan, hatalar } = yedekDenetle(ham);
+  if (!okunan) return { tamam: false, neden: hatalar.join(" ") };
+  const yedek = suresiGecenleriAt(okunan);
 
   if (await onayFonksiyonuEksik(sb, yedek)) return { tamam: false, neden: "Hiçbir şey yüklenmedi: migration uygulanmamış (20270107090000_core_onay_veritabani)." };
 
   const r = bosRapor();
   try {
     await dosyalariYukle(sb, yedek, acilan.dosyalar, r);
+    await eksikleriYaz(sb, yedek, adresYollari(JSON.stringify([yedek.firmalar, yedek.taslaklar, yedek.taslar]), yayinOnegi(sb)), acilan.dosyalar, r);
     for (const f of yedek.firmalar) {
       try {
         const firmaId = await firmaEkle(sb, f, r);
         if (!firmaId) continue;
         await bayileriEkle(sb, firmaId, f, r);
         await firmaTeslimleriEkle(sb, firmaId, f, r);
+        const urunler = new Map<string, string>();
         for (const u of f.urunler) {
           try {
             const urun = await urunEkle(sb, firmaId, u, r);
             if (!urun) continue;
+            urunler.set(u.slug, urun.id);
             await kilavuzlariEkle(sb, urun.id, f.slug, u, r);
             // Var olan ürünün durumuna dokunulmaz (arşivlenmiş ürün yeniden açılmaz, yayındaki arşivlenmez).
             // kilavuz_yayinla ürünü her zaman yayına alır: hedefte arşivli/taslak ürün ya da yedekte taslak yeni ürün
             // böyle yayına çıkmasın diye durum geri yazılır.
             if (urun.yeni) {
+              await onay3dEkle(sb, urun.id, u, r);
               if (u.durum === "draft") await durumuGeriYaz(sb, urun.id, "draft", r, u.slug);
               else await urunDurumu(sb, urun.id, u.durum, r, u.slug);
             } else if (urun.durum === "archived" || urun.durum === "draft") {
@@ -476,6 +531,7 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
             sorun(r, `${u.slug}: ${hataMetni(e)}`);
           }
         }
+        await talepleriEkle(sb, firmaId, f, urunler, r);
       } catch (e) {
         sorun(r, `Firma ${f.slug}: ${hataMetni(e)}`);
       }
@@ -494,7 +550,7 @@ async function durumuGeriYaz(sb: SupabaseClient, urunId: string, durum: "draft" 
   if (g.error) sorun(r, `${slug}: ürün durumu geri yazılamadı (${g.error.message}); ürün yayında olabilir, panelden kontrol edin.`);
 }
 
-/** Ürün durumu: yedekte "archived" ise arşivler; "published" ise yalnızca yayında kılavuzu olan ürünü yayına alır. */
+/** Ürün durumu: yedekte "archived" ise arşivler; "published" ise yalnızca yayında kılavuzu ya da 3D onayı olan ürünü yayına alır. */
 async function urunDurumu(sb: SupabaseClient, urunId: string, durum: "published" | "archived", r: Rapor, slug: string) {
   if (durum === "archived") {
     const g = await sb.from("products").update({ status: "archived" }).eq("id", urunId);
@@ -502,7 +558,8 @@ async function urunDurumu(sb: SupabaseClient, urunId: string, durum: "published"
     return;
   }
   const yayinda = await sb.from("manuals").select("id").eq("product_id", urunId).eq("status", "published").limit(1);
-  if (!yayinda.error && (yayinda.data ?? []).length > 0) {
+  const onay3d = await sb.from("showroom_approvals").select("product_id").eq("product_id", urunId).limit(1);
+  if ((yayinda.data ?? []).length > 0 || (onay3d.data ?? []).length > 0) {
     const g = await sb.from("products").update({ status: "published" }).eq("id", urunId);
     if (g.error) sorun(r, `${slug}: ürün durumu yazılamadı: ${g.error.message}`);
   }

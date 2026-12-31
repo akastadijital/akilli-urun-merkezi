@@ -2,14 +2,15 @@
 // Bu dosya SAF mantık: yedek biçimi, doğrulama, adres çevirme, aktarım sırası. Veritabanı/Storage işi
 // disa-aktar.ts ve ice-aktar.ts'te.
 //
-// Zip içeriği: `yedek.json` + `dosyalar/<yol>` (Storage'daki PDF/görseller). Dışarı ALINMAYANLAR (bilerek):
-// analytics_events ve chat_logs (ölçüm verisi ortama aittir), approval_requests (jeton özetleri gizlidir),
-// demo ürünleri (süreli, satış demosu).
+// Zip içeriği: `yedek.json` + `dosyalar/<yol>` (Storage'daki PDF/görseller/3D). Hangi tablonun girdiği ve girmeyenin nedeni: kapsam.ts.
+// Satış demosu ürünleri (süreli) girmez.
 import { GLB_YOLU } from "@/lib/glb-yolu";
 import { BAYI_KODU } from "@/modules/bayi/metin";
 import { gtinGecerli } from "@/lib/gs1/gtin";
 import type { Paket } from "@/lib/manual/paket";
 import { YEDEK_BAGLANTI_KANITI } from "@/lib/onay-kaniti";
+import { SAKLAMA_AY } from "@/lib/saklama";
+import { TALEP_NO, TALEP_TURLERI } from "@/modules/talep/numara";
 
 export const YEDEK_BICIMI = "aum-yedek";
 export const YEDEK_SURUMU = 1;
@@ -21,8 +22,11 @@ export const IZINLI_TIPLER = ["application/pdf", "image/png", "image/jpeg", "ima
 /** dosya.ts'teki yükleme yolu biçimiyle aynı: <firma>/<12 hex>-<güvenli ad>. Başka yol içeri alınmaz. */
 export const DOSYA_YOLU = /^[a-z0-9][a-z0-9-]{0,79}\/[0-9a-f]{12}-[a-z0-9.-]+$/;
 const GLB = "model/gltf-binary";
-/** Yedeğe girebilen dosya: yükleme yolu + izinli tür, ya da panelin yüklediği 3D model. */
+/** Üreticinin kendi sayfasından isteğine eklediği PDF (requests.file_path): yalnızca özel kovada durur. */
+export const ISTEK_YOLU = /^[a-z0-9][a-z0-9-]{0,79}\/istek\/T-[2-9A-HJ-NP-Z]{6}\.pdf$/;
+/** Yedeğe girebilen dosya: yükleme yolu + izinli tür, istek PDF'i ya da panelin yüklediği 3D model. */
 export const yedeklenir = (yol: string, tip: string): boolean =>
+  (ISTEK_YOLU.test(yol) && tip === "application/pdf") ||
   (DOSYA_YOLU.test(yol) && (IZINLI_TIPLER as readonly string[]).includes(tip)) || (GLB_YOLU.test(yol) && tip === GLB);
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -62,6 +66,23 @@ export interface YedekUrun {
   }[];
   varliklar3d: { glb_url: string; usdz_url: string | null; size_bytes: number | null }[];
   kilavuzlar: YedekKilavuz[];
+  /** Yalnız 3D yayının üretici onayı (showroom_approvals). İsteğe bağlı: eski yedeklerde yok. */
+  yalniz3d?: { onaylayan: string; not: string | null; tarih: string };
+}
+
+/** Talep (requests). Son kullanıcının kişisel verisi yoktur; `not` yalnızca üreticinin bize yazdığı istektir. */
+export interface YedekTalep {
+  no: string;
+  tur: string;
+  urun: string | null;
+  parca: string | null;
+  kod: string | null;
+  not: string | null;
+  dosya: string | null;
+  ulke: string | null;
+  dil: string | null;
+  acilis: string;
+  kapanis: string | null;
 }
 
 export interface YedekBayi {
@@ -85,6 +106,8 @@ export interface YedekFirma {
   bayiler?: YedekBayi[];
   /** Firmaya verilen teslim paketleri (handovers). İsteğe bağlı: eski yedeklerde yok. */
   teslimler?: { zaman: string; icerik: string[] }[];
+  /** İsteğe bağlı: eski yedeklerde yok. */
+  talepler?: YedekTalep[];
   urunler: YedekUrun[];
 }
 
@@ -110,6 +133,11 @@ export interface YedekDosya {
   boyut: number;
 }
 
+export interface Atlanan {
+  yol: string;
+  neden: "okunamadı" | "tanınmıyor";
+}
+
 export interface Yedek {
   bicim: typeof YEDEK_BICIMI;
   surum: number;
@@ -118,13 +146,61 @@ export interface Yedek {
   yayinOnek: string;
   firmalar: YedekFirma[];
   taslaklar: { firma_slug: string; adim: number; veri: unknown }[];
+  /** Kovadaki bütün dosyalar; dosyasız yedekte de yazar (içeriği zip'te yoktur), geri yüklemede eksikler buradan bilinir. */
   dosyalar: YedekDosya[];
+  /** Yedeğe alınamayan dosyalar ve nedeni. İsteğe bağlı: eski yedeklerde yok. */
+  atlanan?: Atlanan[];
   /** İsteğe bağlı: eski yedeklerde yok. */
   taslar?: YedekTasFirmasi[];
 }
 
 const nesne = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const metin = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+
+const zaman = (v: unknown): v is string => metin(v) && !Number.isNaN(Date.parse(v));
+const bosYaMetin = (v: unknown) => v === null || metin(v);
+
+function talepGecerli(t: unknown, firma: string): boolean {
+  if (!nesne(t) || !metin(t.no) || !TALEP_NO.test(t.no)) return false;
+  const istek = t.tur === "istek";
+  return (
+    (istek || (TALEP_TURLERI as readonly unknown[]).includes(t.tur)) &&
+    (metin(t.urun) || (istek && t.urun === null)) &&
+    [t.parca, t.kod, t.ulke, t.dil].every(bosYaMetin) &&
+    metin(t.not) === istek &&
+    (t.dosya === null || (istek && t.dosya === `${firma}/istek/${t.no}.pdf`)) &&
+    zaman(t.acilis) &&
+    (t.kapanis === null || zaman(t.kapanis))
+  );
+}
+
+/** Saklama süresi yedekte beklerken dolan talepler ve ekleri geri yüklenmez (gizlilik metni: kapandıktan 24 ay sonra silinir). */
+export function suresiGecenleriAt(y: Yedek, an = new Date()): Yedek {
+  const sinir = new Date(an);
+  sinir.setUTCMonth(sinir.getUTCMonth() - SAKLAMA_AY.talep);
+  const gecti = (t: YedekTalep) => t.kapanis !== null && Date.parse(t.kapanis) < sinir.getTime();
+  const silinen = new Set(y.firmalar.flatMap((f) => (f.talepler ?? []).filter(gecti).map((t) => t.dosya)));
+  return {
+    ...y,
+    firmalar: y.firmalar.map((f) => (f.talepler ? { ...f, talepler: f.talepler.filter((t) => !gecti(t)) } : f)),
+    dosyalar: y.dosyalar.filter((d) => !silinen.has(d.yol)),
+  };
+}
+
+/** Yedek alınırken giremeyen dosyalar, gerçek nedeniyle: "2 dosya depodan okunamadı (a, b)". Boşsa "". */
+export function atlananOzeti(l: Atlanan[]): string {
+  const bolum = (neden: Atlanan["neden"], metni: string) => {
+    const x = l.filter((a) => a.neden === neden).map((a) => a.yol);
+    return x.length ? [`${x.length} ${metni} (${x.slice(0, 3).join(", ")}${x.length > 3 ? ", …" : ""})`] : [];
+  };
+  return [...bolum("okunamadı", "dosya depodan okunamadı"), ...bolum("tanınmıyor", "dosyanın adı ya da türü tanınmıyor")].join("; ");
+}
+
+/** Yedek metninde açık kova adresiyle geçen dosyaların yolu. */
+export function adresYollari(json: string, onek: string): string[] {
+  const yollar = json.split(onek).slice(1).map((x) => x.match(/^[^"\\\s?#]+/)?.[0] ?? "");
+  return [...new Set(yollar.filter((y) => DOSYA_YOLU.test(y) || GLB_YOLU.test(y)))];
+}
 
 /** Yedek JSON'unu denetler. Hatalar Türkçe ve ilk 10 ile sınırlı; boşsa yedek geçerli. */
 export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: string[] } {
@@ -153,6 +229,7 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
       ekle(`${f.slug}: bayi listesi geçersiz.`);
     if (f.teslimler !== undefined && !(Array.isArray(f.teslimler) && f.teslimler.every((t) => nesne(t) && metin(t.zaman) && !Number.isNaN(Date.parse(t.zaman)) && Array.isArray(t.icerik) && t.icerik.length > 0 && t.icerik.every(metin))))
       ekle(`${f.slug}: teslim kaydı geçersiz.`);
+    if (f.talepler !== undefined && !(Array.isArray(f.talepler) && f.talepler.every((t) => talepGecerli(t, f.slug as string)))) ekle(`${f.slug}: talep kaydı geçersiz.`);
     for (const u of f.urunler as unknown[]) {
       if (!nesne(u) || !metin(u.slug) || !SLUG.test(u.slug) || !metin(u.ad) || !metin(u.model)) {
         ekle(`${f.slug}: geçersiz ürün.`);
@@ -183,6 +260,7 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
         ekle(`${u.slug}: ürün alanları eksik.`);
         continue;
       }
+      if (u.yalniz3d !== undefined && !(nesne(u.yalniz3d) && metin(u.yalniz3d.onaylayan) && zaman(u.yalniz3d.tarih))) ekle(`${u.slug}: 3D onay kaydı geçersiz.`);
       for (const k of u.kilavuzlar as unknown[]) {
         const p = nesne(k) && nesne(k.paket) ? k.paket : null;
         const kil = p && nesne(p.kilavuz) ? p.kilavuz : null;
@@ -234,7 +312,8 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
       !yedeklenir(d.yol, String(d.tip)) ||
       !Array.isArray(d.kovalar) ||
       d.kovalar.length === 0 ||
-      !d.kovalar.every((k) => (KOVALAR as readonly unknown[]).includes(k))
+      !d.kovalar.every((k) => (KOVALAR as readonly unknown[]).includes(k)) ||
+      (ISTEK_YOLU.test(d.yol) && d.kovalar.some((k) => k !== "kaynak"))
     ) {
       ekle(`Geçersiz dosya kaydı: ${nesne(d) ? String(d.yol) : "?"}`);
     }
@@ -343,6 +422,9 @@ export interface Rapor {
   dosyaYeni: number;
   dosyaVar: number;
   taslakYeni: number;
+  talepYeni: number;
+  /** Hedefte bulunmayan dosyalar: tek tek, kısaltılmadan. */
+  eksikDosyalar: string[];
   /** Atlanan/başarısız işlerin Türkçe açıklaması (en çok 30). */
   sorunlar: string[];
 }
@@ -355,6 +437,8 @@ export const bosRapor = (): Rapor => ({
   dosyaYeni: 0,
   dosyaVar: 0,
   taslakYeni: 0,
+  talepYeni: 0,
+  eksikDosyalar: [],
   sorunlar: [],
 });
 

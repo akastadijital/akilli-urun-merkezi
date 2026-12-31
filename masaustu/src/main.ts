@@ -591,9 +591,9 @@ async function yedekle(elle: boolean): Promise<void> {
   try {
     if (!elle && !(await yedekGerekli(yedekKlasoru()))) return;
     if (elle) bildir("Yedek alınıyor…");
-    const { eksikDosya } = await yedekAl({ adres: panelAdresi, yetki: panelYetkisi, klasor: yedekKlasoru() });
+    const { eksikDosya, neden } = await yedekAl({ adres: panelAdresi, yetki: panelYetkisi, klasor: yedekKlasoru() });
     yedekHatasiBildirildi = false;
-    if (eksikDosya > 0) bildir(`Yedek alındı ama ${eksikDosya} dosya okunamadı; bu dosyalar yedekte yok.`);
+    if (eksikDosya > 0) bildir(`Yedek alındı ama ${eksikDosya} dosya yedekte yok: ${neden || "nedeni bildirilmedi"}.`);
     else if (elle) bildir("Yedek alındı. Uygulama menüsünden yedek klasörünü açabilirsiniz.");
   } catch {
     if (elle || !yedekHatasiBildirildi) bildir(elle ? "Yedek alınamadı. Yeniden deneyin." : "Günlük yedek alınamadı; saatte bir yeniden denenecek.");
