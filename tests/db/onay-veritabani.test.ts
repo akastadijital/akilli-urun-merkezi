@@ -27,15 +27,16 @@ async function kur(son = dosyalar.length) {
   for (const f of dosyalar.slice(0, son)) await x.exec(oku(f));
   return x;
 }
-const p = (rev: string, ek = "") => {
+const p = (rev: string, ek = "", pdf = paket.kilavuz.pdfUrl) => {
   const k = structuredClone(paket);
   k.firma.slug = "f-onay";
   k.urun.slug = urun;
   k.kilavuz.revizyon = rev;
   k.parcalar[0].metin += ek;
+  k.kilavuz.pdfUrl = pdf;
   return JSON.stringify(k);
 };
-const aktar = (x: PGlite, rev: string, ek = "") => x.query("select public.kilavuz_aktar($1::jsonb, '{}'::jsonb)", [p(rev, ek)]);
+const aktar = (x: PGlite, rev: string, ek = "", pdf?: string) => x.query("select public.kilavuz_aktar($1::jsonb, '{}'::jsonb)", [p(rev, ek, pdf)]);
 const yayinla = (x: PGlite, rev: string, kim = "Ali Veli, Müdür", not: string | null = KANIT) =>
   x.query("select public.kilavuz_yayinla($1, 'tr', $2, $3, $4)", [urun, rev, kim, not]);
 async function baglanti(x: PGlite, rev: string, karar: "onay" | "red") {
@@ -66,6 +67,24 @@ describe("reddedilen içerik", () => {
     await aktar(d, "r2");
     await expect(yayinla(d, "r2")).rejects.toThrow(/reddetti/);
     expect([await durum(d, "r1"), await durum(d, "r2"), await onay(d, "r1")]).toEqual(["draft", "draft", undefined]);
+  });
+  it("aynı PDF yeniden yüklenince (yeni adres) ya da yalnız boşluk değişince red durur", async () => {
+    await aktar(d, "r1");
+    await baglanti(d, "r1", "red");
+    await aktar(d, "r1", " ", "https://ornek.example/yeni-yol.pdf");
+    expect(await engel(d, "r1")).toBeTruthy();
+    await expect(yayinla(d, "r1")).rejects.toThrow(/reddetti/);
+    await aktar(d, "r2", "", "https://ornek.example/baska.pdf");
+    await expect(yayinla(d, "r2")).rejects.toThrow(/reddetti/);
+  });
+  it("yedekten dönen onay reddi aşamaz; üretici sonradan onayladıysa red hükümsüzdür", async () => {
+    await aktar(d, "r1");
+    await baglanti(d, "r1", "red");
+    await aktar(d, "r2");
+    await expect(d.query("select public.kilavuz_yayinla($1, 'tr', 'r2', 'Ali Veli', $2, asil_tarih => '2026-12-08')", [urun, KANIT])).rejects.toThrow(/reddetti/);
+    await baglanti(d, "r1", "onay");
+    await yayinla(d, "r2");
+    expect(await durum(d, "r2")).toBe("published");
   });
   it("red kararından sonra açılan bağlantı reddi örtmez", async () => {
     await aktar(d, "r1");
@@ -112,6 +131,8 @@ describe("kanıt ve bağlantı kaydı", () => {
     await aktar(d, "r2", " a");
     await yayinla(d, "r2", "TEST — üretici onayı değildir", null);
     expect(await durum(d, "r2")).toBe("published");
+    await aktar(d, "r3", " b");
+    await expect(yayinla(d, "r3", "Ali Veli, Test Mühendisi", null)).rejects.toThrow(/kanıt/i);
   });
   it("bağlantıyla onay, onaylanan isteğe bağlanır; başkasının ya da açık isteğin kaydı kullanılamaz", async () => {
     await aktar(d, "r1");
@@ -127,10 +148,10 @@ describe("kanıt ve bağlantı kaydı", () => {
   it("yeni imzalar da yalnızca service_role'e açık", async () => {
     const r = await d.query<{ f: string; anon: boolean; auth: boolean; servis: boolean }>(`select p.oid::regprocedure::text as f, has_function_privilege('anon', p.oid, 'execute') as anon,
       has_function_privilege('authenticated', p.oid, 'execute') as auth, has_function_privilege('service_role', p.oid, 'execute') as servis
-      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('kilavuz_yayinla','kilavuz_eskit','kilavuz_reddi','kilavuz_icerik_ozeti','onay_istegi_karar','onay_istegi_durumu','approvals_kural')`);
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('kilavuz_yayinla','kilavuz_eskit','kilavuz_reddi','kilavuz_metin_ozeti','approval_requests_metin','onay_istegi_karar','onay_istegi_durumu','approvals_kural')`);
     expect(r.rows).toHaveLength(8);
     expect(r.rows.filter((x) => x.anon || x.auth)).toEqual([]);
-    expect(r.rows.filter((x) => !x.servis && !x.f.startsWith("approvals_kural"))).toEqual([]);
+    expect(r.rows.filter((x) => !x.servis && !/^(approvals_kural|approval_requests_metin)/.test(x.f))).toEqual([]);
   });
 });
 

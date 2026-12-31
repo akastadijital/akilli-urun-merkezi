@@ -248,7 +248,7 @@ describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
     await yeniKilavuz("draft", "Rev. kilit-2");
     const publish = "update manuals set status = 'published' where revision = 'Rev. kilit-2'";
     await expect(db.exec(publish)).rejects.toThrow(/onay_kilidi/);
-    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'Test Sorumlu' from manuals where revision = 'Rev. kilit-2'`);
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'TEST — üretici onayı değildir' from manuals where revision = 'Rev. kilit-2'`);
     await db.exec(publish);
     expect(await count("select count(*) n from manuals where revision = 'Rev. kilit-2' and status = 'published'")).toBe(1);
   });
@@ -262,7 +262,7 @@ describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
     await yeniKilavuz("draft", "Rev. kilit-3");
     const eski = "update manuals set status = 'superseded' where revision = 'Rev. kilit-3'";
     await expect(db.exec(eski)).rejects.toThrow(/onay_kilidi/);
-    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'Test Sorumlu' from manuals where revision = 'Rev. kilit-3'`);
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'TEST — üretici onayı değildir' from manuals where revision = 'Rev. kilit-3'`);
     await db.exec(eski);
     expect(await count("select count(*) n from manuals where revision = 'Rev. kilit-3' and status = 'superseded'")).toBe(1);
   });
@@ -273,7 +273,7 @@ describe("onay kilidi (üretici onayı olmadan yayın yok)", () => {
     await db.exec(`insert into manual_chunks (manual_id, section_title, page_start, page_end, is_risk, content) values (${id}, 'T', 1, 1, false, 'x')`);
     await db.exec(`insert into error_codes (manual_id, code, meaning, page) values (${id}, 'E-1', 'm', 1)`);
     await db.exec(`update manual_chunks set content = 'y' where manual_id = ${id}`); // taslakta serbest
-    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'Test Sorumlu' from manuals where revision = 'Rev. icerik-1'`);
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'TEST — üretici onayı değildir' from manuals where revision = 'Rev. icerik-1'`);
     await db.exec("update manuals set status = 'published' where revision = 'Rev. icerik-1'");
     for (const sql of [
       `update manual_chunks set content = 'hacked' where manual_id = ${id}`,
@@ -743,7 +743,7 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     // ürün yayın kilidi: yayında kılavuz yokken ürün yayınlanamaz
     await expect(d.exec("update products set status = 'published' where slug = 'sert-urun'")).rejects.toThrow(/kilidi/);
 
-    await yayinla(d, p, "TEST onaylayan");
+    await yayinla(d, p, "TEST — üretici onayı değildir");
     // yayından taslağa dönüş yok; slug / firma değişmez
     await expect(d.exec("update manuals set status = 'draft' where status = 'published' and product_id = (select id from products where slug='sert-urun')")).rejects.toThrow();
     await expect(d.exec("update products set slug = 'x-yeni' where slug = 'sert-urun'")).rejects.toThrow();
@@ -762,7 +762,7 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     e.kilavuz.revizyon = "Rev. eski-1";
     await aktar(d, e);
     await expect(d.query("select public.kilavuz_eskit($1,$2,$3,'',null)", [e.urun.slug, e.kilavuz.dil, e.kilavuz.revizyon])).rejects.toThrow(/onaylayan/);
-    await d.query("select public.kilavuz_eskit($1,$2,$3,'TEST onaylayan',null)", [e.urun.slug, e.kilavuz.dil, e.kilavuz.revizyon]);
+    await d.query("select public.kilavuz_eskit($1,$2,$3,'TEST — üretici onayı değildir',null)", [e.urun.slug, e.kilavuz.dil, e.kilavuz.revizyon]);
     expect(
       await sayi(d, "select count(*) as n from manuals where revision = 'Rev. eski-1' and status = 'superseded'"),
     ).toBe(1);
@@ -778,7 +778,7 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     p.urun.slug = "yayin-urun";
     p.firma.slug = "yayin-firma";
     await aktar(d, p);
-    await yayinla(d, p, "TEST onaylayan");
+    await yayinla(d, p, "TEST — üretici onayı değildir");
     await expect(aktar(d, p)).rejects.toThrow(/yayınlanmış/);
   });
 
@@ -845,7 +845,7 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     }
     await asRole(d, "service_role", async () => {
       await aktar(d, p);
-      await yayinla(d, p, "TEST onaylayan");
+      await yayinla(d, p, "TEST — üretici onayı değildir");
     });
   });
 
@@ -1217,7 +1217,7 @@ describe("değişiklik kaydı (A): change_log", () => {
       insert into manuals (product_id, locale, revision, pdf_url) select id, 'en', 'r1', '#' from products where slug = 'kayit-urun';
       insert into manual_chunks (manual_id, section_title, page_start, content) select m.id, 'Cleaning', 3, 'Open the cover.' from manuals m join products p on p.id = m.product_id where p.slug = 'kayit-urun';
       update manual_chunks set content = 'Open the cover. Unplug first.', is_risk = true where content = 'Open the cover.';
-      insert into approvals (manual_id, approved_by) select m.id, 'TEST' from manuals m join products p on p.id = m.product_id where p.slug = 'kayit-urun';
+      insert into approvals (manual_id, approved_by) select m.id, 'TEST — üretici onayı değildir' from manuals m join products p on p.id = m.product_id where p.slug = 'kayit-urun';
       `,
     );
     const k = await yeniler();
@@ -1306,7 +1306,7 @@ describe("teslim kaydı (A): deliveries", () => {
       insert into products (company_id, slug, name, model) select id, 'teslim-urun', 'Dolum', 'D-1' from companies where slug = 'teslim-firma'`);
     await db.exec(kilavuz("draft", "r1"));
     await db.exec(kilavuz("draft", "r2"));
-    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'TEST' from manuals where revision = 'r1' and product_id = (select id from products where slug = 'teslim-urun');
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'TEST — üretici onayı değildir' from manuals where revision = 'r1' and product_id = (select id from products where slug = 'teslim-urun');
       update manuals set status = 'published' where revision = 'r1' and product_id = (select id from products where slug = 'teslim-urun')`);
   });
 

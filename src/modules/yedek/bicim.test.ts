@@ -164,7 +164,7 @@ describe("asilOnay / yedekDosyaAdi", () => {
   });
   it("bağlantı onayının kanıtı geri yüklemede kaybolmaz, ikinci yedekte de durur", () => {
     const bir = asilOnay({ onaylayan: "A", not: "Uygundur", tarih: "2026-12-08", baglanti: true });
-    expect(bir.not).toBe("Kanıt: üretici onay bağlantısı (yedekten; kaydı kaynak ortamda). Uygundur");
+    expect(bir.not).toBe("Kanıt: üretici onay bağlantısı (yedekteki bilgiye göre; kaydı kaynak ortamda, burada doğrulanamaz). Uygundur");
     expect(asilOnay({ onaylayan: "A", ...bir })).toEqual(bir);
   });
   it("dosya adı tarih-saat taşır", () => {

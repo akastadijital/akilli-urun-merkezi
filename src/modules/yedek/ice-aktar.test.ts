@@ -53,7 +53,8 @@ const yedek = (kilavuzlar: YedekKilavuz[], durum: "published" | "archived" | "dr
 const ziple = (y: Yedek) => zipSync({ "yedek.json": new TextEncoder().encode(JSON.stringify(y)) });
 
 /** Boş hedef: hiçbir şey yok; yazmalar başarılı. rpc çağrıları kaydedilir. */
-function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUrun: { status: string } | null = null, rpcHatasi: string | null = null) {
+function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUrun: { status: string } | null = null, rpcHatasi: string | null = null, yayinHatasi: string | null = null) {
+  const silinen: string[] = [];
   const rpcler: string[] = [];
   const argumanlar: Record<string, unknown>[] = [];
   const guncellemeler: string[] = [];
@@ -63,6 +64,7 @@ function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUru
     const zincir = () => b;
     for (const m of ["select", "eq", "order", "limit", "upsert"]) b[m] = zincir;
     b.insert = zincir;
+    b.delete = () => (silinen.push(tablo), b);
     if (tablo === "deliveries" || tablo === "handovers" || tablo === "stone_slabs") b.upsert = (v: unknown[]) => (teslimler.push(...v), b);
     b.update = (v: unknown) => {
       guncellemeler.push(`${tablo}:${JSON.stringify(v)}`);
@@ -84,6 +86,8 @@ function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUru
   const sb = {
     from: builder,
     rpc: async (ad: string, arg: Record<string, unknown>) => {
+      if (arg.urun === "-") return { data: null, error: { code: rpcHatasi ?? "P0001", message: "urunSlug geçersiz." } };
+      if (yayinHatasi && ad !== "kilavuz_aktar") return { data: null, error: { code: "P0001", message: yayinHatasi } };
       rpcler.push(ad);
       argumanlar.push(arg);
       if (rpcHatasi && ad !== "kilavuz_aktar") return { data: null, error: { code: rpcHatasi, message: "x" } };
@@ -95,7 +99,7 @@ function sahteIstemci(mevcutKilavuz: { status: string } | null = null, mevcutUru
       }),
     },
   } as unknown as SupabaseClient;
-  return { sb, rpcler, argumanlar, guncellemeler, teslimler };
+  return { sb, silinen, rpcler, argumanlar, guncellemeler, teslimler };
 }
 
 afterEach(() => vi.unstubAllEnvs());
@@ -116,8 +120,18 @@ describe("yedegiYukle", () => {
     const { sb, argumanlar } = sahteIstemci();
     await yedegiYukle(sb, ziple(yedek([k])));
     expect(argumanlar.at(-1)).toMatchObject({ asil_tarih: "2026-01-01T00:00:00Z", not_: expect.stringMatching(/^Kanıt: üretici onay bağlantısı/) });
-    const s = await yedegiYukle(sahteIstemci(null, null, "PGRST202").sb, ziple(yedek([kil("published", "r1")])));
-    expect(s.tamam && s.rapor.sorunlar.join()).toMatch(/yayınlanmadı: migration uygulanmamış/);
+    const eski = sahteIstemci(null, null, "PGRST202");
+    const s = await yedegiYukle(eski.sb, ziple(yedek([kil("published", "r1")])));
+    expect(!s.tamam && s.neden).toMatch(/Hiçbir şey yüklenmedi: migration uygulanmamış/);
+    expect(eski.rpcler).toEqual([]);
+    expect((await yedegiYukle(eski.sb, ziple(yedek([kil("draft", "r1")])))).tamam).toBe(true);
+  });
+
+  it("onay adımı düşerse eklenen taslak geri alınır; yeniden yükleme onu atlamaz", async () => {
+    const x = sahteIstemci(null, null, null, "Üretici bu içeriği reddetti");
+    const s = await yedegiYukle(x.sb, ziple(yedek([kil("published", "r1")])));
+    expect(x.silinen).toEqual(["manuals"]);
+    expect(s.tamam && [s.rapor.kilavuzYeni, s.rapor.sorunlar.join()]).toEqual([0, expect.stringMatching(/alınmadı: Üretici bu içeriği reddetti/)]);
   });
 
   it("firmaya teslim kayıtları firmaya eklenir", async () => {

@@ -29,7 +29,7 @@ import { pdfSayfalari } from "../../src/lib/manual/pdf-oku";
 import { createClaudeProvider } from "../../src/lib/ai/provider";
 import { aktarimSql, denetle, yayinSql } from "../../src/lib/manual/paket";
 import { kanitNotuGecerli } from "../../src/lib/onay-kaniti";
-import { testOnayiMi } from "../../src/lib/test-onayi";
+import { TEST_ONAY_ONEKI } from "../../src/modules/kurulum/onay";
 import { demoBitisDenetle } from "../../src/lib/tarih";
 
 function arg(args: string[], ad: string): string | undefined {
@@ -155,7 +155,7 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   const revizyon = arg(rest, "revizyon");
   const onaylayan = arg(rest, "onaylayan");
   const not = arg(rest, "not");
-  if (!urunSlug || !dil || !revizyon || !onaylayan || (!testOnayiMi(onaylayan, null) && !kanitNotuGecerli(not))) {
+  if (!urunSlug || !dil || !revizyon || !onaylayan || (!onaylayan.startsWith(TEST_ONAY_ONEKI) && !kanitNotuGecerli(not))) {
     console.error('yayinla için --urun, --dil, --revizyon ve --onaylayan gerekli (üretici onayı olmadan yayın yok). TEST dışında --not "Kanıt: <nasıl>, <tarih>. <nerede duruyor>" da gerekir.');
     process.exit(2);
   }

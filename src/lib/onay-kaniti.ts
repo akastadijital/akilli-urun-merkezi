@@ -32,7 +32,7 @@ export function kanitDenetle(g: KanitGirdisi, bugun: string): Record<string, str
 export const kanitMetni = (g: KanitGirdisi): string => `${ONEK}${g.kanitYolu}, ${g.kanitTarihi}. ${sade(g.kanit)}`;
 
 /** Yedekten dönen bağlantı onayının notu: bağlantı kaydı kaynak ortamda kalır. Panelden bu biçimde not yazılamaz (kanitMetni, veritabanı). */
-export const YEDEK_BAGLANTI_KANITI = "Kanıt: üretici onay bağlantısı (yedekten; kaydı kaynak ortamda).";
+export const YEDEK_BAGLANTI_KANITI = "Kanıt: üretici onay bağlantısı (yedekteki bilgiye göre; kaydı kaynak ortamda, burada doğrulanamaz).";
 
 /** Veritabanının kabul ettiği biçim (20270107090000): "Kanıt: <nasıl>, <YYYY-AA-GG>. <nerede>". Komut satırı bununla denetler. */
 export const kanitNotuGecerli = (not: string | null | undefined): boolean => /^Kanıt: .+, \d{4}-\d\d-\d\d\. .{10,}/.test(not ?? "");
