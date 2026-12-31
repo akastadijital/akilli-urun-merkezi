@@ -32,6 +32,7 @@ const SAGLAM: Record<string, Yanit> = {
   "/p/pk-200": { durum: 200, govde: NOINDEX },
   "/demo/ornek-makine/pk-200": { durum: 200, govde: "<html>PK-200</html>" },
   "/admin": { durum: 401 },
+  "/gizlilik": { durum: 200, govde: '<p data-isletici="var">' },
   "/robots.txt": { durum: 200, govde: "User-agent: *" },
   "/sitemap.xml": { durum: 200, govde: "<urlset><url><loc>https://ornek.com/</loc></url></urlset>" },
   "/api/chat": { durum: 200, govde: JSON.stringify({ answer: "Merhaba", sources: [], risk: false, handoff: false }) },
@@ -54,6 +55,12 @@ describe("dumanTesti", () => {
     const yerel = await dumanTesti("https://ornek.com", { urun: "makine-1" }, site(yollar).getir);
     expect(bul(yerel, "SITE_URL")?.seviye).toBe("uyari");
     expect(dumanGecti(yerel)).toBe(true);
+  });
+
+  it("gizlilik sayfasında işletici yoksa canlıda hata, değilse uyarı", async () => {
+    const yollar = { ...SAGLAM, "/gizlilik": { durum: 200, govde: '<p data-isletici="yok">' } };
+    expect(bul(await dumanTesti("https://ornek.com", { canli: true }, site(yollar).getir), "Gizlilik: işletici")?.seviye).toBe("hata");
+    expect(bul(await dumanTesti("https://ornek.com", {}, site(yollar).getir), "Gizlilik: işletici")?.seviye).toBe("uyari");
   });
 
   it("site haritası başka adresi (ör. localhost) gösterirse hata", async () => {

@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { ILETISIM, MARKA } from "@/app/(site)/site";
+import { ISLETICI, MARKA } from "@/app/(site)/site";
 import { gizlilik } from "@/lib/gizlilik";
 import { sayfaDiliSec, yon } from "@/lib/i18n";
 
@@ -39,7 +39,12 @@ async function Icerik({ searchParams }: Pick<PageProps<"/gizlilik">, "searchPara
         </section>
       ))}
       <footer className="flex flex-col gap-1 border-t border-neutral-200 pt-4 text-sm text-neutral-500 dark:border-neutral-800">
-        <p>{ILETISIM.email ? t.iletisim(ILETISIM.email) : t.iletisimYok}</p>
+        {ISLETICI && (
+          <p>
+            {t.isletici}: {ISLETICI.ad}, {ISLETICI.adres}
+          </p>
+        )}
+        <p data-isletici={ISLETICI ? "var" : "yok"}>{ISLETICI ? t.iletisim(ISLETICI.eposta) : t.iletisimYok}</p>
         <p>{t.guncelleme}</p>
       </footer>
     </article>

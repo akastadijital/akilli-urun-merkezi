@@ -85,17 +85,38 @@ const EPOSTA = /[\p{L}\p{N}_.%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 /**
  * Telefon benzeri dizi: boşluk, tire, parantez ve eğik çizgiyle ayrılmış en az 7 rakam ("0151/12345678",
  * "(0151) 1234 5678", "+90 532 123 45 67"). Rakam sınırı kesirleri ve kısa aralıkları dışarıda bırakır ("3/8 - 1/2 Zoll",
- * "230/400 V", "8-10 bar"). Nokta ayraç değildir: ondalık listesi ("0.5 1.0 1.5 2.0 mm") ve noktalı parça numarası
- * ("4.123.456") soru olarak LLM'e gitmeli (dördüncü güvenlik incelemesi, 2026-12-15).
+ * "230/400 V", "8-10 bar"). Nokta burada ayraç değildir: ondalık listesi ("0.5 1.0 1.5 2.0 mm") ve noktalı parça numarası
+ * ("4.123.456") soru olarak LLM'e gitmeli (dördüncü güvenlik incelemesi, 2026-12-15). Noktalı telefon: NOKTALI_TELEFON.
  */
 const TELEFON = /(?<![\w./])(?:\+\s?)?\(?\d[\d\s()/-]{7,}\d(?!\w)/g;
+
+/**
+ * Noktayla yazılmış telefon, yalnızca telefona özgü biçimde: 0 ile başlayan ulusal numara (Fransa 06.12.34.56.78, Türkiye
+ * 0532.123.45.67, Almanya 0151.12345678) ya da + ülke kodu. Sürüm, tarih, ölçü, IP ve parça numarası 0'lı alan koduyla
+ * başlamaz ya da bu gruplara uymaz. Alan kodsuz noktalı numara (612.345.678) parça numarasından ayırt edilemez, maskelenmez.
+ */
+const NOKTALI_TELEFON =
+  /(?<![\w./])(?:0[1-9](?:\.\d{2}){4}|\(?0\d{2,4}\)?[. ]\s?(?:\d{3}\.\d{2}\.\d{2}|\d{3}\.\d{4}|\d{4}\.\d{3,4})|0\d{1,4}\.\d{6,8}|(?:\+|00)\s?[1-9]\d{0,2}(?=[\d\s().-]*\.)(?:[\s().-]{1,3}\d{1,8}){2,6})(?![\w]|\.\d)/g;
+
+/** Arap ve Fars rakamları 0-9 olur; uzunluk değişmez, konumlar özgün metinle aynı kalır. */
+const latinRakam = (s: string) => s.replace(/[٠-٩۰-۹]/g, (r) => String(r.charCodeAt(0) & 15));
+
+/** Latin rakamlı kopyada bulunan telefonları özgün metinde maskeler; kalan metin (rakamları dahil) değişmez. */
+function telefonMaskele(metin: string, kalip: RegExp): string {
+  let cikti = "";
+  let son = 0;
+  for (const m of latinRakam(metin).matchAll(kalip)) {
+    if (m[0].replace(/\D/g, "").length < 7) continue;
+    cikti += `${metin.slice(son, m.index)}[telefon]`;
+    son = m.index + m[0].length;
+  }
+  return cikti + metin.slice(son);
+}
 
 /**
  * Soru sağlayıcıya giderken e-posta ve telefon benzeri diziler maskelenir (son kullanıcıdan kişisel veri taşımayız). A'nın
  * denetimi 2026-12-15: Almanca "0151/12345678" biçimi ve ümlaut/Türkçe harfli e-posta maskelenmiyordu.
  */
 export function maskPersonal(text: string): string {
-  return text
-    .replace(EPOSTA, "[e-posta]")
-    .replace(TELEFON, (m) => (m.replace(/\D/g, "").length >= 7 ? "[telefon]" : m));
+  return telefonMaskele(telefonMaskele(text.replace(EPOSTA, "[e-posta]"), NOKTALI_TELEFON), TELEFON);
 }

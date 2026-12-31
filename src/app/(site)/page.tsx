@@ -84,7 +84,7 @@ const SORULAR: [string, string][] = [
   ],
   [
     "Kullanıcılardan kişisel veri topluyor musunuz?",
-    "Hayır. Sayfa ad, telefon ya da e-posta istemez. Servis yazışması kullanıcının kendi WhatsApp'ından yapılır; kişisel veri sistemimize girmez.",
+    "Sayfa ad, telefon ya da e-posta istemez; hesap ve çerez yoktur. Kayıtta rastgele bir oturum numarası, ülke, dil ve yapılan işlem kalır; IP adresinin kendisi değil, kötüye kullanımı önlemek için geri çevrilemez özeti kısa süre tutulur. Soru metni saklanmaz, ama cevabı hazırlayan yapay zekâ hizmetine iletilir; içindeki telefon ve e-posta maskelenmeye çalışılır. Servis yazışması kullanıcının kendi WhatsApp'ından ya da e-postasından yapılır. Ayrıntısı Gizlilik sayfasında.",
   ],
 ];
 

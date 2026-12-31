@@ -1,37 +1,94 @@
-// Gizlilik metni yalnızca sistemin gerçekten yaptığını yazar (src/lib/gizlilik.ts). Bu test, metnin kodla
-// ayrıştığı bilinen noktaları sabitler: değişen davranış aynı PR'da metne de yazılmalı.
+// Gizlilik metni yalnızca sistemin gerçekten yaptığını yazar (src/lib/gizlilik.ts). Bu test, metnin kodla ayrıştığı bilinen
+// noktaları yedi dilde sabitler: değişen davranış aynı PR'da bütün dillere yazılmalı.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dagitikAnahtar } from "./hiz-siniri";
 import { gizlilik } from "./gizlilik";
-import { locales } from "./i18n";
+import { dagitikAnahtar } from "./hiz-siniri";
+import { sayfaDilleri } from "./i18n";
+import type { SayfaDili } from "./types";
 
-const tumMetin = (l: (typeof locales)[number]) =>
-  [gizlilik[l].giris, ...gizlilik[l].bolumler.flatMap((b) => [b.baslik, ...b.maddeler])].join("\n");
+const tumMetin = (l: SayfaDili) => [gizlilik[l].giris, ...gizlilik[l].bolumler.flatMap((b) => [b.baslik, ...b.maddeler])].join("\n");
+
+/** Metinde bulunması gereken ifadeler; her dil zorunlu (TypeScript eksik dili reddeder). */
+const KANIT: Record<string, Record<SayfaDili, RegExp>> = {
+  "IP ve oturum özeti veritabanında": {
+    tr: /geri çevrilemez özetleri .*veritabanında/,
+    en: /irreversible hashes .* kept in the database/,
+    de: /in der Datenbank .*nicht umkehrbare Hashwerte/,
+    fr: /empreintes irréversibles .* dans la base de données/,
+    it: /nel database impronte irreversibili/,
+    es: /en la base de datos resúmenes criptográficos irreversibles/,
+    ar: /في قاعدة البيانات .*بصمات منفصلة لا يمكن عكسها/,
+  },
+  "sayaçlar: soru, fotoğraf, servis özeti, talep": {
+    tr: /soru, fotoğraf, servis özeti ve talep sayaçları/,
+    en: /question, photo, service summary and request counters/,
+    de: /Zähler der Fragen, Fotos, Service-Zusammenfassungen und Anfragen/,
+    fr: /compteurs de questions, de photos, de résumés et de demandes/,
+    it: /contatori di domande, foto, sintesi e richieste/,
+    es: /contadores de preguntas, fotos, resúmenes para el servicio y solicitudes/,
+    ar: /لعدّادات الأسئلة والصور والملخصات والطلبات/,
+  },
+  "asistanda kullanıcının yazdığı dil kaydedilir": {
+    tr: /yazdığınız dil/,
+    en: /the language you write in/,
+    de: /die Sprache, in der Sie schreiben/,
+    fr: /la langue dans laquelle vous écrivez/,
+    it: /la lingua in cui scrive/,
+    es: /el idioma en que escribe/,
+    ar: /اللغة التي تكتب بها/,
+  },
+  "yapay zekâ hizmeti AB dışında olabilir": {
+    tr: /Avrupa Birliği dışındaki sunucularda/,
+    en: /outside the European Union/,
+    de: /außerhalb der Europäischen Union/,
+    fr: /hors de l’Union européenne/,
+    it: /fuori dall’Unione europea/,
+    es: /fuera de la Unión Europea/,
+    ar: /خارج الاتحاد الأوروبي/,
+  },
+  "oturum numarası veritabanında da durur": {
+    tr: /veritabanında da saklanır/,
+    en: /also stored in the database/,
+    de: /auch in der Datenbank gespeichert/,
+    fr: /aussi enregistré dans la base de données/,
+    it: /salvato anche nel database/,
+    es: /se guarda también en la base de datos/,
+    ar: /أيضًا في قاعدة البيانات/,
+  },
+};
 
 describe("gizlilik metni", () => {
-  it("üç dilde aynı yapı: bölüm ve madde sayıları eşit", () => {
-    const yapi = (l: (typeof locales)[number]) => gizlilik[l].bolumler.map((b) => b.maddeler.length);
-    for (const l of locales) expect(yapi(l)).toEqual(yapi("tr"));
+  it.each(sayfaDilleri)("%s: Türkçeyle aynı yapı, boş alan yok, güncelleme tarihi yazar", (l) => {
+    const yapi = (d: SayfaDili) => gizlilik[d].bolumler.map((b) => b.maddeler.length);
+    expect(yapi(l)).toEqual(yapi("tr"));
+    const g = gizlilik[l];
+    for (const m of [g.baslik, g.giris, g.isletici, g.iletisimYok, ...g.bolumler.flatMap((b) => [b.baslik, ...b.maddeler])]) expect(m.trim()).not.toBe("");
+    expect(g.iletisim("a@b.co")).toContain("a@b.co");
+    expect(g.guncelleme).toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 
-  it("dağıtık hız sınırı IP/oturum özetini veritabanında tutuyor: metin bunu söyler, 'yalnızca bellekte' demez", () => {
-    // Kod: anahtar HMAC özetidir, IP açık yazılmaz (src/lib/hiz-siniri.ts).
-    const anahtar = dagitikAnahtar("sohbet:ip", "203.0.113.5", "gizli");
-    expect(anahtar).not.toContain("203.0.113.5");
-    expect(tumMetin("tr")).toMatch(/geri çevrilemez özetleri .*veritabanında/);
-    expect(tumMetin("en")).toMatch(/irreversible hashes .* kept in the database/);
-    expect(tumMetin("de")).toMatch(/nicht umkehrbare, .*Hashwerte .* in der Datenbank/);
-    for (const l of locales) expect(tumMetin(l)).not.toMatch(/bellekte kullanılır, kaydedilmez|used briefly in memory|im Arbeitsspeicher/);
+  describe.each(Object.entries(KANIT))("%s", (_ad, diller) => {
+    it.each(sayfaDilleri)("%s", (l) => expect(tumMetin(l)).toMatch(diller[l]));
   });
 
-  it("yapay zekâ: soru hizmet etkinse (bölüm bulma adımında da) gider, AB dışı olabilir; oturum numarası veritabanında da durur", () => {
-    // Kod: sorguYenidenYaz (src/lib/ai/rewrite.ts) sağlayıcı varsa cevap kılavuz alıntısı olsa da soruyu gönderir.
-    for (const l of locales) expect(tumMetin(l)).not.toMatch(/Cevap bir yapay zekâ hizmetiyle yazılıyorsa|If the answer is written by an AI service|Wird die Antwort von einem KI-Dienst formuliert/);
-    expect(tumMetin("tr")).toMatch(/Avrupa Birliği dışındaki sunucularda/);
-    expect(tumMetin("en")).toMatch(/outside the European Union/);
-    expect(tumMetin("de")).toMatch(/außerhalb der Europäischen Union/);
-    expect(tumMetin("tr")).toMatch(/veritabanında da saklanır/);
-    expect(tumMetin("en")).toMatch(/also stored in the database/);
-    expect(tumMetin("de")).toMatch(/auch in der Datenbank gespeichert/);
+  it("kod: anahtar HMAC özetidir, IP açık yazılmaz", () => {
+    expect(dagitikAnahtar("sohbet:ip", "203.0.113.5", "gizli")).not.toContain("203.0.113.5");
+  });
+
+  it("IP özeti yazan sayaçlar metinde sayılanlardır; yeni sayaç eklenirse metin de değişmeli", () => {
+    const dosyalar = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .map((f) => f.replaceAll("\\", "/"))
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && f !== "lib/hiz-siniri.ts")
+      .filter((f) => /dagitikIzin\(|yardimciSinir\(/.test(readFileSync(join("src", f), "utf8")));
+    expect(dosyalar.sort()).toEqual(["app/api/chat/route.ts", "app/api/foto/route.ts", "app/api/servis-ozeti/route.ts", "lib/ai/yardimci-sinir.ts", "modules/talep/sinir.ts"]);
+  });
+
+  it("eski yanlış ifadeler geri gelmez", () => {
+    for (const l of sayfaDilleri) {
+      expect(tumMetin(l)).not.toMatch(/bellekte kullanılır, kaydedilmez|used briefly in memory|im Arbeitsspeicher/);
+      expect(tumMetin(l)).not.toMatch(/Cevap bir yapay zekâ hizmetiyle yazılıyorsa|If the answer is written by an AI service|Wird die Antwort von einem KI-Dienst formuliert/);
+    }
   });
 });
