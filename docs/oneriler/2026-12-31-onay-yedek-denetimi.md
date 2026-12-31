@@ -11,14 +11,14 @@ Her bulgu önce kodda doğrulandı; geçersiz çıkan yok. "Düzeldi" = düzeltm
 | 5 | Düzeldi (#362) | 55 MB üstü yedek parçalara bölünür; eksik dosyalar tek tek listelenir | `yedek-uctan-uca` "sınırdan büyük yedek…", "dosyasız yedek…"; tarayıcıda 104 MB ile denendi |
 | 6 | Düzeldi (#362) | Her tablonun yedek kararı yazılı; yalnız 3D ürün onayıyla döner; kararsız yeni tabloda test düşer | `src/modules/yedek/kapsam.test.ts` |
 | 7 | Düzeldi (#362) | PDF ekli istek 24 ay sonra dosyasıyla silinir (önce Storage API, sonra kayıt); gizlilik metni 7 dilde aynı | `src/modules/talep/saklama.test.ts`; `tests/db/saklama.test.ts` |
-| 8 | Düzeldi (#PR3); **prova açık** | Süre garantisi siteden ve uyum denetiminden kalktı; yedek ve geri yükleme provası `docs/canliya-gecis.md` 5. bölümde | `src/app/(site)/vaat.test.ts` |
+| 8 | Düzeldi (#363); **prova açık** | Süre garantisi siteden ve uyum denetiminden kalktı; yedek ve geri yükleme provası `docs/canliya-gecis.md` 5. bölümde | `src/app/(site)/vaat.test.ts` |
 | 9 | **Açık: sizden bilgi** | Satış e-postası, WhatsApp, işletici adı, adresi ve e-postası boş; uydurulmadı | `npm run canli -- duman --canli` boşken KALDI der |
-| 10 | Düzeldi (#PR3) | İletişim varsa tıklanır bağlantı; yoksa yapılabilecek adım yazar | `src/app/musteri/[jeton]/iletisim.test.tsx` |
-| 11 | Düzeldi (#PR3) | Uygunluğun üreticinin sorumluluğunda olduğu yazar; WhatsApp'tan PDF atmaya göre fark ilk ekranda | `vaat.test.ts` |
-| 12 | Düzeldi (#PR3) | 7 makineye rapor: doğrulayıcı, kalite aracı, eksik uyarı kararları ve sınav kayıtlarından. "İnsan incelemesi yapılmadı" yazar. Prusa'ya 9.8, 9.9 ve 11.5 eklendi | test yok (belge); sayılar araç çıktısından üretildi |
-| 13 | Düzeldi (#PR3) | Caddy iki ülke başlığını siler; kodun güvendiği her başlık denetlenir | `src/lib/caddyfile.test.ts` |
+| 10 | Düzeldi (#363) | İletişim varsa tıklanır bağlantı; yoksa yapılabilecek adım yazar | `src/app/musteri/[jeton]/iletisim.test.tsx` |
+| 11 | Düzeldi (#363) | Uygunluğun üreticinin sorumluluğunda olduğu yazar; WhatsApp'tan PDF atmaya göre fark ilk ekranda | `vaat.test.ts` |
+| 12 | Düzeldi (#363) | 7 makineye rapor: doğrulayıcı, kalite aracı, eksik uyarı kararları ve sınav kayıtlarından. "İnsan incelemesi yapılmadı" yazar. Prusa'ya 9.8, 9.9 ve 11.5 eklendi | test yok (belge); sayılar araç çıktısından üretildi |
+| 13 | Düzeldi (#363) | Caddy iki ülke başlığını siler; kodun güvendiği her başlık denetlenir | `src/lib/caddyfile.test.ts` |
 | 14 | **Açık: hukukçu** | Onaylayanın adı silinemeyen değişiklik kaydında da durur; `docs/durum.md` "Engeller" | — |
-| 15 | Düzeldi (#PR3) | Kayıtlı alan adları bellekte; uydurma adres yağmuru veritabanına en çok 10 saniyede bir gider. Sertifika alımını engelleyebileceği için istek sınırı konmadı | `src/lib/alan-adi.test.ts` "uydurma adres yağmuru…" |
+| 15 | Düzeldi (#363) | Kayıtlı alan adları bellekte; uydurma adres yağmuru veritabanına en çok 10 saniyede bir gider. Sertifika alımını engelleyebileceği için istek sınırı konmadı | `src/lib/alan-adi.test.ts` "uydurma adres yağmuru…" |
 
 ## Denenmeyenler
 - Gerçek Supabase deposunda geri yükleme ve dosya silme (yerelde gerçek migration'lı veritabanı ve sahte depo kullanıldı).
