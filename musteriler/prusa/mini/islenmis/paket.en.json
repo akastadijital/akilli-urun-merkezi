@@ -11,7 +11,7 @@
   },
   "kilavuz": {
     "dil": "en",
-    "revizyon": "Handbook r4 (prusa3d_manual_mini_en.pdf)",
+    "revizyon": "Handbook r5 (prusa3d_manual_mini_en.pdf)",
     "yayinTarihi": "2026-12-07",
     "pdfUrl": "https://ornek.test/prusa-mini-test-kilavuz-en.pdf"
   },
@@ -38,8 +38,7 @@
       "sayfaBitis": 7,
       "metin": "Title: Original Prusa MINI+ Manufacturer: Prusa Research a.s., Partyzánská 188/7A, Prague, 170 00, Czech Republic Contact e-mail: info@prusa3d.com EEE group: 3 (IT and/or telecommunication equipment), Device use: indoor only Power supply: AC/DC switching adaptor, input 100-240 VAC, 50 / 60 Hz, 2.0 A / Max output 24 V, 6.67 A, 160 W MAX Fuse: min. B16A (for EU) Protection: IP20 Working temperature range: 18 °C - 38 °C, indoor use only Working humidity: 85 % or less Compatible filaments: 1.75 mm only Package weight (gross / net): 7.6 kg / 4.85 kg The serial number is located on the printer frame and also on the packaging. This device can be safely used only indoors, where the device (especially its PSU and LAN socket) is protected against external environmental risks.",
       "parcaEtiketi": null,
-      "risk": false,
-      "riskGozdenGecirildi": true
+      "risk": true
     },
     {
       "baslik": "Warranty",
@@ -48,7 +47,7 @@
       "metin": "The pre-assembled Original Prusa MINI+ 3D printer is covered by a 24-month warranty for end customers and 12 months for businesses. Wear and tear category components and consumables are excluded from this warranty. The warranty period begins with the day when the customer receives the goods. Neither the Seller's liability for defective products nor the quality warranty applies to printers or parts damaged by handling in conflict with the instructions and recommendations in the official manuals and guides, and/or improper handling caused by unofficial modifications, such as modifications to hardware or software.",
       "parcaEtiketi": null,
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "Licensing",
@@ -145,7 +144,7 @@
       "metin": "printer: rotate left/right to scroll through options, press the knob to confirm your selection. There’s a reset switch directly next to the knob. Press it to perform a hard reset - e.g. if you need to quickly stop and cancel a running print job. 5. LCD screen - the display is used for the configuration of the 3D printer. Use the knob to scroll through the menus and confirm your selection with the press of the knob. 6. Power switch - when the printer is not in use, turn it off using the power switch. 7. USB port and microUSB port - USB port is compatible with USB 2.0/3.0 flash drives (FAT32 filesystem). Use this port to insert a USB drive with print files (G-Codes) or firmware files for updating the firmware. The microUSB port can be used to run third-party solutions, such as Octoprint (see https://octoprint.org for more details). 8. Main PTFE tube - leads the filament strand from the extruder into the print head / nozzle. Inspect it from time to time to make sure there is no debris inside that would prevent the filament strand from reaching the nozzle.",
       "parcaEtiketi": null,
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "2. Glossary (part 3)",
@@ -153,8 +152,7 @@
       "sayfaBitis": 12,
       "metin": "9. Tube fitting - on both ends of the main PTFE tube. In case filament gets stuck in the PTFE tube, use a spanner (included with the printer) to remove the fittings and the PTFE tube to get access to the filament strand. Please note that PTFE tubes are consumables - their quality may degrade over time. See the chapter about PTFE tubes for more information.\n10. Print fan - cools the printed object, improves print quality. Comes with RPM monitoring. 11. Print head - Lightweight print head consisting of the hotend (printing nozzle), SuperPINDA",
       "parcaEtiketi": null,
-      "risk": false,
-      "riskGozdenGecirildi": true
+      "risk": true
     },
     {
       "baslik": "2. Glossary (part 4)",
@@ -163,7 +161,7 @@
       "metin": "probe and two fans. The heaviest parts of the extruder were moved onto the Z-axis tower to improve print quality. 12. Nozzle - 0.4mm nozzle, can be replaced with e.g. 0.25mm or 0.6mm E3D-compatible nozzles to achieve various effects. 13. Z-Axis - the entire vertical axis assembly (smooth rods, Z-axis motor…). 14. Extruder / Extruder motor - as opposed to 3D printers like MK2 or MK3S, the extruder motor is not moving along the X-axis. Instead, it’s fixed on the side and pushes filament through the PTFE tube towards the print head. 15. X-Axis - allows the movement of the belt-driven print head from left to right. 16. Spool holder - should be placed near the printer, so the filament strand can enter the PTFE tube from below. Filament must not bend at an acute angle.",
       "parcaEtiketi": null,
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "3. Package contents - Accessories (bundled / optional)",
@@ -172,7 +170,7 @@
       "metin": "Your Original Prusa MINI+ comes bundled with: • USB drive with firmware files • Allen key • Spanner • Surface cleaning wipes (infused with isopropyl alcohol) • Acupuncture needle These are the basic tools required for correct assembly and basic maintenance. However, we recommend getting some extra items to improve your 3D printing experience.\nSide cutting pliers - for filament cutting Isopropyl alcohol, paper wipes - for print sheet maintenance Metal spatula - for easier removal of prints stuck to the smooth steel sheet",
       "parcaEtiketi": null,
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "4. Handling / Transporting the printer",
@@ -229,7 +227,7 @@
       "metin": "You can configure and control the entire device with a single control element: a rotational knob (1), which can be pressed to confirm the selection.\nThe reset button (2) is placed to the left from the control knob. Pressing the reset button equates to quick toggle of the power switch. It is useful when the printer exhibits unexpected behavior, or you see a failed print that requires to be stopped immediately.",
       "parcaEtiketi": null,
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "5.2. Updating the firmware",
@@ -253,7 +251,7 @@
       "sayfaBitis": 17,
       "metin": "Once the printer starts for the first time, the Wizard will show up. It will guide you through all the tests and calibrations you need to perform in order to start printing. The Wizard can be also started manually from LCD menu - Calibration - Wizard. Do not forget to read chapter 9.1 Flexible steel sheets before running the Wizard. The Calibration Wizard consists of Selftest, Mesh Bed Leveling and First Layer Calibration.",
       "parcaEtiketi": null,
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "5.5. Selftest",
@@ -277,7 +275,7 @@
       "sayfaBitis": 19,
       "metin": "Loading filament 1. Cut the end of the filament strand to create a sharp tip. Insert the filament into the extruder PTFE tube (right side of the device), or into the short PTFE tube of the filament sensor (optional accessory). 2. Choose LCD Menu - Filament - Load filament and press the button to confirm. 3. The preheat menu will be automatically displayed. Select the type of filament you wish to load and confirm the selection by pressing the control knob. 4. Wait for the nozzle to reach the target preheat temperature. 5. Press the control knob to start loading and push the filament into the extruder until the extruder drive gears grab the filament. 6. The filament is then loaded into the print head by the extruder gears automatically. The printer will ask you if the color of the extruded plastic is correct. You have three options: Yes/No/Retry. In case the plastic is contaminated with previous filament's color, choose “No” and the printer will push some more material out of the nozzle. Choosing Retry will repeat the loading process. This is useful e.g. in case when the filament strand stopped mid-way in the main PTFE tube.",
       "parcaEtiketi": null,
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "5.6. Loading and unloading the filament (part 3)",
@@ -285,7 +283,7 @@
       "sayfaBitis": 19,
       "metin": "The printer keeps track of the currently loaded filament, even when powered off. You can check the type of the currently loaded filament in the bottom right corner of the LCD Menu.\nFor the next step, keep the filament loaded. If, for some reason, you need to change the filament before First Layer Calibration (or at any other time), follow these instructions: Unloading filament\n1. Choose LCD Menu - Filament - Unload filament. 2. The printer will automatically preheat to the correct temperature, the beeper will\nnotify you when the preheating finishes. 3. Press the control knob to start unloading. 4. Once the extruder gears stop unloading the filament, pull the filament out from the\nPTFE tube manually.",
       "parcaEtiketi": null,
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "5.7. First Layer Calibration",
@@ -325,7 +323,7 @@
       "sayfaBitis": 22,
       "metin": "Once everything is ready, you can navigate to the PRINT menu (available only when a USB drive is inserted). Use the knob to select a sample object from the list and observe the printer. We recommend choosing the PRUSA logo, because it gives you a great overview of how well you tweaked the first layer during First Layer Calibration.\nYou should aim for this level of quality with your first layer\nThe nozzle will preheat to 170 °C independently on the selected filament - this is to prevent oozing of the filament during the initial phase, which is Mesh Bed Leveling. Once MBL is done, the printer will preheat the nozzle to the correct printing temperature and start with the initial purging line at the edge of the print bed. Then, it will start printing the skirt around the object and the object itself.\nPay close attention to the quality of the first layer. Extruded plastic should stick to the sheet nicely. If, for some reason, the nozzle is too high, either try to lower it with the Live Adjust Z function (available through the Tune menu during an active print job), or stop the print completely, clean the sheet and re-run First Layer Calibration from the Calibration menu.",
       "parcaEtiketi": null,
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "5.10. Removing the print",
@@ -494,7 +492,7 @@
       "metin": "Infill is another parameter that affects the printed object - mainly the speed of printing, structural strength and even the look of the printed object. Objects printed with the FFF/FDM method are not solid. Instead, you can find a certain 3D pattern inside these objects. The patterns can range from a simple grid or honeycomb to more complex shapes. The purpose of the infill remains the same: give the object a certain level of structural strength. Many models can be printed with 10-15% infill, but if you require the model to be stronger (e.g. a structural part), select a denser infill.",
       "parcaEtiketi": null,
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "7.9. Brim",
@@ -606,7 +604,7 @@
       "sayfaBitis": 39,
       "metin": "Polycarbonate (PC) is a technical material with great tenacity, tensile strength, and heat resistance. However, it’s very hard to print, therefore suitable mainly for advanced users. However, this doesn't apply to our Prusament PC Blend, which is significantly easier to print compared to other polycarbonates.\nAdvantages Disadvantages\n• High-temperature resistance • Pure polycarbonate is highly hygroscopic • High impact tenacity and tensile strength • High nozzle and bed temperature • Pure polycarbonate is transparent • High warping, especially with large models • Good electric insulation properties • Moderate odor during printing • Application of a separation layer is recommended • High price\nTypical use: The best use of PC is for printing technical parts requiring great heat and mechanical resistance. Tips and tricks:\nConsider using an enclosure to prevent warping of objects being printed Use a Skirt in PrusaSlicer to reduce warping Add Brim around small objects Do not print in cold areas",
       "parcaEtiketi": null,
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "8.4. PC (Polycarbonate) and PC Blend (part 2)",
@@ -734,7 +732,7 @@
       "sayfaBitis": 44,
       "metin": "To avoid re-calibrating the Live Z value every time you switch sheets, we are introducing Steel Sheet Profiles (starting with firmware 4.3.0). Navigate to LCD Menu - Settings - HW Setup - Sheet profiles to find a list of sheet profiles. Select a profile and perform the first layer calibration. This will save the Live Z value into the selected sheet profile. Do this for every sheet you own and you can then switch between them easily, either from the Sheet profiles menu, or directly from the Settings menu - look for the name of the sheet in brackets. Click the item to switch to another profile - only profiles with valid first layer calibration are displayed. By default, you will see the following profiles in the Sheet profiles menu: smooth1, smooth2, textured1, textured2, custom1, custom2. Select any of them to display the following options:\nSelect - confirms the selection of the sheet, which will then become the default First layer calibration - starts the first layer calibration process for the selected sheet profile Reset - sets the first layer calibration values back to the factory defaults.",
       "parcaEtiketi": "steel_sheet",
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "9.7. Bearings",
@@ -758,7 +756,7 @@
       "sayfaBitis": 44,
       "metin": "The extruder gears do not need any lubrication. Over time, the extruder gears can suffer from a build-up of filament shavings in the grooves, which can cause under-extrusion. Use compressed air to blow the debris out or use a small brass brush to clean the grooves, a regular toothpick will do the job as well. Check and clean from the access window on the top of the extruder assembly. Clean what you can, then rotate the gear and repeat.",
       "parcaEtiketi": "extruder",
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "9.10. PTFE tubes",
@@ -846,7 +844,7 @@
       "sayfaBitis": 52,
       "metin": "You can buy a mechanical IR sensor as an optional accessory for the Original Prusa MINI+. The sensor is installed onto the end of the PTFE tube where you insert the filament into the printer, and it needs to be connected to the mainboard. It uses a simple mechanism to detect whether a strand of filament is inserted or not. Thanks to the filament sensor, the printer can pause the print in case you run out of filament. Once you insert a new filament strand, you can resume the print.\nInstallation instructions can be found at help.prusa3d.com.",
       "parcaEtiketi": "filament_sensor",
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "10.0.1. Running out of filament",
@@ -854,7 +852,7 @@
       "sayfaBitis": 52,
       "metin": "In case you have the optional filament sensor, running out of filament will no longer cause a print failure. If you run out of filament, the printer will automatically pause the print, unload the remaining few centimeters in the heatbreak, and move the X-carriage away from the print. You will be prompted to replace the spool and insert a new filament strand. Use pliers to remove the filament extruded during the loading process. Once this is done, you can continue in the current print. If you don’t have the filament sensor, it’s possible that once you run out of filament, the remaining strand will be left in the main PTFE tube and the extruder won’t be able to pull it out. Use a spanner to unscrew the nut on the main PTFE tube and disconnect it from the extruder. Then, manually, pull the filament strand out - don’t forget to preheat the nozzle! See chapter PTFE tubes for exact instructions on how to remove the PTFE tube.",
       "parcaEtiketi": null,
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "10.0.2. False sensor readings and debugging",
@@ -902,7 +900,7 @@
       "sayfaBitis": 53,
       "metin": "If a filament strand gets stuck anywhere in the printer, it’s generally very easy to remove it. Follow the steps described in the Clogged / jammed extruder chapter - disconnect the main PTFE tube and inspect where the filament got stuck and proceed accordingly.",
       "parcaEtiketi": "ptfe_tube",
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "11.5. X-Axis homing fails",
@@ -910,7 +908,7 @@
       "sayfaBitis": 53,
       "metin": "This is most likely caused by the cables leading from the print head to the extruder getting in the way. When the print head is about to hit the right side of the printer (the Z-axis tower), pay close attention whether there are no cables blocking the way.\nIf you have the assembly kit version, make sure that the cables leading from the extruder to the print head have sufficient leeway. If they are too short, they may prevent the print head from reaching the end of the X-axis.",
       "parcaEtiketi": null,
-      "risk": false
+      "risk": true
     },
     {
       "baslik": "11.6. Heating errors",

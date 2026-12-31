@@ -24,7 +24,7 @@
       "metin": "BEISPIELTEXT. Wischen Sie die Bandoberfläche am Schichtende mit einem feuchten Tuch ab. Verwenden Sie keine Lösungsmittel oder scheuernden Reiniger. Stellen Sie vor der Reinigung sicher, dass die Maschine vollständig stillsteht.",
       "parcaEtiketi": "konveyor",
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "BEISPIEL: Wartung des Drucksensors",
@@ -65,7 +65,7 @@
       "metin": "BEISPIELTEXT. Am Bedienfeld stellen Sie Paketlänge und Bandgeschwindigkeit im Menü Einstellungen ein. Wird das Menü ohne Speichern verlassen, bleiben die alten Werte erhalten.",
       "parcaEtiketi": "kontrol_paneli",
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     }
   ],
   "hataKodlari": [
