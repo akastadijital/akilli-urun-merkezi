@@ -65,6 +65,10 @@ from (
   union all
   select 'saklama süresi geçmiş kapalı talep', min(closed_at)::text from public.requests where file_path is null
   having min(closed_at) < now() - interval '24 months 2 days'
+  union all
+  -- PDF ekli istek: dosyayı ve kaydı uygulama sunucusu siler (src/modules/talep/saklama.ts). Yedi gün pay.
+  select 'saklama süresi geçmiş PDF ekli istek (sunucu silmiyor)', min(closed_at)::text from public.requests where file_path is not null
+  having min(closed_at) < now() - interval '24 months 7 days'
 ) bulgular
 order by bulgu, nesne;
 
@@ -76,4 +80,14 @@ where id = 'kaynak' and public
 union all
 -- Süresi geçen kayıtları silen gece işi (pg_cron). "cron.job yok" hatası da işin zamanlanmadığı anlamına gelir.
 select 'saklama süresi işi zamanlanmamış', 'saklama-suresi'
-where not exists (select 1 from cron.job where jobname = 'saklama-suresi' and active);
+where not exists (select 1 from cron.job where jobname = 'saklama-suresi' and active)
+union all
+-- Kaydı olmayan istek eki: uygulama sunucusu yedi günden eskisini siler (src/modules/talep/saklama.ts).
+select 'kaydı olmayan istek eki', o.name
+from storage.objects o
+where o.bucket_id = 'kaynak' and o.name like '%/istek/%' and o.created_at < now() - interval '14 days'
+  and not exists (select 1 from public.requests r where r.file_path = o.name);
+
+-- 3. Yalnızca CANLI'da çalıştır (TEST'te satır dönmesi beklenir): yayında TEST onaylı kılavuz.
+-- select 'CANLI: yayında TEST onaylı kılavuz', m.id::text from public.manuals m join public.approvals a on a.manual_id = m.id
+-- where m.status = 'published' and a.approved_by like 'TEST%';

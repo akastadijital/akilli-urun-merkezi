@@ -1,7 +1,7 @@
 // Tek tıkla yedek: bütün veriyi zip olarak indirir. GET /admin/veri/indir[?dosya=0]
 // Yetki: src/proxy.ts (Basic Auth) + burada ayrıca (derinlemesine savunma).
 import { getServiceSupabase } from "@/lib/supabase";
-import { yedekDosyaAdi } from "@/modules/yedek/bicim";
+import { atlananOzeti, yedekDosyaAdi } from "@/modules/yedek/bicim";
 import { yedekOlustur } from "@/modules/yedek/disa-aktar";
 import { adminYetkisi } from "../../yetki";
 
@@ -17,13 +17,14 @@ export async function GET(istek: Request): Promise<Response> {
   if (!sb) return new Response("Sunucu anahtarı yok; yedek alınamaz.", { status: 503 });
   const dosyalarla = new URL(istek.url).searchParams.get("dosya") !== "0";
   try {
-    const { zip, atlananDosya } = await yedekOlustur(sb, dosyalarla);
+    const { zip, atlanan } = await yedekOlustur(sb, dosyalarla);
     return new Response(new Uint8Array(zip), {
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${yedekDosyaAdi(new Date())}"`,
         "Cache-Control": "no-store",
-        "X-Atlanan-Dosya": String(atlananDosya.length),
+        "X-Atlanan-Dosya": String(atlanan.length),
+        "X-Atlanan-Neden": encodeURIComponent(atlananOzeti(atlanan)),
       },
     });
   } catch {

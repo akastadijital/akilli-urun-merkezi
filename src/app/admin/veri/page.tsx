@@ -7,6 +7,7 @@ import { servisVar } from "@/modules/kurulum/cekirdek";
 import { ANA_DUGME } from "../kurulum/_bilesen/alanlar";
 import { Yok } from "../_panel/Parcalar";
 import { ACIKLAMA, BAGLANTI, CIZGI, H1, H2, SAYFA, SOLUK, YER_TUTUCU } from "../_panel/stil";
+import { YEDEK_DISI } from "@/modules/yedek/kapsam";
 import { YuklemeFormu } from "./YuklemeFormu";
 
 export const maxDuration = 300;
@@ -46,10 +47,20 @@ async function Icerik() {
           Hepsini indir
         </h2>
         <p className={`mt-2 text-[15px] leading-relaxed ${SOLUK}`}>
-          Firmalar, ürünler, parçalar, 3D kayıtları, kılavuzlar (onaylarıyla), hata kodları, kurulum taslakları ve
-          PDF/görsel dosyaları. Ölçüm verisi (açılış, sohbet kayıtları), onay bağlantıları ve satış demoları dahil
-          değil.
+          Firmalar, ürünler, parçalar, 3D modeller, kılavuzlar ve onayları, hata kodları, bayiler, teslim kayıtları,
+          talepler ve ekleri, taş showroom’u, kurulum taslakları ve bütün dosyalar.
         </p>
+        <details className={`mt-2 text-sm ${SOLUK}`}>
+          <summary className="cursor-pointer py-3">Yedeğe girmeyenler</summary>
+          <ul className="list-disc space-y-1 pl-5">
+            {YEDEK_DISI.map((x) => (
+              <li key={x.ad}>
+                {x.ad}: {x.neden}.
+              </li>
+            ))}
+            <li>Satış demoları: süreli oldukları için.</li>
+          </ul>
+        </details>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           {/* Dosya indirmesi: sayfa geçişi yapmaz, düz bağlantı. */}
           <a href="/admin/veri/indir" download className={`${ANA_DUGME} inline-flex items-center`}>
@@ -71,7 +82,8 @@ async function Icerik() {
         <p className={`mt-2 text-[15px] leading-relaxed ${SOLUK}`}>
           Yüklenen ortam: <strong>{ortam}</strong>. Yükleme birleştirir: var olana dokunmaz (hedefte aynı revizyon varsa
           atlanır), eksik olanı ekler. CANLI ortama TEST onaylı kılavuz yayın olarak girmez, taslak kalır. Yayınlı
-          kılavuz yedekteki üretici onayıyla girer; onay notuna “yedekten geri yüklendi” yazılır.
+          kılavuz yedekteki üretici onayıyla ve onayın asıl tarihiyle girer. Büyük yedek parça parça gönderilir; eksik kalan
+          dosyalar sonuçta tek tek yazılır.
         </p>
         <YuklemeFormu />
       </section>

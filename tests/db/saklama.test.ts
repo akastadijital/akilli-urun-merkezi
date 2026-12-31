@@ -60,7 +60,25 @@ it("yalnızca süresi geçen kayıt silinir; açık talep ve PDF ekli istek kal�
   expect(await sayilar("requests")).toEqual(["T-ACXK22", "T-KAPANN", "T-PDFXYZ"]);
 });
 
+it("PDF ekli istek: yalnızca süresi dolan listelenir ve silinir; yalnızca service_role", async () => {
+  await d.exec("insert into requests (no, company_id, kind, note, file_path, closed_at) select 'T-PDFYEN', id, 'istek', 'Yeni kılavuz ektedir', 'a/istek/T-PDFYEN.pdf', now() - interval '23 months' from companies");
+  for (const rol of ["anon", "authenticated"]) {
+    await d.exec(`set role ${rol}`);
+    await expect(d.query("select * from public.suresi_gecen_istekler()")).rejects.toThrow(/permission denied/);
+    await expect(d.query("select public.istek_sil('T-PDFXYZ')")).rejects.toThrow(/permission denied/);
+    await d.exec("reset role");
+  }
+  await d.exec("set role service_role");
+  const sil = async (no: string) => (await d.query<{ r: boolean }>("select public.istek_sil($1) as r", [no])).rows[0].r;
+  expect((await d.query("select * from public.suresi_gecen_istekler()")).rows).toEqual([{ no: "T-PDFXYZ", file_path: "a/istek/T-PDFXYZ.pdf" }]);
+  expect([await sil("T-PDFYEN"), await sil("T-ACXK22"), await sil("T-PDFXYZ")]).toEqual([false, false, true]);
+  await d.exec("reset role");
+  expect(await sayilar("requests")).toEqual(["T-ACXK22", "T-KAPANN", "T-PDFYEN"]);
+});
+
 it("süreler gizlilik metninde ve SQL'de aynı", () => {
+  const istek = readFileSync(join(dir, "20270108090000_core_istek_dosyasi_saklama.sql"), "utf8");
+  expect(istek.split(`closed_at < now() - interval '${SAKLAMA_AY.talep} months'`)).toHaveLength(3);
   const sql = readFileSync(join(dir, "20270106090000_core_saklama_suresi.sql"), "utf8");
   expect(sql).toContain(`v_ay - interval '${SAKLAMA_AY.olcum - 1} months'`);
   expect(sql).toContain(`v_ay - interval '${SAKLAMA_AY.ilgi - 1} months'`);
@@ -68,5 +86,6 @@ it("süreler gizlilik metninde ve SQL'de aynı", () => {
   for (const l of sayfaDilleri) {
     const madde = gizlilik[l].bolumler.flatMap((b) => b.maddeler).filter((m) => m.includes(String(SAKLAMA_AY.olcum)) && m.includes(String(SAKLAMA_AY.ilgi)));
     expect(madde, l).toHaveLength(1);
+    expect(madde[0], l).toContain("PDF");
   }
 });

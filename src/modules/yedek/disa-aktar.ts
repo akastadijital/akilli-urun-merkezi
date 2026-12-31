@@ -5,15 +5,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Paket } from "@/lib/manual/paket";
 import { tumunuOku } from "@/modules/kurulum/oku";
 import {
+  ISTEK_YOLU,
   KOVALAR,
+  suresiGecenleriAt,
   TAS_PLAKA_ALANLARI,
   YEDEK_BICIMI,
   yedeklenir,
   YEDEK_SURUMU,
+  type Atlanan,
   type Kova,
   type Yedek,
   type YedekDosya,
   type YedekFirma,
+  type YedekTalep,
   type YedekTasFirmasi,
   type YedekKilavuz,
   type YedekUrun,
@@ -148,6 +152,34 @@ async function firmaTeslimleri(sb: SupabaseClient): Promise<Map<string, NonNulla
   }
 }
 
+/** Yalnız 3D yayın onayları, ürüne göre (core_yalniz_3d uygulanmamış ortamda yedek yine alınır). */
+async function onaylar3d(sb: SupabaseClient): Promise<Map<string, NonNullable<YedekUrun["yalniz3d"]>>> {
+  try {
+    // Bütün sütunlar: note (core_onay_kaniti) uygulanmamış ortamda yoktur.
+    const r = await oku(sb, "showroom_approvals", "*", ["product_id"]);
+    return new Map(r.map((x) => [s(x.product_id), { onaylayan: s(x.approved_by), not: sn(x.note), tarih: s(x.approved_at) }]));
+  } catch (e) {
+    if (!["42P01", "PGRST205"].includes((e as { code?: string }).code ?? "")) throw e;
+    return new Map();
+  }
+}
+
+/** Talepler, firmaya göre (core_talepler uygulanmamış ortamda yedek yine alınır). `urun` burada ürün kimliğidir. */
+async function talepleri(sb: SupabaseClient): Promise<Map<string, YedekTalep[]>> {
+  try {
+    const r = grupla(await oku(sb, "requests", "no, company_id, product_id, kind, part_tag, error_code, note, file_path, country, locale, created_at, closed_at", ["company_id", "no"]), "company_id");
+    return new Map(
+      [...r].map(([id, l]) => [
+        id,
+        l.map((x) => ({ no: s(x.no), tur: s(x.kind), urun: sn(x.product_id), parca: sn(x.part_tag), kod: sn(x.error_code), not: sn(x.note), dosya: sn(x.file_path), ulke: sn(x.country), dil: sn(x.locale), acilis: s(x.created_at), kapanis: sn(x.closed_at) })),
+      ]),
+    );
+  } catch (e) {
+    if (!["42P01", "PGRST205"].includes((e as { code?: string }).code ?? "")) throw e;
+    return new Map();
+  }
+}
+
 /** Taş showroom'u (core_tas_showroom uygulanmamış ortamda yedek yine alınır). */
 async function tasFirmalari(sb: SupabaseClient): Promise<YedekTasFirmasi[]> {
   try {
@@ -182,7 +214,9 @@ export function yayinOnegi(sb: SupabaseClient): string {
 export async function veritabaniYedegi(
   sb: SupabaseClient,
 ): Promise<Omit<Yedek, "dosyalar" | "olusturma" | "yayinOnek" | "bicim" | "surum">> {
-  const [taslar, firmaTeslim, teslim, bayi, hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+  const [onay3d, talep, taslar, firmaTeslim, teslim, bayi, hedef, beyan, gtin, parcaEk, [firmalar, urunler, parcalar, varliklar, kilavuzlar, bolumler, kodlar, onaylar, taslaklar]] = await Promise.all([
+    onaylar3d(sb),
+    talepleri(sb),
     tasFirmalari(sb),
     firmaTeslimleri(sb),
     teslimleri(sb),
@@ -225,6 +259,9 @@ export async function veritabaniYedegi(
   const kilavuzBolum = grupla(bolumler, "manual_id");
   const kilavuzKod = grupla(kodlar, "manual_id");
   const kilavuzOnay = grupla(onaylar, "manual_id");
+
+  // Satış demosunun talebi ürünüyle birlikte dışarıda kalır.
+  const urunAdresi = new Map(urunler.filter((u) => u.demo_until == null).map((u) => [s(u.id), s(u.slug)]));
 
   const cikti: YedekFirma[] = firmalar.map((f) => {
     const firmaSlug = s(f.slug);
@@ -295,6 +332,7 @@ export async function veritabaniYedegi(
             size_bytes: typeof v.size_bytes === "number" ? v.size_bytes : null,
           })),
           kilavuzlar: kil,
+          ...(onay3d.has(s(u.id)) ? { yalniz3d: onay3d.get(s(u.id)) } : {}),
         };
       });
     return {
@@ -306,6 +344,9 @@ export async function veritabaniYedegi(
       alanAdi: sn(f.custom_domain),
       ...bayi(s(f.id)),
       ...(firmaTeslim.has(s(f.id)) ? { teslimler: firmaTeslim.get(s(f.id)) } : {}),
+      ...(talep.has(s(f.id))
+        ? { talepler: talep.get(s(f.id))!.filter((t) => !t.urun || urunAdresi.has(t.urun)).map((t) => ({ ...t, urun: t.urun ? urunAdresi.get(t.urun)! : null })) }
+        : {}),
       urunler: urunListesi,
     };
   });
@@ -328,8 +369,8 @@ const UZANTI_TIPI: Record<string, string> = {
 };
 
 /** Bir kovadaki bütün dosyaların yolu (alt klasörler dahil). */
-async function kovaYollari(sb: SupabaseClient, kova: Kova): Promise<{ yol: string; tip: string }[]> {
-  const sonuc: { yol: string; tip: string }[] = [];
+export async function kovaYollari(sb: SupabaseClient, kova: Kova): Promise<{ yol: string; tip: string; boyut: number }[]> {
+  const sonuc: { yol: string; tip: string; boyut: number }[] = [];
   const kuyruk: string[] = [""];
   while (kuyruk.length) {
     const onek = kuyruk.pop() as string;
@@ -345,8 +386,8 @@ async function kovaYollari(sb: SupabaseClient, kova: Kova): Promise<{ yol: strin
           kuyruk.push(yol); // klasör
         else {
           const uzanti = o.name.split(".").pop()?.toLowerCase() ?? "";
-          const tip = (o.metadata as { mimetype?: string } | null)?.mimetype ?? UZANTI_TIPI[uzanti] ?? "";
-          sonuc.push({ yol, tip });
+          const m = o.metadata as { mimetype?: string; size?: number } | null;
+          sonuc.push({ yol, tip: m?.mimetype ?? UZANTI_TIPI[uzanti] ?? "", boyut: m?.size ?? 0 });
         }
       }
       if (liste.length < 100) break;
@@ -358,56 +399,58 @@ async function kovaYollari(sb: SupabaseClient, kova: Kova): Promise<{ yol: strin
 export interface YedekCikti {
   zip: Uint8Array;
   yedek: Yedek;
-  atlananDosya: string[];
+  atlanan: Atlanan[];
 }
 
-/** Bütün veriyi zip'e koyar. `dosyalarla=false` ise yalnızca veritabanı (küçük dosya). */
+/** Bütün veriyi zip'e koyar. `dosyalarla=false` ise dosyaların yalnızca listesi girer (küçük zip). */
 export async function yedekOlustur(sb: SupabaseClient, dosyalarla: boolean, an = new Date()): Promise<YedekCikti> {
-  const veri = await veritabaniYedegi(sb);
+  const ham: Yedek = { bicim: YEDEK_BICIMI, surum: YEDEK_SURUMU, olusturma: an.toISOString(), yayinOnek: yayinOnegi(sb), ...(await veritabaniYedegi(sb)), dosyalar: [] };
+  // Saklama süresi dolan talep silinmeyi beklerken yedeğe yeniden girmez.
+  const veri = suresiGecenleriAt(ham, an);
+  const istekEkleri = new Set(veri.firmalar.flatMap((f) => (f.talepler ?? []).map((t) => t.dosya)));
   const dosyaBaytlari: Record<string, Uint8Array> = {};
   const dosyalar: YedekDosya[] = [];
-  const atlanan: string[] = [];
+  const atlanan: Atlanan[] = [];
 
-  if (dosyalarla) {
-    const harita = new Map<string, YedekDosya>();
-    for (const kova of KOVALAR) {
-      for (const { yol, tip } of await kovaYollari(sb, kova)) {
-        // İçeri alırken de geçerli sayılacak dosyalar: yükleme yolu biçimi ve izinli tür.
-        if (!yedeklenir(yol, tip)) {
-          atlanan.push(`${kova}/${yol}`);
-          continue;
-        }
-        const var_ = harita.get(yol);
-        if (var_) var_.kovalar.push(kova);
-        else harita.set(yol, { yol, kovalar: [kova], tip, boyut: 0 });
+  const harita = new Map<string, YedekDosya>();
+  for (const kova of KOVALAR) {
+    for (const { yol, tip, boyut } of await kovaYollari(sb, kova)) {
+      // Kaydı olmayan (ya da süresi dolan) istek eki: sunucu siler (src/modules/talep/saklama.ts), yedekte taşınmaz.
+      if (ISTEK_YOLU.test(yol) && !istekEkleri.has(yol)) continue;
+      // İçeri alırken de geçerli sayılacak dosyalar: yükleme yolu biçimi ve izinli tür.
+      if (!yedeklenir(yol, tip)) {
+        atlanan.push({ yol: `${kova}/${yol}`, neden: "tanınmıyor" });
+        continue;
       }
+      const var_ = harita.get(yol);
+      if (var_) var_.kovalar.push(kova);
+      else harita.set(yol, { yol, kovalar: [kova], tip, boyut });
     }
-    for (const d of harita.values()) {
+  }
+  for (const d of harita.values()) {
+    if (dosyalarla) {
       // Özel asıl (kaynak) önce; yoksa açık kopya.
       const indir = await sb.storage.from(d.kovalar.includes("kaynak") ? "kaynak" : "yayin").download(d.yol);
       if (indir.error || !indir.data) {
-        atlanan.push(d.yol);
+        atlanan.push({ yol: d.yol, neden: "okunamadı" });
         continue;
       }
       const baytlar = new Uint8Array(await indir.data.arrayBuffer());
       d.boyut = baytlar.byteLength;
       dosyaBaytlari[`dosyalar/${d.yol}`] = baytlar;
-      dosyalar.push(d);
     }
+    dosyalar.push(d);
   }
 
   const yedek: Yedek = {
-    bicim: YEDEK_BICIMI,
-    surum: YEDEK_SURUMU,
-    olusturma: an.toISOString(),
-    yayinOnek: yayinOnegi(sb),
     ...veri,
     dosyalar,
+    ...(atlanan.length ? { atlanan } : {}),
   };
   const zip = zipSync(
     { "yedek.json": new TextEncoder().encode(JSON.stringify(yedek)), ...dosyaBaytlari },
     // PDF/PNG zaten sıkıştırılmış; yalnızca JSON için sıkıştırma anlamlı, ama tek düzey yeter.
     { level: 6 },
   );
-  return { zip, yedek, atlananDosya: atlanan };
+  return { zip, yedek, atlanan };
 }

@@ -20,7 +20,7 @@ export async function yedekYukle(_onceki: YuklemeDurumu, fd: FormData): Promise<
   const d = fd.get("yedek");
   if (!(d instanceof File) || d.size === 0) return { adim: "hata", neden: "Bir yedek dosyası seçin." };
   if (d.size > ZIP_SINIRI) {
-    return { adim: "hata", neden: "Yedek en çok 60 MB olabilir. Dosyasız yedek alıp dosyaları sonra yükleyin." };
+    return { adim: "hata", neden: "Tek seferde en çok 60 MB gönderilebilir; sayfayı yenileyip yedeği yeniden seçin." };
   }
   const sonuc = await yedegiYukle(sb, new Uint8Array(await d.arrayBuffer()));
   return sonuc.tamam ? { adim: "tamam", rapor: sonuc.rapor } : { adim: "hata", neden: sonuc.neden };
