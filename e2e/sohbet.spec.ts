@@ -162,6 +162,31 @@ test.describe("/p/pk-200 servis asistanı", () => {
     await ctx.close();
   });
 
+  test("özet hazırlanırken servis düğmesi hemen görünür; özet gelince mesaja eklenir", async ({ browser }) => {
+    const { ctx, page } = await trPage(browser);
+    await page.route("**/api/chat", (r) => r.fulfill({ json: { answer: "Bulamadım.", sources: [], risk: false, handoff: true, serviceSummary: "kod: E-12" } }));
+    let birak = () => {};
+    const bekle = new Promise<void>((r) => (birak = r));
+    await page.route("**/api/servis-ozeti", async (r) => {
+      await bekle;
+      await r.fulfill({ json: { metin: "Makine: PK-200\nBelirti / kod: E-12", kaynak: "llm" } });
+    });
+    await page.goto("/p/pk-200?sekme=asistan");
+    await sor(page, "E-12 yanıyor");
+    const kart = page.getByTestId("servis-karti");
+    await expect(kart.getByRole("status")).toHaveText("Servis için Türkçe özet hazırlanıyor…");
+    const dugme = kart.getByTestId("sohbet-servis");
+    await expect(dugme).toBeVisible();
+    expect(decodeURIComponent((await dugme.getAttribute("href"))!)).toMatch(/T-[A-Z0-9-]+/);
+    expect((await dugme.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    birak();
+    await expect(kart.getByTestId("servis-ozeti")).toContainText("Belirti / kod: E-12");
+    await expect(kart.getByRole("status")).toHaveCount(0);
+    expect(decodeURIComponent((await kart.locator("a").first().getAttribute("href"))!)).toContain("Belirti / kod: E-12");
+    expect(await taşma(page)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+
   test("boş soru gönderilmez", async ({ browser }) => {
     const { ctx, page } = await trPage(browser);
     await page.goto("/p/pk-200?sekme=asistan");

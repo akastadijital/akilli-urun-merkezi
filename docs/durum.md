@@ -22,7 +22,6 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| A (yigittopuz) | Bağımsız denetimin 13 bulgusu: işin ağır uyarısı, risk etiketleri, düşen emniyet adımı, ek uyarı ve çeviri | a/uyari-kritik (sonra a/emniyet-adimi, a/yeni-sinav) | `src/lib/ai/**`, `scripts/ai`, `musteriler/*/*/islenmis/test-sorulari*` | 2026-12-31 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
@@ -114,6 +113,8 @@ B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
 - Ölçüm olaylarının hepsi bağlandı: `chat_question`/`chat_escalation` (A, #13), `view_3d`/`view_ar`/`quote_click` (B)
 
 ## Bitti
+- 2026-12-31 A: **Site metni ve servis düğmesi** (PR a/yeni-sinav). Site artık her tehlikeli adımda kırmızı uyarı vaat etmez; asistanın uyarı kaçırabileceğini yazar. Servise aktarınca servis düğmesi hemen görünür, Türkçe özet gelince mesaja eklenir (önce 30 saniyeye kadar düğme yoktu). **Açık:** satış e-postası ve WhatsApp boş; Türkçe kılavuzla görülmemiş sınav seti yok (gerçek Türkçe kılavuz bekliyor)
+- 2026-12-30 A: **Sürüm v0.1.121** çıktı (patlatılmış görünüm, seçili parça mavisi). Kurulu uygulamada denenmedi
 - 2026-12-31 A: **Düşen emniyet adımı kılavuzdan eklenir; eklenen uyarı ve çeviri dürüst gösterilir** (PR a/emniyet-adimi; karar 2026-12-31). (1) Kılavuzun sonuç cümlesi ("E-Stop kalkınca üst kafa iner"), sökülen koruyucu parçanın yerinde durma şartı ve fişten önce yazılan iş düzeltilir; düzelmiyorsa cevap gösterilmez. (2) Bizim eklediğimiz uyarı kılavuzun sözü gibi sunulmaz (tr/en/de; öteki diller çeviriyle). (3) Tek satır çevrilemeyince yalnız o satır kılavuzun dilinde ve işaretli kalır, uyarı satırı bir kez daha çevrilir. **Kayıtla sınandı, canlı ölçülmedi:** 559 cevapta 11'i değişti, hepsi bu kusurlar; uyarı sayıları aynı. Güvenlik ve çeviri denetçisi: kritik yok, bulgular kapatıldı. **Açık:** RIDGID paketinde eklenmiş uyarı bir adımın numarasıyla metnini ayırıyor (yeni revizyon ister)
 - 2026-12-31 A: **Sorulan işin ağır uyarısı her zaman gösterilir; uyarı ölçüsü düzeldi** (PR a/uyari-kritik; karar 2026-12-31). Bağımsız denetçi v0.1.116'yı reddetmişti: "yağ değişimi yapıyorum, kaç litre" sorusunda basınçlı tank uyarısı yoktu. **Neden:** cevap yalnız değer verince "iş yaptırmıyor" sayılıyordu. **Ölçü de kördü:** 868 sorunun etiketi kılavuzdan baştan yazıldı (asistanın cevabına bakılmadan), 514 soruya beklenen uyarı cümlesi eklendi. **Kayıtla sınandı, canlı ölçülmedi:** v0.1.116'nın 279 cevabında hiç uyarı yok 17 → 11, beklenen uyarı eksik 32 → 24, gereksiz 30 → 32; v0.1.114'te 20 → 15, 34 → 24, 29 → 33. Güvenlik denetçisi iki turda reddetti; bulguları testli kapatıldı, biri geçersizdi (soru zaten kılavuz diline çevriliyor). **Açık:** kalan 35 cevap; 25 kayıt oynatılamadı
 - 2026-12-31 A: **Patlatılmış görünümde parçalar uzağa uçmuyor** (PR a/3d-patlatma). Dıştaki parça da içteki kadar itiliyor, ortada olmayan gövde yerinden oynuyordu. Artık gövde sabit kalır, her parça öbürleriyle çakışmayan ilk boşlukta durur. Voron'da makara tutucu 31 → 7 cm, PK-200'de acil stop 76 → 38 cm. Kurulu uygulamaya yeni sürümle gelir
