@@ -26,6 +26,10 @@ Denetlenen commit `a934316`. Son kararı bu belge vermez; `/denetle` yeniden ko�
 
 Eski kaydın 25'i oynatılamıyor. 5–8 bu sayıları değiştirmedi; 559 cevabın 11'inin metni değişti.
 
+## Sıra (kullanıcı kararı, 2026-12-31)
+
+Önce kullanıcı başka konularda `/denetle` koşar. Aşağıdaki açık kalanlar ve yeni bulgular en sonda **toplu** yapılır; arada tek tek başlanmaz. 9, 10, 12 ve canlı sınav da bu listededir. Yeni denetçi aşağıdakileri yeni bulgu diye saymaz, "bilinen açık" diye anar; ağırlaştıran yeni kanıt bulursa yazar.
+
 ## Açık kalanlar
 
 - **v0.1.116'da hâlâ hiç uyarı çıkmayan 11 soru:** ABI traktörün boğulması (2); RIDGID bıçak gövde kalınlığı, eğik kesimde gönye yuvası, ince şerit çiti, bıçak deliği ve devri, en kısa tahta (5); Avantco bulaşık makinesi (1); JUKI DE iğne sistemi, 50 Hz kasnak, 8700H iğne kalınlığı (3).
