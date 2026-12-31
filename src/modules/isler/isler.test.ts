@@ -108,6 +108,15 @@ describe("isVerisiEsle", () => {
     expect(f.talep).toEqual({ adet: 2, enEski: once(5) });
     expect(f.teslim?.id).toBe("h2");
   });
+  it("3D: onay kaydı olmayan yayın ve onay bekleyen taslak iş olur; onaylı modelde ve tablo yokken iş yok", () => {
+    const u = [{ ...ham().urunler[0], model_3d_url: "https://x/m.glb" }];
+    const isler = (uc3d: Ham["uc3d"]) => isListesi(isVerisiEsle(ham({ urunler: u, uc3d })), SIMDI).filter((i) => i.ne.includes("3D")).map((i) => [i.ne, i.href]);
+    const href = "/admin/firmalar/f/3d/u";
+    expect(isler({ onayli: [], bekleyen: [] })).toEqual([["3D modelin onay kaydı yok", href]]);
+    expect(isler({ onayli: [{ product_id: "p1" }], bekleyen: [{ product_id: "p1", updated_at: once(1) }] })).toEqual([["3D değişikliği üretici onayı bekliyor", href]]);
+    expect(isler({ onayli: [{ product_id: "p1" }], bekleyen: [] })).toEqual([]);
+    expect(isler(null)).toEqual([]);
+  });
   it("teslim tablosu yoksa söyler", () => expect(isVerisiEsle(ham({ teslimler: null })).teslimVar).toBe(false));
 });
 

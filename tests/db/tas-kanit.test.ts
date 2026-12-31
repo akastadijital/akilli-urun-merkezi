@@ -255,14 +255,15 @@ describe("denetim 2026-12-31, ikinci tur", () => {
     await plaka("p1");
     await yayinla("p1", await kanit("full", 40));
     const f = await firmaNo();
-    const kisa = JSON.stringify({ kind: "stock", stated_on: "2026-12-30", place: "Ali, telefon" });
+    const dun = await tek<{ g: string }>("select (current_date - 1)::text as g").then((x) => x!.g);
+    const kisa = JSON.stringify({ kind: "stock", stated_on: dun, place: "Ali, telefon" });
     const cagir = (l: object[]) => yaz("select tas_dogrula($1, $2, true, true, $3) as n", [f, kisa, JSON.stringify(l)]);
     const once = await kanitSayisi();
     for (const l of [[{ code: "p1", stock: 3, m2_cents: 7850 }], [{ code: "p1", stock: 4, m2_cents: null }], [{ code: "p1", stock: 4, m2_cents: 7850 }, { code: "yok", stock: 1, m2_cents: null }]])
       await expect(cagir(l), JSON.stringify(l)).rejects.toThrow(/değişti/);
     expect(await kanitSayisi()).toBe(once);
     await cagir([{ code: "p1", stock: 4, m2_cents: 7850 }]);
-    expect(await tek("select stock_verified_on::text as s, price_verified_on::text as p from stone_slabs where code = 'p1'")).toEqual({ s: "2026-12-30", p: "2026-12-30" });
+    expect(await tek("select stock_verified_on::text as s, price_verified_on::text as p from stone_slabs where code = 'p1'")).toEqual({ s: dun, p: dun });
     await yaz("update stone_slabs set status = 'archived' where code = 'p1'");
     await expect(cagir([{ code: "p1", stock: 4, m2_cents: 7850 }])).rejects.toThrow(/değişti/);
   });
@@ -304,5 +305,9 @@ describe("yetki ve sayım", () => {
 
   it("migration ikinci kez çalıştırılabilir", async () => {
     await db.exec(sql(YENI));
+  });
+
+  it("plaka yazılırken firma satırı kilitlenir (aynı anda para birimi değişmesin)", async () => {
+    expect(await tek<{ s: string }>("select prosrc as s from pg_proc where proname = 'tas_plaka_kaniti'")).toMatchObject({ s: expect.stringMatching(/stone_companies c where c.id = new.company_id for share/) });
   });
 });

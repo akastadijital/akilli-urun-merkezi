@@ -1,5 +1,5 @@
 // Sahip: B. 3D model verisi: Supabase (assets_3d + parts) ya da Supabase yokken örnek katalog.
-import { demoCompanies, demoProducts } from "../../lib/demo-data";
+import { demoCompanies, demoProducts, demoYalniz3d } from "../../lib/demo-data";
 import { gecerliStok, parcaAdi, type ParcaSatiri, type Stok } from "../../lib/parca";
 import { getSupabase } from "../../lib/supabase";
 import { bugunTr } from "../../lib/tarih";
@@ -50,9 +50,9 @@ const ORNEK: Record<string, { glbUrl: string; boyut: number; gorsel: string; par
 
 /** Örnek katalogdan model (demo sayfası ve Supabase'siz geliştirme için). */
 export function ornekModel(slug: ProductSlug, locale: SayfaDili): Model3D | null {
-  const m = ORNEK[slug];
+  const m = ORNEK[slug === demoYalniz3d.slug ? "pk-200" : slug];
   if (!m) return null;
-  const urun = demoProducts.find((p) => p.slug === slug);
+  const urun = [...demoProducts, demoYalniz3d].find((p) => p.slug === slug);
   const firma = urun && demoCompanies.find((c) => c.slug === urun.companySlug);
   return {
     glbUrl: m.glbUrl,

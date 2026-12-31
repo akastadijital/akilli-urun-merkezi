@@ -1,6 +1,6 @@
 # 3D araç zinciri (sahip: B)
 
-Müşteri CAD'i → GLB → **denetle** → **hazırla** (5 MB altı) → R2/`public` → `assets_3d` + `parts`.
+Müşteri CAD'i → GLB → **denetle** → **hazırla** (5 MB altı) → R2/`public` → panelde taslak → üretici onayı → panelde taslak → üretici onayı → `assets_3d` + `parts`. Yayındaki ürünün modeli ve parça adları SQL ile de onaysız değişmez (`20270109090000_core_3d_onay`). Yayındaki ürünün modeli ve parça adları SQL ile de onaysız değişmez (`20270109090000_core_3d_onay`).
 
 ## Modeli hazırlarken (CAD/Blender tarafı)
 - Her tıklanabilir parça **ayrı malzeme**; malzeme adı = `parts.tag` (küçük harf, rakam, alt çizgi: `basinc_sensoru`). Viewer3D dokunulan noktadaki malzeme adından parçayı bulur (`docs/sozlesmeler.md` bölüm 2).

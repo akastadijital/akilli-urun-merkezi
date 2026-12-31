@@ -90,6 +90,8 @@ begin
       raise exception 'plakanın kanıtı kaldırılamaz' using errcode = 'P0001', hint = 'kanit';
     end if;
   end if;
+  -- Firma satırı kilitlenir: aynı anda para birimi değişirken fiyatlı plaka yayına çıkamaz (tas_para_kilidi ötekinin yazdığını görür).
+  perform 1 from public.stone_companies c where c.id = new.company_id for share;
   select * into v_tam from public.stone_evidence where id = new.evidence_id;
   select * into v_fiyat_k from public.stone_evidence where id = new.price_evidence_id;
   select * into v_stok_k from public.stone_evidence where id = new.stock_evidence_id;

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // Migration + seed + RLS testi: gerçek bir Postgres motorunda (PGlite) çalışır.
 // SINIR: pgvector PGlite'ta yok. Yalnızca vektör satırları (uzantı, vector(1024) kolonu, hnsw indeksi)
 // devre dışı bırakılır; geri kalan her şey (tablolar, kısıtlar, RLS, görünüm, seed) birebir çalışır.
@@ -85,6 +86,9 @@ describe("migration'lar", () => {
       `select a.glb_url, pr.model_3d_url from assets_3d a join products pr on pr.id = a.product_id where pr.slug = 'pk-200'`,
     );
     expect(assets.rows).toEqual([{ glb_url: katalog!.glbUrl, model_3d_url: katalog!.glbUrl }]);
+    const onay = await db.query<{ glb_sha256: string; size_bytes: number }>("select glb_sha256, size_bytes from model_approvals o join products p on p.id = o.product_id where p.slug = 'pk-200'");
+    const glb = readFileSync(join(process.cwd(), "public", katalog!.glbUrl));
+    expect(onay.rows).toEqual([{ glb_sha256: createHash("sha256").update(glb).digest("hex"), size_bytes: glb.length }]);
     // Anonim okuyucu yayınlanmış ürünün 3D varlığını ve parçalarını görür (Viewer3D bunu okur).
     const anon = await asAnon(() => count("select count(*) n from assets_3d"));
     expect(anon).toBe(1);
@@ -1035,7 +1039,9 @@ describe("GS1 GTIN (A): products.gtin", () => {
 
 describe("3D model kaydı (A): assets_3d ve products.model_3d_url bütünlüğü", () => {
   it("https ya da örnek /3d/ adresi, 5 MB'a kadar boyut; bozuk adres ve büyük dosya reddedilir; anon yazamaz", async () => {
-    const urun = "(select id from products where slug = 'pk-200')";
+    const urun = "(select id from products where slug = 'bicim-3d')";
+    // Biçim kuralı taslak üründe sınanır: yayındaki ürünün modeli onaysız hiç değişmez (tests/db/3d-onay.test.ts).
+    await db.exec("insert into products (company_id, slug, name, model) select id, 'bicim-3d', 'B', '1' from companies where slug = 'ornek-makine'");
     await db.exec(`insert into assets_3d (product_id, glb_url, size_bytes) values (${urun}, 'https://ornek.test/m/a.glb', 5242880)`);
     for (const [adres, boyut] of [
       ["'http://ornek.test/a.glb'", "100"],
@@ -1050,17 +1056,16 @@ describe("3D model kaydı (A): assets_3d ve products.model_3d_url bütünlüğü
     }
     await expect(db.exec(`insert into assets_3d (product_id, glb_url, usdz_url) values (${urun}, 'https://ornek.test/a.glb', 'http://x/a.usdz')`)).rejects.toThrow();
     for (const bozuk of ["'http://ornek.test/a.glb'", "'javascript:x'", "''"]) {
-      await expect(db.exec(`update products set model_3d_url = ${bozuk} where slug = 'pk-200'`), bozuk).rejects.toThrow();
+      await expect(db.exec(`update products set model_3d_url = ${bozuk} where slug = 'bicim-3d'`), bozuk).rejects.toThrow();
     }
-    await db.exec("update products set model_3d_url = 'https://ornek.test/m/a.glb' where slug = 'pk-200'");
+    await db.exec("update products set model_3d_url = 'https://ornek.test/m/a.glb' where slug = 'bicim-3d'");
     await db.exec("set role anon");
     try {
       await expect(db.exec(`insert into assets_3d (product_id, glb_url) values (${urun}, 'https://ornek.test/b.glb')`)).rejects.toThrow();
     } finally {
       await db.exec("reset role");
     }
-    await db.exec("update products set model_3d_url = '/3d/ornek-pk-200.glb' where slug = 'pk-200'");
-    await db.exec("delete from assets_3d where glb_url = 'https://ornek.test/m/a.glb'");
+    await db.exec("delete from products where slug = 'bicim-3d'");
   });
 });
 
@@ -1122,8 +1127,11 @@ describe("dağıtık hız sınırı (A): hiz_siniri_say", () => {
 });
 
 describe("yedek parça bilgisi (A): parts.sku, labels, stok", () => {
-  const yaz = (set: string) => db.exec(`update parts set ${set} where tag = 'basinc_sensoru' and product_id = (select id from products where slug = 'pk-200')`);
+  const yaz = (set: string) => db.exec(`update parts set ${set} where tag = 'basinc_sensoru' and product_id = (select id from products where slug = 'bicim-3d')`);
   it("geçerli değerler yazılır; bozuk parça no, çeviri ve stok reddedilir", async () => {
+    // Taslak üründe: yayındaki ürünün parça adı ve numarası onaysız hiç değişmez (tests/db/3d-onay.test.ts).
+    await db.exec("insert into products (company_id, slug, name, model) select id, 'bicim-3d', 'B', '1' from companies where slug = 'ornek-makine'");
+    await db.exec("insert into parts (product_id, tag, label) select id, 'basinc_sensoru', 'Basınç sensörü' from products where slug = 'bicim-3d'");
     await yaz(`sku = '200-PS-01', labels = '{"en":"Pressure sensor","ar":"مستشعر الضغط"}', stock_status = 'stokta', lead_days = 2, stock_date = '2026-12-22'`);
     const r = await db.query<{ sku: string; en: string }>("select sku, labels->>'en' en from parts where stock_status = 'stokta'");
     expect(r.rows).toEqual([{ sku: "200-PS-01", en: "Pressure sensor" }]);
@@ -1145,7 +1153,7 @@ describe("yedek parça bilgisi (A): parts.sku, labels, stok", () => {
     ]) {
       await expect(yaz(bozuk), bozuk).rejects.toThrow();
     }
-    await yaz("sku = null, labels = '{}', stock_status = null, lead_days = null, stock_date = null");
+    await db.exec("delete from products where slug = 'bicim-3d'");
   });
   it("anon yayındaki ürünün parça bilgisini okur, yazamaz", async () => {
     await db.exec("set role anon");

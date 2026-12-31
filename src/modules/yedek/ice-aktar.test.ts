@@ -161,17 +161,18 @@ describe("yedegiYukle", () => {
     const kur = () => {
       const y = yedek([]);
       const p = (code: string, k: string) => ({ code, status: "published", stock: 3, evidence_id: K, stock_evidence_id: k });
-      y.taslar = [{ slug: "tas-a", name: "Taş A", currency: "USD", whatsapp: null, email: "a@b.example", published: true, plakalar: [p("p1", K), p("p2", K2)], kanitlar: [{ id: K, kind: "full", informant: "Ali Veli", stated_on: "2026-12-01", place: "Satış klasörü" }, { id: K2, kind: "stock", stated_on: "2026-12-01", place: "TEST — üretici onayı değildir" }] }];
+      y.taslar = [{ slug: "tas-a", name: "Taş A", currency: "USD", whatsapp: null, email: "a@b.example", published: true, plakalar: [p("p1", K), p("p2", K2), { ...p("p3", K2), status: "archived" }], kanitlar: [{ id: K, kind: "full", informant: "Ali Veli", stated_on: "2026-12-01", place: "Satış klasörü" }, { id: K2, kind: "stock", stated_on: "2026-12-01", place: "TEST — üretici onayı değildir" }] }];
       return ziple(y);
     };
     vi.stubEnv("UYGULAMA_ORTAMI", "canli");
     const a = sahteIstemci();
-    expect(await yedegiYukle(a.sb, kur())).toMatchObject({ rapor: { sorunlar: [expect.stringMatching(/TEST kanıtlı 1 plaka .*\(p2\)/)] } });
-    expect(a.teslimler.slice(-2)).toMatchObject([{ code: "p1", status: "published" }, { code: "p2", status: "draft" }]);
+    expect(await yedegiYukle(a.sb, kur())).toMatchObject({ rapor: { sorunlar: [expect.stringMatching(/TEST kanıtlı 2 plaka .*\(p2, p3\)/)] } });
+    expect(a.teslimler.slice(-3)).toMatchObject([{ code: "p1", status: "published" }, { code: "p2", status: "draft", stock_evidence_id: null }, { code: "p3", status: "draft", stock_evidence_id: null }]);
+    expect(JSON.stringify(a.teslimler)).not.toContain("TEST — üretici onayı değildir");
     vi.stubEnv("UYGULAMA_ORTAMI", "test");
     const b = sahteIstemci();
     await yedegiYukle(b.sb, kur());
-    expect(b.teslimler.at(-1)).toMatchObject({ code: "p2", status: "published" });
+    expect(b.teslimler.slice(-2)).toMatchObject([{ code: "p2", status: "published" }, { code: "p3", status: "archived" }]);
     vi.unstubAllEnvs();
   });
 

@@ -34,18 +34,27 @@ from products p,
              ('acil_stop', 'Acil stop butonu'),
              ('konveyor', 'Konveyör'),
              ('govde', 'Gövde')) as v(tag, label)
-where p.slug = 'pk-200'
+where p.slug = 'pk-200' and p.status = 'draft'
 on conflict (product_id, tag) do nothing;
 
 -- 3D: tek doğru kaynak assets_3d (Viewer3D buradan okur). products.model_3d_url ürün sayfasının
--- "3D var" işaretidir ve aynı GLB'yi gösterir (docs/kararlar.md 2026-12-07).
+-- "3D var" işaretidir ve aynı GLB'yi gösterir (docs/kararlar.md 2026-12-07). Yalnızca taslak üründe: yayındaki ürünün modeli
+-- onaysız değişmez (migration 20270109090000).
 insert into assets_3d (product_id, glb_url, size_bytes)
 select p.id, '/3d/ornek-pk-200.glb', 341560 from products p
-where p.slug = 'pk-200'
-  and not exists (select 1 from assets_3d a where a.product_id = p.id and a.glb_url = '/3d/ornek-pk-200.glb');
+where p.slug = 'pk-200' and p.status = 'draft'
+  and not exists (select 1 from assets_3d a where a.product_id = p.id);
 
 update products set model_3d_url = '/3d/ornek-pk-200.glb'
-where slug = 'pk-200' and model_3d_url is null;
+where slug = 'pk-200' and model_3d_url is null and status = 'draft';
+
+-- 3D onayı: örnek veri için sahte onay (özet dosyanın SHA-256'sı; tests/db/migrations.test.ts eşitliği denetler).
+insert into model_approvals (product_id, glb_url, glb_sha256, size_bytes, parts, dimensions, approved_by, note)
+select p.id, '/3d/ornek-pk-200.glb', 'f7e37a208fde660cc0e1c603dbda3825e7af564951661a9b5b14db7430346428', 341560, public.uc3d_parcalari(p.id), '{"en": 1.8, "boy": 0.66, "yukseklik": 1.12}',
+       'Örnek Üretici (seed)', 'Kanıt: örnek veri, 2026-12-07. Gerçek müşteri onayı değildir'
+from products p
+where p.slug = 'pk-200' and p.status = 'draft' and p.model_3d_url = '/3d/ornek-pk-200.glb'
+  and not exists (select 1 from model_approvals a where a.product_id = p.id);
 
 -- Örnek kılavuz parçaları (embedding yok; arama testi için tam metin alanı yeterli)
 insert into manual_chunks (manual_id, section_title, page_start, page_end, part_tag, is_risk, content)

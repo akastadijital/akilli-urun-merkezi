@@ -158,10 +158,10 @@ describe("yedekOlustur", () => {
   it("taş showroom'u fiyatsız ve satılmış plakasıyla yedeklenir; bozuk kayıt reddedilir", async () => {
     const k = temel();
     k.tablolar.stone_companies = [{ id: "t1", slug: "tas-a", name: "Taş A", currency: "USD", whatsapp: null, email: "a@b.example", published: true }];
-    k.tablolar.stone_slabs = [{ company_id: "t1", code: "p1", name_tr: "Beyaz", stock: 0, bookmatch: false, m2_cents: null, status: "archived", evidence_id: KANIT }];
+    k.tablolar.stone_slabs = [{ company_id: "t1", code: "p1", name_tr: "Beyaz", stock: 0, bookmatch: false, m2_cents: null, status: "archived", evidence_id: KANIT, price_evidence_id: KANIT, price_verified_on: null, stock_evidence_id: KANIT, stock_verified_on: "2026-12-01" }];
     k.tablolar.stone_evidence = [{ company_id: "t1", id: KANIT, kind: "full", informant: "Ali Veli", channel: "E-posta", stated_on: "2026-12-01", place: "Fiyat listesi, satış klasörü", created_at: "2026-12-02T00:00:00Z" }];
     const { yedek } = await yedekOlustur(sahteDb(k).sb, false);
-    expect(yedek.taslar).toMatchObject([{ slug: "tas-a", published: true, plakalar: [{ code: "p1", stock: 0, bookmatch: false, m2_cents: null, status: "archived", evidence_id: KANIT }], kanitlar: [{ id: KANIT, informant: "Ali Veli", stated_on: "2026-12-01" }] }]);
+    expect(yedek.taslar).toMatchObject([{ slug: "tas-a", published: true, plakalar: [{ code: "p1", stock: 0, bookmatch: false, m2_cents: null, status: "archived", evidence_id: KANIT, price_evidence_id: null, stock_evidence_id: KANIT }], kanitlar: [{ id: KANIT, informant: "Ali Veli", stated_on: "2026-12-01" }] }]);
     expect(yedekDenetle(yedek).hatalar).toEqual([]);
     yedek.taslar![0].kanitlar![0].id = "x";
     expect(yedekDenetle(yedek).hatalar.join()).toMatch(/Taş showroom kaydı geçersiz/);
