@@ -9,6 +9,8 @@ const TEKLIF = "/tas/ornek-tas/teklif?plaka=al-1187&dizilim=ikili&fire=20&m2=45.
 async function saglam(page: Page, ad: string) {
   const tasma = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(tasma, `${ad}: yatay taşma`).toBeLessThanOrEqual(0);
+  // İstemci geçişinde başlık gövdeden sonra yazılır; tarama o arada koşmasın. Hiç gelmezse burada düşer.
+  await expect(page, `${ad}: sayfa başlığı`).toHaveTitle(/\S/);
   const sonuc = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(sonuc.violations.map((v) => `${ad}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(" | ")}`)).toEqual([]);
   const kucuk = await page.evaluate(() =>
