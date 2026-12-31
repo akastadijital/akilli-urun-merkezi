@@ -14,7 +14,7 @@ Satış/saha için ayrı ortak yok. İki ortak da yazılımcı. Satış, ürün-
 | Hat | Kılavuz işleme ve çeviri hattı (`/kilavuz-isle`), müşteri kılavuzlarının yayını | Demo üretme hattı (`/demo-hazirla`), aylık rapor (`/aylik-rapor`) |
 | Yüz | Ürün sayfası iskeleti | Tanıtım sitesi, `/demo/*`, iç panel (`/admin`) |
 | Satış payı | Teknik görüşmeler, kılavuz/AI canlı demo | Hedef listeler, demo gönderimi, CE danışmanı ilişkisi |
-| Skill / ajan | `kilavuz-isle`, `ceviri-denetle`, `ceviri-denetleyici`, `guvenlik-denetleyici` | `demo-hazirla`, `aylik-rapor` |
+| Skill / ajan | `kilavuz-isle`, `ceviri-denetle`, `ceviri-denetleyici`, `guvenlik-denetleyici`, `yetki-denetleyici` | `demo-hazirla`, `aylik-rapor` |
 
 ## Klasör sahipliği (kural: sahibi olmayan sadece PR ile dokunur)
 

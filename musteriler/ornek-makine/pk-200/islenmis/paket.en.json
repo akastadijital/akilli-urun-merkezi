@@ -24,7 +24,7 @@
       "metin": "EXAMPLE TEXT. At the end of each shift, wipe the belt surface with a damp cloth. Do not use solvents or abrasive cleaners. Before cleaning, make sure the machine has come to a complete stop.",
       "parcaEtiketi": "konveyor",
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "EXAMPLE: Pressure sensor maintenance",
@@ -65,7 +65,7 @@
       "metin": "EXAMPLE TEXT. On the control panel, the package length and belt speed are set in the Settings menu. If you leave the menu without saving, the previous values are kept.",
       "parcaEtiketi": "kontrol_paneli",
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     }
   ],
   "hataKodlari": [

@@ -24,7 +24,7 @@
       "metin": "ÖRNEK METİN. Vardiya sonunda bant yüzeyini nemli bezle silin. Çözücü veya aşındırıcı temizleyici kullanmayın. Temizlikten önce makinenin tamamen durduğundan emin olun.",
       "parcaEtiketi": "konveyor",
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     },
     {
       "baslik": "ÖRNEK: Basınç sensörü bakımı",
@@ -65,7 +65,7 @@
       "metin": "ÖRNEK METİN. Kontrol panelinde Ayarlar menüsünden paket uzunluğu ve bant hızı girilir. Değişiklik kaydedilmeden menüden çıkılırsa eski değerler korunur.",
       "parcaEtiketi": "kontrol_paneli",
       "risk": false,
-      "riskGozdenGecirildi": true
+      "riskGozdenGecirildi": "yapay-zeka"
     }
   ],
   "hataKodlari": [
