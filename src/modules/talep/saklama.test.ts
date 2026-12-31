@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, expect, it, vi } from "vitest";
-import { eskiIstekleriSil } from "./saklama";
+import { eskiIstekleriSil, sahipsizEkleriSil } from "./saklama";
 
 const YOL = "a/istek/T-ACXK22.pdf";
 function sahte(o: { depo?: string[]; silmeHatasi?: boolean; etkisiz?: boolean; listeHatasi?: boolean; migrationYok?: boolean } = {}) {
@@ -49,6 +49,30 @@ it("migration uygulanmamışsa dosyaya dokunulmaz", async () => {
   const x = sahte({ migrationYok: true });
   await expect(eskiIstekleriSil(x.sb)).rejects.toMatchObject({ code: "PGRST202" });
   expect([...x.depo]).toEqual([YOL]);
+});
+
+it("kaydı olmayan istek eki yedi gün sonra silinir; kayıtlı, yeni ve başka dosyalara dokunulmaz; kayıt okunamazsa silinmez", async () => {
+  const simdi = Date.parse("2026-12-31T00:00:00Z");
+  const eski = "2026-12-01T00:00:00Z";
+  const dosyalar: Record<string, { name: string; id: string | null; created_at?: string }[]> = {
+    "": [{ name: "a", id: null }, { name: "b", id: null }, { name: "x.pdf", id: "1", created_at: eski }],
+    "a/istek": [
+      { name: "T-ACXK22.pdf", id: "1", created_at: eski },
+      { name: "T-YETMXX.pdf", id: "2", created_at: eski },
+      { name: "T-YENYYY.pdf", id: "3", created_at: "2026-12-30T00:00:00Z" },
+      { name: "baska.pdf", id: "4", created_at: eski },
+    ],
+  };
+  const silinen: string[] = [];
+  const sb = (hata: unknown) =>
+    ({
+      from: () => ({ select: () => ({ in: async (_: string, l: string[]) => ({ data: hata ? null : l.filter((x) => x.includes("ACXK22")).map((file_path) => ({ file_path })), error: hata }) }) }),
+      storage: { from: () => ({ list: async (o: string) => ({ data: dosyalar[o] ?? [], error: null }), remove: async (l: string[]) => (silinen.push(...l), { data: [], error: null }) }) },
+    }) as unknown as SupabaseClient;
+  await expect(sahipsizEkleriSil(sb({ message: "x" }), simdi)).rejects.toBeTruthy();
+  expect(silinen).toEqual([]);
+  expect(await sahipsizEkleriSil(sb(null), simdi)).toBe(1);
+  expect(silinen).toEqual(["a/istek/T-YETMXX.pdf"]);
 });
 
 it("sunucu açılışında yalnızca üretimde ve Node'da zamanlanır", async () => {

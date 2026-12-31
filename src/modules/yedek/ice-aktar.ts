@@ -12,6 +12,7 @@ import {
   adresleriCevir,
   adresYollari,
   KOVALAR,
+  onayliKilavuzVar,
   suresiGecenleriAt,
   bosRapor,
   asilOnay,
@@ -42,7 +43,7 @@ const hataMetni = (e: unknown): string => {
  * Geçersiz ürün adıyla yoklanır: yeni fonksiyon "urunSlug geçersiz" der, hiçbir şey yazılmaz.
  */
 async function onayFonksiyonuEksik(sb: SupabaseClient, y: Yedek): Promise<boolean> {
-  if (!y.firmalar.some((f) => f.urunler.some((u) => u.kilavuzlar.some((k) => k.durum !== "draft")))) return false;
+  if (!onayliKilavuzVar(y)) return false;
   const r = await sb.rpc("kilavuz_yayinla", { urun: "-", dil: "", revizyon: "", onaylayan: "", not_: null, asil_tarih: y.olusturma });
   return r.error?.code === "PGRST202";
 }

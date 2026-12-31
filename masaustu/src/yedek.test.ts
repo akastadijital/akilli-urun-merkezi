@@ -58,6 +58,15 @@ it("eski sürümün yazdığı dosyasız eş, asıl yedekle birlikte silinir", a
   expect((await readdir(klasor)).filter((a) => a.includes("2026-10"))).toEqual([]);
 });
 
+it("60 günden eski yedek, tam yedek alınınca silinir; eksik yedek onu düşürmez", async () => {
+  await writeFile(join(klasor, "urun-merkezi-yedek-2026-10-01-090000.zip"), "x");
+  await writeFile(join(klasor, "urun-merkezi-yedek-2026-11-20-090000.zip"), "x");
+  await al(cevap(ZIP, 200, { "X-Atlanan-Dosya": "1" }));
+  expect(await readdir(klasor)).toHaveLength(3);
+  await al(cevap(ZIP), new Date(2026, 11, 24, 10));
+  expect((await readdir(klasor)).filter((a) => !a.includes("2026-12"))).toEqual(["urun-merkezi-yedek-2026-11-20-090000.zip"]);
+});
+
 it("günde bir: klasör yoksa ya da son yedek 20 saatten eskiyse gerekir", async () => {
   expect(await yedekGerekli(join(klasor, "yok"))).toBe(true);
   const { yol } = await al(cevap(ZIP));

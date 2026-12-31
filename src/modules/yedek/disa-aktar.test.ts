@@ -191,13 +191,19 @@ describe("yedekOlustur", () => {
   });
 
   it("dosyalar: alt klasörler gezilir, asıl özel kovadan indirilir, geçersiz yol/tür atlanır; dosyasız seçenekte hiç indirilmez", async () => {
+    const t = temel();
+    const istek = (no: string, closed_at: string | null) => ({ no, company_id: "f1", product_id: null, kind: "istek", note: "Yeni revizyon", file_path: `firma/istek/${no}.pdf`, created_at: "2020-01-01T00:00:00Z", closed_at });
+    t.tablolar.requests = [istek("T-ACXK22", null), istek("T-ESKYYY", "2020-02-01T00:00:00Z")];
     const k: Kurulum = {
-      ...temel(),
+      ...t,
       kovalar: {
         kaynak: [
           { yol: "firma/0123456789ab-kilavuz.pdf", tip: "application/pdf", icerik: "asil" },
           { yol: "firma/0123456789ab-betik.html", tip: "text/html" },
           { yol: "firma/istek/T-ACXK22.pdf", tip: "application/pdf", icerik: "istek" },
+          // Süresi dolmuş ve kaydı olmayan istek eki yedeğe girmez.
+          { yol: "firma/istek/T-ESKYYY.pdf", tip: "application/pdf", icerik: "eski" },
+          { yol: "firma/istek/T-KAYTSZ.pdf", tip: "application/pdf", icerik: "sahipsiz" },
         ],
         yayin: [
           { yol: "firma/0123456789ab-kilavuz.pdf", tip: "application/pdf", icerik: "kopya" },

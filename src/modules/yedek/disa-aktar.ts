@@ -5,7 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Paket } from "@/lib/manual/paket";
 import { tumunuOku } from "@/modules/kurulum/oku";
 import {
+  ISTEK_YOLU,
   KOVALAR,
+  suresiGecenleriAt,
   TAS_PLAKA_ALANLARI,
   YEDEK_BICIMI,
   yedeklenir,
@@ -402,7 +404,10 @@ export interface YedekCikti {
 
 /** Bütün veriyi zip'e koyar. `dosyalarla=false` ise dosyaların yalnızca listesi girer (küçük zip). */
 export async function yedekOlustur(sb: SupabaseClient, dosyalarla: boolean, an = new Date()): Promise<YedekCikti> {
-  const veri = await veritabaniYedegi(sb);
+  const ham: Yedek = { bicim: YEDEK_BICIMI, surum: YEDEK_SURUMU, olusturma: an.toISOString(), yayinOnek: yayinOnegi(sb), ...(await veritabaniYedegi(sb)), dosyalar: [] };
+  // Saklama süresi dolan talep silinmeyi beklerken yedeğe yeniden girmez.
+  const veri = suresiGecenleriAt(ham, an);
+  const istekEkleri = new Set(veri.firmalar.flatMap((f) => (f.talepler ?? []).map((t) => t.dosya)));
   const dosyaBaytlari: Record<string, Uint8Array> = {};
   const dosyalar: YedekDosya[] = [];
   const atlanan: Atlanan[] = [];
@@ -410,6 +415,8 @@ export async function yedekOlustur(sb: SupabaseClient, dosyalarla: boolean, an =
   const harita = new Map<string, YedekDosya>();
   for (const kova of KOVALAR) {
     for (const { yol, tip, boyut } of await kovaYollari(sb, kova)) {
+      // Kaydı olmayan (ya da süresi dolan) istek eki: sunucu siler (src/modules/talep/saklama.ts), yedekte taşınmaz.
+      if (ISTEK_YOLU.test(yol) && !istekEkleri.has(yol)) continue;
       // İçeri alırken de geçerli sayılacak dosyalar: yükleme yolu biçimi ve izinli tür.
       if (!yedeklenir(yol, tip)) {
         atlanan.push({ yol: `${kova}/${yol}`, neden: "tanınmıyor" });
@@ -436,10 +443,6 @@ export async function yedekOlustur(sb: SupabaseClient, dosyalarla: boolean, an =
   }
 
   const yedek: Yedek = {
-    bicim: YEDEK_BICIMI,
-    surum: YEDEK_SURUMU,
-    olusturma: an.toISOString(),
-    yayinOnek: yayinOnegi(sb),
     ...veri,
     dosyalar,
     ...(atlanan.length ? { atlanan } : {}),

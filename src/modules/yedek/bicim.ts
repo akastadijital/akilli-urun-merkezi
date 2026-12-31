@@ -152,6 +152,8 @@ export interface Yedek {
   atlanan?: Atlanan[];
   /** İsteğe bağlı: eski yedeklerde yok. */
   taslar?: YedekTasFirmasi[];
+  /** Yalnızca parcala.ts yazar: bütün yedekte onaylı kılavuz var (ilk parçada veritabanı uygunluğu yoklanır). */
+  onayliVar?: boolean;
 }
 
 const nesne = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -186,6 +188,9 @@ export function suresiGecenleriAt(y: Yedek, an = new Date()): Yedek {
     dosyalar: y.dosyalar.filter((d) => !silinen.has(d.yol)),
   };
 }
+
+/** Yedekte üretici onayıyla girecek kılavuz var mı. */
+export const onayliKilavuzVar = (y: Yedek): boolean => y.onayliVar === true || y.firmalar.some((f) => f.urunler.some((u) => u.kilavuzlar.some((k) => k.durum !== "draft")));
 
 /** Yedek alınırken giremeyen dosyalar, gerçek nedeniyle: "2 dosya depodan okunamadı (a, b)". Boşsa "". */
 export function atlananOzeti(l: Atlanan[]): string {

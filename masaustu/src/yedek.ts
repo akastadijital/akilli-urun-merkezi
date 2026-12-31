@@ -7,6 +7,8 @@ const AD = /^urun-merkezi-yedek-\d{4}-\d{2}-\d{2}-\d{6}(-eksik)?\.zip$/;
 /** Eski sürümlerin büyük yedeğin yanına koyduğu dosyasız eş; panel artık büyük yedeği de yükler. Eskiler asıllarıyla silinir. */
 const esi = (ad: string) => ad.replace(/\.zip$/, "-dosyasiz.zip");
 export const SAKLANAN = 14;
+/** Tam bir yedek yazılınca bundan eskiler de silinir: silinen talepler eski kopyalarda birikmesin. */
+export const EN_ESKI_GUN = 60;
 /** Her gün aynı saatte açılan uygulama bir gün atlamasın diye 24 saatten kısa. */
 const ARALIK_MS = 20 * 60 * 60 * 1000;
 
@@ -75,10 +77,15 @@ export async function yedekAl(d: { adres: string; yetki: string; klasor: string;
   const yol = join(d.klasor, ad);
   await yaz(yol, icerik);
   const hepsi = await yedekler(d.klasor);
+  const sil = async (eski: string) => {
+    if (eski !== ad) for (const x of [eski, esi(eski)]) await rm(join(d.klasor, x), { force: true });
+  };
+  const sinir = dosyaAdi(new Date((d.simdi ?? new Date()).getTime() - EN_ESKI_GUN * 24 * 60 * 60 * 1000), false);
+  if (eksikDosya === 0) for (const eski of hepsi.filter((a) => a < sinir)) await sil(eski);
   for (const eksik of [true, false]) {
     const tur = hepsi.filter((a) => a.endsWith("-eksik.zip") === eksik);
     // Bilgisayar saati geri alınmışsa yeni yedek en eski görünür: az önce yazılan hiç silinmez.
-    for (const eski of tur.slice(0, -SAKLANAN)) if (eski !== ad) for (const x of [eski, esi(eski)]) await rm(join(d.klasor, x), { force: true });
+    for (const eski of tur.slice(0, -SAKLANAN)) await sil(eski);
   }
   return { yol, eksikDosya, neden };
 }

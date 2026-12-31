@@ -2,7 +2,7 @@
 // en sonda veritabanı kısmı gönderilir. Her parça kendi başına geçerli bir yedektir; sunucu tek yoldan (yedegiYukle) işler.
 // Dosyalar önce gider: ürün, dosyası gelmeden yayına çıkmaz. Yarıda kalırsa aynı yedek yeniden yüklenir, gelenler atlanır.
 import { unzipSync, zipSync } from "fflate";
-import { suresiGecenleriAt, type Yedek, type YedekDosya } from "./bicim";
+import { onayliKilavuzVar, suresiGecenleriAt, type Yedek, type YedekDosya } from "./bicim";
 
 /** Bundan büyük zip parça parça gider. Sunucu eylemi gövdesi 60 MB (next.config.ts); form payı bırakılır. */
 export const TEK_SEFERDE = 55 * 1024 * 1024;
@@ -38,7 +38,7 @@ export function* parcala(zip: Uint8Array, sinir = TEK_SEFERDE): Generator<{ zip:
   for (const [i, dosyalar] of gruplar.entries()) {
     const adlar = new Set(dosyalar.map((d) => `dosyalar/${d.yol}`));
     const icerik = unzipSync(zip, { filter: (d) => adlar.has(d.name) });
-    const kismi: Yedek = { ...y, firmalar: [], taslaklar: [], taslar: [], atlanan: [], dosyalar };
+    const kismi: Yedek = { ...y, firmalar: [], taslaklar: [], taslar: [], atlanan: [], dosyalar, onayliVar: onayliKilavuzVar(y) };
     yield { zip: zipSync({ "yedek.json": yaz(kismi), ...icerik }, { level: 0 }), sira: i + 1, toplam };
   }
   yield { zip: zipSync({ "yedek.json": yaz(y) }, { level: 6 }), sira: toplam, toplam };
