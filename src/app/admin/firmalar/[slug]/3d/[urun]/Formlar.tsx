@@ -4,11 +4,12 @@
 import { KanitAlanlari } from "@/app/admin/kurulum/_bilesen/KanitAlanlari";
 import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
 import { ModelViewer3D } from "@/modules/viewer3d/ModelViewer3D";
+import { UcGorunum } from "@/modules/viewer3d/UcGorunum";
 import type { Model3D } from "@/modules/viewer3d/katalog";
 import { ANA_DUGME, DOSYA, GIRDI, IKINCIL_DUGME } from "../../../../kurulum/_bilesen/alanlar";
 import { H2, SOLUK } from "../../../../_panel/stil";
 import { PARCA_CEVIRI_DILLERI, parcaCevirileri, type ParcaSatiri } from "@/lib/parca";
-import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, tanimaHazirla, yalniz3dYayinla, type ParcaBilgiDurumu, type ParcaDurumu, type YuklemeDurumu } from "./eylemler";
+import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, tanimaHazirla, modelOnayla, taslakSil, type ParcaBilgiDurumu, type ParcaDurumu, type YuklemeDurumu } from "./eylemler";
 
 const BOS_Y: YuklemeDurumu = { adim: "bos" };
 const BOS_P: ParcaDurumu = { adim: "bos" };
@@ -37,17 +38,17 @@ export function YuklemeFormu({ firma, urun, modelVar }: { firma: string; urun: s
         <input type="hidden" name="firma" value={firma} />
         <input type="hidden" name="urun" value={urun} />
         <label htmlFor={id} className="text-sm font-medium">
-          {modelVar ? "Yeni model yükle (eskisinin yerine geçer)" : "Model yükle"}
+          {modelVar ? "Yeni model yükle (onaylanınca eskisinin yerine geçer)" : "Model yükle"}
         </label>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <input id={id} name="model" type="file" accept=".glb,model/gltf-binary" required aria-describedby={`${id}-i`} className={`${DOSYA} max-w-xs flex-1`} />
           <button type="submit" disabled={bekliyor} className={ANA_DUGME}>
-            {bekliyor ? "Denetleniyor…" : "Denetle ve yayınla"}
+            {bekliyor ? "Denetleniyor…" : "Denetle ve taslağa al"}
           </button>
         </div>
         <p id={`${id}-i`} className={`mt-1 text-xs ${SOLUK}`}>
           GLB, en çok 5 MB (npm run 3d -- hazirla çıktısı). Malzeme adları parça etiketidir. Hata varsa dosya yüklenmez;
-          geçerse yayındaki ürün sayfasında hemen görünür.
+          geçerse taslağa girer: ürün sayfası, üretici onayı kaydedilene kadar değişmez.
         </p>
         <div role="status" className="mt-2 text-sm" data-testid="3d-yukleme-sonucu">
           {durum.adim === "hata" && (
@@ -57,7 +58,7 @@ export function YuklemeFormu({ firma, urun, modelVar }: { firma: string; urun: s
               ))}
             </ul>
           )}
-          {durum.adim === "tamam" && <p>Yayınlandı: {durum.ozet}.</p>}
+          {durum.adim === "tamam" && <p>Taslağa alındı: {durum.ozet}. Yayınlamak için üretici onayını kaydedin.</p>}
           {durum.adim !== "bos" && durum.uyarilar.length > 0 && (
             <ul className={`mt-1 list-disc pl-5 ${UYARI}`}>
               {durum.uyarilar.map((h) => (
@@ -70,7 +71,7 @@ export function YuklemeFormu({ firma, urun, modelVar }: { firma: string; urun: s
       {modelVar && (
         <form
           onSubmit={(e) => {
-            if (!window.confirm("3D modeli ürün sayfasından kaldırılsın mı? Dosya depoda kalır, yeniden yükleyebilirsiniz.")) {
+            if (!window.confirm("3D modeli ürün sayfasından kaldırılsın mı? Dosya depoda kalır, yeniden yüklerseniz üretici onayı gerekir.")) {
               e.preventDefault();
               return;
             }
@@ -117,7 +118,7 @@ export function ParcaFormu({ firma, urun, etiketler }: { firma: string; urun: st
         </button>
       </div>
       <p role="status" className="text-sm">
-        {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? `${durum.eklenen} parça eklendi.` : null}
+        {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? `${durum.eklenen} parça taslağa eklendi.` : null}
       </p>
     </form>
   );
@@ -177,7 +178,7 @@ export function ParcaBilgiFormu({ firma, urun, parca }: { firma: string; urun: s
           {alan("gun", "Teslim süresi (iş günü)", parca.lead_days ? String(parca.lead_days) : "", { tur: "number" })}
         </div>
         <p className={`text-xs ${SOLUK}`}>
-          Stok bilgisi kaydedildiği günün tarihiyle gösterilir ve 30 gün sonra kendiliğinden gizlenir.
+          Ad ve numara üretici onayı bekler; stok ve teslim süresi hemen görünür. Stok bilgisi kaydedildiği günün tarihiyle gösterilir ve 30 gün sonra kendiliğinden gizlenir.
           {parca.stock_date ? ` Son güncelleme: ${parca.stock_date}.` : ""}
         </p>
         <details>
@@ -190,7 +191,7 @@ export function ParcaBilgiFormu({ firma, urun, parca }: { firma: string; urun: s
           </button>
         </div>
         <p role="status" className="text-sm">
-          {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? "Kaydedildi." : null}
+          {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? (durum.not ?? "Kaydedildi.") : null}
         </p>
       </form>
     </details>
@@ -231,18 +232,42 @@ export function TanimaFormu({ firma, urun, etiketler, hazir }: { firma: string; 
   );
 }
 
-export function Yalniz3dFormu({ firma, urun }: { firma: string; urun: string }) {
-  const [durum, gonder, bekliyor] = useActionState<ParcaBilgiDurumu, FormData>(yalniz3dYayinla, { adim: "bos" });
+/** Üretici onayı: gösterilen içerik (model, ölçü, parçalar) kanıtla onaylanır ve birlikte yayınlanır. */
+export function OnayFormu({ firma, urun, ozet, adres, parcalar, taslakUrun, taslakVar }: { firma: string; urun: string; ozet: string; adres: string; parcalar: ParcaSatiri[]; taslakUrun: boolean; taslakVar: boolean }) {
+  const [durum, gonder, bekliyor] = useActionState<ParcaBilgiDurumu, FormData>(modelOnayla, BOS_B);
+  const [sDurum, sil, sBekliyor] = useActionState<ParcaBilgiDurumu, FormData>(taslakSil, BOS_B);
   return (
-    <details>
-      <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-medium">Yalnız 3D olarak yayınla (kılavuzsuz)</summary>
-      <form onSubmit={gonderici(gonder)} aria-busy={bekliyor} className="flex flex-col gap-3 pb-4">
-        <p className={`text-sm ${SOLUK}`}>
-          Ürün sayfası yalnızca 3D ve AR görünümüyle açılır; kılavuz ve asistan görünmez. Kılavuz sonra eklenip onaylanırsa kendiliğinden görünür. Modeli ve parça
-          adlarını üretici onaylamış olmalı.
-        </p>
+    <div data-testid="3d-onay-formu">
+      <h2 className={H2}>Üretici onayı</h2>
+      <p className={`mt-1 text-sm ${SOLUK}`}>
+        Aşağıdaki model, ölçüler ve parça bilgileri üreticinin onayladığı içerikle aynı olmalı. Onay bu içeriğe bağlanır; sonradan değişen her şey yeniden onay ister.
+      </p>
+      <div className="mt-3">
+        <UcGorunum adres={adres} />
+      </div>
+      <details className="mt-2">
+        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Onaylanacak parçalar ({parcalar.length})</summary>
+        <ul className="border-t text-sm">
+          {parcalar.map((p) => (
+            <li key={p.tag} className="border-b py-2 break-words">
+              <span className="font-medium">{p.label}</span> <span className={`font-mono text-xs ${SOLUK}`}>{p.sku ?? "parça no yok"}</span>
+              {Object.entries(parcaCevirileri(p.labels)).map(([d, ad]) => (
+                <span key={d} className={`block text-xs ${SOLUK}`}>
+                  {d.toUpperCase()}: <bdi>{ad}</bdi>
+                </span>
+              ))}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <form onSubmit={gonderici(gonder)} aria-busy={bekliyor} className="mt-2 flex flex-col gap-3">
         <input type="hidden" name="firma" value={firma} />
         <input type="hidden" name="urun" value={urun} />
+        <input type="hidden" name="ozet" value={ozet} />
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input type="checkbox" name="olcu" required className="size-5 shrink-0" />
+          Ölçü ve yön gerçek makineyle karşılaştırıldı
+        </label>
         {(["ad", "unvan"] as const).map((a) => (
           <label key={a} className="text-sm font-medium">
             {a === "ad" ? "Onaylayan (üretici adına)" : "Unvanı"}
@@ -250,15 +275,37 @@ export function Yalniz3dFormu({ firma, urun }: { firma: string; urun: string }) 
           </label>
         ))}
         <KanitAlanlari hatalar={{}} />
+        {taslakUrun && (
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" name="yalniz3d" className="size-5 shrink-0" />
+            Ürünü şimdi kılavuzsuz, yalnız 3D ve AR sayfası olarak da yayınla (kılavuz sonra eklenebilir)
+          </label>
+        )}
         <div>
           <button type="submit" disabled={bekliyor} className={ANA_DUGME}>
-            {bekliyor ? "Yayınlanıyor…" : "Yayınla"}
+            {bekliyor ? "Yayınlanıyor…" : "Onayı kaydet ve yayınla"}
           </button>
         </div>
         <p role="status" className="text-sm">
-          {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? "Yayınlandı." : null}
+          {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? "Onay kaydedildi." : null}
         </p>
       </form>
-    </details>
+      {taslakVar && (
+        <form
+          aria-busy={sBekliyor}
+          onSubmit={(e) => {
+            if (window.confirm("Onay bekleyen 3D değişikliği silinsin mi? Yayındaki 3D aynen kalır.")) gonderici(sil)(e);
+            else e.preventDefault();
+          }}
+        >
+          <input type="hidden" name="firma" value={firma} />
+          <input type="hidden" name="urun" value={urun} />
+          <button type="submit" disabled={sBekliyor} className={IKINCIL_DUGME}>
+            Taslağı sil
+          </button>
+          {sDurum.adim === "hata" && <p className={`mt-1 text-sm ${HATA}`}>{sDurum.neden}</p>}
+        </form>
+      )}
+    </div>
   );
 }

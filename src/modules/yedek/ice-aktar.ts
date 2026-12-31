@@ -4,6 +4,7 @@
 import { unzipSync } from "fflate";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { icerikDenetle } from "@/modules/kurulum/dosya";
+import { GLB_YOLU } from "@/lib/glb-yolu";
 import { testOnayiMi } from "@/lib/test-onayi";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { denetle } from "@/lib/manual/paket";
@@ -42,10 +43,41 @@ const hataMetni = (e: unknown): string => {
  * asil_tarih'i tanımayan (eski) veritabanında onaylı kılavuz alınmaz: yarım kalan taslak, sonraki yüklemede "zaten var" sayılırdı.
  * Geçersiz ürün adıyla yoklanır: yeni fonksiyon "urunSlug geçersiz" der, hiçbir şey yazılmaz.
  */
-async function onayFonksiyonuEksik(sb: SupabaseClient, y: Yedek): Promise<boolean> {
-  if (!onayliKilavuzVar(y)) return false;
-  const r = await sb.rpc("kilavuz_yayinla", { urun: "-", dil: "", revizyon: "", onaylayan: "", not_: null, asil_tarih: y.olusturma });
-  return r.error?.code === "PGRST202";
+async function onayFonksiyonuEksik(sb: SupabaseClient, y: Yedek): Promise<string | null> {
+  if (onayliKilavuzVar(y)) {
+    const r = await sb.rpc("kilavuz_yayinla", { urun: "-", dil: "", revizyon: "", onaylayan: "", not_: null, asil_tarih: y.olusturma });
+    if (r.error?.code === "PGRST202") return "20270107090000_core_onay_veritabani";
+  }
+  // 3D onayını tanımayan veritabanında model onaysız yayına çıkardı.
+  if (y.firmalar.some((f) => f.urunler.some((u) => u.model3d || u.varliklar3d.length > 0 || u.taslak3d))) {
+    const r = await sb.from("model_drafts").select("product_id").limit(1);
+    if (["42P01", "PGRST205"].includes((r.error as { code?: string } | null)?.code ?? "")) return "20270109090000_core_3d_onay";
+  }
+  return null;
+}
+
+/**
+ * Yedekteki 3D modelin hedefteki yeri: üretici onayı olan model olduğu gibi,
+ * onaysız model (onay kuralından önce yayınlanmış olsa da) yalnızca onay bekleyen taslak olarak girer. TEST onayı TEST dışında onay sayılmaz.
+ */
+function uc3dKarari(u: YedekUrun) {
+  const asset = u.varliklar3d.at(-1) ?? (u.model3d ? { glb_url: u.model3d, usdz_url: null, size_bytes: null } : null);
+  const onaylar = (u.onaylar3d ?? []).filter((o) => ortamBilgisi().ortam === "TEST" || !testOnayiMi(o.onaylayan, o.not));
+  const sonGecerli = onaylar.length > 0 && onaylar.at(-1) === u.onaylar3d!.at(-1);
+  return { asset, onaylar, canli: asset !== null && sonGecerli };
+}
+
+/** Modelin taslak kaydı: yedekte onay bekleyen değişiklik varsa o, yoksa yayına alınmayan modelin kendisi. */
+async function taslak3dEkle(sb: SupabaseClient, urunId: string, u: YedekUrun, asset: { glb_url: string; size_bytes: number | null } | null, r: Rapor) {
+  const onek = yayinOnegi(sb);
+  const yol = asset?.glb_url.startsWith(onek) ? asset.glb_url.slice(onek.length) : null;
+  if (asset && !(yol && GLB_YOLU.test(yol)) && !u.taslak3d) return sorun(r, `${u.slug}: 3D modelin üretici onayı yok ve dosyası bizim depomuzda değil; alınmadı.`);
+  // Bekleyen değişiklik yalnız parçaysa yayına alınmayan modelin dosyası da taslağa girer.
+  const t = u.taslak3d?.yol || !yol ? u.taslak3d : { yol, sha: null, boyut: asset!.size_bytes, parcalar: u.taslak3d?.parcalar ?? null };
+  if (!t) return;
+  const e = await sb.from("model_drafts").insert({ product_id: urunId, glb_path: t.yol, glb_sha256: t.sha, size_bytes: t.boyut, parts: t.parcalar });
+  if (e.error) sorun(r, `${u.slug}: 3D taslağı yazılamadı (${e.error.message}).`);
+  else if (asset) sorun(r, `${u.slug}: 3D modelin üretici onayı yok; onay bekleyen taslak olarak alındı.`);
 }
 
 /** Zip'i açar; yedek.json'u ve dosyaları döndürür. Hatalı/bomba zip için Türkçe neden. */
@@ -78,7 +110,24 @@ function sorun(r: Rapor, m: string) {
   else if (r.sorunlar.length === SORUN_SINIRI) r.sorunlar.push("… ve başka sorunlar (liste kısaltıldı).");
 }
 
+/**
+ * Yedeğe göre onaysız modellerin dosyaları. Parçalı yedekte dosyalar kayıtlardan ayrı zip'lerdedir ve burada tanınmaz; onların açık
+ * kovadaki kopyasını günlük temizlik kaldırır (panel/glb-temizlik).
+ */
+function onaysizGlbYollari(sb: SupabaseClient, y: Yedek): Set<string> {
+  const onek = yayinOnegi(sb);
+  const acik = new Set<string>();
+  const onaysiz = new Set<string>();
+  for (const u of y.firmalar.flatMap((f) => f.urunler)) {
+    const k = uc3dKarari(u);
+    for (const o of k.onaylar) acik.add(o.glb);
+    if (k.asset) (k.canli ? acik : onaysiz).add(k.asset.glb_url);
+  }
+  return new Set([...onaysiz].filter((a) => !acik.has(a) && a.startsWith(onek)).map((a) => a.slice(onek.length)));
+}
+
 async function dosyalariYukle(sb: SupabaseClient, y: Yedek, baytlar: Map<string, Uint8Array>, r: Rapor) {
+  const onaysizGlb = onaysizGlbYollari(sb, y);
   for (const d of y.dosyalar) {
     const b = baytlar.get(d.yol);
     if (!b) continue; // eksikleriYaz: hedefte de yoksa rapora girer
@@ -92,7 +141,9 @@ async function dosyalariYukle(sb: SupabaseClient, y: Yedek, baytlar: Map<string,
       continue;
     }
     let yeni = false;
-    for (const kova of d.kovalar) {
+    // Onaysız 3D model herkese açık kovaya konmaz; taslağın dosyası özel kovadadır.
+    const kovalar = onaysizGlb.has(d.yol) ? (["kaynak"] as const) : d.kovalar;
+    for (const kova of kovalar) {
       const x = await sb.storage.from(kova).upload(d.yol, b, { contentType: d.tip, upsert: false });
       if (!x.error) yeni = true;
       else if (
@@ -222,6 +273,8 @@ async function urunEkle(
   let urunId: string;
   let yeni = false;
   let durum: string | null = null;
+  const uc3d = uc3dKarari(u);
+  let model3dBos = false;
   if (!var_.data) {
     const e = await sb
       .from("products")
@@ -232,7 +285,7 @@ async function urunEkle(
         model: u.model,
         serial_range: u.seriAraligi,
         image_url: u.gorsel,
-        model_3d_url: u.model3d,
+        model_3d_url: uc3d.canli ? u.model3d : null,
         status: "draft",
       })
       .select("id")
@@ -252,7 +305,7 @@ async function urunEkle(
     durum = (m.status as string | null) ?? null;
     const bos: Satir = {};
     if (!m.image_url && u.gorsel) bos.image_url = u.gorsel;
-    if (!m.model_3d_url && u.model3d) bos.model_3d_url = u.model3d;
+    model3dBos = !m.model_3d_url;
     if (Object.keys(bos).length) await sb.from("products").update(bos).eq("id", urunId);
   }
 
@@ -296,14 +349,35 @@ async function urunEkle(
     }
     if (p.error) sorun(r, `${u.slug}: parçalar yazılamadı: ${p.error.message}`);
   }
-  if (u.varliklar3d.length) {
-    const mevcut = await sb.from("assets_3d").select("glb_url").eq("product_id", urunId);
-    const var3d = new Set(((mevcut.data ?? []) as Satir[]).map((x) => x.glb_url));
-    const eklenecek = u.varliklar3d.filter((v) => !var3d.has(v.glb_url));
-    if (eklenecek.length) {
-      const a = await sb.from("assets_3d").insert(eklenecek.map((v) => ({ product_id: urunId, ...v })));
-      if (a.error) sorun(r, `${u.slug}: 3D varlıklar yazılamadı: ${a.error.message}`);
+  if (yeni) {
+    if (uc3d.canli) {
+      const a = await sb.from("assets_3d").insert({ product_id: urunId, ...uc3d.asset! });
+      if (a.error) sorun(r, `${u.slug}: 3D model yazılamadı: ${a.error.message}`);
     }
+    for (const o of uc3d.onaylar) {
+      const e = await sb.from("model_approvals").insert({
+        product_id: urunId,
+        glb_url: o.glb,
+        usdz_url: o.usdz,
+        glb_sha256: o.sha,
+        size_bytes: o.boyut,
+        parts: o.parcalar,
+        dimensions: o.olcu,
+        approved_by: o.onaylayan,
+        note: o.not,
+        approved_at: o.tarih,
+        restored_at: new Date().toISOString(),
+      });
+      if (e.error) sorun(r, `${u.slug}: 3D onayı yazılamadı (${e.error.message}).`);
+    }
+    await taslak3dEkle(sb, urunId, u, uc3d.canli ? null : uc3d.asset, r);
+  } else if (model3dBos && (uc3d.asset || u.taslak3d)) {
+    // Var olan ürünün 3D'si yedekle değişmez; hiç modeli yoksa yedekteki model onay bekleyen taslak olur.
+    const [v, t] = await Promise.all([
+      sb.from("assets_3d").select("id").eq("product_id", urunId).limit(1),
+      sb.from("model_drafts").select("product_id").eq("product_id", urunId).limit(1),
+    ]);
+    if (!v.error && !t.error && !v.data?.length && !t.data?.length) await taslak3dEkle(sb, urunId, u, uc3d.asset, r);
   }
   return { id: urunId, yeni, durum };
 }
@@ -499,7 +573,8 @@ export async function yedegiYukle(sb: SupabaseClient, zip: Uint8Array): Promise<
   if (!okunan) return { tamam: false, neden: hatalar.join(" ") };
   const yedek = suresiGecenleriAt(okunan);
 
-  if (await onayFonksiyonuEksik(sb, yedek)) return { tamam: false, neden: "Hiçbir şey yüklenmedi: migration uygulanmamış (20270107090000_core_onay_veritabani)." };
+  const eksik = await onayFonksiyonuEksik(sb, yedek);
+  if (eksik) return { tamam: false, neden: `Hiçbir şey yüklenmedi: migration uygulanmamış (${eksik}).` };
 
   const r = bosRapor();
   try {

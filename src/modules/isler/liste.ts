@@ -18,6 +18,10 @@ export interface IsUrunu {
   ad: string;
   yayinda: boolean;
   model3d: string | null;
+  /** Onay bekleyen 3D değişikliğinin zamanı */
+  taslak3d?: string | null;
+  /** Yayındaki 3D modelin üretici onayı kaydı yok (onay kuralından önce yayınlandı) */
+  onaysiz3d?: boolean;
   kilavuzlar: IsKilavuzu[];
 }
 export interface IsFirmasi {
@@ -153,6 +157,9 @@ function firmaIsleri(f: IsFirmasi, teslimVar: boolean, simdi: number): Taslak[] 
       else if (k.durum === "draft")
         ekle(5, { sira: "biz", ...urun, ne: `${dilAdi(k.dil)} çeviriyi onaya gönderin`, ayrinti: "Taslak hazır", gun: null, dugme: "Aç", href: ceviriYolu(k.kaynak.dil, k.dil) });
     }
+    const model = { sira: "biz" as const, ...urun, href: `/admin/firmalar/${f.slug}/3d/${u.slug}` };
+    if (u.taslak3d) ekle(5, { ...model, ne: "3D değişikliği üretici onayı bekliyor", ayrinti: "Onay kaydedilene kadar ürün sayfası değişmez", gun: gunFarki(u.taslak3d, simdi), dugme: "Aç" });
+    else if (u.onaysiz3d) ekle(5, { ...model, ne: "3D modelin onay kaydı yok", ayrinti: "Onay kuralından önce yayınlandı; üreticinin onayını kaydedin", gun: null, dugme: "Onayı kaydet" });
     if (u.yayinda)
       for (const d of dusenCeviriler(u))
         ekle(5, { sira: "biz", ...urun, ne: `${dilAdi(d.dil)} kılavuz yayından düştü`, ayrinti: "Kılavuzun yeni sürümü çıktı; yeniden çevirin", gun: null, dugme: "Yeniden çevir", href: ceviriYolu(d.kaynak, d.dil) });
