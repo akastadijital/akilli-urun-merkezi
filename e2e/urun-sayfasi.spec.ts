@@ -233,3 +233,21 @@ test("kılavuz okuyucu bağlantı düşünce bir kez kendisi dener; sonra 'Tekra
   await expect(page.getByTestId("okuyucu")).toBeVisible();
   await ctx.close();
 });
+
+test("yalnız 3D ürün sayfası (kılavuzsuz): 3D açılır, kılavuz ve asistan sekmesi yok, 375px'te taşmaz", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: "tr-TR" });
+  const page = await ctx.newPage();
+  await page.goto("/p/pk-200-3d");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Paketleme Makinesi");
+  await expect(page.getByRole("tab", { name: "3D & AR" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Kılavuz" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "AI Destek" })).toHaveCount(0);
+  await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Basınç sensörü" }).click();
+  await expect(page.getByText("200-PS-01")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Kılavuzsuz ürün firma listesine örnek veride girmez.
+  await page.goto("/c/ornek-makine");
+  await expect(page.locator('a[href="/p/pk-200-3d"]')).toHaveCount(0);
+  await ctx.close();
+});

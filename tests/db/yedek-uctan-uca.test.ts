@@ -148,6 +148,7 @@ async function doldur(o: Ortam) {
   dosya(["kaynak"], "alfa/istek/T-ACXK22.pdf", `${PDF}istek eki`, "application/pdf");
   dosya(["kaynak"], "alfa/istek/T-ESKYYY.pdf", `${PDF}eski ek`, "application/pdf");
   dosya(["kaynak", "yayin"], "alfa/3d/bbbbbbbbbbbb-model.glb", "glTF model", "model/gltf-binary");
+  dosya(["kaynak"], "alfa/3d/eeeeeeeeeeee-yeni.glb", "glTF taslak", "model/gltf-binary");
   dosya(["kaynak", "yayin"], "alfa/cccccccccccc-logo.png", "\u0089PNG", "image/png");
   o.depo.get("kaynak/alfa/cccccccccccc-logo.png")!.bayt = o.depo.get("yayin/alfa/cccccccccccc-logo.png")!.bayt = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   await db.query("insert into companies (slug, name, logo_url, service_whatsapp, service_email) values ('alfa', 'Alfa Makine', $1, '905000000000', 'servis@alfa.example')", [adres("alfa/cccccccccccc-logo.png")]);
@@ -184,7 +185,12 @@ async function doldur(o: Ortam) {
     insert into parts (product_id, tag, label, sku, labels, stock_status, lead_days, stock_date) select id, 'filtre', 'Filtre', 'F-1', '{"en":"Filter"}', 'stokta', 2, '2026-12-20' from products where slug = 'alfa-k';
     insert into assets_3d (product_id, glb_url, size_bytes) select id, model_3d_url, 10 from products where slug = 'alfa-3d';
     insert into showroom_approvals (product_id, approved_by, approved_at, note) select id, 'Ali Veli, Müdür', '2026-10-01T09:00:00Z', 'Kanıt: Toplantı, 2026-10-01. Tutanak klasörde' from products where slug = 'alfa-3d';
+    insert into model_approvals (product_id, glb_url, glb_sha256, size_bytes, parts, dimensions, approved_by, note)
+      select id, 'https://eski.example/a.glb', repeat('a', 64), 9, '[]', '{"en": 1}', 'Ali Veli, Müdür', 'Kanıt: Toplantı, 2026-10-01. Tutanak klasörde' from products where slug = 'alfa-3d';
+    insert into model_approvals (product_id, glb_url, glb_sha256, size_bytes, parts, dimensions, approved_by, note)
+      select id, model_3d_url, repeat('b', 64), 10, public.uc3d_parcalari(id), '{"en": 1.2, "boy": 1, "yukseklik": 2}', 'Ali Veli, Müdür', 'Kanıt: E-posta, 2026-11-01. Firma klasöründe duruyor' from products where slug = 'alfa-3d';
     update products set status = 'published' where slug = 'alfa-3d';
+    insert into model_drafts (product_id, glb_path, glb_sha256, size_bytes, parts) select id, 'alfa/3d/eeeeeeeeeeee-yeni.glb', repeat('e', 64), 11, '[{"tag": "pompa", "label": "Pompa", "labels": {}, "sku": null}]' from products where slug = 'alfa-3d';
     insert into dealers (company_id, code, name, email, locale) select id, 'berlin', 'Berlin GmbH', 'x@berlin.example', 'de' from companies;
     insert into lead_contacts (company_id, email) select id, 'satis@alfa.example' from companies;
     insert into deliveries (manual_id, serial, delivered_on, customer) select id, 'K-1/7', '2026-12-01', 'Beta' from manuals where revision = 'r1';
@@ -255,6 +261,52 @@ it("yalnız 3D ürün onayıyla yayında döner; istek PDF'i yalnızca özel kov
   expect((await hedef.db.query("select no from requests order by no")).rows).toEqual([{ no: "T-ACXK22" }, { no: "T-SERVXX" }]);
 }, 60_000);
 
+/** Kaynak yedeğin 3D ürünü değiştirilmiş hâli, dosyasız. */
+const degisik = (is: (u: Yedek["firmalar"][number]["urunler"][number]) => void) => {
+  const y = structuredClone(dolu.yedek);
+  is(y.firmalar[0].urunler.find((x) => x.slug === "alfa-3d")!);
+  return zipSync({ "yedek.json": new TextEncoder().encode(JSON.stringify({ ...y, dosyalar: [] })) });
+};
+const uc3dHedef = async () =>
+  (await hedef.db.query("select p.status, p.model_3d_url is not null as model, (select count(*)::int from assets_3d a where a.product_id = p.id) as asset, (select glb_path from model_drafts t where t.product_id = p.id) as taslak, (select count(*)::int from model_approvals o where o.product_id = p.id) as onay from products p where slug = 'alfa-3d'")).rows[0];
+
+it("3D: onaylar asıl tarihiyle döner, bekleyen taslak yayına çıkmaz ve yalnızca özel kovadadır", async () => {
+  await yedegiYukle(hedef.sb, dolu.zip);
+  expect(await uc3dHedef()).toEqual({ status: "published", model: true, asset: 1, taslak: "alfa/3d/eeeeeeeeeeee-yeni.glb", onay: 2 });
+  expect([...hedef.depo.keys()].filter((x) => x.includes("eeee"))).toEqual(["kaynak/alfa/3d/eeeeeeeeeeee-yeni.glb"]);
+  expect((await hedef.db.query("select 1 from model_approvals where restored_at is null")).rows).toEqual([]);
+  // Yedekten dönen üründe de kilit çalışır.
+  await expect(hedef.db.exec("update assets_3d set glb_url = 'https://x.co/z.glb'")).rejects.toThrow(/onay/);
+}, 60_000);
+
+it("3D: onayı olmayan (eski yedek), onayı içeriğe uymayan ve TEST onaylı model yayına çıkmaz; dosyası yalnız özel kovaya girer", async () => {
+  const tasi = async (zip: Uint8Array) => {
+    await hedef.db.close();
+    hedef = await kur("hedef");
+    return yedegiYukle(hedef.sb, zip);
+  };
+  const dosyali = unzipSync(dolu.zip);
+  dosyali["yedek.json"] = new TextEncoder().encode(JSON.stringify({ ...JSON.parse(new TextDecoder().decode(unzipSync(degisik((u) => (delete u.onaylar3d, delete u.taslak3d)))["yedek.json"])), dosyalar: dolu.yedek.dosyalar }));
+  const eski = await tasi(zipSync(dosyali));
+  expect(eski.tamam && eski.rapor.sorunlar.join()).toMatch(/onay bekleyen taslak olarak alındı/);
+  expect(await uc3dHedef()).toEqual({ status: "draft", model: false, asset: 0, taslak: "alfa/3d/bbbbbbbbbbbb-model.glb", onay: 0 });
+  // Onaysız modelin dosyası yedekte açık kovadan gelse de hedefte yalnız özel kovaya konur.
+  expect([...hedef.depo.keys()].filter((x) => x.includes("bbbb"))).toEqual(["kaynak/alfa/3d/bbbbbbbbbbbb-model.glb"]);
+
+  const uymaz = await tasi(degisik((u) => (u.onaylar3d!.at(-1)!.glb = "https://x.co/baska.glb")));
+  expect(uymaz.tamam && uymaz.rapor.sorunlar.join()).toMatch(/onaylanan sürüm değil/);
+  expect(await uc3dHedef()).toMatchObject({ status: "draft" });
+
+  vi.stubEnv("UYGULAMA_ORTAMI", "canli");
+  await tasi(degisik((u) => (delete u.taslak3d, (u.onaylar3d!.at(-1)!.onaylayan = "TEST — üretici onayı değildir: Ali"))));
+  vi.unstubAllEnvs();
+  expect(await uc3dHedef()).toMatchObject({ status: "draft", asset: 0, taslak: "alfa/3d/bbbbbbbbbbbb-model.glb" });
+
+  // Bekleyen değişiklik yalnız parça: onaysız modelin dosyası da taslağa girer, sessizce düşmez.
+  await tasi(degisik((u) => (delete u.onaylar3d, (u.taslak3d = { yol: null, sha: null, boyut: null, parcalar: [{ tag: "x", label: "X", labels: {}, sku: null }] }))));
+  expect(await uc3dHedef()).toMatchObject({ taslak: "alfa/3d/bbbbbbbbbbbb-model.glb" });
+}, 60_000);
+
 it("TEST onaylı 3D sayfa TEST dışında yayınlanmaz", async () => {
   vi.stubEnv("UYGULAMA_ORTAMI", "canli");
   const y = structuredClone(dolu.yedek);
@@ -268,12 +320,12 @@ it("TEST onaylı 3D sayfa TEST dışında yayınlanmaz", async () => {
 it("dosyasız yedek: hedefte olmayan her dosya tek tek yazılır; sonra dolu yedekten yalnız dosyalar tamamlanır", async () => {
   const kucuk = await yedekOlustur(a.sb, false);
   const s = await yedegiYukle(hedef.sb, kucuk.zip);
-  expect(s.tamam && [...s.rapor.eksikDosyalar].sort()).toEqual(["alfa/3d/bbbbbbbbbbbb-model.glb", "alfa/aaaaaaaaaaaa-kilavuz.pdf", "alfa/cccccccccccc-logo.png", "alfa/istek/T-ACXK22.pdf"]);
+  expect(s.tamam && [...s.rapor.eksikDosyalar].sort()).toEqual(["alfa/3d/bbbbbbbbbbbb-model.glb", "alfa/3d/eeeeeeeeeeee-yeni.glb", "alfa/aaaaaaaaaaaa-kilavuz.pdf", "alfa/cccccccccccc-logo.png", "alfa/istek/T-ACXK22.pdf"]);
   // Eski sürümün dosyasız yedeğinde liste yoktur: kayıtlarda geçen adreslerden bulunur.
   const eski = await yedegiYukle(hedef.sb, zipSync({ "yedek.json": new TextEncoder().encode(JSON.stringify({ ...kucuk.yedek, dosyalar: [] })) }));
   expect(eski.tamam && eski.rapor.eksikDosyalar).toHaveLength(3);
   const d = await yedegiYukle(hedef.sb, dolu.zip);
-  expect(d).toMatchObject({ tamam: true, rapor: { dosyaYeni: 4, eksikDosyalar: [], sorunlar: [] } });
+  expect(d).toMatchObject({ tamam: true, rapor: { dosyaYeni: 5, eksikDosyalar: [], sorunlar: [] } });
 }, 60_000);
 
 it("sınırdan büyük yedek parça parça yüklenince sonuç aynıdır; hiçbir parça sınırı aşmaz, sığmayan dosya raporda yazar", async () => {

@@ -1,7 +1,7 @@
 "use server";
-// Panel "3D model" eylemleri. Her eylem yetkiyi ayrıca denetler (proxy atlanırsa). GLB yayına girmeden önce
+// Panel "3D model" eylemleri. Her eylem yetkiyi ayrıca denetler (proxy atlanırsa). GLB taslağa girmeden önce
 // `npm run 3d` araç zinciriyle aynı kurallardan geçer (glbDenetle); hata varsa dosya kovaya hiç yazılmaz.
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { parcaDenetle } from "@/lib/parca";
@@ -12,7 +12,7 @@ import { guvenliAd } from "@/modules/kurulum/dosya";
 import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
 import { kanitDenetle, kanitMetni } from "@/lib/onay-kaniti";
 import { istanbulBugun } from "@/modules/olcum/huni";
-import { kovadanGlb, SLUG } from "@/modules/panel/model3d";
+import { kaynakGlb, kovadanGlb, modelOlcusu, parcaListesi, SLUG, tabloYok, type OnayParcasi } from "@/modules/panel/model3d";
 import { gorunusHazirla } from "@/modules/parca-tanima/galeri";
 import { glbYuzeyleri } from "@/modules/parca-tanima/glb";
 import { MODEL_SURUMU, modelVar } from "@/modules/parca-tanima/model";
@@ -23,10 +23,11 @@ import { adminYetkisi } from "../../../../yetki";
 export type YuklemeDurumu =
   | { adim: "bos" }
   | { adim: "hata"; hatalar: string[]; uyarilar: string[] }
-  | { adim: "tamam"; adres: string; uyarilar: string[]; ozet: string; eksikParcalar: string[] };
+  | { adim: "tamam"; uyarilar: string[]; ozet: string; eksikParcalar: string[] };
 
 export type ParcaDurumu = { adim: "bos" } | { adim: "hata"; neden: string } | { adim: "tamam"; eklenen: number };
 
+const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const hata = (neden: string, uyarilar: string[] = []): YuklemeDurumu => ({ adim: "hata", hatalar: [neden], uyarilar });
 
 async function yetkili(): Promise<boolean> {
@@ -39,6 +40,42 @@ async function urunBul(firma: string, urun: string) {
   if (!sb) return { sb: null, id: null } as const;
   const r = await sb.from("products").select("id, companies!inner(slug)").eq("slug", urun).eq("companies.slug", firma).maybeSingle();
   return { sb, id: r.error || !r.data ? null : (r.data.id as string) } as const;
+}
+
+const MIGRATION = "Migration uygulanmamış: 20270109090000_core_3d_onay. Onay kuralı olmadan 3D değiştirilemez.";
+type Sb = NonNullable<ReturnType<typeof getServiceSupabase>>;
+interface Icerik {
+  /** Yayındaki parçalar */
+  canli: OnayParcasi[];
+  /** Onay bekleyen parçalar; null: değişiklik yok */
+  taslak: OnayParcasi[] | null;
+  yol: string | null;
+}
+
+/** Yayındaki ve onay bekleyen 3D içerik; okunamazsa hata metni. */
+async function icerikOku(sb: Sb, id: string): Promise<Icerik | string> {
+  const [p, t] = await Promise.all([
+    sb.from("parts").select("tag, label, labels, sku").eq("product_id", id),
+    sb.from("model_drafts").select("glb_path, parts").eq("product_id", id).maybeSingle(),
+  ]);
+  if (t.error) return tabloYok(t.error) ? MIGRATION : "3D taslağı okunamadı.";
+  if (p.error) return "Parça listesi okunamadı.";
+  return { canli: parcaListesi(p.data), taslak: t.data?.parts ? parcaListesi(t.data.parts) : null, yol: (t.data?.glb_path as string | null) ?? null };
+}
+
+/** Parça değişikliğini onay bekleyen taslağa yazar; yayındakiyle aynıysa taslaktan çıkarır. Hata metni ya da null. */
+async function parcaTaslagi(sb: Sb, id: string, i: Icerik, yeni: OnayParcasi[]): Promise<string | null> {
+  const ayni = JSON.stringify(parcaListesi(yeni)) === JSON.stringify(i.canli);
+  const r =
+    ayni && !i.yol
+      ? await sb.from("model_drafts").delete().eq("product_id", id)
+      : ayni
+        ? // upsert olmaz: yalnız "parts: null" taşıyan satır tablonun denetimine (yol ya da parça dolu) takılır.
+          await sb.from("model_drafts").update({ parts: null, updated_at: new Date().toISOString() }).eq("product_id", id)
+        : await sb.from("model_drafts").upsert({ product_id: id, parts: parcaListesi(yeni), updated_at: new Date().toISOString() }, { onConflict: "product_id" });
+  if (!r.error) return null;
+  console.error("parça taslağı:", r.error.message);
+  return "Parça değişikliği kaydedilemedi.";
 }
 
 function yenile(firma: string, urun: string) {
@@ -60,9 +97,9 @@ export async function modelYukle(_onceki: YuklemeDurumu, fd: FormData): Promise<
   const { sb, id } = await urunBul(firma, urun);
   if (!sb) return hata("Sunucu anahtarı yok; kaydedilemez.");
   if (!id) return hata("Ürün bulunamadı.");
-  const p = await sb.from("parts").select("tag").eq("product_id", id);
-  if (p.error) return hata("Parça listesi okunamadı.");
-  const etiketler = (p.data ?? []).map((x) => x.tag as string);
+  const i = await icerikOku(sb, id);
+  if (typeof i === "string") return hata(i);
+  const etiketler = (i.taslak ?? i.canli).map((x) => x.tag);
 
   const bayt = new Uint8Array(await dosya.arrayBuffer());
   const d = await glbDenetle(bayt, etiketler);
@@ -80,54 +117,104 @@ export async function modelYukle(_onceki: YuklemeDurumu, fd: FormData): Promise<
       d.uyarilar,
     );
   }
-  const yayin = await sb.storage.from("yayin").upload(yol, bayt, secenek);
-  if (yayin.error) {
+  // Dosya yalnızca özel kovada; ürün sayfası onaya kadar eski modeli gösterir (model_drafts, 20270109090000_core_3d_onay).
+  const t = await sb
+    .from("model_drafts")
+    .upsert({ product_id: id, glb_path: yol, glb_sha256: sha256(bayt), size_bytes: bayt.length, updated_at: new Date().toISOString() }, { onConflict: "product_id" });
+  if (t.error) {
     await sb.storage.from("kaynak").remove([yol]).catch(() => undefined);
-    console.error("3D yükleme (yayin):", yayin.error.message);
-    return hata("Dosya yüklenemedi.", d.uyarilar);
-  }
-  const adres = sb.storage.from("yayin").getPublicUrl(yol).data.publicUrl;
-  const a = await sb.from("assets_3d").insert({ product_id: id, glb_url: adres, size_bytes: bayt.length });
-  if (a.error) {
-    console.error("3D kaydı:", a.error.message);
-    return hata(/assets_3d_glb_url_bicim/.test(a.error.message) ? "Depo adresi https değil; kaydedilmedi." : "Model kaydedilemedi.", d.uyarilar);
-  }
-  // Ürün sayfasının "3D var" işareti aynı GLB'yi gösterir (docs/kararlar.md 2026-12-07).
-  const u = await sb.from("products").update({ model_3d_url: adres }).eq("id", id);
-  if (u.error) {
-    console.error("model_3d_url:", u.error.message);
-    return hata("Model kaydedildi ama ürün sayfası işareti yazılamadı; yeniden deneyin.", d.uyarilar);
+    console.error("3D taslağı:", t.error.message);
+    return hata(tabloYok(t.error) ? MIGRATION : "Model kaydedilemedi.", d.uyarilar);
   }
   yenile(firma, urun);
   const o = d.ozet!;
   const olcu = o.boyut ? `, ${o.boyut.map((x) => x.toFixed(2)).join(" × ")} m` : "";
   return {
     adim: "tamam",
-    adres,
     uyarilar: d.uyarilar,
     ozet: `${o.parcalar.length} parça, ${o.ucgen.toLocaleString("tr-TR")} üçgen, ${(bayt.length / 1048576).toFixed(2)} MB${olcu}`,
     eksikParcalar: o.parcalar.filter((t) => !etiketler.includes(t)),
   };
 }
 
-/** Kılavuzu bizde olmayan ürünü, üreticinin onayıyla yalnız 3D/AR sayfası olarak yayınlar. */
-export async function yalniz3dYayinla(_onceki: ParcaBilgiDurumu, fd: FormData): Promise<ParcaBilgiDurumu> {
+/**
+ * Üretici onayını kaydeder ve onaylanan 3D içeriği (model + parçalar) yayınlar. `yalniz3d` işaretliyse kılavuzu bizde olmayan
+ * taslak ürün de yalnız 3D/AR sayfası olarak yayına girer. Onay `ozet`e bağlıdır: ekranda gösterilenden sonra değişen içerik yayınlanmaz.
+ */
+export async function modelOnayla(_onceki: ParcaBilgiDurumu, fd: FormData): Promise<ParcaBilgiDurumu> {
   const olmadi = (neden: string): ParcaBilgiDurumu => ({ adim: "hata", neden });
   if (!(await yetkili())) return olmadi("Yetkisiz.");
-  const [firma, urun, ad, unvan] = ["firma", "urun", "ad", "unvan"].map((a) => String(fd.get(a) ?? ""));
-  if (!SLUG.test(firma) || !SLUG.test(urun)) return olmadi("Geçersiz istek.");
+  const [firma, urun, ad, unvan, ozet] = ["firma", "urun", "ad", "unvan", "ozet"].map((a) => String(fd.get(a) ?? ""));
+  if (!SLUG.test(firma) || !SLUG.test(urun) || !/^[0-9a-f]{64}$/.test(ozet)) return olmadi("Geçersiz istek.");
   const kanit = { kanitYolu: String(fd.get("kanitYolu") ?? ""), kanitTarihi: String(fd.get("kanitTarihi") ?? ""), kanit: String(fd.get("kanit") ?? "") };
   const h = Object.values({ ...onayDenetle(ad, unvan), ...kanitDenetle(kanit, istanbulBugun(new Date())) });
   if (h.length > 0) return olmadi(h[0]);
-  const sb = getServiceSupabase();
+  if (fd.get("olcu") !== "on") return olmadi("Ölçüyü ve yönü gerçek makineyle karşılaştırıp kutuyu işaretleyin.");
+
+  const { sb, id } = await urunBul(firma, urun);
   if (!sb) return olmadi("Sunucu anahtarı yok; kaydedilemez.");
-  const r = await sb.rpc("yalniz_3d_yayinla", { firma, urun, onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan), kanit: kanitMetni(kanit) });
+  if (!id) return olmadi("Ürün bulunamadı.");
+  const i = await icerikOku(sb, id);
+  if (typeof i === "string") return olmadi(i);
+  const canli = i.yol ? null : await sb.from("assets_3d").select("glb_url").eq("product_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+  const eskiAdres = canli?.data?.[0]?.glb_url as string | undefined;
+  if (!i.yol && !eskiAdres) return olmadi("Önce 3D model yükleyin.");
+  const bayt = i.yol ? await kaynakGlb(i.yol) : await kovadanGlb(eskiAdres!);
+  if (!bayt) return olmadi("3D model dosyası okunamadı.");
+  const d = await glbDenetle(bayt, (i.taslak ?? i.canli).map((x) => x.tag));
+  if (d.hatalar.length > 0) return olmadi(d.hatalar[0]);
+  const olcu = modelOlcusu(d.ozet?.boyut);
+  if (!olcu) return olmadi("Modelin ölçüsü okunamadı.");
+
+  if (i.yol) {
+    // Var olan dosyanın üstüne yazılmaz (onaylanan sürümün içeriği değişmesin); aynı dosya zaten oradaysa devam edilir.
+    const y = await sb.storage.from("yayin").upload(i.yol, bayt, { contentType: "model/gltf-binary", upsert: false });
+    if (y.error) {
+      const duran = await kovadanGlb(sb.storage.from("yayin").getPublicUrl(i.yol).data.publicUrl);
+      if (!duran || sha256(duran) !== sha256(bayt)) {
+        console.error("3D yayını (yayin):", y.error.message);
+        return olmadi("Dosya yayın deposuna kopyalanamadı.");
+      }
+    }
+  }
+  const adres = i.yol ? sb.storage.from("yayin").getPublicUrl(i.yol).data.publicUrl : eskiAdres!;
+  const r = await sb.rpc("model_yayinla", {
+    firma,
+    urun,
+    ozet,
+    adres,
+    sha: sha256(bayt),
+    boyut: bayt.length,
+    olcu,
+    olcu_dogrulandi: true,
+    onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan),
+    kanit: kanitMetni(kanit),
+    urunu_yayinla: fd.get("yalniz3d") === "on",
+  });
   if (r.error) {
-    if (r.error.code === "PGRST202") return olmadi("Migration uygulanmamış: 20270105090000_core_onay_kaniti");
+    // Açık kovadaki kopya burada silinmez: aynı anda gelen başka istek onu yayınlıyor olabilir. Günlük temizlik siler (panel/glb-temizlik).
+    console.error("3D yayını:", r.error.message);
+    if (r.error.code === "PGRST202") return olmadi(MIGRATION);
     return olmadi(r.error.code === "P0001" ? r.error.message : "Yayınlanamadı.");
   }
+  // Günlük temizlik, kayıt yazılmadan az önce eski kopyayı kaldırmış olabilir: dosya yerindeyse bu yükleme etkisizdir.
+  if (i.yol) await sb.storage.from("yayin").upload(i.yol, bayt, { contentType: "model/gltf-binary", upsert: false }).catch(() => undefined);
   yenile(firma, urun);
   revalidatePath(`/c/${firma}`);
+  return { adim: "tamam" };
+}
+
+/** Onay bekleyen değişikliği siler; yayındaki 3D aynen kalır. */
+export async function taslakSil(_onceki: ParcaBilgiDurumu, fd: FormData): Promise<ParcaBilgiDurumu> {
+  if (!(await yetkili())) return { adim: "hata", neden: "Yetkisiz." };
+  const [firma, urun] = ["firma", "urun"].map((a) => String(fd.get(a) ?? ""));
+  if (!SLUG.test(firma) || !SLUG.test(urun)) return { adim: "hata", neden: "Geçersiz istek." };
+  const { sb, id } = await urunBul(firma, urun);
+  if (!sb) return { adim: "hata", neden: "Sunucu anahtarı yok; kaydedilemez." };
+  if (!id) return { adim: "hata", neden: "Ürün bulunamadı." };
+  const r = await sb.from("model_drafts").delete().eq("product_id", id);
+  if (r.error) return { adim: "hata", neden: "Silinemedi." };
+  yenile(firma, urun);
   return { adim: "tamam" };
 }
 
@@ -167,19 +254,16 @@ export async function parcalariEkle(_onceki: ParcaDurumu, fd: FormData): Promise
   const { sb, id } = await urunBul(firma, urun);
   if (!sb) return { adim: "hata", neden: "Sunucu anahtarı yok; kaydedilemez." };
   if (!id) return { adim: "hata", neden: "Ürün bulunamadı." };
-  const r = await sb
-    .from("parts")
-    .upsert(
-      satirlar.map((s) => ({ product_id: id, ...s })),
-      { onConflict: "product_id,tag", ignoreDuplicates: true },
-    )
-    .select("tag");
-  if (r.error) {
-    console.error("parça ekleme:", r.error.message);
-    return { adim: "hata", neden: "Parçalar kaydedilemedi." };
+  const i = await icerikOku(sb, id);
+  if (typeof i === "string") return { adim: "hata", neden: i };
+  const simdiki = i.taslak ?? i.canli;
+  const yeni = satirlar.filter((s) => !simdiki.some((x) => x.tag === s.tag));
+  if (yeni.length > 0) {
+    const h = await parcaTaslagi(sb, id, i, [...simdiki, ...yeni.map((s) => ({ ...s, labels: {}, sku: null }))]);
+    if (h) return { adim: "hata", neden: h };
   }
   yenile(firma, urun);
-  return { adim: "tamam", eklenen: r.data?.length ?? 0 };
+  return { adim: "tamam", eklenen: yeni.length };
 }
 
 /** Tek parçanın görünüşlerini 3D modelden çizip parmak izlerini kaydeder (~5 sn). Panel parçaları sırayla gönderir. */
@@ -214,9 +298,9 @@ export async function tanimaHazirla(firma: string, urun: string, tag: string): P
   return { adim: "tamam" };
 }
 
-export type ParcaBilgiDurumu = { adim: "bos" } | { adim: "hata"; neden: string } | { adim: "tamam" };
+export type ParcaBilgiDurumu = { adim: "bos" } | { adim: "hata"; neden: string } | { adim: "tamam"; not?: string };
 
-/** Parçanın adı, çevirileri, numarası ve stok durumu. Stok her kayıtta bugünün tarihini alır (30 gün sonra gösterilmez). */
+/** Parçanın adı, çevirileri, numarası (üretici onayı bekler) ve stok durumu (hemen görünür). Stok her kayıtta bugünün tarihini alır (30 gün sonra gösterilmez). */
 export async function parcaKaydet(_onceki: ParcaBilgiDurumu, fd: FormData): Promise<ParcaBilgiDurumu> {
   if (!(await yetkili())) return { adim: "hata", neden: "Yetkisiz." };
   const al = (alan: string) => {
@@ -230,20 +314,24 @@ export async function parcaKaydet(_onceki: ParcaBilgiDurumu, fd: FormData): Prom
   const { sb, id } = await urunBul(firma, urun);
   if (!sb) return { adim: "hata", neden: "Sunucu anahtarı yok; kaydedilemez." };
   if (!id) return { adim: "hata", neden: "Ürün bulunamadı." };
-  const r = await sb
-    .from("parts")
-    .update({ ...d.deger, stock_date: d.deger.stock_status ? bugunTr() : null })
-    .eq("product_id", id)
-    .eq("tag", tag)
-    .select("tag");
-  if (r.error) {
-    console.error("parça kaydı:", r.error.message);
-    return {
-      adim: "hata",
-      neden: r.error.code === "42703" || r.error.code === "PGRST204" ? "Veritabanı güncel değil: 20261222090000_core_parca_bilgisi migration'ı uygulanmalı." : "Parça kaydedilemedi.",
-    };
-  }
-  if (!r.data?.length) return { adim: "hata", neden: "Parça bulunamadı; sayfayı yenileyin." };
+  const i = await icerikOku(sb, id);
+  if (typeof i === "string") return { adim: "hata", neden: i };
+  const simdiki = i.taslak ?? i.canli;
+  if (!simdiki.some((x) => x.tag === tag)) return { adim: "hata", neden: "Parça bulunamadı; sayfayı yenileyin." };
+  const { label, labels, sku, ...stok } = d.deger;
+
+  if (i.canli.some((x) => x.tag === tag)) {
+    const r = await sb.from("parts").update({ ...stok, stock_date: stok.stock_status ? bugunTr() : null }).eq("product_id", id).eq("tag", tag);
+    if (r.error) {
+      console.error("stok kaydı:", r.error.message);
+      return { adim: "hata", neden: "Stok kaydedilemedi." };
+    }
+  } else if (stok.stock_status) return { adim: "hata", neden: "Yeni parçanın stoku, parça onaylanıp yayınlanınca girilir." };
+
+  const yeni = simdiki.map((x) => (x.tag === tag ? { tag, label, labels: labels as Record<string, string>, sku } : x));
+  const degisti = JSON.stringify(parcaListesi(yeni)) !== JSON.stringify(simdiki);
+  const h = degisti ? await parcaTaslagi(sb, id, i, yeni) : null;
+  if (h) return { adim: "hata", neden: h };
   yenile(firma, urun);
-  return { adim: "tamam" };
+  return degisti ? { adim: "tamam", not: "Kaydedildi. Ad ve numara, üretici onayı kaydedilince görünür." } : { adim: "tamam" };
 }
