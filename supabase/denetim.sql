@@ -51,6 +51,20 @@ from (
   from public.manuals m
   where m.status = 'published'
     and not exists (select 1 from public.approvals a where a.manual_id = m.id)
+
+  union all
+  -- Saklama süresini aşmış kayıt: gece silmesi (eski_kayitlari_sil) çalışmıyor. İki gün pay.
+  select 'saklama süresi geçmiş ölçüm kaydı', min(created_at)::text from public.analytics_events
+  having min(created_at) < now() - interval '13 months 2 days'
+  union all
+  select 'saklama süresi geçmiş sohbet kaydı', min(created_at)::text from public.chat_logs
+  having min(created_at) < now() - interval '13 months 2 days'
+  union all
+  select 'saklama süresi geçmiş ilgi kaydı', min(created_at)::text from public.leads
+  having min(created_at) < now() - interval '24 months 2 days'
+  union all
+  select 'saklama süresi geçmiş kapalı talep', min(closed_at)::text from public.requests where file_path is null
+  having min(closed_at) < now() - interval '24 months 2 days'
 ) bulgular
 order by bulgu, nesne;
 
@@ -58,4 +72,8 @@ order by bulgu, nesne;
 -- 2. Dosya deposu: onaysız kılavuz PDF'leri yalnızca özel "kaynak" kovasında durur.
 select 'kaynak kovası herkese açık' as bulgu, id as nesne
 from storage.buckets
-where id = 'kaynak' and public;
+where id = 'kaynak' and public
+union all
+-- Süresi geçen kayıtları silen gece işi (pg_cron). "cron.job yok" hatası da işin zamanlanmadığı anlamına gelir.
+select 'saklama süresi işi zamanlanmamış', 'saklama-suresi'
+where not exists (select 1 from cron.job where jobname = 'saklama-suresi' and active);

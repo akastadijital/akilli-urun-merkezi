@@ -67,7 +67,7 @@ export function RaporGovdesi({ r, ornek }: { r: Rapor; ornek: boolean }) {
               <dt className="text-sm text-neutral-500">{g.ad}</dt>
               <dd className="text-3xl font-semibold tabular-nums print:text-2xl">{sayi.format(g.deger)}</dd>
               <dd className="text-xs text-neutral-500">
-                <Degisim v={g.degisim} /> ({r.oncekiDonem.etiket}: {sayi.format(g.onceki)})
+                {g.onceki === null ? "Önceki dönemin kaydı yok" : <><Degisim v={g.degisim} /> ({r.oncekiDonem.etiket}: {sayi.format(g.onceki)})</>}
               </dd>
             </div>
           ))}
