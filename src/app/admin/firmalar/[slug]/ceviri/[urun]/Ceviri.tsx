@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState, startTransition, type Form
 import { yon } from "@/lib/i18n";
 import type { Metinler } from "@/modules/ceviri/oge";
 import { onaylayanMetni } from "@/modules/kurulum/onay";
+import { KanitAlanlari } from "@/app/admin/kurulum/_bilesen/KanitAlanlari";
 import type { IstekOzeti } from "@/modules/onay/deposu";
 import { Alan, alanAria, ANA_DUGME, DOSYA, GenelHata, GIRDI, IKINCIL_DUGME, useFormGonder } from "../../../../kurulum/_bilesen/alanlar";
 import { BOS_DURUM } from "../../../../kurulum/_bilesen/durum";
@@ -352,6 +353,7 @@ export function OnayBolumu({
         <Alan ad="unvan" etiket="Unvanı" hata={y.durum.hatalar.unvan}>
           <input {...alanAria("unvan", y.durum.hatalar.unvan)} value={unvan} onChange={(e) => setUnvan(e.target.value)} autoComplete="off" className={GIRDI} />
         </Alan>
+        <KanitAlanlari hatalar={y.durum.hatalar} />
         <p className={`text-sm break-words ${SOLUK}`}>Onay kaydı: {onaylayanMetni(ortam, ad.trim() || "Ad Soyad", unvan.trim() || "Unvan")}</p>
         <div>
           <button type="submit" disabled={y.bekliyor} className={ANA_DUGME}>

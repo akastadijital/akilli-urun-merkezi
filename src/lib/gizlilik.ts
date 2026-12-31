@@ -19,7 +19,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   tr: {
     baslik: "Gizlilik",
     giris:
-      "Bu sayfa, makinenin üzerindeki QR kodla açılan ürün sayfasında hangi bilgilerin işlendiğini anlatır. Kısaca: adınız, telefonunuz gibi sizi doğrudan tanıtan bilgi istemiyor ve saklamıyoruz.",
+      "Bu sayfa, makinenin üzerindeki QR kodla açılan ürün sayfasında hangi bilgilerin işlendiğini anlatır. Kısaca: adınız, telefonunuz gibi sizi doğrudan tanıtan bilgi istemiyor ve saklamıyoruz. Kılavuzu onaylayan üretici yetkilileri için en alttaki bölüme bakın.",
     bolumler: [
       {
         baslik: "Toplamadıklarımız",
@@ -65,6 +65,15 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "Veriler Avrupa Birliği'ndeki sunucularda tutulur (yapay zekâ hizmetine iletilen soru için yukarıya bakın).",
         ],
       },
+      {
+        baslik: "Üretici yetkilileri (onay bağlantısı ve müşteri sayfası)",
+        maddeler: [
+          "Üreticinin yetkilisi kılavuzu onay bağlantısından onaylar ya da değişiklik isterse adı, unvanı, kararı, notu ve zamanı kaydedilir. Onay başka yoldan verildiyse aynı bilgileri, nasıl verildiğini ve kanıtının açıklamasını bu hizmeti işleten kaydeder. Amaç, kılavuzu kimin onayladığını kanıtlamaktır.",
+          "Onaylayanın adı, unvanı ve onay tarihi kılavuzun HTML kopyasında ve güvenlik föyünde yazar; bunları ürün sayfasını açan herkes görebilir. Üreticinin müşteri sayfasında ve uyum dosyasında da yazar.",
+          "Onay bağlantısının süresi dolunca bağlantı adı, unvanı ve notu göstermez. Onay kaydı kılavuzla birlikte saklanır, kendiliğinden silinmez.",
+          "Müşteri sayfasını açanın adı istenmez. O sayfadan gönderilen istek metni ve eklenen PDF saklanır.",
+        ],
+      },
     ],
     isletici: "Bu hizmeti işleten",
     iletisim: (a) => `Sorularınız için: ${a}`,
@@ -74,7 +83,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   en: {
     baslik: "Privacy",
     giris:
-      "This page explains what information is processed on the product page opened from the QR code on the machine. In short: we do not ask for or store information that directly identifies you, such as your name or phone number.",
+      "This page explains what information is processed on the product page opened from the QR code on the machine. In short: we do not ask for or store information that directly identifies you, such as your name or phone number. If you approve manuals on behalf of a manufacturer, see the last section.",
     bolumler: [
       {
         baslik: "What we do not collect",
@@ -120,6 +129,15 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "Data is kept on servers in the European Union (for questions sent to the AI service, see above).",
         ],
       },
+      {
+        baslik: "Manufacturer representatives (approval link and customer page)",
+        maddeler: [
+          "When the manufacturer’s representative approves the manual or asks for changes through the approval link, their name, job title, decision, note and the time are recorded. If approval was given in another way, the operator of this service records the same information, how it was given and a description of the evidence. The purpose is to prove who approved the manual.",
+          "The approver’s name, job title and approval date appear in the HTML copy of the manual and in the safety sheet; anyone who opens the product page can see them. They also appear on the manufacturer’s customer page and in the compliance file.",
+          "Once the approval link has expired, it no longer shows the name, job title or note. The approval record is kept together with the manual and is not deleted automatically.",
+          "People who open the customer page are not asked for their name. The text of requests sent from that page and any attached PDF are stored.",
+        ],
+      },
     ],
     isletici: "This online service is operated by",
     iletisim: (a) => `Questions: ${a}`,
@@ -129,7 +147,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   de: {
     baslik: "Datenschutz",
     giris:
-      "Diese Seite erklärt, welche Informationen auf der Produktseite verarbeitet werden, die über den QR-Code an der Maschine geöffnet wird. Kurz: Wir fragen keine Daten ab und speichern keine, die Sie direkt identifizieren, etwa Name oder Telefonnummer.",
+      "Diese Seite erklärt, welche Informationen auf der Produktseite verarbeitet werden, die über den QR-Code an der Maschine geöffnet wird. Kurz: Wir fragen keine Daten ab und speichern keine, die Sie direkt identifizieren, etwa Name oder Telefonnummer. Wenn Sie Anleitungen für einen Hersteller freigeben, lesen Sie bitte den letzten Abschnitt.",
     bolumler: [
       {
         baslik: "Was wir nicht erheben",
@@ -175,6 +193,15 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "Die Daten werden auf Servern in der Europäischen Union gespeichert (zu Fragen, die an den KI-Dienst übermittelt werden, siehe oben).",
         ],
       },
+      {
+        baslik: "Vertreter des Herstellers (Freigabelink und Kundenseite)",
+        maddeler: [
+          "Wenn ein Vertreter des Herstellers die Betriebsanleitung über den Freigabelink freigibt oder Änderungen verlangt, werden Name, Funktion, Entscheidung, Anmerkung und Zeitpunkt gespeichert. Wurde die Freigabe auf anderem Weg erteilt, speichert der Betreiber dieses Dienstes dieselben Angaben, die Art der Erteilung und eine Beschreibung des Nachweises. Zweck ist der Nachweis, wer die Betriebsanleitung freigegeben hat.",
+          "Name und Funktion der freigebenden Person sowie das Freigabedatum stehen in der HTML-Fassung der Betriebsanleitung und im Sicherheitsblatt; beide kann jeder sehen, der die Produktseite öffnet. Sie stehen auch auf der Kundenseite des Herstellers und in der Konformitätsakte.",
+          "Nach Ablauf des Freigabelinks werden darüber Name, Funktion und Anmerkung nicht mehr angezeigt. Der Freigabeeintrag wird zusammen mit der Betriebsanleitung aufbewahrt und nicht automatisch gelöscht.",
+          "Wer die Kundenseite öffnet, wird nicht nach dem Namen gefragt. Der Text der von dort gesendeten Anliegen und angehängte PDF-Dateien werden gespeichert.",
+        ],
+      },
     ],
     isletici: "Betreiber dieses Dienstes",
     iletisim: (a) => `Fragen: ${a}`,
@@ -184,7 +211,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   fr: {
     baslik: "Confidentialité",
     giris:
-      "Cette page explique quelles informations sont traitées sur la page du produit ouverte avec le QR code de la machine. En bref : nous ne demandons et n’enregistrons aucune information qui vous identifie directement, comme votre nom ou votre numéro de téléphone.",
+      "Cette page explique quelles informations sont traitées sur la page du produit ouverte avec le QR code de la machine. En bref : nous ne demandons et n’enregistrons aucune information qui vous identifie directement, comme votre nom ou votre numéro de téléphone. Si vous approuvez des notices pour un fabricant, consultez la dernière section.",
     bolumler: [
       {
         baslik: "Ce que nous ne collectons pas",
@@ -230,6 +257,15 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "Les données sont conservées sur des serveurs situés dans l’Union européenne (pour les questions transmises au service d’IA, voir ci-dessus).",
         ],
       },
+      {
+        baslik: "Représentants du fabricant (lien d’approbation et page client)",
+        maddeler: [
+          "Lorsque le représentant du fabricant approuve la notice ou demande des modifications via le lien d’approbation, son nom, sa fonction, sa décision, sa remarque et la date et l’heure sont enregistrés. Si l’approbation a été donnée par un autre moyen, l’exploitant de ce service enregistre les mêmes informations, la manière dont elle a été donnée et une description de la preuve. Le but est de prouver qui a approuvé la notice.",
+          "Le nom et la fonction de la personne qui a approuvé la notice ainsi que la date d’approbation figurent dans la copie HTML de la notice et dans la fiche de sécurité, visibles par toute personne qui ouvre la page du produit. Ils figurent aussi sur la page client du fabricant et dans le dossier de conformité.",
+          "Une fois le lien d’approbation expiré, il n’affiche plus le nom, la fonction ni la remarque. L’enregistrement de l’approbation est conservé avec la notice et n’est pas supprimé automatiquement.",
+          "Le nom des personnes qui ouvrent la page client n’est pas demandé. Le texte des demandes envoyées depuis cette page et les PDF joints sont conservés.",
+        ],
+      },
     ],
     isletici: "Ce service en ligne est exploité par\u00a0",
     iletisim: (a) => `Pour vos questions : ${a}`,
@@ -239,7 +275,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   it: {
     baslik: "Privacy",
     giris:
-      "Questa pagina spiega quali informazioni vengono trattate nella pagina del prodotto aperta con il codice QR sulla macchina. In breve: non chiediamo e non salviamo informazioni che La identificano direttamente, come il nome o il numero di telefono.",
+      "Questa pagina spiega quali informazioni vengono trattate nella pagina del prodotto aperta con il codice QR sulla macchina. In breve: non chiediamo e non salviamo informazioni che La identificano direttamente, come il nome o il numero di telefono. Se approva manuali per conto di un fabbricante, consulti l’ultima sezione.",
     bolumler: [
       {
         baslik: "Che cosa non raccogliamo",
@@ -285,6 +321,15 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "I dati sono conservati su server nell’Unione europea (per le domande trasmesse al servizio di IA, vedi sopra).",
         ],
       },
+      {
+        baslik: "Rappresentanti del fabbricante (link di approvazione e pagina cliente)",
+        maddeler: [
+          "Quando il rappresentante del fabbricante approva il manuale o chiede modifiche tramite il link di approvazione, vengono registrati nome, funzione, decisione, nota, data e ora. Se l’approvazione è stata data in altro modo, il gestore di questo servizio registra le stesse informazioni, il modo in cui è stata data e una descrizione della prova. Lo scopo è dimostrare chi ha approvato il manuale.",
+          "Il nome e la funzione di chi ha approvato e la data di approvazione compaiono nella copia HTML del manuale e nella scheda di sicurezza, visibili a chiunque apra la pagina del prodotto. Compaiono anche nella pagina cliente del fabbricante e nel fascicolo di conformità.",
+          "Dopo la scadenza, il link di approvazione non mostra più il nome, la funzione e la nota. La registrazione dell’approvazione viene conservata insieme al manuale e non viene eliminata automaticamente.",
+          "A chi apre la pagina cliente non viene chiesto il nome. Il testo delle richieste inviate da quella pagina e i PDF allegati vengono salvati.",
+        ],
+      },
     ],
     isletici: "Questo servizio online è gestito da",
     iletisim: (a) => `Per domande: ${a}`,
@@ -294,7 +339,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   es: {
     baslik: "Privacidad",
     giris:
-      "Esta página explica qué información se trata en la página del producto que se abre con el código QR de la máquina. En resumen: no pedimos ni guardamos información que le identifique directamente, como su nombre o su número de teléfono.",
+      "Esta página explica qué información se trata en la página del producto que se abre con el código QR de la máquina. En resumen: no pedimos ni guardamos información que le identifique directamente, como su nombre o su número de teléfono. Si usted aprueba manuales en nombre de un fabricante, consulte el último apartado.",
     bolumler: [
       {
         baslik: "Lo que no recogemos",
@@ -340,6 +385,15 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "Los datos se guardan en servidores de la Unión Europea (para las preguntas enviadas al servicio de IA, véase más arriba).",
         ],
       },
+      {
+        baslik: "Representantes del fabricante (enlace de aprobación y página del cliente)",
+        maddeler: [
+          "Cuando el representante del fabricante aprueba el manual o solicita cambios mediante el enlace de aprobación, se registran su nombre, cargo, decisión, nota y la fecha y hora. Si la aprobación se dio por otra vía, quien opera este servicio registra los mismos datos, cómo se dio y una descripción de la prueba. El objetivo es demostrar quién aprobó el manual.",
+          "El nombre y el cargo de quien aprobó el manual y la fecha de aprobación aparecen en la copia HTML del manual y en la hoja de seguridad, visibles para cualquiera que abra la página del producto. También aparecen en la página del cliente del fabricante y en el expediente de conformidad.",
+          "Cuando caduca el enlace de aprobación, deja de mostrar el nombre, el cargo y la nota. El registro de aprobación se conserva junto con el manual y no se borra automáticamente.",
+          "A quien abre la página del cliente no se le pide el nombre. Se guardan el texto de las solicitudes enviadas desde esa página y los PDF adjuntos.",
+        ],
+      },
     ],
     isletici: "Este servicio en línea está operado por",
     iletisim: (a) => `Para preguntas: ${a}`,
@@ -349,7 +403,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   ar: {
     baslik: "الخصوصية",
     giris:
-      "توضح هذه الصفحة المعلومات التي تُعالج في صفحة المنتج التي تُفتح برمز QR الموجود على الآلة. باختصار: لا نطلب ولا نحفظ معلومات تعرّف بك مباشرة، مثل اسمك أو رقم هاتفك.",
+      "توضح هذه الصفحة المعلومات التي تُعالج في صفحة المنتج التي تُفتح برمز QR الموجود على الآلة. باختصار: لا نطلب ولا نحفظ معلومات تعرّف بك مباشرة، مثل اسمك أو رقم هاتفك. إذا كنت تعتمد أدلةً نيابةً عن شركة مصنّعة فراجع القسم الأخير.",
     bolumler: [
       {
         baslik: "ما لا نجمعه",
@@ -393,6 +447,15 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "تُستخدم المعلومات كإحصاءات لا يمكن ربطها بشخص، كي تحسّن الشركة المصنّعة دليلها وخدمتها (عدد مرات فتح الصفحة والموضوعات التي سُئل عنها). وقد يُبلَّغ أيضًا كل من الشركة المصنّعة والموزّع بلمس أزرار الواقع المعزز وعرض السعر وقطعة الغيار لإعلام فريق المبيعات لديهما.",
           "لمنع إساءة الاستخدام، يُستخدم عنوان IP لفترة قصيرة للحد من عدد الأسئلة والصور وملخصات الخدمة والطلبات والتنزيلات. لا يُسجَّل عنوان IP نفسه؛ وتُحفظ في قاعدة البيانات لعدّادات الأسئلة والصور والملخصات والطلبات بصمات منفصلة لا يمكن عكسها لعنوان IP ولرقم الجلسة، تُنشأ بمفتاح سري. وتُحذف العدّادات الأقدم من يوم واحد تلقائيًا من حين إلى آخر مع ورود اتصالات جديدة.",
           "تُحفظ البيانات على خوادم في الاتحاد الأوروبي (بالنسبة إلى الأسئلة المرسلة إلى خدمة الذكاء الاصطناعي، انظر أعلاه).",
+        ],
+      },
+      {
+        baslik: "ممثلو الشركة المصنّعة (رابط الاعتماد وصفحة العميل)",
+        maddeler: [
+          "عندما يعتمد ممثل الشركة المصنّعة الدليل أو يطلب تعديلات عبر رابط الاعتماد، يُسجَّل اسمه ومسمّاه الوظيفي وقراره وملاحظته والوقت. وإذا أُعطي الاعتماد بطريقة أخرى، تسجّل الجهة المشغّلة لهذه الخدمة المعلومات نفسها وطريقة إعطائه ووصفًا لما يُثبت ذلك. والغرض هو إثبات من اعتمد الدليل.",
+          "يظهر اسم من اعتمد الدليل ومسمّاه الوظيفي وتاريخ الاعتماد في نسخة HTML من الدليل وفي ورقة السلامة، ويمكن لكل من يفتح صفحة المنتج رؤيتها. كما تظهر في صفحة العميل الخاصة بالشركة المصنّعة وفي ملف المطابقة.",
+          "بعد انتهاء صلاحية رابط الاعتماد لا يعرض الرابط الاسم ولا المسمّى الوظيفي ولا الملاحظة. ويُحفظ سجل الاعتماد مع الدليل ولا يُحذف تلقائيًا.",
+          "لا يُطلب اسم من يفتح صفحة العميل. ويُحفظ نص الطلبات المرسلة من تلك الصفحة وملفات PDF المرفقة بها.",
         ],
       },
     ],

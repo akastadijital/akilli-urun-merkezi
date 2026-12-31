@@ -1,4 +1,5 @@
 // Sahip: A. Uyum dosyası belgesi: panel ve müşteri sayfası aynı belgeyi gösterir. `kok`: QR'ların taşıdığı adres (müşteri alan adı ya da site).
+import { onayKaniti } from "@/lib/onay-kaniti";
 import { CIZGI, SOLUK } from "@/app/admin/_panel/stil";
 import { bugunTr } from "@/lib/tarih";
 import { uyumDenetle, type UyumDurumu, type UyumGirdisi, type UyumKilavuzu } from "@/lib/uyum/denetim";
@@ -89,7 +90,7 @@ export function UyumBelgesi({ g, kok }: { g: UyumGirdisi; kok: string | null }) 
                 <span className={SOLUK}>
                   {" "}
                   · onaylayan: {k.onaylayan}
-                  {k.onayZamani ? `, ${tarih(k.onayZamani)}` : ""}
+                  {k.onayZamani ? `, ${tarih(k.onayZamani)}` : ""} · {onayKaniti(k.onaylayan, k.onayNotu) ?? "Kanıt kayıtlı değil"}
                 </span>
               )}
             </li>

@@ -94,6 +94,15 @@ export function KararFormu({ jeton, ortamTest }: { jeton: string; ortamTest: boo
           {alanHata("okudum") && <p id="okudum-hata" className={HATA}>{alanHata("okudum")}</p>}
         </div>
       )}
+      <p className="text-sm text-[#5a6672] dark:text-[#9aa6b2]">
+        Adınız, unvanınız, kararınız, notunuz ve zamanı, kılavuzu kimin onayladığını kanıtlamak için kaydedilir. Onaylarsanız adınız ve unvanınız
+        kılavuzun HTML kopyasında ve güvenlik föyünde herkese görünür. Kayıt kendiliğinden silinmez.{" "}
+        <a href="/gizlilik?dil=tr" target="_blank" className="inline-flex min-h-11 items-center underline underline-offset-4">
+          Gizlilik
+        </a>
+        <br />
+        Onaydan sonra bu revizyon değiştirilemez; düzeltme yeni revizyonla yapılır.
+      </p>
       <button
         type="submit"
         disabled={bekliyor || karar === null}
@@ -101,9 +110,6 @@ export function KararFormu({ jeton, ortamTest }: { jeton: string; ortamTest: boo
       >
         {bekliyor ? "Gönderiliyor…" : karar === "onay" ? "Onayla ve yayınla" : karar === "red" ? "Değişiklik isteğini gönder" : "Önce kararınızı seçin"}
       </button>
-      <p className="text-xs text-[#5a6672] dark:text-[#9aa6b2]">
-        Kararınız adınız ve unvanınızla birlikte kayda geçer. Onaydan sonra bu revizyon değiştirilemez; düzeltme yeni revizyonla yapılır.
-      </p>
     </form>
   );
 }

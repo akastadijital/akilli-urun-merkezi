@@ -10,7 +10,7 @@
 //           "kabul" (true/false) ve "uyari" metnini JSON'da siz doldurursunuz; LLM kabul etmez
 //   uyari-ekle <paket.json> <adaylar.json> --cikti <yeni-paket.json>   kabul edilen uyarıları "⚠ EK UYARI:" satırıyla pakete işler
 //           (üretici onay sayfasında ayrıca görür)
-//   yayinla --urun <slug> --dil <tr|en|de> --revizyon "<rev>" --onaylayan "<üretici sorumlusu>" [--not "..."] [--cikti dosya.sql]
+//   yayinla --urun <slug> --dil <tr|en|de> --revizyon "<rev>" --onaylayan "<üretici sorumlusu>" --not "Kanıt: ..." (TEST onayında gerekmez) [--cikti dosya.sql]
 // Gizli anahtar gerekmez; SQL'i siz inceleyip çalıştırırsınız.
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -28,6 +28,8 @@ import { karneCikar, karneMarkdown } from "../../src/lib/manual/karne";
 import { pdfSayfalari } from "../../src/lib/manual/pdf-oku";
 import { createClaudeProvider } from "../../src/lib/ai/provider";
 import { aktarimSql, denetle, yayinSql } from "../../src/lib/manual/paket";
+import { onayKaniti } from "../../src/lib/onay-kaniti";
+import { testOnayiMi } from "../../src/lib/test-onayi";
 import { demoBitisDenetle } from "../../src/lib/tarih";
 
 function arg(args: string[], ad: string): string | undefined {
@@ -152,11 +154,12 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   const dil = arg(rest, "dil");
   const revizyon = arg(rest, "revizyon");
   const onaylayan = arg(rest, "onaylayan");
-  if (!urunSlug || !dil || !revizyon || !onaylayan) {
-    console.error("yayinla için --urun, --dil, --revizyon ve --onaylayan gerekli (üretici onayı olmadan yayın yok).");
+  const not = arg(rest, "not");
+  if (!urunSlug || !dil || !revizyon || !onaylayan || (!testOnayiMi(onaylayan, null) && !onayKaniti(onaylayan, not))) {
+    console.error('yayinla için --urun, --dil, --revizyon ve --onaylayan gerekli (üretici onayı olmadan yayın yok). TEST dışında --not "Kanıt: <nasıl>, <tarih>. <nerede duruyor>" da gerekir.');
     process.exit(2);
   }
-  cikti(yayinSql({ urunSlug, dil, revizyon, onaylayan, not: arg(rest, "not") }), arg(rest, "cikti"));
+  cikti(yayinSql({ urunSlug, dil, revizyon, onaylayan, not }), arg(rest, "cikti"));
 } else {
   console.error("Komut: denetle | aktar | kalite | fark | uyari-denetimi | uyari-ekle | yayinla (başlık yorumuna bakın).");
   process.exit(2);

@@ -8,6 +8,7 @@ import type { IstekOzeti } from "@/modules/onay/deposu";
 import { onaylayanMetni } from "@/modules/kurulum/onay";
 import { BAGLANTI, MUREKKEP, SOLUK, YUZEY } from "../../_panel/stil";
 import { onayBaglantisiOlustur, yayinla } from "../eylemler";
+import { KanitAlanlari } from "./KanitAlanlari";
 import { ANA_DUGME, Alan, Dugmeler, GIRDI, GenelHata, alanAria, useFormGonder } from "./alanlar";
 
 export function OnayAdimi({
@@ -42,7 +43,7 @@ export function OnayAdimi({
         <div>
           <h2 className={`text-lg font-semibold ${MUREKKEP}`}>Ya da onayı burada kaydedin</h2>
           <p className={`mt-1 text-sm ${SOLUK}`}>
-            Üretici onayı başka yoldan (yazılı, telefon, toplantı) alındıysa ve onaylayanın adı unvanı elinizdeyse.
+            Üretici onayı başka yoldan (yazılı, telefon, toplantı) alındıysa ve onaylayanın adı, unvanı ve kanıtı elinizdeyse.
           </p>
         </div>
         <input type="hidden" name="firma" value={firma} />
@@ -71,6 +72,7 @@ export function OnayAdimi({
             className={GIRDI}
           />
         </Alan>
+        <KanitAlanlari hatalar={h} />
         <div className={`rounded-lg px-4 py-3 ${YUZEY}`}>
           <p className={`text-xs ${SOLUK}`}>Onay kaydına yazılacak metin</p>
           <output aria-label="Onay metni" className={`mt-1 block text-[15px] break-words ${MUREKKEP}`}>

@@ -14,7 +14,8 @@ export interface OnayIcerigi {
   bitis: string;
   /** Bağlantı oluşturulduktan sonra taslak değişti: onaylanamaz. */
   icerik_degisti: boolean;
-  karar: { zaman: string; ad: string; unvan: string; not: string | null } | null;
+  /** Bağlantının süresi dolduysa ad, unvan ve not null. */
+  karar: { zaman: string; ad: string | null; unvan: string | null; not: string | null } | null;
   firma: { slug: string; ad: string };
   urun: { slug: string; ad: string; model: string };
   /** kaynakDil doluysa bu kılavuz bir çeviridir; özgün metin parçalarda ve hata kodlarında `kaynak` alanında gelir. */
@@ -71,7 +72,11 @@ export const istekOlustur = (g: { urun: string; dil: string; revizyon: string; o
 export async function istekOku(ozet: string): Promise<Sonuc<OnayIcerigi | "yok">> {
   const r = await rpc<OnayIcerigi | { durum: "yok" }>("onay_istegi_oku", { jeton_ozeti: ozet }, { zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (!r.tamam) return r;
-  return { tamam: true, veri: r.veri.durum === "yok" ? "yok" : (r.veri as OnayIcerigi) };
+  if (r.veri.durum === "yok") return { tamam: true, veri: "yok" };
+  const o = r.veri as OnayIcerigi;
+  // Aynı kural veritabanında da var (20270105090000); burada migration'ı uygulanmamış ortam için.
+  if (o.karar && !(new Date(o.bitis).getTime() > Date.now())) o.karar = { zaman: o.karar.zaman, ad: null, unvan: null, not: null };
+  return { tamam: true, veri: o };
 }
 
 export const kararVer = (g: {

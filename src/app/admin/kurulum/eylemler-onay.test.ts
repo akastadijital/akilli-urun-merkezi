@@ -9,15 +9,17 @@ vi.mock("next/navigation", () => ({ redirect: (y: string) => { throw new Error(`
 vi.mock("@/modules/kurulum/cekirdek", async (o) => ({
   ...(await o<typeof import("@/modules/kurulum/cekirdek")>()),
   servisVar: () => true,
+  kilavuzDurumu: async () => ({ durum: "var", veri: "draft" }),
+  kilavuzYayinla: d.yayin,
 }));
-const d = vi.hoisted(() => ({ taslak: null as unknown, istek: vi.fn() }));
+const d = vi.hoisted(() => ({ taslak: null as unknown, istek: vi.fn(), yayin: vi.fn() }));
 vi.mock("@/modules/kurulum/taslak", async (o) => ({
   ...(await o<typeof import("@/modules/kurulum/taslak")>()),
   taslakOku: async () => ({ durum: "var", veri: d.taslak }),
 }));
 vi.mock("@/modules/onay/deposu", () => ({ istekOlustur: d.istek }));
 
-import { onayBaglantisiOlustur } from "./eylemler";
+import { onayBaglantisiOlustur, yayinla } from "./eylemler";
 
 const DAMGA = "2026-12-08T10:00:00.000Z";
 const urun = (o: Partial<UrunTaslagi> = {}): UrunTaslagi => ({
@@ -74,5 +76,22 @@ describe("onayBaglantisiOlustur ön koşulları", () => {
     const r = (await onayBaglantisiOlustur({ hatalar: {} }, form())) as { baglanti?: string };
     expect(r.baglanti).toMatch(/\/onay\//);
     expect(d.istek).toHaveBeenCalledWith(expect.objectContaining({ urun: "pk-200", dil: "tr", revizyon: "Rev. 3" }));
+  });
+});
+
+describe("yayinla: onay başka yoldan alındıysa kanıt zorunlu", () => {
+  const onay = (ek: Record<string, string> = {}) => {
+    const fd = form();
+    for (const [k, v] of Object.entries({ ad: "Ali Veli", unvan: "Müdür", ...ek })) fd.set(k, v);
+    return fd;
+  };
+  it("ad ve unvan yetmez; kanıt onay kaydına yazılır", async () => {
+    d.taslak = taslak(urun());
+    d.yayin.mockResolvedValue({ tamam: false, neden: "dur" });
+    const r = await yayinla({ hatalar: {} }, onay());
+    expect(Object.keys(r.hatalar).sort()).toEqual(["kanit", "kanitTarihi", "kanitYolu"]);
+    expect(d.yayin).not.toHaveBeenCalled();
+    await yayinla({ hatalar: {} }, onay({ kanitYolu: "Toplantı", kanitTarihi: "2026-12-01", kanit: "Tutanak firma klasöründe" }));
+    expect(d.yayin).toHaveBeenCalledWith(expect.objectContaining({ not: "Kanıt: Toplantı, 2026-12-01. Tutanak firma klasöründe" }));
   });
 });
