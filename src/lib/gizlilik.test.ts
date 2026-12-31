@@ -15,11 +15,11 @@ const KANIT: Record<string, Record<SayfaDili, RegExp>> = {
   "IP ve oturum özeti veritabanında": {
     tr: /geri çevrilemez özetleri .*veritabanında/,
     en: /irreversible hashes .* kept in the database/,
-    de: /nicht umkehrbare, .*Hashwerte .* in der Datenbank/,
+    de: /in der Datenbank .*nicht umkehrbare Hashwerte/,
     fr: /empreintes irréversibles .* dans la base de données/,
     it: /nel database impronte irreversibili/,
-    es: /en la base de datos resúmenes irreversibles/,
-    ar: /في قاعدة البيانات .*بصمات لا يمكن عكسها/,
+    es: /en la base de datos resúmenes criptográficos irreversibles/,
+    ar: /في قاعدة البيانات .*بصمات منفصلة لا يمكن عكسها/,
   },
   "sayaçlar: soru, fotoğraf, servis özeti, talep": {
     tr: /soru, fotoğraf, servis özeti ve talep sayaçları/,
@@ -27,7 +27,7 @@ const KANIT: Record<string, Record<SayfaDili, RegExp>> = {
     de: /Zähler der Fragen, Fotos, Service-Zusammenfassungen und Anfragen/,
     fr: /compteurs de questions, de photos, de résumés et de demandes/,
     it: /contatori di domande, foto, sintesi e richieste/,
-    es: /contadores de preguntas, fotos, resúmenes y solicitudes/,
+    es: /contadores de preguntas, fotos, resúmenes para el servicio y solicitudes/,
     ar: /لعدّادات الأسئلة والصور والملخصات والطلبات/,
   },
   "asistanda kullanıcının yazdığı dil kaydedilir": {
