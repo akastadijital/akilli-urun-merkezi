@@ -68,23 +68,28 @@ function parolaKilidi(
   return YETKI_GEREKLI();
 }
 
-/** Müşterinin alan adında yalnızca o firma vardır: kök adres firma sayfası; panel, demo, taş showroom'u ve başka firmanın sayfası yok. */
+/**
+ * Müşterinin alan adında yalnızca o firma vardır: kök adres firma sayfası; panel, demo, taş showroom'u ve başka firmanın sayfası yok.
+ * Panel eylemi bu adresten hiç çalışmaz: kimlik bilgisi sayılıp denetlendikten sonra uygulamaya geçirilmez.
+ */
 async function alanAdiKapisi(request: NextRequest, alan: string): Promise<NextResponse> {
   const firma = await alanAdiFirmasi(alan);
   if (!firma) return kapi(request);
   const yol = request.nextUrl.pathname;
+  if (adminYolu(yol) || yol.startsWith("/demo/") || yol.startsWith("/tas/") || (yol.startsWith("/c/") && yol.replace(/\/$/, "") !== `/c/${firma}`))
+    return new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  const engel = acikEylemKapisi(request);
+  if (engel) return engel;
   const basliklar = new Headers(request.headers);
+  basliklar.delete("authorization");
+  // Ürünün bu firmanın olup olmadığına sayfa bakar (ürünü zaten okuyor).
   basliklar.set(FIRMA_BASLIGI, firma);
   if (yol === "/") {
     const hedef = request.nextUrl.clone();
     hedef.pathname = `/c/${firma}`;
     return NextResponse.rewrite(hedef, { request: { headers: basliklar } });
   }
-  if (adminYolu(yol) || yol.startsWith("/demo/") || yol.startsWith("/tas/") || (yol.startsWith("/c/") && yol.replace(/\/$/, "") !== `/c/${firma}`))
-    return new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
-  // Ürünün bu firmanın olup olmadığına sayfa bakar (ürünü zaten okuyor).
-  if (yol.startsWith("/p/")) return NextResponse.next({ request: { headers: basliklar } });
-  return kapi(request);
+  return NextResponse.next({ request: { headers: basliklar } });
 }
 
 export function proxy(request: NextRequest): NextResponse | Promise<NextResponse> {
@@ -92,20 +97,21 @@ export function proxy(request: NextRequest): NextResponse | Promise<NextResponse
   return alan ? alanAdiKapisi(request, alan) : kapi(request);
 }
 
+/** /admin dışındaki eylem isteğinin gövde sınırı ve parola kilidi. null = geç (eylem değilse de). */
+function acikEylemKapisi(request: NextRequest): NextResponse | null {
+  if (!olasiEylem(request)) return null;
+  const ham = request.headers.get("content-length");
+  const n = ham === null ? Number.NaN : Number(ham);
+  if (!Number.isFinite(n)) return new NextResponse(null, { status: 411, headers: { "Cache-Control": "no-store" } });
+  if (n > AZAMI_ACIK_EYLEM) return new NextResponse(null, { status: 413, headers: { "Cache-Control": "no-store" } });
+  // Next eylemi yoldan değil kimliğinden bulur: panel eylemi /admin dışındaki bir yola da gönderilebilir ve eylem
+  // kendi Basic Auth denetimini yapar. Kimlik bilgisi taşıyan bu istekler de kaba kuvvet kilidine tabi olsun.
+  return request.headers.get("authorization") ? parolaKilidi(request) : null;
+}
+
 export function kapi(request: NextRequest): NextResponse {
-  if (olasiEylem(request)) {
-    const ham = request.headers.get("content-length");
-    const n = ham === null ? Number.NaN : Number(ham);
-    if (!Number.isFinite(n)) return new NextResponse(null, { status: 411, headers: { "Cache-Control": "no-store" } });
-    if (n > AZAMI_ACIK_EYLEM) return new NextResponse(null, { status: 413, headers: { "Cache-Control": "no-store" } });
-    // Next eylemi yoldan değil kimliğinden bulur: panel eylemi /admin dışındaki bir yola da gönderilebilir ve eylem
-    // kendi Basic Auth denetimini yapar. Kimlik bilgisi taşıyan bu istekler de kaba kuvvet kilidine tabi olsun.
-    if (request.headers.get("authorization")) {
-      const kilit = parolaKilidi(request);
-      if (kilit) return kilit;
-    }
-    return NextResponse.next();
-  }
+  const engel = acikEylemKapisi(request);
+  if (engel) return engel;
   if (adminYolu(request.nextUrl.pathname)) {
     const sonuc = adminYetkisi(
       request.headers.get("authorization"),
@@ -135,11 +141,11 @@ export const config = {
     "/demo/:path*",
     "/tas/:path*",
     // Herkese açık sunucu eylemi istekleri (gövde sınırı); sayfa ve statik dosya istekleri proxy'den geçmez.
-    { source: "/((?!admin|_next/static|_next/image).*)", has: [{ type: "header", key: "next-action" }] },
+    { source: "/((?!admin(?:/|$)|_next/static|_next/image).*)", has: [{ type: "header", key: "next-action" }] },
     // Başlıksız form gövdesi de Next'te olası eylemdir (olasiEylem): aynı sınır. Next de türü küçük harfle
     // karşılaştırır (startsWith), büyük harfli tür eylem sayılmaz.
     {
-      source: "/((?!admin|api/|_next/static|_next/image).*)",
+      source: "/((?!admin(?:/|$)|api/|_next/static|_next/image).*)",
       has: [{ type: "header", key: "content-type", value: "(multipart/form-data|application/x-www-form-urlencoded).*" }],
     },
   ],

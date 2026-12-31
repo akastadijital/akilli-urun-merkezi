@@ -137,3 +137,63 @@ describe("proxy: müşteri alan adı", () => {
     }
   });
 });
+
+describe("proxy: müşteri alan adında gövde sınırı ve parola kilidi", () => {
+  const M = "qr.ornek-makine.example";
+  const MP = "multipart/form-data; boundary=----x";
+  const post = async (yol: string, basliklar: Record<string, string>) =>
+    tamProxy(new NextRequest(`https://${M}${yol}`, { method: "POST", headers: { host: M, ...basliklar } }));
+
+  it.each(["/", "/p/pk-200", "/c/ornek-makine", "/onay/jeton"])("%s: büyük gövde 413, uzunluksuz gövde 411 (Next-Action başlıklı ve başlıksız)", async (yol) => {
+    const buyuk = String(30 * 1024 * 1024);
+    const istekler: Record<string, string>[] = [{ "next-action": "abc123" }, { "content-type": MP }, { "content-type": "application/x-www-form-urlencoded" }];
+    for (const b of istekler) {
+      expect((await post(yol, { ...b, "content-length": buyuk })).status, JSON.stringify(b)).toBe(413);
+      expect((await post(yol, b)).status, JSON.stringify(b)).toBe(411);
+      expect((await post(yol, { ...b, "content-length": "2000" })).status, JSON.stringify(b)).toBe(200);
+    }
+  });
+
+  it("panel adresine POST yok sayılır (404)", async () => {
+    expect((await post("/admin/kurulum", { "next-action": "abc", "content-length": "10", authorization: basic("admin", "parola") })).status).toBe(404);
+  });
+
+  it("yanlış parola sayılır, 10 denemeden sonra doğru parola da 429; kilit sitenin kendi adresinde de geçerli", async () => {
+    const dene = (parola: string) => post("/p/pk-200", { "next-action": "abc", "content-length": "10", "x-forwarded-for": "10.1.0.1", authorization: basic("admin", parola) });
+    for (let i = 0; i < 10; i++) expect((await dene("yanlis")).status).toBe(401);
+    expect((await dene("parola")).status).toBe(429);
+    expect(proxy(istek("10.1.0.1", basic("admin", "parola"))).status).toBe(429);
+  });
+
+  it("panel eylemi bu adresten hiç çalışmaz: doğru parola bile sayfaya ulaşmaz", async () => {
+    for (const yol of ["/", "/p/pk-200", "/c/ornek-makine", "/onay/jeton"]) {
+      const r = await post(yol, { "next-action": "abc", "content-length": "10", "x-forwarded-for": "10.1.0.2", authorization: basic("admin", "parola") });
+      // Next, bu listede olmayan istek başlığını uygulamaya geçirmez.
+      const gecen = (r.headers.get("x-middleware-override-headers") ?? "authorization").split(",");
+      expect(gecen, yol).not.toContain("authorization");
+      expect(gecen, yol).toContain("next-action");
+    }
+  });
+});
+
+describe("proxy: eşleştirici", () => {
+  it("adı admin ile başlayan ama panel olmayan yoldaki eylem isteği de kapıdan geçer", async () => {
+    const { config } = await import("./proxy");
+    const { unstable_doesMiddlewareMatch: eslesir } = await import("next/experimental/testing/server");
+    const bak = (url: string, headers: Record<string, string>) => eslesir({ config, nextConfig: {}, url, headers });
+    for (const yol of ["/adminx", "/admin-x/y", "/onay/jeton", "/p/a", "/yok"]) {
+      expect(bak(yol, { "next-action": "a" }), yol).toBe(true);
+      expect(bak(yol, { "content-type": "multipart/form-data; boundary=x" }), yol).toBe(true);
+    }
+    expect(bak("/admin/x", {})).toBe(true);
+    expect(bak("/gizlilik", {})).toBe(false);
+  });
+});
+
+describe("proxy: IPv6 ile kaba kuvvet", () => {
+  it("aynı /64 içinde adres değiştirmek kilidi aşamaz", () => {
+    for (let i = 1; i <= 10; i++) expect(proxy(istek(`2001:db8:1:2::${i}`, basic("admin", "yanlis"))).status).toBe(401);
+    expect(proxy(istek("2001:db8:1:2:aaaa::1", basic("admin", "parola"))).status).toBe(429);
+    expect(proxy(istek("2001:db8:1:3::1", basic("admin", "parola"))).status).toBe(200);
+  });
+});

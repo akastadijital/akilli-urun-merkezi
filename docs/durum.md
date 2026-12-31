@@ -22,6 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
+| A | Güvenlik ve gizlilik denetiminin 13 bulgusu (4 PR) | a/istek-kapisi, sonra a/gizlilik-metni, a/onay-saklama, a/denetim-prusa | `src/proxy.ts`, `src/lib/hiz-siniri.ts`, `src/modules/talep`, panel rotaları; `gizlilik.ts`, `text.ts`, site; `src/app/onay`, `src/app/musteri`, kurulum onay adımı, yeni migration; Prusa paketi, `.claude/agents` | 2026-12-31 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

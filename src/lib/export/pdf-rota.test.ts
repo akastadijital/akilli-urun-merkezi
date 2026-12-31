@@ -122,7 +122,12 @@ describe("/api/export?format=pdf", () => {
 });
 
 describe("/admin/kurulum/pdf (panel önizlemesi)", () => {
-  const istek = (adres: string) => new Request(`http://t/admin/kurulum/pdf?adres=${encodeURIComponent(adres)}`);
+  const istek = (adres: string) =>
+    new Request(`http://t/admin/kurulum/pdf?adres=${encodeURIComponent(adres)}`, { headers: { authorization: `Basic ${btoa("admin:parola")}` } });
+  beforeEach(() => {
+    vi.stubEnv("ADMIN_KULLANICI", "admin");
+    vi.stubEnv("ADMIN_PAROLA", "parola");
+  });
 
   it("kendi adresimiz: imzalı adrese yönlendirir", async () => {
     durum.istemci = sahteDb("");
