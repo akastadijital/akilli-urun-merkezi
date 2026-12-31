@@ -4,6 +4,7 @@
 // Güvenlik ilkesi: paket ÖNCE taslak (draft) olarak girer; yalnızca üretici onayı kaydıyla (approvals)
 // yayınlanır. Kılavuzda risk içeren ama risk:true işaretlenmemiş parça aktarımı DURDURUR.
 import { detectRisk } from "@/lib/ai/risk";
+import { emniyetSartiUyarilari } from "./emniyet-sarti";
 import { sayfaDiliMi } from "@/lib/i18n";
 
 export const PAKET_SURUMU = 1;
@@ -184,6 +185,7 @@ export function denetle(girdi: unknown, { ceviri = false }: { ceviri?: boolean }
   });
 
   if (hatalar.length > 0) return fail();
+  if (!cevrilmis) uyarilar.push(...emniyetSartiUyarilari((girdi as unknown as Paket).parcalar, (hataKodlari as Paket["hataKodlari"])));
   return { paket: girdi as unknown as Paket, hatalar, uyarilar };
 }
 

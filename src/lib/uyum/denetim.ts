@@ -35,6 +35,8 @@ export interface UyumGirdisi {
   beyanUrl?: string | null;
   /** GS1 GTIN-14 (products.gtin); yoksa verilmez. Denetim maddesi değil, panelde gösterilir. */
   gtin?: string | null;
+  /** Kılavuzu bizde olmayan, yalnız 3D/AR sayfası yayınlanan ürün: denetlenmez ve uygun sayılmaz (uyumDenetle çağrılmaz). */
+  kilavuzsuz?: boolean;
 }
 
 export type UyumKodu = "kimlik" | "onay" | "indirme" | "dil" | "erisim" | "basili" | "guvenlik" | "beyan" | "servis";

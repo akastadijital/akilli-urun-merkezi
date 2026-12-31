@@ -106,6 +106,23 @@ describe("supabaseUyumGirdileri", () => {
     expect(s.cagrilar[0].filtreler).toContainEqual(["companies.slug", "firma-a"]);
   });
 
+  it("yalnız 3D sayfası olan, kılavuzsuz ürün: istenirse işaretli gelir, istenmezse gelmez; kılavuzu eklenince denetlenir", async () => {
+    const u = URUNLER[1] as (typeof URUNLER)[1] & { showroom_approvals?: unknown };
+    const eski = u.manuals;
+    u.manuals = [];
+    u.showroom_approvals = { product_id: "x" };
+    try {
+      expect((await supabaseUyumGirdileri(sahteIstemci().db)).map((x) => x.urun.slug)).toEqual(["a-urun"]);
+      const hepsi = await supabaseUyumGirdileri(sahteIstemci().db, { kilavuzsuzlar: true });
+      expect(hepsi.map((x) => [x.urun.slug, x.kilavuzsuz ?? false])).toEqual([["a-urun", false], ["b-urun", true]]);
+      u.manuals = URUNLER[0].manuals;
+      expect((await supabaseUyumGirdileri(sahteIstemci().db)).map((x) => [x.urun.slug, x.kilavuzsuz])).toEqual([["a-urun", undefined], ["b-urun", undefined]]);
+    } finally {
+      u.manuals = eski;
+      delete u.showroom_approvals;
+    }
+  });
+
   it("isteğe bağlı üç sütunun hiçbiri yoksa (eski veritabanı) her birini ayrı denemede çıkarıp veriyi yine okur", async () => {
     const eksikler = ["target_locales", "declaration_url", "gtin"];
     let deneme = 0;

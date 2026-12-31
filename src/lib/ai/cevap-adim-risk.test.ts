@@ -11,12 +11,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChunkRecord, ChunkStore } from "./store";
 
-/** Örnek makine paketi (tr/en/de): kaynak olarak riskli olmayan "Günlük temizlik" bölümü (c0) gösterilir. */
+/** Örnek makine paketi (tr/en/de): kaynak olarak riskli olmayan tek bölüm, "Kontrol paneli menüsü" (c0) gösterilir. */
 function paket(dil: Locale, c0Metni?: string): { store: ChunkStore; soru: string } {
   const p = JSON.parse(readFileSync(join(process.cwd(), `musteriler/ornek-makine/pk-200/islenmis/paket.${dil}.json`), "utf8"));
   const chunks: ChunkRecord[] = p.parcalar.map((c: { sayfaBaslangic: number; baslik: string; risk: boolean; metin: string }, i: number) => ({
     id: `c${i}`, pageStart: c.sayfaBaslangic, sectionTitle: c.baslik, isRisk: c.risk, content: c.metin,
   }));
+  chunks.unshift(...chunks.splice(chunks.findIndex((c) => !c.isRisk), 1));
+  chunks.forEach((c, i) => (c.id = `c${i}`));
   if (chunks[0].isRisk) throw new Error("c0 riskli olmamalı");
   // Kılavuz bu adımı anlatıyormuş gibi (riskli işaretsiz bölümde): LLM cümlesi dayanak denetiminden geçer ve yayınlanır.
   if (c0Metni) chunks[0] = { ...chunks[0], content: `${chunks[0].content}\n${c0Metni}` };

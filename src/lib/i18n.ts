@@ -78,7 +78,10 @@ type Dict = {
   contactService: string;
   serviceMessage: (product: string, model: string) => string;
   chooseProduct: string;
+  /** Kılavuzu bizde olmayan ya da henüz yayınlanmamış ürün */
   noManual: string;
+  requestManual: string;
+  requestManualMessage: (product: string, model: string) => string;
   /** Sayfa içi kılavuz okuyucu */
   contents: string;
   page: string;
@@ -120,7 +123,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Servise ulaşın",
     serviceMessage: (p, m) => `Merhaba, ${p} (${m}) için servis desteği istiyorum.`,
     chooseProduct: "Ürününüzü seçin",
-    noManual: "Bu ürünün kılavuzu henüz yayında değil.",
+    noManual: "Bu sayfada kullanım kılavuzu yok. Makineyi kullanmadan önce üreticinin kılavuzunu okuyun.",
+    requestManual: "Kılavuzu isteyin",
+    requestManualMessage: (p, m) => `Merhaba, ${p} (${m}) için kullanım kılavuzunu istiyorum.`,
     contents: "İçindekiler",
     page: "Sayfa",
     errorCodes: "Hata kodları",
@@ -158,7 +163,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Contact service",
     serviceMessage: (p, m) => `Hello, I need service support for ${p} (${m}).`,
     chooseProduct: "Choose your product",
-    noManual: "The manual for this product is not published yet.",
+    noManual: "There is no instruction manual on this page. Read the manufacturer’s manual before using the machine.",
+    requestManual: "Request the manual",
+    requestManualMessage: (p, m) => `Hello, I would like to request the instruction manual for ${p} (${m}).`,
     contents: "Contents",
     page: "Page",
     errorCodes: "Error codes",
@@ -196,7 +203,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Service kontaktieren",
     serviceMessage: (p, m) => `Hallo, ich benötige Service-Unterstützung für ${p} (${m}).`,
     chooseProduct: "Wählen Sie Ihr Produkt",
-    noManual: "Die Anleitung zu diesem Produkt ist noch nicht veröffentlicht.",
+    noManual: "Auf dieser Seite gibt es keine Betriebsanleitung. Lesen Sie vor der Benutzung der Maschine die Betriebsanleitung des Herstellers.",
+    requestManual: "Betriebsanleitung anfordern",
+    requestManualMessage: (p, m) => `Hallo, ich möchte die Betriebsanleitung für ${p} (${m}) anfordern.`,
     contents: "Inhalt",
     page: "Seite",
     errorCodes: "Fehlercodes",
@@ -234,7 +243,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Contacter le service",
     serviceMessage: (p, m) => `Bonjour, j’ai besoin d’une assistance technique pour ${p} (${m}).`,
     chooseProduct: "Choisissez votre produit",
-    noManual: "La notice de ce produit n’est pas encore publiée.",
+    noManual: "Cette page ne contient pas de notice d’instructions. Lisez la notice du fabricant avant d’utiliser la machine.",
+    requestManual: "Demander la notice",
+    requestManualMessage: (p, m) => `Bonjour, je souhaite recevoir la notice d’instructions de ${p} (${m}).`,
     contents: "Sommaire",
     page: "Page",
     errorCodes: "Codes d’erreur",
@@ -272,7 +283,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Contatta l’assistenza",
     serviceMessage: (p, m) => `Buongiorno, ho bisogno di assistenza per ${p} (${m}).`,
     chooseProduct: "Scelga il prodotto",
-    noManual: "Il manuale di questo prodotto non è ancora pubblicato.",
+    noManual: "In questa pagina non è presente il manuale di istruzioni. Leggere il manuale del costruttore prima di utilizzare la macchina.",
+    requestManual: "Richiedi il manuale",
+    requestManualMessage: (p, m) => `Buongiorno, vorrei ricevere il manuale di istruzioni di ${p} (${m}).`,
     contents: "Indice",
     page: "Pagina",
     errorCodes: "Codici di errore",
@@ -310,7 +323,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "Contactar con el servicio",
     serviceMessage: (p, m) => `Hola, necesito asistencia técnica para ${p} (${m}).`,
     chooseProduct: "Elija su producto",
-    noManual: "El manual de este producto aún no está publicado.",
+    noManual: "En esta página no hay manual de instrucciones. Lea el manual del fabricante antes de utilizar la máquina.",
+    requestManual: "Solicitar el manual",
+    requestManualMessage: (p, m) => `Hola, quisiera solicitar el manual de instrucciones de ${p} (${m}).`,
     contents: "Índice",
     page: "Página",
     errorCodes: "Códigos de error",
@@ -348,7 +363,9 @@ export const dict: Record<SayfaDili, Dict> = {
     contactService: "تواصل مع مركز الخدمة",
     serviceMessage: (p, m) => `مرحبًا، أحتاج إلى دعم فني للمنتج ${p} (${m}).`,
     chooseProduct: "اختر منتجك",
-    noManual: "لم يُنشر دليل هذا المنتج بعد.",
+    noManual: "لا يوجد دليل استخدام في هذه الصفحة. اقرأ دليل الشركة المصنّعة قبل استخدام الآلة.",
+    requestManual: "اطلب الدليل",
+    requestManualMessage: (p, m) => `مرحبًا، أود الحصول على دليل الاستخدام للمنتج ${p} (${m}).`,
     contents: "المحتويات",
     page: "صفحة",
     errorCodes: "رموز الخطأ",

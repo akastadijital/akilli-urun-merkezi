@@ -12,8 +12,8 @@
   },
   "kilavuz": {
     "dil": "tr",
-    "revizyon": "Rev. 1.1 (ÖRNEK)",
-    "yayinTarihi": "2026-12-08",
+    "revizyon": "Rev. 1.2 (ÖRNEK)",
+    "yayinTarihi": "2026-12-31",
     "pdfUrl": "https://ornek.test/pk-200-kilavuz-tr.pdf"
   },
   "parcalar": [
@@ -23,8 +23,7 @@
       "sayfaBitis": 8,
       "metin": "ÖRNEK METİN. Vardiya sonunda bant yüzeyini nemli bezle silin. Çözücü veya aşındırıcı temizleyici kullanmayın. Temizlikten önce makinenin tamamen durduğundan emin olun.",
       "parcaEtiketi": "konveyor",
-      "risk": false,
-      "riskGozdenGecirildi": "yapay-zeka"
+      "risk": true
     },
     {
       "baslik": "ÖRNEK: Basınç sensörü bakımı",
@@ -73,14 +72,14 @@
       "kod": "E-12",
       "anlam": "Bant sıkışması",
       "olasiNeden": "Bant üzerinde ürün kalıntısı veya yanlış ürün boyu",
-      "cozumAdimlari": "Makineyi durdurun ve enerjiyi kilitleyin (LOTO); kalıntıyı temizleyin; bandı elle çevirerek kontrol edin; kilidi kaldırıp yeniden başlatın.",
+      "cozumAdimlari": "Makineyi durdurun ve enerjiyi kilitleyin (LOTO); kalıntıyı temizleyin; bandı elle çevirerek serbest kaldığını kontrol edin; kilidi ancak herkes uzaklaştıktan sonra kaldırıp yeniden başlatın; hata tekrar ederse yetkili servisi arayın.",
       "sayfa": 20
     },
     {
       "kod": "E-07",
       "anlam": "Isıtıcı sıcaklığı sınırı aştı",
       "olasiNeden": "Sıcaklık sensörü arızası veya yetersiz soğutma",
-      "cozumAdimlari": "Soğumasını bekleyin; alarmı sıfırlayın; sürerse yetkili teknisyene başvurun.",
+      "cozumAdimlari": "Isıtıcı soğuyana kadar sıcak yüzeylere dokunmayın; soğuduktan sonra kontrol panelinden alarmı sıfırlayın; alarm sürerse yetkili teknisyene başvurun.",
       "sayfa": 21
     }
   ]

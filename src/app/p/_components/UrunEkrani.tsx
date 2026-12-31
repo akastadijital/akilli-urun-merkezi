@@ -137,6 +137,45 @@ export function UrunEkrani({
     );
   }
 
+  const guvenlikKutusu = (
+    <div className="rounded-md border border-danger/30 bg-danger/[0.04] p-3">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-danger">
+        <Ikon ad="uyari" />
+        {t.safetyHead}
+      </p>
+      <p className="mt-1.5 text-sm leading-relaxed">{t.safetyGeneral}</p>
+      {manual && (
+        <a
+          href={dosya(manual, "guvenlik")}
+          target="_blank"
+          rel="noopener"
+          data-testid="guvenlik-foyu"
+          className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2"
+        >
+          {t.safetySheet}
+        </a>
+      )}
+    </div>
+  );
+  // Yalnız 3D/AR ürünü ya da kılavuzu henüz yayınlanmamış ürün: kullanıcı kılavuzsuz kaldığını bilsin, üreticiden isteyebilsin.
+  const kilavuzIstegi = encodeURIComponent(t.requestManualMessage(product.name, product.model));
+  const kilavuzIsteHref = company?.serviceWhatsapp
+    ? `https://wa.me/${company.serviceWhatsapp.replace(/\D/g, "")}?text=${kilavuzIstegi}`
+    : company?.serviceEmail
+      ? `mailto:${company.serviceEmail}?subject=${encodeURIComponent(`${t.requestManual}: ${product.model}`)}&body=${kilavuzIstegi}`
+      : null;
+  const kilavuzYok = (
+    <div role="note" data-testid="kilavuz-yok" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <p className="font-semibold">{t.noManual}</p>
+      {kilavuzIsteHref && (
+        <TalepBaglantisi href={kilavuzIsteHref} tur="servis" productSlug={product.slug} locale={dil} kaydet={!demo} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">
+          {t.requestManual}
+        </TalepBaglantisi>
+      )}
+    </div>
+  );
+  const yalniz3d = !demo && product.manuals.length === 0 && model !== null;
+
   const kilavuz = (
     <>
       <section aria-labelledby="manual" className="flex flex-col gap-4 px-4 pt-3 pb-5">
@@ -152,30 +191,13 @@ export function UrunEkrani({
             {t.manualOtherLanguage(dilAdi(kilavuzDili, dil))}
           </p>
         )}
-        <div className="rounded-md border border-danger/30 bg-danger/[0.04] p-3">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-danger">
-            <Ikon ad="uyari" />
-            {t.safetyHead}
-          </p>
-          <p className="mt-1.5 text-sm leading-relaxed">{t.safetyGeneral}</p>
-          {manual && (
-            <a
-              href={dosya(manual, "guvenlik")}
-              target="_blank"
-              rel="noopener"
-              data-testid="guvenlik-foyu"
-              className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2"
-            >
-              {t.safetySheet}
-            </a>
-          )}
-        </div>
+        {guvenlikKutusu}
         {manual ? (
           <KilavuzOkuyucu {...okuyucu} adres={dosya(manual, "json")} revizyon={manual.revision} olcumSlug={demo ? undefined : product.slug} />
         ) : demo?.kilavuz ? (
           <KilavuzOkuyucu {...okuyucu} hazir={demo.kilavuz.icerik} revizyon={demo.kilavuz.icerik.revizyon} />
         ) : (
-          <p className="text-sm text-fg-muted">{t.noManual}</p>
+          kilavuzYok
         )}
         {belgeler.length > 0 && (
           <div>
@@ -294,6 +316,12 @@ export function UrunEkrani({
         )}
       </header>
 
+      {yalniz3d && (
+        <div className="flex flex-col gap-3 px-4 pb-3">
+          {kilavuzYok}
+          {guvenlikKutusu}
+        </div>
+      )}
       <UrunSekmeleri
         productSlug={product.slug}
         kaynakDili={kaynakDili}
@@ -302,7 +330,7 @@ export function UrunEkrani({
         dilElle={dilElle}
         diller={sayfaDilleri.map((kod) => ({ kod, ad: dilAdi(kod, kod) }))}
         baslangic={sekme}
-        yalniz3d={!demo && product.manuals.length === 0 && model !== null}
+        yalniz3d={yalniz3d}
         model={model && bayi ? { ...model, iletisim: { whatsapp: bayi.whatsapp, email: bayi.eposta } } : model}
         bayi={bayi?.kod ?? null}
         urunAdi={`${product.name} ${product.model}`}

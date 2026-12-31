@@ -11,6 +11,7 @@ import { Yok } from "../_panel/Parcalar";
 import { BeyanFormu } from "./BeyanFormu";
 import { GtinFormu } from "./GtinFormu";
 import { HedefDilFormu } from "./HedefDilFormu";
+import { KilavuzsuzUrunler } from "./KilavuzsuzUrunler";
 import { ACIKLAMA, CIZGI, H1, H2, SAYFA, SOLUK, YER_TUTUCU } from "../_panel/stil";
 
 export const metadata: Metadata = { title: "Panel · Uyum", robots: { index: false, follow: false } };
@@ -53,7 +54,7 @@ export default function UyumSayfasi({ searchParams }: { searchParams: Promise<{ 
 
 async function veriGetir(firma?: string): Promise<UyumGirdisi[] | null> {
   const db = getServiceSupabase();
-  if (db) return supabaseUyumGirdileri(db, firma ? { firma } : {});
+  if (db) return supabaseUyumGirdileri(db, { kilavuzsuzlar: true, ...(firma ? { firma } : {}) });
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return ornekUyumGirdileri().filter((g) => !firma || g.firma.slug === firma);
   return null;
 }
@@ -74,7 +75,8 @@ async function Icerik({ searchParams }: { searchParams: Promise<{ firma?: string
 
   // Yalnızca gerçek veritabanında yazılabilir (örnek veride form gösterilmez).
   const yazilabilir = getServiceSupabase() !== null;
-  const sonuclar = girdiler.map((g) => ({ g, s: uyumDenetle(g) }));
+  const kilavuzsuz = girdiler.filter((g) => g.kilavuzsuz);
+  const sonuclar = girdiler.filter((g) => !g.kilavuzsuz).map((g) => ({ g, s: uyumDenetle(g) }));
   const toplam = { tamam: 0, uyari: 0, eksik: 0 } as Record<UyumDurumu, number>;
   for (const { s } of sonuclar) toplam[s.genel]++;
 
@@ -87,8 +89,10 @@ async function Icerik({ searchParams }: { searchParams: Promise<{ firma?: string
       )}
       <p className={`text-sm ${SOLUK}`}>
         {sonuclar.length} ürün · {toplam.tamam} tamam · {toplam.uyari} gözden geçir · {toplam.eksik} eksik ·{" "}
+        {kilavuzsuz.length > 0 ? `${kilavuzsuz.length} denetlenmedi · ` : ""}
         denetim tarihi: {bugunTr()}
       </p>
+      {kilavuzsuz.length > 0 && <KilavuzsuzUrunler girdiler={kilavuzsuz} />}
       {sonuclar.map(({ g, s }) => (
         <section key={g.urun.slug} aria-labelledby={`u-${g.urun.slug}`} data-testid="uyum-urun" className="break-inside-avoid">
           <div className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b ${CIZGI} pb-2`}>
