@@ -786,6 +786,7 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     const p1 = ornekPaket();
     const p2 = ornekPaket();
     p2.kilavuz.revizyon = "Rev. 2.0";
+    const KANIT = "Kanıt: E-posta, 2026-12-08. Firma klasöründe duruyor";
     const yg = (p: Paket, not?: string) => ({
       urunSlug: p.urun.slug,
       dil: p.kilavuz.dil,
@@ -797,14 +798,14 @@ describe("çekirdek kılavuz fonksiyonları (A): kilavuz_aktar, kilavuz_yayinla"
     const fn = await yeniDb();
     try {
       await sql.exec(aktarimSql(p1));
-      await sql.exec(yayinSql(yg(p1, "ok")));
+      await sql.exec(yayinSql(yg(p1, KANIT)));
       await sql.exec(aktarimSql(p2));
-      await sql.exec(yayinSql(yg(p2)));
+      await sql.exec(yayinSql(yg(p2, KANIT)));
 
       await aktar(fn, p1);
-      expect((await yayinla(fn, p1, "A. Teknik", "ok")).rows[0].r.eskiyen).toBe(0);
+      expect((await yayinla(fn, p1, "A. Teknik", KANIT)).rows[0].r.eskiyen).toBe(0);
       await aktar(fn, p2);
-      expect((await yayinla(fn, p2, "A. Teknik")).rows[0].r.eskiyen).toBe(1);
+      expect((await yayinla(fn, p2, "A. Teknik", KANIT)).rows[0].r.eskiyen).toBe(1);
 
       const a = await durum(sql);
       expect(await durum(fn)).toEqual(a);
@@ -1305,7 +1306,7 @@ describe("teslim kaydı (A): deliveries", () => {
       insert into products (company_id, slug, name, model) select id, 'teslim-urun', 'Dolum', 'D-1' from companies where slug = 'teslim-firma'`);
     await db.exec(kilavuz("draft", "r1"));
     await db.exec(kilavuz("draft", "r2"));
-    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'Üretici' from manuals where revision = 'r1' and product_id = (select id from products where slug = 'teslim-urun');
+    await db.exec(`insert into approvals (manual_id, approved_by) select id, 'TEST' from manuals where revision = 'r1' and product_id = (select id from products where slug = 'teslim-urun');
       update manuals set status = 'published' where revision = 'r1' and product_id = (select id from products where slug = 'teslim-urun')`);
   });
 

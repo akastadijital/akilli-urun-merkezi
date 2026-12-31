@@ -5,10 +5,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { IstekOzeti } from "@/modules/onay/deposu";
+import { panelEngeli } from "@/modules/onay/engel";
 import { onaylayanMetni } from "@/modules/kurulum/onay";
 import { BAGLANTI, MUREKKEP, SOLUK, YUZEY } from "../../_panel/stil";
 import { onayBaglantisiOlustur, yayinla } from "../eylemler";
-import { KanitAlanlari } from "./KanitAlanlari";
+import { KanitAlanlari, PanelKapali } from "./KanitAlanlari";
 import { ANA_DUGME, Alan, Dugmeler, GIRDI, GenelHata, alanAria, useFormGonder } from "./alanlar";
 
 export function OnayAdimi({
@@ -36,6 +37,15 @@ export function OnayAdimi({
   const [ad, setAd] = useState("");
   const [unvan, setUnvan] = useState("");
   const h = durum.hatalar;
+  const engel = istek && panelEngeli(istek);
+  if (engel) {
+    return (
+      <div className="mt-8 flex max-w-xl flex-col gap-8">
+        <OnayBaglantisi firma={firma} urun={urun} guncelleme={guncelleme} kunye={kunye} istek={istek} siteVar={siteVar} />
+        <PanelKapali engel={engel} />
+      </div>
+    );
+  }
   return (
     <div className="mt-8 flex max-w-xl flex-col gap-8">
       <OnayBaglantisi firma={firma} urun={urun} guncelleme={guncelleme} kunye={kunye} istek={istek} siteVar={siteVar} />

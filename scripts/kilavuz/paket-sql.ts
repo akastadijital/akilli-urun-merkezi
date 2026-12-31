@@ -28,7 +28,7 @@ import { karneCikar, karneMarkdown } from "../../src/lib/manual/karne";
 import { pdfSayfalari } from "../../src/lib/manual/pdf-oku";
 import { createClaudeProvider } from "../../src/lib/ai/provider";
 import { aktarimSql, denetle, yayinSql } from "../../src/lib/manual/paket";
-import { onayKaniti } from "../../src/lib/onay-kaniti";
+import { kanitNotuGecerli } from "../../src/lib/onay-kaniti";
 import { testOnayiMi } from "../../src/lib/test-onayi";
 import { demoBitisDenetle } from "../../src/lib/tarih";
 
@@ -155,7 +155,7 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   const revizyon = arg(rest, "revizyon");
   const onaylayan = arg(rest, "onaylayan");
   const not = arg(rest, "not");
-  if (!urunSlug || !dil || !revizyon || !onaylayan || (!testOnayiMi(onaylayan, null) && !onayKaniti(onaylayan, not))) {
+  if (!urunSlug || !dil || !revizyon || !onaylayan || (!testOnayiMi(onaylayan, null) && !kanitNotuGecerli(not))) {
     console.error('yayinla için --urun, --dil, --revizyon ve --onaylayan gerekli (üretici onayı olmadan yayın yok). TEST dışında --not "Kanıt: <nasıl>, <tarih>. <nerede duruyor>" da gerekir.');
     process.exit(2);
   }

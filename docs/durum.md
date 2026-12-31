@@ -22,6 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
+| A | /denetle bulguları: onay, yedek ve saklama, metinler | a/onay-veritabani, a/yedek-tam, a/metin-kucukler | supabase/migrations, src/modules/yedek, src/modules/onay, src/lib/uyum, site ve gizlilik metni, barindirma | 2026-12-31 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

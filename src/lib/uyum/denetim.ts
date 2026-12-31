@@ -19,6 +19,8 @@ export interface UyumKilavuzu {
   onayNotu?: string | null;
   /** Onay zamanı (ISO) */
   onayZamani?: string | null;
+  /** Onay, üreticinin kendi onay bağlantısı kaydına bağlı (approvals.request_id). */
+  onayBaglantisi?: boolean;
   parcaSayisi: number;
   riskliParca: number;
 }
@@ -83,7 +85,7 @@ export function uyumDenetle(g: UyumGirdisi): UyumSonucu {
   {
     const onaysiz = yayinda.filter((k) => !k.onaylayan?.trim());
     const test = yayinda.filter((k) => k.onaylayan && testOnayiMi(k.onaylayan, k.onayNotu));
-    const kanitsiz = yayinda.filter((k) => !onayKaniti(k.onaylayan, k.onayNotu));
+    const kanitsiz = yayinda.filter((k) => !onayKaniti({ not: k.onayNotu, baglanti: k.onayBaglantisi === true }));
     m.push({
       kod: "onay",
       baslik: "Yayındaki kılavuz üretici tarafından onaylı",

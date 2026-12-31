@@ -58,7 +58,8 @@ import { firmaFormuDenetle, kilavuzFormuDenetle, urunFormuDenetle, type AlanHata
 import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
 import { kanitDenetle, kanitMetni } from "@/lib/onay-kaniti";
 import { istanbulBugun } from "@/modules/olcum/huni";
-import { istekOlustur } from "@/modules/onay/deposu";
+import { istekDurumu, istekOlustur } from "@/modules/onay/deposu";
+import { panelEngeli } from "@/modules/onay/engel";
 import { jetonUret, onayAdresi } from "@/modules/onay/jeton";
 import { paketUyumu } from "@/modules/kurulum/paket-uyum";
 import {
@@ -747,6 +748,9 @@ export async function yayinla(_onceki: FormDurumu, fd: FormData): Promise<FormDu
     const kanit = { kanitYolu: metin(fd, "kanitYolu"), kanitTarihi: metin(fd, "kanitTarihi"), kanit: metin(fd, "kanit") };
     const hatalar = { ...onayDenetle(ad, unvan), ...kanitDenetle(kanit, istanbulBugun(new Date())) };
     if (hataVar(hatalar)) return { hatalar };
+    const istek = await istekDurumu({ urun: once.u.slug, dil: once.kilavuz.dil, revizyon: once.kilavuz.revizyon });
+    const engel = istek.tamam ? panelEngeli(istek.veri) : istek.neden;
+    if (engel) return { hatalar: {}, genel: engel };
     const y = await kilavuzYayinla({
       urun: once.u.slug,
       dil: once.kilavuz.dil,

@@ -63,7 +63,7 @@ describe("paket aktarımı ve yayını", () => {
   it("onay kaydı olmadan yayın SQL'i üretilemez; üretilince onay + yayın + eskiyi 'superseded' yapar", async () => {
     expect(() => yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: REV, onaylayan: "" })).toThrow();
     await db.exec(
-      yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: REV, onaylayan: "Ayşe Yılmaz (Teknik Sorumlu)", not: "ilk onay" }),
+      yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: REV, onaylayan: "Ayşe Yılmaz (Teknik Sorumlu)", not: "Kanıt: E-posta, 2026-12-08. Firma klasöründe duruyor" }),
     );
     expect(await n("select count(*) n from approvals where approved_by <> 'Örnek Üretici (seed)'")).toBe(1);
     expect(await n(`select count(*) n from manuals where revision = '${REV}' and status = 'published'`)).toBe(1);
@@ -79,7 +79,7 @@ describe("paket aktarımı ve yayını", () => {
     await expect(db.exec(aktarimSql(paket))).rejects.toThrow(/yayınlanmış|yeni revizyon/i);
     await db.exec("rollback"); // hata işlemi iptal etti (SQL Editor her çalıştırmayı ayrı işlem yapar)
     await expect(
-      db.exec(yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: REV, onaylayan: "x" })),
+      db.exec(yayinSql({ urunSlug: "pk-200", dil: "tr", revizyon: REV, onaylayan: "TEST" })),
     ).rejects.toThrow(/Taslak kılavuz bulunamadı/);
     await db.exec("rollback");
     expect(await n("select count(*) n from approvals where approved_by <> 'Örnek Üretici (seed)'")).toBe(1);

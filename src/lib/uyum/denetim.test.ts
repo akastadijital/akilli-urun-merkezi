@@ -8,6 +8,7 @@ const kilavuz = (o: Partial<UyumKilavuzu> = {}): UyumKilavuzu => ({
   durum: "published",
   pdfUrl: "https://cdn.ornek.test/k.pdf",
   onaylayan: "Ayşe Yılmaz, Teknik Müdür (onay bağlantısıyla)",
+  onayBaglantisi: true,
   parcaSayisi: 40,
   riskliParca: 6,
   ...o,
@@ -52,11 +53,12 @@ describe("uyumDenetle (2023/1230)", () => {
     expect(t.aciklama).toContain("Türkçe");
   });
 
-  it("onayın kanıtı yoksa uyarı; onay bağlantısı ya da kanıt notu yeter", () => {
-    const onay = (onaylayan: string, onayNotu: string | null) => madde({ ...tam, kilavuzlar: [kilavuz({ onaylayan, onayNotu })] }, "onay");
+  it("onayın kanıtı yoksa uyarı; onay bağlantısı kaydı ya da kanıt notu yeter, ada yazılan söz yetmez", () => {
+    const onay = (onaylayan: string, onayNotu: string | null, onayBaglantisi = false) => madde({ ...tam, kilavuzlar: [kilavuz({ onaylayan, onayNotu, onayBaglantisi })] }, "onay");
     expect(onay("Ali Veli, Müdür", null)).toMatchObject({ durum: "uyari", aciklama: expect.stringContaining("Kanıtı kayıtlı olmayan onay") });
     expect(onay("Ali Veli, Müdür", "Kanıt: E-posta, 2026-12-30. Firma klasöründe").durum).toBe("tamam");
-    expect(onay("Ali Veli, Müdür (onay bağlantısıyla)", null).durum).toBe("tamam");
+    expect(onay("Ali Veli, Müdür (onay bağlantısıyla)", null, true).durum).toBe("tamam");
+    expect(onay("Ali Veli, Müdür (onay bağlantısıyla)", null).durum).toBe("uyari");
   });
 
   it("küçük harfli ya da yalnızca notta yazılmış TEST onayı da üretici onayı sayılmaz", () => {

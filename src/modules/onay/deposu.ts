@@ -32,6 +32,8 @@ export interface IstekOzeti {
   ad?: string | null;
   unvan?: string | null;
   not?: string | null;
+  /** Şu anki içeriğin reddi (revizyon adı farklı olsa da); yoksa null. Alan hiç yoksa migration 20270107090000 uygulanmamıştır. */
+  red?: { zaman: string; ad: string | null; unvan: string | null; not: string | null; revizyon: string } | null;
 }
 
 interface RpcHata {

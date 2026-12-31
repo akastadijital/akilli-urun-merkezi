@@ -9,6 +9,7 @@ const s = vi.hoisted(() => ({
   depo: [] as string[],
   llm: null as unknown,
   anahtar: true,
+  istek: { durum: "yok", red: null } as Record<string, unknown>,
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(s.yetki ? { authorization: s.yetki } : {}) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
@@ -67,6 +68,7 @@ const istemci = {
       p.hataKodlari.forEach((c, i) => s.tablolar.error_codes.push({ id: `${id}-k${i}`, manual_id: id, code: c.kod, meaning: c.anlam, cause: c.olasiNeden ?? null, solution_steps: c.cozumAdimlari ?? null, page: c.sayfa }));
       return { data: { parca: p.parcalar.length, hata_kodu: p.hataKodlari.length }, error: null };
     }
+    if (ad === "onay_istegi_durumu") return { data: s.istek, error: null };
     return { data: ad === "onay_istegi_olustur" ? { id: "i", bitis: "2027-01-05" } : null, error: null };
   },
   storage: {
@@ -195,6 +197,13 @@ describe("çeviri akışı", () => {
     const once = s.rpc.length;
     expect((await ceviriYayinla(BOS, fd({ ad: "Ada", unvan: "Müdür" }))).hatalar).toMatchObject({ kanit: expect.any(String), kanitYolu: expect.any(String), kanitTarihi: expect.any(String) });
     expect(s.rpc.length).toBe(once);
+    // Üretici bu içeriği reddettiyse (ya da migration'sız ortamda son karar redse) yayın fonksiyonu hiç çağrılmaz.
+    for (const i of [{ durum: "open", red: { not: "Bölüm 3" } }, { durum: "rejected", not: "Bölüm 3" }]) {
+      s.istek = i;
+      expect((await ceviriYayinla(BOS, fd({ ad: "Ada", unvan: "Müdür", ...KANIT }))).genel).toMatch(/reddetti.*Bölüm 3/);
+    }
+    expect(s.rpc.some((r) => r.ad === "kilavuz_yayinla")).toBe(false);
+    s.istek = { durum: "rejected", red: null };
     expect(await ceviriYayinla(BOS, fd({ ad: "Ada", unvan: "Müdür", ...KANIT }))).toEqual({ hatalar: {} });
     expect(s.rpc.at(-1)).toMatchObject({
       ad: "kilavuz_yayinla",

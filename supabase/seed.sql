@@ -18,7 +18,7 @@ on conflict (product_id, locale, revision) do nothing;
 
 -- Onay kilidi (migration 20261207140000): yayından önce onay kaydı şart. Örnek veri için sahte onay.
 insert into approvals (manual_id, approved_by, note)
-select m.id, 'Örnek Üretici (seed)', 'Örnek veri onayı; gerçek müşteri onayı değildir'
+select m.id, 'Örnek Üretici (seed)', 'Kanıt: örnek veri, 2026-12-07. Gerçek müşteri onayı değildir'
 from manuals m join products p on p.id = m.product_id
 where p.slug = 'pk-200' and p.company_id = (select id from companies where slug = 'ornek-makine')
   and not exists (select 1 from approvals a where a.manual_id = m.id);

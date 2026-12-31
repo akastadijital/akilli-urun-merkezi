@@ -11,7 +11,7 @@ import { yayinOnegi } from "./disa-aktar";
 import {
   adresleriCevir,
   bosRapor,
-  geriYuklemeNotu,
+  asilOnay,
   kilavuzSirasi,
   TAS_PLAKA_ALANLARI,
   yedekDenetle,
@@ -33,6 +33,10 @@ const hataMetni = (e: unknown): string => {
   const m = (e as { message?: unknown } | null)?.message;
   return typeof m === "string" && m ? m : "bilinmeyen hata";
 };
+
+/** asil_tarih'i tanımayan (eski) veritabanında onay geri yükleme gününe yazılmaz: kılavuz taslak kalır, nedeni raporda. */
+const onayHatasi = (e: { code?: string }) =>
+  e.code === "PGRST202" ? new Error("taslak eklendi, yayınlanmadı: migration uygulanmamış (20270107090000_core_onay_veritabani)") : e;
 
 /** Zip'i açar; yedek.json'u ve dosyaları döndürür. Hatalı/bomba zip için Türkçe neden. */
 export function zipAc(
@@ -339,15 +343,17 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
       if (a.error) throw a.error;
       if (yol2 !== "taslak") {
         if (!k.onay) throw new Error("onay kaydı yok");
+        const asil = asilOnay(k.onay);
         if (yol2 === "yayinla") {
           const y = await sb.rpc("kilavuz_yayinla", {
             urun: u.slug,
             dil,
             revizyon: rev,
             onaylayan: k.onay.onaylayan,
-            not_: geriYuklemeNotu(k.onay),
+            not_: asil.not,
+            asil_tarih: asil.tarih,
           });
-          if (y.error) throw y.error;
+          if (y.error) throw onayHatasi(y.error);
         } else {
           // Eski sürüm: onay kaydı + "superseded"; hedefteki yayına dokunulmaz.
           const o = await sb.rpc("kilavuz_eskit", {
@@ -355,9 +361,10 @@ async function kilavuzlariEkle(sb: SupabaseClient, urunId: string, firmaSlug: st
             dil,
             revizyon: rev,
             onaylayan: k.onay.onaylayan,
-            not_: geriYuklemeNotu(k.onay),
+            not_: asil.not,
+            asil_tarih: asil.tarih,
           });
-          if (o.error) throw o.error;
+          if (o.error) throw onayHatasi(o.error);
         }
       }
       r.kilavuzYeni++;

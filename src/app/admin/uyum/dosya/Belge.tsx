@@ -90,7 +90,7 @@ export function UyumBelgesi({ g, kok }: { g: UyumGirdisi; kok: string | null }) 
                 <span className={SOLUK}>
                   {" "}
                   · onaylayan: {k.onaylayan}
-                  {k.onayZamani ? `, ${tarih(k.onayZamani)}` : ""} · {onayKaniti(k.onaylayan, k.onayNotu) ?? "Kanıt kayıtlı değil"}
+                  {k.onayZamani ? `, ${tarih(k.onayZamani)}` : ""} · {onayKaniti({ not: k.onayNotu, baglanti: k.onayBaglantisi === true }) ?? "Kanıt kayıtlı değil"}
                 </span>
               )}
             </li>

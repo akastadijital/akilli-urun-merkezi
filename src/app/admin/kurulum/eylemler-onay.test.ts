@@ -12,12 +12,12 @@ vi.mock("@/modules/kurulum/cekirdek", async (o) => ({
   kilavuzDurumu: async () => ({ durum: "var", veri: "draft" }),
   kilavuzYayinla: d.yayin,
 }));
-const d = vi.hoisted(() => ({ taslak: null as unknown, istek: vi.fn(), yayin: vi.fn() }));
+const d = vi.hoisted(() => ({ taslak: null as unknown, istek: vi.fn(), yayin: vi.fn(), durum: vi.fn() }));
 vi.mock("@/modules/kurulum/taslak", async (o) => ({
   ...(await o<typeof import("@/modules/kurulum/taslak")>()),
   taslakOku: async () => ({ durum: "var", veri: d.taslak }),
 }));
-vi.mock("@/modules/onay/deposu", () => ({ istekOlustur: d.istek }));
+vi.mock("@/modules/onay/deposu", () => ({ istekOlustur: d.istek, istekDurumu: d.durum }));
 
 import { onayBaglantisiOlustur, yayinla } from "./eylemler";
 
@@ -49,6 +49,7 @@ beforeEach(() => {
   vi.stubEnv("ADMIN_KULLANICI", "admin");
   vi.stubEnv("ADMIN_PAROLA", "parola");
   d.istek.mockReset();
+  d.durum.mockResolvedValue({ tamam: true, veri: { durum: "yok", red: null } });
   d.istek.mockResolvedValue({ tamam: true, veri: { bitis: "2026-12-22T10:00:00.000Z" } });
 });
 
@@ -93,5 +94,15 @@ describe("yayinla: onay başka yoldan alındıysa kanıt zorunlu", () => {
     expect(d.yayin).not.toHaveBeenCalled();
     await yayinla({ hatalar: {} }, onay({ kanitYolu: "Toplantı", kanitTarihi: "2026-12-01", kanit: "Tutanak firma klasöründe" }));
     expect(d.yayin).toHaveBeenCalledWith(expect.objectContaining({ not: "Kanıt: Toplantı, 2026-12-01. Tutanak firma klasöründe" }));
+  });
+  it("üretici bu içeriği reddettiyse ya da istek okunamıyorsa yayınlanmaz", async () => {
+    d.taslak = taslak(urun());
+    d.yayin.mockClear();
+    const g = onay({ kanitYolu: "Toplantı", kanitTarihi: "2026-12-01", kanit: "Tutanak firma klasöründe" });
+    d.durum.mockResolvedValue({ tamam: true, veri: { durum: "open", red: { not: "Bölüm 3 yanlış" } } });
+    expect((await yayinla({ hatalar: {} }, g)).genel).toMatch(/reddetti.*Bölüm 3 yanlış/);
+    d.durum.mockResolvedValue({ tamam: false, neden: "Veritabanına ulaşılamadı" });
+    expect((await yayinla({ hatalar: {} }, g)).genel).toBe("Veritabanına ulaşılamadı");
+    expect(d.yayin).not.toHaveBeenCalled();
   });
 });
