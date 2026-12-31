@@ -128,13 +128,16 @@ function taklit(db: PGlite, ad: string): Ortam {
   return { db, sb: sb as unknown as SupabaseClient, depo, onek };
 }
 
-async function kur(ad: string): Promise<Ortam> {
+let sablon: PGlite;
+/** Migration'lı boş veritabanı bir kez kurulur, ortamlar onun kopyasıdır. */
+async function sablonKur() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec("create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;");
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort())
     await db.exec(readFileSync(join(dir, f), "utf8").replace(/create extension if not exists vector;/g, "").replace(/vector\(\d+\)/g, "text").replace(/^create index .* using hnsw .*;$/gm, ""));
-  return taklit(db, ad);
+  return db;
 }
+const kur = async (ad: string): Promise<Ortam> => taklit((await sablon.clone()) as PGlite, ad);
 
 /** Yedeğe giren her tabloda en az bir kayıt. */
 async function doldur(o: Ortam) {
@@ -215,6 +218,7 @@ let a: Ortam;
 let hedef: Ortam;
 let dolu: Awaited<ReturnType<typeof yedekOlustur>>;
 beforeAll(async () => {
+  sablon = await sablonKur();
   a = await kur("kaynak");
   await doldur(a);
   dolu = await yedekOlustur(a.sb, true);
@@ -224,6 +228,7 @@ beforeEach(async () => {
   hedef = await kur("hedef");
 }, 60_000);
 afterAll(async () => {
+  await sablon.close();
   await a.db.close();
   await hedef.db.close();
 });
