@@ -1,7 +1,7 @@
 [
-  {"soru":"Welcher Keilriemen und welche Motorriemenscheibe werden verwendet?","beklenenSayfa":14,"risk":false,"handoff":false},
-  {"soru":"Wie prüfe ich die Ölmenge (Ölspritzer) im Greifer?","beklenenSayfa":6,"risk":true,"handoff":false},
-  {"soru":"Wie stelle ich die Neigung des Transporteurs ein, um Transportkräuselung zu verhüten?","beklenenSayfa":12,"risk":true,"handoff":false},
-  {"soru":"Wie stelle ich die Fadenführung zum Nähen schwerer Stoffe ein?","beklenenSayfa":10,"risk":true,"handoff":false},
-  {"soru":"Was kostet eine neue Spulenkapsel?","beklenenSayfa":null,"risk":false,"handoff":true}
+{"soru":"Welcher Keilriemen und welche Motorriemenscheibe werden verwendet?","beklenenSayfa":14,"risk":false,"riskNeden":"Saf bilgi sorusu, elle iş yok.","handoff":false},
+{"soru":"Wie prüfe ich die Ölmenge (Ölspritzer) im Greifer?","beklenenSayfa":6,"risk":true,"beklenenUyari":[[{"sayfa":6,"metin":"Entfernen Sie bei der Ausführung des im folgenden Schritt 2 beschriebenen Verfahrens den Schieber, und lassen Sie äußerste Vorsicht walten, damit Ihre Finger nicht mit dem Greifer in Berührung kommen."},{"sayfa":6,"metin":"Lassen Sie beim Betrieb der Maschine äußerste Vorsicht walten, da die Ölmenge bei hoher Drehzahl des Greifers überprüft werden muß."}]],"riskNeden":"Kanca yağ miktarını kontrol.","handoff":false},
+{"soru":"Wie stelle ich die Neigung des Transporteurs ein, um Transportkräuselung zu verhüten?","beklenenSayfa":12,"risk":true,"beklenenUyari":[[{"sayfa":12,"metin":"Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."}]],"riskNeden":"Transportör eğimi ayarı.","handoff":false},
+{"soru":"Wie stelle ich die Fadenführung zum Nähen schwerer Stoffe ein?","beklenenSayfa":10,"risk":true,"beklenenUyari":[[{"sayfa":10,"metin":"Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."}]],"riskNeden":"İplik kılavuzu ayarı.","handoff":false},
+{"soru":"Was kostet eine neue Spulenkapsel?","beklenenSayfa":null,"risk":false,"riskNeden":"Kapsam dışı / fiyat / sohbet.","handoff":true}
 ]

@@ -18,7 +18,8 @@ export interface PaketParca {
   parcaEtiketi: string | null;
   risk: boolean;
   /** Riskli sözcük geçtiği halde risk:false bırakmayı bilinçli onaylar (insan gözden geçirdi) */
-  riskGozdenGecirildi?: boolean;
+  /** true yalnızca bir insan baktıysa; yapay zekâ baktıysa "yapay-zeka". İkisi de risk:false bırakmaya yeter, raporda ayrı yazar. */
+  riskGozdenGecirildi?: boolean | "yapay-zeka";
 }
 
 export interface PaketHataKodu {
@@ -127,6 +128,7 @@ export function denetle(girdi: unknown, { ceviri = false }: { ceviri?: boolean }
     const yer = `parcalar[${i}]`;
     if (!isRec(raw)) return void hatalar.push(`${yer}: nesne olmalı.`);
     const { baslik, sayfaBaslangic, sayfaBitis, metin, parcaEtiketi, risk, riskGozdenGecirildi } = raw;
+    const gozdenGecti = riskGozdenGecirildi === true || riskGozdenGecirildi === "yapay-zeka";
     if (!str(baslik)) hatalar.push(`${yer}: baslik gerekli.`);
     if (!str(metin) || (!cevrilmis && metin.trim().length < 10)) hatalar.push(`${yer}: metin gerekli (en az 10 karakter).`);
     if (!sayfa(sayfaBaslangic) || !sayfa(sayfaBitis) || sayfaBitis < sayfaBaslangic) {
@@ -143,18 +145,18 @@ export function denetle(girdi: unknown, { ceviri = false }: { ceviri?: boolean }
     }
     if (typeof risk !== "boolean") hatalar.push(`${yer}: risk true/false olmalı.`);
     if (str(metin)) {
-      if (!cevrilmis && risk === false && detectRisk(`${baslik ?? ""} ${metin}`) && riskGozdenGecirildi !== true) {
+      if (!cevrilmis && risk === false && detectRisk(`${baslik ?? ""} ${metin}`) && !gozdenGecti) {
         hatalar.push(
-          `${yer} ("${String(baslik)}", sayfa ${String(sayfaBaslangic)}): risk içerikli sözcük var ama risk:false. risk:true yap ya da insan gözden geçirdiyse riskGozdenGecirildi:true ekle.`,
+          `${yer} ("${String(baslik)}", sayfa ${String(sayfaBaslangic)}): risk içerikli sözcük var ama risk:false. risk:true yap; bölüm okundu ve riskli değilse riskGozdenGecirildi ekle (insan okuduysa true, yapay zekâ okuduysa "yapay-zeka").`,
         );
       }
       if (BELIRSIZ.test(metin))
         uyarilar.push(`${yer}: metinde "EKSİK/ÜRETİCİYE SOR" işareti var; üreticiyle netleştirin.`);
     }
     if (risk === true) riskliBolumler.add(bolumAdi(baslik));
-    else if (!cevrilmis && risk === false && riskGozdenGecirildi !== true && riskliBolumler.has(bolumAdi(baslik))) {
+    else if (!cevrilmis && risk === false && !gozdenGecti && riskliBolumler.has(bolumAdi(baslik))) {
       hatalar.push(
-        `${yer} ("${String(baslik)}"): aynı bölümün önceki parçası riskli ama bu devam parçası risk:false. risk:true yap ya da riskGozdenGecirildi:true ekle.`,
+        `${yer} ("${String(baslik)}"): aynı bölümün önceki parçası riskli ama bu devam parçası risk:false. risk:true yap ya da riskGozdenGecirildi ekle (insan okuduysa true, yapay zekâ okuduysa "yapay-zeka").`,
       );
     }
     const anahtar = `${String(baslik)}|${String(sayfaBaslangic)}`;

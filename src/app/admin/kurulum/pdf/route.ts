@@ -3,8 +3,11 @@
 // kovamızın adres biçimi kabul edilir (açık yönlendirme yok).
 import { imzaliYonlendir, kendiPdfYolu, yayinOneki } from "@/lib/export/pdf-depo";
 import { getServiceSupabase } from "@/lib/supabase";
+import { rotaEngeli } from "../../yetki";
 
 export async function GET(request: Request) {
+  const engel = rotaEngeli(request);
+  if (engel) return engel;
   const sb = getServiceSupabase();
   if (!sb) return Response.json({ error: "unavailable" }, { status: 503 });
   const yol = kendiPdfYolu(new URL(request.url).searchParams.get("adres"), yayinOneki(sb));

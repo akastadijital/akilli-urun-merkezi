@@ -47,12 +47,18 @@ const CEVIRI_OLMADI: Record<Locale, string> = {
   de: "Ich konnte diese Antwort nicht zuverlässig übersetzen. Hier ist der Text in der Sprache der Betriebsanleitung:",
 };
 
+const OZGUN_SATIR: Record<Locale, string> = {
+  tr: "Çevrilemedi, kılavuzun dilinde:",
+  en: "Not translated, in the language of the manual:",
+  de: "Nicht übersetzt, in der Sprache der Betriebsanleitung:",
+};
+
 /** Dilin sabit metinleri; sabit metni olmayan dilde İngilizce. */
 export function sabitMetin(dil: string): SabitMetin {
   if (ekDilMi(dil)) return SABIT[dil];
   const l: Locale = sayfaDiliMi(dil) ? dil : "en";
   // Çevrilmeyen arayüz metinleri İngilizce; uyarı şeridinin başı yine kullanıcının dilinde olur (`cevabiCevir`).
-  return { ...messages[l], hizSiniri: HIZ[l], ceviriOlmadi: CEVIRI_OLMADI[l] };
+  return { ...messages[l], hizSiniri: HIZ[l], ceviriOlmadi: CEVIRI_OLMADI[l], ozgunSatir: OZGUN_SATIR[l] };
 }
 
 /** Kılavuza sorulamadan verilen sabit aktarma cevabı (hız sınırı, arıza). Yabancı dilde risk okunamaz: şüphede uyarı başta. */
@@ -144,7 +150,7 @@ export const CIKIS_SYSTEM = [
   'Keep the order and overlap of actions: "after performing break-in at 2,000 sti/min or less" means first break it in at no more than 2,000, then normal use (Turkish "önce 2.000 veya altında alıştırın, normal kullanıma ondan sonra geçin"); "turn ON the power with the switch held pressed" / "while pressing" means the switch stays pressed at that moment (Turkish "basılı tutarken", never "bastıktan sonra").',
   'Never build a target-language word from an English verb ("sealing" is not Turkish "sealleme": it is "bantlama" for a case sealer, "yapıştırma/mühürleme" elsewhere). "On-board" tools are the ones stored on the machine.',
   'Shop-floor terms: only when a fault is reported (something found or checked), a "blown", "open" or "tripped" circuit breaker has tripped (Turkish "atmış şalter", never "yanmış" or "açık kalmış"; German "ausgelöster Leistungsschalter"); a blown fuse is Turkish "atmış sigorta". When "open" is an action or a required safe state (open the breaker before servicing), it means switched OFF: Turkish "şalteri kapatın" / "şalter kapalı (OFF) konumda", never "şalteri açın"; German "Leistungsschalter ausschalten". A "highway" is any public road (German "öffentliche Straße", not "Autobahn"). "qt"/"qts" is the unit quart: keep the symbol "qt" (e.g. "3 qt"), never convert it, never write "çeyrek" or "litre". Turkish: "wing nut" is "kelebek somun", "stitch length" is "dikiş boyu", the "table insert" or "throat plate" of a saw is "boğaz plakası".',
-  'A line that begins with "The manual warns (page N)" keeps that as a full clause: German "Die Betriebsanleitung warnt (Seite N)", never "Laut Anleitung warnt".',
+  'A line that begins with "The manual warns (page N)" keeps that as a full clause: German "Die Betriebsanleitung warnt (Seite N)", never "Laut Anleitung warnt". A line that begins with "Additional safety warning (not in the original manual PDF" (or the same in another language) must keep that whole statement: this warning is NOT printed in the original manual.',
   "Copy numbers, units, error codes, model names and part numbers exactly, with Western digits (0-9). Do not write a number that is not in the line, and do not write a digit as a word. Keep page references.",
   "Text printed on the machine or shown on its display (button names, menu items) stays as it is, with the translation in parentheses if it helps.",
   "Text between quotation marks is quoted from the manual: translate it too and keep the quotation marks.",
@@ -417,7 +423,11 @@ export async function satirlariCevir(
   return { ceviri: sonuc, kusurlu };
 }
 
-/** Cevap çevirisi: tek satır bile kusurlu kalırsa null (kılavuz dilindeki metin gösterilir). */
+/**
+ * Cevap çevirisi: denetimden geçen satırlar döner; geçmeyen satırı çağıran kılavuz dilinde ve işaretli gösterir (bağımsız denetim
+ * 2026-12-31: tek satır tutmayınca kırmızı uyarı dahil cevabın tamamı İngilizce kalıyordu). Uyarı satırları (`oncelikli`) önce
+ * gelir; iki turda da geçmeyen uyarı satırı vakit varsa tek başına bir kez daha çevrilir. Hiçbir satır geçmediyse null.
+ */
 async function cikisCevir(
   provider: LlmProvider,
   satirlar: string[],
@@ -426,9 +436,19 @@ async function cikisCevir(
   tekrarVakti: () => boolean,
   tani?: (neden: string) => void,
   makine?: string,
+  oncelikli: string[] = [],
 ): Promise<Map<string, string> | null> {
   const r = await satirlariCevir(provider, satirlar, kaynakDili, dil, { tekrarVakti, tani, makine });
-  return r.kusurlu.length === 0 ? r.ceviri : null;
+  const uyarilar = r.kusurlu.map((k) => k.satir).filter((x) => oncelikli.includes(x));
+  if (r.ceviri.size > 0 && uyarilar.length > 0 && tekrarVakti()) {
+    try {
+      const ek = await satirlariCevir(provider, uyarilar, kaynakDili, dil, { tekrarVakti: () => false, tani, makine });
+      for (const [k, v] of ek.ceviri) r.ceviri.set(k, v);
+    } catch (err) {
+      console.error("uyarı çevirisi hatası:", err instanceof Error ? err.message : err);
+    }
+  }
+  return r.ceviri.size > 0 ? r.ceviri : null;
 }
 
 const SABIT_ANAHTAR = ["risk", "handoff", "atlatma", "atlatmaGovde", "denendi", "teknikSorun", "clarify", "teshis", "teshisHicbiri", "soruOnek"] as const;
@@ -462,7 +482,7 @@ async function cevabiCevir(
   let ceviri: Map<string, string> | null = new Map();
   if (cevrilecek.length > 0) {
     try {
-      ceviri = await cikisCevir(provider, cevrilecek, kaynakDili, dil, tekrarVakti, tani, makine);
+      ceviri = await cikisCevir(provider, cevrilecek, kaynakDili, dil, tekrarVakti, tani, makine, satirlar(uyariSatirlari));
     } catch (err) {
       console.error("cevap çevirisi hatası:", err instanceof Error ? err.message : err);
       ceviri = null;
@@ -480,8 +500,11 @@ async function cevabiCevir(
     return { ...a, steps: undefined, answer: uyari ? `${uyari}\n\n${metin}` : metin, ...(uyari ? { warning: uyari } : {}), lang: dil, original };
   }
   const harita = ceviri;
-  const cevir = (t: string) => t.split("\n").map((s) => bol(s.trim()).map((x) => sabitCeviri.get(x) ?? harita.get(x) ?? x).join(" ")).join("\n");
-  const uyari = a.warning ? (sabitCeviri.get(a.warning) ?? `${uyariBasi ? `${RISK_ONEK[dil] ?? sabit.riskOnek} ` : ""}${cevir(uyariSatirlari)}`) : undefined;
+  const cevrilemeyen = (x: string) => !sabitCeviri.has(x) && !harita.has(x) && /\p{L}/u.test(x);
+  /** Çevrilemeyen satır işaretli ve özgün dilde: kullanıcı eksik adım sanmasın, çeviri diye okumasın. */
+  const satirCevir = (x: string) => sabitCeviri.get(x) ?? harita.get(x) ?? (cevrilemeyen(x) ? `[${sabit.ozgunSatir} ${dil === "ar" ? `\u2068${x}\u2069` : x}]` : x);
+  const cevir = (t: string) => t.split("\n").map((s) => bol(s.trim()).map(satirCevir).join(" ")).join("\n");
+  const uyari = a.warning ? (sabitCeviri.get(a.warning) ?? `${satirlar(uyariSatirlari).some(cevrilemeyen) ? `${sabit.risk}\n` : uyariBasi ? `${RISK_ONEK[dil] ?? sabit.riskOnek} ` : ""}${cevir(uyariSatirlari)}`) : undefined;
   const yeniAdimlar = adimlar.map((x) => ({ ...x, text: cevir(x.text) }));
   const yeniGovde = adimlar.length > 0 ? yeniAdimlar.map((x) => (x.no ? `${x.no}. ${x.text}` : x.text)).join("\n") : cevir(govde);
   return {

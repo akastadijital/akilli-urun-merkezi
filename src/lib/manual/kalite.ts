@@ -15,7 +15,7 @@ export interface KaliteGirdisi {
     metin: string;
     parcaEtiketi?: string | null;
     risk: boolean;
-    riskGozdenGecirildi?: boolean;
+    riskGozdenGecirildi?: boolean | "yapay-zeka";
   }[];
   hataKodlari: { kod: string; anlam: string; cozumAdimlari?: string | null; sayfa: number }[];
 }
@@ -184,12 +184,13 @@ export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
 
   // 3) Risk tutarlılığı
   const riskli = p.parcalar.filter((c) => c.risk);
-  const gozdenGecirilen = p.parcalar.filter((c) => !c.risk && c.riskGozdenGecirildi === true && detectRisk(`${c.baslik} ${c.metin}`));
+  const gozdenGecirilen = p.parcalar.filter((c) => !c.risk && c.riskGozdenGecirildi && detectRisk(`${c.baslik} ${c.metin}`));
   if (riskli.length === 0) {
     ekle("risk-yok", "kritik", "Hiçbir bölüm riskli işaretli değil. Makine kılavuzunda yüksek voltaj, basınç, hareketli parça gibi riskler genelde vardır; üretici ve guvenlik-denetleyici gözden geçirsin.");
   }
   if (gozdenGecirilen.length > 0) {
-    ekle("risk-istisna", "dikkat", `${gozdenGecirilen.length} bölümde risk sözcüğü var ama “insan gözden geçirdi” ile risk:false bırakılmış; üretici bu istisnaları onaylasın.`, gozdenGecirilen.slice(0, 5).map((c) => `“${c.baslik}”`).join(", "));
+    const insan = gozdenGecirilen.filter((c) => c.riskGozdenGecirildi === true).length;
+    ekle("risk-istisna", "dikkat", `${gozdenGecirilen.length} bölümde risk sözcüğü var ama risk:false bırakılmış (${insan} bölümü insan, ${gozdenGecirilen.length - insan} bölümü yalnızca yapay zekâ gözden geçirdi); üretici bu istisnaları onaylasın.`, gozdenGecirilen.slice(0, 5).map((c) => `“${c.baslik}”`).join(", "));
   }
   const riskOrani = p.parcalar.length ? riskli.length / p.parcalar.length : 0;
   if (p.parcalar.length >= 20 && riskOrani > 0.6) {

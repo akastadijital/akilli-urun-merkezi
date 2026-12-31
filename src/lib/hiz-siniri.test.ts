@@ -74,4 +74,21 @@ describe("istemciIp", () => {
     expect(istemciIp(new Headers({ "x-forwarded-for": "1.1.1.1, 9.9.9.9" }))).toBe("1.1.1.1");
     expect(istemciIp(new Headers())).toBe("bilinmiyor");
   });
+
+  it("IPv6 /64 önekiyle sayılır; IPv4 eşlemeli IPv6, IPv4 sayılır", () => {
+    const ip = (d: string) => istemciIp(new Headers({ "x-forwarded-for": d }));
+    expect(ip("2001:db8:1:2::1")).toBe(ip("2001:0DB8:1:2:ffff:1:2:3"));
+    expect(ip("2001:db8:1:2::1")).not.toBe(ip("2001:db8:1:3::1"));
+    expect(ip("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(ip("[2001:db8:1:2::9]:4431")).toBe("2001:db8:1:2::/64");
+    expect(ip("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+    for (const d of ["::ffff:1.2.3.4", "::FFFF:1.2.3.4", "::ffff:102:304", "0:0:0:0:0:ffff:1.2.3.4", "1.2.3.4:5678"]) expect(ip(d), d).toBe("1.2.3.4");
+    // ::ffff:0:0/96 dışındaki adres IPv4 sanılmaz.
+    expect(ip("::1:2.3.4.5")).toBe("0:0:0:0::/64");
+  });
+  it("bozuk değer olduğu gibi (kısaltılmış) anahtar olur, hata vermez", () => {
+    const ip = (d: string) => istemciIp(new Headers({ "x-forwarded-for": d }));
+    for (const d of ["::1::2", "1:2:3", "gggg::1", "1:2:3:4:5:6:7:8:9"]) expect(ip(d), d).toBe(d);
+    expect(ip("x".repeat(500)).length).toBeLessThanOrEqual(64);
+  });
 });

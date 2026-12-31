@@ -168,6 +168,11 @@ describe("onay bağlantısı: yaşam döngüsü", () => {
     const a = await d.query<{ approved_by: string; note: string }>("select approved_by, note from approvals");
     expect(a.rows).toEqual([{ approved_by: "Mehmet Demir, Teknik Müdür", note: "Okudum" }]);
     expect((await cagir<{ durum: string }>("select public.onay_istegi_oku($1) as r", [OZET(70)])).durum).toBe("approved");
+    // Süre dolunca bağlantı ad, unvan ve notu vermez; karar ve zamanı kalır.
+    const okuKarar = async () => (await cagir<{ karar: Record<string, unknown> }>("select public.onay_istegi_oku($1) as r", [OZET(70)])).karar;
+    expect(await okuKarar()).toMatchObject({ ad: "Mehmet Demir", unvan: "Teknik Müdür", not: "Okudum" });
+    await d.query("update approval_requests set expires_at = now() - interval '1 minute' where token_hash = $1", [OZET(70)]);
+    expect(await okuKarar()).toEqual({ zaman: expect.any(String), ad: null, unvan: null, not: null });
     await expect(karar(OZET(70), "onay", "Mehmet Demir", "Teknik Müdür")).rejects.toThrow(/artık geçerli değil/);
     expect(await cagir<{ n: string }>("select count(*)::text as r from approvals")).toBe("1");
   });

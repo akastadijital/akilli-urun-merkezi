@@ -1,12 +1,15 @@
-// Sahip: A. Plakanın QR'ı (PNG). /admin altında: src/proxy.ts Basic Auth'tan geçirir; QR herkese açık adresi taşır.
+// Sahip: A. Plakanın QR'ı (PNG). /admin altında: src/proxy.ts Basic Auth'tan geçirir, rota da denetler; QR herkese açık adresi taşır.
 import { SITE_URL } from "@/app/(site)/site";
 import { qrPng } from "@/modules/demo/qr-png";
 import { plakaYolu } from "@/modules/tas/adres";
 import { tasFirmasi } from "../../../veri";
+import { rotaEngeli } from "../../../../yetki";
 
 const metin = (durum: number, m: string) => new Response(m, { status: durum, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
-export async function GET(_istek: Request, ctx: { params: Promise<{ firma: string; plaka: string }> }) {
+export async function GET(istek: Request, ctx: { params: Promise<{ firma: string; plaka: string }> }) {
+  const engel = rotaEngeli(istek);
+  if (engel) return engel;
   const { firma, plaka } = await ctx.params;
   if (!SITE_URL) return metin(409, "Site adresi tanımlı değil; QR basılamaz.");
   const s = await tasFirmasi(firma);

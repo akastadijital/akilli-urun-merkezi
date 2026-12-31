@@ -14,7 +14,9 @@ import { describe, expect, it, vi } from "vitest";
 import { denetle } from "@/lib/manual/paket";
 import type { ChatAnswer } from "@/lib/contracts";
 import { answerQuestion } from "./answer";
+import { ekUyariAyir, ekUyariBaslikla, ekUyariVar } from "./ek-uyari-isareti";
 import { messages } from "./messages";
+import { agirUyarilar } from "./is-uyarisi";
 import { modelBolumu } from "./model-bolumu";
 import type { LlmProvider } from "./provider";
 import { cevapRiskli, detectRisk } from "./risk";
@@ -116,10 +118,12 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
     const store: ChunkStore = { load: async () => ({ productId: null, manualLocale: dil, chunks }) };
     /** Kaynaklı cevaptaki uyarı ya kılavuzun kendi uyarı cümlesini (sayfasıyla) ya da "kılavuzda ayrı uyarı yok" metnini taşır. */
     const tumUyarilar = chunks.flatMap((c) => parcaUyarilari(c, chunks));
+    /** Sorulan işin ağır uyarısı bitişik uyarı cümlelerini birlikte gösterir; o da kılavuzda birebir geçmek zorunda (aşağıda). */
+    const alintilanabilir = [...tumUyarilar, ...chunks.flatMap((c) => agirUyarilar(c).map((x) => x.uyari))];
     const uyariDayanakli = (a: ChatAnswer, q: string) => {
       if (a.handoff) return;
       const w = a.warning ?? "";
-      const alintilar = [...w.matchAll(/[“„]([^”“]+)[”“]/g)].map((m) => m[1].replace(/…$/, ""));
+      const alintilar = [...w.matchAll(/[“„]([^”“]+)[”“]/g)].map((m) => m[1].replace(/\s*…$/, ""));
       // Sayfalı biçim yalnız gerçekten kılavuz uyarısı taşıyan sayfaları söyleyebilir.
       const sayfalar = [...new Set(tumUyarilar.map((u) => u.sayfa))];
       const [, son] = messages[dil].eksikUyari([], [1]).split("1");
@@ -128,17 +132,28 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
       const eksik =
         w.endsWith(messages[dil].eksikUyari([]).split(". ").slice(-1)[0]) || sayfali;
       expect(alintilar.length > 0 || eksik, `uyarı dayanaksız: ${q} -> ${w}`).toBe(true);
+      // Denetimde eklenen uyarı özgün PDF'te yazmaz: ham işaretiyle ya da kılavuzun sözü diye gösterilmez, kendi başlığını taşır.
+      expect(ekUyariVar(a.answer) || ekUyariVar(w), `ham ek uyarı işareti: ${q}`).toBe(false);
+      const ekBasi = messages[dil].kilavuzUyarisi([{ sayfa: 1, metin: "", ek: true }], [], false).slice(messages[dil].riskOnek.length).trim().split(/[(,]/)[0].trim();
+      const ekler = new Set(chunks.flatMap((c) => c.content.split("\n").map(ekUyariAyir).filter((x): x is string => x !== null).map((x) => x.replace(/\s+/g, " "))));
+      const ekMi = (al: string) => [...ekler].some((e) => e.startsWith(al));
+      for (const m of w.matchAll(/([^“„”]*)[“„]([^”“]+)[”“]/g)) {
+        const al = m[2].replace(/\s*…$/, "");
+        expect(m[1].includes(ekBasi), `ek uyarının başlığı: ${al}`).toBe(ekMi(al));
+      }
       // Şeritteki alıntı, bir kılavuz uyarısının gösterim biçiminin başıdır (PDF başlığı/şekil artığı atılmış olabilir)
       // ve o uyarının metninde birebir geçer: gösterim yalnızca baştan ve sondan kırpar, metin eklemez.
       for (const al of alintilar)
         expect(
-          tumUyarilar.some((u) => {
+          ekMi(al) || alintilanabilir.some((u) => {
             const ham = (u.gosterim ?? u.metin).replace(/^[\s•*\-–\u0095\u25a0]+/u, "");
             return (!u.gosterim || chunks.some((c) => c.content.replace(/\s+/g, " ").includes(u.gosterim!))) && uyariGosterimi(ham, u.bolum).startsWith(al) && ham.replace(/\s+/g, " ").includes(al);
           }),
           `uydurma uyarı cümlesi: ${al}`,
         ).toBe(true);
     };
+    /** Alıntı gövdesinde eklenmiş uyarının işareti kendi başlığıyla görünür; kalan metin birebir aynıdır. */
+    const gorunen = (t: string) => ekUyariBaslikla(t, messages[dil].ekUyariBasligi);
     const sor = (question: string) =>
       answerQuestion({ productSlug: paket.urun.slug, locale: dil, sessionId: "emniyet-testi-1", question }, { store });
 
@@ -179,7 +194,7 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
             // uyarı cümlesi taşıyan parça kesilmez (uyarı yarıda kalmaz)
             // (karışık sayı tablosu yerine not konur: tablo dışındaki her dilim eksiksiz görünmeli)
             for (const c of uyarili)
-              for (const d of tablosuz(c!.content.trim(), "\u0000").split("\u0000").map((x) => x.trim()).filter(Boolean))
+              for (const d of tablosuz(gorunen(c!.content).trim(), "\u0000").split("\u0000").map((x) => x.trim()).filter(Boolean))
                 expect(a.answer).toContain(d);
           }
           if (a.risk) uyariDayanakli(a, q);
@@ -191,7 +206,7 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
           const parcadan = (c: ChunkRecord) => {
             let i = 0;
             for (const d of dilimler) {
-              const j = c.content.indexOf(d, i);
+              const j = gorunen(c.content).indexOf(d, i);
               if (j < 0) return false;
               i = j + d.length;
             }

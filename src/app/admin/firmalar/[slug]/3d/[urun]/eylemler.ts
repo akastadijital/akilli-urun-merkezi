@@ -10,6 +10,8 @@ import { bugunTr } from "@/lib/tarih";
 import { ortamBilgisi } from "@/modules/gelisim/ortam";
 import { guvenliAd } from "@/modules/kurulum/dosya";
 import { onayDenetle, onaylayanMetni } from "@/modules/kurulum/onay";
+import { kanitDenetle, kanitMetni } from "@/lib/onay-kaniti";
+import { istanbulBugun } from "@/modules/olcum/huni";
 import { kovadanGlb, SLUG } from "@/modules/panel/model3d";
 import { gorunusHazirla } from "@/modules/parca-tanima/galeri";
 import { glbYuzeyleri } from "@/modules/parca-tanima/glb";
@@ -114,13 +116,14 @@ export async function yalniz3dYayinla(_onceki: ParcaBilgiDurumu, fd: FormData): 
   if (!(await yetkili())) return olmadi("Yetkisiz.");
   const [firma, urun, ad, unvan] = ["firma", "urun", "ad", "unvan"].map((a) => String(fd.get(a) ?? ""));
   if (!SLUG.test(firma) || !SLUG.test(urun)) return olmadi("Geçersiz istek.");
-  const h = onayDenetle(ad, unvan);
-  if (h.ad || h.unvan) return olmadi((h.ad ?? h.unvan) as string);
+  const kanit = { kanitYolu: String(fd.get("kanitYolu") ?? ""), kanitTarihi: String(fd.get("kanitTarihi") ?? ""), kanit: String(fd.get("kanit") ?? "") };
+  const h = Object.values({ ...onayDenetle(ad, unvan), ...kanitDenetle(kanit, istanbulBugun(new Date())) });
+  if (h.length > 0) return olmadi(h[0]);
   const sb = getServiceSupabase();
   if (!sb) return olmadi("Sunucu anahtarı yok; kaydedilemez.");
-  const r = await sb.rpc("yalniz_3d_yayinla", { firma, urun, onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan) });
+  const r = await sb.rpc("yalniz_3d_yayinla", { firma, urun, onaylayan: onaylayanMetni(ortamBilgisi().ortam, ad, unvan), kanit: kanitMetni(kanit) });
   if (r.error) {
-    if (r.error.code === "PGRST202") return olmadi("Migration uygulanmamış: 20261231090000_core_yalniz_3d");
+    if (r.error.code === "PGRST202") return olmadi("Migration uygulanmamış: 20270105090000_core_onay_kaniti");
     return olmadi(r.error.code === "P0001" ? r.error.message : "Yayınlanamadı.");
   }
   yenile(firma, urun);

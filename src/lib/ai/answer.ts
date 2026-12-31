@@ -3,7 +3,9 @@
 //  - bilmiyorsa uydurmaz, servise aktarır (handoff);
 //  - riskte kırmızı uyarı + yetkili teknisyen;
 //  - sohbet kaydına soru metni/kişisel veri yazılmaz (yalnızca konu özeti).
+import { ekUyariAyir, ekUyariBaslikla, ekUyaridanMi } from "./ek-uyari-isareti";
 import { eksikAdimlariEkle } from "./eksik-adim";
+import { emniyetAdimlariniKoru } from "./emniyet-adimi";
 import { dogrulamaEkle, etiketleriKoru, kesmeyiOneAl, ortadanBaslayan, sayacNotu, uydurmaKosuluSil } from "./is-sirasi";
 import { modelBolumu } from "./model-bolumu";
 import { tablosuz } from "@/lib/manual/tablo";
@@ -28,6 +30,7 @@ import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { kilavuzMetni, kodMetni, konusmadaYabanciModel, modelKodlari } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
 import { degerSorusu } from "./deger-sorusu";
+import { isAnlatiyor, isUyarilari } from "./is-uyarisi";
 import { sohbetCumlesi } from "./sohbet";
 import { atlatmaIsrari, atlatmaIstegi, elektrikDogaclama } from "./atlatma";
 import { denendiBildirimi } from "./denendi";
@@ -178,6 +181,7 @@ export type TamOlay =
   | "llm_hatasi"
   | "onkosul_uyarisi"
   | "faz_uzman_uyarisi"
+  | "is_uyarisi"
   | "el_temas_uyarisi"
   | "el_temas_nesne_uyarisi"
   | "nadir_ifade_adayi";
@@ -891,6 +895,8 @@ function kontrolleriKur(
   sira: Map<string, number>,
 ): KontrolSonucu {
   const tutulan = parcalar.map((p, i) => ({ p, s: sonuclar[i] })).filter((x) => x.s?.tutuldu);
+  /** Özgün PDF'teki sözüyle dayanak olan parçalar (yalnız eklenmiş uyarıya dayananın sayfası gösterilmez). */
+  const pdfte = new Set(tutulan.flatMap(({ s }) => (s.kaynak && !ekUyaridanMi(s.kaynak.content, s.alinti) ? [s.kaynak] : [])));
   if (tutulan.some(({ p }) => p.kontrol !== undefined && (!Number.isInteger(p.kontrol) || p.kontrol < 0 || p.kontrol > MAX_KONTROL)))
     return { ok: false, neden: "numara" };
   const giris: string[] = [];
@@ -947,7 +953,7 @@ function kontrolleriKur(
   return {
     ok: true,
     intro: parcalariBirlestir([...new Set([...giris, ...adlar])]),
-    items: maddeler.map((m) => ({ text: parcalariBirlestir(m.metin), sources: m.kaynak.map(toSource) })),
+    items: maddeler.map((m) => ({ text: parcalariBirlestir(m.metin), sources: m.kaynak.filter((k) => pdfte.has(k)).map(toSource) })),
   };
 }
 
@@ -969,10 +975,11 @@ function govdeyleAyni(cumlelerK: ParcaSonucu[], govde: string): boolean {
 /** Cevabın cümleleri sayfalarıyla; birden çok iş adımı varsa adımlar numaralanır (LLM'in kendi numarası atılır, art arda yinelenen düşer). */
 function adimlariKur(cumlelerK: ParcaSonucu[], dil: Locale): ChatStep[] {
   const out: { metin: string; kaynak?: ChunkRecord; is: boolean }[] = [];
+  // Eklenmiş uyarıya dayanan cümlenin yanına PDF sayfası yazılmaz: o sayfada bu söz yoktur.
   for (const c of cumlelerK) {
     const metin = c.metin.replace(/^\s*(?:\d{1,2}[.)]|[-*•–])\s+/, "").trim();
     if (!metin || (out.length > 0 && normalize(out[out.length - 1].metin) === normalize(metin))) continue;
-    out.push({ metin, kaynak: c.kaynak, is: !c.giris && talimatMi(metin, dil) });
+    out.push({ metin, kaynak: c.kaynak && ekUyaridanMi(c.kaynak.content, c.alinti) ? undefined : c.kaynak, is: !c.giris && talimatMi(metin, dil) });
   }
   // Metin adım numarasına atıf yapıyorsa ("3. adımı tekrarlayın") yeniden numaralanmaz: atıf başka adımı göstermesin.
   const atif = out.some((x) => /\b(?:step|schritt)\w* \d|\d+\. ?(?:adim|schritt)|(?:adim|adimlar)\w* \d/.test(normalize(x.metin)));
@@ -1237,7 +1244,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   if (deps.atlatma || atlatmaIstegi(req.question) || (!olayVar && atlatmaIsrari(req.question, earlier))) {
     const kanit = atlatmaKaniti(req.question, earlier, loaded.chunks);
     const cevap: ChatAnswer = {
-      answer: `${msg.atlatma}\n\n${msg.atlatmaGovde}${kanit ? `\n${msg.quote(kanit.uyari.sayfa, kanit.uyari.sayfaBitis)} “${kisalt(kanit.uyari.metin, kanit.uyari.bolum)}”` : ""}`,
+      answer: `${msg.atlatma}\n\n${msg.atlatmaGovde}${kanit ? `\n${ekUyariAyir(kanit.uyari.metin) !== null ? msg.ekUyariBasligi : msg.quote(kanit.uyari.sayfa, kanit.uyari.sayfaBitis)} “${kisalt(ekUyariAyir(kanit.uyari.metin) ?? kanit.uyari.metin, kanit.uyari.bolum)}”` : ""}`,
       sources: kanit ? [toSource(kanit.parca)] : [],
       risk: true,
       handoff: true,
@@ -1563,6 +1570,26 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       adimli.d = yeniden.d;
       adimli.parcalar = yeniden.parcalar;
     }
+    // Tehlikeyi önleyen söz (kendiliğinden hareket, geri takma, fişten sonra yapılacak iş) kılavuzdan korunur (emniyet-adimi.ts).
+    const emniyetli = adimli ? emniyetAdimlariniKoru(adimli.parcalar, adimli.d, loaded.chunks, birlestir) : null;
+    if (emniyetli && adimli) {
+      if (emniyetli.siraHatasi) {
+        // İş enerji kesilmeden önce yazılı ve yeri değiştirilemiyor: cevap bu hâliyle gösterilmez.
+        deps.izle?.("dayanak_red");
+        deps.tani?.("red", `iş enerji kesmeden önce: ${JSON.stringify(emniyetli.siraHatasi)}`);
+        return { ok: false, atilan: [emniyetli.siraHatasi], sayilar: [] };
+      }
+      if (emniyetli.tasinan.length > 0) {
+        d = adimli.d = emniyetli.d;
+        adimli.parcalar = emniyetli.parcalar;
+        deps.tani?.("sirasi_duzelen", JSON.stringify(emniyetli.tasinan));
+      }
+      if (emniyetli.eklenen.length > 0) {
+        adimli.d = emniyetli.d;
+        adimli.parcalar = emniyetli.parcalar;
+        adimli.eklenen.push(...emniyetli.eklenen);
+      }
+    }
     const sirasiz = yeniden?.duzeltilemeyen ?? sirali?.duzeltilemeyen ?? [];
     if (adimli && adimli.eklenen.length > 0) {
       d = adimli.d;
@@ -1570,6 +1597,13 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       deps.tani?.("eklenen_adim", JSON.stringify(adimli.eklenen));
       for (const x of adimli.eklenen) hamaEkle(x);
       llmParcalari = [...llmParcalari, ...adimli.eklenen.map((metin) => ({ metin, alinti: metin }))];
+    }
+    // Fiş, kapak açıldıktan sonra çektiriliyor ve sıra güvenle düzeltilemiyor: cevap bu hâliyle gösterilmez (düzeltme turu, olmazsa
+    // kılavuz alıntısı). Önceden yalnızca "kılavuzdaki sırayı izleyin" notu ekleniyordu.
+    if (sirasiz.length > 0) {
+      deps.izle?.("dayanak_red");
+      deps.tani?.("red", `fişi çekme sırası kılavuzdan farklı (sayfa ${sirasiz[0].pageStart})`);
+      return { ok: false, atilan: ["The steps are not in the manual's order: unplug the machine before opening the cover."], sayilar: [] };
     }
     const kullanilan = [...new Set([...parsed.used, ...d.dayanak])];
     // Sayı "aklama" koruması, ilk cevapta da (güvenlik incelemesi 2026-12-20, Ö2): kaynağı doğrulanmış her cümlenin sayısı o
@@ -1594,7 +1628,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       eksikListe = (adimli.yalnizSon ? msg.eksikSon : msg.eksikAdim)(Math.min(...sayfalar), Math.max(...sayfalar));
     }
     if (!eksikListe && adimli && tur === "steps") {
-      const yordam = ortadanBaslayan(d, loaded.chunks);
+      // Emniyet için sonradan eklenen cümlenin bölümü anlatılan yordam değildir.
+      const eklenen = emniyetli?.eklenen ?? [];
+      const yordam = ortadanBaslayan({ ...d, parcalar: d.parcalar.filter((x) => !eklenen.includes(x.metin)) }, loaded.chunks);
       if (yordam.length > 0) eksikListe = msg.eksikAdim(yordam[0].pageStart, Math.max(...yordam.map((c) => c.pageEnd ?? c.pageStart)));
     }
     // Fiş sırası uyarısı başka not varken de düşmez.
@@ -1987,7 +2023,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (soruUyarilari.length > 0) {
       const turler = birlesik(riskTurleri(soruUyarilari.map((u) => u.metin).join(" ")));
       const kilavuzdan = msg.kilavuzUyarisi(
-        soruUyarilari.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) + (u.eksik ? " …" : "") })),
+        soruUyarilari.map(uyariAlintisi),
         [],
         turler.some((t) => TEKNISYEN.includes(t)),
         digerSayfalar(soruSerit.kalan),
@@ -2169,7 +2205,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const alintiTalimatlari = llmYazdi
       ? []
       : cumleler(body).filter((c) => talimatMi(c, loaded.manualLocale) && isEmriBasta(c, loaded.manualLocale));
-    const talimatlar = [...cevapTalimatlari, ...alintiTalimatlari];
+    // Düz alıntıda işi kullanıcının sorusu söyler ("how do I clean a clogged extruder"): alıntı emirle başlamasa da iş yapılacak.
+    const soruIsi = !llmYazdi && isAnlatiyor(req.question) ? [req.question] : [];
+    const talimatlar = [...cevapTalimatlari, ...alintiTalimatlari, ...soruIsi];
     // Talimatın nesnesi kılavuz dilindeki alıntısında da aranır (TR/DE cevap, EN kılavuz: "İğneyi değiştirin" ↔ "needle");
     // alıntısı olmayan farklı dildeki talimatta nesne şartı aranmaz (güvenlik incelemesi 2026-12-15, madde 2).
     const yalinT = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -2180,7 +2218,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         .map((p) => p.alinti)
         .join(" ");
     };
-    const nesneMetinleri = [...cevapTalimatlari.map(talimatAlintisi), ...alintiTalimatlari.map(() => "")];
+    const nesneMetinleri = [...cevapTalimatlari.map(talimatAlintisi), ...alintiTalimatlari.map(() => ""), ...soruIsi.map(() => "")];
     const nesne = {
       metinler: nesneMetinleri,
       joker: talimatlar.map((_, i) => i < cevapTalimatlari.length && !ayniDil && nesneMetinleri[i] === ""),
@@ -2253,10 +2291,33 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       deps.izle?.("faz_uzman_uyarisi");
     }
   }
+  let isinUyarisi: KilavuzUyarisi | null = null;
+  // Sorulan işin ağır yaralanma uyarısı (is-uyarisi.ts): cevap yalnız bir değer verse de kullanıcı işi yapıyor. Aynı uyarı
+  // (ya da onu içeren) zaten gösterilenler arasındaysa eklenmez; en çok bir uyarı ekler, gösterilenlerin hiçbirini düşürmez.
+  if (grounded) {
+    const govdeMetni = [body, ...llmParcalari.map((p) => p.alinti ?? "")].join("\n");
+    const duz = (t: string) => normalize(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const yazi = (u: KilavuzUyarisi) => duz(uyariGosterimi(u.gosterim ?? u.metin, u.bolum));
+    const ara = (soru: string[]) =>
+      isUyarilari({ soru, cevap: govdeMetni, used, tum: loaded.chunks, dil: loaded.manualLocale })
+        .filter(satirUygun)
+        .find((u) => !gosterilen.some((g) => yazi(g).includes(yazi(u))));
+    // Önce güncel sorunun işi; o iş anlatmıyor ya da uyarısı yoksa son anlatılan iş ("yağ değiştiriyorum" … "kaç litre").
+    const oncekiIs = isAnlatiyor(req.question) ? undefined : earlier.filter(isAnlatiyor).at(-1);
+    const isin = ara([req.question]) ?? (oncekiIs ? ara([req.question, oncekiIs]) : undefined);
+    if (isin) {
+      // Yalnız sonucu ya da bir parçasını gösteren uyarının yerine bütünü gelir.
+      const yeni = yazi(isin);
+      gosterilen = gosterilen.filter((u) => !yeni.includes(yazi(u)));
+      isinUyarisi = isin;
+      deps.izle?.("is_uyarisi");
+    }
+  }
   // Şerit en çok `serit` uyarı gösterir: ilk uyarı, enerji kesme (LOTO) ve farklı risk türleri öncelikli; düşenlerin sayfası
   // şeritte "kılavuzda başka uyarılar da var" diye yazar (emniyet incelemesi 2026-12-15, Ö1).
   const seritSecimi = seritUyarilari(gosterilen, serit, ayniDil && llmYazdi ? body : "");
-  gosterilen = seritSecimi.secilen;
+  // İşin uyarısı seçimden sonra başa eklenir: gösterilecek uyarıların hiçbirinin yerini almaz.
+  gosterilen = isinUyarisi ? [isinUyarisi, ...seritSecimi.secilen] : seritSecimi.secilen;
   if (beklemeli) {
     const b = beklemeli;
     gosterilen = [b, ...gosterilen.filter((u) => u.metin !== b.metin)];
@@ -2279,9 +2340,9 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       // Kılavuz başka dildeyse (TR soru, EN kılavuz) risk türü sayfa dilinde de yazılır.
       const ceviri = loaded.manualLocale !== req.locale ? adlar : [];
       uyari = msg.kilavuzUyarisi(
-        gosterilen.map((u) => ({ sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(u.gosterim ?? u.metin, u.bolum) + (u.eksik ? " …" : "") })),
+        gosterilen.map(uyariAlintisi),
         ceviri,
-        turler.some((t) => TEKNISYEN.includes(t)) || questionRisk,
+        turler.some((t) => TEKNISYEN.includes(t)) || questionRisk || isinUyarisi !== null,
         digerSayfalar(seritSecimi.kalan),
       );
     } else if (eksikUyari) {
@@ -2321,7 +2382,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const teshis = teshisSecenekleri.length > 0;
   const aktar = !grounded && !teshis;
   // LLM düştüyse "kılavuzda bulamadım" denmez (cevap kılavuzda olabilir): teknik sorun, tahmin yok, servis.
-  const metin = grounded ? (!llmYazdi && kisaAlinti?.tam === body ? kisaAlinti.kisa : body) : teshis ? msg.teshis : llmHatasi ? msg.teknikSorun : msg.handoff;
+  const metin = grounded ? ekUyariBaslikla(!llmYazdi && kisaAlinti?.tam === body ? kisaAlinti.kisa : body, msg.ekUyariBasligi) : teshis ? msg.teshis : llmHatasi ? msg.teknikSorun : msg.handoff;
   const modelAyrimi = grounded ? modelBolumu(used, loaded.chunks, [req.question, ...earlier].join(" ")) : null;
   const not = [
     ...(modelAyrimi ? [msg.modelBolumu(modelAyrimi.ozel, modelAyrimi.genelSayfa)] : []),
@@ -2512,6 +2573,13 @@ function tekil<T extends KilavuzUyarisi>(liste: T[]): T[] {
 /** Şeritteki biçim: başlık/şekil artığı atılır, uzun cümle sözcük sınırında kesilir. */
 /** Şeride sığmayan uyarıların sayfaları (benzersiz, artan). */
 const digerSayfalar = (kalan: KilavuzUyarisi[]): number[] => [...new Set(kalan.map((u) => u.sayfa))].sort((a, b) => a - b);
+
+/** Şeride giden alıntı. Denetimde eklenen uyarı özgün PDF'te yazmaz: "kılavuz uyarır (sayfa N)" diye sunulmaz (`ek`). */
+function uyariAlintisi(u: KilavuzUyarisi): { sayfa: number; sayfaBitis?: number; metin: string; ek?: true } {
+  const ham = u.gosterim ?? u.metin;
+  const ek = ekUyariAyir(ham);
+  return { sayfa: u.sayfa, sayfaBitis: u.sayfaBitis, metin: kisalt(ek ?? ham, u.bolum) + (u.eksik ? " …" : ""), ...(ek !== null ? { ek: true as const } : {}) };
+}
 
 function kisalt(t: string, bolum?: string): string {
   const s = uyariGosterimi(t.replace(/^[\s•*\-–\u0095\u25a0]+/u, ""), bolum).trim();

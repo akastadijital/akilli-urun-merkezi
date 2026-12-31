@@ -99,6 +99,13 @@ describe("kaliteDegerlendir", () => {
     const p = paket([parca(1, 1, { risk: true }), parca(2, 2, { metin: "Yüksek voltaj bulunan kapağı açmayın, güç kablosunu çekin.", riskGozdenGecirildi: true })]);
     expect(kodlar(p)).toContain("risk-istisna");
   });
+  it("yalnızca yapay zekânın baktığı istisna insan incelemesi diye yazılmaz", () => {
+    const metin = "Yüksek voltaj bulunan kapağı açmayın, güç kablosunu çekin.";
+    const mesaj = (g: true | "yapay-zeka") =>
+      kaliteDegerlendir(paket([parca(1, 1, { risk: true }), parca(2, 2, { metin, riskGozdenGecirildi: g })])).bulgular.find((b) => b.kod === "risk-istisna")?.mesaj;
+    expect(mesaj("yapay-zeka")).toContain("0 bölümü insan, 1 bölümü yalnızca yapay zekâ");
+    expect(mesaj(true)).toContain("1 bölümü insan, 0 bölümü yalnızca yapay zekâ");
+  });
   it("puan: kritik -15, dikkat -4 (aynı koddan en çok 4), 0'ın altına inmez", () => {
     const cok = paket(Array.from({ length: 30 }, (_, i) => parca(i * 10 + 1, i * 10 + 1, { metin: "kısa" })));
     const k = kaliteDegerlendir(cok);

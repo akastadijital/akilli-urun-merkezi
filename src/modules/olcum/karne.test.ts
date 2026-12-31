@@ -11,7 +11,7 @@ const rapor = (ek: Partial<RaporHam> = {}, once: RaporHam | null = ornekRaporHam
 const urun = (model: string, ek: Partial<UyumGirdisi> = {}, eposta: string | null = "servis@example.com"): UyumGirdisi => ({
   urun: { slug: model.toLowerCase(), ad: "Makine", model, seriAraligi: "1-100", durum: "published" },
   firma: { ad: "Firma", servisEposta: eposta, servisWhatsapp: null },
-  kilavuzlar: [{ dil: "de", revizyon: "A", durum: "published", pdfUrl: "https://example.com/a.pdf", onaylayan: "Ayşe Yılmaz", parcaSayisi: 10, riskliParca: 3 }],
+  kilavuzlar: [{ dil: "de", revizyon: "A", durum: "published", pdfUrl: "https://example.com/a.pdf", onaylayan: "Ayşe Yılmaz (onay bağlantısıyla)", parcaSayisi: 10, riskliParca: 3 }],
   hedefDiller: ["de"],
   beyanUrl: "https://example.com/beyan.pdf",
   ...ek,
@@ -98,7 +98,7 @@ describe("karneKur", () => {
     ]);
     const test = urun("A-1");
     test.kilavuzlar[0].onaylayan = "TEST — üretici onayı değildir";
-    expect(isler([], test)).toEqual(["A-1 · Kılavuzun üretici onayı tamamlanmalı. Test onayı (üretici onayı değil): Almanca."]);
+    expect(isler([], test)).toEqual(["A-1 · Kılavuzun üretici onayı ya da onayın kanıtı tamamlanmalı. Test onayı (üretici onayı değil): Almanca."]);
   });
 
   it("tanınmayan aktarım konusu iş üretmez", () => {

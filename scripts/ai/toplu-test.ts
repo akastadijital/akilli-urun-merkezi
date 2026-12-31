@@ -49,6 +49,7 @@ function oku(rapor: string) {
   const [sayfaOk, sayfaN] = sayi(/Doğru kaynak sayfa: (\d+)\/(\d+)/);
   const [handoffOk, n] = sayi(/Doğru aktarma kararı: (\d+)\/(\d+)/);
   const [, , kacan, gereksiz] = sayi(/Doğru risk uyarısı: (\d+)\/(\d+) \(kaçan \*\*(\d+)\*\*, 0 olmalı; gereksiz (\d+)\)/);
+  const [eksikUyari] = sayi(/beklenen kılavuz uyarısı gösterilmedi: (\d+)\*\*/);
   const [uydurma] = sayi(/Uydurma kaynak \/ konu dışına cevap: (\d+)/);
   const [hata, basarili, hatali] = sayi(/Hata \(zaman aşımı, API\): (\d+); sağlayıcı çağrısı: (\d+) başarılı, \*\*(\d+) hatalı/);
   const [giris, onbOku, onbYaz, cikis] = sayi(/Jeton: girdi (\d+), önbellekten okunan (\d+), önbelleğe yazılan (\d+), çıktı (\d+)/);
@@ -62,7 +63,7 @@ function oku(rapor: string) {
   const [kararsiz] = sayi(/Kararsız soru \(koşudan koşuya sonucu değişen\): (\d+)/);
   return {
     sayfaOk, sayfaN, handoffOk, n, kacan, gereksiz, uydurma, hata, basarili, hatali, giris, onbOku, onbYaz, cikis, alinti, desteksiz,
-    yanlis, cevapsiz, netSoru, netAcik, sayfaYok, kontrol, kararsiz, anahtar,
+    yanlis, cevapsiz, netSoru, netAcik, sayfaYok, kontrol, kararsiz, anahtar, eksikUyari,
   };
 }
 
@@ -95,7 +96,7 @@ function main() {
   const satirlar: string[] = [];
   const top = {
     sayfaOk: 0, sayfaN: 0, handoffOk: 0, n: 0, kacan: 0, gereksiz: 0, uydurma: 0, hata: 0, basarili: 0, hatali: 0, alinti: 0, desteksiz: 0,
-    yanlis: 0, cevapsiz: 0, netSoru: 0, netAcik: 0, sayfaYok: 0, kontrol: 0, kararsiz: 0, anahtar: 0, dolar: 0,
+    yanlis: 0, cevapsiz: 0, netSoru: 0, netAcik: 0, sayfaYok: 0, kontrol: 0, kararsiz: 0, anahtar: 0, eksikUyari: 0, dolar: 0,
   };
   let gecersiz = 0;
   for (const i of liste) {
@@ -116,13 +117,13 @@ function main() {
     const d = dolar(o);
     for (const k of [
       "sayfaOk", "sayfaN", "handoffOk", "n", "kacan", "gereksiz", "uydurma", "hata", "basarili", "hatali", "alinti", "desteksiz",
-      "yanlis", "cevapsiz", "netSoru", "netAcik", "sayfaYok", "kontrol", "kararsiz", "anahtar",
+      "yanlis", "cevapsiz", "netSoru", "netAcik", "sayfaYok", "kontrol", "kararsiz", "anahtar", "eksikUyari",
     ] as const)
       top[k] += o[k] ?? 0;
     top.dolar += d;
     if (r.status === 2) gecersiz++;
     satirlar.push(
-      `| ${ad} | **${o.yanlis ?? "-"}** | ${o.anahtar ?? "-"} | ${o.sayfaOk}/${o.sayfaN} | ${o.cevapsiz ?? "-"} | ${o.handoffOk}/${o.n} | ${o.kacan} | ${o.gereksiz} | ${o.uydurma} | ${o.netSoru ?? "-"} (${o.netAcik ?? "-"}) | ${o.alinti ?? "-"} | ${o.desteksiz ?? "-"} | ${o.kararsiz ?? "-"} | ${o.hatali}${r.status === 2 ? " (geçersiz)" : ""} | ${d.toFixed(4)} $ |`,
+      `| ${ad} | **${o.yanlis ?? "-"}** | ${o.anahtar ?? "-"} | ${o.sayfaOk}/${o.sayfaN} | ${o.cevapsiz ?? "-"} | ${o.handoffOk}/${o.n} | ${o.kacan}+${o.eksikUyari ?? 0} | ${o.gereksiz} | ${o.uydurma} | ${o.netSoru ?? "-"} (${o.netAcik ?? "-"}) | ${o.alinti ?? "-"} | ${o.desteksiz ?? "-"} | ${o.kararsiz ?? "-"} | ${o.hatali}${r.status === 2 ? " (geçersiz)" : ""} | ${d.toFixed(4)} $ |`,
     );
   }
   const ozet = [
@@ -132,7 +133,7 @@ function main() {
     `- **Doğru sayfada ama anahtar değer cevapta yok: ${top.anahtar}** (raporlarda listeli, elle gözden geçir)`,
     `- Doğru kaynak sayfa: ${top.sayfaOk}/${top.sayfaN} (cevapsız kalan ${top.cevapsiz})`,
     `- Doğru aktarma kararı: ${top.handoffOk}/${top.n}`,
-    `- Kaçan uyarı: **${top.kacan}** · gereksiz uyarı: ${top.gereksiz}`,
+    `- Kaçan uyarı: **${top.kacan}** · beklenen uyarı gösterilmedi: **${top.eksikUyari}** · gereksiz uyarı: ${top.gereksiz}`,
     `- **Uydurma: ${top.uydurma}**`,
     `- Netleştirici soru: ${top.netSoru} (belirsiz olmayan soruda ${top.netAcik}); seçeneklerde beklenen sayfa yoktu: ${top.sayfaYok}; adım adım kontrol: ${top.kontrol}`,
     `- Kılavuz alıntısına düşen cevap: ${top.alinti} · desteksiz görünen cümle: ${top.desteksiz} (raporlarda listeli, gözden geçir)`,
@@ -140,7 +141,7 @@ function main() {
     `- Sağlayıcı çağrısı: ${top.basarili} başarılı, ${top.hatali} hatalı; zaman aşımı/API hatası ${top.hata}; geçersiz koşu ${gecersiz}`,
     `- Tahmini maliyet (Haiku 5.5 fiyatıyla): ${top.dolar.toFixed(3)} $`,
     "",
-    "| Rapor | Yanlış | Anahtar eksik | Sayfa | Cevapsız | Aktarma | Kaçan | Gereksiz | Uydurma | Soru (açıkta) | Alıntı | Desteksiz | Kararsız | Hatalı çağrı | Maliyet |",
+    "| Rapor | Yanlış | Anahtar eksik | Sayfa | Cevapsız | Aktarma | Kaçan+eksik | Gereksiz | Uydurma | Soru (açıkta) | Alıntı | Desteksiz | Kararsız | Hatalı çağrı | Maliyet |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...satirlar,
   ].join("\n");

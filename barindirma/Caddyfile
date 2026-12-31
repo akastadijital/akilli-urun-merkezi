@@ -3,6 +3,18 @@
 	on_demand_tls {
 		ask http://uygulama:3000/api/alan-adi
 	}
+	# Erişim günlüğü yok. Uygulama cevap vermeyince yazılan hata kaydı isteğin IP'sini ve tam adresini taşır; /onay ve
+	# /musteri adresi yetki veren jetondur. İkisi de günlüğe düşmez.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+				remote_ip delete
+				remote_port delete
+			}
+		}
+	}
 }
 
 (uygulama) {

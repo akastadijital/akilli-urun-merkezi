@@ -77,6 +77,7 @@ const istemci = {
   },
 };
 
+const KANIT = { kanitYolu: "E-posta", kanitTarihi: "2026-12-01", kanit: "Ada'nın onay e-postası" };
 import { ceviriIlerlet, ceviriOnayBaglantisi, ceviriYayinla, ogeKaydet, taslakHazirla, terimKaydet, yenidenCevir } from "./eylemler";
 
 /** "FR …"; `bozuk` sözcüğünü taşıyan cümlede sayıyı değiştirir. */
@@ -190,8 +191,15 @@ describe("çeviri akışı", () => {
 
     expect((await ceviriOnayBaglantisi(BOS, fd())).baglanti).toMatch(/\/onay\//);
     expect((await ceviriYayinla(BOS, fd())).hatalar).toMatchObject({ ad: expect.any(String), unvan: expect.any(String) });
-    expect(await ceviriYayinla(BOS, fd({ ad: "Ada", unvan: "Müdür" }))).toEqual({ hatalar: {} });
-    expect(s.rpc.at(-1)).toMatchObject({ ad: "kilavuz_yayinla", arg: { dil: "fr", revizyon: "R1", onaylayan: "TEST — üretici onayı değildir: Ada, Müdür" } });
+    // Ad ve unvan yetmez: onay bağlantısı kullanılmadıysa kanıt zorunlu ve onay kaydına yazılır.
+    const once = s.rpc.length;
+    expect((await ceviriYayinla(BOS, fd({ ad: "Ada", unvan: "Müdür" }))).hatalar).toMatchObject({ kanit: expect.any(String), kanitYolu: expect.any(String), kanitTarihi: expect.any(String) });
+    expect(s.rpc.length).toBe(once);
+    expect(await ceviriYayinla(BOS, fd({ ad: "Ada", unvan: "Müdür", ...KANIT }))).toEqual({ hatalar: {} });
+    expect(s.rpc.at(-1)).toMatchObject({
+      ad: "kilavuz_yayinla",
+      arg: { dil: "fr", revizyon: "R1", onaylayan: "TEST — üretici onayı değildir: Ada, Müdür", not_: "Kanıt: E-posta, 2026-12-01. Ada'nın onay e-postası" },
+    });
   });
 
   it("terim listesi çeviriden önce bir kez çıkarılır; karşılığı değişince yalnızca o terimi geçen makine çevirileri yenilenir", async () => {

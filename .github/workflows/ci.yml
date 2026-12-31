@@ -82,6 +82,17 @@ jobs:
           printf 'ALAN_ADI=ornek.test\nSUPABASE_URL=https://a\nSUPABASE_YAYINLANABILIR=a\nSUPABASE_SERVIS=a\nANTHROPIC_API_KEY=a\nADMIN_KULLANICI=a\nADMIN_PAROLA=a\n' > .env
           docker compose config --quiet
           docker run --rm -e ALAN_ADI=ornek.test -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: Sunucu günlüğüne IP ve jetonlu adres düşmez
+        working-directory: barindirma
+        run: |
+          docker run -d --name gecit -p 8443:443 -e ALAN_ADI=localhost -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine
+          for i in $(seq 1 20); do kod=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:8443/onay/GIZLI-JETON || true); [ "$kod" = 502 ] && break; sleep 1; done
+          test "$kod" = 502
+          sleep 1
+          docker logs gecit > gecit.log 2>&1
+          grep -q 'http.log.error' gecit.log || (cat gecit.log; exit 1)
+          if grep -E 'GIZLI-JETON|remote_ip|client_ip' gecit.log; then exit 1; fi
+          docker rm -f gecit
       - name: Çalıştır ve denetle
         run: |
           docker run -d --name um -p 3000:3000 urun-merkezi

@@ -28,6 +28,10 @@ describe("kılavuz paketi denetimi", () => {
     expect(d.hatalar.join("\n")).toMatch(/risk içerikli sözcük var ama risk:false/);
     p.parcalar[1].riskGozdenGecirildi = true;
     expect(denetle(p).hatalar).toEqual([]);
+    p.parcalar[1].riskGozdenGecirildi = "yapay-zeka";
+    expect(denetle(p).hatalar).toEqual([]);
+    (p.parcalar[1] as { riskGozdenGecirildi: unknown }).riskGozdenGecirildi = "evet";
+    expect(denetle(p).hatalar.join("\n")).toMatch(/risk içerikli sözcük var ama risk:false/);
   });
 
   it("geçersiz parça etiketi, tekrar eden hata kodu, bozuk tarih", () => {

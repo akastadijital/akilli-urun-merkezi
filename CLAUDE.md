@@ -37,5 +37,5 @@ Next.js (App Router) + TypeScript + Tailwind · `<model-viewer>` · Supabase AB 
 - Kararlar `docs/kararlar.md` (tarih + gerekçe). Terimler `docs/terim-sozlugu.md`.
 - Tekrar eden işler: `/kilavuz-isle`, `/demo-hazirla`, `/ceviri-denetle`, `/aylik-rapor`.
 - Bağımsız denetim: `/denetle [konu]` (yalnız kullanıcı başlatır; salt-okunur `denetci` alt ajanı). Çıktısını yumuşatma, kısaltma ya da savunma; aynen göster.
-- Yayın öncesi `ceviri-denetleyici` ve `guvenlik-denetleyici` alt ajanlarını çalıştır.
+- Kılavuz yayını öncesi `ceviri-denetleyici` ve `guvenlik-denetleyici` (risk işaretleri, asistan cevapları); sürüm öncesi ve yeni rota, tablo ya da kişisel veri eklenince `yetki-denetleyici` (yetki, RLS, API, gizlilik) alt ajanını çalıştır.
 - Kısa yaz. Kod, komut, hata metni tam.

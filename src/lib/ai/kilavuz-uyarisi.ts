@@ -4,6 +4,7 @@
 // kendi uyarı/önlem cümlelerine dayanır: LLM cevabında yalnızca kullanıcıya yaptırdığı adıma uyan uyarıyı seçer (numarasıyla,
 // sunucu doğrular); düz alıntıda gösterilen metin bir uyarı cümlesi içeriyorsa uyarı çıkar.
 // Belirleyici ve saf: aynı metin her zaman aynı uyarıları verir (veritabanı/migration değişmez, yayındaki kılavuzlarda çalışır).
+import { ekUyariVar } from "./ek-uyari-isareti";
 import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru } from "./risk";
 import { normalize, trHarf } from "./text";
 import { adimListeleri } from "./adim-listesi";
@@ -47,7 +48,7 @@ const ONLEM = [
 ];
 
 /** Yaralanma/ölüm sonucu ("could cause serious injury or death", "Verletzungsgefahr", "yaralanmaya yol açabilir"). */
-const SONUC = /\b(injur\w*|death|fatal|kill\w*|burns?|shock|electrocut\w*|amputat\w*|blind\w*|verletz\w*|tod\w*|todlich\w*|verbrenn\w*|stromschlag|yaralan\w*|olum\w*|olume|yanik\w*|carpilma\w*|elektrik carp\w*)\b/;
+export const SONUC = /\b(injur\w*|death|fatal|kill\w*|burns?|shock|electrocut\w*|amputat\w*|blind\w*|verletz\w*|tod\w*|todlich\w*|verbrenn\w*|stromschlag|yaralan\w*|olum\w*|olume|yanik\w*|carpilma\w*|elektrik carp\w*)\b/;
 
 /**
  * Cümle başında uyarı etiketi ("CAUTION – Machine weighs 208 kg", "WARNING:", "UYARI:"). Parantezli "(caution)" sayılmaz:
@@ -413,10 +414,10 @@ export function uyariGosterimi(metin: string, bolum?: string): string {
 }
 
 /** Kendi başına anlamı olmayan uyarı: neyin yasak olduğu önceki cümlede ("Doing so will VOID YOUR WARRANTY and may cause fire"). */
-const ONCEKINE_BAGLI = trHarf(/^(?:doing (?:so|this)|failure to do (?:so|this)|otherwise|this (?:can|may|will|could)|andernfalls|ansonsten|sonst|bei nichtbeachtung|dies kann|aksi (?:halde|takdirde|durumda)|bunu yapmak)(?!\p{L})/iu);
+export const ONCEKINE_BAGLI = trHarf(/^(?:doing (?:so|this)|failure to do (?:so|this)|otherwise|this (?:can|may|will|could)|andernfalls|ansonsten|sonst|bei nichtbeachtung|dies kann|aksi (?:halde|takdirde|durumda)|bunu yapmak)(?!\p{L})/iu);
 const YASAK_SOZU = /\b(?:never|do not|don.?t|must not|cannot|avoid|only|nie|niemals|nicht|keine?[nmrs]?|nur|asla|yalnizca|sadece)\b|\w(?:mayin|meyin)(?:iz)?\b/;
 /** Cümle ne yapılacağını kendisi söylüyor (tehlikenin adı yetmez). */
-const KENDI_ONLEMI = /\b(?:never|do not|don.?t|must|always|avoid|make sure|be sure|ensure|keep|wear|unplug|disconnect|turn|before|after|not to|careful|nie|niemals|nicht|immer|stets|bevor|vor|tragen|sicherstellen|asla|mutlaka|once|sonra|sakin|emin olun)\b|\w(?:mayin|meyin)(?:iz)?\b/;
+export const KENDI_ONLEMI = /\b(?:never|do not|don.?t|must|always|avoid|make sure|be sure|ensure|keep|wear|unplug|disconnect|turn|before|after|not to|careful|nie|niemals|nicht|immer|stets|bevor|vor|tragen|sicherstellen|asla|mutlaka|once|sonra|sakin|emin olun)\b|\w(?:mayin|meyin)(?:iz)?\b/;
 /** İşaretin ardından yalnızca tehlikeyi söyleyen cümle ("(caution) This work poses a risk of electric shock."). */
 const ONLEM_CUMLESI = trHarf(/^(?:be sure|make sure|do not|never|always|wait|ensure|nicht|niemals|unbedingt|stellen sie sicher|mutlaka|asla)(?!\p{L})/iu);
 /**
@@ -424,12 +425,12 @@ const ONLEM_CUMLESI = trHarf(/^(?:be sure|make sure|do not|never|always|wait|ens
  * işaretli uyarının hemen ardındaki önlem cümlesi. Anlamsal denetim v0.1.94: "Doing so will … cause fire" uyarısı "fişe takın"
  * cevabının üstünde fişe takmayı yasaklıyor gibi okunuyordu; sigorta uyarısı "LED 3 sönünce çıkarın" cümlesini göstermiyordu.
  */
-function baglamliGosterim(metin: string, sirali: string[], icerik: string): { gosterim?: string; eksik?: true } {
+export function baglamliGosterim(metin: string, sirali: string[], icerik: string): { gosterim?: string; eksik?: true } {
   const i = sirali.findIndex((x) => x === metin || x.endsWith(metin));
   if (i < 0) return {};
   // Kılavuzda birebir ve bitişik geçmeyen birleşim gösterilmez (araya başka metin girmiş olabilir).
   const bitisik = (x: string) => (icerik.replace(/\s+/g, " ").includes(x) ? { gosterim: x } : {});
-  const uygun = (x: string | undefined): x is string => !!x && x.length >= 8 && x.length <= 300 && !tabloBlogu(x);
+  const uygun = (x: string | undefined): x is string => !!x && !ekUyariVar(x) && !ekUyariVar(metin) && x.length >= 8 && x.length <= 300 && !tabloBlogu(x);
   // Önceki cümle yasağı kendisi söylemeli: "Never do any of the following: • Run the motor with the cover removed. Doing so …"
   // listesinde madde tek başına emir gibi okunur, eklenmez (güvenlik denetçisi).
   if (ONCEKINE_BAGLI.test(metin) && uygun(sirali[i - 1]) && YASAK_SOZU.test(normalize(sirali[i - 1]))) return bitisik(`${sirali[i - 1]} ${metin}`);
@@ -653,7 +654,7 @@ export type IsTuru = "ayar" | "yaglama" | "temizlik" | "degistirme" | "baglanti"
 const IS_FIILLERI: [IsTuru, RegExp][] = [
   [
     "ayar",
-    /\b(adjust\w*|readjust\w*|re-adjust\w*|realign\w*|align (the|both|each|it)\b|tension\w*|re-tension\w*|tighten\w*|retighten\w*|loosen\w*|reposition\w*|ayarla\w*|ayarini yap\w*|hizala\w*|gerdir\w*|sikin\w*|sikiniz|sikilastir\w*|gevset\w*|ortala\w*|konumlandir\w*|einstell\w*|einzustellen|eingestellt|justier\w*|ausricht\w*|ausgerichtet|nachstell\w*|nachspann\w*|spannen|gespannt|anziehen|angezogen|nachziehen|losen|gelost|zentrier\w*)\b/,
+    /\b(adjust\w*|readjust\w*|re-adjust\w*|realign\w*|align (the|both|each|it)\b|level(?:ing)? (?:the|both|each|it)\b|tension\w*|re-tension\w*|tighten\w*|retighten\w*|loosen\w*|reposition\w*|ayarla\w*|ayarini yap\w*|hizala\w*|gerdir\w*|sikin\w*|sikiniz|sikilastir\w*|gevset\w*|ortala\w*|konumlandir\w*|einstell\w*|einzustellen|eingestellt|justier\w*|ausricht\w*|ausgerichtet|nachstell\w*|nachspann\w*|spannen|gespannt|anziehen|angezogen|nachziehen|losen|gelost|zentrier\w*)\b/,
   ],
   [
     "yaglama",
@@ -847,7 +848,7 @@ function kapsamliOnkosullar(tum: ChunkRecord[]): KapsamliOnkosul[] {
   return sonuc;
 }
 
-function uyariNesnesi(c: ChunkRecord, metin: string): KilavuzUyarisi {
+export function uyariNesnesi(c: ChunkRecord, metin: string): KilavuzUyarisi {
   return {
     metin,
     sayfa: c.pageStart,

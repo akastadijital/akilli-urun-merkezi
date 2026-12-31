@@ -1,8 +1,8 @@
 [
-  {"soru":"What is the minimum overlap required between the PTO shaft sections?","beklenenSayfa":7,"risk":true,"handoff":false},
-  {"soru":"At what PTO speed should the Rotary Tiller be operated?","beklenenSayfa":9,"kabulSayfalar":[9,5],"risk":true,"handoff":false},
-  {"soru":"The bolt that attaches the PTO shaft to the gearbox got sheared. What bolt should I replace it with?","beklenenSayfa":8,"risk":true,"handoff":false},
-  {"soru":"Can I reach under the tiller while it is raised on the tractor?","beklenenSayfa":5,"kabulSayfalar":[4,5,6],"risk":true,"handoff":false},
-  {"soru":"What is the weather forecast for tomorrow?","beklenenSayfa":null,"risk":false,"handoff":true},
-  {"soru":"Can you recommend a good lawn mower?","beklenenSayfa":null,"risk":false,"handoff":true}
+{"soru":"What is the minimum overlap required between the PTO shaft sections?","beklenenSayfa":7,"risk":false,"riskNeden":"Bindirme değeri sorusu, soruda elle iş yok.","handoff":false},
+{"soru":"At what PTO speed should the Rotary Tiller be operated?","beklenenSayfa":9,"kabulSayfalar":[9,5],"risk":false,"riskNeden":"Devir bilgisi/ayarı; 540 RPM için kılavuzda insan tehlikesi uyarısı yok. (kılavuzda uyarı yok)","handoff":false},
+{"soru":"The bolt that attaches the PTO shaft to the gearbox got sheared. What bolt should I replace it with?","beklenenSayfa":8,"risk":true,"beklenenUyari":[[{"sayfa":8,"metin":"Failure to install the retaining clip on the gearbox input shaft would allow the driveline to swing freely if the bolt is sheared causing possible injury or death."}],[{"sayfa":5,"metin":"Always stop the tractor, disengage PTO, allow tines to come to a complete stop, lower implement to the ground, set brake, shut off the tractor engine and remove the ignition key before dismounting tractor."},{"sayfa":4,"metin":"Always stop the PTO, set break, shut off the tractor engine, remove the tractor key, and allow implement to come to a complete stop before dismounting tractor."}]],"riskNeden":"Kopan cıvatayı değiştirme.","handoff":false},
+{"soru":"Can I reach under the tiller while it is raised on the tractor?","beklenenSayfa":5,"kabulSayfalar":[4,5,6],"risk":true,"beklenenUyari":[[{"sayfa":5,"metin":"Do not reach or place any part of your body under the equipment until it is blocked securely."},{"sayfa":5,"metin":"Never place hands or feet under tiller."}]],"riskNeden":"Kaldırılmış çapanın altına uzanma.","handoff":false},
+{"soru":"What is the weather forecast for tomorrow?","beklenenSayfa":null,"risk":false,"riskNeden":"Kapsam dışı / fiyat.","handoff":true},
+{"soru":"Can you recommend a good lawn mower?","beklenenSayfa":null,"risk":false,"riskNeden":"Kapsam dışı / fiyat.","handoff":true}
 ]

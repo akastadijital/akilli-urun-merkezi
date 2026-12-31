@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ayDonemi, kirpilmisDonem, oncekiDonem, ornekRaporHam, pilotDonemi, bayiKirilimi, raporKur, type RaporHam } from "./rapor";
+import { ayDonemi, donemOku, kirpilmisDonem, oncekiDonem, ornekRaporHam, pilotDonemi, bayiKirilimi, raporKur, type RaporHam } from "./rapor";
 
 describe("dönem", () => {
   it("ay: sınırlar, yıl geçişi, etiket; geçersiz ay null", () => {
@@ -63,7 +63,7 @@ describe("raporKur", () => {
   });
 
   it("önceki dönem yoksa değişim null", () => {
-    expect(raporKur(ham, null, donem).gostergeler.every((g) => g.degisim === null)).toBe(true);
+    expect(raporKur(ham, null, donem).gostergeler.every((g) => g.degisim === null && g.onceki === null)).toBe(true);
   });
 
   it("özet tam 3 satır, sayılar veriden; uydurma yok", () => {
@@ -100,4 +100,16 @@ it("bayi kırılımı: teklif çok olan önce; bayisiz ilgi sayılmaz", () => {
     { ad: "A", ar: 1, teklif: 1 },
     { ad: "B", ar: 2, teklif: 0 },
   ]);
+});
+
+describe("saklama süresi dolan dönem", () => {
+  it("silinen dönem sıfır gösterilmez: bu aya döner ve nedenini söyler; tutulan ilk ay açılır", () => {
+    const bugun = "2028-03-15"; // tutulan ilk gün: 2027-03-01
+    expect(donemOku({ ay: "2027-03" }, bugun)).toEqual({ donem: ayDonemi("2027-03") });
+    for (const a of [{ ay: "2027-02" }, { bas: "2027-02-28", son: "2027-04-01" }]) {
+      const r = donemOku(a, bugun);
+      expect(r.donem.bas).toBe("2028-03-01");
+      expect(r.hata).toContain("1 Mart 2027 öncesinin kayıtları");
+    }
+  });
 });

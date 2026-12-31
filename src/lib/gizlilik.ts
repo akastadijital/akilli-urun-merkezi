@@ -2,12 +2,14 @@
 // yeni alan, sağlayıcı) bu metin aynı PR'da güncellenir. Hukuki görüş değildir: sözleşme öncesi avukata gösterilir.
 import type { SayfaDili } from "./types";
 
-export const GIZLILIK_TARIHI = "2026-12-25";
+export const GIZLILIK_TARIHI = "2026-12-31";
 
 export interface GizlilikMetni {
   baslik: string;
   giris: string;
   bolumler: { baslik: string; maddeler: string[] }[];
+  /** "Bu hizmeti işleten" (ardından ad ve adres gelir; src/app/(site)/site.ts ISLETICI) */
+  isletici: string;
   iletisim: (adres: string) => string;
   iletisimYok: string;
   guncelleme: string;
@@ -17,7 +19,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   tr: {
     baslik: "Gizlilik",
     giris:
-      "Bu sayfa, makinenin üzerindeki QR kodla açılan ürün sayfasında hangi bilgilerin işlendiğini anlatır. Kısaca: adınız, telefonunuz gibi sizi doğrudan tanıtan bilgi istemiyor ve saklamıyoruz.",
+      "Bu sayfa, makinenin üzerindeki QR kodla açılan ürün sayfasında hangi bilgilerin işlendiğini anlatır. Kısaca: adınız, telefonunuz gibi sizi doğrudan tanıtan bilgi istemiyor ve saklamıyoruz. Kılavuzu onaylayan üretici yetkilileri için en alttaki bölüme bakın.",
     bolumler: [
       {
         baslik: "Toplamadıklarımız",
@@ -31,7 +33,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Tuttuklarımız",
         maddeler: [
           "Rastgele bir oturum numarası: tarayıcı sekmesinde durur ve sekme kapanınca tarayıcıdan silinir. Aynı numara aşağıdaki işlem kayıtlarıyla birlikte veritabanında da saklanır; adınızla ya da başka bir kimlik bilginizle ilişkilendirilmez.",
-          "Hangi ürün sayfasının açıldığı, sayfanın dili ve iki harfli ülke kodu (IP adresinden o an türetilir, IP saklanmaz).",
+          "Hangi ürün sayfasının açıldığı, sayfanın dili (asistana sorduğunuz soruda, yazdığınız dil) ve iki harfli ülke kodu (IP adresinden o an türetilir, IP saklanmaz).",
           "Yapılan işlemin türü ve zamanı: sayfa açıldı, kılavuz indirildi, kılavuzun hangi bölümü açıldı, soru soruldu, servise aktarıldı, 3D görüntülendi, artırılmış gerçeklik düğmesine dokunuldu, teklif ya da yedek parça düğmesine dokunuldu.",
           "Artırılmış gerçeklik (AR), teklif ya da yedek parça düğmesine dokunursanız bu, ürün adı, ülke kodu ve sayfa diliyle birlikte üreticiye bildirilebilir; sayfayı bir bayinin bağlantısından açtıysanız o bayi kayda geçer ve ona da bildirilebilir. Kim olduğunuz bilinmez ve bildirimde yer almaz.",
           "Asistana sorulan sorularda sorunun metni değil, yalnızca konu özeti (örneğin bir hata kodu ya da kılavuzun bölüm başlığı) ve cevabın kılavuzdan gelip gelmediği, risk içerip içermediği, servise aktarılıp aktarılmadığı; yapay zekâ çağrısının sayısı ve boyutu (kullanılan jeton sayısı).",
@@ -59,11 +61,22 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Amaç ve yer",
         maddeler: [
           "Bilgiler, üreticinin kılavuzunu ve servisini iyileştirmesi için kişiye bağlanamayan istatistik olarak kullanılır (sayfa kaç kez açıldı, hangi konular soruldu). AR, teklif ve yedek parça düğmesine dokunma, satış ekibinin haberi olsun diye üreticiye ve bayiye de bildirilebilir.",
-          "Kötüye kullanımı önlemek için IP adresi, soru ve indirme sayısını sınırlamakta kısa süre kullanılır. IP adresinin kendisi kaydedilmez; soru sayacı için IP adresinin ve oturum numarasının gizli bir anahtarla oluşturulan, geri çevrilemez özetleri (ayrı ayrı) veritabanında tutulur. Bir günden eski sayaçlar, yeni sorular geldikçe ara sıra kendiliğinden silinir.",
+          "Kötüye kullanımı önlemek için IP adresi, soru, fotoğraf, servis özeti, talep ve indirme sayısını sınırlamakta kısa süre kullanılır. IP adresinin kendisi kaydedilmez; soru, fotoğraf, servis özeti ve talep sayaçları için IP adresinin ve oturum numarasının gizli bir anahtarla oluşturulan, geri çevrilemez özetleri (ayrı ayrı) veritabanında tutulur. Bir günden eski sayaçlar, yeni istekler geldikçe ara sıra kendiliğinden silinir.",
           "Veriler Avrupa Birliği'ndeki sunucularda tutulur (yapay zekâ hizmetine iletilen soru için yukarıya bakın).",
+          "Saklama süresi: işlem kayıtları ve soru özetleri en çok 13 ay; artırılmış gerçeklik, teklif ve yedek parça düğmesi kayıtları en çok 24 ay tutulur. Talep kaydı, talep kapandıktan 24 ay sonra silinir; açık talep silinmez. Süresi dolan kayıtlar kendiliğinden silinir.",
+        ],
+      },
+      {
+        baslik: "Üretici yetkilileri (onay bağlantısı ve müşteri sayfası)",
+        maddeler: [
+          "Üreticinin yetkilisi kılavuzu onay bağlantısından onaylar ya da değişiklik isterse adı, unvanı, kararı, notu ve zamanı kaydedilir. Onay başka yoldan verildiyse aynı bilgileri, nasıl verildiğini ve kanıtının açıklamasını bu hizmeti işleten kaydeder. Amaç, kılavuzu kimin onayladığını kanıtlamaktır.",
+          "Onaylayanın adı, unvanı ve onay tarihi kılavuzun HTML kopyasında ve güvenlik föyünde yazar; bunları ürün sayfasını açan herkes görebilir. Üreticinin müşteri sayfasında ve uyum dosyasında da yazar.",
+          "Onay bağlantısının süresi dolunca bağlantı adı, unvanı ve notu göstermez. Onay kaydı kılavuzla birlikte saklanır, kendiliğinden silinmez.",
+          "Müşteri sayfasını açanın adı istenmez. O sayfadan gönderilen istek metni ve eklenen PDF saklanır.",
         ],
       },
     ],
+    isletici: "Bu hizmeti işleten",
     iletisim: (a) => `Sorularınız için: ${a}`,
     iletisimYok: "Sorularınız için makinenin üreticisinin servis adresine yazabilirsiniz.",
     guncelleme: `Son güncelleme: ${GIZLILIK_TARIHI}`,
@@ -71,7 +84,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   en: {
     baslik: "Privacy",
     giris:
-      "This page explains what information is processed on the product page opened from the QR code on the machine. In short: we do not ask for or store information that directly identifies you, such as your name or phone number.",
+      "This page explains what information is processed on the product page opened from the QR code on the machine. In short: we do not ask for or store information that directly identifies you, such as your name or phone number. If you approve manuals on behalf of a manufacturer, see the last section.",
     bolumler: [
       {
         baslik: "What we do not collect",
@@ -85,7 +98,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "What we keep",
         maddeler: [
           "A random session number: it stays in the browser tab and is deleted from the browser when the tab is closed. The same number is also stored in the database together with the action records below; it is not linked to your name or any other identifying information.",
-          "Which product page was opened, the page language and a two-letter country code (derived from the IP address at that moment; the IP is not stored).",
+          "Which product page was opened, the page language (for questions to the assistant, the language you write in) and a two-letter country code (derived from the IP address at that moment; the IP is not stored).",
           "The type and time of the action: page opened, manual downloaded, which manual section was opened, question asked, passed to service, 3D viewed, augmented reality button tapped, quote or spare part button tapped.",
           "If you tap the augmented reality (AR), quote or spare part button, the manufacturer may be notified with the product name, country code and page language; if you opened the page from a dealer’s link, that dealer is recorded and may be notified too. Who you are is not known and is not part of the notification.",
           "For questions to the assistant, not the question text but only a topic summary (for example an error code or a section title of the manual), and whether the answer came from the manual, involved a risk, or was passed to service; and the number and size of AI calls (tokens used).",
@@ -113,11 +126,22 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Purpose and location",
         maddeler: [
           "The information is used as statistics that cannot be linked to a person, so the manufacturer can improve its manual and service (how often the page was opened, which topics were asked). Taps on the AR, quote and spare part buttons may also be reported to the manufacturer and the dealer to inform their sales team.",
-          "To prevent abuse, the IP address is used briefly to limit the number of questions and downloads. The IP address itself is not recorded; for the question counter, irreversible hashes of the IP address and of the session number, made with a secret key, are kept in the database. Counters older than one day are deleted automatically from time to time as new questions come in.",
+          "To prevent abuse, the IP address is used briefly to limit the number of questions, photos, service summaries, requests and downloads. The IP address itself is not recorded; for the question, photo, service summary and request counters, separate irreversible hashes of the IP address and of the session number, made with a secret key, are kept in the database. Counters older than one day are deleted automatically from time to time as new traffic comes in.",
           "Data is kept on servers in the European Union (for questions sent to the AI service, see above).",
+          "Retention: activity records and question summaries are kept for up to 13 months; records of the augmented reality, quote and spare-part buttons for up to 24 months. A request record is deleted 24 months after the request is closed; open requests are not deleted. Records are deleted automatically once their period ends.",
+        ],
+      },
+      {
+        baslik: "Manufacturer representatives (approval link and customer page)",
+        maddeler: [
+          "When the manufacturer’s representative approves the manual or asks for changes through the approval link, their name, job title, decision, note and the time are recorded. If approval was given in another way, the operator of this service records the same information, how it was given and a description of the evidence. The purpose is to prove who approved the manual.",
+          "The approver’s name, job title and approval date appear in the HTML copy of the manual and in the safety sheet; anyone who opens the product page can see them. They also appear on the manufacturer’s customer page and in the compliance file.",
+          "Once the approval link has expired, it no longer shows the name, job title or note. The approval record is kept together with the manual and is not deleted automatically.",
+          "People who open the customer page are not asked for their name. The text of requests sent from that page and any attached PDF are stored.",
         ],
       },
     ],
+    isletici: "This online service is operated by",
     iletisim: (a) => `Questions: ${a}`,
     iletisimYok: "For questions, please write to the service address of the machine's manufacturer.",
     guncelleme: `Last updated: ${GIZLILIK_TARIHI}`,
@@ -125,7 +149,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   de: {
     baslik: "Datenschutz",
     giris:
-      "Diese Seite erklärt, welche Informationen auf der Produktseite verarbeitet werden, die über den QR-Code an der Maschine geöffnet wird. Kurz: Wir fragen keine Daten ab und speichern keine, die Sie direkt identifizieren, etwa Name oder Telefonnummer.",
+      "Diese Seite erklärt, welche Informationen auf der Produktseite verarbeitet werden, die über den QR-Code an der Maschine geöffnet wird. Kurz: Wir fragen keine Daten ab und speichern keine, die Sie direkt identifizieren, etwa Name oder Telefonnummer. Wenn Sie Anleitungen für einen Hersteller freigeben, lesen Sie bitte den letzten Abschnitt.",
     bolumler: [
       {
         baslik: "Was wir nicht erheben",
@@ -139,7 +163,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Was wir speichern",
         maddeler: [
           "Eine zufällige Sitzungsnummer: Sie bleibt im Browser-Tab und wird beim Schließen des Tabs im Browser gelöscht. Dieselbe Nummer wird zusammen mit den unten genannten Aktionsdaten auch in der Datenbank gespeichert; sie wird nicht mit Ihrem Namen oder anderen Identifikationsmerkmalen verknüpft.",
-          "Welche Produktseite geöffnet wurde, die Sprache der Seite und ein zweistelliger Ländercode (im Moment aus der IP-Adresse abgeleitet; die IP wird nicht gespeichert).",
+          "Welche Produktseite geöffnet wurde, die Sprache der Seite (bei Fragen an den Assistenten die Sprache, in der Sie schreiben) und ein zweistelliger Ländercode (wird dabei aus der IP-Adresse abgeleitet; die IP wird nicht gespeichert).",
           "Art und Zeitpunkt der Aktion: Seite geöffnet, Anleitung heruntergeladen, welcher Abschnitt der Anleitung geöffnet wurde, Frage gestellt, an den Service übergeben, 3D angesehen, auf Augmented Reality getippt, auf Angebot oder Ersatzteil getippt.",
           "Wenn Sie auf die Schaltfläche für Augmented Reality (AR), Angebot oder Ersatzteil tippen, kann der Hersteller mit Produktname, Ländercode und Seitensprache benachrichtigt werden; haben Sie die Seite über den Link eines Händlers geöffnet, wird dieser Händler erfasst und kann ebenfalls benachrichtigt werden. Wer Sie sind, ist nicht bekannt und nicht Teil der Benachrichtigung.",
           "Bei Fragen an den Assistenten nicht der Fragetext, sondern nur eine Themenzusammenfassung (zum Beispiel ein Fehlercode oder eine Abschnittsüberschrift der Anleitung) sowie, ob die Antwort aus der Anleitung kam, ein Risiko betraf oder an den Service übergeben wurde; außerdem Anzahl und Umfang der KI-Aufrufe (verwendete Tokens).",
@@ -167,11 +191,22 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Zweck und Speicherort",
         maddeler: [
           "Die Informationen dienen als nicht personenbeziehbare Statistik, damit der Hersteller Anleitung und Service verbessern kann (wie oft die Seite geöffnet wurde, welche Themen gefragt wurden). Das Tippen auf die Schaltflächen für AR, Angebot und Ersatzteil kann außerdem dem Hersteller und dem Händler gemeldet werden, um deren Vertrieb zu informieren.",
-          "Zum Schutz vor Missbrauch wird die IP-Adresse kurzzeitig genutzt, um die Zahl der Fragen und Downloads zu begrenzen. Die IP-Adresse selbst wird nicht gespeichert; für den Fragenzähler werden nicht umkehrbare, mit einem geheimen Schlüssel gebildete Hashwerte der IP-Adresse und der Sitzungsnummer in der Datenbank gespeichert. Zähler, die älter als einen Tag sind, werden bei neuen Fragen von Zeit zu Zeit automatisch gelöscht.",
+          "Zum Schutz vor Missbrauch wird die IP-Adresse kurzzeitig genutzt, um die Zahl der Fragen, Fotos, Service-Zusammenfassungen, Anfragen an den Service und Downloads zu begrenzen. Die IP-Adresse selbst wird nicht gespeichert; für die Zähler der Fragen, Fotos, Service-Zusammenfassungen und Anfragen werden in der Datenbank getrennte, nicht umkehrbare Hashwerte der IP-Adresse und der Sitzungsnummer gespeichert, die mit einem geheimen Schlüssel gebildet werden. Zähler, die älter als einen Tag sind, werden bei neuen Zugriffen von Zeit zu Zeit automatisch gelöscht.",
           "Die Daten werden auf Servern in der Europäischen Union gespeichert (zu Fragen, die an den KI-Dienst übermittelt werden, siehe oben).",
+          "Speicherdauer: Nutzungseinträge und Themenzusammenfassungen der Fragen werden höchstens 13 Monate gespeichert, Einträge zu den Schaltflächen für Augmented Reality, Angebot und Ersatzteile höchstens 24 Monate. Der Eintrag einer Anfrage wird 24 Monate nach deren Abschluss gelöscht; offene Anfragen werden nicht gelöscht. Nach Ablauf der Frist werden die Einträge automatisch gelöscht.",
+        ],
+      },
+      {
+        baslik: "Vertreter des Herstellers (Freigabelink und Kundenseite)",
+        maddeler: [
+          "Wenn ein Vertreter des Herstellers die Betriebsanleitung über den Freigabelink freigibt oder Änderungen verlangt, werden Name, Funktion, Entscheidung, Anmerkung und Zeitpunkt gespeichert. Wurde die Freigabe auf anderem Weg erteilt, speichert der Betreiber dieses Dienstes dieselben Angaben, die Art der Erteilung und eine Beschreibung des Nachweises. Zweck ist der Nachweis, wer die Betriebsanleitung freigegeben hat.",
+          "Name und Funktion der freigebenden Person sowie das Freigabedatum stehen in der HTML-Fassung der Betriebsanleitung und im Sicherheitsblatt; beide kann jeder sehen, der die Produktseite öffnet. Sie stehen auch auf der Kundenseite des Herstellers und in der Konformitätsakte.",
+          "Nach Ablauf des Freigabelinks werden darüber Name, Funktion und Anmerkung nicht mehr angezeigt. Der Freigabeeintrag wird zusammen mit der Betriebsanleitung aufbewahrt und nicht automatisch gelöscht.",
+          "Wer die Kundenseite öffnet, wird nicht nach dem Namen gefragt. Der Text der von dort gesendeten Anliegen und angehängte PDF-Dateien werden gespeichert.",
         ],
       },
     ],
+    isletici: "Betreiber dieses Dienstes",
     iletisim: (a) => `Fragen: ${a}`,
     iletisimYok: "Bei Fragen wenden Sie sich bitte an die Service-Adresse des Maschinenherstellers.",
     guncelleme: `Stand: ${GIZLILIK_TARIHI}`,
@@ -179,7 +214,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   fr: {
     baslik: "Confidentialité",
     giris:
-      "Cette page explique quelles informations sont traitées sur la page du produit ouverte avec le QR code de la machine. En bref : nous ne demandons et n’enregistrons aucune information qui vous identifie directement, comme votre nom ou votre numéro de téléphone.",
+      "Cette page explique quelles informations sont traitées sur la page du produit ouverte avec le QR code de la machine. En bref : nous ne demandons et n’enregistrons aucune information qui vous identifie directement, comme votre nom ou votre numéro de téléphone. Si vous approuvez des notices pour un fabricant, consultez la dernière section.",
     bolumler: [
       {
         baslik: "Ce que nous ne collectons pas",
@@ -193,17 +228,17 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Ce que nous conservons",
         maddeler: [
           "Un numéro de session aléatoire : il reste dans l’onglet du navigateur et il est supprimé du navigateur à la fermeture de l’onglet. Le même numéro est aussi enregistré dans la base de données avec les actions ci-dessous ; il n’est associé ni à votre nom ni à une autre information d’identité.",
-          "La page de produit ouverte, la langue de la page et un code pays à deux lettres (déduit de l’adresse IP à cet instant ; l’IP n’est pas enregistrée).",
+          "La page de produit ouverte, la langue de la page (pour les questions à l’assistant, la langue dans laquelle vous écrivez) et un code pays à deux lettres (déduit de l’adresse IP à cet instant ; l’IP n’est pas enregistrée).",
           "Le type et l’heure de l’action : page ouverte, notice téléchargée, quelle section de la notice a été ouverte, question posée, transmission au service, vue 3D, bouton de réalité augmentée touché, bouton de devis ou de pièce de rechange touché.",
           "Si vous touchez le bouton de réalité augmentée (RA), de devis ou de pièce de rechange, le fabricant peut en être informé avec le nom du produit, le code pays et la langue de la page ; si vous avez ouvert la page depuis le lien d’un revendeur, celui-ci est enregistré et peut aussi être informé. Votre identité n’est pas connue et ne figure pas dans la notification.",
-          "Pour les questions posées à l’assistant, non pas le texte de la question mais seulement un résumé du sujet (par exemple un code d’erreur ou un titre de chapitre de la notice), et si la réponse provenait de la notice, comportait un risque ou a été transmise au service ; ainsi que le nombre et le volume des appels à l’IA (jetons utilisés).",
+          "Pour les questions posées à l’assistant, non pas le texte de la question mais seulement un résumé du sujet (par exemple un code d’erreur ou un titre de section de la notice), et si la réponse provenait de la notice, comportait un risque ou a été transmise au service ; ainsi que le nombre et le volume des appels à l’IA (jetons utilisés).",
         ],
       },
       {
         baslik: "Assistant de service",
         maddeler: [
           "Votre question est traitée uniquement pour chercher une réponse dans la notice approuvée par le fabricant ; le texte de la question n’est pas enregistré dans ce système.",
-          "Si un service d’IA est activé dans le système, votre question et les messages précédents de la même conversation lui sont transmis pour trouver le bon chapitre de la notice et rédiger la réponse ; les adresses e-mail et les numéros de téléphone y sont masqués, mais pas les autres informations comme les noms ou les adresses. Ce service peut fonctionner sur des serveurs situés hors de l’Union européenne et traiter le texte selon ses propres règles.",
+          "Si un service d’IA est activé dans le système, votre question et les messages précédents de la même conversation lui sont transmis pour trouver la bonne section de la notice et rédiger la réponse ; les adresses e-mail et les numéros de téléphone y sont masqués, mais pas les autres informations comme les noms ou les adresses. Ce service peut fonctionner sur des serveurs situés hors de l’Union européenne et traiter le texte selon ses propres règles.",
           "Si vous écrivez dans une autre langue que celle de la notice, votre question et la réponse sont traduites par le même service.",
           "Si vous envoyez une photo, elle est réduite sur votre téléphone, les données complémentaires comme la position sont supprimées, et elle est transmise au même service uniquement pour lire l’écran ou reconnaître la pièce. La photo n’est pas enregistrée dans ce système. Ne photographiez ni personnes, ni documents, ni plaques d’immatriculation.",
           "N’indiquez ni nom, ni numéro de téléphone, ni adresse e-mail dans votre question.",
@@ -221,11 +256,22 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Finalité et lieu",
         maddeler: [
           "Les informations servent de statistiques qui ne peuvent pas être reliées à une personne, afin que le fabricant améliore sa notice et son service (nombre d’ouvertures de la page, sujets des questions). L’appui sur les boutons RA, devis et pièce de rechange peut aussi être signalé au fabricant et au revendeur pour informer leur service commercial.",
-          "Pour éviter les abus, l’adresse IP est utilisée brièvement afin de limiter le nombre de questions et de téléchargements. L’adresse IP elle-même n’est pas enregistrée ; pour le compteur de questions, des empreintes irréversibles de l’adresse IP et du numéro de session, calculées avec une clé secrète, sont conservées dans la base de données. Les compteurs de plus d’un jour sont supprimés automatiquement de temps à autre, à mesure que de nouvelles questions arrivent.",
+          "Pour éviter les abus, l’adresse IP est utilisée brièvement afin de limiter le nombre de questions, de photos, de résumés pour le service, de demandes et de téléchargements. L’adresse IP elle-même n’est pas enregistrée ; pour les compteurs de questions, de photos, de résumés et de demandes, des empreintes irréversibles distinctes de l’adresse IP et du numéro de session, calculées avec une clé secrète, sont conservées dans la base de données. Les compteurs de plus d’un jour sont supprimés automatiquement de temps à autre, à mesure que de nouvelles requêtes arrivent.",
           "Les données sont conservées sur des serveurs situés dans l’Union européenne (pour les questions transmises au service d’IA, voir ci-dessus).",
+          "Durée de conservation : les enregistrements d’activité et les résumés des questions sont conservés 13 mois au maximum ; ceux des boutons de réalité augmentée, de devis et de pièces de rechange, 24 mois au maximum. L’enregistrement d’une demande est supprimé 24 mois après sa clôture ; les demandes ouvertes ne sont pas supprimées. Les enregistrements arrivés à échéance sont supprimés automatiquement.",
+        ],
+      },
+      {
+        baslik: "Représentants du fabricant (lien d’approbation et page client)",
+        maddeler: [
+          "Lorsque le représentant du fabricant approuve la notice ou demande des modifications via le lien d’approbation, son nom, sa fonction, sa décision, sa remarque et la date et l’heure sont enregistrés. Si l’approbation a été donnée par un autre moyen, l’exploitant de ce service enregistre les mêmes informations, la manière dont elle a été donnée et une description de la preuve. Le but est de prouver qui a approuvé la notice.",
+          "Le nom et la fonction de la personne qui a approuvé la notice ainsi que la date d’approbation figurent dans la copie HTML de la notice et dans la fiche de sécurité, visibles par toute personne qui ouvre la page du produit. Ils figurent aussi sur la page client du fabricant et dans le dossier de conformité.",
+          "Une fois le lien d’approbation expiré, il n’affiche plus le nom, la fonction ni la remarque. L’enregistrement de l’approbation est conservé avec la notice et n’est pas supprimé automatiquement.",
+          "Le nom des personnes qui ouvrent la page client n’est pas demandé. Le texte des demandes envoyées depuis cette page et les PDF joints sont conservés.",
         ],
       },
     ],
+    isletici: "Ce service en ligne est exploité par\u00a0",
     iletisim: (a) => `Pour vos questions : ${a}`,
     iletisimYok: "Pour vos questions, écrivez à l’adresse de service du fabricant de la machine.",
     guncelleme: `Dernière mise à jour : ${GIZLILIK_TARIHI}`,
@@ -233,7 +279,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   it: {
     baslik: "Privacy",
     giris:
-      "Questa pagina spiega quali informazioni vengono trattate nella pagina del prodotto aperta con il codice QR sulla macchina. In breve: non chiediamo e non salviamo informazioni che La identificano direttamente, come il nome o il numero di telefono.",
+      "Questa pagina spiega quali informazioni vengono trattate nella pagina del prodotto aperta con il codice QR sulla macchina. In breve: non chiediamo e non salviamo informazioni che La identificano direttamente, come il nome o il numero di telefono. Se approva manuali per conto di un fabbricante, consulti l’ultima sezione.",
     bolumler: [
       {
         baslik: "Che cosa non raccogliamo",
@@ -247,7 +293,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Che cosa conserviamo",
         maddeler: [
           "Un numero di sessione casuale: resta nella scheda del browser e viene eliminato dal browser alla chiusura della scheda. Lo stesso numero viene salvato anche nel database insieme alle azioni indicate sotto; non viene associato al Suo nome né ad altri dati identificativi.",
-          "Quale pagina del prodotto è stata aperta, la lingua della pagina e un codice paese di due lettere (ricavato in quel momento dall’indirizzo IP; l’IP non viene salvato).",
+          "Quale pagina del prodotto è stata aperta, la lingua della pagina (per le domande all’assistente, la lingua in cui scrive) e un codice paese di due lettere (ricavato in quel momento dall’indirizzo IP; l’IP non viene salvato).",
           "Il tipo e l’ora dell’azione: pagina aperta, manuale scaricato, quale sezione del manuale è stata aperta, domanda posta, passaggio all’assistenza, vista 3D, pulsante della realtà aumentata toccato, pulsante del preventivo o del ricambio toccato.",
           "Se tocca il pulsante della realtà aumentata (AR), del preventivo o del ricambio, il fabbricante può esserne informato con nome del prodotto, codice del paese e lingua della pagina; se ha aperto la pagina dal link di un rivenditore, questo viene registrato e può essere informato a sua volta. La Sua identità non è nota e non compare nella notifica.",
           "Per le domande all’assistente, non il testo della domanda ma solo una sintesi dell’argomento (per esempio un codice di errore o il titolo di una sezione del manuale) e se la risposta proveniva dal manuale, comportava un rischio o è stata passata all’assistenza; inoltre il numero e la dimensione delle chiamate all’IA (token usati).",
@@ -275,11 +321,22 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Finalità e luogo",
         maddeler: [
           "Le informazioni servono come statistiche non riconducibili a una persona, affinché il fabbricante migliori il manuale e l’assistenza (quante volte è stata aperta la pagina, quali argomenti sono stati chiesti). Il tocco dei pulsanti AR, preventivo e ricambio può essere segnalato anche al fabbricante e al rivenditore per informare il loro reparto vendite.",
-          "Per evitare abusi, l’indirizzo IP viene usato per breve tempo per limitare il numero di domande e di download. L’indirizzo IP in sé non viene registrato; per il contatore delle domande si conservano nel database impronte irreversibili dell’indirizzo IP e del numero di sessione, create con una chiave segreta. I contatori più vecchi di un giorno vengono eliminati automaticamente di tanto in tanto, con l’arrivo di nuove domande.",
+          "Per evitare abusi, l’indirizzo IP viene usato per breve tempo per limitare il numero di domande, foto, sintesi per l’assistenza, richieste e download. L’indirizzo IP in sé non viene registrato; per i contatori di domande, foto, sintesi e richieste si conservano nel database impronte irreversibili distinte dell’indirizzo IP e del numero di sessione, create con una chiave segreta. I contatori più vecchi di un giorno vengono eliminati automaticamente di tanto in tanto, con l’arrivo di nuovi accessi.",
           "I dati sono conservati su server nell’Unione europea (per le domande trasmesse al servizio di IA, vedi sopra).",
+          "Periodo di conservazione: le registrazioni delle attività e le sintesi delle domande vengono conservate al massimo 13 mesi; quelle dei pulsanti di realtà aumentata, preventivo e ricambi al massimo 24 mesi. La registrazione di una richiesta viene eliminata 24 mesi dopo la sua chiusura; le richieste aperte non vengono eliminate. Alla scadenza le registrazioni vengono eliminate automaticamente.",
+        ],
+      },
+      {
+        baslik: "Rappresentanti del fabbricante (link di approvazione e pagina cliente)",
+        maddeler: [
+          "Quando il rappresentante del fabbricante approva il manuale o chiede modifiche tramite il link di approvazione, vengono registrati nome, funzione, decisione, nota, data e ora. Se l’approvazione è stata data in altro modo, il gestore di questo servizio registra le stesse informazioni, il modo in cui è stata data e una descrizione della prova. Lo scopo è dimostrare chi ha approvato il manuale.",
+          "Il nome e la funzione di chi ha approvato e la data di approvazione compaiono nella copia HTML del manuale e nella scheda di sicurezza, visibili a chiunque apra la pagina del prodotto. Compaiono anche nella pagina cliente del fabbricante e nel fascicolo di conformità.",
+          "Dopo la scadenza, il link di approvazione non mostra più il nome, la funzione e la nota. La registrazione dell’approvazione viene conservata insieme al manuale e non viene eliminata automaticamente.",
+          "A chi apre la pagina cliente non viene chiesto il nome. Il testo delle richieste inviate da quella pagina e i PDF allegati vengono salvati.",
         ],
       },
     ],
+    isletici: "Questo servizio online è gestito da",
     iletisim: (a) => `Per domande: ${a}`,
     iletisimYok: "Per domande, scriva all’indirizzo di assistenza del fabbricante della macchina.",
     guncelleme: `Ultimo aggiornamento: ${GIZLILIK_TARIHI}`,
@@ -287,7 +344,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   es: {
     baslik: "Privacidad",
     giris:
-      "Esta página explica qué información se trata en la página del producto que se abre con el código QR de la máquina. En resumen: no pedimos ni guardamos información que le identifique directamente, como su nombre o su número de teléfono.",
+      "Esta página explica qué información se trata en la página del producto que se abre con el código QR de la máquina. En resumen: no pedimos ni guardamos información que le identifique directamente, como su nombre o su número de teléfono. Si usted aprueba manuales en nombre de un fabricante, consulte el último apartado.",
     bolumler: [
       {
         baslik: "Lo que no recogemos",
@@ -301,7 +358,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Lo que guardamos",
         maddeler: [
           "Un número de sesión aleatorio: permanece en la pestaña del navegador y se borra del navegador al cerrarla. El mismo número se guarda también en la base de datos junto con las acciones indicadas más abajo; no se vincula a su nombre ni a otros datos de identidad.",
-          "Qué página de producto se ha abierto, el idioma de la página y un código de país de dos letras (se deduce en ese momento de la dirección IP; la IP no se guarda).",
+          "Qué página de producto se ha abierto, el idioma de la página (en las preguntas al asistente, el idioma en que escribe) y un código de país de dos letras (se deduce en ese momento de la dirección IP; la IP no se guarda).",
           "El tipo y la hora de la acción: página abierta, manual descargado, qué sección del manual se ha abierto, pregunta realizada, transferencia al servicio, vista 3D, botón de realidad aumentada pulsado, botón de presupuesto o de repuesto pulsado.",
           "Si toca el botón de realidad aumentada (RA), de presupuesto o de repuesto, se puede avisar al fabricante con el nombre del producto, el código del país y el idioma de la página; si abrió la página desde el enlace de un distribuidor, este queda registrado y también puede recibir el aviso. No se sabe quién es usted y no figura en el aviso.",
           "En las preguntas al asistente, no el texto de la pregunta, sino solo un resumen del tema (por ejemplo, un código de error o el título de un apartado del manual), y si la respuesta procedía del manual, implicaba un riesgo o se transfirió al servicio; además, el número y el tamaño de las llamadas a la IA (tokens usados).",
@@ -329,11 +386,22 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "Finalidad y lugar",
         maddeler: [
           "La información se usa como estadística que no puede vincularse a una persona, para que el fabricante mejore su manual y su servicio (cuántas veces se ha abierto la página, qué temas se han preguntado). La pulsación de los botones de RA, presupuesto y repuesto también puede comunicarse al fabricante y al distribuidor para informar a su equipo de ventas.",
-          "Para evitar abusos, la dirección IP se usa brevemente para limitar el número de preguntas y descargas. La propia dirección IP no se registra; para el contador de preguntas se guardan en la base de datos resúmenes irreversibles de la dirección IP y del número de sesión, creados con una clave secreta. Los contadores de más de un día se borran automáticamente de vez en cuando, a medida que llegan nuevas preguntas.",
+          "Para evitar abusos, la dirección IP se usa brevemente para limitar el número de preguntas, fotos, resúmenes para el servicio, solicitudes y descargas. La propia dirección IP no se registra; para los contadores de preguntas, fotos, resúmenes para el servicio y solicitudes se guardan en la base de datos resúmenes criptográficos irreversibles e independientes de la dirección IP y del número de sesión, creados con una clave secreta. Los contadores de más de un día se borran automáticamente de vez en cuando, a medida que llegan nuevas peticiones.",
           "Los datos se guardan en servidores de la Unión Europea (para las preguntas enviadas al servicio de IA, véase más arriba).",
+          "Plazo de conservación: los registros de actividad y los resúmenes de las preguntas se conservan 13 meses como máximo; los de los botones de realidad aumentada, presupuesto y repuestos, 24 meses como máximo. El registro de una solicitud se borra 24 meses después de cerrarla; las solicitudes abiertas no se borran. Al vencer el plazo, los registros se borran automáticamente.",
+        ],
+      },
+      {
+        baslik: "Representantes del fabricante (enlace de aprobación y página del cliente)",
+        maddeler: [
+          "Cuando el representante del fabricante aprueba el manual o solicita cambios mediante el enlace de aprobación, se registran su nombre, cargo, decisión, nota y la fecha y hora. Si la aprobación se dio por otra vía, quien opera este servicio registra los mismos datos, cómo se dio y una descripción de la prueba. El objetivo es demostrar quién aprobó el manual.",
+          "El nombre y el cargo de quien aprobó el manual y la fecha de aprobación aparecen en la copia HTML del manual y en la hoja de seguridad, visibles para cualquiera que abra la página del producto. También aparecen en la página del cliente del fabricante y en el expediente de conformidad.",
+          "Cuando caduca el enlace de aprobación, deja de mostrar el nombre, el cargo y la nota. El registro de aprobación se conserva junto con el manual y no se borra automáticamente.",
+          "A quien abre la página del cliente no se le pide el nombre. Se guardan el texto de las solicitudes enviadas desde esa página y los PDF adjuntos.",
         ],
       },
     ],
+    isletici: "Este servicio en línea está operado por",
     iletisim: (a) => `Para preguntas: ${a}`,
     iletisimYok: "Para preguntas, escriba a la dirección de servicio del fabricante de la máquina.",
     guncelleme: `Última actualización: ${GIZLILIK_TARIHI}`,
@@ -341,7 +409,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
   ar: {
     baslik: "الخصوصية",
     giris:
-      "توضح هذه الصفحة المعلومات التي تُعالج في صفحة المنتج التي تُفتح برمز QR الموجود على الآلة. باختصار: لا نطلب ولا نحفظ معلومات تعرّف بك مباشرة، مثل اسمك أو رقم هاتفك.",
+      "توضح هذه الصفحة المعلومات التي تُعالج في صفحة المنتج التي تُفتح برمز QR الموجود على الآلة. باختصار: لا نطلب ولا نحفظ معلومات تعرّف بك مباشرة، مثل اسمك أو رقم هاتفك. إذا كنت تعتمد أدلةً نيابةً عن شركة مصنّعة فراجع القسم الأخير.",
     bolumler: [
       {
         baslik: "ما لا نجمعه",
@@ -355,7 +423,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "ما نحتفظ به",
         maddeler: [
           "رقم جلسة عشوائي: يبقى في علامة تبويب المتصفح ويُحذف من المتصفح عند إغلاقها. ويُحفظ الرقم نفسه أيضًا في قاعدة البيانات مع سجلات الإجراءات أدناه؛ ولا يُربط باسمك ولا بأي بيانات هوية أخرى.",
-          "صفحة المنتج التي فُتحت ولغة الصفحة ورمز البلد المكوّن من حرفين (يُستنتج من عنوان IP في تلك اللحظة؛ ولا يُحفظ العنوان).",
+          "صفحة المنتج التي فُتحت، ولغة الصفحة (وفي الأسئلة الموجهة إلى المساعد: اللغة التي تكتب بها)، ورمز البلد المكوّن من حرفين (يُستنتج من عنوان IP في تلك اللحظة؛ ولا يُحفظ العنوان).",
           "نوع الإجراء ووقته: فتح الصفحة، تنزيل الدليل، أي قسم من الدليل فُتح، طرح سؤال، التحويل إلى الخدمة، العرض ثلاثي الأبعاد، لمس زر الواقع المعزز، لمس زر عرض السعر أو قطعة الغيار.",
           "إذا لمست زر الواقع المعزز (AR) أو عرض السعر أو قطعة الغيار فقد تُبلَّغ الشركة المصنّعة بذلك مع اسم المنتج ورمز البلد ولغة الصفحة؛ وإذا فتحت الصفحة من رابط موزّع فيُسجَّل ذلك الموزّع وقد يُبلَّغ هو أيضًا. هويتك غير معروفة ولا تظهر في الإشعار.",
           "في الأسئلة الموجهة إلى المساعد لا يُحفظ نص السؤال، بل ملخص الموضوع فقط (مثل رمز خطأ أو عنوان قسم في الدليل)، وما إذا كانت الإجابة من الدليل أو تتضمن خطرًا أو حُوّلت إلى الخدمة؛ وكذلك عدد استدعاءات الذكاء الاصطناعي وحجمها (عدد الرموز المستخدمة).",
@@ -383,11 +451,22 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
         baslik: "الغرض والمكان",
         maddeler: [
           "تُستخدم المعلومات كإحصاءات لا يمكن ربطها بشخص، كي تحسّن الشركة المصنّعة دليلها وخدمتها (عدد مرات فتح الصفحة والموضوعات التي سُئل عنها). وقد يُبلَّغ أيضًا كل من الشركة المصنّعة والموزّع بلمس أزرار الواقع المعزز وعرض السعر وقطعة الغيار لإعلام فريق المبيعات لديهما.",
-          "لمنع إساءة الاستخدام، يُستخدم عنوان IP لفترة قصيرة للحد من عدد الأسئلة والتنزيلات. لا يُسجَّل عنوان IP نفسه؛ وتُحفظ في قاعدة البيانات لعدّاد الأسئلة بصمات لا يمكن عكسها لعنوان IP ولرقم الجلسة، تُنشأ بمفتاح سري. وتُحذف العدّادات الأقدم من يوم واحد تلقائيًا من حين إلى آخر مع ورود أسئلة جديدة.",
+          "لمنع إساءة الاستخدام، يُستخدم عنوان IP لفترة قصيرة للحد من عدد الأسئلة والصور وملخصات الخدمة والطلبات والتنزيلات. لا يُسجَّل عنوان IP نفسه؛ وتُحفظ في قاعدة البيانات لعدّادات الأسئلة والصور والملخصات والطلبات بصمات منفصلة لا يمكن عكسها لعنوان IP ولرقم الجلسة، تُنشأ بمفتاح سري. وتُحذف العدّادات الأقدم من يوم واحد تلقائيًا من حين إلى آخر مع ورود اتصالات جديدة.",
           "تُحفظ البيانات على خوادم في الاتحاد الأوروبي (بالنسبة إلى الأسئلة المرسلة إلى خدمة الذكاء الاصطناعي، انظر أعلاه).",
+          "مدة الحفظ: تُحفظ سجلات الاستخدام وملخصات الأسئلة 13 شهرًا كحد أقصى، وتُحفظ سجلات أزرار الواقع المعزز وعرض السعر وقطع الغيار 24 شهرًا كحد أقصى. ويُحذف سجل الطلب بعد 24 شهرًا من إغلاقه، ولا تُحذف الطلبات المفتوحة. وتُحذف السجلات تلقائيًا بعد انتهاء مدتها.",
+        ],
+      },
+      {
+        baslik: "ممثلو الشركة المصنّعة (رابط الاعتماد وصفحة العميل)",
+        maddeler: [
+          "عندما يعتمد ممثل الشركة المصنّعة الدليل أو يطلب تعديلات عبر رابط الاعتماد، يُسجَّل اسمه ومسمّاه الوظيفي وقراره وملاحظته والوقت. وإذا أُعطي الاعتماد بطريقة أخرى، تسجّل الجهة المشغّلة لهذه الخدمة المعلومات نفسها وطريقة إعطائه ووصفًا لما يُثبت ذلك. والغرض هو إثبات من اعتمد الدليل.",
+          "يظهر اسم من اعتمد الدليل ومسمّاه الوظيفي وتاريخ الاعتماد في نسخة HTML من الدليل وفي ورقة السلامة، ويمكن لكل من يفتح صفحة المنتج رؤيتها. كما تظهر في صفحة العميل الخاصة بالشركة المصنّعة وفي ملف المطابقة.",
+          "بعد انتهاء صلاحية رابط الاعتماد لا يعرض الرابط الاسم ولا المسمّى الوظيفي ولا الملاحظة. ويُحفظ سجل الاعتماد مع الدليل ولا يُحذف تلقائيًا.",
+          "لا يُطلب اسم من يفتح صفحة العميل. ويُحفظ نص الطلبات المرسلة من تلك الصفحة وملفات PDF المرفقة بها.",
         ],
       },
     ],
+    isletici: "الجهة المشغّلة لهذه الخدمة",
     iletisim: (a) => `للأسئلة: ${a}`,
     iletisimYok: "للأسئلة، راسل عنوان خدمة الشركة المصنّعة للآلة.",
     guncelleme: `آخر تحديث: ${GIZLILIK_TARIHI}`,

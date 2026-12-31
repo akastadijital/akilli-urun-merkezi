@@ -7,7 +7,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 
 const dir = join(process.cwd(), "supabase", "migrations");
 let d: PGlite;
-const yayinla = (firma = "a", urun = "m-1", onay = "Ayşe, Müdür") => d.query("select public.yalniz_3d_yayinla($1, $2, $3)", [firma, urun, onay]);
+const yayinla = (firma = "a", urun = "m-1", onay = "Ayşe, Müdür", kanit: string | null = "Kanıt: E-posta, 2026-12-30") =>
+  d.query("select public.yalniz_3d_yayinla($1, $2, $3, $4)", [firma, urun, onay, kanit]);
 const durum = async () => (await d.query<{ status: string }>("select status from products where slug = 'm-1'")).rows[0].status;
 
 beforeAll(async () => {
@@ -41,6 +42,7 @@ it("3D modeli, servis iletişimi ve onaylayan olmadan yayınlanmaz; demo ve baş
   await d.exec("update companies set service_email = 's@a.co'");
   await expect(yayinla("b")).rejects.toThrow(/taslak değil/);
   await expect(yayinla("a", "m-1", " ")).rejects.toThrow(/check constraint/);
+  await expect(yayinla("a", "m-1", "Ayşe, Müdür", null)).rejects.toThrow(/kanıtını yazın/);
   await d.exec("update products set demo_until = current_date + 5");
   await expect(yayinla()).rejects.toThrow(/taslak değil/);
   await d.exec("update products set demo_until = null");
@@ -54,6 +56,6 @@ it("3D modeli, servis iletişimi ve onaylayan olmadan yayınlanmaz; demo ve baş
     await d.exec("reset role");
   }
   expect(await durum()).toBe("published");
-  expect((await d.query("select approved_by from showroom_approvals")).rows).toEqual([{ approved_by: "Ayşe, Müdür" }]);
+  expect((await d.query("select approved_by, note from showroom_approvals")).rows).toEqual([{ approved_by: "Ayşe, Müdür", note: "Kanıt: E-posta, 2026-12-30" }]);
   await expect(yayinla()).rejects.toThrow(/taslak değil/);
 });

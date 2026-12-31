@@ -1,4 +1,5 @@
 // Sahip: A. Uyum dosyasının tek dosyalık HTML'i (teslim paketi). Ekrandaki belge: src/app/admin/uyum/dosya/Belge.tsx.
+import { onayKaniti } from "@/lib/onay-kaniti";
 import { esc } from "@/lib/export/html";
 import { bugunTr } from "@/lib/tarih";
 import { uyumDenetle, type UyumGirdisi } from "./denetim";
@@ -27,7 +28,7 @@ export function uyumHtml(g: UyumGirdisi, kok: string | null): string {
 <h1>${esc(ad)}</h1>
 <p>Denetim tarihi: ${esc(bugunTr())} · Genel durum: <strong>${YAZI[s.genel]}</strong><br>Seri aralığı: ${esc(g.urun.seriAraligi ?? "tanımlı değil")}<br>Kalıcı QR adresi: ${esc(`${kok ?? ""}/p/${g.urun.slug}`)}</p>
 <h2>Kılavuz revizyonları ve onaylar</h2>
-${tablo(["Dil", "Revizyon", "Durum", "Onaylayan", "Onay tarihi"], g.kilavuzlar.map((k) => satir([dilAdi(String(k.dil)), k.revizyon, DURUM[k.durum], k.onaylayan, k.onayZamani ? tarih(k.onayZamani) : null])))}
+${tablo(["Dil", "Revizyon", "Durum", "Onaylayan", "Onay tarihi", "Kanıt"], g.kilavuzlar.map((k) => satir([dilAdi(String(k.dil)), k.revizyon, DURUM[k.durum], k.onaylayan, k.onayZamani ? tarih(k.onayZamani) : null, k.onaylayan ? (onayKaniti(k.onaylayan, k.onayNotu)?.replace(/^Kanıt: /, "") ?? "kayıtlı değil") : null])))}
 <h2>Madde madde durum</h2>
 ${tablo(["Durum", "Şart ve kanıt", "Dayanak"], s.maddeler.map((m) => satir([YAZI[m.durum], `${m.baslik}. ${m.aciklama}`, m.dayanak])))}
 <p>Bu belge hukuki görüş değildir. Uygunluk değerlendirmesi ve CE işareti üreticinin sorumluluğundadır. TEST onaylı kılavuz üretici onayı sayılmaz.</p>

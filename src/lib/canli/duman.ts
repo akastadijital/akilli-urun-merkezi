@@ -96,6 +96,14 @@ export async function dumanTesti(adres: string, secenek: DumanSecenek = {}, geti
     ekle("/admin koruması", st === 401 ? "tamam" : st === 404 ? kati : "hata", st === 401 ? "401" : st === 404 ? "404: panel kapalı (ADMIN_KULLANICI/ADMIN_PAROLA tanımsız)" : `durum ${st}: parolasız açılıyor olabilir`);
   }
 
+  // Gizlilik sayfası verilerden sorumlu işleticiyi göstermeli (src/app/(site)/site.ts ISLETICI)
+  const g = await istek("/gizlilik");
+  if (g) {
+    if (g.r.status !== 200) ekle("/gizlilik", "hata", `durum ${g.r.status}`);
+    else if (g.metin.includes('data-isletici="var"')) ekle("Gizlilik: işletici", "tamam", "ad ve iletişim yazıyor");
+    else ekle("Gizlilik: işletici", kati, "işletici adı ve iletişimi yok (src/app/(site)/site.ts ISLETICI)");
+  }
+
   // 7. robots + site haritası: kalıcı adres (SITE_URL) bu siteyi göstermeli
   const rb = await istek("/robots.txt");
   if (rb) ekle("/robots.txt", rb.r.status === 200 ? "tamam" : "hata", `durum ${rb.r.status}`);

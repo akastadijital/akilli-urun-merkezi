@@ -52,6 +52,16 @@ describe("onay deposu", () => {
     expect(durum.secenekler.map((s) => s?.zamanAsimiMs)).toEqual([ACIK_OKUMA_ZAMAN_ASIMI_MS, undefined, undefined]);
   });
 
+  it("süresi dolmuş bağlantı ad, unvan ve notu vermez (migration uygulanmamış ortamda da)", async () => {
+    const k = { zaman: "2026-12-01T10:00:00Z", ad: "Ayşe", unvan: "Müdür", not: "x" };
+    cevap({ data: { durum: "approved", bitis: new Date(Date.now() + 60_000).toISOString(), karar: { ...k } } });
+    expect(await istekOku(ozet)).toMatchObject({ veri: { karar: k } });
+    for (const bitis of [new Date(Date.now() - 1000).toISOString(), "bozuk"]) {
+      cevap({ data: { durum: "approved", bitis, karar: { ...k } } });
+      expect(await istekOku(ozet)).toMatchObject({ veri: { karar: { zaman: k.zaman, ad: null, unvan: null, not: null } } });
+    }
+  });
+
   it("olmayan jeton 'yok'; var olan içerik aynen döner", async () => {
     cevap({ data: { durum: "yok" } });
     expect(await istekOku(ozet)).toEqual({ tamam: true, veri: "yok" });
