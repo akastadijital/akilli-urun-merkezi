@@ -224,6 +224,7 @@ end;
 $$;
 
 -- Var olan veri: yayınlanmış modeller açık kalır, "onay kaydı yok" diye yazılır.
+drop trigger if exists model_unapproved_kural on public.model_unapproved;
 insert into public.model_unapproved (product_id, model_3d_url, assets, parts)
 select p.id, p.model_3d_url,
        coalesce((select jsonb_agg(jsonb_build_object('glb', a.glb_url, 'usdz', a.usdz_url)) from public.assets_3d a where a.product_id = p.id), '[]'::jsonb),
@@ -245,7 +246,6 @@ delete from public.assets_3d a using public.products p, public.model_drafts d
 update public.products p set model_3d_url = null
  where p.status = 'draft' and p.model_3d_url is not null and exists (select 1 from public.model_drafts d where d.product_id = p.id);
 
-drop trigger if exists model_unapproved_kural on public.model_unapproved;
 create trigger model_unapproved_kural before insert on public.model_unapproved for each row execute function public.model_unapproved_kural();
 drop trigger if exists uc3d_kilidi on public.products;
 create trigger uc3d_kilidi after insert or update of status, model_3d_url on public.products for each row execute function public.uc3d_kilidi();

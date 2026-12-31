@@ -71,7 +71,7 @@ B `onPartSelect(tag)` çağırır; `tag`, `parts.tag` değeridir. A bunu `ChatRe
 | Tablo / görünüm | Sahip | Diğer taraf |
 | --- | --- | --- |
 | `companies`, `products`, `manuals`, `manual_chunks`, `error_codes`, `approvals`, `chat_logs` | A | B salt okur |
-| `analytics_events`, `assets_3d`, `parts` | B | A yalnızca `track()` ile yazar |
+| `analytics_events`, `assets_3d`, `parts` | B | A yalnızca `track()` ile yazar. Yayındaki üründe `assets_3d`, `products.model_3d_url` ve `parts` (etiket, ad, çeviri, numara) doğrudan yazılamaz: değişiklik `model_drafts`'a, yayın `model_yayinla()` ile üretici onayından sonra (2026-12-31) |
 | `v_chat_ozet` (tarih, ürün, locale, kaynaklı mı, risk, handoff, konu, `missing_warning`; metin yok) | A tanımlar | B rapor için okur (yalnızca servis rolüyle; anon göremez) |
 | `llm_kullanim_gunluk(gun_sayisi)` (gün, model, cevap, çağrı, giriş/çıkış/önbellek jetonu; 2026-12-12) | A tanımlar | Panel/rapor maliyet için okur (yalnızca servis rolü). Kaynak: `chat_logs` jeton sütunları (`llm_model`, `llm_calls`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`; migration `20261218090000_core_llm_kullanim`). `v_chat_ozet` değişmedi |
 

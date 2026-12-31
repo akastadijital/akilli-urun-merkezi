@@ -197,6 +197,10 @@ describe("parça bilgisi eylemi", () => {
     db.taslak = { glb_path: null, parts: db.etiketler.map((tag) => ({ tag, label: tag === "govde" ? "Kasa" : tag })) };
     await parcaKaydet({ adim: "bos" }, form({ ...temel, tag: "govde", ad: "govde" }));
     expect(`${db.kayitlar.at(-1)!.tablo}:${db.kayitlar.at(-1)!.islem}`).toBe("model_drafts:delete");
+    // Yeni model de bekliyorsa taslak durur, yalnız parça değişikliği çıkar. upsert olmaz: veritabanı "yol ya da parça" ister.
+    db.taslak = { ...db.taslak, glb_path: "ornek-makine/3d/aaaaaaaaaaaa-m.glb" };
+    expect(await parcaKaydet({ adim: "bos" }, form({ ...temel, tag: "govde", ad: "govde" }))).toMatchObject({ adim: "tamam" });
+    expect(db.kayitlar.at(-1)).toMatchObject({ tablo: "model_drafts", islem: "update", deger: { parts: null }, suzgec: [["product_id", "u1"]] });
   });
   it("yetkisiz, bozuk girdi, olmayan parça ve eksik migration açıkça reddedilir", async () => {
     baslik.authorization = null;
@@ -260,7 +264,8 @@ describe("üretici onayıyla 3D yayını", () => {
 
   it("başarı: dosya açık kovaya o an kopyalanır, onay gerçek dosyanın özetine ve ölçüsüne bağlanır", async () => {
     expect(await gonder()).toEqual({ adim: "tamam" });
-    expect(db.depo).toEqual([`yayin:${TASLAK_YOLU}`]);
+    // İkinci yükleme: günlük temizlik ilk kopyayı kayıttan önce kaldırdıysa dosya yerine gelir (üstüne yazılmaz).
+    expect(db.depo).toEqual([`yayin:${TASLAK_YOLU}`, `yayin:${TASLAK_YOLU}`]);
     expect(db.rpc).toEqual([["model_yayinla", {
       firma: "ornek-makine", urun: "pk-200", ozet: OZET, adres: `https://cdn.test/storage/v1/object/public/yayin/${TASLAK_YOLU}`,
       sha: createHash("sha256").update(ORNEK).digest("hex"), boyut: ORNEK.length, olcu: { en: expect.any(Number), boy: expect.any(Number), yukseklik: expect.any(Number) },
