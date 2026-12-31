@@ -14,6 +14,15 @@ test.describe("/admin (ölçüm hunisi)", () => {
     await expect(satirlar.first()).toContainText("E-12");
     await expect(satirlar.first().getByRole("button", { name: "Kapat" })).toBeVisible();
     await expect(satirlar.nth(1).getByRole("button", { name: "Yeniden aç" })).toBeVisible();
+    await page.getByRole("link", { name: "Yedek parça" }).click();
+    await expect(satirlar).toHaveCount(1);
+    await expect(satirlar.first()).toContainText("T-ORNEK3");
+    await page.getByRole("link", { name: "Süzgeci kaldır" }).click();
+    await expect(satirlar).toHaveCount(2);
+    // Onay kutusu işaretlenmeden toplu kapatma gönderilmez.
+    await page.getByText("Toplu kapat", { exact: true }).click();
+    await page.getByRole("button", { name: "Hepsini kapat" }).click();
+    await expect(page.getByRole("checkbox")).toHaveJSProperty("validity.valueMissing", true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 

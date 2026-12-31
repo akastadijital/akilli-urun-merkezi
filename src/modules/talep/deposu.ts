@@ -74,7 +74,9 @@ export interface TalepSatiri {
   tur: TalepTuru | "istek";
   zaman: string;
   firma: string;
+  firmaSlug: string;
   urun: string | null;
+  urunSlug: string | null;
   konu: string | null;
   not: string | null;
   /** İsteğe eklenen PDF'in depodaki yolu */
@@ -96,7 +98,7 @@ interface Ham {
   locale: string | null;
   closed_at: string | null;
   companies: { slug: string; name: string } | null;
-  products: { name: string; model: string | null; parts: { tag: string; label: string }[] } | null;
+  products: { slug: string; name: string; model: string | null; parts: { tag: string; label: string }[] } | null;
 }
 
 export function talepEsle(h: Ham): TalepSatiri {
@@ -106,7 +108,9 @@ export function talepEsle(h: Ham): TalepSatiri {
     tur: h.kind,
     zaman: h.created_at,
     firma: h.companies?.name ?? "",
+    firmaSlug: h.companies?.slug ?? "",
     urun: h.products ? [h.products.name, h.products.model].filter(Boolean).join(" ") : null,
+    urunSlug: h.products?.slug ?? null,
     konu: [h.error_code, parca].filter(Boolean).join(" · ") || null,
     not: h.note,
     dosya: h.file_path,
@@ -118,29 +122,101 @@ export function talepEsle(h: Ham): TalepSatiri {
 
 export const TALEP_ADI: Record<TalepSatiri["tur"], string> = { servis: "Servis", parca: "Yedek parça", basili: "Basılı kopya", istek: "Sizden istek" };
 
-/** En yeni 200 talep; null: okunamadı ya da migration yok. Açık olanlar önce. */
-export async function talepler(firma: string | null): Promise<TalepSatiri[] | null> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL)
-    return [
-      { no: "T-ORNEK2", tur: "servis", zaman: "2026-12-20T09:12:00Z", firma: "Örnek Makine A.Ş.", urun: "Paketleme Makinesi PK-200", konu: "E-12", not: null, dosya: null, ulke: "PL", dil: "en", kapandi: false },
-      { no: "T-ORNEK3", tur: "parca", zaman: "2026-12-18T14:40:00Z", firma: "Örnek Makine A.Ş.", urun: "Paketleme Makinesi PK-200", konu: "Basınç sensörü", not: null, dosya: null, ulke: "DE", dil: "de", kapandi: true },
-    ];
+export const TALEP_SAYFASI = 100;
+
+export interface TalepSuzgeci {
+  firma?: string | null;
+  urun?: string | null;
+  tur?: TalepSatiri["tur"] | null;
+}
+export interface TalepListesi {
+  satirlar: TalepSatiri[];
+  toplam: number;
+  /** Süzgece uyan açık talep sayısı */
+  acik: number;
+  sayfa: number;
+  sayfaSayisi: number;
+}
+
+const ORNEK: TalepSatiri[] = [
+  { no: "T-ORNEK2", tur: "servis", zaman: "2026-12-20T09:12:00Z", firma: "Örnek Makine A.Ş.", firmaSlug: "ornek-makine", urun: "Paketleme Makinesi PK-200", urunSlug: "pk-200", konu: "E-12", not: null, dosya: null, ulke: "PL", dil: "en", kapandi: false },
+  { no: "T-ORNEK3", tur: "parca", zaman: "2026-12-18T14:40:00Z", firma: "Örnek Makine A.Ş.", firmaSlug: "ornek-makine", urun: "Paketleme Makinesi PK-200", urunSlug: "pk-200", konu: "Basınç sensörü", not: null, dosya: null, ulke: "DE", dil: "de", kapandi: true },
+];
+
+/** Adres satırındaki süzgeç: tanınmayan değer yok sayılır. */
+export function suzgecOku(v: { firma?: unknown; urun?: unknown; tur?: unknown }): TalepSuzgeci {
+  const slug = (x: unknown) => (typeof x === "string" && SLUG.test(x) ? x : null);
+  return { firma: slug(v.firma), urun: slug(v.urun), tur: typeof v.tur === "string" && Object.hasOwn(TALEP_ADI, v.tur) ? (v.tur as TalepSatiri["tur"]) : null };
+}
+
+/** Açık olanlar önce, sonra en yeni; bütün kayıtlara sayfa sayfa ulaşılır. null: okunamadı ya da migration yok. */
+export async function talepler(s: TalepSuzgeci, istenen = 1): Promise<TalepListesi | null> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    const satirlar = ORNEK.filter((t) => (!s.firma || t.firmaSlug === s.firma) && (!s.urun || t.urunSlug === s.urun) && (!s.tur || t.tur === s.tur));
+    return { satirlar, toplam: satirlar.length, acik: satirlar.filter((t) => !t.kapandi).length, sayfa: 1, sayfaSayisi: 1 };
+  }
   const db = getServiceSupabase({ zamanAsimiMs: ACIK_OKUMA_ZAMAN_ASIMI_MS });
   if (!db) return null;
+  const say = (yalnizAcik: boolean) => {
+    let q = db.from("requests").select("no, companies!inner(slug), products(slug)", { count: "exact", head: true });
+    if (s.urun) q = db.from("requests").select("no, companies!inner(slug), products!inner(slug)", { count: "exact", head: true }).eq("products.slug", s.urun);
+    if (s.firma) q = q.eq("companies.slug", s.firma);
+    if (s.tur) q = q.eq("kind", s.tur);
+    return yalnizAcik ? q.is("closed_at", null) : q;
+  };
   try {
-    let s = db
+    const [t, a] = await Promise.all([say(false), say(true)]);
+    if (t.error || a.error) {
+      console.error("talepler okunamadı:", (t.error ?? a.error)?.message);
+      return null;
+    }
+    const toplam = t.count ?? 0;
+    const sayfaSayisi = Math.max(1, Math.ceil(toplam / TALEP_SAYFASI));
+    const sayfa = Math.min(Math.max(1, Math.trunc(istenen) || 1), sayfaSayisi);
+    let q = db
       .from("requests")
-      .select("no, kind, created_at, part_tag, error_code, note, file_path, country, locale, closed_at, companies!inner(slug, name), products(name, model, parts(tag, label))");
-    if (firma) s = s.eq("companies.slug", firma);
-    const r = await s.order("created_at", { ascending: false }).limit(200).returns<Ham[]>();
+      .select(`no, kind, created_at, part_tag, error_code, note, file_path, country, locale, closed_at, companies!inner(slug, name), products${s.urun ? "!inner" : ""}(slug, name, model, parts(tag, label))`);
+    if (s.firma) q = q.eq("companies.slug", s.firma);
+    if (s.urun) q = q.eq("products.slug", s.urun);
+    if (s.tur) q = q.eq("kind", s.tur);
+    // closed_at boş (açık) olanlar önce; no eşitlikte sırayı sabitler, sayfalar arasında kayıt atlanmaz.
+    const r = await q
+      .order("closed_at", { ascending: false, nullsFirst: true })
+      .order("created_at", { ascending: false })
+      .order("no")
+      .range((sayfa - 1) * TALEP_SAYFASI, sayfa * TALEP_SAYFASI - 1)
+      .returns<Ham[]>();
     if (r.error) {
       console.error("talepler okunamadı:", r.error.message);
       return null;
     }
-    return r.data.map(talepEsle).sort((a, b) => Number(a.kapandi) - Number(b.kapandi));
+    return { satirlar: r.data.map(talepEsle), toplam, acik: a.count ?? 0, sayfa, sayfaSayisi };
   } catch {
     return null;
   }
+}
+
+/**
+ * Panel: süzgece uyan açık talepleri kapatır (sahte kayıt temizliği). `once`: ekran açıldıktan sonra gelen talep kapanmasın.
+ * Üreticinin isteği (kind='istek') yalnızca tür olarak seçildiyse kapanır. null: yapılamadı.
+ */
+export async function talepleriKapat(s: TalepSuzgeci, once: string): Promise<number | null> {
+  const db = getServiceSupabase();
+  if (!db || Number.isNaN(Date.parse(once))) return null;
+  let q = db.from("requests").update({ closed_at: new Date().toISOString() }, { count: "exact" }).is("closed_at", null).lte("created_at", once);
+  q = s.tur ? q.eq("kind", s.tur) : q.neq("kind", "istek");
+  if (s.firma) {
+    const f = await db.from("companies").select("id").eq("slug", s.firma).maybeSingle<{ id: string }>();
+    if (f.error || !f.data) return null;
+    q = q.eq("company_id", f.data.id);
+  }
+  if (s.urun) {
+    const u = await db.from("products").select("id").eq("slug", s.urun).maybeSingle<{ id: string }>();
+    if (u.error || !u.data) return null;
+    q = q.eq("product_id", u.data.id);
+  }
+  const r = await q;
+  return r.error ? null : (r.count ?? 0);
 }
 
 /** Panel: talebi kapatır ya da yeniden açar. */

@@ -1,18 +1,27 @@
 // Sahip: A. Panel "Talepler": numaralı servis, yedek parça, basılı kopya talepleri ve müşterinin kendi sayfasından istekleri.
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import Link from "next/link";
 import { Suspense } from "react";
 import { dilAdi, sayfaDiliMi } from "@/lib/i18n";
-import { istekDosyasi, TALEP_ADI, talepler } from "@/modules/talep/deposu";
+import { istekDosyasi, suzgecOku, TALEP_ADI, talepler, type TalepSatiri, type TalepSuzgeci } from "@/modules/talep/deposu";
 import { Bos, Kisalt, Yok } from "../_panel/Parcalar";
 import { ACIKLAMA, AYRAC, BAGLANTI, CIZGI, H1, MUREKKEP, ODAK, SAYFA, SOLUK, VURGU, YER_TUTUCU } from "../_panel/stil";
-import { talepKapat } from "./eylemler";
+import { talepKapat, topluKapat } from "./eylemler";
 
 export const metadata: Metadata = { title: "Panel · Talepler", robots: { index: false, follow: false } };
 
 const ULKELER = new Intl.DisplayNames(["tr"], { type: "region" });
 
-type Sorgu = Promise<{ firma?: string | string[] }>;
+type Sorgu = Promise<Record<"firma" | "urun" | "tur" | "sayfa", string | string[] | undefined>>;
+
+const adres = (s: TalepSuzgeci, sayfa = 1) => {
+  const q = new URLSearchParams();
+  for (const k of ["firma", "urun", "tur"] as const) if (s[k]) q.set(k, s[k]);
+  if (sayfa > 1) q.set("sayfa", String(sayfa));
+  return `/admin/talepler${q.size ? `?${q}` : ""}`;
+};
+const turAdi = (t: TalepSatiri["tur"]) => (t === "istek" ? "Üreticinin isteği" : TALEP_ADI[t]);
 
 export default function TaleplerSayfasi({ searchParams }: { searchParams: Sorgu }) {
   return (
@@ -32,14 +41,55 @@ export default function TaleplerSayfasi({ searchParams }: { searchParams: Sorgu 
 
 async function Icerik({ searchParams }: { searchParams: Sorgu }) {
   await connection();
-  const { firma } = await searchParams;
-  const liste = await talepler(typeof firma === "string" ? firma : null);
-  if (!liste) return <div className="mt-6"><Yok neden="Talepler okunamadı (veritabanı ya da migration 20261230090000_core_talepler)" /></div>;
-  if (liste.length === 0) return <div className="mt-6"><Bos>Henüz talep yok.</Bos></div>;
+  const ham = await searchParams;
+  const suzgec = suzgecOku(ham);
+  const simdi = new Date().toISOString();
+  const sonuc = await talepler(suzgec, Number(ham.sayfa));
+  if (!sonuc) return <div className="mt-6"><Yok neden="Talepler okunamadı (veritabanı ya da migration 20261230090000_core_talepler)" /></div>;
+  const { satirlar: liste, toplam, acik, sayfa, sayfaSayisi } = sonuc;
+  const suzulu = Boolean(suzgec.firma || suzgec.urun || suzgec.tur);
+  if (liste.length === 0)
+    return (
+      <div className="mt-6">
+        <Bos>{suzulu ? "Bu süzgece uyan talep yok." : "Henüz talep yok."}</Bos>
+        {suzulu && <Link href={adres({})} className={`${BAGLANTI} ${VURGU} mt-2 inline-flex min-h-11 items-center text-sm`}>Süzgeci kaldır</Link>}
+      </div>
+    );
+  const kapanacak = suzgec.tur ? "açık talebi" : "açık son kullanıcı talebini";
   const dosyalar = new Map(await Promise.all(liste.filter((t) => t.dosya).map(async (t) => [t.no, await istekDosyasi(t.dosya as string)] as const)));
   const hucre = "py-3 pr-6 align-top last:pr-0";
   return (
-    <div className="relative mt-10 overflow-x-auto" role="region" aria-label="Talep tablosu" tabIndex={0}>
+    <>
+    <div className="mt-8 flex flex-wrap items-center gap-x-5 text-sm">
+      <span className={SOLUK}>
+        {toplam} talep, {acik} açık
+      </span>
+      {(Object.keys(TALEP_ADI) as TalepSatiri["tur"][]).map((t) => (
+        <Link key={t} href={adres({ ...suzgec, tur: t })} aria-current={suzgec.tur === t ? "true" : undefined} className={`${BAGLANTI} inline-flex min-h-11 items-center ${suzgec.tur === t ? "font-semibold underline" : ""}`}>
+          {turAdi(t)}
+        </Link>
+      ))}
+      {suzulu && (
+        <Link href={adres({})} className={`${BAGLANTI} ${VURGU} inline-flex min-h-11 items-center`}>
+          Süzgeci kaldır{suzgec.urun ? ` (${suzgec.urun})` : suzgec.firma ? ` (${suzgec.firma})` : ""}
+        </Link>
+      )}
+    </div>
+    {acik > 0 && (
+      <details className="mt-2 text-sm">
+        <summary className={`inline-flex min-h-11 cursor-pointer items-center ${BAGLANTI}`}>Toplu kapat</summary>
+        <form action={topluKapat} className="mt-1 flex flex-wrap items-center gap-3">
+          {(["firma", "urun", "tur"] as const).map((k) => suzgec[k] && <input key={k} type="hidden" name={k} value={suzgec[k]} />)}
+          <input type="hidden" name="once" value={simdi} />
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" name="onay" value="1" required className="size-5" />
+            {suzulu ? "Bu süzgece uyan her" : "Bütün firmaların her"} {kapanacak} kapat
+          </label>
+          <button className={`min-h-11 rounded-md border px-3 font-medium ${CIZGI} ${MUREKKEP} ${ODAK}`}>Hepsini kapat</button>
+        </form>
+      </details>
+    )}
+    <div className="relative mt-4 overflow-x-auto" role="region" aria-label="Talep tablosu" tabIndex={0}>
       <table className="w-full min-w-[56rem] border-collapse text-left text-[15px]">
         <caption className="sr-only">Talepler, açık olanlar önce</caption>
         <thead className={`border-b text-xs ${CIZGI} ${SOLUK}`}>
@@ -58,10 +108,16 @@ async function Icerik({ searchParams }: { searchParams: Sorgu }) {
               <td className={`${hucre} whitespace-nowrap tabular-nums ${SOLUK}`}>
                 {new Date(t.zaman).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" })}
               </td>
-              <td className={hucre}>{t.tur === "istek" ? "Üreticinin isteği" : TALEP_ADI[t.tur]}</td>
+              <td className={hucre}>{turAdi(t.tur)}</td>
               <td className={hucre}>
-                {t.firma}
-                {t.urun && <span className={`block text-sm ${SOLUK}`}>{t.urun}</span>}
+                <Link href={adres({ firma: t.firmaSlug })} className={BAGLANTI}>
+                  {t.firma}
+                </Link>
+                {t.urun && t.urunSlug && (
+                  <Link href={adres({ urun: t.urunSlug })} className={`${BAGLANTI} block text-sm`}>
+                    {t.urun}
+                  </Link>
+                )}
               </td>
               <td className={`${hucre} max-w-80 break-words`}>
                 {t.not ? <Kisalt metin={t.not} sinif="whitespace-pre-line" /> : (t.konu ?? <span className={SOLUK}>—</span>)}
@@ -90,5 +146,15 @@ async function Icerik({ searchParams }: { searchParams: Sorgu }) {
         </tbody>
       </table>
     </div>
+    {sayfaSayisi > 1 && (
+      <nav aria-label="Talep sayfaları" className="mt-4 flex items-center gap-5 text-sm">
+        {sayfa > 1 && <Link href={adres(suzgec, sayfa - 1)} className={`${BAGLANTI} inline-flex min-h-11 items-center`}>Önceki</Link>}
+        <span className={SOLUK}>
+          Sayfa {sayfa} / {sayfaSayisi}
+        </span>
+        {sayfa < sayfaSayisi && <Link href={adres(suzgec, sayfa + 1)} className={`${BAGLANTI} inline-flex min-h-11 items-center`}>Sonraki</Link>}
+      </nav>
+    )}
+    </>
   );
 }

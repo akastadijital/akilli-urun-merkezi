@@ -1,8 +1,11 @@
-// Sahip: A. GET /admin/firmalar/<firma>/seri/<ürün>/csv → teslim kaydı (Excel). /admin altında: src/proxy.ts Basic Auth'tan geçirir.
+// Sahip: A. GET /admin/firmalar/<firma>/seri/<ürün>/csv → teslim kaydı (Excel). /admin altında: src/proxy.ts Basic Auth'tan geçirir, rota da denetler.
 import { teslimCsv } from "@/modules/seri/seri";
 import { urunSerileri } from "@/modules/seri/veri";
+import { rotaEngeli } from "../../../../../yetki";
 
-export async function GET(_istek: Request, ctx: RouteContext<"/admin/firmalar/[slug]/seri/[urun]/csv">) {
+export async function GET(istek: Request, ctx: RouteContext<"/admin/firmalar/[slug]/seri/[urun]/csv">) {
+  const engel = rotaEngeli(istek);
+  if (engel) return engel;
   const { slug, urun } = await ctx.params;
   const s = await urunSerileri(slug, urun);
   const bas = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" };

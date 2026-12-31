@@ -1,6 +1,7 @@
 // Sahip: A. Müşteri sayfası: gelen talepler (servis, yedek parça, basılı kopya) ve bize istek gönderme (yeni revizyon, düzeltme).
+import Link from "next/link";
 import { Suspense } from "react";
-import { AYRAC, H1, H2, MUREKKEP, SOLUK, YER_TUTUCU, YUZEY } from "@/app/admin/_panel/stil";
+import { AYRAC, BAGLANTI, H1, H2, MUREKKEP, SOLUK, YER_TUTUCU, YUZEY } from "@/app/admin/_panel/stil";
 import { dilAdi, sayfaDiliMi } from "@/lib/i18n";
 import { TALEP_ADI, talepler } from "@/modules/talep/deposu";
 import { ACILAMIYOR, Geri, gizliSayfa, izinli, kapi } from "../ortak";
@@ -8,7 +9,7 @@ import { IstekFormu } from "./IstekFormu";
 
 export const metadata = gizliSayfa("Talepler");
 
-type Ozellik = { params: Promise<{ jeton: string }> };
+type Ozellik = { params: Promise<{ jeton: string }>; searchParams: Promise<{ sayfa?: string | string[] }> };
 const ULKELER = new Intl.DisplayNames(["tr"], { type: "region" });
 
 export default function MusteriTaleplerSayfasi(p: Ozellik) {
@@ -21,11 +22,13 @@ export default function MusteriTaleplerSayfasi(p: Ozellik) {
   );
 }
 
-async function Icerik({ params }: Ozellik) {
+async function Icerik({ params, searchParams }: Ozellik) {
   const k = await kapi(params);
   if (!izinli(k)) return k;
-  const liste = await talepler(k.firma);
-  if (!liste) return ACILAMIYOR;
+  const sonuc = await talepler({ firma: k.firma }, Number((await searchParams).sayfa));
+  if (!sonuc) return ACILAMIYOR;
+  const { satirlar: liste, sayfa, sayfaSayisi } = sonuc;
+  const yol = `/musteri/${k.jeton}/talepler`;
   return (
     <>
       <Geri jeton={k.jeton} />
@@ -72,6 +75,15 @@ async function Icerik({ params }: Ozellik) {
               </li>
             ))}
           </ul>
+        )}
+        {sayfaSayisi > 1 && (
+          <nav aria-label="Talep sayfaları" className="mt-4 flex items-center gap-5 text-sm">
+            {sayfa > 1 && <Link href={`${yol}?sayfa=${sayfa - 1}`} className={`${BAGLANTI} inline-flex min-h-11 items-center`}>Önceki</Link>}
+            <span className={SOLUK}>
+              Sayfa {sayfa} / {sayfaSayisi}
+            </span>
+            {sayfa < sayfaSayisi && <Link href={`${yol}?sayfa=${sayfa + 1}`} className={`${BAGLANTI} inline-flex min-h-11 items-center`}>Sonraki</Link>}
+          </nav>
         )}
       </section>
     </>

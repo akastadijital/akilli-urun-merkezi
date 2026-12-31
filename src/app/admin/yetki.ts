@@ -31,3 +31,12 @@ export function adminYetkisi(
   const p = esit(cozulen.slice(ayrac + 1), parola);
   return k && p ? "izin" : "red";
 }
+
+/** Panel rotası yetkiyi kendisi de denetler (proxy atlansa bile). null = izinli; değilse dönülecek yanıt. */
+export function rotaEngeli(istek: Request): Response | null {
+  const yetki = adminYetkisi(istek.headers.get("authorization"), process.env.ADMIN_KULLANICI, process.env.ADMIN_PAROLA);
+  if (yetki === "izin") return null;
+  const basliklar: Record<string, string> = { "Cache-Control": "no-store" };
+  if (yetki === "red") basliklar["WWW-Authenticate"] = 'Basic realm="admin", charset="UTF-8"';
+  return new Response(null, { status: yetki === "kapali" ? 404 : 401, headers: basliklar });
+}

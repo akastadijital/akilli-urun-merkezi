@@ -39,6 +39,8 @@ test.describe("3D parça seçici", () => {
     const quote = page.waitForRequest(
       (r) => r.url().endsWith("/api/track") && (r.postData() ?? "").includes('"quote_click"'),
     );
+    // Kayıt sınırına takılan (429) kullanıcı da servise ulaşır: mesaj numarasıyla açılır.
+    await page.route("**/api/talep", (r) => r.fulfill({ status: 429 }));
     const talep = page.waitForRequest("**/api/talep");
     await teklif.click({ noWaitAfter: true });
     const kayit = JSON.parse((await talep).postData() ?? "{}");
