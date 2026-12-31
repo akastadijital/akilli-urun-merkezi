@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { answerQuestion, maskPersonal, sayilarDayanakli } from "./answer";
 import { talimatEnjeksiyonu } from "./enjeksiyon";
@@ -617,6 +619,39 @@ describe("cevap sertleştirme: kişisel veri maskesi ve sayı dayanağı", () =>
     for (const kalir of ["E-14 hatası 3 bar", "8-10 bar", "1/4 Zoll", "3/8 - 1/2 Zoll", "DDL-8700-7", "230-240 V", "230/400 V 50/60 Hz", "Fehler E-12 bei 3000 U/min",
       "Welche Nadel: 0.5 1.0 1.5 2.0 mm?", "Passt Teil 4.123.456?", "Ersatzteil 40.076.823 bestellen"])
       expect(maskPersonal(kalir), kalir).toBe(kalir);
+  });
+
+  it("noktalı ve Arap/Fars rakamlı telefon maskelenir; sürüm, ölçü, tarih, parça numarası ve model kodu kalır", () => {
+    for (const [girdi, beklenen] of [
+      ["Rappelez-moi au 06.12.34.56.78.", "Rappelez-moi au [telefon]."],
+      ["Tel 0532.123.45.67", "Tel [telefon]"],
+      ["0532 123.45.67 arayın", "[telefon] arayın"],
+      ["Tel. 0151.12345678 bitte", "Tel. [telefon] bitte"],
+      ["+33.6.12.34.56.78", "[telefon]"],
+      ["+33 6.12.34.56.78", "[telefon]"],
+      ["+90.532.123.45.67", "[telefon]"],
+      ["0049.151.1234567", "[telefon]"],
+      ["اتصل بي ٠٥٠١٢٣٤٥٦٧ رجاء", "اتصل بي [telefon] رجاء"],
+      ["رقمي ٠٥٠ ١٢٣ ٤٥٦٧", "رقمي [telefon]"],
+      ["+٩٦٦ ٥٠ ١٢٣ ٤٥٦٧", "[telefon]"],
+      ["شماره ۰۹۱۲۳۴۵۶۷۸۹", "شماره [telefon]"],
+      ["۰۹۱۲ ۳۴۵ ۶۷۸۹", "[telefon]"],
+    ])
+      expect(maskPersonal(girdi), girdi).toBe(beklenen);
+    for (const kalir of ["sürüm 6.4.12.3", "Firmware 05.12.04", "31.12.2026", "01.02.2026 10.30", "01.02.26 - 05.02.26", "192.168.1.10", "0.601.234.567", "Teil 4.123.456", "612.345.678",
+      "0.05 0.10 0.15 0.20 mm", "0.0025", "1.234.567 dikiş", "ضغط ٦٫٥ بار", "الخطأ ٤٠٤ عند ١٢٠ درجة", "خطای ۱۲ در ۳۰۰۰ دور", "DDL-8700.7", "+0.5 +1.0 +1.5 +2.0"])
+      expect(maskPersonal(kalir), kalir).toBe(kalir);
+  });
+
+  it("depodaki hiçbir test sorusu telefon sanılıp maskelenmez", () => {
+    const sorular: string[] = [];
+    const topla = (v: unknown): void => {
+      if (Array.isArray(v)) v.forEach(topla);
+      else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (k === "soru" && typeof x === "string") sorular.push(x); else topla(x);
+    };
+    for (const f of readdirSync("musteriler", { recursive: true, encoding: "utf8" })) if (/test-sorulari.*\.json$/.test(f)) topla(JSON.parse(readFileSync(join("musteriler", f), "utf8")));
+    expect(sorular.length).toBeGreaterThan(900);
+    expect(sorular.filter((s) => maskPersonal(s) !== s)).toEqual([]);
   });
 
   it("cevaptaki sayı kaynakta yoksa reddedilir; ondalık virgül/nokta eşdeğer", () => {

@@ -12,6 +12,12 @@ export const ILETISIM: { email: string | null; whatsapp: string | null } = {
   whatsapp: null,
 };
 
+/**
+ * Gizlilik sayfasında yazan işletici: verilerden kim sorumlu ve soru kime sorulur. Karar bekliyor (docs/durum.md); boşken sayfa
+ * üreticinin servisine yönlendirir ve `npm run canli '--' duman <adres> --canli` KALDI der. Bilgi uydurulmaz.
+ */
+export const ISLETICI: { ad: string; adres: string; eposta: string } | null = null;
+
 /** Sitenin kalıcı adresi (QR ve arama motoru için). Yoksa istek başlığındaki adres kullanılır. */
 export const SITE_URL = process.env.SITE_URL?.replace(/\/+$/, "") || null;
 
