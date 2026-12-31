@@ -22,7 +22,6 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| A (yigittopuz) | Bağımsız denetimin 13 bulgusu: işin ağır uyarısı, risk etiketleri, düşen emniyet adımı, ek uyarı ve çeviri | a/uyari-kritik (sonra a/emniyet-adimi, a/yeni-sinav) | `src/lib/ai/**`, `scripts/ai`, `musteriler/*/*/islenmis/test-sorulari*` | 2026-12-31 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
