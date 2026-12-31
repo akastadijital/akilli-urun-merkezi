@@ -152,6 +152,46 @@ async function firmaTeslimleri(sb: SupabaseClient): Promise<Map<string, NonNulla
   }
 }
 
+type Uc3dEki = Pick<YedekUrun, "onaylar3d" | "onaysiz3d" | "taslak3d">;
+/** 3D onayları, onay bekleyen taslak ve "onay kaydı yok" işareti, ürüne göre (core_3d_onay uygulanmamış ortamda boş). */
+async function uc3dEkleri(sb: SupabaseClient): Promise<Map<string, Uc3dEki>> {
+  const m = new Map<string, Uc3dEki>();
+  const al = (x: Record<string, unknown>) => {
+    const k = s(x.product_id);
+    if (!m.has(k)) m.set(k, {});
+    return m.get(k)!;
+  };
+  try {
+    const [onaylar, taslaklar, eski] = await Promise.all([
+      oku(sb, "model_approvals", "*", ["seq"]),
+      oku(sb, "model_drafts", "*", ["product_id"]),
+      oku(sb, "model_unapproved", "product_id", ["product_id"]),
+    ]);
+    for (const x of eski) al(x).onaysiz3d = true;
+    for (const x of onaylar) {
+      const u = al(x);
+      delete u.onaysiz3d;
+      (u.onaylar3d ??= []).push({
+        glb: s(x.glb_url),
+        usdz: sn(x.usdz_url),
+        sha: s(x.glb_sha256),
+        boyut: typeof x.size_bytes === "number" ? x.size_bytes : null,
+        parcalar: x.parts as unknown[],
+        olcu: x.dimensions as Record<string, unknown>,
+        onaylayan: s(x.approved_by),
+        not: s(x.note),
+        tarih: s(x.approved_at),
+      });
+    }
+    for (const x of taslaklar)
+      al(x).taslak3d = { yol: sn(x.glb_path), sha: sn(x.glb_sha256), boyut: typeof x.size_bytes === "number" ? x.size_bytes : null, parcalar: (x.parts as unknown[] | null) ?? null };
+    return m;
+  } catch (e) {
+    if (!["42P01", "PGRST205"].includes((e as { code?: string }).code ?? "")) throw e;
+    return new Map();
+  }
+}
+
 /** Yalnız 3D yayın onayları, ürüne göre (core_yalniz_3d uygulanmamış ortamda yedek yine alınır). */
 async function onaylar3d(sb: SupabaseClient): Promise<Map<string, NonNullable<YedekUrun["yalniz3d"]>>> {
   try {
@@ -252,6 +292,7 @@ export async function veritabaniYedegi(
     ]),
   ]);
 
+  const uc3d = await uc3dEkleri(sb);
   const urunFirma = grupla(urunler, "company_id");
   const urunParca = grupla(parcalar, "product_id");
   const urunVarlik = grupla(varliklar, "product_id");
@@ -333,6 +374,7 @@ export async function veritabaniYedegi(
           })),
           kilavuzlar: kil,
           ...(onay3d.has(s(u.id)) ? { yalniz3d: onay3d.get(s(u.id)) } : {}),
+          ...uc3d.get(s(u.id)),
         };
       });
     return {

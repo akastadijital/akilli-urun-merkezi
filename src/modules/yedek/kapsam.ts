@@ -1,7 +1,7 @@
 // Sahip: A. Yedeğin kapsamı: her tablo için karar burada durur; Veri ekranı girmeyenleri buradan yazar.
 // Yeni tablo eklenince kapsam.test.ts düşer: YEDEKTE'ye ekleyip disa-aktar/ice-aktar'a yaz ya da YEDEK_DISI'na nedenini yaz.
 export const YEDEKTE = [
-  "companies", "products", "parts", "assets_3d", "manuals", "manual_chunks", "error_codes", "approvals", "showroom_approvals",
+  "companies", "products", "parts", "assets_3d", "manuals", "manual_chunks", "error_codes", "approvals", "showroom_approvals", "model_approvals", "model_drafts", "model_unapproved",
   "dealers", "lead_contacts", "deliveries", "handovers", "requests", "kurulum_taslagi", "stone_companies", "stone_slabs",
 ] as const;
 

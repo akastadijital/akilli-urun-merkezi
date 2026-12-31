@@ -50,6 +50,9 @@ export const demoProducts: Product[] = [
   },
 ];
 
+// Kılavuzu olmayan, yalnız 3D/AR ürün sayfası: Supabase'siz ortamda (geliştirme, e2e) yalnızca adresiyle açılır, listelere girmez.
+export const demoYalniz3d: Product = { ...demoProducts[0], slug: "pk-200-3d", manuals: [], previousManuals: [], declarationUrl: null };
+
 // Örnek kılavuz parçaları (supabase/seed.sql ile aynı). Yalnızca Supabase hiç ayarlı değilken kullanılır.
 // Gerçek müşteri verisi değildir. Yapı: ürün slug -> kılavuz dili -> parçalar.
 export const demoChunks: Record<

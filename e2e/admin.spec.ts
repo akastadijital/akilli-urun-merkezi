@@ -153,10 +153,10 @@ test("/admin/firmalar/<firma>/3d/<ürün>: önizleme, parçalar ve yükleme form
   expect(yanit?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1, name: "3D model · Paketleme Makinesi" })).toBeVisible();
   await page.waitForFunction(() => (document.querySelector("model-viewer") as unknown as { loaded?: boolean } | null)?.loaded === true, null, { timeout: 20_000 });
-  await expect(page.getByText("Parçalar (5)")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Denetle ve yayınla" })).toBeVisible();
-  await page.getByLabel("Yeni model yükle (eskisinin yerine geçer)").setInputFiles("public/3d/ornek-pk-200.glb");
-  await page.getByRole("button", { name: "Denetle ve yayınla" }).click();
+  await expect(page.getByRole("heading", { name: "Parçalar (5)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Denetle ve taslağa al" })).toBeVisible();
+  await page.getByLabel("Yeni model yükle (onaylanınca eskisinin yerine geçer)").setInputFiles("public/3d/ornek-pk-200.glb");
+  await page.getByRole("button", { name: "Denetle ve taslağa al" }).click();
   await expect(page.getByTestId("3d-yukleme-sonucu")).toContainText("Sunucu anahtarı yok");
   // Parça no ve stok formu: açılır, taşmaz, anahtarsız kayıt açıkça reddedilir.
   const parca = page.getByTestId("parca-basinc_sensoru");
@@ -166,6 +166,21 @@ test("/admin/firmalar/<firma>/3d/<ürün>: önizleme, parçalar ve yükleme form
   await parca.getByLabel("Arapça").fill("مستشعر الضغط");
   await parca.getByRole("button", { name: "Kaydet" }).click();
   await expect(parca.getByRole("status")).toContainText("Sunucu anahtarı yok");
+  // Üretici onayı: ölçü ve üç görünüm modelden gelir; ölçü kutusu ve kanıt zorunlu.
+  await expect(page.getByTestId("3d-onay-durumu")).toContainText("Onay kaydı yok");
+  const onay = page.getByTestId("3d-onay-formu");
+  await expect(onay.getByTestId("3d-onay-olcu")).toHaveText(/En × Boy × Yükseklik: \d,\d\d m × \d,\d\d m × \d,\d\d m/, { timeout: 20_000 });
+  for (const ad of ["Ön", "Yan", "Üst"]) await expect(onay.getByRole("figure", { name: ad })).toBeVisible();
+  const kutu = onay.getByLabel("Ölçü ve yön gerçek makineyle karşılaştırıldı");
+  expect(await kutu.evaluate((e: HTMLInputElement) => e.checkValidity())).toBe(false);
+  await kutu.check();
+  await onay.getByLabel("Onaylayan (üretici adına)").fill("Ayşe Kaya");
+  await onay.getByLabel("Unvanı").fill("Müdür");
+  await onay.getByLabel("Onay nasıl verildi").selectOption("E-posta");
+  await onay.getByLabel("Onay tarihi").fill("2026-12-30");
+  await onay.getByLabel("Kanıt", { exact: true }).fill("Ayşe'nin e-postası, firma klasöründe");
+  await onay.getByRole("button", { name: "Onayı kaydet ve yayınla" }).click();
+  await expect(onay.locator("form").getByRole("status")).toContainText("Sunucu anahtarı yok");
   // Panel önizlemesi ölçüm olayı göndermez.
   expect(olaylar).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -181,7 +196,7 @@ test("/admin/firmalar/<firma>/3d/<ürün>: örnek katalogda olmayan ürün ve ba
   for (const yol of ["/admin/firmalar/ornek-makine/3d/yok-urun", "/admin/firmalar/baska-firma/3d/pk-200"]) {
     await page.goto(yol);
     await expect(page.locator("main"), yol).toContainText("Sunucu anahtarı yok");
-    await expect(page.getByRole("button", { name: "Denetle ve yayınla" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Denetle ve taslağa al" })).toHaveCount(0);
   }
   await ctx.close();
 });

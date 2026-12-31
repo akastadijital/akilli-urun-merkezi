@@ -1,5 +1,5 @@
 import { bugunTr } from "./tarih";
-import { demoCompanies, demoProducts } from "./demo-data";
+import { demoCompanies, demoProducts, demoYalniz3d } from "./demo-data";
 import { ornekDemoSayfasi } from "./ornek-demo";
 import { getServiceSupabase, getSupabase as supabase } from "./supabase";
 import { ACIK_OKUMA_ZAMAN_ASIMI_MS } from "./zaman-asimi";
@@ -61,7 +61,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
 export async function getProductPage(slug: string): Promise<{ product: Product; company: Company | null } | null> {
   const db = supabase();
   if (!db) {
-    const product = demoProducts.find((p) => p.slug === slug);
+    const product = [...demoProducts, demoYalniz3d].find((p) => p.slug === slug);
     return product ? { product, company: demoCompanies.find((c) => c.slug === product.companySlug) ?? null } : null;
   }
 

@@ -53,6 +53,12 @@ from (
     and not exists (select 1 from public.approvals a where a.manual_id = m.id)
 
   union all
+  -- Yayındaki ürünün 3D modeli ya da parça bilgisi son üretici onayına uymuyor (tetikleyici kapatılmış olabilir).
+  select 'yayında onaysız 3D içerik', p.slug
+  from public.products p
+  where p.status = 'published' and public.uc3d_sorun(p.id) is not null
+
+  union all
   -- Saklama süresini aşmış kayıt: gece silmesi (eski_kayitlari_sil) çalışmıyor. İki gün pay.
   select 'saklama süresi geçmiş ölçüm kaydı', min(created_at)::text from public.analytics_events
   having min(created_at) < now() - interval '13 months 2 days'

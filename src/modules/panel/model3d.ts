@@ -1,9 +1,9 @@
-// Sahip: A. Panel "3D model" ekranının verisi: ürün, yayındaki model kaydı (assets_3d'nin en yenisi) ve parça listesi.
+// Sahip: A. Panel "3D model" ekranının verisi: ürün, yayındaki model (assets_3d'nin en yenisi), onay bekleyen taslak, son onay ve parçalar.
 // Modelin parça adları (malzemeler) kendi kovamızdaki GLB okunarak çıkarılır: veritabanında olmayan parçalar listelenir.
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { yayinOneki } from "@/lib/export/pdf-depo";
-import type { ParcaSatiri } from "@/lib/parca";
+import { IMZA_SURESI, yayinOneki } from "@/lib/export/pdf-depo";
+import { parcaCevirileri, type ParcaSatiri } from "@/lib/parca";
 import { getServiceSupabase } from "@/lib/supabase";
 import { demoCompanies, demoProducts } from "@/lib/demo-data";
 import { GLB_YOLU } from "@/lib/glb-yolu";
@@ -17,7 +17,15 @@ export { GLB_YOLU };
 
 export interface Urun3D {
   urun: { id: string; slug: string; ad: string; model: string; durum: string; firma: string; firmaAd: string };
+  /** Yayındaki model */
   model: { adres: string; boyut: number | null; tarih: string } | null;
+  /** Onay bekleyen değişiklik; ürün sayfası onaya kadar değişmez. `adres`: özel kovadaki yeni modelin imzalı adresi, model değişmiyorsa null. */
+  taslak: { adres: string | null; model: boolean; boyut: number | null; parcaDegisti: boolean } | null;
+  /** Son üretici onayı */
+  onay: { onaylayan: string; kanit: string; tarih: string } | null;
+  /** Onaya sunulan içeriğin özeti (uc3d_ozeti); null: core_3d_onay uygulanmamış, 3D değiştirilemez. */
+  ozet: string | null;
+  /** Onay bekleyen parçalar, yoksa yayındakiler; stok hep yayındaki. */
   parcalar: ParcaSatiri[];
   /** false: core_parca_bilgisi migration'ı uygulanmamış; parça no ve stok kaydedilemez. */
   parcaBilgisiVar: boolean;
@@ -25,6 +33,45 @@ export interface Urun3D {
   modeldeFazla: string[] | null;
   /** Fotoğraftan tanımaya hazır parçalar (bu GLB ve bu tanıma modeliyle); null: tablo yok ya da model okunamadı. */
   tanimaHazir: string[] | null;
+}
+
+/** Üretici onayına giren parça alanları (stok ve teslim süresi girmez). */
+export interface OnayParcasi {
+  tag: string;
+  label: string;
+  labels: Record<string, string>;
+  sku: string | null;
+}
+
+/** Etikete göre sıralı, yalnızca onaya giren alanlar: iki liste metin olarak karşılaştırılabilir. */
+export const parcaListesi = (l: unknown): OnayParcasi[] =>
+  (Array.isArray(l) ? (l as ParcaSatiri[]) : [])
+    .map((p) => ({
+      tag: p.tag,
+      label: p.label,
+      labels: Object.fromEntries(Object.entries(parcaCevirileri(p.labels)).sort(([a], [b]) => (a < b ? -1 : 1))) as Record<string, string>,
+      sku: p.sku ?? null,
+    }))
+    .sort((a, b) => (a.tag < b.tag ? -1 : 1));
+
+/** Veritabanında tablo ya da fonksiyon yok (migration uygulanmamış). */
+export const tabloYok = (e: { code?: string } | null): boolean => ["42P01", "PGRST205", "PGRST202"].includes(e?.code ?? "");
+
+/** Modelin dış ölçüsü (metre): en = x, boy = z (derinlik), yükseklik = y. Onay kaydına yazılır. */
+export const modelOlcusu = (b: [number, number, number] | null | undefined) =>
+  b ? { en: +b[0].toFixed(3), boy: +b[2].toFixed(3), yukseklik: +b[1].toFixed(3) } : null;
+
+/** Özel kovadaki taslak GLB. */
+export async function kaynakGlb(yol: string): Promise<Uint8Array | null> {
+  const sb = getServiceSupabase();
+  if (!sb || !GLB_YOLU.test(yol)) return null;
+  try {
+    const r = await sb.storage.from("kaynak").download(yol);
+    if (r.error || !r.data || r.data.size > AZAMI_BAYT) return null;
+    return new Uint8Array(await r.data.arrayBuffer());
+  } catch {
+    return null;
+  }
 }
 
 /** Kendi kovamızdaki GLB; başka adres ya da okuma hatası null. */
@@ -45,8 +92,7 @@ export async function kovadanGlb(adres: string): Promise<Uint8Array | null> {
 }
 
 /** GLB'nin parça (malzeme) adları; okunamazsa null. */
-async function modelParcalari(adres: string): Promise<string[] | null> {
-  const glb = await kovadanGlb(adres);
+async function modelParcalari(glb: Uint8Array | null): Promise<string[] | null> {
   if (!glb) return null;
   try {
     return ozetCikar(await new NodeIO().registerExtensions(ALL_EXTENSIONS).readBinary(glb)).parcalar;
@@ -69,24 +115,42 @@ export async function urun3d(firma: string, urun: string): Promise<Bolum<Urun3D>
     if (u.error) throw u.error;
     if (!u.data) return null;
     const f = u.data.companies as unknown as { slug: string; name: string };
-    const [a, p] = await Promise.all([
+    const id = u.data.id as string;
+    const [a, p, t, o, z] = await Promise.all([
       sb.from("assets_3d").select("glb_url, size_bytes, created_at").eq("product_id", u.data.id).order("created_at", { ascending: false }).limit(1),
       sb.from("parts").select("tag, label, labels, sku, stock_status, lead_days, stock_date").eq("product_id", u.data.id).order("tag"),
+      sb.from("model_drafts").select("glb_path, size_bytes, parts").eq("product_id", id).maybeSingle(),
+      sb.from("model_approvals").select("approved_by, note, approved_at").eq("product_id", id).order("seq", { ascending: false }).limit(1),
+      sb.rpc("uc3d_ozeti", { p_urun: id }),
     ]);
+    for (const e of [t.error, o.error, z.error]) if (e && !tabloYok(e)) throw e;
     const eski = p.error?.code === "42703" ? await sb.from("parts").select("tag, label").eq("product_id", u.data.id).order("tag") : null;
     if (a.error) throw a.error;
     const parcaHatasi = eski ? eski.error : p.error;
     if (parcaHatasi) throw parcaHatasi;
     const kayit = a.data?.[0];
-    const parcalar = ((eski ? eski.data : p.data) ?? []) as ParcaSatiri[];
-    const modelde = kayit ? await modelParcalari(kayit.glb_url as string) : null;
+    const canliParcalar = ((eski ? eski.data : p.data) ?? []) as ParcaSatiri[];
+    const yol = (t.data?.glb_path as string | null | undefined) ?? null;
+    const taslakParcalar = t.data?.parts ? parcaListesi(t.data.parts) : null;
+    const parcalar: ParcaSatiri[] =
+      taslakParcalar?.map((x) => {
+        const c = canliParcalar.find((y) => y.tag === x.tag);
+        return { ...x, stock_status: c?.stock_status, lead_days: c?.lead_days, stock_date: c?.stock_date };
+      }) ?? canliParcalar;
+    const [modelde, imza] = await Promise.all([
+      modelParcalari(yol ? await kaynakGlb(yol) : kayit ? await kovadanGlb(kayit.glb_url as string) : null),
+      yol ? sb.storage.from("kaynak").createSignedUrl(yol, IMZA_SURESI) : null,
+    ]);
     const dbde = new Set(parcalar.map((x) => x.tag));
-    const g = modelde && kayit ? await sb.from("part_looks").select("tag").eq("product_id", u.data.id).eq("glb_url", kayit.glb_url).eq("model_version", MODEL_SURUMU) : null;
+    const g = modelde && kayit && !yol ? await sb.from("part_looks").select("tag").eq("product_id", u.data.id).eq("glb_url", kayit.glb_url).eq("model_version", MODEL_SURUMU) : null;
     return {
       durum: "tamam",
       veri: {
         urun: { id: u.data.id, slug: u.data.slug, ad: u.data.name, model: u.data.model, durum: u.data.status, firma: f.slug, firmaAd: f.name },
         model: kayit ? { adres: kayit.glb_url as string, boyut: (kayit.size_bytes as number | null) ?? null, tarih: kayit.created_at as string } : null,
+        taslak: t.data ? { adres: imza?.data?.signedUrl ?? null, model: yol !== null, boyut: (t.data.size_bytes as number | null) ?? null, parcaDegisti: taslakParcalar !== null } : null,
+        onay: o.data?.[0] ? { onaylayan: o.data[0].approved_by as string, kanit: o.data[0].note as string, tarih: o.data[0].approved_at as string } : null,
+        ozet: t.error || o.error || z.error ? null : (z.data as string),
         parcalar,
         parcaBilgisiVar: !eski,
         modeldeFazla: modelde ? modelde.filter((t) => !dbde.has(t)) : null,
@@ -109,6 +173,9 @@ function ornekVeri(firma: string, urun: string): Bolum<Urun3D> | null {
     veri: {
       urun: { id: urun, slug: urun, ad: u.name, model: u.model, durum: "published", firma, firmaAd: f.name },
       model: m ? { adres: m.glbUrl, boyut: null, tarih: "2026-12-07T00:00:00Z" } : null,
+      taslak: null,
+      onay: null,
+      ozet: "0".repeat(64),
       parcalar: m ? m.parts.map((p) => ({ tag: p.tag, label: p.label, sku: p.no, stock_status: p.stok?.durum, lead_days: p.stok?.gun })) : [],
       parcaBilgisiVar: true,
       modeldeFazla: m ? [] : null,

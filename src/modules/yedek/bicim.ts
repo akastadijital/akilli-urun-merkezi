@@ -68,6 +68,24 @@ export interface YedekUrun {
   kilavuzlar: YedekKilavuz[];
   /** Yalnız 3D yayının üretici onayı (showroom_approvals). İsteğe bağlı: eski yedeklerde yok. */
   yalniz3d?: { onaylayan: string; not: string | null; tarih: string };
+  /** 3D modelin sürüm sürüm üretici onayları, eskiden yeniye (model_approvals). Bu alanı olmayan yedekteki model onay bekleyen taslak olur. */
+  onaylar3d?: YedekOnay3d[];
+  /** Model onay kuralından önce yayınlanmış, onay kaydı yok (model_unapproved). */
+  onaysiz3d?: boolean;
+  /** Onay bekleyen 3D değişikliği (model_drafts); yol özel kovadadır. */
+  taslak3d?: { yol: string | null; sha: string | null; boyut: number | null; parcalar: unknown[] | null };
+}
+
+export interface YedekOnay3d {
+  glb: string;
+  usdz: string | null;
+  sha: string;
+  boyut: number | null;
+  parcalar: unknown[];
+  olcu: Record<string, unknown>;
+  onaylayan: string;
+  not: string;
+  tarih: string;
 }
 
 /** Talep (requests). Son kullanıcının kişisel verisi yoktur; `not` yalnızca üreticinin bize yazdığı istektir. */
@@ -266,6 +284,17 @@ export function yedekDenetle(girdi: unknown): { yedek: Yedek | null; hatalar: st
         continue;
       }
       if (u.yalniz3d !== undefined && !(nesne(u.yalniz3d) && metin(u.yalniz3d.onaylayan) && zaman(u.yalniz3d.tarih))) ekle(`${u.slug}: 3D onay kaydı geçersiz.`);
+      if (
+        u.onaylar3d !== undefined &&
+        !(
+          Array.isArray(u.onaylar3d) &&
+          u.onaylar3d.every((o) => nesne(o) && metin(o.glb) && metin(o.sha) && /^[0-9a-f]{64}$/.test(o.sha) && Array.isArray(o.parcalar) && nesne(o.olcu) && metin(o.onaylayan) && typeof o.not === "string" && zaman(o.tarih))
+        )
+      )
+        ekle(`${u.slug}: 3D onay kaydı geçersiz.`);
+      const t3 = u.taslak3d;
+      if (t3 !== undefined && !(nesne(t3) && (t3.yol === null || (metin(t3.yol) && GLB_YOLU.test(t3.yol))) && (t3.parcalar === null || Array.isArray(t3.parcalar)) && (t3.yol !== null || t3.parcalar !== null)))
+        ekle(`${u.slug}: 3D taslağı geçersiz.`);
       for (const k of u.kilavuzlar as unknown[]) {
         const p = nesne(k) && nesne(k.paket) ? k.paket : null;
         const kil = p && nesne(p.kilavuz) ? p.kilavuz : null;

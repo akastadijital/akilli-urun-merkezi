@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,23 +18,33 @@ const db = vi.hoisted(() => ({
   depo: [] as string[],
   depoHatasi: null as { message: string } | null,
   insertHatasi: null as { message: string } | null,
+  taslak: null as { glb_path: string | null; parts: unknown[] | null } | null,
+  taslakHatasi: null as { message: string; code: string } | null,
+  canliModel: null as string | null,
+  rpc: [] as [string, Record<string, unknown>][],
+  rpcHatasi: null as { message: string; code: string } | null,
+  silinen: [] as string[],
 }));
 vi.mock("@/lib/supabase", () => ({ getServiceSupabase: () => db.istemci }));
 
-import { modelKaldir, modelYukle, parcaKaydet, parcalariEkle, tanimaHazirla } from "./eylemler";
+import { modelKaldir, modelOnayla, modelYukle, parcaKaydet, parcalariEkle, tanimaHazirla, taslakSil } from "./eylemler";
 
 function sorgu(tablo: string) {
   const k: Islem = { tablo, islem: "select", suzgec: [] };
   const sonuc = () => {
     if (k.islem === "select" && tablo === "products") return { data: db.urunVar ? { id: "u1" } : null, error: null };
-    if (k.islem === "select" && tablo === "parts") return { data: db.etiketler.map((tag) => ({ tag })), error: null };
+    if (k.islem === "select" && tablo === "parts") return { data: db.etiketler.map((tag) => ({ tag, label: tag, labels: {}, sku: null })), error: null };
+    if (k.islem === "select" && tablo === "model_drafts") return { data: db.taslak, error: db.taslakHatasi };
+    if (k.islem === "select" && tablo === "assets_3d") return { data: db.canliModel ? [{ glb_url: db.canliModel }] : [], error: null };
     if (k.islem === "insert") return { data: null, error: db.insertHatasi };
     if (k.islem === "update" && tablo === "parts") return { data: db.etiketler.includes(String(k.suzgec.find(([a]) => a === "tag")?.[1])) ? [{}] : [], error: db.insertHatasi };
-    if (k.islem === "upsert") return { data: (k.deger as unknown[]).map(() => ({})), error: null };
+    if (k.islem === "upsert") return { data: null, error: db.insertHatasi };
     return { data: null, error: null };
   };
   const b: Record<string, unknown> = {
     select: () => b,
+    order: () => b,
+    limit: () => b,
     eq: (a: string, v: unknown) => (k.suzgec.push([a, v]), b),
     insert: (v: unknown) => ((k.islem = "insert"), (k.deger = v), db.kayitlar.push(k), b),
     update: (v: unknown) => ((k.islem = "update"), (k.deger = v), db.kayitlar.push(k), b),
@@ -46,16 +57,19 @@ function sorgu(tablo: string) {
 }
 const sahteIstemci = () => ({
   from: sorgu,
+  rpc: async (ad: string, a: Record<string, unknown>) => (db.rpc.push([ad, a]), { data: null, error: db.rpcHatasi }),
   storage: {
     from: (kova: string) => ({
       upload: async (yol: string) => (db.depoHatasi ? { error: db.depoHatasi } : (db.depo.push(`${kova}:${yol}`), { error: null })),
-      remove: async () => ({ error: null }),
+      remove: async (y: string[]) => (db.silinen.push(...y.map((x) => `${kova}:${x}`)), { error: null }),
+      download: async (yol: string) => (kova === "kaynak" && yol === TASLAK_YOLU ? { data: new Blob([new Uint8Array(ORNEK)]), error: null } : { data: null, error: { message: "yok" } }),
       getPublicUrl: (yol: string) => ({ data: { publicUrl: `https://cdn.test/storage/v1/object/public/${kova}/${yol}` } }),
     }),
   },
 });
 
 const basic = (k: string, p: string) => `Basic ${btoa(`${k}:${p}`)}`;
+const TASLAK_YOLU = "ornek-makine/3d/0123456789ab-yeni.glb";
 const ORNEK = readFileSync("public/3d/ornek-pk-200.glb");
 const glb = (b: Uint8Array = ORNEK, ad = "PK-200 Model.glb") => new File([new Uint8Array(b)], ad, { type: "model/gltf-binary" });
 const form = (o: Record<string, string | File | string[]>) => {
@@ -76,6 +90,12 @@ beforeEach(() => {
   db.depo = [];
   db.depoHatasi = null;
   db.insertHatasi = null;
+  db.taslak = null;
+  db.taslakHatasi = null;
+  db.canliModel = null;
+  db.rpc = [];
+  db.rpcHatasi = null;
+  db.silinen = [];
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -92,20 +112,24 @@ describe("3D model yükleme eylemi", () => {
     expect(db.kayitlar).toEqual([]);
   });
 
-  it("geçerli GLB: iki kovaya yazılır, assets_3d kaydı ve ürün işareti aynı adres", async () => {
+  it("geçerli GLB: yalnızca özel kovaya ve taslağa yazılır; yayındaki model, ürün işareti ve açık kova değişmez", async () => {
     const r = await modelYukle({ adim: "bos" }, form({ ...temel, model: glb() }));
     expect(r.adim).toBe("tamam");
     if (r.adim !== "tamam") return;
     expect(r.ozet).toMatch(/^5 parça, 12\.916 üçgen/);
     expect(r.eksikParcalar).toEqual([]);
-    expect(db.depo).toHaveLength(2);
+    expect(db.depo).toHaveLength(1);
     expect(db.depo[0]).toMatch(/^kaynak:ornek-makine\/3d\/[0-9a-f]{12}-pk-200-model\.glb$/);
-    expect(db.depo[1].replace("yayin:", "")).toBe(db.depo[0].replace("kaynak:", ""));
-    const ins = db.kayitlar.find((k) => k.tablo === "assets_3d" && k.islem === "insert")!;
-    expect(ins.deger).toEqual({ product_id: "u1", glb_url: r.adres, size_bytes: ORNEK.length });
-    const upd = db.kayitlar.find((k) => k.tablo === "products" && k.islem === "update")!;
-    expect(upd.deger).toEqual({ model_3d_url: r.adres });
-    expect(upd.suzgec).toEqual([["id", "u1"]]);
+    expect(db.kayitlar.map((k) => `${k.tablo}:${k.islem}`)).toEqual(["model_drafts:upsert"]);
+    expect(db.kayitlar[0].deger).toMatchObject({ product_id: "u1", glb_path: db.depo[0].slice(7), glb_sha256: createHash("sha256").update(ORNEK).digest("hex"), size_bytes: ORNEK.length });
+  });
+
+  it("onay kuralı veritabanında yoksa (migration) hiçbir şey yüklenmez; eski yoldan yayına dönülmez", async () => {
+    db.taslakHatasi = { message: "x", code: "PGRST205" };
+    const r = await modelYukle({ adim: "bos" }, form({ ...temel, model: glb() }));
+    expect(r.adim === "hata" && r.hatalar[0]).toMatch(/20270109090000_core_3d_onay/);
+    expect(await parcalariEkle({ adim: "bos" }, form({ ...temel, tag: "fan", "ad:fan": "Fan" }))).toMatchObject({ neden: expect.stringContaining("20270109090000") });
+    expect([db.depo, db.kayitlar]).toEqual([[], []]);
   });
 
   it("denetimden geçmeyen GLB depoya hiç yazılmaz: eksik parça, bozuk dosya, .glb olmayan, 5 MB üstü", async () => {
@@ -147,7 +171,10 @@ describe("modeldeki parçaları listeye ekleme", () => {
       form({ ...temel, tag: ["isitici", "fan"], "ad:isitici": " Isıtıcı ", "ad:fan": "" }),
     );
     expect(r).toEqual({ adim: "tamam", eklenen: 1 });
-    expect(db.kayitlar.find((k) => k.islem === "upsert")!.deger).toEqual([{ product_id: "u1", tag: "isitici", label: "Isıtıcı" }]);
+    expect(db.kayitlar.map((k) => `${k.tablo}:${k.islem}`)).toEqual(["model_drafts:upsert"]);
+    const parts = (db.kayitlar[0].deger as { parts: { tag: string }[] }).parts;
+    expect(parts).toHaveLength(6);
+    expect(parts.find((p) => p.tag === "isitici")).toEqual({ tag: "isitici", label: "Isıtıcı", labels: {}, sku: null });
     expect((await parcalariEkle({ adim: "bos" }, form({ ...temel, tag: "Kötü Ad", "ad:Kötü Ad": "x" }))).adim).toBe("hata");
     expect((await parcalariEkle({ adim: "bos" }, form({ ...temel, tag: "fan", "ad:fan": "x".repeat(81) }))).adim).toBe("hata");
     expect((await parcalariEkle({ adim: "bos" }, form({ ...temel, tag: "fan", "ad:fan": "" }))).adim).toBe("hata");
@@ -156,15 +183,20 @@ describe("modeldeki parçaları listeye ekleme", () => {
 
 describe("parça bilgisi eylemi", () => {
   const f = { ...temel, tag: "konveyor", ad: "Konveyör", ad_en: "Conveyor", sku: "200-CB-04", stok: "tedarik", gun: "5" };
-  it("yalnızca bu ürünün bu parçası güncellenir; stok bugünün tarihini alır", async () => {
-    expect(await parcaKaydet({ adim: "bos" }, form(f))).toEqual({ adim: "tamam" });
-    expect(db.kayitlar).toHaveLength(1);
+  it("stok hemen yazılır; ad, çeviri ve numara yalnızca onay bekleyen taslağa", async () => {
+    expect(await parcaKaydet({ adim: "bos" }, form(f))).toEqual({ adim: "tamam", not: expect.stringContaining("üretici onayı") });
+    expect(db.kayitlar.map((k) => `${k.tablo}:${k.islem}`)).toEqual(["parts:update", "model_drafts:upsert"]);
     const k = db.kayitlar[0];
-    expect(k).toMatchObject({ tablo: "parts", islem: "update", suzgec: [["product_id", "u1"], ["tag", "konveyor"]] });
-    expect(k.deger).toMatchObject({ label: "Konveyör", labels: { en: "Conveyor" }, sku: "200-CB-04", stock_status: "tedarik", lead_days: 5 });
-    expect((k.deger as { stock_date: string }).stock_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    await parcaKaydet({ adim: "bos" }, form({ ...f, stok: "", gun: "" }));
-    expect(db.kayitlar[1].deger).toMatchObject({ stock_status: null, lead_days: null, stock_date: null });
+    expect(k.suzgec).toEqual([["product_id", "u1"], ["tag", "konveyor"]]);
+    expect(k.deger).toEqual({ stock_status: "tedarik", lead_days: 5, stock_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect((db.kayitlar[1].deger as { parts: { tag: string }[] }).parts.find((p) => p.tag === "konveyor")).toEqual({ tag: "konveyor", label: "Konveyör", labels: { en: "Conveyor" }, sku: "200-CB-04" });
+  });
+  it("yalnız stok değişirse taslak açılmaz; ad eski hâline dönerse taslak silinir", async () => {
+    expect(await parcaKaydet({ adim: "bos" }, form({ ...temel, tag: "govde", ad: "govde", stok: "", gun: "" }))).toEqual({ adim: "tamam" });
+    expect(db.kayitlar.map((k) => [k.tablo, k.deger])).toEqual([["parts", { stock_status: null, lead_days: null, stock_date: null }]]);
+    db.taslak = { glb_path: null, parts: db.etiketler.map((tag) => ({ tag, label: tag === "govde" ? "Kasa" : tag })) };
+    await parcaKaydet({ adim: "bos" }, form({ ...temel, tag: "govde", ad: "govde" }));
+    expect(`${db.kayitlar.at(-1)!.tablo}:${db.kayitlar.at(-1)!.islem}`).toBe("model_drafts:delete");
   });
   it("yetkisiz, bozuk girdi, olmayan parça ve eksik migration açıkça reddedilir", async () => {
     baslik.authorization = null;
@@ -173,8 +205,8 @@ describe("parça bilgisi eylemi", () => {
     expect(await parcaKaydet({ adim: "bos" }, form({ ...f, sku: "<x>" }))).toMatchObject({ adim: "hata" });
     expect(db.kayitlar).toEqual([]);
     expect(await parcaKaydet({ adim: "bos" }, form({ ...f, tag: "yok_parca" }))).toMatchObject({ neden: expect.stringContaining("bulunamadı") });
-    db.insertHatasi = { message: "x", code: "PGRST204" } as never;
-    expect(await parcaKaydet({ adim: "bos" }, form(f))).toMatchObject({ neden: expect.stringContaining("core_parca_bilgisi") });
+    db.insertHatasi = { message: "x" };
+    expect(await parcaKaydet({ adim: "bos" }, form(f))).toMatchObject({ neden: "Stok kaydedilemedi." });
   });
 });
 
@@ -190,5 +222,76 @@ describe("tanimaHazirla", () => {
     expect(await tanimaHazirla("ornek-makine", "pk-200", "Gövde")).toMatchObject({ neden: "Geçersiz istek." });
     expect(await tanimaHazirla("ornek-makine", "pk-200", "govde")).toMatchObject({ neden: expect.stringContaining("modeli bu kurulumda yok") });
     expect(db.kayitlar).toEqual([]);
+  });
+});
+
+describe("üretici onayıyla 3D yayını", () => {
+  const OZET = "a".repeat(64);
+  const onay = { ...temel, ozet: OZET, ad: "Ayşe Kaya", unvan: "Müdür", kanitYolu: "E-posta", kanitTarihi: "2026-12-30", kanit: "Ayşe'nin e-postası, firma klasöründe", olcu: "on" };
+  const gonder = (o: Record<string, string> = {}) => modelOnayla({ adim: "bos" }, form({ ...onay, ...o }));
+  beforeEach(() => {
+    vi.stubEnv("UYGULAMA_ORTAMI", "canli");
+    db.taslak = { glb_path: TASLAK_YOLU, parts: null };
+  });
+
+  it("yetkisiz istek: veritabanına ve depoya hiç gidilmez", async () => {
+    for (const a of [null, basic("admin", "yanlis")]) {
+      baslik.authorization = a;
+      expect(await gonder()).toEqual({ adim: "hata", neden: "Yetkisiz." });
+      expect(await taslakSil({ adim: "bos" }, form(temel))).toEqual({ adim: "hata", neden: "Yetkisiz." });
+    }
+    expect([db.rpc, db.depo, db.kayitlar]).toEqual([[], [], []]);
+  });
+
+  it("eksik ad, unvan, kanıt, işaretlenmemiş ölçü kutusu ve bozuk özet reddedilir", async () => {
+    for (const [o, neden] of [
+      [{ ad: "" }, /ad/i],
+      [{ unvan: "" }, /unvan/i],
+      [{ kanitYolu: "" }, /nasıl verildiğini/],
+      [{ kanitTarihi: "" }, /tarihi yazın/],
+      [{ kanitTarihi: "2999-01-01" }, /ileride olamaz/],
+      [{ kanit: "var" }, /nerede durduğunu/],
+      [{ olcu: "" }, /gerçek makineyle/],
+      [{ ozet: "x" }, /Geçersiz/],
+    ] as [Record<string, string>, RegExp][])
+      expect(await gonder(o), JSON.stringify(o)).toMatchObject({ adim: "hata", neden: expect.stringMatching(neden) });
+    expect([db.rpc, db.depo]).toEqual([[], []]);
+  });
+
+  it("başarı: dosya açık kovaya o an kopyalanır, onay gerçek dosyanın özetine ve ölçüsüne bağlanır", async () => {
+    expect(await gonder()).toEqual({ adim: "tamam" });
+    expect(db.depo).toEqual([`yayin:${TASLAK_YOLU}`]);
+    expect(db.rpc).toEqual([["model_yayinla", {
+      firma: "ornek-makine", urun: "pk-200", ozet: OZET, adres: `https://cdn.test/storage/v1/object/public/yayin/${TASLAK_YOLU}`,
+      sha: createHash("sha256").update(ORNEK).digest("hex"), boyut: ORNEK.length, olcu: { en: expect.any(Number), boy: expect.any(Number), yukseklik: expect.any(Number) },
+      olcu_dogrulandi: true, onaylayan: "Ayşe Kaya, Müdür", kanit: "Kanıt: E-posta, 2026-12-30. Ayşe'nin e-postası, firma klasöründe", urunu_yayinla: false,
+    }]]);
+    expect(db.silinen).toEqual([]);
+    await gonder({ yalniz3d: "on" });
+    expect(db.rpc[1][1]).toMatchObject({ urunu_yayinla: true });
+  });
+
+  it("veritabanı reddederse nedeni söylenir ve dosya açık kovadan geri alınır; o sırada yayınlanmış dosyaya dokunulmaz", async () => {
+    db.rpcHatasi = { message: "İçerik onay ekranı açıldıktan sonra değişti", code: "P0001" };
+    expect(await gonder()).toEqual({ adim: "hata", neden: "İçerik onay ekranı açıldıktan sonra değişti" });
+    expect(db.silinen).toEqual([`yayin:${TASLAK_YOLU}`]);
+    db.silinen = [];
+    db.canliModel = `https://cdn.test/storage/v1/object/public/yayin/${TASLAK_YOLU}`;
+    await gonder();
+    expect(db.silinen).toEqual([]);
+    db.rpcHatasi = { message: "connection refused to 10.0.0.1", code: "08006" };
+    expect(await gonder()).toEqual({ adim: "hata", neden: "Yayınlanamadı." });
+    db.rpcHatasi = { message: "x", code: "PGRST202" };
+    expect(await gonder()).toMatchObject({ neden: expect.stringContaining("20270109090000_core_3d_onay") });
+  });
+
+  it("modelde olmayan parça, okunamayan dosya ve model yokluğu yayınlanmaz", async () => {
+    db.taslak = { glb_path: TASLAK_YOLU, parts: [{ tag: "isitici", label: "Isıtıcı" }] };
+    expect(await gonder()).toMatchObject({ adim: "hata", neden: expect.stringContaining("isitici") });
+    db.taslak = { glb_path: "ornek-makine/3d/ffffffffffff-yok.glb", parts: null };
+    expect(await gonder()).toMatchObject({ neden: "3D model dosyası okunamadı." });
+    db.taslak = null;
+    expect(await gonder()).toMatchObject({ neden: "Önce 3D model yükleyin." });
+    expect(db.rpc).toEqual([]);
   });
 });
