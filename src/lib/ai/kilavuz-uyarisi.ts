@@ -4,6 +4,7 @@
 // kendi uyarı/önlem cümlelerine dayanır: LLM cevabında yalnızca kullanıcıya yaptırdığı adıma uyan uyarıyı seçer (numarasıyla,
 // sunucu doğrular); düz alıntıda gösterilen metin bir uyarı cümlesi içeriyorsa uyarı çıkar.
 // Belirleyici ve saf: aynı metin her zaman aynı uyarıları verir (veritabanı/migration değişmez, yayındaki kılavuzlarda çalışır).
+import { ekUyariVar } from "./ek-uyari-isareti";
 import { cevapRiskli, detectRisk, riskTurleri, type RiskTuru } from "./risk";
 import { normalize, trHarf } from "./text";
 import { adimListeleri } from "./adim-listesi";
@@ -429,7 +430,7 @@ export function baglamliGosterim(metin: string, sirali: string[], icerik: string
   if (i < 0) return {};
   // Kılavuzda birebir ve bitişik geçmeyen birleşim gösterilmez (araya başka metin girmiş olabilir).
   const bitisik = (x: string) => (icerik.replace(/\s+/g, " ").includes(x) ? { gosterim: x } : {});
-  const uygun = (x: string | undefined): x is string => !!x && x.length >= 8 && x.length <= 300 && !tabloBlogu(x);
+  const uygun = (x: string | undefined): x is string => !!x && !ekUyariVar(x) && !ekUyariVar(metin) && x.length >= 8 && x.length <= 300 && !tabloBlogu(x);
   // Önceki cümle yasağı kendisi söylemeli: "Never do any of the following: • Run the motor with the cover removed. Doing so …"
   // listesinde madde tek başına emir gibi okunur, eklenmez (güvenlik denetçisi).
   if (ONCEKINE_BAGLI.test(metin) && uygun(sirali[i - 1]) && YASAK_SOZU.test(normalize(sirali[i - 1]))) return bitisik(`${sirali[i - 1]} ${metin}`);

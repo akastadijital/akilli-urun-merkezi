@@ -5,6 +5,7 @@
 // "O iş": (1) cevabın dayandığı bölümdeki ağır uyarı soruyla ya da cevapla seyrek bir sözcük paylaşıyor ("pipe"), ya da
 // (2) bölümün başlığı işin adı ("Changing Oil" ↔ "doing an oil change"), cevap başka sayfadan gelse bile.
 // Saf bilgi sorusu ("emniyet valfi kaç psi'de açar") iş anlatmaz: uyarı eklenmez. Yalnız ekler, hiçbir uyarıyı kaldırmaz.
+import { ekUyariVar } from "./ek-uyari-isareti";
 import { IS } from "./deger-sorusu";
 import { baglamliGosterim, cumleler, isTurleri, KENDI_ONLEMI, ONCEKINE_BAGLI, SONUC, talimatMi, uyariCumleleri, uyariNesnesi, type KilavuzUyarisi } from "./kilavuz-uyarisi";
 import type { ChunkRecord } from "./store";
@@ -75,7 +76,8 @@ export function agirUyarilar(c: ChunkRecord): AgirUyari[] {
     // "(caution) this work poses a risk of electric shock." ardındaki önlemle birlikte ("… after LED 3 has gone out").
     let blok = baglamliGosterim(metin, sirali, c.content).gosterim ?? etiketsiz(metin);
     const yalniz = YALNIZ_SONUC.test(normalize(etiketsiz(metin)));
-    const bitisik = (x: string) => (x.length <= BLOK_SINIRI && duz.includes(x) ? x : null);
+    // Sonradan eklenmiş uyarı satırı kılavuzun kendi cümlesiyle tek alıntıda birleşmez.
+    const bitisik = (x: string) => (!ekUyariVar(x) && x.length <= BLOK_SINIRI && duz.includes(x) ? x : null);
     if (i > 0) {
       // Tehlikenin kendisi önceki cümlede: yasak ("Never use plastic pipe …") ya da basınçlı parça.
       // Önceki cümlenin başına yapışmış adım ("2. Push and release switch A WARNING – Do not put hands …") alınmaz.
@@ -85,7 +87,7 @@ export function agirUyarilar(c: ChunkRecord): AgirUyari[] {
         for (let k = i - 1; k >= Math.max(0, i - 3) && !MADDE_BASI.test(sirali[k]); k--) {
           const uzun = uyarilar.find((u) => sirali[k].endsWith(u)) ?? sirali[k];
           const aday = [uzun, ...sirali.slice(k + 1, i), etiketsiz(metin)].join(" ");
-          if (aday.length > 420 || !duz.includes(aday)) break;
+          if (aday.length > 420 || ekUyariVar(aday) || !duz.includes(aday)) break;
           if (KENDI_ONLEMI.test(normalize(uzun))) {
             blok = aday;
             break;
