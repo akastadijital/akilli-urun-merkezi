@@ -1,6 +1,6 @@
 # "Güvenlik ve onay" denetimi (6243328): 15 bulgunun sonucu
 
-Her bulgu önce kodda doğrulandı; geçersiz çıkan yok. "Düzeldi" = düzeltmesi yazıldı ve testi eski kodda düşüp yenisinde geçti. PR'lar birleşmedi, migration'lar TEST'e uygulanmadı.
+Her bulgu önce kodda doğrulandı; geçersiz çıkan yok. "Düzeldi" = düzeltmesi yazıldı ve testi eski kodda düşüp yenisinde geçti. PR'lar birleşti (v0.1.124), iki migration 2026-12-31'de TEST'e uygulandı.
 
 | No | Sonuç | Ne değişti | Test |
 | --- | --- | --- | --- |
