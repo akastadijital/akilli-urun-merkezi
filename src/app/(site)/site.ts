@@ -21,10 +21,10 @@ export const ISLETICI: { ad: string; adres: string; eposta: string } | null = nu
 /** Sitenin kalıcı adresi (QR ve arama motoru için). Yoksa istek başlığındaki adres kullanılır. */
 export const SITE_URL = process.env.SITE_URL?.replace(/\/+$/, "") || null;
 
-export function iletisimBaglantisi(): string | null {
-  const mesaj = "Merhaba, makinemiz için Kurucu Pilot hakkında bilgi almak istiyoruz.";
+/** Bize ulaşma bağlantısı; iletişim girilmediyse null (çağıran, boş yönlendirme yapmayan bir metin yazar). */
+export function iletisimBaglantisi(konu = "Kurucu Pilot", mesaj = "Merhaba, makinemiz için Kurucu Pilot hakkında bilgi almak istiyoruz."): string | null {
   const numara = ILETISIM.whatsapp?.replace(/\D/g, "");
   if (numara) return `https://wa.me/${numara}?text=${encodeURIComponent(mesaj)}`;
-  if (ILETISIM.email) return `mailto:${ILETISIM.email}?subject=${encodeURIComponent("Kurucu Pilot")}&body=${encodeURIComponent(mesaj)}`;
+  if (ILETISIM.email) return `mailto:${ILETISIM.email}?subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(mesaj)}`;
   return null;
 }

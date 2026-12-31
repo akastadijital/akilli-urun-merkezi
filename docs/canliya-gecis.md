@@ -2,7 +2,7 @@
 
 Kod hazır; buradaki adımlar hesap, ödeme ya da gizli anahtar ister. Sırayla yapılır, her adımın sonunda "doğru mu" denetimi vardır. Karar geçmişi: `docs/oneriler/2026-12-11-canliya-cikis.md`.
 
-**Kural:** 5. adımın duman testi GEÇTİ demeden hiçbir QR basılmaz. QR'daki alan adı kalıcıdır; sonradan değişirse basılan bütün etiketler çöpe gider.
+**Kural:** 6. adımın duman testi GEÇTİ demeden hiçbir QR basılmaz. QR'daki alan adı kalıcıdır; sonradan değişirse basılan bütün etiketler çöpe gider.
 
 ## 1. Alan adı
 - Markanın kalıcı alan adını al. En az birkaç yıllık al ve otomatik yenilemeyi aç: süresi dolarsa basılı bütün QR'lar durur.
@@ -15,7 +15,7 @@ Kod hazır; buradaki adımlar hesap, ödeme ya da gizli anahtar ister. Sırayla 
    npm run canli '--' kurulum-sql --cikti canli-kurulum.sql
    ```
    Dosyanın içeriğini CANLI projenin SQL Editor'ına yapıştır, bir kez çalıştır.
-   **Doğru mu:** `uygulanan_migration` sayısı `supabase/migrations` klasöründeki dosya sayısına eşit (2026-12-30'da 38). Hata olursa hiçbiri uygulanmaz.
+   **Doğru mu:** `uygulanan_migration` sayısı `supabase/migrations` klasöründeki dosya sayısına eşit. Hata olursa hiçbiri uygulanmaz.
 3. Güvenlik denetimi: `supabase/denetim.sql` içindeki iki sorguyu **ayrı ayrı** çalıştır (editör yalnızca son sorgunun sonucunu gösterir). **Doğru mu:** ikisi de satır döndürmez.
 
 ## 3. Yapay zekâ anahtarı
@@ -38,13 +38,30 @@ HTTPS sertifikası kendiliğinden alınır ve yenilenir. Müşterinin kendi alan
 - **Geri dönüş:** `git checkout <önceki sürümün kısa kodu> && docker compose up -d --build`.
 - **Günlük:** `docker compose logs -f uygulama`.
 
-## 5. Duman testi
+## 5. Yedek ve geri yükleme provası
+Üç ayrı şey yedeklenir; biri öbürünün yerine geçmez.
+
+| Ne | Nasıl | Kaybolursa |
+| --- | --- | --- |
+| Veritabanı | Supabase ücretli planın günlük yedeği (Database → Backups; süresini planda kontrol et) | Panelden o güne dönülür. **Depodaki dosyalar bu yedekte yoktur** |
+| İçerik ve dosyalar (PDF, 3D, görsel) | CANLI masaüstü uygulaması her gün kendiliğinden yedek alır; ayda bir birini şifreli harici diske kopyala | Yeni projede 2. adım, sonra panel → Veri → Yedek yükle |
+| Sunucu | Üstünde kalıcı veri yoktur; `barindirma/.env` değerlerini parola kasasında tut | Yeni sunucuda 4. adım baştan, DNS yeni adrese |
+
+**Prova (ilk müşteriden önce, sonra üç ayda bir):**
+1. Boş, geçici bir Supabase projesi aç; 2. adımdaki SQL'i çalıştır.
+2. En yeni yedek zip'ini o projeye bağlı bir panelden yükle. **Doğru mu:** sonuçta "Eksik dosyalar" ve "sorunlu işler" yok.
+3. Bir ürün sayfası, PDF'i ve 3D modeli açılıyor; kılavuzun onay tarihi asıl tarih.
+4. Tarihi, süreyi ve takılan şeyi `docs/durum.md`'ye yaz; geçici projeyi sil.
+
+Yapılmamış prova, yedek yok demektir: müşteriye süre sözü vermeden önce en az bir prova tamamlanmış olmalı.
+
+## 6. Duman testi
 ```powershell
 npm run canli '--' duman https://<alan-adi> --canli
 ```
-**Doğru mu:** son satır GEÇTİ. HTTPS, güvenlik başlıkları, panel parolası, ve site haritasının alan adı denetlenir. Asistan ve servis anahtarı henüz denenmiş değildir: yayında ürün olunca 7. bölümde denenir.
+**Doğru mu:** son satır GEÇTİ. HTTPS, güvenlik başlıkları, panel parolası, ve site haritasının alan adı denetlenir. Asistan ve servis anahtarı henüz denenmiş değildir: yayında ürün olunca 8. bölümde denenir.
 
-## 6. CANLI masaüstü uygulaması
+## 7. CANLI masaüstü uygulaması
 TEST uygulamasıyla yan yana kurulan ayrı bir uygulamadır; anahtarları ve yedekleri ayrı durur. GitHub → Settings → Secrets and variables → Actions → **Variables** (secret değil, servis anahtarı buraya girmez):
 
 | Değişken | Değer |
@@ -55,7 +72,7 @@ TEST uygulamasıyla yan yana kurulan ayrı bir uygulamadır; anahtarları ve yed
 
 Sonra Actions → **Masaüstü sürümü** → **Run workflow** (main). Bitince Releases'te `akilli-urun-merkezi-canli-setup-….exe` de çıkar. Adres yanlış biçimdeyse ya da TEST'i gösteriyorsa derleme bilerek durur. Kur; CANLI servis anahtarını, GitHub belirtecini (`BASLA.md`, Masaüstü uygulaması 3. adım) ve Anthropic anahtarını gir. **Doğru mu:** üst çubukta `CANLI` yazar.
 
-## 7. İlk müşteri (hedef 48 saat)
+## 8. İlk müşteri (hedef 48 saat)
 1. Kılavuz PDF ya da Word, logo, ürün fotoğrafı ve servis numarası gelir. Firmalar → **Yeni firma**.
 2. Taranmış kılavuzda sayfaları görüntüsüyle karşılaştır; en uzun iş budur.
 3. Kontrol adımını bitir, onay bağlantısını üreticiye gönder. Reddederse 3. adımda PDF'i değiştir.

@@ -30,15 +30,15 @@ const ADIMLAR: [string, string][] = [
   ["Siz onaylarsınız", "Onayınız olmadan hiçbir sayfa yayına çıkmaz; asistan yalnızca onayladığınız kılavuzdan cevap verir."],
   [
     "QR makineye gider",
-    "Lazer plaka ya da endüstriyel etiket. Adres en az 10 yıl değişmez; kılavuz güncellenince aynı QR yeni revizyonu açar.",
+    "Lazer plaka ya da endüstriyel etiket. Adres sistemde kilitlidir, sonradan değiştirilemez; kılavuz güncellenince aynı QR yeni revizyonu açar.",
   ],
 ];
 
 const SARTLAR: [string, string][] = [
-  ["Makine ve model net tanımlanmalı", "Her sayfanın üstünde model, seri aralığı ve kılavuz revizyonu yazar."],
-  ["İndirilebilir ve yazdırılabilir olmalı", "Her dilde tek dokunuşla düzgün PDF; arıza anında internet olmasa da elde kalır."],
-  ["Satıldığı ülkenin dilinde olmalı", "Sayfa telefonun dilinde açılır; çeviriler sizin onayınızla yayına çıkar."],
-  ["En az 10 yıl çevrimiçi kalmalı", "Sitenizden bağımsız kalıcı adres ve sözleşmede veri taşınabilirlik garantisi."],
+  ["Makine ve model net tanımlanmalı", "Her sayfanın üstünde model, kılavuz revizyonu ve bildirdiğiniz seri aralığı yazar."],
+  ["İndirilebilir ve yazdırılabilir olmalı", "Kılavuz her dilde tek dosya olarak iner ve yazdırılır; PDF'i olan dilde PDF de iner. İnen dosya internet olmadan açılır."],
+  ["Satıldığı ülkenin dilinde olmalı", "Kılavuz telefonun dilinde yayındaysa o dilde açılır; çeviriler sizin onayınızla yayına çıkar."],
+  ["En az 10 yıl çevrimiçi kalmalı", "Adres sonradan değiştirilemez; yerini yenisine bırakan revizyonlar da açılır. Yayında kalacağı süre hizmet sözleşmesinde yazar, bütün içeriğinizi istediğiniz an indirebilirsiniz. Süreyi sağlamak üreticinin yükümlülüğüdür."],
   ["İstenirse ücretsiz basılı kopya", "Her sayfada basılı kopya talep bağlantısı; talep doğrudan size gelir."],
 ];
 
@@ -51,7 +51,7 @@ const PAKETLER: { ad: string; kime: string; icerik: string }[] = [
   {
     ad: "Dijital Kılavuz",
     kime: "1–5 modelli küçük ihracatçı",
-    icerik: "Yönetmeliğe uygun QR kılavuz, 3 dil, PDF indirme, güvenlik föyü, revizyon yönetimi, 10 yıl erişim.",
+    icerik: "QR'dan açılan kılavuz, 3 dil, PDF indirme, güvenlik föyü, revizyon yönetimi ve 2023/1230 kontrol listesi. Uygunluk üreticinin sorumluluğundadır.",
   },
   {
     ad: "AI Servis",
@@ -76,7 +76,7 @@ const SORULAR: [string, string][] = [
   ],
   [
     "Zaten bir kılavuzumuz var.",
-    "Onu kullanıyoruz. Farkı şu: müşterinizin dilinde, 10 yıl erişilebilir, aranabilir ve sorulara cevap veren hale geliyor.",
+    "Onu kullanıyoruz. Farkı şu: makinenin üstündeki QR'dan her zaman güncel revizyonu açılıyor, müşterinizin dilinde ve sorulara sayfa numarasıyla cevap veriyor.",
   ],
   [
     "CAD dosyamızı vermek istemiyoruz.",
@@ -104,8 +104,9 @@ export default function SiteAnaSayfa() {
             Kılavuz makinenin üstünde, kullanıcının dilinde.
           </h1>
           <p className="mt-6 text-lg leading-relaxed text-[var(--grafit-2)]">
-            Makinenize tek bir kalıcı QR koyuyoruz. Okutan kişi uygulama indirmeden kendi dilinde kılavuzu açar, arızayı
-            sorar; çözemezse servisinize hazır bir mesajla ulaşır.
+            WhatsApp&apos;tan gönderilen PDF kaybolur, eski revizyonu elden ele dolaşır. Makinedeki QR ise hep
+            onayladığınız son kılavuzu açar: uygulama indirmeden, kullanıcının dilinde. Arızayı soran, cevabı sayfa
+            numarasıyla alır; çözemezse servisinize hazır mesajla ulaşır.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href={ORNEK_YOL} className={BIRINCIL}>
@@ -218,14 +219,14 @@ export default function SiteAnaSayfa() {
             2023/1230 dijital kılavuza izin veriyor, şartlarıyla.
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-[var(--grafit-2)]">
-            Kâğıt kılavuz yasal olmaya devam ediyor. Dijitali seçerseniz Madde 10(7) şartları için gereken
-            sayfayı, dosyaları ve kayıtları biz hazırlarız; kılavuzun içeriği ve uygunluk beyanı üreticinin sorumluluğundadır.
+            Kâğıt kılavuz yasal olmaya devam ediyor. Dijitali seçerseniz Madde 10(7) için gereken sayfayı,
+            dosyaları ve kayıtları hazırlarız; şartlara uygunluk, kılavuzun içeriği ve uygunluk beyanı üreticinin sorumluluğundadır.
           </p>
         </div>
         <dl className="mt-10 border-t-2 border-[var(--grafit)]">
           <div className="hidden border-b border-[var(--cizgi)] py-3 font-[family-name:var(--font-plaka)] text-lg font-semibold md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8" aria-hidden>
             <span>Yönetmeliğin şartı</span>
-            <span>Sayfanızda nasıl karşılanır</span>
+            <span>Biz ne sağlıyoruz</span>
           </div>
           {SARTLAR.map(([sart, cozum]) => (
             <div

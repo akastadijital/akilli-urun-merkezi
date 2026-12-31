@@ -4,12 +4,28 @@ const db = vi.hoisted(() => ({ satirlar: {} as Record<string, string>, hata: fal
 vi.mock("@/lib/supabase", () => ({
   getSupabase: () =>
     db.var_
-      ? { from: () => ({ select: () => ({ eq: (_: string, a: string) => ({ maybeSingle: async () => (db.sorgu++, db.hata ? { data: null, error: { message: "x" } } : { data: db.satirlar[a] ? { slug: db.satirlar[a] } : null, error: null }) }) }) }) }
+      ? {
+          from: () => {
+            const b = {
+              select: () => b,
+              not: () => b,
+              order: () => b,
+              range: async (x: number, y: number) => (
+                db.sorgu++, db.hata ? { data: null, error: { message: "x" } } : { data: Object.entries(db.satirlar).map(([custom_domain, slug]) => ({ slug, custom_domain })).slice(x, y + 1), error: null }
+              ),
+            };
+            return b;
+          },
+        }
       : null,
 }));
-import { alanAdiDenetle, alanAdiFirmasi, musteriKoku, yabanciAlan } from "./alan-adi";
+import type * as AlanAdi from "./alan-adi";
+let alanAdiDenetle: typeof AlanAdi.alanAdiDenetle, alanAdiFirmasi: typeof AlanAdi.alanAdiFirmasi, musteriKoku: typeof AlanAdi.musteriKoku, yabanciAlan: typeof AlanAdi.yabanciAlan;
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Bellekteki liste testler arasında taşınmasın.
+  vi.resetModules();
+  ({ alanAdiDenetle, alanAdiFirmasi, musteriKoku, yabanciAlan } = await import("./alan-adi"));
   Object.assign(db, { satirlar: { "qr.a.example": "a" }, hata: false, sorgu: 0, var_: true });
   vi.stubEnv("SITE_URL", "https://merkez.example.com");
 });
@@ -33,6 +49,22 @@ describe("istek adresi", () => {
     db.hata = true;
     expect(await alanAdiFirmasi("qr.a.example", 100_000)).toBe("a");
     expect(await alanAdiFirmasi("bilinmez.example", 100_000)).toBeNull();
+  });
+  it("uydurma adres yağmuru veritabanına gitmez; yeni kaydedilen alan adı 10 saniyede görünür", async () => {
+    await Promise.all(Array.from({ length: 200 }, (_, i) => alanAdiFirmasi(`x${i}.example`, 1_000)));
+    for (let i = 0; i < 200; i++) expect(await alanAdiFirmasi(`y${i}.example`, 5_000)).toBeNull();
+    expect(db.sorgu).toBe(1);
+    db.satirlar["qr.yeni.example"] = "yeni";
+    expect(await alanAdiFirmasi("qr.yeni.example", 5_000)).toBeNull();
+    expect(await alanAdiFirmasi("qr.yeni.example", 11_001)).toBe("yeni");
+    expect(db.sorgu).toBe(2);
+  });
+  it("binden çok alan adı eksiksiz okunur; veritabanı ilk seferde takılırsa sonraki istekte yeniden denenir", async () => {
+    for (let i = 0; i < 1500; i++) db.satirlar[`q${i}.example`] = `f${i}`;
+    db.hata = true;
+    expect(await alanAdiFirmasi("q1400.example", 1_000)).toBeNull();
+    db.hata = false;
+    expect(await alanAdiFirmasi("q1400.example", 1_001)).toBe("f1400");
   });
   it("belgeye yazılan kök: müşteri adresinden gelen istekte o adres", async () => {
     expect(await musteriKoku("qr.a.example")).toBe("https://qr.a.example");

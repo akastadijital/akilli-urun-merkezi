@@ -1,6 +1,7 @@
 "use client";
 // Sahip: A. İstek formu. PDF varsa tarayıcı onu doğrudan özel depoya yükler (tek kullanımlık adres).
 import { useState, type FormEvent } from "react";
+import { iletisimBaglantisi } from "@/app/(site)/site";
 import { istekGonder } from "./eylemler";
 
 const EN_COK_MB = 50;
@@ -8,6 +9,21 @@ const GIRDI =
   "block w-full min-h-11 rounded-md border border-[#7b8794] bg-white px-3 py-2 text-base text-[#1a2430] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b5a86] aria-invalid:border-[#b3261e] dark:bg-[#12171c] dark:text-[#e6eaee] dark:focus-visible:outline-[#8db4dc]";
 
 type Durum = { hata: string } | { no: string; dosya: "yok" | "yuklendi" | "olmadi" } | null;
+
+/** İletişim girilmişse bağlantı; girilmemişse kullanıcının buradan yapabileceği şey (boş yönlendirme yok). */
+export function DosyaOlmadi({ no }: { no: string }) {
+  const yaz = iletisimBaglantisi(`İstek ${no}`, `Merhaba, ${no} numaralı isteğimizin PDF dosyası sayfadan yüklenemedi; dosyayı ekte gönderiyoruz.`);
+  if (!yaz) return <> Dosya yüklenemedi; isteğiniz dosyasız ulaştı. PDF&apos;i seçip yeniden gönderin.</>;
+  return (
+    <>
+      {" "}
+      Dosya yüklenemedi; isteğiniz dosyasız ulaştı.{" "}
+      <a href={yaz} className="inline-flex min-h-11 items-center underline">
+        Dosyayı bize gönderin
+      </a>
+    </>
+  );
+}
 
 export function IstekFormu({ jeton }: { jeton: string }) {
   const [durum, setDurum] = useState<Durum>(null);
@@ -65,7 +81,7 @@ export function IstekFormu({ jeton }: { jeton: string }) {
       {durum && "no" in durum && (
         <p role="status" data-testid="istek-sonuc" className="text-sm font-medium">
           İsteğiniz kaydedildi: <span className="font-mono select-all">{durum.no}</span>.
-          {durum.dosya === "olmadi" && " Dosya yüklenemedi; dosyayı bu numarayla bize e-postayla gönderin."}
+          {durum.dosya === "olmadi" && <DosyaOlmadi no={durum.no} />}
           {durum.dosya === "yuklendi" && " Dosyanız da ulaştı."}
         </p>
       )}

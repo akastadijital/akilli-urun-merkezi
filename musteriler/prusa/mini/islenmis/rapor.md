@@ -30,6 +30,14 @@ Karar bekleyen sınır durum: "7.9 Brim" (s. 32) neşterle kenar temizletir. Kes
 
 6 yerde "⚠ ADDED WARNING" satırı var; kılavuzun PDF'inde yazmaz, biz ekledik. r5'te yeni riskli olan bölümlere uyarı metni eklenmedi: "Filament sensor" bölümünde anakarta bağlantı uyarısızdır (üreticiye sorulmalı).
 
+## Üreticiye sorulacak eksikler
+
+Kılavuz bu işlerde önlem yazmıyor. Metni biz tamamlamadık; üretici "uyarı ekleyin" derse yeni revizyon gerekir.
+
+- **9.8 Fans (s. 44):** fanı elle çevirtir, basınçlı hava ve cımbızla temizletir. Fan dururken yapılması ima edilir ("Do not blow compressed air on running fans"), ama **önce yazıcının kapatılması ya da fişinin çekilmesi yazmaz**.
+- **9.9 Extruder drive gear (s. 44):** dişliyi temizletip elle çevirtir. **Gücün kesilmesi, nozulun soğuması ve göz koruması (basınçlı hava) yazmaz.**
+- **11.5 X-Axis homing fails (s. 53):** baskı kafası kuleye çarpmak üzereyken kabloya yakından baktırır. **Hareket sürerken elin uzak tutulması ve kabloya dokunmadan önce gücün kesilmesi yazmaz.**
+
 ## Bilinen sınırlar
 
 - Bölümlerin %64'ü riskli. İşaret tek başına kırmızı uyarı çıkarmaz (uyarı kılavuzun kendi cümlesinden gelir); üretici onay sayfası ve güvenlik föyü uzar.
