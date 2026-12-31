@@ -69,7 +69,10 @@ async function parcaTaslagi(sb: Sb, id: string, i: Icerik, yeni: OnayParcasi[]):
   const r =
     ayni && !i.yol
       ? await sb.from("model_drafts").delete().eq("product_id", id)
-      : await sb.from("model_drafts").upsert({ product_id: id, parts: ayni ? null : parcaListesi(yeni), updated_at: new Date().toISOString() }, { onConflict: "product_id" });
+      : ayni
+        ? // upsert olmaz: yalnız "parts: null" taşıyan satır tablonun denetimine (yol ya da parça dolu) takılır.
+          await sb.from("model_drafts").update({ parts: null, updated_at: new Date().toISOString() }).eq("product_id", id)
+        : await sb.from("model_drafts").upsert({ product_id: id, parts: parcaListesi(yeni), updated_at: new Date().toISOString() }, { onConflict: "product_id" });
   if (!r.error) return null;
   console.error("parça taslağı:", r.error.message);
   return "Parça değişikliği kaydedilemedi.";
@@ -194,6 +197,8 @@ export async function modelOnayla(_onceki: ParcaBilgiDurumu, fd: FormData): Prom
     if (r.error.code === "PGRST202") return olmadi(MIGRATION);
     return olmadi(r.error.code === "P0001" ? r.error.message : "Yayınlanamadı.");
   }
+  // Günlük temizlik, kayıt yazılmadan az önce eski kopyayı kaldırmış olabilir: dosya yerindeyse bu yükleme etkisizdir.
+  if (i.yol) await sb.storage.from("yayin").upload(i.yol, bayt, { contentType: "model/gltf-binary", upsert: false }).catch(() => undefined);
   yenile(firma, urun);
   revalidatePath(`/c/${firma}`);
   return { adim: "tamam" };

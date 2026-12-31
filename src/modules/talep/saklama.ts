@@ -73,11 +73,15 @@ async function calistir() {
     if (s.silinen || s.kalan) console.info(`saklama: ${s.silinen} istek silindi, ${s.kalan} silinemedi`);
     const n = await sahipsizEkleriSil(sb);
     if (n) console.info(`saklama: kaydı olmayan ${n} istek eki silindi`);
-    const g = await onaysizGlbleriSil(sb);
-    if (g) console.info(`saklama: onaysız ${g} 3D dosyası açık kovadan kaldırıldı`);
   } catch (e) {
     // Sunucu etkilenmez; ertesi gün yeniden denenir, geciken silmeyi supabase/denetim.sql gösterir.
     console.error("saklama: istek dosyaları silinemedi", (e as { code?: string }).code ?? "");
+  }
+  try {
+    const g = await onaysizGlbleriSil(sb);
+    if (g) console.info(`saklama: onaysız ${g} 3D dosyası açık kovadan kaldırıldı`);
+  } catch (e) {
+    console.error("saklama: onaysız 3D dosyaları denetlenemedi", (e as { code?: string }).code ?? "");
   }
 }
 

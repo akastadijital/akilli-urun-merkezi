@@ -1,7 +1,6 @@
 // Sahip: A. Hiçbir onayda ve yayında geçmeyen 3D dosyasını herkese açık kovadan kaldırır: eski masaüstü sürümü dosyayı onaydan önce
 // oraya koyuyordu, yarıda kalan yayın da kopya bırakabilir. Aslı özel kovada yoksa silinmez; veri kaybolmaz.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { yayinOneki } from "@/lib/export/pdf-depo";
 import { GLB_YOLU } from "@/lib/glb-yolu";
 
 /** Süren yayın işlemi (önce dosya, sonra kayıt) bitsin. */
@@ -17,7 +16,10 @@ export async function onaysizGlbleriSil(sb: SupabaseClient, simdi = Date.now()):
       if ((r.data ?? []).length < 100) return hepsi;
     }
   };
-  const onek = yayinOneki(sb);
+  // Onay kaydı olmayan eski modeller: birkaç satır; okunamazsa hiçbir şey silinmez.
+  const eskiler = await sb.from("model_unapproved").select("model_3d_url, assets");
+  if (eskiler.error) throw eskiler.error;
+  const eskiAdresler = (eskiler.data ?? []).flatMap((x) => [x.model_3d_url as string | null, ...((x.assets ?? []) as { glb?: string }[]).map((a) => a.glb)]);
   let silinen = 0;
   for (const firma of (await listele("yayin", "")).filter((x) => x.id === null)) {
     const klasor = `${firma.name}/3d`;
@@ -27,12 +29,14 @@ export async function onaysizGlbleriSil(sb: SupabaseClient, simdi = Date.now()):
     for (const { name } of eski) {
       if (!asli.has(name)) continue;
       const yol = `${klasor}/${name}`;
-      const adres = onek + yol;
+      // Alan adı değil yol karşılaştırılır: sunucu depoya başka adresle bağlansa da yayındaki dosya "kullanılmıyor" sayılmaz.
+      // Yolda joker karakter yok (GLB_YOLU).
+      const son = `/yayin/${yol}`;
+      if (eskiAdresler.some((a) => a?.endsWith(son))) continue;
       const kullanim = await Promise.all([
-        sb.from("assets_3d").select("id").eq("glb_url", adres).limit(1),
-        sb.from("products").select("id").eq("model_3d_url", adres).limit(1),
-        sb.from("model_approvals").select("seq").eq("glb_url", adres).limit(1),
-        sb.from("model_unapproved").select("product_id").contains("assets", JSON.stringify([{ glb: adres }])).limit(1),
+        sb.from("assets_3d").select("id").like("glb_url", `%${son}`).limit(1),
+        sb.from("products").select("id").like("model_3d_url", `%${son}`).limit(1),
+        sb.from("model_approvals").select("seq").like("glb_url", `%${son}`).limit(1),
       ]);
       // Okunamayan tablo (ör. migration uygulanmamış) "kullanılmıyor" sayılmaz.
       for (const k of kullanim) if (k.error) throw k.error;
