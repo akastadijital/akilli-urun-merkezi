@@ -200,6 +200,12 @@ async function doldur(o: Ortam) {
     insert into requests (no, company_id, kind, note, file_path, created_at) select 'T-ACXK22', id, 'istek', 'Yeni revizyon ektedir', 'alfa/istek/T-ACXK22.pdf', '2026-12-05T00:00:00Z' from companies;
     insert into requests (no, company_id, kind, note, file_path, created_at, closed_at) select 'T-ESKYYY', id, 'istek', 'Süresi dolmuş istek', 'alfa/istek/T-ESKYYY.pdf', '2020-01-01', now() - interval '25 months' from companies;
     insert into stone_companies (slug, name, currency, email, published) values ('tas-a', 'Taş A', 'EUR', 'a@tas.example', false);
+    insert into stone_evidence (id, company_id, kind, informant, channel, stated_on, place, created_at) select x.id::uuid, c.id, x.k, x.i, x.n, x.g::date, x.y, x.z::timestamptz from stone_companies c, (values
+      ('0b9f6c1e-0000-4000-8000-000000000001', 'full', 'Ali Veli', 'E-posta', '2026-11-01', 'Fiyat listesi, satış klasörü', '2026-11-02T00:00:00Z'),
+      ('0b9f6c1e-0000-4000-8000-000000000002', 'stock', null, null, '2026-12-01', 'Depo sayımı', '2026-12-02T00:00:00Z')) x(id, k, i, n, g, y, z);
+    insert into stone_slabs (company_id, code, name_tr, kind, finish, lot, width_cm, height_cm, thickness_mm, stock, m2_cents, status, photo_url, photo_small_url, evidence_id, price_evidence_id, stock_evidence_id)
+      select id, 'p1', 'Beyaz', 'mermer', 'cilali', 'L-1', 300, 190.5, 20, 4, 7850, 'published', 'https://x.test/a.webp', 'https://x.test/b.webp',
+        '0b9f6c1e-0000-4000-8000-000000000001', '0b9f6c1e-0000-4000-8000-000000000002', '0b9f6c1e-0000-4000-8000-000000000002' from stone_companies;
   `);
 }
 
@@ -259,6 +265,27 @@ it("yalnız 3D ürün onayıyla yayında döner; istek PDF'i yalnızca özel kov
   const yollar = [...hedef.depo.keys()].filter((x) => x.includes("/istek/"));
   expect(yollar).toEqual(["kaynak/alfa/istek/T-ACXK22.pdf"]);
   expect((await hedef.db.query("select no from requests order by no")).rows).toEqual([{ no: "T-ACXK22" }, { no: "T-SERVXX" }]);
+}, 60_000);
+
+it("taş plakası kanıtıyla ve kanıtın günüyle yayında döner; numarası bilinen ama kaydı olmayan kanıt kabul edilmez", async () => {
+  await yedegiYukle(hedef.sb, dolu.zip);
+  const oku = async (o: Ortam) => (await o.db.query("select s.status, s.price_verified_on::text as fiyat, s.stock_verified_on::text as stok, e.informant, e.created_at from stone_slabs s join stone_evidence e on e.id = s.evidence_id")).rows;
+  expect(await oku(hedef)).toMatchObject([{ status: "published", fiyat: "2026-12-01", stok: "2026-12-01", informant: "Ali Veli" }]);
+  expect(await oku(hedef)).toEqual(await oku(a));
+  const y = structuredClone(dolu.yedek);
+  Object.assign(y.taslar![0], { slug: "tas-b", kanitlar: [] });
+  const bos = await kur("bos");
+  const s = await yedegiYukle(bos.sb, zipSync({ "yedek.json": new TextEncoder().encode(JSON.stringify({ ...y, dosyalar: [] })) }));
+  expect(s.tamam && s.rapor.sorunlar.join()).toMatch(/Taş firması tas-b/);
+  expect((await bos.db.query("select 1 from stone_slabs")).rows).toEqual([]);
+  // Hedefte aynı firma başka para biriminde: aynı sayı başka fiyat olurdu, fiyatlı plaka taslak girer.
+  const tas = dolu.yedek.taslar![0];
+  const baska = tas.currency === "EUR" ? "USD" : "EUR";
+  await bos.db.query("insert into stone_companies (slug, name, currency, email) values ($1, 'Taş', $2, 'a@b.example')", [tas.slug, baska]);
+  const p = await yedegiYukle(bos.sb, dolu.zip);
+  expect(p.tamam && p.rapor.sorunlar.join()).toMatch(new RegExp(`hedefte para birimi ${baska}, yedekte ${tas.currency}`));
+  expect((await bos.db.query("select status from stone_slabs where m2_cents is not null")).rows).toEqual([{ status: "draft" }]);
+  await bos.db.close();
 }, 60_000);
 
 /** Kaynak yedeğin 3D ürünü değiştirilmiş hâli, dosyasız. */

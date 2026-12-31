@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useRef, useState } from "react";
-import type { PlakaSatiri } from "@/modules/tas/depo";
+import type { PanelSatiri } from "@/modules/tas/depo";
 import { sayiOku } from "@/modules/tas/hesap";
 import { METIN } from "@/modules/tas/metin";
 import { IKINCIL_DUGME } from "../../../kurulum/_bilesen/alanlar";
@@ -8,16 +8,21 @@ import { ANA_DUGME } from "../../../_panel/stil";
 import { BOS, type TasDurumu } from "../../durum";
 import { tasPlakaKaydet, tasPlakaSil } from "../../eylemler";
 import { FotoAlani, type FotoKolu } from "../../FotoAlani";
+import { KANIT_KURULU_DEGIL, type KanitSatiri } from "../../kanit";
+import { KanitBolumu } from "../../KanitBolumu";
 import { Alan, Mesaj, Secim } from "../../ortak";
 
 const yaz = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n).replace(".", ","));
 
-export function PlakaFormu({ firma, para, plaka: p }: { firma: string; para: string; plaka: PlakaSatiri | null }) {
+export function PlakaFormu({ firma, para, plaka: p, kanitlar, simdiki, bugun }: {
+  firma: string; para: string; plaka: PanelSatiri | null; kanitlar: KanitSatiri[] | null; simdiki: string | null; bugun: string;
+}) {
   const [durum, kaydet, bekliyor] = useActionState(tasPlakaKaydet, BOS);
   const [silDurumu, sil, siliyor] = useActionState(tasPlakaSil, BOS);
   const [yerel, setYerel] = useState<TasDurumu>(BOS);
   const [hazirlaniyor, setHazirlaniyor] = useState(false);
   const [olcu, setOlcu] = useState({ en: yaz(p?.width_cm), boy: yaz(p?.height_cm) });
+  const [secilenDurum, setSecilenDurum] = useState<string>(p?.status ?? "draft");
   const foto = useRef<FotoKolu>(null);
   const [en, boy] = [sayiOku(olcu.en), sayiOku(olcu.boy)];
   const mesgul = bekliyor || siliyor || hazirlaniyor;
@@ -75,10 +80,18 @@ export function PlakaFormu({ firma, para, plaka: p }: { firma: string; para: str
         <Secim
           ad="durum"
           etiket="Durum"
-          defaultValue={p?.status ?? "draft"}
+          value={secilenDurum}
+          onChange={(e) => setSecilenDurum(e.target.value)}
           secenekler={[...(!p || p.status === "draft" ? [["draft", "Taslak (yalnızca biz görürüz)"] as const] : []), ["published", "Stokta (showroom'da görünür)"], ["archived", "Satıldı (listeden kalkar, QR çalışır)"]]}
         />
       </div>
+      {secilenDurum === "published" &&
+        (kanitlar ? (
+          // Kayıttan sonra bölüm boşalır: kullanılan bildirim ikinci değişikliğe kendiliğinden taşınmaz.
+          <KanitBolumu key={`${p?.status}|${simdiki}`} kanitlar={kanitlar} simdiki={simdiki} bugun={bugun} yeniYayin={p?.status !== "published"} />
+        ) : (
+          <p role="note" className="text-sm font-medium">{KANIT_KURULU_DEGIL}</p>
+        ))}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={mesgul} className={ANA_DUGME}>
           {hazirlaniyor ? "Fotoğraf hazırlanıyor…" : bekliyor ? "Kaydediliyor…" : "Kaydet"}

@@ -96,6 +96,47 @@ test("en × boy: satır ekleme, tek plakadan çıkmayan parça, stok eksiği; di
   await saglam(page, "ar en × boy");
 });
 
+test("iki ayrı parça gerçekten yerleştirilir; belirsiz sayı reddedilip açıklanır", async ({ page }) => {
+  // 300 × 190 plaka: tam enli şerit kesilince kalan 130 cm'e 190'lık parça sığmaz.
+  await page.goto(`${PLAKA}?dil=tr`);
+  await page.getByRole("radio", { name: "En × boy" }).check();
+  await page.getByLabel("En (cm)").fill("300");
+  await page.getByLabel("Boy (cm)").fill("60");
+  await page.getByRole("button", { name: "Ölçü ekle" }).click();
+  await page.getByLabel("En (cm)").nth(1).fill("150");
+  await page.getByLabel("Boy (cm)").nth(1).fill("190");
+  await expect(page.getByTestId("tas-plaka-sayisi")).toHaveText("2");
+  for (const [dil, alan, metin] of [
+    ["tr", "Kaplanacak alan (m²)", "Binlik ayırıcı kullanmadan yazın"],
+    ["en", "Area to cover (m²)", "1250"],
+    ["ar", /m²|م²/, "1250"],
+  ] as const) {
+    await page.goto(`${PLAKA}?dil=${dil}`);
+    const girdi = page.locator('input[inputmode="decimal"]').first();
+    if (dil !== "ar") await expect(page.getByLabel(alan as string)).toHaveCount(1);
+    await girdi.fill(dil === "ar" ? "١٬٢٥٠" : "1.250");
+    await expect(page.getByTestId("tas-sonuc")).toContainText(metin);
+    await expect(page.getByTestId("tas-teklif")).toHaveCount(0);
+    await saglam(page, `${dil} belirsiz sayı`);
+    await girdi.fill("78,50");
+    await expect(page.getByTestId("tas-teklif")).toBeVisible();
+  }
+});
+
+test("örnek firma ölçülmez; ölçüm ucu bozuk isteği reddeder", async ({ page, request }) => {
+  const istekler: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/tas-olcum") && istekler.push(r.url()));
+  await page.goto(`${PLAKA}?gorunum=lobi`);
+  await expect(page.getByTestId("tas-mekan")).toHaveAttribute("data-hazir", /./);
+  await page.goto(TEKLIF);
+  await expect(page.getByTestId("tas-ozet")).toBeVisible();
+  expect(istekler).toEqual([]);
+  const headers = { origin: new URL(page.url()).origin };
+  expect((await request.post("/api/tas-olcum", { headers: { origin: "https://kotu.example" }, data: { company: "tas-a" } })).status()).toBe(403);
+  expect((await request.post("/api/tas-olcum", { headers, data: { company: "tas-a" } })).status()).toBe(400);
+  expect((await request.post("/api/tas-olcum", { headers, data: { company: "tas-a", slab: "p1", event: "open", locale: "en", sessionId: "abcd1234-ef" } })).status()).toBe(204);
+});
+
 test("mekân görseli yüklenemezse açıklama çıkar, hesap çalışır", async ({ page }) => {
   await page.route("**/tas/mekan/banyo-isik.webp", (r) => r.abort());
   await page.goto(`${PLAKA}?dil=tr&gorunum=banyo`);

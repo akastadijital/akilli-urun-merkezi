@@ -31,7 +31,7 @@ export function teklifCoz(q: Sorgu): TeklifSecimi | null {
   const fire = fireHam === null ? VARSAYILAN_FIRE[dizilim] : /^\d{1,2}(\.\d{1,2})?$/.test(fireHam) ? Number(fireHam) : null;
   if (fire === null) return null;
   const m2 = tek("m2");
-  if (m2 !== null) return /^\d{1,6}(\.\d{1,4})?$/.test(m2) ? { plaka, dizilim, fire, olcu: { m2: Number(m2) } } : null;
+  if (m2 !== null) return /^\d{1,6}(\.\d{1,2})?$/.test(m2) ? { plaka, dizilim, fire, olcu: { m2: Number(m2) } } : null;
   const parcalar: Parca[] = [];
   for (const s of (tek("olcu") ?? "").split("_")) {
     const e = /^(\d{1,5}(?:\.\d{1,2})?)x(\d{1,5}(?:\.\d{1,2})?)x(\d{1,5})$/.exec(s);
@@ -78,9 +78,20 @@ export const sayi = (n: number, dil: TasDili, enCok = 2) =>
 export const para = (sent: number, birim: string, dil: TasDili) =>
   `${new Intl.NumberFormat(YEREL[dil], { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(sent / 100)} ${birim}`;
 
-export function whatsappBaglantisi(numara: string | null, metin: string): string {
-  return `https://wa.me/${numara?.replace(/\D/g, "") ?? ""}?text=${encodeURIComponent(metin)}`;
+/** YYYY-AA-GG → GG.AA.YYYY (her dilde Latin rakam). */
+export const tarihYaz = (gun: string) => gun.split("-").reverse().join(".");
+
+/** Teklif isteğinin gidebileceği yerler: yalnızca firmanın tanımladığı kanal. */
+export interface Kanallar {
+  whatsapp: string | null;
+  eposta: string | null;
 }
-export function epostaBaglantisi(adres: string | null, konu: string, metin: string): string {
-  return `mailto:${adres ?? ""}?subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(metin)}`;
+/** Alıcısız bağlantı (kullanıcı kime göndereceğini seçer) yalnızca kurgusal örnek firmada vardır; ekran bunu söyler. */
+export function kanallar(f: Pick<TasFirmasi, "ornek" | "whatsapp" | "eposta">, konu: string, metin: string): Kanallar {
+  const numara = f.whatsapp?.replace(/\D/g, "") || (f.ornek ? "" : null);
+  const adres = f.eposta || (f.ornek ? "" : null);
+  return {
+    whatsapp: numara === null ? null : `https://wa.me/${numara}?text=${encodeURIComponent(metin)}`,
+    eposta: adres === null ? null : `mailto:${adres}?subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(metin)}`,
+  };
 }

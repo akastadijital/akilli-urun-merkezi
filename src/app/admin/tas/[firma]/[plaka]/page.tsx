@@ -7,7 +7,9 @@ import { Suspense } from "react";
 import { SITE_URL } from "@/app/(site)/site";
 import { Yok } from "../../../_panel/Parcalar";
 import { BAGLANTI, H1, SAYFA, VURGU, YER_TUTUCU } from "../../../_panel/stil";
-import { tasFirmasi } from "../../veri";
+import { bugunTr } from "@/lib/tarih";
+import { kanitOzeti } from "../../kanit";
+import { tasFirmasi, tasKanitlari } from "../../veri";
 import { PlakaFormu } from "./PlakaFormu";
 
 export const metadata: Metadata = { title: "Panel · Plaka", robots: { index: false, follow: false } };
@@ -29,6 +31,8 @@ async function Icerik({ params }: { params: Promise<{ firma: string; plaka: stri
   if (!s.tamam) return <Yok neden={s.neden} />;
   const p = s.veri?.stone_slabs.find((x) => x.code === plaka) ?? null;
   if (!s.veri || (!p && plaka !== "yeni")) notFound();
+  const kanitlar = await tasKanitlari(s.veri.id);
+  const simdiki = kanitlar?.find((k) => k.id === p?.evidence_id);
   const bag = `rounded-[2px] underline-offset-4 hover:underline ${VURGU}`;
   const acik = s.veri.published && p?.status === "published";
   return (
@@ -55,7 +59,7 @@ async function Icerik({ params }: { params: Promise<{ firma: string; plaka: stri
           )}
         </p>
       )}
-      <PlakaFormu key={plaka} firma={firma} para={s.veri.currency} plaka={p} />
+      <PlakaFormu key={plaka} firma={firma} para={s.veri.currency} plaka={p} kanitlar={kanitlar} simdiki={simdiki ? kanitOzeti(simdiki) : null} bugun={bugunTr()} />
     </>
   );
 }

@@ -21,6 +21,11 @@ it("iki türlü okunabilen fiyat ve bozuk değer kaydedilmez", () => {
   for (const kotu of [{ fiyat: "1.250" }, { fiyat: "1,250" }, { fiyat: "0" }, { fiyat: "78,505" }, { fiyat: "abc" }, { en: "" }, { en: "5" }, { boy: "190,55" }, { kalinlik: "0" }, { stok: "2,5" }, { stok: "" }, { lot: "" }, { ad_tr: " " }, { tur: "x" }])
     expect(plakaFormu(fd({ ...DOLU, ...kotu })), JSON.stringify(kotu)).toMatchObject({ tamam: false });
 });
+it("binlik ayırıcılı yazım her sayı alanında aynı açıklamayla reddedilir", () => {
+  for (const kotu of [{ fiyat: "١٬٢٥٠" }, { fiyat: "1.250" }, { en: "1.250" }, { boy: "1,250" }, { kalinlik: "1.000" }, { stok: "1.250" }])
+    expect(plakaFormu(fd({ ...DOLU, ...kotu })), JSON.stringify(kotu)).toMatchObject({ tamam: false, neden: expect.stringContaining("Binlik ayırıcı kullanmadan yazın") });
+  expect(plakaFormu(fd({ ...DOLU, fiyat: "٧٨٫٥٠", stok: "1250" }))).toMatchObject({ tamam: true, deger: { m2_cents: 7850, stock: 1250 } });
+});
 it("yayındaki firmanın teklif isteği bir yere gitmeli", () => {
   const f = fd({ ad: "Taş A", para: "USD", yayinda: "evet" });
   expect(firmaFormu(f, { whatsapp: null, eposta: null })).toMatchObject({ tamam: false });
@@ -32,7 +37,7 @@ it("adres lot numarasından çıkar", () => {
 });
 
 const satir = (o: Partial<PlakaSatiri> = {}): PlakaSatiri => ({
-  code: "p1", name_tr: "Beyaz", name_en: "White", name_ar: null, kind: "mermer", finish: "cilali", lot: "L1", width_cm: 300, height_cm: 200, thickness_mm: 20, stock: 5, m2_cents: null,
+  code: "p1", name_tr: "Beyaz", name_en: "White", name_ar: null, kind: "mermer", finish: "cilali", lot: "L1", width_cm: 300, height_cm: 200, thickness_mm: 20,
   bookmatch: true, photo_url: "https://x.test/a.webp", photo_small_url: "https://x.test/b.webp", status: "published", ...o,
 });
 const firma = (p: PlakaSatiri[]) => ({ slug: "tas-a", name: "Taş A", currency: "USD" as const, whatsapp: "905000000000", email: null, stone_slabs: p });

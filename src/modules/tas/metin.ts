@@ -61,6 +61,10 @@ export interface TasMetni {
   fiyatSor: string;
   fiyatSorNotu: string;
   stokBos: string;
+  guncelStok: string;
+  guncelStokNotu: string;
+  guncelFiyat: string;
+  dogrulandi: (tarih: string) => string;
   satildi: string;
   satildiNotu: string;
   plakaAdet: (n: number) => string;
@@ -92,6 +96,7 @@ export interface TasMetni {
   fireNotu: string;
   olcuBekleniyor: string;
   olcuHatasi: string;
+  belirsizSayi: string;
   gerekenPlaka: string;
   netAlan: string;
   fireliAlan: string;
@@ -107,6 +112,8 @@ export interface TasMetni {
   whatsapp: string;
   eposta: string;
   gizlilik: string;
+  ornekAlici: string;
+  gizlilikSayfasi: string;
   mesaj: (m: MesajAlani) => string;
   konu: (plaka: string, kod: string) => string;
   ozetBaslik: string;
@@ -149,6 +156,10 @@ export const METIN: Record<TasDili, TasMetni> = {
     fiyatSor: "Fiyat sorunuz",
     fiyatSorNotu: "Fiyatı ihracatçı bildirir; hesabınızı göndererek teklif isteyin.",
     stokBos: "Şu anda listelenen plaka yok.",
+    guncelStok: "Güncel stok için sorun",
+    guncelStokNotu: "Güncel stok sayısı doğrulanmadı; teklif isterken stoku da sorun.",
+    guncelFiyat: "Güncel fiyat için sorun",
+    dogrulandi: (t) => `İhracatçı ${t} tarihinde bildirdi`,
     satildi: "Bu plaka artık stokta değil",
     satildiNotu: "Stoktaki diğer plakalara bakabilirsiniz.",
     plakaAdet: (n) => `${n} plaka`,
@@ -184,6 +195,7 @@ export const METIN: Record<TasDili, TasMetni> = {
     fireNotu: "Kesim ve damar eşleştirme payı. Ustanızın önerdiği oranı yazabilirsiniz.",
     olcuBekleniyor: "Ölçünüzü yazın, kaç plaka gerektiğini gösterelim.",
     olcuHatasi: "Ölçüler sıfırdan büyük sayı, fire 0 ile 50 arasında olmalı.",
+    belirsizSayi: "Binlik ayırıcı kullanmadan yazın: 1250 ya da 1,25",
     gerekenPlaka: "Gereken plaka",
     netAlan: "Net alan",
     fireliAlan: "Fire dahil",
@@ -193,12 +205,14 @@ export const METIN: Record<TasDili, TasMetni> = {
     eksik: (s, e) => `Bu lottan stokta ${s} plaka var; ${e} plaka eksik kalıyor. Başka lotta renk ve damar değişebilir.`,
     sigmayan: (s) => `${s} tek plakadan çıkmaz; ek yeri olur.`,
     kesimNotu: "Parçalar plakaya tam bölünmediği için alan hesabından daha çok plaka gerekiyor.",
-    katNotu: (k) => `Kelebek dizilim için plaka sayısı ${k} ve katlarına yuvarlandı.`,
+    katNotu: (k) => `Kelebek dizilim için plaka sayısı ${k === 4 ? "4'ün" : `${k}'nin`} en yakın üst katına yuvarlandı.`,
     teklifBaslik: "Teklif isteyin",
     teklifAc: "Teklif özetini aç (yazdır / PDF)",
     whatsapp: "WhatsApp ile gönder",
     eposta: "E-posta ile gönder",
     gizlilik: "Adınızı ya da telefonunuzu istemiyoruz. Mesaj kendi uygulamanızda açılır, göndermeden değiştirebilirsiniz.",
+    ornekAlici: "Örnek firmanın iletişim bilgisi yoktur: mesajın kime gideceğini siz seçersiniz.",
+    gizlilikSayfasi: "Gizlilik",
     mesaj: (m) =>
       `Merhaba ${m.firma}, bu plaka için teklif rica ediyorum:\n${m.plaka} (lot ${m.lot})\nDizilim: ${m.dizilim}\nNet alan: ${m.net}\nPlaka: ${m.adet} (${m.alinan})${m.tutar ? `\nTahmini tutar: ${m.tutar}` : ""}\nÖzet kodu: ${m.kod}\n${m.adres}`,
     konu: (p, k) => `Teklif talebi: ${p} (${k})`,
@@ -244,6 +258,10 @@ export const METIN: Record<TasDili, TasMetni> = {
     fiyatSor: "On request",
     fiyatSorNotu: "The exporter provides the price. Send your quantities to request a quote.",
     stokBos: "No slabs are listed right now.",
+    guncelStok: "Ask for current stock",
+    guncelStokNotu: "The current stock has not been confirmed; ask about it when you request your quote.",
+    guncelFiyat: "Ask for current price",
+    dogrulandi: (t) => `Reported by the exporter on ${t}`,
     satildi: "This slab is no longer in stock",
     satildiNotu: "You can look at the other slabs in stock.",
     plakaAdet: (n) => `${n} ${n === 1 ? "slab" : "slabs"}`,
@@ -279,6 +297,7 @@ export const METIN: Record<TasDili, TasMetni> = {
     fireNotu: "Allowance for cutting and vein matching. Enter the rate your fabricator recommends.",
     olcuBekleniyor: "Enter your size to see how many slabs you need.",
     olcuHatasi: "Sizes must be numbers above zero, and waste between 0 and 50.",
+    belirsizSayi: "Write the number without a thousands separator: 1250 or 1.25",
     gerekenPlaka: "Slabs needed",
     netAlan: "Net area",
     fireliAlan: "Including waste",
@@ -294,6 +313,8 @@ export const METIN: Record<TasDili, TasMetni> = {
     whatsapp: "Send on WhatsApp",
     eposta: "Send by email",
     gizlilik: "We do not ask for your name or phone number. The message opens in your own app and you can edit it before sending.",
+    ornekAlici: "The sample company has no contact details: you choose who receives the message.",
+    gizlilikSayfasi: "Privacy",
     mesaj: (m) =>
       `Hello ${m.firma}, I would like a quote for this slab:\n${m.plaka} (lot ${m.lot})\nLayout: ${m.dizilim}\nNet area: ${m.net}\nSlabs: ${m.adet} (${m.alinan})${m.tutar ? `\nEstimated total: ${m.tutar}` : ""}\nSummary code: ${m.kod}\n${m.adres}`,
     konu: (p, k) => `Quote request: ${p} (${k})`,
@@ -339,6 +360,10 @@ export const METIN: Record<TasDili, TasMetni> = {
     fiyatSor: "عند الطلب",
     fiyatSorNotu: "يحدّد المصدّر السعر. أرسل الكميات المطلوبة للحصول على عرض سعر.",
     stokBos: "لا توجد ألواح معروضة حاليًا.",
+    guncelStok: "اسأل عن المخزون الحالي",
+    guncelStokNotu: "لم يُؤكَّد المخزون الحالي؛ اسأل عنه عند طلب عرض السعر.",
+    guncelFiyat: "اسأل عن السعر الحالي",
+    dogrulandi: (t) => `أبلغ عنه المصدّر بتاريخ ${t}`,
     satildi: "لم يعد هذا اللوح متوفرًا",
     satildiNotu: "يمكنك الاطلاع على الألواح الأخرى المتوفرة.",
     plakaAdet: (n) => `عدد الألواح: ${n}`,
@@ -374,6 +399,7 @@ export const METIN: Record<TasDili, TasMetni> = {
     fireNotu: "نسبة إضافية للقص ومطابقة العروق. يمكنك كتابة النسبة التي ينصح بها المنفّذ.",
     olcuBekleniyor: "أدخل المقاس لنعرض عدد الألواح المطلوبة.",
     olcuHatasi: "يجب أن تكون المقاسات أرقامًا أكبر من الصفر، والهدر بين 0 و50.",
+    belirsizSayi: "اكتب الرقم دون فاصل الآلاف: 1250 أو 1.25",
     gerekenPlaka: "الألواح المطلوبة",
     netAlan: "المساحة الصافية",
     fireliAlan: "مع الهدر",
@@ -389,6 +415,8 @@ export const METIN: Record<TasDili, TasMetni> = {
     whatsapp: "أرسل عبر واتساب",
     eposta: "أرسل بالبريد الإلكتروني",
     gizlilik: "لا نطلب اسمك أو رقم هاتفك. تُفتح الرسالة في تطبيقك ويمكنك تعديلها قبل الإرسال.",
+    ornekAlici: "لا توجد بيانات اتصال للشركة النموذجية: أنت من يختار مستلم الرسالة.",
+    gizlilikSayfasi: "الخصوصية",
     mesaj: (m) =>
       `مرحبًا ${m.firma}، أرغب في الحصول على عرض سعر لهذا اللوح:\n${m.plaka} (الدفعة ${m.lot})\nطريقة التركيب: ${m.dizilim}\nالمساحة الصافية: ${m.net}\nعدد الألواح: ${m.adet} (${m.alinan})${m.tutar ? `\nالإجمالي التقديري: ${m.tutar}` : ""}\nرمز الملخص: ${m.kod}\n${m.adres}`,
     konu: (p, k) => `طلب عرض سعر: ${p} (${k})`,

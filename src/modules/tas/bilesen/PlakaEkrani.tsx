@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { useId, useState, useSyncExternalStore } from "react";
 import { firmaYolu, teklifYolu, yol } from "../adres";
-import { hesapla, KAT, type Olcu as OlcuSecimi, sayiOku, SINIR, VARSAYILAN_FIRE } from "../hesap";
+import { belirsizSayi, hesapla, KAT, type Olcu as OlcuSecimi, sayiOku, SINIR, VARSAYILAN_FIRE } from "../hesap";
 import { MEKAN_ADLARI, type MekanAdi } from "../mekan";
 import { METIN, virgul, yon } from "../metin";
-import { epostaBaglantisi, ozetKodu, para, sayi, type TeklifSecimi, teklifSorgusu, whatsappBaglantisi } from "../teklif";
+import { olcumHedefi } from "../olcum";
+import { kanallar, ozetKodu, para, sayi, tarihYaz, type TeklifSecimi, teklifSorgusu } from "../teklif";
 import type { Dizilim, Plaka, TasDili, TasFirmasi } from "../tip";
 import { Mekan } from "./Mekan";
-import { BIRINCIL, DilSecici, IKINCIL, Olcu, OrnekUyarisi } from "./ortak";
+import { AcilisOlcumu, KanalDugmeleri } from "./Olcum";
+import { BIRINCIL, DilSecici, GizlilikBaglantisi, IKINCIL, Olcu, OrnekUyarisi } from "./ortak";
 import { PlakaGorunumu } from "./PlakaGorunumu";
 
 export type Gorunum = "plaka" | MekanAdi;
@@ -47,11 +49,20 @@ function Secenek<T extends string>({ ad, secenekler, deger, sec, koyu }: {
   );
 }
 
+/** Stok ya da fiyat ve ihracatçının bunu bildirdiği gün. */
+const Dogrulanan = ({ tarih, dil, children }: { tarih?: string; dil: TasDili; children: React.ReactNode }) => (
+  <>
+    {children}
+    {tarih && <span className="block text-sm font-normal text-(--soluk)">{METIN[dil].dogrulandi(tarihYaz(tarih))}</span>}
+  </>
+);
+
 export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, dizilim: ilkDizilim, secim }: {
   firma: TasFirmasi; plaka: Plaka; dil: TasDili; elle: boolean; gorunum: Gorunum; dizilim: Dizilim; secim: TeklifSecimi | null;
 }) {
   const t = METIN[dil];
   const kok = useKok();
+  const hedef = olcumHedefi(firma, p.id, dil);
   const fireAciklama = useId();
   const [gorunum, setGorunum] = useState<Gorunum>(ilkGorunum);
   const [dizilim, setDizilim] = useState<Dizilim>(ilkDizilim);
@@ -69,6 +80,7 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
   const fireMetni = fire ?? String(VARSAYILAN_FIRE[dizilim]);
   const fireSayi = sayiOku(fireMetni);
   const bos = bicim === "alan" ? !m2.trim() : satirlar.every((s) => !s.en.trim() && !s.boy.trim());
+  const belirsiz = [...(bicim === "alan" ? [m2] : satirlar.flatMap((s) => [s.en, s.boy, s.adet])), fireMetni].some(belirsizSayi);
   const olcu: OlcuSecimi =
     bicim === "alan"
       ? { m2: Math.round((sayiOku(m2) ?? 0) * 100) / 100 }
@@ -97,12 +109,16 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
     [t.yuzeyAdi, t.yuzey[p.yuzey]],
     [t.olcu, <Olcu key="o">{`${p.enCm} × ${p.boyCm} cm`}</Olcu>],
     [t.kalinlik, <Olcu key="k">{`${p.kalinlikMm} mm`}</Olcu>],
-    [t.stok, t.plakaAdet(p.stok)],
-    [t.fiyat, p.m2Sent === null ? t.fiyatSor : <Olcu key="f">{para(p.m2Sent, firma.paraBirimi, dil)}</Olcu>],
+    [t.stok, p.stok === null ? t.guncelStok : <Dogrulanan key="s" tarih={p.stokTarihi} dil={dil}>{t.plakaAdet(p.stok)}</Dogrulanan>],
+    [
+      t.fiyat,
+      p.m2Sent === null ? (p.fiyatEski ? t.guncelFiyat : t.fiyatSor) : <Dogrulanan key="f" tarih={p.fiyatTarihi} dil={dil}><Olcu>{para(p.m2Sent, firma.paraBirimi, dil)}</Olcu></Dogrulanan>,
+    ],
   ];
 
   return (
     <div lang={dil} dir={yon(dil)} className="mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:px-6 lg:py-6">
+      <AcilisOlcumu hedef={hedef} olay="open" />
       <section aria-label={t.gorunum} className="koyu bg-(--islak) text-white lg:sticky lg:top-6 lg:self-start">
         <div className="flex items-center justify-between gap-2 px-4 pt-2">
           <Link href={yol(firmaYolu(firma.slug), elle ? dil : null)} className="inline-flex min-h-11 items-center gap-2 text-(--islak-soluk) hover:text-white">
@@ -216,7 +232,7 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
 
           <div aria-live="polite" data-testid="tas-sonuc" className="koyu bg-(--islak) p-5 text-white">
             {!sonuc ? (
-              <p className="text-lg">{bos && fireSayi !== null && fireSayi <= SINIR.fire ? t.olcuBekleniyor : t.olcuHatasi}</p>
+              <p className="text-lg">{belirsiz ? t.belirsizSayi : bos && fireSayi !== null && fireSayi <= SINIR.fire ? t.olcuBekleniyor : t.olcuHatasi}</p>
             ) : (
               <>
                 <p className="flex items-end justify-between gap-4">
@@ -243,7 +259,8 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
                   ))}
                 </dl>
                 <ul className="mt-3 flex flex-col gap-2 text-[15px]">
-                  {sonuc.eksik > 0 && (
+                  {p.stok === null && <li>{t.guncelStokNotu}</li>}
+                  {p.stok !== null && sonuc.eksik > 0 && (
                     <li data-testid="tas-eksik" className="border-s-4 border-[#ff9b80] ps-3 font-semibold">
                       {t.eksik(p.stok, sonuc.eksik)}
                     </li>
@@ -266,17 +283,14 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
             <Link href={ozetYolu} prefetch={false} className={BIRINCIL}>
               {t.teklifAc}
             </Link>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <a href={whatsappBaglantisi(firma.whatsapp, mesaj)} target="_blank" rel="noopener noreferrer" className={IKINCIL}>
-                {t.whatsapp}
-              </a>
-              <a href={epostaBaglantisi(firma.eposta, t.konu(p.ad[dil], kod), mesaj)} className={IKINCIL}>
-                {t.eposta}
-              </a>
+            <div className="grid gap-3 sm:auto-cols-fr sm:grid-flow-col">
+              <KanalDugmeleri dil={dil} kanal={kanallar(firma, t.konu(p.ad[dil], kod), mesaj)} hedef={hedef} />
             </div>
+            {firma.ornek && <p className="text-sm font-semibold">{t.ornekAlici}</p>}
             <p className="text-sm text-(--soluk)">{t.gizlilik}</p>
           </section>
         )}
+        <GizlilikBaglantisi dil={dil} />
       </div>
     </div>
   );

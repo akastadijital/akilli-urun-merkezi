@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { Bos, Yok } from "../_panel/Parcalar";
 import { ACIKLAMA, AYRAC, BAGLANTI, CIZGI, H1, H2, SAYFA, SOLUK, YER_TUTUCU } from "../_panel/stil";
 import { FirmaFormu } from "./FirmaFormu";
-import { tasFirmalari } from "./veri";
+import { eskiyenler, tasFirmalari } from "./veri";
 
 export const metadata: Metadata = { title: "Panel · Taş showroom", robots: { index: false, follow: false } };
 
@@ -38,6 +38,7 @@ async function Icerik() {
           {s.veri.map((f) => {
             const stokta = f.stone_slabs.filter((p) => p.status === "published").length;
             const taslak = f.stone_slabs.filter((p) => p.status === "draft").length;
+            const eski = f.published ? eskiyenler(f.stone_slabs).length : 0;
             return (
               <li key={f.id} className="flex flex-wrap items-baseline justify-between gap-x-6 py-3">
                 <Link href={`/admin/tas/${f.slug}`} className={`min-h-6 text-[15px] font-medium ${BAGLANTI}`}>
@@ -45,6 +46,7 @@ async function Icerik() {
                 </Link>
                 <span className={`text-sm ${SOLUK}`}>
                   {f.published ? "yayında" : "kapalı"} · {stokta} plaka stokta{taslak > 0 && ` · ${taslak} taslak`}
+                  {eski > 0 && ` · ${eski} plaka doğrulama bekliyor`}
                 </span>
               </li>
             );

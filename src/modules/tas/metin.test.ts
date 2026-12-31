@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { yol } from "./adres";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { arapcaKontrol, BELGE } from "./arapca-belge";
 import { dilSec, METIN } from "./metin";
 
 describe("dil", () => {
@@ -34,5 +36,21 @@ describe("metinler", () => {
       expect(m.mesaj({ ...alan, tutar: null })).not.toMatch(/null|T1/);
       expect(m.mesaj({ ...alan, tutar: null }).split("\n")).toHaveLength(m.mesaj(alan).split("\n").length - 1);
     }
+  });
+  it("tarih ihracatçının bildirimi diye yazılır, bağımsız doğrulama gibi okunmaz", () => {
+    expect(METIN.tr.dogrulandi("30.12.2026")).toBe("İhracatçı 30.12.2026 tarihinde bildirdi");
+    expect(METIN.en.dogrulandi("30.12.2026")).toBe("Reported by the exporter on 30.12.2026");
+    expect(METIN.ar.dogrulandi("30.12.2026")).toContain("المصدّر");
+  });
+  it("plaka sayısının yukarı yuvarlandığı doğru Türkçeyle yazar", () => {
+    expect(METIN.tr.katNotu(2)).toBe("Kelebek dizilim için plaka sayısı 2'nin en yakın üst katına yuvarlandı.");
+    expect(METIN.tr.katNotu(4)).toContain("4'ün en yakın üst katına");
+  });
+  it("docs/tas-arapca-kontrol.md metin.ts ile aynı (yenilemek için: BELGE_YAZ=1 npx vitest run src/modules/tas/metin.test.ts)", () => {
+    const uretilen = arapcaKontrol(existsSync(BELGE) ? readFileSync(BELGE, "utf8") : "");
+    if (process.env.BELGE_YAZ) writeFileSync(BELGE, uretilen);
+    expect(readFileSync(BELGE, "utf8")).toBe(uretilen);
+    expect(uretilen).toContain("Ana dil konuşuru henüz okumadı");
+    for (const k of Object.keys(METIN.tr)) expect(uretilen, k).toMatch(new RegExp(`\\| ${k}[.\\d\\w]* \\|`));
   });
 });

@@ -24,6 +24,7 @@ const VARLIK: Record<string, string> = {
   handovers: "Firmaya teslim",
   stone_companies: "Taş firması",
   stone_slabs: "Taş plaka",
+  stone_evidence: "Taş bilgisi kanıtı",
 };
 const ISLEM = { insert: "eklendi", update: "değişti", delete: "silindi" } as const;
 
@@ -107,6 +108,15 @@ const ALAN: Record<string, string> = {
   bookmatch: "Kelebek dizilir",
   photo_url: "Fotoğraf",
   photo_small_url: "Küçük fotoğraf",
+  evidence_id: "Plaka bilgisinin kanıtı",
+  price_evidence_id: "Fiyatın kanıtı",
+  stock_evidence_id: "Stokun kaynağı",
+  price_verified_on: "Fiyatın doğrulandığı gün",
+  stock_verified_on: "Stokun doğrulandığı gün",
+  informant: "Bildiren",
+  channel: "Nasıl bildirildi",
+  stated_on: "Bildirildiği gün",
+  place: "Kanıtın yeri",
 };
 const DEGER: Record<string, string> = {
   draft: "taslak",

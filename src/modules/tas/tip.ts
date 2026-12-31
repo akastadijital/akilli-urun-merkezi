@@ -19,10 +19,15 @@ export interface Plaka {
   enCm: number;
   boyCm: number;
   kalinlikMm: number;
-  /** Aynı lottan stoktaki plaka sayısı */
-  stok: number;
+  /** Aynı lottan stoktaki plaka sayısı. null: son doğrulama eski ya da bilinmiyor, alıcı sorar (tazelik.ts). */
+  stok: number | null;
   /** m² başına fiyat, sent (kuruş hatası olmasın). null: fiyat gösterilmez, alıcı sorar. */
   m2Sent: number | null;
+  /** Fiyat girilmiş ama doğrulaması eski: "fiyat sorunuz" yerine "güncel fiyat için sorun" yazar. */
+  fiyatEski?: true;
+  /** İhracatçının bilgiyi verdiği gün (YYYY-AA-GG); yalnızca gösterilen (güncel) bilgide dolu. */
+  stokTarihi?: string;
+  fiyatTarihi?: string;
   /** Aynı bloktan ardışık kesim: kelebek dizilebilir */
   kelebek: boolean;
   doku: { buyuk: string; kucuk: string };
@@ -36,7 +41,7 @@ export interface TasFirmasi {
   /** Kurgusal örnek firma: her ekranda söylenir, arama motoruna girmez. */
   ornek: boolean;
   paraBirimi: "EUR" | "USD";
-  /** Talep nereye gider. Boşsa kullanıcı alıcıyı kendi uygulamasında seçer. */
+  /** Talep nereye gider. Boş kanalın düğmesi çıkmaz; ikisi de boşsa (yalnız örnek firma) alıcıyı kullanıcı seçer. */
   whatsapp: string | null;
   eposta: string | null;
   plakalar: Plaka[];

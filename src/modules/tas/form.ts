@@ -1,6 +1,7 @@
 // Panel formlarının denetimi (saf): firma ve plaka. Dönen değer doğrudan tabloya yazılır.
-import type { FirmaSatiri, PlakaSatiri } from "./depo";
-import { sayiOku } from "./hesap";
+import type { FirmaSatiri, PanelSatiri } from "./depo";
+import { belirsizSayi, sayiOku } from "./hesap";
+import { METIN } from "./metin";
 
 export type Sonuc<T> = { tamam: true; deger: T } | { tamam: false; neden: string };
 const red = (neden: string) => ({ tamam: false, neden }) as const;
@@ -33,7 +34,7 @@ export function firmaFormu(fd: FormData, iletisim: { whatsapp: string | null; ep
 const TUR: readonly unknown[] = ["mermer", "traverten", "oniks", "granit"];
 const YUZEY: readonly unknown[] = ["cilali", "honlu", "dolgulu"];
 
-export type PlakaFormu = Omit<PlakaSatiri, "code" | "status" | "photo_url" | "photo_small_url">;
+export type PlakaFormu = Omit<PanelSatiri, "code" | "status" | "photo_url" | "photo_small_url">;
 export function plakaFormu(fd: FormData): Sonuc<PlakaFormu> {
   const [tr, en, ar] = [metin(fd, "ad_tr"), metin(fd, "ad_en"), metin(fd, "ad_ar")];
   if (!tr) return red("Taşın adını yazın.");
@@ -42,6 +43,7 @@ export function plakaFormu(fd: FormData): Sonuc<PlakaFormu> {
   if (!TUR.includes(kind) || !YUZEY.includes(finish)) return red("Taş türünü ve yüzeyi seçin.");
   const lot = metin(fd, "lot");
   if (!lot || lot.length > 40) return red("Lot numarasını yazın (en çok 40 karakter).");
+  if (["en", "boy", "kalinlik", "stok", "fiyat"].some((ad) => belirsizSayi(metin(fd, ad)))) return red(METIN.tr.belirsizSayi);
   const olcu = (ad: string, enAz: number, enCok: number) => {
     const n = sayiOku(metin(fd, ad));
     return n !== null && n >= enAz && n <= enCok && Math.abs(n * 10 - Math.round(n * 10)) < 1e-6 ? n : null;
@@ -52,14 +54,12 @@ export function plakaFormu(fd: FormData): Sonuc<PlakaFormu> {
   const stock = sayiOku(metin(fd, "stok"));
   if (stock === null || !Number.isInteger(stock) || stock > 100_000) return red("Stoktaki plaka sayısını tam sayı yazın.");
   const fiyatHam = metin(fd, "fiyat");
-  // "1.250" binlik mi ondalık mı belli değil: yanlış fiyat yayınlamak yerine sorulur.
-  if (/^\d{1,3}[.,]\d{3}$/.test(fiyatHam)) return red("Fiyat iki türlü okunabilir. Binlik ayırıcı kullanmadan yazın (ör. 1250 ya da 78,50).");
   const fiyat = fiyatHam ? sayiOku(fiyatHam) : null;
-  if (fiyatHam && (fiyat === null || fiyat <= 0 || fiyat > 1_000_000 || !/^\d+([.,]\d{1,2})?$/.test(fiyatHam))) return red("m² fiyatını sayı olarak yazın (ör. 78,50) ya da boş bırakın.");
+  if (fiyatHam && (fiyat === null || fiyat <= 0 || fiyat > 1_000_000 || Math.abs(fiyat * 100 - Math.round(fiyat * 100)) > 1e-6)) return red("m² fiyatını sayı olarak yazın (ör. 78,50) ya da boş bırakın.");
   return {
     tamam: true,
     deger: {
-      name_tr: tr, name_en: en || null, name_ar: ar || null, kind: kind as PlakaSatiri["kind"], finish: finish as PlakaSatiri["finish"], lot, width_cm, height_cm, thickness_mm,
+      name_tr: tr, name_en: en || null, name_ar: ar || null, kind: kind as PanelSatiri["kind"], finish: finish as PanelSatiri["finish"], lot, width_cm, height_cm, thickness_mm,
       stock, m2_cents: fiyat === null ? null : Math.round(fiyat * 100), bookmatch: fd.get("kelebek") === "evet",
     },
   };

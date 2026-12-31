@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ORNEK_FIRMA } from "./ornek";
-import { epostaBaglantisi, para, teklifCoz, teklifKur, teklifSorgusu, type TeklifSecimi, whatsappBaglantisi } from "./teklif";
+import { kanallar, para, teklifCoz, teklifKur, teklifSorgusu, type TeklifSecimi } from "./teklif";
 
 const p = ORNEK_FIRMA.plakalar[0];
 const coz = (s: string) => teklifCoz(Object.fromEntries(new URLSearchParams(s)));
@@ -14,6 +14,9 @@ describe("teklif bağlantısı", () => {
   it("bozuk, eksik ya da yinelenen değer reddedilir", () => {
     for (const s of ["", `plaka=${p.id}`, `plaka=${p.id}&m2=abc`, `plaka=${p.id}&m2=-5`, `plaka=${p.id}&olcu=10x10`, `plaka=${p.id}&m2=5&dizilim=x`, `plaka=${p.id}&m2=5&fire=1e3`])
       expect(coz(s), s).toBeNull();
+    // Ekran en çok iki ondalık yazar; elle yazılan "1.250" bin iki yüz elli mi belli değildir.
+    expect(coz(`plaka=${p.id}&m2=1.250`)).toBeNull();
+    expect(coz(`plaka=${p.id}&m2=0.12`)).toMatchObject({ olcu: { m2: 0.12 } });
     expect(teklifCoz({ plaka: [p.id, "x"], m2: "5" })).toBeNull();
   });
   it("bağlantıya yazılan fiyat yok sayılır: fiyat stoktan", () => {
@@ -38,10 +41,12 @@ describe("teklif bağlantısı", () => {
 });
 
 describe("mesaj ve biçim", () => {
-  it("numara yoksa WhatsApp alıcıyı kullanıcıya seçtirir", () => {
-    expect(whatsappBaglantisi(null, "a b&c")).toBe("https://wa.me/?text=a%20b%26c");
-    expect(whatsappBaglantisi("+90 555 111 22 33", "x")).toBe("https://wa.me/905551112233?text=x");
-    expect(epostaBaglantisi(null, "k", "s\nt")).toBe("mailto:?subject=k&body=s%0At");
+  it("tanımlı olmayan kanalın bağlantısı yoktur; alıcısız paylaşım yalnız örnek firmada", () => {
+    const f = { ...ORNEK_FIRMA, ornek: false };
+    expect(kanallar({ ...f, whatsapp: "+90 555 111 22 33", eposta: null }, "k", "a b&c")).toEqual({ whatsapp: "https://wa.me/905551112233?text=a%20b%26c", eposta: null });
+    expect(kanallar({ ...f, whatsapp: null, eposta: "a@b.example" }, "k", "s\nt")).toEqual({ whatsapp: null, eposta: "mailto:a@b.example?subject=k&body=s%0At" });
+    expect(kanallar({ ...f, whatsapp: null, eposta: null }, "k", "x")).toEqual({ whatsapp: null, eposta: null });
+    expect(kanallar(ORNEK_FIRMA, "k", "x")).toEqual({ whatsapp: "https://wa.me/?text=x", eposta: "mailto:?subject=k&body=x" });
   });
   it("para: Arapçada da Latin rakam", () => {
     expect(para(1234550, "EUR", "tr")).toBe("12.345,50 EUR");

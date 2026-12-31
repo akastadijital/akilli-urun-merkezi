@@ -57,6 +57,24 @@ const KANIT: Record<string, Record<SayfaDili, RegExp>> = {
     es: /fuera de la Unión Europea/,
     ar: /خارج الاتحاد الأوروبي/,
   },
+  "taş showroom'u: alıcı yalnız bildirim gününü görür": {
+    tr: /Alıcıya yalnızca bildirim günü gösterilir/, en: /Buyers only see the day it was reported/, de: /Käufern wird nur der Tag der Mitteilung angezeigt/,
+    fr: /Les acheteurs ne voient que le jour de la communication/, it: /Agli acquirenti viene mostrato solo il giorno della comunicazione/,
+    es: /A los compradores solo se les muestra el día de la comunicación/, ar: /لا يظهر للمشترين سوى يوم الإبلاغ/,
+  },
+  "sayaç özetleri: taş sayımı da sayılır": {
+    tr: /talep sayaçları ile taş showroom'u sayaçları/, en: /request counters and the stone showroom counters/, de: /Anfragen sowie des Naturstein-Showrooms/, fr: /demandes ainsi que ceux du showroom de pierre/,
+    it: /richieste e per quelli dello showroom di pietra/, es: /solicitudes y para los del showroom de piedra/, ar: /والطلبات ومعرض الحجر/,
+  },
+  "taş showroom'u: plaka ve düğme sayılır, girilen ölçü kaydedilmez": {
+    tr: /Taş plakasının sayfası[^]*Yazdığınız ölçüler[^]*kaydedilmez/,
+    en: /page of a stone slab[^]*The sizes you enter[^]*not stored/,
+    de: /Seite einer Steinplatte[^]*Die eingegebenen Maße[^]*nicht gespeichert/,
+    fr: /page d’une tranche de pierre[^]*Les dimensions que vous saisissez[^]*pas enregistrés/,
+    it: /pagina di una lastra[^]*Le misure inserite[^]*non vengono salvati/,
+    es: /página de una tabla de piedra[^]*Las medidas que introduce[^]*no se guardan/,
+    ar: /صفحة لوح حجري[^]*لا تُحفظ المقاسات/,
+  },
   "oturum numarası veritabanında da durur": {
     tr: /veritabanında da saklanır/,
     en: /also stored in the database/,
@@ -91,7 +109,7 @@ describe("gizlilik metni", () => {
       .map((f) => f.replaceAll("\\", "/"))
       .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && f !== "lib/hiz-siniri.ts")
       .filter((f) => /dagitikIzin\(|yardimciSinir\(/.test(readFileSync(join("src", f), "utf8")));
-    expect(dosyalar.sort()).toEqual(["app/api/chat/route.ts", "app/api/foto/route.ts", "app/api/servis-ozeti/route.ts", "lib/ai/yardimci-sinir.ts", "modules/talep/sinir.ts"]);
+    expect(dosyalar.sort()).toEqual(["app/api/chat/route.ts", "app/api/foto/route.ts", "app/api/servis-ozeti/route.ts", "app/api/tas-olcum/route.ts", "lib/ai/yardimci-sinir.ts", "modules/talep/sinir.ts"]);
   });
 
   it("eski yanlış ifadeler geri gelmez", () => {

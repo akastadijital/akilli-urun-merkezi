@@ -36,6 +36,13 @@ export function OrnekUyarisi({ dil }: { dil: TasDili }) {
   );
 }
 
+/** Uygulamanın gizlilik sayfası (sayılan işlemler orada yazar). */
+export const GizlilikBaglantisi = ({ dil }: { dil: TasDili }) => (
+  <a href={`/gizlilik?dil=${dil}`} className="yazdirma inline-flex min-h-11 min-w-11 items-center self-start text-sm underline underline-offset-4">
+    {METIN[dil].gizlilikSayfasi}
+  </a>
+);
+
 /** Ölçü ve sayı: Arapça satırda da soldan sağa okunur. */
 export function Olcu({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
