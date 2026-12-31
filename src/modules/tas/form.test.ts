@@ -37,7 +37,7 @@ it("adres lot numarasından çıkar", () => {
 });
 
 const satir = (o: Partial<PlakaSatiri> = {}): PlakaSatiri => ({
-  code: "p1", name_tr: "Beyaz", name_en: "White", name_ar: null, kind: "mermer", finish: "cilali", lot: "L1", width_cm: 300, height_cm: 200, thickness_mm: 20, stock: 5, m2_cents: null,
+  code: "p1", name_tr: "Beyaz", name_en: "White", name_ar: null, kind: "mermer", finish: "cilali", lot: "L1", width_cm: 300, height_cm: 200, thickness_mm: 20,
   bookmatch: true, photo_url: "https://x.test/a.webp", photo_small_url: "https://x.test/b.webp", status: "published", ...o,
 });
 const firma = (p: PlakaSatiri[]) => ({ slug: "tas-a", name: "Taş A", currency: "USD" as const, whatsapp: "905000000000", email: null, stone_slabs: p });

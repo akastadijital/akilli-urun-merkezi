@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useRef, useState } from "react";
-import type { PlakaSatiri } from "@/modules/tas/depo";
+import type { PanelSatiri } from "@/modules/tas/depo";
 import { sayiOku } from "@/modules/tas/hesap";
 import { METIN } from "@/modules/tas/metin";
 import { IKINCIL_DUGME } from "../../../kurulum/_bilesen/alanlar";
@@ -15,7 +15,7 @@ import { Alan, Mesaj, Secim } from "../../ortak";
 const yaz = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n).replace(".", ","));
 
 export function PlakaFormu({ firma, para, plaka: p, kanitlar, simdiki, bugun }: {
-  firma: string; para: string; plaka: PlakaSatiri | null; kanitlar: KanitSatiri[] | null; simdiki: string | null; bugun: string;
+  firma: string; para: string; plaka: PanelSatiri | null; kanitlar: KanitSatiri[] | null; simdiki: string | null; bugun: string;
 }) {
   const [durum, kaydet, bekliyor] = useActionState(tasPlakaKaydet, BOS);
   const [silDurumu, sil, siliyor] = useActionState(tasPlakaSil, BOS);

@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/supabase", () => ({
   getServiceSupabase: () => ({
+    rpc: async (ad: string, v: Record<string, unknown>) => (s.yazilan.push([ad, "rpc", v]), s.hata[ad] ? { data: null, error: s.hata[ad] } : { data: null, error: null }),
     from: (t: string) => {
       const z = {
         select: () => z,
@@ -82,8 +83,12 @@ it("fotoğraf küçültülüp iki boyda yüklenir, konum bilgisi silinir; adres 
   for (const x of s.yuklenen) expect(Object.getPrototypeOf(x.bayt)).toBe(Uint8Array.prototype);
   const bilgi = await Promise.all(s.yuklenen.map((x) => sharp(x.bayt).metadata()));
   expect(bilgi.map((m) => [m.format, m.width, m.exif]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([["webp", 720, undefined], ["webp", 2000, undefined]]);
-  expect(s.yazilan[0]).toEqual(["stone_evidence", "insert", { company_id: "f1", kind: "full", informant: "Ali Veli, satış müdürü", channel: "E-posta", stated_on: "2026-12-01", place: "Aralık fiyat listesi, satış klasörü" }]);
-  expect(s.yazilan[1]).toMatchObject(["stone_slabs", "insert", { code: "kd-2041", company_id: "f1", status: "published", m2_cents: null, evidence_id: "kanit-1", stock_evidence_id: "kanit-1" }]);
+  // Kanıt ve plaka tek veritabanı işlemi: plaka yazılamazsa öksüz kanıt kalmaz.
+  expect(s.yazilan).toHaveLength(1);
+  expect(s.yazilan[0]).toMatchObject(["tas_plaka_kaydet", "rpc", {
+    p_firma: "f1", p_kod: "kd-2041", p_yeni: true, p_plaka: { status: "published", m2_cents: null, photo_url: expect.any(String) }, p_baglar: ["evidence_id", "price_evidence_id", "stock_evidence_id"],
+    p_kanit: { kind: "full", informant: "Ali Veli, satış müdürü", channel: "E-posta", stated_on: "2026-12-01", place: "Aralık fiyat listesi, satış klasörü" },
+  }]);
 });
 
 it("fotoğrafsız yayın, görsel olmayan dosya ve var olan lot reddedilir", async () => {
@@ -94,14 +99,14 @@ it("fotoğrafsız yayın, görsel olmayan dosya ve var olan lot reddedilir", asy
   expect(s.yazilan).toEqual([]);
   // Fotoğrafı olan plaka fotoğraf yeniden seçilmeden güncellenir; eski fotoğraf korunur.
   expect(await tasPlakaKaydet(BOS, fd({ ...PLAKA, ...KISA, kod: "kd-2041", stok: "3" }))).toMatchObject({ adim: "tamam" });
-  expect(s.yazilan[1][2]).toMatchObject({ stock: 3, stock_evidence_id: "kanit-1" });
-  expect(s.yazilan[1][2]).not.toHaveProperty("photo_url");
+  expect(s.yazilan[0][2]).toMatchObject({ p_yeni: false, p_plaka: { stock: 3 }, p_baglar: ["stock_evidence_id"] });
+  expect(s.yazilan[0][2].p_plaka).not.toHaveProperty("photo_url");
 });
 
 it("kanıtsız yayın ve yayındaki fiyat, ölçü, ad, lot, fotoğraf değişikliği reddedilir; hiçbir şey yazılmaz", async () => {
   expect(await tasPlakaKaydet(BOS, fd({ ...PLAKA, foto: await foto() }))).toMatchObject({ adim: "hata", neden: expect.stringMatching(/ihracatçının bildirimiyle/) });
   s.mevcut = YAYINDA;
-  for (const ek of [{ fiyat: "78,50" }, { en: "310" }, { ad_tr: "Kar" }, { lot: "KD 9" }, { foto: await foto() }] as Record<string, string | File>[])
+  for (const ek of [{ fiyat: "78,50" }, { en: "310" }, { ad_tr: "Kar" }, { lot: "KD 9" }, { kelebek: "evet" }, { foto: await foto() }] as Record<string, string | File>[])
     for (const k of [{}, KISA]) expect(await kaydet({ ...k, ...ek }), JSON.stringify(ek)).toMatchObject({ adim: "hata", neden: expect.stringMatching(/ihracatçının bildirimiyle/) });
   expect(await kaydet({ stok: "3" })).toMatchObject({ adim: "hata", neden: expect.stringMatching(/kaynağını ve tarihini/) });
   expect(await kaydet({ ...KISA, kaynak: "", stok: "3" })).toMatchObject({ adim: "hata", neden: expect.stringMatching(/kaynağını yazın/) });
@@ -125,35 +130,45 @@ it("aynı liste yeniden yazılmaz; fiyat değişince stok doğrulanmış sayılm
   const id = "0b9f6c1e-0000-4000-8000-000000000001";
   expect(await kaydet({ kanit_secim: id, fiyat: "78,50" })).toMatchObject({ adim: "tamam" });
   expect(s.yazilan).toHaveLength(1);
-  expect(s.yazilan[0][2]).toMatchObject({ m2_cents: 7850, evidence_id: id, price_evidence_id: id });
-  expect(s.yazilan[0][2]).not.toHaveProperty("stock_evidence_id");
+  expect(s.yazilan[0][2]).toMatchObject({ p_kanit: { id }, p_plaka: { m2_cents: 7850 }, p_baglar: ["evidence_id", "price_evidence_id"] });
   await kaydet({ kanit_secim: id, fiyat: "78,50", dogrular_stok: "evet" });
-  expect(s.yazilan[1][2]).toMatchObject({ stock_evidence_id: id });
+  expect(s.yazilan[1][2].p_baglar).toEqual(["evidence_id", "price_evidence_id", "stock_evidence_id"]);
+});
+
+it("değişmeyen bilgiye girilen bildirim kanıt yazmadan reddedilir", async () => {
+  s.mevcut = YAYINDA;
+  for (const k of [KANIT, KISA]) expect(await kaydet(k)).toMatchObject({ adim: "hata", neden: expect.stringMatching(/Bilgi değişmedi/) });
+  expect(s.yazilan).toEqual([]);
+});
+
+it("fiyatlı plaka varken para birimi değişikliğinin reddi açıklanır", async () => {
+  s.hata = { stone_companies: { code: "P0001", hint: "para", message: "x" } };
+  expect(await tasFirmaKaydet(BOS, fd({ firma: "tas-a", ad: "A", para: "EUR" }))).toMatchObject({ adim: "hata", neden: expect.stringMatching(/para birimi/i) });
 });
 
 it("kanıt tablosu kurulu değilse yayın sessizce geçmez; veritabanının reddi açıklanır", async () => {
   s.mevcut = YAYINDA;
-  s.hata = { stone_evidence: { code: "PGRST205", message: "yok" } };
+  s.hata = { tas_plaka_kaydet: { code: "PGRST202", message: "yok" } };
   expect(await kaydet({ ...KANIT, fiyat: "78,50" })).toMatchObject({ adim: "hata", neden: expect.stringMatching(/20270110090000/) });
-  expect(s.yazilan.map((x) => x[0])).toEqual(["stone_evidence"]);
-  s.hata = { stone_slabs: { code: "P0001", hint: "kanit", message: "kanıt, plakanın şimdiki kanıtından eski tarihli" } };
+  expect(s.yazilan.map((x) => x[0])).toEqual(["tas_plaka_kaydet"]);
+  s.hata = { tas_plaka_kaydet: { code: "P0001", hint: "kanit", message: "kanıt, plakanın şimdiki kanıtından eski tarihli" } };
   expect(await kaydet({ ...KANIT, fiyat: "78,50" })).toMatchObject({ adim: "hata", neden: expect.stringMatching(/eski tarihli\. .*yeni bildirim girin/) });
 });
 
-it("bugün doğrulandı: seçilen plakaya bugünün kaynağı bağlanır; ekrandan sonra değişen plaka doğrulanmaz", async () => {
-  s.liste = [{ code: "kd-2041", stock: 24, m2_cents: 7850 }];
+it("bugün doğrulandı: ekranda görülen değerler tek işlemde denetlenir; ekrandan sonra değişen plaka doğrulanmaz", async () => {
   const form = { firma: "tas-a", ne: "ikisi", kaynak: "Ali Bey, telefon", plaka: "kd-2041|24|7850" };
-  expect(await tasDogrula(BOS, fd({ ...form, plaka: "kd-2041|20|7850" }))).toMatchObject({ adim: "hata", neden: expect.stringMatching(/sonra değişti/) });
   expect(await tasDogrula(BOS, fd({ ...form, kaynak: "" }))).toMatchObject({ adim: "hata" });
   expect(await tasDogrula(BOS, fd({ firma: "tas-a", ne: "ikisi", kaynak: "Ali Bey" }))).toMatchObject({ adim: "hata", neden: "En az bir plaka seçin." });
+  expect(await tasDogrula(BOS, fd({ ...form, plaka: "kd-2041|x|" }))).toMatchObject({ adim: "hata" });
+  expect(await tasDogrula(BOS, fd({ ...form, ne: "fiyat", plaka: "kd-2041|24|" }))).toMatchObject({ adim: "hata", neden: expect.stringMatching(/fiyatı yok/) });
   expect(s.yazilan).toEqual([]);
   expect(await tasDogrula(BOS, fd(form))).toMatchObject({ adim: "tamam" });
   expect(s.yazilan).toEqual([
-    ["stone_evidence", "insert", { company_id: "f1", kind: "stock", informant: null, channel: null, stated_on: bugunTr(), place: "Ali Bey, telefon" }],
-    ["stone_slabs", "update", { stock_evidence_id: "kanit-1", price_evidence_id: "kanit-1" }],
+    ["tas_dogrula", "rpc", { p_firma: "f1", p_kanit: { kind: "stock", informant: null, channel: null, stated_on: bugunTr(), place: "Ali Bey, telefon" }, p_stok: true, p_fiyat: true, p_plakalar: [{ code: "kd-2041", stock: 24, m2_cents: 7850 }] }],
   ]);
-  await tasDogrula(BOS, fd({ ...form, ne: "stok" }));
-  expect(s.yazilan[3][2]).toEqual({ stock_evidence_id: "kanit-1" });
+  s.hata = { tas_dogrula: { code: "P0001", hint: "degisti", message: "x" } };
+  expect(await tasDogrula(BOS, fd({ ...form, ne: "stok" }))).toMatchObject({ adim: "hata", neden: expect.stringMatching(/sonra değişti/) });
+  expect(s.yazilan[1][2]).toMatchObject({ p_stok: true, p_fiyat: false });
 });
 
 it("eskiyen plaka listesi: 30 günü geçen ya da tarihi bilinmeyen yayındaki plaka; fiyatı olmayan fiyat beklemez", () => {

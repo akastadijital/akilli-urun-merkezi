@@ -1,11 +1,11 @@
 // Sahip: A. Panelin taş showroom'u okuması (servis anahtarı: taslaklar dahil).
 import { bugunTr, gunEkle } from "@/lib/tarih";
 import { getServiceSupabase } from "@/lib/supabase";
-import { PLAKA_SUTUNLARI, TARIH_SUTUNLARI, type FirmaSatiri, type PlakaSatiri } from "@/modules/tas/depo";
+import { PANEL_SUTUNLARI, TARIH_SUTUNLARI, type FirmaSatiri, type PanelSatiri } from "@/modules/tas/depo";
 import { guncelMi } from "@/modules/tas/tazelik";
 import type { KanitSatiri } from "./kanit";
 
-export type PanelPlakasi = PlakaSatiri & { evidence_id?: string | null };
+export type PanelPlakasi = PanelSatiri & { evidence_id?: string | null };
 export type PanelFirmasi = Omit<FirmaSatiri, "stone_slabs"> & { id: string; published: boolean; stone_slabs: PanelPlakasi[] };
 type Sonuc<T> = { tamam: true; veri: T } | { tamam: false; neden: string };
 
@@ -15,7 +15,7 @@ const hata = (e: { code?: string }): { tamam: false; neden: string } => ({
   neden: tabloYok(e) ? "Taş showroom tabloları bu veritabanında kurulu değil (20270104090000_core_tas_showroom)." : "Veritabanına ulaşılamadı.",
 });
 const YOK = { tamam: false, neden: "Sunucu anahtarı yok; stok okunamıyor." } as const;
-const FIRMA = (ek: string) => `id, slug, name, currency, whatsapp, email, published, stone_slabs(${PLAKA_SUTUNLARI}${ek})`;
+const FIRMA = (ek: string) => `id, slug, name, currency, whatsapp, email, published, stone_slabs(${PANEL_SUTUNLARI}${ek})`;
 const YENI = `, ${TARIH_SUTUNLARI}, evidence_id`;
 
 /** 20270110090000 uygulanmamış ortamda ek sütunlar olmadan yeniden sorar. */

@@ -143,6 +143,7 @@ describe("yedegiYukle", () => {
   });
 
   const K = "0b9f6c1e-0000-4000-8000-000000000001";
+  const K2 = "0b9f6c1e-0000-4000-8000-000000000002";
   it("taş showroom'u eklenir; tanınmayan alan yazılmaz", async () => {
     const { sb, teslimler } = sahteIstemci();
     const y = yedek([]);
@@ -154,6 +155,24 @@ describe("yedegiYukle", () => {
     expect(teslimler[0]).not.toHaveProperty("sizinti");
     expect(teslimler[1]).toMatchObject({ company_id: "stone_companies-id", code: "p1", stock: 3, m2_cents: null, status: "published", evidence_id: K });
     expect(teslimler[1]).not.toHaveProperty("id");
+  });
+
+  it("TEST kanıtlı taş plaka TEST dışında yayına çıkmaz; TEST ortamında çıkar", async () => {
+    const kur = () => {
+      const y = yedek([]);
+      const p = (code: string, k: string) => ({ code, status: "published", stock: 3, evidence_id: K, stock_evidence_id: k });
+      y.taslar = [{ slug: "tas-a", name: "Taş A", currency: "USD", whatsapp: null, email: "a@b.example", published: true, plakalar: [p("p1", K), p("p2", K2)], kanitlar: [{ id: K, kind: "full", informant: "Ali Veli", stated_on: "2026-12-01", place: "Satış klasörü" }, { id: K2, kind: "stock", stated_on: "2026-12-01", place: "TEST — üretici onayı değildir" }] }];
+      return ziple(y);
+    };
+    vi.stubEnv("UYGULAMA_ORTAMI", "canli");
+    const a = sahteIstemci();
+    expect(await yedegiYukle(a.sb, kur())).toMatchObject({ rapor: { sorunlar: [expect.stringMatching(/TEST kanıtlı 1 plaka .*\(p2\)/)] } });
+    expect(a.teslimler.slice(-2)).toMatchObject([{ code: "p1", status: "published" }, { code: "p2", status: "draft" }]);
+    vi.stubEnv("UYGULAMA_ORTAMI", "test");
+    const b = sahteIstemci();
+    await yedegiYukle(b.sb, kur());
+    expect(b.teslimler.at(-1)).toMatchObject({ code: "p2", status: "published" });
+    vi.unstubAllEnvs();
   });
 
   it("kanıtı olmayan eski yedekteki yayındaki plaka taslak eklenir ve raporda yazar", async () => {

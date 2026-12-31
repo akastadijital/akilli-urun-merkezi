@@ -493,9 +493,13 @@ async function taslariEkle(sb: SupabaseClient, y: Yedek, r: Rapor) {
       if (eksikler.length === 0) continue;
       const kanitsiz = kanitVar ? eksikler.filter((x) => x.status === "published" && (!x.evidence_id || !x.stock_evidence_id || (x.m2_cents != null && !x.price_evidence_id))) : [];
       if (kanitsiz.length > 0) sorun(r, `Taş firması ${slug}: ihracatçı kanıtı olmayan ${kanitsiz.length} plaka taslak eklendi (${kanitsiz.map((x) => x.code).join(", ")}); panelden kanıtını girip yayınlayın.`);
+      // TEST kanıtı ihracatçının bildirimi değildir (kılavuz onayıyla aynı kural).
+      const testKaniti = new Set(ortamBilgisi().ortam === "TEST" ? [] : kanitlar.filter((k) => testOnayiMi(k.informant as string | null, k.place as string)).map((k) => k.id));
+      const testli = eksikler.filter((x) => x.status === "published" && !kanitsiz.includes(x) && TAS_PLAKA_KANITLARI.some((a) => testKaniti.has(x[a] as string)));
+      if (testli.length > 0) sorun(r, `Taş firması ${slug}: TEST kanıtlı ${testli.length} plaka yalnızca TEST ortamında yayınlanır; taslak eklendi (${testli.map((x) => x.code).join(", ")}).`);
       const sutunlar = [...TAS_PLAKA_ALANLARI, ...(kanitVar ? TAS_PLAKA_KANITLARI : [])];
       const p = await sb.from("stone_slabs").upsert(
-        eksikler.map((x) => ({ company_id, ...Object.fromEntries(sutunlar.map((a) => [a, x[a] ?? null])), ...(kanitsiz.includes(x) ? { status: "draft" } : {}) })),
+        eksikler.map((x) => ({ company_id, ...Object.fromEntries(sutunlar.map((a) => [a, x[a] ?? null])), ...(kanitsiz.includes(x) || testli.includes(x) ? { status: "draft" } : {}) })),
         { onConflict: "company_id,code", ignoreDuplicates: true },
       );
       if (p.error) throw p.error;

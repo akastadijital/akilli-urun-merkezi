@@ -192,6 +192,12 @@ async function tasKanitlari(sb: SupabaseClient): Promise<Satir[] | null> {
   }
 }
 
+/** Tarihi düşmüş değerin eski kanıtı alınmaz: geri yüklemede kanıtın günü yeniden "doğrulama tarihi" olurdu. */
+const plakaYedegi = (r: Satir, sutunlar: string[]) =>
+  Object.fromEntries(
+    sutunlar.map((a) => [a, (a === "price_evidence_id" && !r.price_verified_on) || (a === "stock_evidence_id" && !r.stock_verified_on) ? null : (r[a] ?? null)]),
+  ) as YedekTasFirmasi["plakalar"][number];
+
 /** Taş showroom'u (core_tas_showroom uygulanmamış ortamda yedek yine alınır). */
 async function tasFirmalari(sb: SupabaseClient): Promise<YedekTasFirmasi[]> {
   try {
@@ -200,7 +206,7 @@ async function tasFirmalari(sb: SupabaseClient): Promise<YedekTasFirmasi[]> {
     const kanit = grupla(k ?? [], "company_id");
     const [f, p] = await Promise.all([
       oku(sb, "stone_companies", "id, slug, name, currency, whatsapp, email, published", ["slug"]),
-      oku(sb, "stone_slabs", `company_id, ${sutunlar.join(", ")}`, ["company_id", "code"]),
+      oku(sb, "stone_slabs", `company_id, ${sutunlar.join(", ")}${k ? ", price_verified_on, stock_verified_on" : ""}`, ["company_id", "code"]),
     ]);
     const plaka = grupla(p, "company_id");
     return f.map((x) => ({
@@ -210,7 +216,7 @@ async function tasFirmalari(sb: SupabaseClient): Promise<YedekTasFirmasi[]> {
       whatsapp: sn(x.whatsapp),
       email: sn(x.email),
       published: x.published === true,
-      plakalar: (plaka.get(s(x.id)) ?? []).map((r) => Object.fromEntries(sutunlar.map((a) => [a, r[a] ?? null])) as YedekTasFirmasi["plakalar"][number]),
+      plakalar: (plaka.get(s(x.id)) ?? []).map((r) => plakaYedegi(r, sutunlar)),
       ...(kanit.has(s(x.id)) ? { kanitlar: kanit.get(s(x.id))!.map((r) => Object.fromEntries(TAS_KANIT_ALANLARI.map((a) => [a, r[a] ?? null])) as NonNullable<YedekTasFirmasi["kanitlar"]>[number]) } : {}),
     }));
   } catch (e) {

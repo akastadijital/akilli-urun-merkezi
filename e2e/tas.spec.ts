@@ -131,8 +131,10 @@ test("örnek firma ölçülmez; ölçüm ucu bozuk isteği reddeder", async ({ p
   await page.goto(TEKLIF);
   await expect(page.getByTestId("tas-ozet")).toBeVisible();
   expect(istekler).toEqual([]);
-  expect((await request.post("/api/tas-olcum", { data: { company: "tas-a" } })).status()).toBe(400);
-  expect((await request.post("/api/tas-olcum", { data: { company: "tas-a", slab: "p1", event: "open", locale: "en", sessionId: "abcd1234-ef" } })).status()).toBe(204);
+  const headers = { origin: new URL(page.url()).origin };
+  expect((await request.post("/api/tas-olcum", { headers: { origin: "https://kotu.example" }, data: { company: "tas-a" } })).status()).toBe(403);
+  expect((await request.post("/api/tas-olcum", { headers, data: { company: "tas-a" } })).status()).toBe(400);
+  expect((await request.post("/api/tas-olcum", { headers, data: { company: "tas-a", slab: "p1", event: "open", locale: "en", sessionId: "abcd1234-ef" } })).status()).toBe(204);
 });
 
 test("mekân görseli yüklenemezse açıklama çıkar, hesap çalışır", async ({ page }) => {

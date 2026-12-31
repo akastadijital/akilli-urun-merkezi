@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ suzgec: [] as [string, unknown][], yazilan: [] as unknown[], plaka: { id: "s1" } as { id: string } | null, hata: null as unknown }));
+const db = vi.hoisted(() => ({ suzgec: [] as [string, unknown][], yazilan: [] as unknown[], plaka: { id: "s1" } as { id: string } | null, hata: null as unknown, sayac: new Map<string, number>() }));
 vi.mock("@/lib/supabase", () => ({
   ACIK_OKUMA_ZAMAN_ASIMI_MS: 1,
   getServiceSupabase: () => ({
+    rpc: async (_ad: string, a: { anahtarlar: string[]; sinirlar: number[] }) => ({
+      error: null,
+      data: a.anahtarlar.map((k, i) => (db.sayac.set(k, (db.sayac.get(k) ?? 0) + 1), db.sayac.get(k)! <= a.sinirlar[i])).every(Boolean),
+    }),
     from: (t: string) => {
       const z = {
         select: () => z,
@@ -20,11 +24,11 @@ const IYI = { company: "tas-a", slab: "kd-2041", event: "whatsapp", locale: "ar"
 let ip = 0;
 async function gonder(govde: unknown, ham = false, baslik: Record<string, string> = {}) {
   const { POST } = await import("./route");
-  return POST(new Request("http://x/api/tas-olcum", { method: "POST", headers: { "x-forwarded-for": `9.9.9.${ip}`, ...baslik }, body: ham ? (govde as string) : JSON.stringify(govde) }));
+  return POST(new Request("http://x/api/tas-olcum", { method: "POST", headers: { "x-forwarded-for": `9.9.9.${ip}`, "content-type": "application/json", origin: "http://x", host: "x", ...baslik }, body: ham ? (govde as string) : JSON.stringify(govde) }));
 }
 beforeEach(() => {
   ip++;
-  Object.assign(db, { suzgec: [], yazilan: [], plaka: { id: "s1" }, hata: null });
+  Object.assign(db, { suzgec: [], yazilan: [], plaka: { id: "s1" }, hata: null, sayac: new Map() });
 });
 
 describe("/api/tas-olcum", () => {
@@ -49,6 +53,30 @@ describe("/api/tas-olcum", () => {
     expect((await gonder("null", true)).status).toBe(400);
     expect((await gonder({ ...IYI, ek: "x".repeat(4000) })).status).toBe(413);
     expect(db.yazilan).toEqual([]);
+  });
+  it("başka siteden, kökeni bilinmeyen ya da JSON olmayan istek yazamaz; vekil sunucunun adresi kabul edilir", async () => {
+    for (const origin of ["https://kotu.example", "null", "", "x"]) expect((await gonder(IYI, false, { origin })).status, origin).toBe(403);
+    for (const t of ["text/plain", "application/x-www-form-urlencoded", "text/plain; application/json", ""]) expect((await gonder(IYI, false, { "content-type": t })).status, t).toBe(415);
+    expect(db.yazilan).toEqual([]);
+    expect((await gonder(IYI, false, { origin: "https://site.example", "x-forwarded-host": "site.example", "content-type": "application/json; charset=utf-8" })).status).toBe(204);
+    expect(db.yazilan).toHaveLength(1);
+  });
+  it("sınır veritabanında ortaktır: IP oturum döndürse de, firma çok IP'den gelse de tavanı aşamaz; IP açık yazılmaz", async () => {
+    const yeni = async () => {
+      vi.resetModules(); // başka sunucu örneği: bellek sayacı sıfır
+      return gonder({ ...IYI, sessionId: `oturum-${Math.random().toString(36).slice(2)}` });
+    };
+    await yeni();
+    const anahtarlar = [...db.sayac.keys()];
+    expect(anahtarlar.map((k) => k.split(":").slice(0, 2).join(":")).sort()).toEqual(["tas:firma", "tas:ip", "tas:oturum"]);
+    expect(anahtarlar.join()).not.toMatch(/9\.9\.9|tas-a|oturum-/);
+    for (const tur of ["tas:ip", "tas:firma"]) {
+      db.sayac.clear();
+      db.sayac.set(anahtarlar.find((k) => k.startsWith(tur))!, 1e6);
+      const once = db.yazilan.length;
+      expect((await yeni()).status, tur).toBe(429);
+      expect(db.yazilan).toHaveLength(once);
+    }
   });
   it("aynı oturum sınırı aşınca 429", async () => {
     let son = 204;

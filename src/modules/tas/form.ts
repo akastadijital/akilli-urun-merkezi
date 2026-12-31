@@ -1,5 +1,5 @@
 // Panel formlarının denetimi (saf): firma ve plaka. Dönen değer doğrudan tabloya yazılır.
-import type { FirmaSatiri, PlakaSatiri } from "./depo";
+import type { FirmaSatiri, PanelSatiri } from "./depo";
 import { belirsizSayi, sayiOku } from "./hesap";
 import { METIN } from "./metin";
 
@@ -34,7 +34,7 @@ export function firmaFormu(fd: FormData, iletisim: { whatsapp: string | null; ep
 const TUR: readonly unknown[] = ["mermer", "traverten", "oniks", "granit"];
 const YUZEY: readonly unknown[] = ["cilali", "honlu", "dolgulu"];
 
-export type PlakaFormu = Omit<PlakaSatiri, "code" | "status" | "photo_url" | "photo_small_url">;
+export type PlakaFormu = Omit<PanelSatiri, "code" | "status" | "photo_url" | "photo_small_url">;
 export function plakaFormu(fd: FormData): Sonuc<PlakaFormu> {
   const [tr, en, ar] = [metin(fd, "ad_tr"), metin(fd, "ad_en"), metin(fd, "ad_ar")];
   if (!tr) return red("Taşın adını yazın.");
@@ -59,7 +59,7 @@ export function plakaFormu(fd: FormData): Sonuc<PlakaFormu> {
   return {
     tamam: true,
     deger: {
-      name_tr: tr, name_en: en || null, name_ar: ar || null, kind: kind as PlakaSatiri["kind"], finish: finish as PlakaSatiri["finish"], lot, width_cm, height_cm, thickness_mm,
+      name_tr: tr, name_en: en || null, name_ar: ar || null, kind: kind as PanelSatiri["kind"], finish: finish as PanelSatiri["finish"], lot, width_cm, height_cm, thickness_mm,
       stock, m2_cents: fiyat === null ? null : Math.round(fiyat * 100), bookmatch: fd.get("kelebek") === "evet",
     },
   };
