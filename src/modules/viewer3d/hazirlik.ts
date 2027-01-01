@@ -320,6 +320,19 @@ function sadelestirici(oran: number, hata: number) {
 }
 
 /**
+ * Taban y = 0'a, orta x = z = 0'a gelir. CAD başlangıç noktası makinenin içinde olabilir: iPhone AR'da makine zemine
+ * gömülü ya da havada dururdu. Zaten yerindeki modele dokunulmaz.
+ */
+function yereOturt(doc: Document): void {
+  for (const scene of doc.getRoot().listScenes()) {
+    const { min, max } = getBounds(scene);
+    const kay = [-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2];
+    if (!kay.every(Number.isFinite) || (Math.abs(kay[1]) < 0.001 && Math.hypot(kay[0], kay[2]) < 0.05)) continue;
+    for (const n of scene.listChildren()) n.setTranslation(n.getTranslation().map((v, i) => v + kay[i]) as [number, number, number]);
+  }
+}
+
+/**
  * Web için küçültür: dedup (malzeme hariç) → prune → flatten → join → weld → [simplify] → reorder → quantize.
  * flatten + join aynı malzemeli (= aynı parça) yüzey gruplarını tek çizime indirir; malzemeler birleşmez.
  * Girdideki meshopt sıkıştırması çözülmüş olarak okunur ve yazılırken kaldırılır (tarayıcıda dış çözücü istemez).
@@ -336,6 +349,7 @@ export async function modeliHazirla(doc: Document, secenek: HazirlamaSecenekleri
   await doc.transform(
     dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH, PropertyType.TEXTURE] }),
     prune({ keepAttributes: false }),
+    yereOturt,
     flatten(),
     // cleanup kapalı: join'in kendi temizliği malzemeleri de birleştirir (aynı görünen iki parça tek olur).
     join({ keepNamed: false, cleanup: false }),
