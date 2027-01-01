@@ -18,5 +18,8 @@ Hazırlık: panelde **Telefonda göster** (telefon aynı Wi-Fi'da) ya da yayınd
 | 9 | WhatsApp içindeki tarayıcı, Android | Aynı | | | | |
 | 10 | AR desteklemeyen telefon | AR düğmesi görünmez, 3D çalışır | | | | |
 | 11 | AR'dan geri dönüş | Ürün sayfası aynı yerde, seçili parça kaybolmaz | | | | |
+| 12 | Parça seçip, ayırıp AR'ı açmak | Makine bütün ve normal renkte gelir; geri dönünce seçim yerindedir | | | | |
+| 13 | Oda ışığı, Android | Loş ve aydınlık odada modelin parlaklığı değişir, aşırı karanlık ya da parlak olmaz | | | | |
+| 14 | Büyük CAD modeli, iPhone | AR birkaç saniyede açılır, sayfa çökmez; parçaların gölgesi görünür | | | | |
 
 Sonuç yalnızca "çalıştı" ya da ne görüldüğüdür. Takılan satır için ekran görüntüsü alın ve `docs/durum.md`'ye yazın.
