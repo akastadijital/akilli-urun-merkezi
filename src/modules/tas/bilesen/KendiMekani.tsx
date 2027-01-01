@@ -10,7 +10,7 @@ import { buyut, kenaraOturt, koseOner } from "../foto/maske";
 import { birlestir, dortgen, firca } from "../foto/maske-islem";
 import { pozBul } from "../foto/poz";
 import { sayiOku } from "../hesap";
-import { METIN, yon } from "../metin";
+import { METIN, virgul, yon } from "../metin";
 import type { Dizilim, Plaka, TasDili } from "../tip";
 import { oturum } from "./Olcum";
 import { BIRINCIL, IKINCIL, Olcu } from "./ortak";
@@ -266,7 +266,7 @@ export function KendiMekani({ plakalar, ilk, ilkDizilim, dil, kapat, teklif }: {
     </label>
   );
   const bildirim =
-    durum === "araniyor" ? m.araniyor : durum === "bulunamadi" ? m.bulunamadi : durum === "acilamadi" ? m.acilamadi : yuz && !poz ? m.koseHatasi : cizilen?.hata ? t.mekanHata : "";
+    durum === "araniyor" ? m.araniyor : durum === "bulunamadi" ? m.bulunamadi : durum === "acilamadi" ? m.acilamadi : yuz && !poz ? m.koseHatasi : cizilen?.hata ? m.cizimHatasi : poz && arac !== "kose" && (poz.oran > 8 || poz.oran < 1 / 8) ? m.oranNotu : "";
   const olculenUclar: [Kose, Kose] | null = yuz && (olculen === "boy" ? [yuz.kose[0], yuz.kose[3]] : [yuz.kose[3], yuz.kose[2]]);
 
   return (
@@ -321,7 +321,7 @@ export function KendiMekani({ plakalar, ilk, ilkDizilim, dil, kapat, teklif }: {
                   <canvas
                     ref={sonucTuvali}
                     role="img"
-                    aria-label={t.mekanAciklama(m.baslik, plaka.ad[dil], t.dizilim[dizilim])}
+                    aria-label={`${m.baslik}: ${plaka.ad[dil]}${virgul(dil)}${t.dizilim[dizilim]}`}
                     aria-hidden={!yuz}
                     data-testid="tas-foto-sonuc"
                     data-hazir={yuz && cizilen && !cizilen.hata ? cizilen.anahtar : undefined}

@@ -18,7 +18,10 @@ export const maxDuration = 30;
 const hata = (status: number, error: string) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 const oran = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 1;
 
+const dolu = () => bekleyen >= AZAMI_KUYRUK;
+
 export async function POST(istek: Request) {
+  if (dolu()) return hata(503, "busy");
   if (istek.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return hata(415, "unsupported");
   const govde = await sinirliGovdeOku(istek, AZAMI_GOVDE);
   if (govde.tur !== "tamam") return govde.tur === "buyuk" ? hata(413, "too_large") : hata(400, "invalid_request");
@@ -34,8 +37,18 @@ export async function POST(istek: Request) {
     return hata(400, "invalid_request");
   if (!yuzeyModeliVar()) return hata(503, "unavailable");
   if (!(await izin(istek, sessionId))) return hata(429, "rate_limited");
-  if (bekleyen >= AZAMI_KUYRUK) return hata(503, "busy");
+  // Yer, denetimle aynı anda ayrılır (arada bekleme yok): aynı anda gelen istekler de sayılır. Gövde okunduktan sonra: yavaş
+  // gönderen bağlantı yer tutmaz.
+  if (dolu()) return hata(503, "busy");
+  bekleyen++;
+  try {
+    return await ayir(istek, jpeg, x, y);
+  } finally {
+    bekleyen--;
+  }
+}
 
+async function ayir(istek: Request, jpeg: string, x: number, y: number): Promise<Response> {
   let rgb: Buffer;
   try {
     rgb = await sharp(Buffer.from(jpeg, "base64"), { limitInputPixels: 2048 * 2048 }).resize(GIRDI, GIRDI, { fit: "fill" }).toColourspace("srgb").removeAlpha().raw().toBuffer();
@@ -43,15 +56,15 @@ export async function POST(istek: Request) {
   } catch {
     return hata(400, "invalid_image");
   }
-  bekleyen++;
   try {
-    const is = sira.then(() => yuzeyAyir(rgb, x, y));
+    // Alıcı vazgeçtiyse sırası gelince hesap yapılmaz.
+    const is = sira.then(() => (istek.signal.aborted ? null : yuzeyAyir(rgb, x, y)));
     sira = is.catch(() => {});
-    return new Response(await is, { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
+    const maske = await is;
+    if (!maske) return hata(499, "aborted");
+    return new Response(maske, { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("[tas-yuzey]", e instanceof Error ? e.message : e);
     return hata(503, "unavailable");
-  } finally {
-    bekleyen--;
   }
 }

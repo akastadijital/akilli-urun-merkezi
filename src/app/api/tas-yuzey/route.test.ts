@@ -43,4 +43,17 @@ describe("POST /api/tas-yuzey", () => {
     model.var = false;
     expect((await gonder(await temel())).status).toBe(503);
   });
+  it("aynı anda gelen 20 istekten en çok 6'sı kabul edilir, sonra yer açılır", async () => {
+    model.ayir.mockImplementation(() => new Promise((r) => setTimeout(r, 5, new Uint8Array(65536))));
+    const t = await temel();
+    const d = (await Promise.all(Array.from({ length: 20 }, () => gonder(t)))).map((r) => r.status);
+    expect([d.filter((x) => x === 200).length, d.filter((x) => x === 503).length]).toEqual([6, 14]);
+    expect(model.ayir).toHaveBeenCalledTimes(6);
+    expect((await gonder(t)).status).toBe(200);
+  });
+  it("vazgeçen alıcı için hesap yapılmaz", async () => {
+    const r = new Request("http://yerel/api/tas-yuzey", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(await temel()), signal: AbortSignal.abort() });
+    await POST(r).catch(() => {});
+    expect(model.ayir).not.toHaveBeenCalled();
+  });
 });

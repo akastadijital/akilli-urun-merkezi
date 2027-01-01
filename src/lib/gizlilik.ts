@@ -2,7 +2,7 @@
 // yeni alan, sağlayıcı) bu metin aynı PR'da güncellenir. Hukuki görüş değildir: sözleşme öncesi avukata gösterilir.
 import type { SayfaDili } from "./types";
 
-export const GIZLILIK_TARIHI = "2026-12-31";
+export const GIZLILIK_TARIHI = "2027-01-01";
 
 export interface GizlilikMetni {
   baslik: string;
@@ -372,7 +372,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "Quando si apre la pagina di una lastra o il riepilogo di un preventivo, oppure si tocca il pulsante WhatsApp o e-mail, l’azione viene contata: quale lastra, tipo e ora dell’azione, lingua della pagina e numero di sessione casuale. Il Paese e l’indirizzo IP non fanno parte di questa registrazione; lo showroom di esempio non viene contato.",
           "Le misure inserite, il messaggio preparato e la Sua identità non vengono salvati. Il messaggio si apre nella Sua applicazione e va direttamente all’esportatore. Il link al riepilogo contiene le misure; chiunque riceva il link può vederle.",
           "Questi conteggi sono conservati al massimo per 13 mesi, poi vengono eliminati automaticamente. Vengono registrati il nome del rappresentante dell’esportatore che ha comunicato misure, disponibilità o prezzo di una lastra, come e quando li ha comunicati e dove si trova la prova; non vengono eliminati automaticamente. Agli acquirenti viene mostrato solo il giorno della comunicazione, non il nome, il mezzo o la prova.",
-          "Se sceglie una foto per vedere una lastra nei suoi ambienti, la foto viene ridotta sul telefono, i dati aggiuntivi come la posizione vengono eliminati e viene inviata al nostro server solo per trovare la superficie toccata. Non viene conservata, né trasmessa a un altro servizio, né inviata all’esportatore; l’immagine con la pietra viene creata sul telefono. Non fotografi persone o documenti.",
+          "Se sceglie una foto per vedere una lastra nei Suoi ambienti, la foto viene ridotta sul telefono, i dati aggiuntivi come la posizione vengono eliminati e viene inviata al nostro server solo per trovare la superficie toccata. Non viene conservata, né trasmessa a un altro servizio, né inviata all’esportatore; l’immagine con la pietra viene creata sul telefono. Non fotografi persone o documenti.",
         ],
       },
       {
@@ -522,7 +522,7 @@ export const gizlilik: Record<SayfaDili, GizlilikMetni> = {
           "عند فتح صفحة لوح حجري أو ملخص عرض سعر، أو عند الضغط على زر واتساب أو البريد الإلكتروني، يُحتسب ذلك: أي لوح، ونوع الإجراء ووقته، ولغة الصفحة، ورقم الجلسة العشوائي. لا يتضمن هذا السجل البلد ولا عنوان IP، ولا يُحتسب المعرض النموذجي.",
           "لا تُحفظ المقاسات التي تكتبها ولا الرسالة المُعدّة ولا هويتك. تُفتح الرسالة في تطبيقك وتذهب مباشرة إلى المصدّر. يحمل رابط ملخص العرض مقاساتك، ويمكن لكل من تشاركه الرابط أن يراها.",
           "تُحفظ هذه الأعداد مدة أقصاها 13 شهرًا ثم تُحذف تلقائيًا. ويُسجَّل اسم ممثل المصدّر الذي أبلغ عن مقاسات اللوح أو مخزونه أو سعره، وكيف ومتى أبلغ عنها، ومكان حفظ الدليل، ولا يُحذف ذلك تلقائيًا. لا يظهر للمشترين سوى يوم الإبلاغ، ولا يظهر الاسم ولا طريقة الإبلاغ ولا الدليل.",
-          "إذا اخترت صورة لمشاهدة اللوح في مكانك، فتُصغَّر على هاتفك وتُحذف منها البيانات الإضافية مثل الموقع، ثم تُرسل إلى خادمنا فقط للعثور على السطح الذي تلمسه. لا تُحفظ الصورة ولا تُنقل إلى خدمة أخرى ولا تُرسل إلى المُصدِّر؛ وتُنشأ الصورة مع الحجر على هاتفك. لا تصوّر أشخاصًا أو مستندات.",
+          "إذا اخترت صورة لمشاهدة اللوح في مكانك، فتُصغَّر على هاتفك وتُحذف منها البيانات الإضافية مثل الموقع، ثم تُرسل إلى خادمنا فقط للعثور على السطح الذي تلمسه. لا تُحفظ الصورة ولا تُنقل إلى خدمة أخرى ولا تُرسل إلى المُصدِّر؛ وتُنشأ الصورة التي يظهر فيها الحجر على هاتفك. لا تصوّر أشخاصًا أو مستندات.",
         ],
       },
       {
