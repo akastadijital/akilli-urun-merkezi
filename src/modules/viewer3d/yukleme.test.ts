@@ -29,11 +29,11 @@ describe("panelden yüklenen GLB denetimi", () => {
 
   it("Khronos doğrulayıcısının bulduğu hata yüklemeyi durdurur (bozuk sınır kutusu)", async () => {
     const json = new TextDecoder().decode(ORNEK);
-    // İlk konum dizisinin üst sınırı 0,x: ilk ondalığı değiştirilince dosyadaki köşelerle uyuşmaz (uzunluk aynı kalır).
-    const i = json.search(/"max":\[0\.[0-8]/);
+    // İlk konum dizisinin üst sınırı (tamsayı): ilk basamağı değiştirilince köşelerle uyuşmaz (uzunluk aynı kalır).
+    const i = json.search(/"max":\[[2-9]\d/);
     expect(i).toBeGreaterThan(0);
     const bozuk = ORNEK.slice();
-    bozuk.set(new TextEncoder().encode('"max":[0.9'), i);
+    bozuk.set(new TextEncoder().encode('"max":[1'), i);
     const r = await glbDenetle(bozuk, ETIKETLER);
     expect(r.hatalar.join(" ")).toMatch(/ACCESSOR_MAX_MISMATCH/);
   });

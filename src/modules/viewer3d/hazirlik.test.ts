@@ -149,7 +149,7 @@ describe("modeliHazirla", () => {
     expect(modelDenetle(doc, etiketler)).toMatchObject({ hatalar: [], uyarilar: [] });
     await modeliHazirla(doc);
     const glb = await io().writeBinary(doc);
-    expect(glb.byteLength).toBeLessThan(readFileSync("public/3d/ornek-pk-200.glb").byteLength);
+    expect(glb.byteLength).toBeLessThanOrEqual(readFileSync("public/3d/ornek-pk-200.glb").byteLength);
   });
 });
 

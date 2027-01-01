@@ -25,15 +25,18 @@ STEP'ten çevrilen GLB'de malzemeler renge göre adlanır (`mat_0`…); parça a
    Her parça kendi adından köke doğru ilk eşleşen kuralın etiketini alır; `null` parçayı modelden çıkarır (pul, iç cıvata). Kurala uymayan parça `varsayilan`'a gider (yoksa hata). Etiket başına tek malzeme kurulur; parçanın bütün CAD renkleri küçük bir palet dokusunda korunur.
    **`yuzey`** (isteğe bağlı): `metal`, `boya`, `plastik`, `kaucuk`, `cam`. STEP yalnızca renk taşır; yazılmazsa renkten tahmin edilir (açık gri = metal, canlı renk ve beyaz = boya, koyu = plastik). Saydam kapak ve pencere için `cam` **yazılmalı**, yoksa makinenin içi görünmez. Cam ayrı etikette olmalı (aynı etikette opak yüzey varsa opak kalır, araç söyler).
 4. `npm run 3d -- hazirla <model.glb> <cikti.glb> --kurallar etiketler.json --olcek 0.001 --etiketler <parts.tag listesi>`.
+5. `npm run 3d -- golge <cikti.glb> <cikti.glb>`: parçaların gölgesini işler (bir kez; Blender kurulu olmalı).
 
 ## Komutlar
 ```
 npm run 3d -- agac <model.glb> [--derinlik 3]
 npm run 3d -- denetle <model.glb> [--etiketler basinc_sensoru,acil_stop,...]
+npm run 3d -- golge <model.glb> <cikti.glb> [--etiketler ...] [--tur doku|kose] [--blender <yol>]
 npm run 3d -- hazirla <model.glb> <cikti.glb> [--etiketler ...] [--sadelestir 0.5] [--hata 0.001] [--olcek 0.001] [--kurallar etiketler.json]
 ```
 - `--etiketler`: ürünün `parts.tag` listesi. Modelde olmayan etiket işlemi **durdurur**; modelde olup listede olmayan malzeme uyarıdır.
 - `hazirla`: dedup (malzemeler hariç) → prune → flatten → join (aynı malzemeli yüzey grupları tek çizim; malzemeler birleşmez) → weld → [sadeleştirme] → reorder → quantize (`KHR_mesh_quantization`). Parça listesi değişirse durur. Sonunda `assets_3d.size_bytes` değerini yazar.
+- `golge`: `hazirla`dan **sonra**, yüklemeden önce. Parçaların birbirine düşürdüğü gölgeyi Blender'da stüdyo ışığıyla hesaplayıp modele yazar (yaklaşık bir dakika; ekran kartı yoksa daha uzun). 40 bin üçgene kadar ayrı resim (`doku`), üstünde köşe rengi (`kose`). Ölçü ya da parça listesi değişirse dosya yazılmaz. `studyo.hdr` değişirse modeller yeniden işlenmeli.
 - Denetim **hata** (durdurur): adsız/kurala uymayan/tekrar eden malzeme, malzemesiz yüzey, eksik etiket, birim yanlış (en uzun kenar 50 m üstü ya da 1 cm altı). **Uyarı**: 20 m üstü / 5 cm altı, 200 bin üçgen üstü, 150 üstü yüzey grubu, 2048 px üstü doku, saydam ya da kendi ışığı olan malzeme, çizgi/nokta geometrisi, sahneye bağlı olmayan mesh, KTX2 doku, GPU örnekleme, `--etiketler` verilmemesi.
 - Çıktı denetimi (hata): 5 MB üstü, 500 bin üçgen üstü, dış çözücü isteyen uzantı (Draco, meshopt, KTX2). meshopt sıkıştırmalı girdi okunur, çıktıda kaldırılır.
 - `--olcek`: modeli katsayıyla ölçekler (mm → m için `0.001`); denetimden önce uygulanır.
@@ -41,7 +44,7 @@ npm run 3d -- hazirla <model.glb> <cikti.glb> [--etiketler ...] [--sadelestir 0.
 
 Neden meshopt/Draco değil: model-viewer bunlar için harici çözücü betiği (CDN) yükletir. `KHR_mesh_quantization` three.js'te yerleşik; ek istek, KVKK veya çevrimdışı riski yok.
 
-`ornek-model.mjs`: örnek (sahte) PK-200 modelini üretir (`public/3d/ornek-pk-200.glb`). Boyut değişirse `katalog.ts`, `supabase/seed.sql` ve testteki sayılar da değişir. Ardından `ornek-poster.mjs <adres>`: modelin açılış karesi (`ornek-pk-200.webp`), model yüklenirken gösterilir.
+`ornek-model.mjs`: örnek (sahte) PK-200 modelini üretir (`public/3d/ornek-pk-200.glb`). Boyut değişirse `katalog.ts`, `supabase/seed.sql` ve testteki sayılar da değişir. Gölge için ardından `npm run 3d -- golge public/3d/ornek-pk-200.glb public/3d/ornek-pk-200.glb`. Sonra `ornek-poster.mjs <adres>`: modelin açılış karesi (`ornek-pk-200.webp`), model yüklenirken gösterilir.
 
 `studyo-isik.mjs`: bütün modellerin yansıttığı stüdyo ışığı (`public/3d/studyo.hdr`).
 

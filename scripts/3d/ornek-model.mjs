@@ -3,33 +3,33 @@
 // (sözleşme: docs/sozlesmeler.md bölüm 2). Viewer3D tıklanan noktadaki malzeme adından parçayı bulur.
 // Bir parçanın içindeki farklı yüzeyler (çelik, boya, kauçuk, ekran) küçük bir renk paletinden gelir: her köşe
 // paletteki kareyi UV ile gösterir. Böylece parça başına tek malzeme kuralı bozulmadan gerçekçi görünür.
-// Çalıştır: node scripts/3d/ornek-model.mjs (dosya boyutu değişirse katalog.ts ve seed.sql'deki sayıyı güncelle)
+// Çalıştır: node scripts/3d/ornek-model.mjs && npm run 3d -- golge public/3d/ornek-pk-200.glb public/3d/ornek-pk-200.glb (dosya boyutu değişirse katalog.ts ve seed.sql'deki sayıyı güncelle)
 import { mkdirSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import { Document, NodeIO, PropertyType } from "@gltf-transform/core";
-import { KHRMeshQuantization } from "@gltf-transform/extensions";
+import { KHRMaterialsClearcoat, KHRMeshQuantization } from "@gltf-transform/extensions";
 import { dedup, quantize, weld } from "@gltf-transform/functions";
 import sharp from "sharp";
 
 const CIKTI = "public/3d/ornek-pk-200.glb";
 
-// ad: [sRGB renk, metallik, pürüz]
+// ad: [sRGB renk, metallik, pürüz, vernik (boya ve ekran camı üstündeki parlak kat)]
 const PALET = {
-  boya: ["#cdd2d7", 0, 0.36],
-  boyaKoyu: ["#39424d", 0, 0.45],
-  mavi: ["#1f5fbf", 0, 0.35],
+  boya: ["#cdd2d7", 0, 0.36, 0.45],
+  boyaKoyu: ["#39424d", 0, 0.45, 0.3],
+  mavi: ["#1f5fbf", 0, 0.35, 0.5],
   celik: ["#c9cdd1", 1, 0.3],
   celikMat: ["#a9afb5", 1, 0.48],
   siyah: ["#17191c", 0, 0.55],
   bant: ["#24282c", 0, 0.8],
   karton: ["#b98a5a", 0, 0.9],
   koliBandi: ["#d8c08c", 0, 0.3],
-  ekran: ["#0b1a2c", 0, 0.08],
+  ekran: ["#0b1a2c", 0, 0.08, 0.6],
   ekranMavi: ["#38a0ff", 0, 0.25],
   ekranYesil: ["#35c77b", 0, 0.25],
   beyaz: ["#f3f5f6", 0, 0.35],
-  sari: ["#f5b800", 0, 0.38],
-  kirmizi: ["#cf1b1b", 0, 0.3],
+  sari: ["#f5b800", 0, 0.38, 0.5],
+  kirmizi: ["#cf1b1b", 0, 0.3, 0.5],
   pirinc: ["#c79a4b", 1, 0.32],
 };
 const ADLAR = Object.keys(PALET);
@@ -294,7 +294,7 @@ const kareDoku = (piksel) =>
     .png({ compressionLevel: 9 })
     .toBuffer();
 const renkDoku = await kareDoku(([h]) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-const yuzeyDoku = await kareDoku(([, m, r]) => [255, Math.round(r * 255), Math.round(m * 255)]);
+const yuzeyDoku = await kareDoku(([, m, r, v = 0]) => [Math.round(v * 255), Math.round(r * 255), Math.round(m * 255)]);
 
 const doc = new Document();
 const buffer = doc.createBuffer();
@@ -303,6 +303,7 @@ const kok = doc.createNode("pk-200");
 sahne.addChild(kok);
 const renkler = doc.createTexture("palet-renk").setImage(renkDoku).setMimeType("image/png");
 const yuzeyler = doc.createTexture("palet-yuzey").setImage(yuzeyDoku).setMimeType("image/png");
+const vernik = doc.createExtension(KHRMaterialsClearcoat);
 let ucgen = 0;
 for (const [tag, { pos, nor, uv, idx }] of parcalar) {
   ucgen += idx.length / 3;
@@ -310,6 +311,9 @@ for (const [tag, { pos, nor, uv, idx }] of parcalar) {
   const malzeme = doc.createMaterial(tag).setBaseColorTexture(renkler).setMetallicRoughnessTexture(yuzeyler).setMetallicFactor(1).setRoughnessFactor(1);
   // Mipmap yok: küçülünce komşu karelerin rengi birbirine karışmasın.
   for (const bilgi of [malzeme.getBaseColorTextureInfo(), malzeme.getMetallicRoughnessTextureInfo()]) bilgi.setMinFilter(9729).setMagFilter(9729).setWrapS(33071).setWrapT(33071);
+  const kat = vernik.createClearcoat().setClearcoatFactor(1).setClearcoatRoughnessFactor(0.12).setClearcoatTexture(yuzeyler);
+  kat.getClearcoatTextureInfo().setMinFilter(9729).setMagFilter(9729).setWrapS(33071).setWrapT(33071);
+  malzeme.setExtension("KHR_materials_clearcoat", kat);
   const prim = doc
     .createPrimitive()
     .setAttribute("POSITION", dizi("VEC3", new Float32Array(pos)))
@@ -324,5 +328,5 @@ mkdirSync(dirname(CIKTI), { recursive: true });
 // Malzemeler birleştirilmez: malzeme adı parçanın etiketidir. Yüzey yönü ve palet konumu tam duyarlık istemez; köşe konumu tam kalır (npm run 3d -- hazirla onu da küçültür).
 await doc.transform(weld(), dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.TEXTURE] }), quantize({ pattern: /^(NORMAL|TEXCOORD_0)$/, quantizeNormal: 8, quantizeTexcoord: 12 }));
 doc.createExtension(KHRMeshQuantization).setRequired(true);
-await new NodeIO().registerExtensions([KHRMeshQuantization]).write(CIKTI, doc);
+await new NodeIO().registerExtensions([KHRMeshQuantization, KHRMaterialsClearcoat]).write(CIKTI, doc);
 console.log(`yazıldı: ${CIKTI} (${statSync(CIKTI).size} bayt, ${ucgen} üçgen)`);

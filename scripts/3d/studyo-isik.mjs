@@ -1,6 +1,6 @@
 // Stüdyo ışık haritası üretir: public/3d/studyo.hdr (Radiance RGBE, 256×128, eşdikdörtgen).
 // Kendi üretimimizdir (telif yok). Metal ve boyalı yüzey, yansıtacak ışık paneli bulunca gerçekçi görünür: üstte geniş
-// yumuşak panel, solda ana panel, sağda ve arkada ince şerit, aralarda koyu boşluk (kontrast), altta açık zemin.
+// yumuşak panel, solda ana panel (içi kenara doğru söner), sağda ve arkada ince şerit, aralarda koyu duvar, altta açık zemin.
 // Çalıştır: node scripts/3d/studyo-isik.mjs
 import { writeFileSync } from "node:fs";
 
@@ -21,14 +21,22 @@ const panel = (az, el, { a, e, gen, yuk, kenar }) => {
 
 /** Bir yöndeki ışık (doğrusal RGB). az: 0 = +z (ön), 90 = +x (sağ); el: -90 alt, 90 üst. */
 function isik(az, el) {
-  const taban = el < 0 ? 0.34 - 0.12 * yumusak(0, 60, -el) : 0.26 + 0.25 * yumusak(10, 80, el);
-  const ufuk = 0.16 * Math.exp(-((el / 9) ** 2)); // ufukta koyu bant: metalde keskin kenar çizgisi
+  // Koyu stüdyo duvarı: panellerle arasındaki fark yüzeylere hacim verir. Açık zemin alttan hafif doldurur.
+  const taban = el < 0 ? 0.22 + 0.11 * yumusak(4, 55, -el) : 0.13 + 0.11 * yumusak(5, 80, el);
+  const ufuk = 0.1 * Math.exp(-((el / 6) ** 2)); // ufukta koyu bant: metalde keskin kenar çizgisi
   let [r, g, b] = [taban - ufuk, taban - ufuk, taban - ufuk];
   const ekle = (k, c) => ((r += k * c[0]), (g += k * c[1]), (b += k * c[2]));
-  ekle(2.6 * yumusak(58, 70, el), [1, 0.99, 0.97]);
-  ekle(5 * panel(az, el, { a: -48, e: 32, gen: 58, yuk: 42, kenar: 5 }), [1, 0.985, 0.95]);
-  ekle(4 * panel(az, el, { a: 92, e: 26, gen: 24, yuk: 64, kenar: 4 }), [0.94, 0.97, 1]);
-  ekle(5 * panel(az, el, { a: 176, e: 38, gen: 90, yuk: 16, kenar: 4 }), [0.95, 0.98, 1]);
+  // Panelin içi düz değildir: bir kenardan öbürüne söner, yansıması gerçek softbox gibi akar.
+  const ic = (p, yon) => 0.55 + 0.45 * yumusak(-0.5, 0.5, yon * (((az - p.a + 540) % 360) - 180) / p.gen);
+  ekle(2.8 * yumusak(54, 70, el) * (0.7 + 0.3 * Math.cos((az + 50) * D)), [1, 0.99, 0.97]);
+  const ana = { a: -82, e: 30, gen: 56, yuk: 50, kenar: 4 };
+  ekle(8 * panel(az, el, ana) * ic(ana, -1), [1, 0.985, 0.955]);
+  const serit = { a: 84, e: 28, gen: 16, yuk: 72, kenar: 3 };
+  ekle(4.4 * panel(az, el, serit), [0.93, 0.965, 1]);
+  const on = { a: 30, e: 18, gen: 34, yuk: 20, kenar: 9 };
+  ekle(0.9 * panel(az, el, on), [1, 1, 1]);
+  const arka = { a: 172, e: 34, gen: 110, yuk: 18, kenar: 4 };
+  ekle(5.5 * panel(az, el, arka) * ic(arka, 1), [0.95, 0.98, 1]);
   return [r, g, b];
 }
 

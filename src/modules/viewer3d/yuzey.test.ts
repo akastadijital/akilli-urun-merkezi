@@ -1,10 +1,10 @@
 import { Document, NodeIO } from "@gltf-transform/core";
-import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { ALL_EXTENSIONS, type Clearcoat } from "@gltf-transform/extensions";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { kurallariDenetle, modeliEtiketle } from "./etiketle";
 import { modelDenetle, modeliHazirla } from "./hazirlik";
-import { CAM_OPAKLIK, gorunus, yuzeyTahmini } from "./yuzey";
+import { CAM_OPAKLIK, gorunus, VERNIK, yuzeyTahmini } from "./yuzey";
 
 /** Her renk ayrı katı: STEP dönüştürücüsünün yazdığı gibi yüzey bilgisi yok (metallik 1, pürüz 1). */
 function cad(parcalar: [ad: string, renk: [number, number, number], alfa?: number][]) {
@@ -37,6 +37,16 @@ describe("CAD yüzeyi", () => {
     const m = new Document().createMaterial("x").setMetallicFactor(0.3).setRoughnessFactor(0.7);
     expect(gorunus(m)).toMatchObject({ metal: 0.3, puruz: 0.7, opaklik: 1 });
     expect(gorunus(m, "cam").opaklik).toBe(CAM_OPAKLIK);
+  });
+
+  it("yalnız boyada vernik katı olur; çok yüzeyli parçada gücü yüzey dokusunun kırmızı kanalıdır", async () => {
+    const doc = cad([["kapak", [0.7, 0.03, 0.02]], ["mil", [0.45, 0.45, 0.45]], ["karma 1", [0.7, 0.03, 0.02]], ["karma 2", [0.45, 0.45, 0.45]]]);
+    modeliEtiketle(doc, { kurallar: [{ desen: "kapak", etiket: "kapak" }, { desen: "mil", etiket: "mil" }, { desen: "karma", etiket: "karma" }] });
+    const vernik = (ad: string) => doc.getRoot().listMaterials().find((m) => m.getName() === ad)!.getExtension<Clearcoat>("KHR_materials_clearcoat");
+    expect(vernik("kapak")?.getClearcoatFactor()).toBe(VERNIK);
+    expect(vernik("mil")).toBeNull();
+    const ham = await sharp(Buffer.from(vernik("karma")!.getClearcoatTexture()!.getImage()!)).raw().toBuffer();
+    expect([ham[0], ham[3]].sort((x, y) => x - y)).toEqual([0, Math.round(VERNIK * 255)]);
   });
 
   it("bir parçanın bütün CAD renkleri korunur: tek malzeme, renkler palet dokusunda; hazırlamadan sonra da doğru köşede", async () => {

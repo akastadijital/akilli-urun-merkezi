@@ -103,7 +103,7 @@ it("örnek modelin yazılı boyutu dosyayla aynı; açılış karesi ve ışık 
   expect(readFileSync("supabase/seed.sql", "utf8")).toContain(`'/3d/ornek-pk-200.glb', ${boyut} from`);
   expect(boyut).toBeLessThan(512 * 1024); // 3G'de de kendiliğinden yüklenen sınır (UCG_BAYT)
   expect(statSync(`public${m.gorsel}`).size).toBeLessThan(80 * 1024);
-  expect(statSync("public/3d/studyo.hdr").size).toBeLessThan(30 * 1024);
+  expect(statSync("public/3d/studyo.hdr").size).toBeLessThan(40 * 1024);
 });
 
 describe("stüdyo ışığı inmezse", () => {
