@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useState, useSyncExternalStore } from "react";
-import { firmaYolu, teklifYolu, yol } from "../adres";
+import { firmaYolu, plakaYolu, teklifYolu, yol } from "../adres";
 import { belirsizSayi, hesapla, KAT, type Olcu as OlcuSecimi, sayiOku, SINIR, VARSAYILAN_FIRE } from "../hesap";
 import { MEKAN_ADLARI, type MekanAdi } from "../mekan";
 import { METIN, virgul, yon } from "../metin";
 import { olcumHedefi } from "../olcum";
 import { kanallar, ozetKodu, para, sayi, tarihYaz, type TeklifSecimi, teklifSorgusu } from "../teklif";
 import type { Dizilim, Plaka, TasDili, TasFirmasi } from "../tip";
+import { type FotoTeklifi, KendiMekani, KendiMekaniDugmesi } from "./KendiMekani";
 import { Mekan } from "./Mekan";
 import { AcilisOlcumu, KanalDugmeleri } from "./Olcum";
 import { BIRINCIL, DilSecici, GizlilikBaglantisi, IKINCIL, Olcu, OrnekUyarisi } from "./ortak";
@@ -57,10 +59,14 @@ const Dogrulanan = ({ tarih, dil, children }: { tarih?: string; dil: TasDili; ch
   </>
 );
 
-export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, dizilim: ilkDizilim, secim }: {
+export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, dizilim: ilkDizilim, secim, stoktakiler }: {
   firma: TasFirmasi; plaka: Plaka; dil: TasDili; elle: boolean; gorunum: Gorunum; dizilim: Dizilim; secim: TeklifSecimi | null;
+  /** Firmanın yayındaki bütün plakaları: kendi fotoğrafında değiştirilerek bakılır */
+  stoktakiler?: Plaka[];
 }) {
   const t = METIN[dil];
+  const gezgin = useRouter();
+  const [kendi, setKendi] = useState(false);
   const kok = useKok();
   const hedef = olcumHedefi(firma, p.id, dil);
   const fireAciklama = useId();
@@ -104,6 +110,18 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
         })
       : "";
 
+  /** Kendi fotoğrafından dönüş: aynı plakada hesap dolar, başka plaka seçildiyse onun sayfası dolu açılır. */
+  const fotodan = (f: FotoTeklifi) => {
+    setKendi(false);
+    const parcalar = [{ enCm: f.enCm, boyCm: f.boyCm, adet: 1 }];
+    if (f.plaka !== p.id)
+      return gezgin.push(`${yol(plakaYolu(firma.slug, f.plaka), elle ? dil : null, teklifSorgusu({ plaka: f.plaka, dizilim: f.dizilim, fire: VARSAYILAN_FIRE[f.dizilim], olcu: { parcalar } }))}#hesap`);
+    setDizilim(f.dizilim);
+    setBicim("olcu");
+    setSatirlar([{ id: 0, en: String(f.enCm), boy: String(f.boyCm), adet: "1" }]);
+    requestAnimationFrame(() => document.getElementById("hesap")?.scrollIntoView({ block: "start" }));
+  };
+
   const bilgi: [string, React.ReactNode][] = [
     [t.turAdi, t.tur[p.tur]],
     [t.yuzeyAdi, t.yuzey[p.yuzey]],
@@ -144,7 +162,22 @@ export function PlakaEkrani({ firma, plaka: p, dil, elle, gorunum: ilkGorunum, d
           sec={setGorunum}
           secenekler={[{ deger: "plaka", ad: t.plakaGorunumu }, ...MEKAN_ADLARI.map((m) => ({ deger: m as Gorunum, ad: t.mekan[m] }))]}
         />
+        {stoktakiler && (
+          <div className="p-4">
+            <KendiMekaniDugmesi dil={dil} ac={() => setKendi(true)} />
+          </div>
+        )}
       </section>
+      {kendi && stoktakiler && (
+        <KendiMekani
+          plakalar={stoktakiler.some((x) => x.id === p.id) ? stoktakiler : [p, ...stoktakiler]}
+          ilk={p.id}
+          ilkDizilim={dizilim}
+          dil={dil}
+          kapat={() => setKendi(false)}
+          teklif={fotodan}
+        />
+      )}
 
       <div className="flex flex-col gap-9 px-4 py-6 lg:p-0">
         <section aria-label={t.dizilimAdi}>

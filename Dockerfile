@@ -22,7 +22,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 UYG
 COPY --from=derleme --chown=node:node /uygulama/.next/standalone ./
 COPY --from=derleme --chown=node:node /uygulama/.next/static ./.next/static
 COPY --from=derleme --chown=node:node /uygulama/public ./public
-# Parça tanıma modeli; yayınlanmadıysa klasör boştur ve özellik kapalıdır
+# Parça tanıma ve yüzey ayırma modelleri; dosyası olmayan özellik kapalıdır
 COPY --from=derleme --chown=node:node /uygulama/model ./model
 USER node
 EXPOSE 3000

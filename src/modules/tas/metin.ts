@@ -1,5 +1,7 @@
 // Showroom metinleri. TypeScript üç dilin de dolu olmasını zorlar. Arapça metin ana dil konuşurunca henüz okunmadı.
 import type { Dizilim, TasDili, TasTuru, Yuzey } from "./tip";
+import type { FotoUyarisi } from "./foto/kalite";
+import type { YuzeyTuru } from "./foto/kapla";
 import type { MekanAdi } from "./mekan";
 
 export const TAS_DILLERI: { kod: TasDili; ad: string }[] = [
@@ -41,7 +43,49 @@ export interface MesajAlani {
   adres: string;
 }
 
+/** "Kendi mekânında gör" ekranı */
+export interface FotoMetni {
+  ac: string;
+  baslik: string;
+  ipuclari: string[];
+  cek: string;
+  galeri: string;
+  gizlilik: string;
+  fotografiniz: string;
+  dokun: string;
+  ekleNotu: string;
+  cikarNotu: string;
+  koseNotu: string;
+  araniyor: string;
+  bulunamadi: string;
+  acilamadi: string;
+  koseHatasi: string;
+  oranNotu: string;
+  cizimHatasi: string;
+  uyari: Record<FotoUyarisi, string>;
+  araclar: string;
+  arac: Record<"bak" | "ekle" | "cikar" | "kose", string>;
+  /** Sol arka, sağ arka, sağ ön, sol ön */
+  kose: [string, string, string, string];
+  koselerleSec: string;
+  geriAl: string;
+  yeniFoto: string;
+  once: string;
+  karsilastir: string;
+  yuzeyTuru: string;
+  tur: Record<YuzeyTuru, string>;
+  kenar: Record<"yatay" | "duvar", Record<"boy" | "en", string>>;
+  olcuNotu: string;
+  olcuHatasi: string;
+  digerKenar: string;
+  cevir: string;
+  aciklik: string;
+  teklif: string;
+  tahmin: string;
+}
+
 export interface TasMetni {
+  foto: FotoMetni;
   ornekUyari: string;
   dilSecimi: string;
   stokBaslik: string;
@@ -137,6 +181,47 @@ export interface TasMetni {
 
 export const METIN: Record<TasDili, TasMetni> = {
   tr: {
+    foto: {
+      ac: "Kendi mekânınızda görün",
+      baslik: "Kendi mekânınızda",
+      ipuclari: ["Tezgâhın, duvarın ya da zeminin tamamı karede olsun.", "Işıkları açın, flaş kullanmayın.", "Hafif yandan ve yukarıdan çekin."],
+      cek: "Fotoğraf çekin",
+      galeri: "Galeriden seçin",
+      gizlilik: "Fotoğrafın küçültülmüş kopyası yalnızca yüzeyi bulmak için sunucumuza gider ve orada saklanmaz. Karede insan ya da belge olmasın.",
+      fotografiniz: "Fotoğrafınız",
+      dokun: "Taşla kaplanacak yüzeye dokunun.",
+      ekleNotu: "Eksik kalan yere dokunun ya da parmağınızla boyayın.",
+      cikarNotu: "Taş olmaması gereken yere dokunun ya da parmağınızla silin.",
+      koseNotu: "Dört köşeyi yüzeyin köşelerine taşıyın. Renkli kenar, aşağıda ölçüsünü yazdığınız kenardır.",
+      araniyor: "Yüzey aranıyor…",
+      bulunamadi: "Yüzey bulunamadı. Yüzeyin başka bir yerine dokunun, parmağınızla boyayın ya da “Köşeler” ile işaretleyin.",
+      acilamadi: "Fotoğraf açılamadı. Başka bir fotoğraf seçin.",
+      koseHatasi: "Köşeler üst üste biniyor ya da kenarlar birbirini kesiyor. “Köşeler” ile düzeltin.",
+      cizimHatasi: "Taş görüntüsü hazırlanamadı. Bağlantınızı kontrol edip plakayı yeniden seçin.",
+      oranNotu: "Yüzey çok uzun ya da çok dar hesaplandı; damar yanlış ölçekte olabilir. “Köşeler” ile dört köşeyi gerçek yerlerine taşıyın.",
+      uyari: {
+        karanlik: "Fotoğraf karanlık; taş gerçekte göründüğünden farklı çıkabilir. Işıkları açıp yeniden çekin.",
+        bulanik: "Fotoğraf bulanık görünüyor. Telefonu sabit tutup yeniden çekin.",
+      },
+      araclar: "Araçlar",
+      arac: { bak: "Karşılaştır", ekle: "Ekle", cikar: "Çıkar", kose: "Köşeler" },
+      kose: ["Sol arka köşe", "Sağ arka köşe", "Sağ ön köşe", "Sol ön köşe"],
+      koselerleSec: "Köşelerin içini kapla",
+      geriAl: "Geri al",
+      yeniFoto: "Başka fotoğraf",
+      once: "Önceki hâli",
+      karsilastir: "Önceki ve sonraki hâli karşılaştır",
+      yuzeyTuru: "Kaplanacak yüzey",
+      tur: { tezgah: "Tezgâh", duvar: "Duvar", zemin: "Zemin" },
+      kenar: { yatay: { boy: "Yüzeyin derinliği (cm)", en: "Yüzeyin genişliği (cm)" }, duvar: { boy: "Yüzeyin yüksekliği (cm)", en: "Yüzeyin genişliği (cm)" } },
+      olcuNotu: "Damarların ölçeği bu ölçüden hesaplanır. Yüzeyin tahmini boyutu:",
+      olcuHatasi: "5 ile 2000 arasında bir sayı yazın.",
+      digerKenar: "Diğer kenarın ölçüsünü yaz",
+      cevir: "Damarı çevir",
+      aciklik: "Taşın açık / koyu ayarı",
+      teklif: "Bu plaka ve ölçüyle hesapla",
+      tahmin: "Görüntü tahminidir; ölçüler sipariş için kullanılamaz. Renk ekrana ve ışığa göre değişir.",
+    },
     ornekUyari: "Kurgusal örnek: firma, plakalar, lotlar ve fiyatlar gerçek değildir. Dokular bilgisayarda üretildi.",
     dilSecimi: "Dil",
     stokBaslik: "Stoktaki plakalar",
@@ -239,6 +324,47 @@ export const METIN: Record<TasDili, TasMetni> = {
     ],
   },
   en: {
+    foto: {
+      ac: "See it in your own space",
+      baslik: "In your own space",
+      ipuclari: ["Fit the whole countertop, wall or floor in the picture.", "Turn the lights on and do not use flash.", "Shoot from slightly above and to one side."],
+      cek: "Take a photo",
+      galeri: "Choose from gallery",
+      gizlilik: "A reduced copy of the photo is sent to our server only to find the surface and is not stored there. Keep people and documents out of the picture.",
+      fotografiniz: "Your photo",
+      dokun: "Tap the surface you want to cover with stone.",
+      ekleNotu: "Tap a missing area or paint it with your finger.",
+      cikarNotu: "Tap an area that should not be stone or erase it with your finger.",
+      koseNotu: "Move the four points to the corners of the surface. The coloured edge is the one whose size you enter below.",
+      araniyor: "Finding the surface…",
+      bulunamadi: "No surface found. Tap another spot, paint it with your finger or mark it with “Corners”.",
+      acilamadi: "The photo could not be opened. Choose another photo.",
+      koseHatasi: "The corners overlap or cross. Fix them with “Corners”.",
+      cizimHatasi: "The stone image could not be prepared. Check your connection and select the slab again.",
+      oranNotu: "The surface came out very long or very narrow, so the veins may be the wrong size. Use “Corners” to move the four points to the real corners.",
+      uyari: {
+        karanlik: "The photo is dark, so the stone may look different in reality. Turn the lights on and take it again.",
+        bulanik: "The photo looks blurred. Hold the phone steady and take it again.",
+      },
+      araclar: "Tools",
+      arac: { bak: "Compare", ekle: "Add", cikar: "Remove", kose: "Corners" },
+      kose: ["Back left corner", "Back right corner", "Front right corner", "Front left corner"],
+      koselerleSec: "Cover the area inside the corners",
+      geriAl: "Undo",
+      yeniFoto: "Another photo",
+      once: "Before",
+      karsilastir: "Compare before and after",
+      yuzeyTuru: "Surface to cover",
+      tur: { tezgah: "Countertop", duvar: "Wall", zemin: "Floor" },
+      kenar: { yatay: { boy: "Depth of the surface (cm)", en: "Width of the surface (cm)" }, duvar: { boy: "Height of the surface (cm)", en: "Width of the surface (cm)" } },
+      olcuNotu: "The scale of the veins is worked out from this size. Estimated surface:",
+      olcuHatasi: "Enter a number between 5 and 2000.",
+      digerKenar: "Enter the other edge instead",
+      cevir: "Rotate the veining",
+      aciklik: "Brightness of the stone",
+      teklif: "Calculate with this slab and size",
+      tahmin: "The image is an estimate; do not order from these sizes. Colour varies with the screen and the light.",
+    },
     ornekUyari: "Fictional sample: the company, slabs, lots and prices are not real. Textures are computer generated.",
     dilSecimi: "Language",
     stokBaslik: "Slabs in stock",
@@ -341,6 +467,47 @@ export const METIN: Record<TasDili, TasMetni> = {
     ],
   },
   ar: {
+    foto: {
+      ac: "شاهد الحجر في مكانك",
+      baslik: "في مكانك",
+      ipuclari: ["اجعل سطح العمل أو الجدار أو الأرضية كاملًا داخل الصورة.", "أضئ الأنوار ولا تستخدم الفلاش.", "صوّر من الأعلى قليلًا ومن الجانب قليلًا."],
+      cek: "التقط صورة",
+      galeri: "اختر من الصور",
+      gizlilik: "تُرسل نسخة مصغّرة من الصورة إلى خادمنا للعثور على السطح فقط ولا تُحفظ هناك. لا تصوّر أشخاصًا أو مستندات.",
+      fotografiniz: "صورتك",
+      dokun: "المس السطح الذي تريد تغطيته بالحجر.",
+      ekleNotu: "المس الجزء الناقص أو لوّنه بإصبعك.",
+      cikarNotu: "المس الجزء الذي يجب ألّا يُغطّى بالحجر أو امسحه بإصبعك.",
+      koseNotu: "انقل النقاط الأربع إلى زوايا السطح. الحافة الملوّنة هي التي تكتب مقاسها في الأسفل.",
+      araniyor: "جارٍ البحث عن السطح…",
+      bulunamadi: "لم يُعثر على السطح. المس موضعًا آخر أو لوّنه بإصبعك أو حدّده باستخدام «الزوايا».",
+      acilamadi: "تعذّر فتح الصورة. اختر صورة أخرى.",
+      koseHatasi: "الزوايا متداخلة أو متقاطعة. صحّحها باستخدام «الزوايا».",
+      cizimHatasi: "تعذّر تجهيز صورة الحجر. تحقق من الاتصال ثم اختر اللوح مرة أخرى.",
+      oranNotu: "يبدو السطح طويلًا جدًا أو ضيقًا جدًا، وقد يكون مقياس العروق غير صحيح. استخدم «الزوايا» لنقل النقاط الأربع إلى الزوايا الحقيقية.",
+      uyari: {
+        karanlik: "الصورة مظلمة، وقد يبدو الحجر مختلفًا في الواقع. أضئ الأنوار والتقطها من جديد.",
+        bulanik: "تبدو الصورة غير واضحة. ثبّت الهاتف والتقطها من جديد.",
+      },
+      araclar: "الأدوات",
+      arac: { bak: "مقارنة", ekle: "إضافة", cikar: "إزالة", kose: "الزوايا" },
+      kose: ["الزاوية الخلفية اليسرى", "الزاوية الخلفية اليمنى", "الزاوية الأمامية اليمنى", "الزاوية الأمامية اليسرى"],
+      koselerleSec: "غطِّ المساحة داخل الزوايا",
+      geriAl: "تراجع",
+      yeniFoto: "صورة أخرى",
+      once: "قبل",
+      karsilastir: "قارن بين ما قبل وما بعد",
+      yuzeyTuru: "السطح المراد تغطيته",
+      tur: { tezgah: "سطح عمل", duvar: "جدار", zemin: "أرضية" },
+      kenar: { yatay: { boy: "عمق السطح (سم)", en: "عرض السطح (سم)" }, duvar: { boy: "ارتفاع السطح (سم)", en: "عرض السطح (سم)" } },
+      olcuNotu: "يُحسب مقياس العروق من هذا المقاس. المقاس التقديري للسطح:",
+      olcuHatasi: "اكتب رقمًا بين 5 و2000.",
+      digerKenar: "اكتب مقاس الحافة الأخرى",
+      cevir: "أدِر العروق",
+      aciklik: "سطوع الحجر",
+      teklif: "احسب بهذا اللوح وهذا المقاس",
+      tahmin: "الصورة تقديرية، فلا تعتمد على هذه المقاسات في الطلب. يختلف اللون حسب الشاشة والإضاءة.",
+    },
     ornekUyari: "نموذج خيالي: الشركة والألواح والدفعات والأسعار غير حقيقية، والنقوش مُولّدة بالحاسوب.",
     dilSecimi: "اللغة",
     stokBaslik: "الألواح المتوفرة",

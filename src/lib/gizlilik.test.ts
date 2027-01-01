@@ -57,6 +57,10 @@ const KANIT: Record<string, Record<SayfaDili, RegExp>> = {
     es: /fuera de la Unión Europea/,
     ar: /خارج الاتحاد الأوروبي/,
   },
+  "taş showroom'u: alıcının fotoğrafı saklanmaz": {
+    tr: /Saklanmaz, başka hizmete iletilmez ve ihracatçıya gönderilmez/, en: /not stored, not passed to another service and not sent to the exporter/, de: /nicht gespeichert, nicht an einen anderen Dienst weitergegeben/,
+    fr: /ni enregistrée, ni transmise à un autre service/, it: /Non viene conservata, né trasmessa a un altro servizio/, es: /No se guarda, no se transmite a otro servicio/, ar: /لا تُحفظ الصورة ولا تُنقل إلى خدمة أخرى/,
+  },
   "taş showroom'u: alıcı yalnız bildirim gününü görür": {
     tr: /Alıcıya yalnızca bildirim günü gösterilir/, en: /Buyers only see the day it was reported/, de: /Käufern wird nur der Tag der Mitteilung angezeigt/,
     fr: /Les acheteurs ne voient que le jour de la communication/, it: /Agli acquirenti viene mostrato solo il giorno della comunicazione/,
@@ -109,7 +113,8 @@ describe("gizlilik metni", () => {
       .map((f) => f.replaceAll("\\", "/"))
       .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && f !== "lib/hiz-siniri.ts")
       .filter((f) => /dagitikIzin\(|yardimciSinir\(/.test(readFileSync(join("src", f), "utf8")));
-    expect(dosyalar.sort()).toEqual(["app/api/chat/route.ts", "app/api/foto/route.ts", "app/api/servis-ozeti/route.ts", "app/api/tas-olcum/route.ts", "lib/ai/yardimci-sinir.ts", "modules/talep/sinir.ts"]);
+    expect(dosyalar.sort()).toEqual(["app/api/chat/route.ts", "app/api/foto/route.ts", "app/api/servis-ozeti/route.ts", "app/api/tas-olcum/route.ts",
+      "app/api/tas-yuzey/route.ts", "lib/ai/yardimci-sinir.ts", "modules/talep/sinir.ts"]);
   });
 
   it("eski yanlış ifadeler geri gelmez", () => {
