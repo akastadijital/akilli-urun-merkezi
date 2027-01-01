@@ -44,6 +44,10 @@ test("tanınmayan ya da bozuk bayi kodu: üreticinin normal sayfası", async ({ 
 test("3D bağlantısı paylaşılır: bayi ve sekme taşınır, dil taşınmaz", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: async (d: ShareData) => void ((window as unknown as { paylasilan: ShareData }).paylasilan = d) }));
   await page.goto("/p/pk-200?dil=tr&bayi=ornek-bayi");
-  await page.getByTestId("3d-paylas").click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { paylasilan?: ShareData }).paylasilan?.url)).toMatch(/\/p\/pk-200\?sekme=3d&bayi=ornek-bayi$/);
+  // Yavaş makinede sayfa etkileşimli olmadan yapılan tıklama boşa gider: paylaşılana kadar yeniden dokunulur.
+  await expect(async () => {
+    await page.getByTestId("3d-paylas").click();
+    const url = await page.evaluate(() => (window as unknown as { paylasilan?: ShareData }).paylasilan?.url);
+    expect(url).toMatch(/\/p\/pk-200\?sekme=3d&bayi=ornek-bayi$/);
+  }).toPass({ timeout: 10_000 });
 });
