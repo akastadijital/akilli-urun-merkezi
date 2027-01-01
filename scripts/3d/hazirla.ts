@@ -3,14 +3,20 @@
 //   agac <girdi.glb> [--derinlik 3]   (montaj ağacındaki adlar: etiket kuralı yazmak için)
 //   denetle <girdi.glb|.gltf> [--etiketler a,b,c]
 //   hazirla <girdi.glb|.gltf> <cikti.glb> [--etiketler a,b,c] [--sadelestir 0.5] [--hata 0.001] [--olcek 0.001] [--kurallar etiketler.json]
+//   golge <girdi.glb> <cikti.glb> [--tur doku|kose] [--blender <yol>]   (hazırlanmış modele kendi gölgesini işler)
+// golge: Blender gerekir; çıktı boyut ve parça denetiminden yine geçer. Yoğun CAD ağında gölge köşe renginde durur.
 // --kurallar: CAD montajından gelen modelde parça etiketini düğüm adlarından atar (src/modules/viewer3d/etiketle.ts).
 // --etiketler: veritabanındaki parts.tag listesi; modelde eksik olan etiket işlemi durdurur.
 // --olcek: modeli bu katsayıyla ölçekler (milimetre ile dışa aktarılmış CAD için 0.001; AR 1 birim = 1 m bekler).
 // Kaynak CAD/STEP ve ham müşteri dosyaları commit edilmez (musteriler/*/*/kaynak/); çıktı GLB yayınlanacak yere yazılır.
-import { readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { type Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
+import sharp from "sharp";
 import {
   AZAMI_BAYT,
   ciktiDenetle,
@@ -21,6 +27,7 @@ import {
   ozetCikar,
   UCGEN_UYARI,
 } from "../../src/modules/viewer3d/hazirlik";
+import { golgeyiYaz } from "../../src/modules/viewer3d/golge";
 import { type EtiketDosyasi, modeliEtiketle } from "../../src/modules/viewer3d/etiketle";
 
 // meshopt sıkıştırmalı girdi de okunur; çıktı sıkıştırmasız (quantize) yazılır.
@@ -114,6 +121,53 @@ function raporla(d: ModelDenetimi) {
   for (const h of d.hatalar) console.error(`HATA: ${h}`);
 }
 
+/** Bu üçgen sayısının üstünde gölge dokusu için gereken yeni UV kesikleri dosyayı büyütür; köşe rengi yeter. */
+const KOSE_UCGEN = 40_000;
+
+function blenderBul(): string {
+  const kok = "C:/Program Files/Blender Foundation";
+  const kurulu = existsSync(kok) ? readdirSync(kok).sort().reverse().map((d) => join(kok, d, "blender.exe")).filter(existsSync) : [];
+  return kurulu[0] ?? "blender";
+}
+
+async function golge(rest: string[], etiketler?: string[]) {
+  const [girdi, cikti] = rest;
+  if (!cikti?.endsWith(".glb")) cik("Kullanım: golge <girdi.glb> <cikti.glb>", 2);
+  const once = ozetCikar(await oku(girdi));
+  const tur = arg(rest, "tur") ?? (once.ucgen > KOSE_UCGEN ? "kose" : "doku");
+  if (tur !== "doku" && tur !== "kose") cik("--tur doku ya da kose olmalı.", 2);
+  const gecici = mkdtempSync(join(tmpdir(), "golge-"));
+  try {
+    const [ara, resim] = [join(gecici, "ara.glb"), join(gecici, "golge.png")];
+    const b = spawnSync(
+      arg(rest, "blender") ?? blenderBul(),
+      ["--background", "--factory-startup", "--python-exit-code", "1", "--python", "scripts/3d/golge-pisir.py", "--", resolve(girdi), ara, resim, resolve("public/3d/studyo.hdr"), tur],
+      { encoding: "utf8", maxBuffer: 64 * 1048576 },
+    );
+    if (b.error) cik(`Blender çalıştırılamadı (${b.error.message}). Yolunu --blender ile verin.`);
+    if (b.status !== 0 || !existsSync(ara)) cik(`Blender gölgeyi hesaplayamadı:\n${`${b.stdout}\n${b.stderr}`.trim().split("\n").slice(-15).join("\n")}`);
+    const doc = await io.read(ara);
+    if (tur === "doku") {
+      // İki kat büyük hesaplanıp küçültülür: kumlanma gider, dosya küçük kalır, gözle fark yoktur.
+      const jpeg = await sharp(resim).resize(1024, 1024, { kernel: "lanczos3" }).grayscale().jpeg({ quality: 70, mozjpeg: true }).toBuffer();
+      if (golgeyiYaz(doc, new Uint8Array(jpeg), "image/jpeg") === 0) cik("Gölge hiçbir parçaya yazılamadı.");
+    }
+    await modeliHazirla(doc);
+    const sonra = ozetCikar(doc);
+    if (once.parcalar.join() !== sonra.parcalar.join()) cik(`Parça listesi değişti (${once.parcalar.join(", ")} → ${sonra.parcalar.join(", ")}); dosya yazılmadı.`);
+    if (once.boyut!.some((v, i) => Math.abs(v - sonra.boyut![i]) > 0.0005)) cik("Makinenin ölçüsü değişti; dosya yazılmadı.");
+    const veri = await io.writeBinary(doc);
+    const son = ciktiDenetle(doc, veri.byteLength);
+    raporla(modelDenetle(doc, etiketler));
+    for (const h of son.hatalar) console.error(`HATA: ${h}`);
+    if (son.hatalar.length > 0) cik("Çıktı yayına uygun değil; dosya yazılmadı.");
+    writeFileSync(cikti, veri);
+    console.log(`\n${cikti}: gölge (${tur}) işlendi, ${mb(veri.byteLength)}. assets_3d.size_bytes = ${veri.byteLength}`);
+  } finally {
+    rmSync(gecici, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   const [komut, ...rest] = process.argv.slice(2);
   const etiketler = arg(rest, "etiketler")
@@ -178,8 +232,10 @@ async function main() {
     for (const h of son.hatalar) console.error(`HATA: ${h}`);
     if (son.hatalar.length > 0) cik(`\n${son.hatalar.length} hata: çıktı yayına uygun değil.`);
     console.log(`assets_3d.size_bytes = ${ciktiBayt}`);
+  } else if (komut === "golge") {
+    await golge(rest, etiketler);
   } else {
-    cik("Komut: agac | denetle | hazirla (başlık yorumuna bakın).", 2);
+    cik("Komut: agac | denetle | hazirla | golge (başlık yorumuna bakın).", 2);
   }
 }
 

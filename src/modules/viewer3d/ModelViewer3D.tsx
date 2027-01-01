@@ -7,6 +7,7 @@ import type { StokDurumu } from "../../lib/parca";
 import type { SayfaDili } from "../../lib/types";
 import { track } from "../olcum";
 import { TalepBaglantisi } from "../talep/TalepBaglantisi";
+import { yuzeyleriIsle } from "./yuzey-dokusu";
 import { ayirmaUygula, gorunurlukUygula, parcaCercevesi, sahneBul } from "./gorunurluk";
 import { KontrolCubugu } from "./KontrolCubugu";
 import type { Model3D } from "./katalog";
@@ -430,6 +431,7 @@ export function ModelViewer3D({
     const yuklendi = () => {
       setModelYuklendi(true);
       setGizlemeVar(sahneBul(el) !== null);
+      yuzeyleriIsle(el);
       // Kopya alınır: patlatılmış görünümde model-viewer kutuyu yeniden hesaplar, makinenin ölçüsü değişmez.
       const [b, m] = [el.getDimensions(), el.getBoundingBoxCenter()];
       setOlculer({ boyut: { x: b.x, y: b.y, z: b.z }, merkez: { x: m.x, y: m.y, z: m.z } });

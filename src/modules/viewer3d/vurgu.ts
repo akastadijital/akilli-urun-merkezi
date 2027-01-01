@@ -18,15 +18,27 @@ const RENK_SATIRI = "#include <color_fragment>";
 const MAVI = `${RENK_SATIRI}
 	diffuseColor.rgb = mix( vec3( 0.008, 0.07, 0.36 ), vec3( 0.2, 0.48, 1.0 ), sqrt( clamp( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0, 1.0 ) ) );`;
 
+/** Mavi boyanmadan önceki işlevler (yüzey dokusu, yuzey-dokusu.ts): mavi onların üstüne eklenir, kalkınca geri gelirler. */
+const onceki = new WeakMap<object, BoyaAlani>();
+
 function maviBoya(m: Malzeme, acik: boolean): void {
-  if (Object.hasOwn(m, "onBeforeCompile") === acik) return;
+  if (onceki.has(m) === acik) return;
   if (acik) {
-    m.onBeforeCompile = (s) => void (s.fragmentShader = s.fragmentShader.replace(RENK_SATIRI, MAVI));
-    m.customProgramCacheKey = () => "secili-parca";
+    const once: BoyaAlani = {};
+    if (Object.hasOwn(m, "onBeforeCompile")) once.onBeforeCompile = m.onBeforeCompile;
+    if (Object.hasOwn(m, "customProgramCacheKey")) once.customProgramCacheKey = m.customProgramCacheKey;
+    onceki.set(m, once);
+    m.onBeforeCompile = (s) => {
+      once.onBeforeCompile?.call(m, s);
+      s.fragmentShader = s.fragmentShader.replace(RENK_SATIRI, MAVI);
+    };
+    m.customProgramCacheKey = () => `secili-parca/${once.customProgramCacheKey?.call(m) ?? ""}`;
   } else {
-    // Malzemenin kendi (üst sınıftaki) boş işlevleri geri gelir.
+    // Malzemenin kendi (üst sınıftaki) boş işlevleri ya da yüzey dokusu geri gelir.
     delete m.onBeforeCompile;
     delete m.customProgramCacheKey;
+    Object.assign(m, onceki.get(m));
+    onceki.delete(m);
   }
   m.needsUpdate = true;
 }

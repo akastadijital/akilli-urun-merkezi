@@ -36,7 +36,7 @@ export interface Model3D {
 const ORNEK: Record<string, { glbUrl: string; boyut: number; gorsel: string; parts: { tag: PartTag; no: string; stok: Stok | null; label: Record<SayfaDili, string> }[] }> = {
   "pk-200": {
     glbUrl: "/3d/ornek-pk-200.glb",
-    boyut: 341560,
+    boyut: 501368,
     gorsel: "/3d/ornek-pk-200.webp",
     parts: [
       { tag: "basinc_sensoru", no: "200-PS-01", stok: { durum: "stokta", gun: 2, tarih: null }, label: { tr: "Basınç sensörü", en: "Pressure sensor", de: "Drucksensor", fr: "Capteur de pression", it: "Sensore di pressione", es: "Sensor de presión", ar: "مستشعر الضغط" } },

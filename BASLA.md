@@ -113,3 +113,6 @@ Yalnızca iki ortağın kullandığı iş aracıdır, müşteriye verilmez: mü�
 
 ## Bu dosyayı güncel tut (her Claude oturumuna kural)
 Ortağın yapması gereken yeni bir adım, komut, anahtar veya araç ortaya çıkarsa (yeni ortam değişkeni, yeni servis, yeni kurulum), işi bitirmeden **bu dosyayı güncelle** ve aynı PR'a koy. Amaç: bir Claude'a bu linki vermek yetsin.
+
+## 3D modele gölge işlemek (yalnız model hazırlayan için)
+Blender 5.x kurulu olmalı (blender.org). Komut: `npm run 3d -- golge <model.glb> <cikti.glb>`. Ayrıntı: `scripts/3d/README.md`.

@@ -5,12 +5,16 @@
 // bütün renkleri korunur: parça tek malzeme kalır (seçim malzeme adına bakar), renkler küçük bir palet dokusunda durur.
 import { crc32, deflateSync } from "node:zlib";
 import { type Document, type Material, type Primitive, TextureInfo } from "@gltf-transform/core";
+import { KHRMaterialsClearcoat } from "@gltf-transform/extensions";
 
 export const YUZEYLER = ["metal", "boya", "plastik", "kaucuk", "cam"] as const;
 export type Yuzey = (typeof YUZEYLER)[number];
 
 /** [metallik, pürüz] */
 const DEGER: Record<Yuzey, [number, number]> = { metal: [0.85, 0.36], boya: [0, 0.38], plastik: [0, 0.55], kaucuk: [0, 0.85], cam: [0, 0.08] };
+/** Boyanın üstündeki parlak vernik katı (KHR_materials_clearcoat). Tanımayan görüntüleyici boyayı verniksiz gösterir. */
+export const VERNIK = 0.5;
+export const VERNIK_PURUZ = 0.12;
 export const CAM_OPAKLIK = 0.22;
 
 /** Renk (doğrusal RGB) + yüzey. Aynı görünen iki yüzey palette tek hücredir. */
@@ -19,6 +23,8 @@ export interface Gorunus {
   opaklik: number;
   metal: number;
   puruz: number;
+  /** Vernik katının gücü (0 = yok) */
+  vernik: number;
 }
 
 /** Yüzey bilgisi hiç yazılmamış malzeme (glTF varsayılanı 1/1). */
@@ -37,9 +43,17 @@ export function gorunus(m: Material | null, yuzey?: Yuzey): Gorunus {
   const [r, g, b, a] = m?.getBaseColorFactor() ?? [0.5, 0.5, 0.5, 1];
   const renk: [number, number, number] = [r, g, b];
   const cadOpaklik = m?.getAlphaMode() === "BLEND" ? a : 1;
-  if (!yuzey && m && !yuzeysiz(m)) return { renk, opaklik: cadOpaklik, metal: m.getMetallicFactor(), puruz: m.getRoughnessFactor() };
-  const [metal, puruz] = DEGER[yuzey ?? yuzeyTahmini(renk)];
-  return { renk, opaklik: yuzey === "cam" ? Math.min(cadOpaklik, CAM_OPAKLIK) : cadOpaklik, metal, puruz };
+  if (!yuzey && m && !yuzeysiz(m)) return { renk, opaklik: cadOpaklik, metal: m.getMetallicFactor(), puruz: m.getRoughnessFactor(), vernik: 0 };
+  const tur = yuzey ?? yuzeyTahmini(renk);
+  const [metal, puruz] = DEGER[tur];
+  return { renk, opaklik: yuzey === "cam" ? Math.min(cadOpaklik, CAM_OPAKLIK) : cadOpaklik, metal, puruz, vernik: tur === "boya" ? VERNIK : 0 };
+}
+
+/** Vernik gücü yüzey dokusunun boş duran kırmızı kanalından okunur (ek doku yok); dokusuz malzemede düz değerdir. */
+export function vernikEkle(doc: Document, m: Material, guc: number, doku = false): void {
+  const v = doc.createExtension(KHRMaterialsClearcoat).createClearcoat().setClearcoatFactor(guc).setClearcoatRoughnessFactor(VERNIK_PURUZ);
+  if (doku) v.setClearcoatTexture(m.getMetallicRoughnessTexture());
+  m.setExtension("KHR_materials_clearcoat", v);
 }
 
 const srgb = (v: number) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(v, 1) ** (1 / 2.4) - 0.055));
@@ -72,7 +86,7 @@ function png(kenar: number, piksel: Uint8Array): Uint8Array<ArrayBuffer> {
 export function malzemeleriBoya(doc: Document, parcalar: ReadonlyMap<Material, ReadonlyMap<Primitive, Gorunus>>): string[] {
   const karisik: string[] = [];
   const palet = new Map<string, { sira: number; g: Gorunus }>();
-  const anahtar = (g: Gorunus) => [...g.renk.map(srgb), Math.round(g.metal * 255), Math.round(g.puruz * 255)].join();
+  const anahtar = (g: Gorunus) => [...g.renk.map(srgb), Math.round(g.metal * 255), Math.round(g.puruz * 255), g.vernik].join();
   const paletli: [Material, ReadonlyMap<Primitive, Gorunus>][] = [];
 
   for (const [m, yuzeyler] of parcalar) {
@@ -84,6 +98,7 @@ export function malzemeleriBoya(doc: Document, parcalar: ReadonlyMap<Material, R
     if (new Set(hepsi.map(anahtar)).size === 1) {
       const [g] = hepsi;
       m.setBaseColorFactor([...g.renk, opaklik]).setMetallicFactor(g.metal).setRoughnessFactor(g.puruz);
+      if (g.vernik > 0 && opaklik === 1) vernikEkle(doc, m, g.vernik);
       continue;
     }
     m.setBaseColorFactor([1, 1, 1, opaklik]).setMetallicFactor(1).setRoughnessFactor(1);
@@ -97,7 +112,7 @@ export function malzemeleriBoya(doc: Document, parcalar: ReadonlyMap<Material, R
   const yuzey = new Uint8Array(kenar * kenar * 3);
   for (const { sira, g } of palet.values()) {
     renk.set(g.renk.map(srgb), sira * 3);
-    yuzey.set([255, Math.round(g.puruz * 255), Math.round(g.metal * 255)], sira * 3); // glTF: G = pürüz, B = metallik
+    yuzey.set([Math.round(g.vernik * 255), Math.round(g.puruz * 255), Math.round(g.metal * 255)], sira * 3); // glTF: G = pürüz, B = metallik; R = vernik
   }
   const renkDokusu = doc.createTexture("palet_renk").setMimeType("image/png").setImage(png(kenar, renk));
   const yuzeyDokusu = doc.createTexture("palet_yuzey").setMimeType("image/png").setImage(png(kenar, yuzey));
@@ -108,6 +123,11 @@ export function malzemeleriBoya(doc: Document, parcalar: ReadonlyMap<Material, R
     // Hücreler tek piksel: yumuşatma ve küçültme komşu rengi karıştırır.
     for (const t of [m.getBaseColorTextureInfo(), m.getMetallicRoughnessTextureInfo()]) {
       t?.setMinFilter(TextureInfo.MinFilter.NEAREST).setMagFilter(TextureInfo.MagFilter.NEAREST).setWrapS(TextureInfo.WrapMode.CLAMP_TO_EDGE).setWrapT(TextureInfo.WrapMode.CLAMP_TO_EDGE);
+    }
+    if (m.getAlphaMode() === "OPAQUE" && [...yuzeyler.values()].some((g) => g.vernik > 0)) {
+      vernikEkle(doc, m, 1, true);
+      const bilgi = m.getExtension<import("@gltf-transform/extensions").Clearcoat>("KHR_materials_clearcoat")!.getClearcoatTextureInfo()!;
+      bilgi.setMinFilter(TextureInfo.MinFilter.NEAREST).setMagFilter(TextureInfo.MagFilter.NEAREST).setWrapS(TextureInfo.WrapMode.CLAMP_TO_EDGE).setWrapT(TextureInfo.WrapMode.CLAMP_TO_EDGE);
     }
     for (const [p, g] of yuzeyler) {
       const { sira } = palet.get(anahtar(g))!;
