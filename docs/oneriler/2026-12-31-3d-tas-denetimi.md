@@ -16,7 +16,7 @@ Denetimin kararı REDDEDİLDİ idi. Her bulgu önce kodda doğrulandı; geçersi
 | 10 | Orta | **İnsan bekliyor** | AR gerçek telefonda denenmedi. Deneme listesi hazır, satırları boş; site "destekleyen telefonlarda" der | `docs/ar-telefon-denemesi.md` | #366 |
 | 11 | Orta | Düzeldi | Yalnız 3D sayfa 375px'te uçtan uca sınanır | `e2e/urun-sayfasi.spec.ts` (`/p/pk-200-3d`) | #365 |
 | 12 | Orta | Kısmen; **insan bekliyor** | Çeviri denetçisi arayüz metinlerine de bakar; `src/modules/tas/metin.ts` üzerinde koştu (kritik yok). Arapçayı ana dil konuşuru okumadı, liste hazır | `.claude/agents/ceviri-denetleyici.md`; `docs/tas-arapca-kontrol.md` | #366, #367 |
-| 13 | Önemli | Düzeldi; **TEST'e yüklenmedi** | PK-200 Rev. 1.2: "Günlük temizlik" riskli; E-12 ve E-07 çözümleri bölümün bütün şartlarını taşır. Paket denetimi bu iki hatayı artık uyarır | `src/lib/manual/emniyet-sarti.ts`; `emniyet-sarti.test.ts` | #366 |
+| 13 | Önemli | Düzeldi; TEST'te yayında (2027-01-01) | PK-200 Rev. 1.2: "Günlük temizlik" riskli; E-12 ve E-07 çözümleri bölümün bütün şartlarını taşır. Paket denetimi bu iki hatayı artık uyarır | `src/lib/manual/emniyet-sarti.ts`; `emniyet-sarti.test.ts` | #366 |
 | 14 | Önemli | Düzeldi | Onayda ölçü ve üç yönden görünüm gösterilir; gerçek makineyle karşılaştırma zorunlu ve kayıtlı. "Yanlış olamaz" kararı düzeltildi | `src/modules/viewer3d/UcGorunum.tsx`; `tests/db/3d-onay.test.ts` "…ölçüsü doğrulanmamış onay reddedilir" | #365 |
 | 15 | Küçük | Düzeldi | Etiket adedi stok kadar (lot başına en çok 200) | `src/modules/tas/etiket.ts`; `etiketler.test.tsx` | #367 |
 
@@ -35,7 +35,7 @@ Kural depodaki 11 pakette koştu: 568 bölümde yanlış alarm 0. Hata kodu kura
 - Aynı anda yazma (satır kilidi) gerçek eşzamanlılıkla sınanmadı.
 - Paket denetimi emniyet şartının varlığına bakar, adımların sırasına bakmaz.
 
-## Rev. 1.2'yi TEST'e yükleme
+## Rev. 1.2'yi TEST'e yükleme (2027-01-01'de yapıldı)
 SQL üretilir, SQL Editor'da çalıştırılır; komut veritabanına dokunmaz. Her dil için (tr/en/de; revizyonlar `Rev. 1.2 (ÖRNEK)`, `(EXAMPLE)`, `(BEISPIEL)`):
 
 ```powershell

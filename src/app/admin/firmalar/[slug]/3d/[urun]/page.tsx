@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { urun3d } from "@/modules/panel/model3d";
 import { Yok } from "../../../../_panel/Parcalar";
 import { ACIKLAMA, BAGLANTI, H1, H2, SAYFA, SOLUK, YER_TUTUCU, YUZEY } from "../../../../_panel/stil";
-import { OnayFormu, Onizleme, ParcaBilgiFormu, ParcaFormu, TanimaFormu, YuklemeFormu } from "./Formlar";
+import { OnayBolumu, Onizleme, ParcaBilgiFormu, ParcaFormu, TanimaFormu, YuklemeFormu } from "./Formlar";
 
 export const metadata: Metadata = { title: "Panel · 3D model", robots: { index: false, follow: false } };
 
@@ -98,19 +98,18 @@ async function Icerik({ params }: { params: Params }) {
             </p>
           )}
           {v.ozet === null && <p className="text-sm font-medium">3D değiştirmek için 20270109090000_core_3d_onay migration&apos;ı uygulanmalı.</p>}
-          <YuklemeFormu firma={v.urun.firma} urun={v.urun.slug} modelVar={Boolean(v.model)} />
-          {v.ozet && gosterilen && v.urun.durum !== "archived" && (v.taslak || !v.onay || v.urun.durum === "draft") && (
-            <OnayFormu
-              key={v.ozet}
-              firma={v.urun.firma}
-              urun={v.urun.slug}
-              ozet={v.ozet}
-              adres={gosterilen.adres}
-              parcalar={v.parcalar}
-              taslakUrun={v.urun.durum === "draft"}
-              taslakVar={v.taslak !== null}
-            />
-          )}
+          <YuklemeFormu firma={v.urun.firma} urun={v.urun.slug} modelVar={Boolean(v.model)} taslakVar={v.taslak !== null} />
+          <OnayBolumu
+            firma={v.urun.firma}
+            urun={v.urun.slug}
+            icerik={
+              v.ozet && gosterilen && v.urun.durum !== "archived" && (v.taslak || !v.onay || v.urun.durum === "draft")
+                ? { ozet: v.ozet, adres: gosterilen.adres, parcalar: v.parcalar }
+                : null
+            }
+            taslakUrun={v.urun.durum === "draft"}
+            taslakVar={v.taslak !== null}
+          />
           <div>
             <h2 className={H2}>Parçalar ({v.parcalar.length})</h2>
             {v.parcalar.length === 0 ? (
