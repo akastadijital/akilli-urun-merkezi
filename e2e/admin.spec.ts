@@ -180,7 +180,7 @@ test("/admin/firmalar/<firma>/3d/<ürün>: önizleme, parçalar ve yükleme form
   await onay.getByLabel("Onay tarihi").fill("2026-12-30");
   await onay.getByLabel("Kanıt", { exact: true }).fill("Ayşe'nin e-postası, firma klasöründe");
   await onay.getByRole("button", { name: "Onayı kaydet ve yayınla" }).click();
-  await expect(onay.locator("form").getByRole("status")).toContainText("Sunucu anahtarı yok");
+  await expect(page.getByTestId("3d-onay-sonucu")).toContainText("Sunucu anahtarı yok");
   // Panel önizlemesi ölçüm olayı göndermez.
   expect(olaylar).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

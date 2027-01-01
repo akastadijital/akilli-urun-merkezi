@@ -2,7 +2,7 @@
 // Panel "3D model": GLB yükle (sunucu denetler, hata varsa yüklenmez), ürün sayfasından kaldır, modeldeki parçaları
 // parça listesine ekle. Önizleme ürün sayfasındaki görüntüleyicinin aynısıdır (ölçüm olayı gönderilmez).
 import { KanitAlanlari } from "@/app/admin/kurulum/_bilesen/KanitAlanlari";
-import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ModelViewer3D } from "@/modules/viewer3d/ModelViewer3D";
 import { UcGorunum } from "@/modules/viewer3d/UcGorunum";
 import type { Model3D } from "@/modules/viewer3d/katalog";
@@ -28,7 +28,7 @@ function gonderici(gonder: (fd: FormData) => void) {
   };
 }
 
-export function YuklemeFormu({ firma, urun, modelVar }: { firma: string; urun: string; modelVar: boolean }) {
+export function YuklemeFormu({ firma, urun, modelVar, taslakVar }: { firma: string; urun: string; modelVar: boolean; taslakVar: boolean }) {
   const [durum, gonder, bekliyor] = useActionState(modelYukle, BOS_Y);
   const [kDurum, kaldir, kBekliyor] = useActionState(modelKaldir, BOS_Y);
   const id = useId();
@@ -58,8 +58,8 @@ export function YuklemeFormu({ firma, urun, modelVar }: { firma: string; urun: s
               ))}
             </ul>
           )}
-          {durum.adim === "tamam" && <p>Taslağa alındı: {durum.ozet}. Yayınlamak için üretici onayını kaydedin.</p>}
-          {durum.adim !== "bos" && durum.uyarilar.length > 0 && (
+          {durum.adim === "tamam" && taslakVar && <p>Taslağa alındı: {durum.ozet}. Yayınlamak için üretici onayını kaydedin.</p>}
+          {(durum.adim === "hata" || (durum.adim === "tamam" && taslakVar)) && durum.uyarilar.length > 0 && (
             <ul className={`mt-1 list-disc pl-5 ${UYARI}`}>
               {durum.uyarilar.map((h) => (
                 <li key={h} className="break-words">{h}</li>
@@ -232,10 +232,42 @@ export function TanimaFormu({ firma, urun, etiketler, hazir }: { firma: string; 
   );
 }
 
+interface OnayIcerigi {
+  ozet: string;
+  adres: string;
+  parcalar: ParcaSatiri[];
+}
+
+type OnaySonucu = { islem: "onay" | "sil"; durum: ParcaBilgiDurumu };
+
+/** Kayıt ya da silme başarılı olunca form sayfadan kalkar. Sonuç bu yüzden formun dışında durur ve odağı alır. */
+export function OnayBolumu({ firma, urun, icerik, taslakUrun, taslakVar }: { firma: string; urun: string; icerik: OnayIcerigi | null; taslakUrun: boolean; taslakVar: boolean }) {
+  const [sonuc, gonder, bekliyor] = useActionState<OnaySonucu, FormData>(
+    async (_onceki, fd) => {
+      const islem = fd.get("islem") === "sil" ? "sil" : "onay";
+      return { islem, durum: await (islem === "sil" ? taslakSil : modelOnayla)(BOS_B, fd) };
+    },
+    { islem: "onay", durum: BOS_B },
+  );
+  const mesaj = useRef<HTMLParagraphElement>(null);
+  const { islem, durum } = sonuc;
+  // Sonradan yeni bir taslak gelirse eski "kaydedildi" yazısı ona ait sanılmasın.
+  const tamam = durum.adim === "tamam" && !taslakVar;
+  useEffect(() => {
+    if (tamam) mesaj.current?.focus();
+  }, [tamam, sonuc]);
+  return (
+    <div>
+      {icerik && <OnayFormu key={icerik.ozet} firma={firma} urun={urun} {...icerik} taslakUrun={taslakUrun} taslakVar={taslakVar} gonder={gonder} bekliyor={bekliyor} />}
+      <p ref={mesaj} role="status" tabIndex={-1} data-testid="3d-onay-sonucu" className="text-sm font-medium">
+        {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : tamam ? (islem === "sil" ? "Taslak silindi." : "Onay kaydedildi.") : null}
+      </p>
+    </div>
+  );
+}
+
 /** Üretici onayı: gösterilen içerik (model, ölçü, parçalar) kanıtla onaylanır ve birlikte yayınlanır. */
-export function OnayFormu({ firma, urun, ozet, adres, parcalar, taslakUrun, taslakVar }: { firma: string; urun: string; ozet: string; adres: string; parcalar: ParcaSatiri[]; taslakUrun: boolean; taslakVar: boolean }) {
-  const [durum, gonder, bekliyor] = useActionState<ParcaBilgiDurumu, FormData>(modelOnayla, BOS_B);
-  const [sDurum, sil, sBekliyor] = useActionState<ParcaBilgiDurumu, FormData>(taslakSil, BOS_B);
+function OnayFormu({ firma, urun, ozet, adres, parcalar, taslakUrun, taslakVar, gonder, bekliyor }: OnayIcerigi & { firma: string; urun: string; taslakUrun: boolean; taslakVar: boolean; gonder: (fd: FormData) => void; bekliyor: boolean }) {
   return (
     <div data-testid="3d-onay-formu">
       <h2 className={H2}>Üretici onayı</h2>
@@ -286,24 +318,21 @@ export function OnayFormu({ firma, urun, ozet, adres, parcalar, taslakUrun, tasl
             {bekliyor ? "Yayınlanıyor…" : "Onayı kaydet ve yayınla"}
           </button>
         </div>
-        <p role="status" className="text-sm">
-          {durum.adim === "hata" ? <span className={HATA}>{durum.neden}</span> : durum.adim === "tamam" ? "Onay kaydedildi." : null}
-        </p>
       </form>
       {taslakVar && (
         <form
-          aria-busy={sBekliyor}
+          aria-busy={bekliyor}
           onSubmit={(e) => {
-            if (window.confirm("Onay bekleyen 3D değişikliği silinsin mi? Yayındaki 3D aynen kalır.")) gonderici(sil)(e);
+            if (window.confirm("Onay bekleyen 3D değişikliği silinsin mi? Yayındaki 3D aynen kalır.")) gonderici(gonder)(e);
             else e.preventDefault();
           }}
         >
+          <input type="hidden" name="islem" value="sil" />
           <input type="hidden" name="firma" value={firma} />
           <input type="hidden" name="urun" value={urun} />
-          <button type="submit" disabled={sBekliyor} className={IKINCIL_DUGME}>
+          <button type="submit" disabled={bekliyor} className={IKINCIL_DUGME}>
             Taslağı sil
           </button>
-          {sDurum.adim === "hata" && <p className={`mt-1 text-sm ${HATA}`}>{sDurum.neden}</p>}
         </form>
       )}
     </div>
