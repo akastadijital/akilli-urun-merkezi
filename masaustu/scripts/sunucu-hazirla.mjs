@@ -47,8 +47,8 @@ cpSync(join(kok, ".next", "static"), join(sunucu, ".next", "static"), { recursiv
 if (existsSync(join(kok, "public"))) {
   cpSync(join(kok, "public"), join(sunucu, "public"), { recursive: true });
 }
-// Parca tanima modeli (npm run parca-model); yoksa ozellik kapali kalir.
-if (existsSync(join(kok, "model", "parca-tanima.onnx"))) cpSync(join(kok, "model"), join(sunucu, "model"), { recursive: true });
+// Parca tanima ve yuzey ayirma modelleri (npm run parca-model); yoksa ozellik kapali kalir.
+if (existsSync(join(kok, "model"))) cpSync(join(kok, "model"), join(sunucu, "model"), { recursive: true });
 // Gizli anahtar paketlenmesin: yalnizca dosya adlarina bakilir, icerik okunmaz.
 if (readdirSync(sunucu).some((ad) => ad.startsWith(".env"))) {
   console.error("sunucu/ içinde .env dosyası var; derleme durduruldu.");

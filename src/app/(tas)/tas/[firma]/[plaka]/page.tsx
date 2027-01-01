@@ -8,7 +8,7 @@ import { type Gorunum, PlakaEkrani } from "@/modules/tas/bilesen/PlakaEkrani";
 import { TeklifYok } from "@/modules/tas/bilesen/TeklifOzeti";
 import { MEKAN_ADLARI } from "@/modules/tas/mekan";
 import { dilSec } from "@/modules/tas/metin";
-import { plakaOku } from "@/modules/tas/depo";
+import { firmaOku, plakaOku } from "@/modules/tas/depo";
 import { dizilimMi, teklifCoz } from "@/modules/tas/teklif";
 
 type Ozellik = PageProps<"/tas/[firma]/[plaka]">;
@@ -37,6 +37,7 @@ async function Icerik({ params, searchParams }: Ozellik) {
   if (!f || !p) notFound();
   const { dil, elle } = dilSec(q.dil, h.get("accept-language"));
   if (p.arsiv) return <TeklifYok firma={f} dil={dil} elle={elle} satildi />;
+  const stok = await firmaOku(firma);
   const secim = teklifCoz({ ...q, plaka: p.id });
   return (
     <PlakaEkrani
@@ -45,6 +46,7 @@ async function Icerik({ params, searchParams }: Ozellik) {
       dil={dil}
       elle={elle}
       secim={secim}
+      stoktakiler={stok?.plakalar ?? []}
       gorunum={(MEKAN_ADLARI as readonly unknown[]).includes(q.gorunum) ? (q.gorunum as Gorunum) : "plaka"}
       dizilim={p.kelebek && dizilimMi(q.dizilim) ? q.dizilim : "duz"}
     />

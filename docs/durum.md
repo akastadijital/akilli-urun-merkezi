@@ -22,6 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
+| A | Taş showroom'u ve 3D/AR gerçekçiliği, aşama 1: alıcının kendi fotoğrafında plaka | a/tas-kendi-mekan | `src/modules/tas`, `src/modules/yuzey`, `/api/tas-yuzey`, `model-indir.mjs` | 2027-01-01 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

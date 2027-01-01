@@ -11,7 +11,7 @@ import { IKINCIL } from "./ortak";
 type Olay = "open" | "summary" | "whatsapp" | "email";
 
 /** Sekme boyunca aynı rastgele numara; saklama kapalıysa her olayda yenisi. */
-function oturum(): string {
+export function oturum(): string {
   const yeni = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
   try {
     const eski = sessionStorage.getItem("tas_sid");

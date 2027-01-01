@@ -114,9 +114,9 @@ export function haritaCikar(sahne: Resim, yuzeyler: TasYuzeyi[]): Harita {
 }
 
 /** Dokunun yarıya indirilmiş kopyaları: uzak yüzeyde damar titremesin. */
-export function dokuKatlari(doku: Resim): Resim[] {
+export function dokuKatlari(doku: Resim, adet = 5): Resim[] {
   const katlar = [doku];
-  while (katlar.length < 5) {
+  while (katlar.length < adet) {
     const o = katlar[katlar.length - 1];
     const g = o.width >> 1, y = o.height >> 1;
     if (g < 8 || y < 8) break;
@@ -131,7 +131,7 @@ export function dokuKatlari(doku: Resim): Resim[] {
   return katlar;
 }
 
-const dogrusal = Float32Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
+export const dogrusal = Float32Array.from({ length: 256 }, (_, i) => (i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
 const isiktan = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2 * TAVAN);
 const ADIM = 1024;
 // Ton eğrisi: orta tonlar değişmez (taşın rengi kaymaz), parlak yerler yumuşak doyar.
@@ -140,7 +140,7 @@ const ton = Uint8Array.from({ length: TAVAN * 2 * ADIM + 1 }, (_, i) => {
   const t = x <= 0.6 ? x : 0.6 + 0.4 * Math.tanh((x - 0.6) / 0.4);
   return Math.round(255 * (t <= 0.0031308 ? 12.92 * t : 1.055 * t ** (1 / 2.4) - 0.055));
 });
-const kodla = (x: number) => ton[Math.min(ton.length - 1, (x * ADIM + 0.5) | 0)];
+export const kodla = (x: number) => ton[Math.min(ton.length - 1, (x * ADIM + 0.5) | 0)];
 
 export function boya(
   cikti: Uint8ClampedArray,

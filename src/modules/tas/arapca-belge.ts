@@ -27,11 +27,14 @@ const SUPHE: Record<string, string> = {
   "dizilim.ikili": 'EMİN DEĞİLİZ: "متناظر (Bookmatch)" taş sektöründe kullanılan karşılık mı?',
 };
 
+const icice = (v: object, yer: string): [string, string][] =>
+  Object.entries(v).flatMap(([a, x]): [string, string][] => (typeof x === "string" ? [[`${yer}.${a}`, x]] : icice(x as object, `${yer}.${a}`)));
+
 function satirlar(d: TasDili): [string, string][] {
   const m = METIN[d];
   return Object.entries(m).flatMap(([k, v]): [string, string][] => {
     if (typeof v === "string") return [[k, v]];
-    if (typeof v === "object") return Object.entries(v as Record<string, string>).map(([a, x]) => [`${k}.${a}`, x]);
+    if (typeof v === "object") return icice(v, k);
     const l = ornek[k as keyof typeof ornek](m, d);
     return l.map((x, i) => [l.length > 1 ? `${k}.${i + 1}` : k, x]);
   });

@@ -6,6 +6,54 @@ Tablo `src/modules/tas/metin.ts` dosyasından üretilir, metin sütunları elle 
 
 | Anahtar | TR | AR | Doğru mu? | Not |
 | --- | --- | --- | --- | --- |
+| foto.ac | Kendi mekânınızda görün | شاهد الحجر في مكانك |  |  |
+| foto.baslik | Kendi mekânınızda | في مكانك |  |  |
+| foto.ipuclari.0 | Tezgâhın, duvarın ya da zeminin tamamı karede olsun. | اجعل سطح العمل أو الجدار أو الأرضية كاملًا داخل الصورة. |  |  |
+| foto.ipuclari.1 | Işıkları açın, flaş kullanmayın. | أشعل الأضواء ولا تستخدم الفلاش. |  |  |
+| foto.ipuclari.2 | Hafif yandan ve yukarıdan çekin. | صوّر من الأعلى قليلًا ومن جانب واحد. |  |  |
+| foto.cek | Fotoğraf çekin | التقط صورة |  |  |
+| foto.galeri | Galeriden seçin | اختر من المعرض |  |  |
+| foto.gizlilik | Fotoğrafın küçültülmüş kopyası yalnızca yüzeyi bulmak için sunucumuza gider ve orada saklanmaz. Karede insan ya da belge olmasın. | تُرسل نسخة مصغّرة من الصورة إلى خادمنا للعثور على السطح فقط ولا تُحفظ هناك. لا تصوّر أشخاصًا أو مستندات. |  |  |
+| foto.fotografiniz | Fotoğrafınız | صورتك |  |  |
+| foto.dokun | Taşla kaplanacak yüzeye dokunun. | المس السطح الذي تريد تغطيته بالحجر. |  |  |
+| foto.ekleNotu | Eksik kalan yere dokunun ya da parmağınızla boyayın. | المس الجزء الناقص أو لوّنه بإصبعك. |  |  |
+| foto.cikarNotu | Taş olmaması gereken yere dokunun ya da parmağınızla silin. | المس الجزء الذي لا يجب أن يكون حجرًا أو امسحه بإصبعك. |  |  |
+| foto.koseNotu | Dört köşeyi yüzeyin köşelerine taşıyın. Renkli kenar, aşağıda ölçüsünü yazdığınız kenardır. | انقل النقاط الأربع إلى زوايا السطح. الحافة الملوّنة هي التي تكتب مقاسها في الأسفل. |  |  |
+| foto.araniyor | Yüzey aranıyor… | جارٍ البحث عن السطح… |  |  |
+| foto.bulunamadi | Yüzey bulunamadı. Başka bir yerine dokunun, parmağınızla boyayın ya da “Köşeler” ile işaretleyin. | لم يُعثر على السطح. المس موضعًا آخر أو لوّنه بإصبعك أو حدّده باستخدام «الزوايا». |  |  |
+| foto.acilamadi | Fotoğraf açılamadı. Başka bir fotoğraf seçin. | تعذّر فتح الصورة. اختر صورة أخرى. |  |  |
+| foto.koseHatasi | Köşeler üst üste ya da çapraz duruyor. “Köşeler” ile düzeltin. | الزوايا متداخلة أو متقاطعة. صحّحها باستخدام «الزوايا». |  |  |
+| foto.uyari.karanlik | Fotoğraf karanlık; taş gerçekte göründüğünden farklı çıkabilir. Işıkları açıp yeniden çekin. | الصورة مظلمة، وقد يبدو الحجر مختلفًا في الواقع. أشعل الأضواء والتقطها من جديد. |  |  |
+| foto.uyari.bulanik | Fotoğraf bulanık görünüyor. Telefonu sabit tutup yeniden çekin. | تبدو الصورة غير واضحة. ثبّت الهاتف والتقطها من جديد. |  |  |
+| foto.araclar | Araçlar | الأدوات |  |  |
+| foto.arac.bak | Karşılaştır | مقارنة |  |  |
+| foto.arac.ekle | Ekle | إضافة |  |  |
+| foto.arac.cikar | Çıkar | إزالة |  |  |
+| foto.arac.kose | Köşeler | الزوايا |  |  |
+| foto.kose.0 | Sol arka köşe | الزاوية الخلفية اليسرى |  |  |
+| foto.kose.1 | Sağ arka köşe | الزاوية الخلفية اليمنى |  |  |
+| foto.kose.2 | Sağ ön köşe | الزاوية الأمامية اليمنى |  |  |
+| foto.kose.3 | Sol ön köşe | الزاوية الأمامية اليسرى |  |  |
+| foto.koselerleSec | Köşelerin içini kapla | غطِّ المساحة داخل الزوايا |  |  |
+| foto.geriAl | Geri al | تراجع |  |  |
+| foto.yeniFoto | Başka fotoğraf | صورة أخرى |  |  |
+| foto.once | Önceki hâli | قبل |  |  |
+| foto.karsilastir | Önceki ve sonraki hâli karşılaştır | قارن بين ما قبل وما بعد |  |  |
+| foto.yuzeyTuru | Kaplanacak yüzey | السطح المراد تغطيته |  |  |
+| foto.tur.tezgah | Tezgâh | سطح عمل |  |  |
+| foto.tur.duvar | Duvar | جدار |  |  |
+| foto.tur.zemin | Zemin | أرضية |  |  |
+| foto.kenar.yatay.boy | Yüzeyin derinliği (cm) | عمق السطح (سم) |  |  |
+| foto.kenar.yatay.en | Yüzeyin genişliği (cm) | عرض السطح (سم) |  |  |
+| foto.kenar.duvar.boy | Yüzeyin yüksekliği (cm) | ارتفاع السطح (سم) |  |  |
+| foto.kenar.duvar.en | Yüzeyin genişliği (cm) | عرض السطح (سم) |  |  |
+| foto.olcuNotu | Damarların ölçeği bu ölçüden hesaplanır. Yüzeyin tahmini boyutu: | يُحسب مقياس العروق من هذا المقاس. المقاس التقديري للسطح: |  |  |
+| foto.olcuHatasi | 5 ile 2000 arasında bir sayı yazın. | اكتب رقمًا بين 5 و2000. |  |  |
+| foto.digerKenar | Diğer kenarın ölçüsünü yaz | اكتب مقاس الحافة الأخرى |  |  |
+| foto.cevir | Damarı çevir | أدِر العروق |  |  |
+| foto.aciklik | Taşın açıklığı | سطوع الحجر |  |  |
+| foto.teklif | Bu plaka ve ölçüyle hesapla | احسب بهذا اللوح وهذا المقاس |  |  |
+| foto.tahmin | Görüntü tahminidir; ölçüler sipariş için kullanılamaz. Renk ekrana ve ışığa göre değişir. | الصورة تقديرية، ولا تُستخدم المقاسات للطلب. يختلف اللون حسب الشاشة والإضاءة. |  |  |
 | ornekUyari | Kurgusal örnek: firma, plakalar, lotlar ve fiyatlar gerçek değildir. Dokular bilgisayarda üretildi. | نموذج خيالي: الشركة والألواح والدفعات والأسعار غير حقيقية، والنقوش مُولّدة بالحاسوب. |  |  |
 | dilSecimi | Dil | اللغة |  |  |
 | stokBaslik | Stoktaki plakalar | الألواح المتوفرة |  |  |

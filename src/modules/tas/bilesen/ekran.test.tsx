@@ -1,12 +1,14 @@
 // Alıcı ekranlarının sunucuda çizilen hâli: hangi düğme çıkar, eski bilgi görünür mü.
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { METIN } from "../metin";
 import { ORNEK_FIRMA } from "../ornek";
 import { teklifKur, type TeklifSecimi } from "../teklif";
 import type { TasDili, TasFirmasi } from "../tip";
 import { PlakaEkrani } from "./PlakaEkrani";
 import { TeklifOzeti } from "./TeklifOzeti";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 
 const p = ORNEK_FIRMA.plakalar[0];
 const secim: TeklifSecimi = { plaka: p.id, dizilim: "duz", fire: 10, olcu: { m2: 10 } };
