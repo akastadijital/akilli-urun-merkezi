@@ -321,13 +321,17 @@ function sadelestirici(oran: number, hata: number) {
 
 /**
  * Taban y = 0'a, orta x = z = 0'a gelir. CAD başlangıç noktası makinenin içinde olabilir: iPhone AR'da makine zemine
- * gömülü ya da havada dururdu. Zaten yerindeki modele dokunulmaz.
+ * gömülü ya da havada, dokunulan yerden uzakta dururdu. Zaten yerindeki modele dokunulmaz.
  */
 function yereOturt(doc: Document): void {
   for (const scene of doc.getRoot().listScenes()) {
     const { min, max } = getBounds(scene);
     const kay = [-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2];
-    if (!kay.every(Number.isFinite) || (Math.abs(kay[1]) < 0.001 && Math.hypot(kay[0], kay[2]) < 0.05)) continue;
+    if (!kay.every(Number.isFinite)) continue;
+    // Yatayda küçük sapma olağandır (yana çıkan pano, kol); ancak modelin dörtte birini aşarsa ortalanır.
+    for (const e of [0, 2]) if (Math.abs(kay[e]) < (max[e] - min[e]) / 4) kay[e] = 0;
+    if (Math.abs(kay[1]) < 0.001) kay[1] = 0;
+    if (kay.every((v) => v === 0)) continue;
     for (const n of scene.listChildren()) n.setTranslation(n.getTranslation().map((v, i) => v + kay[i]) as [number, number, number]);
   }
 }
