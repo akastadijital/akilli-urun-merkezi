@@ -133,7 +133,7 @@ describe("depodaki gerçek test sorularının hiçbiri sohbet sayılmaz", async 
     for (const ad of readdirSync(d)) {
       const y = join(d, ad);
       if (statSync(y).isDirectory()) gez(y);
-      else if (/^test-sorulari.*\.json$/.test(ad)) dosyalar.push(y);
+      else if (/^test-sorulari.*\.json$/.test(ad) && !ad.includes("-kapali.")) dosyalar.push(y);
     }
   };
   gez("musteriler");

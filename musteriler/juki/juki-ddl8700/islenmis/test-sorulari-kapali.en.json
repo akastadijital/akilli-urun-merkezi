@@ -1,0 +1,327 @@
+[
+ {
+  "soru": "seam comes out all gathered up and wrinkly on thin fabric, is there something i can tilt or adjust underneath",
+  "beklenenSayfa": 19,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Transport milini tornavidayla ayarlatıyor; kılavuz önce gücün kapatılmasını ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 19,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 14,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 16,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 17,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 18,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 20,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 21,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 9,
+     "metin": "To protect against possible personal injury due to abrupt start of the machine, be sure to start the following work after turning the power off and a lapse of 5 minutes or more."
+    }
+   ]
+  ],
+  "dogruCevap": "Transport dişlisinin önü yukarı gelecek şekilde eğimi ayarlanır: güç kapatılır, tespit vidası gevşetilir, transport mili tornavidayla ok yönünde 90° çevrilir. Ters yön (ön aşağı) büzülme için değil, kumaşın eşit gitmemesi içindir. Eğim değişince dişli yüksekliği de değişir, sonradan yükseklik kontrol edilmelidir."
+ },
+ {
+  "soru": "my bobbins fill up fat at the bottom and skinny at the top, how do i even that out",
+  "beklenenSayfa": 10,
+  "anahtar": [],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Kılavuz masura sarma ayarı için yaralanma uyarısı yazmaz.",
+  "dogruCevap": "Masura ipliği tansiyonunun yüksekliği ayarlanır: el çarkı çıkarılır, 5 numaralı vida gevşetilir, altta fazla sarım varsa iplik tansiyon diski D yönüne kaydırılır (üstte fazlaysa E yönüne), sonra 5 numaralı vida sıkılır. Standart konumda masuranın ortası tansiyon diskinin ortasıyla aynı yüksekliktedir."
+ },
+ {
+  "soru": "getting little oil stains on the finished shirts, where do i turn it down",
+  "beklenenSayfa": 13,
+  "kabulSayfalar": [
+   14
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Yağ miktarı dönen çağanozun altında kâğıtla kontrol edilir; kılavuz çok dikkatli olunmasını ve parmakların çağanoza değmemesini ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 12,
+     "metin": "Be extremely careful about the operation of the machine since the amount of oil has to be checked by turning the hook at a high speed."
+    },
+    {
+     "sayfa": 12,
+     "metin": "When carrying out the procedure described below in 2, remove the slide plate and take extreme caution not to allow your fingers to come in contact with the hook."
+    }
+   ]
+  ],
+  "dogruCevap": "Çağanoza fazla yağ gidiyordur. Çağanoz tahrik milinin ön burcundaki yağ ayar vidası \"–\" yönünde (B) çevrilerek yağ azaltılır, makine yaklaşık 30 saniye boşta çalıştırılıp kâğıtla yeniden kontrol edilir; sonuç üç kâğıtta da değişmemelidir. Çok kısılırsa çağanoz ısınır ve sarar. Yağ horoz/alın plakası tarafından geliyorsa oradaki ayar pimi B yönüne çevrilerek azaltılır."
+ },
+ {
+  "soru": "trimmer, backtack and wiper all quit at the same time and the hand lamp is dead too. motor side seems ok, what should i check",
+  "beklenenSayfa": 57,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Sigorta için kontrol kutusu kapağı açılır; kılavuz elektrik çarpması riski ve bekleme süresi yazar.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 49,
+     "metin": "To prevent personal injuries caused by electric shock hazards or abrupt start of the sewing machine, remove the cover after turning OFF the power switch and a lapse of 5 minutes or more."
+    },
+    {
+     "sayfa": 54,
+     "metin": "Be sure to remove the fuses after LED 3 has completely gone out."
+    },
+    {
+     "sayfa": 49,
+     "metin": "Perform the work of step 3) after confirming that the power has been cut and it has passed for 5 minutes or more."
+    }
+   ],
+   [
+    {
+     "sayfa": 49,
+     "metin": "To prevent personal injuries, when a fuse has blown out, be sure to replace it with a new one with the same capacity after turning OFF the power switch and removing the cause of the blown-out of the fuse."
+    },
+    {
+     "sayfa": 54,
+     "metin": "Use the fuse which has the specified fuse capacity."
+    }
+   ]
+  ],
+  "dogruCevap": "Solenoid güç koruma sigortası atmış olabilir; bu sigorta kontrol edilir. Kapak açılmadan önce güç kapatılır, fiş çekilir ve en az 5 dakika beklenir; sigorta ancak LED 3 tamamen söndükten sonra çıkarılır. Atmış sigorta, atma nedeni giderildikten sonra aynı değerde yenisiyle değiştirilir."
+ },
+ {
+  "soru": "thick jackets barely fit under the foot when i push with my knee, can i get it to open higher and how far",
+  "beklenenSayfa": 11,
+  "anahtar": [
+   "13"
+  ],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Diz kaldırıcı vidasını elle ayarlatıyor; kılavuz önce gücün kapatılmasını ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 11,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 14,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 16,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 17,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 18,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 19,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 20,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 21,
+     "metin": "Be sure to turn the power OFF before the following work in order to prevent personal injury due to unintentional starting of the sewing machine."
+    },
+    {
+     "sayfa": 9,
+     "metin": "To protect against possible personal injury due to abrupt start of the machine, be sure to start the following work after turning the power off and a lapse of 5 minutes or more."
+    }
+   ]
+  ],
+  "dogruCevap": "Evet. Standart 10 mm'dir; güç kapatılıp diz kaldırıcı ayar vidasıyla (1) en çok 13 mm'ye çıkarılır. 10 mm üstüne ayarlanınca, iğne mili en alt konumdayken alt ucunun baskı ayağına çarpmadığı kontrol edilmelidir."
+ },
+ {
+  "soru": "kalın kotta iğne kumaşı delemiyo takılıp kalıyo, panelden bunun bi ayarı varmı",
+  "beklenenSayfa": 44,
+  "kabulSayfalar": [
+   34
+  ],
+  "anahtar": [
+   "73"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca panelden ayar değiştirilir.",
+  "dogruCevap": "Evet, yeniden deneme (retry) işlevi: 73 numaralı ayar. 0 işlevi kapatır; 1-10 arası değer açar ve yeniden denemeden önce iğne milini geri çekme kuvvetini belirler (1 küçük, 10 büyük). Fabrika ayarı 1'dir."
+ },
+ {
+  "soru": "Display zeigt E906, was muss ich da prüfen?",
+  "beklenenSayfa": 60,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Konnektör ve kablo kontrol ettiriyor; kılavuz önce gücü kapatıp fişi çekmeyi ve 5 dakika beklemeyi ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 56,
+     "metin": "To protect against personal injury resulting from abrupt start of the sewing machine, be sure to turn the power OFF, unplug the machine and wait for five minutes or more before connecting the connectors."
+    },
+    {
+     "sayfa": 49,
+     "metin": "To prevent personal injuries caused by electric shock hazards or abrupt start of the sewing machine, remove the cover after turning OFF the power switch and a lapse of 5 minutes or more."
+    }
+   ]
+  ],
+  "dogruCevap": "E906 panel iletişim hatasıdır: panel kablosu ayrılmış ya da panel bozulmuştur. Panel konnektörünün (CN38) gevşek ya da çıkmış olup olmadığına ve panel kablosunun makine kafasına sıkışıp kopup kopmadığına bakılır. Konnektöre dokunmadan önce güç kapatılır, fiş çekilir ve en az 5 dakika beklenir."
+ },
+ {
+  "soru": "what sewing speed is the AS-7 set to when it comes from the factory? not the max it can do",
+  "beklenenSayfa": 4,
+  "kabulSayfalar": [
+   35
+  ],
+  "anahtar": [
+   "4000"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca değer soruluyor.",
+  "dogruCevap": "DDL-8700AS-7 fabrikadan 4.000 dikiş/dk ayarıyla çıkar. En yüksek hızı 5.000 dikiş/dk'dır; AH-7'nin fabrika ayarı ise 3.500'dür."
+ },
+ {
+  "soru": "when i do the oil paper test behind the face plate, how many seconds do i have to finish it",
+  "beklenenSayfa": 13,
+  "anahtar": [
+   "10"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca süre soruluyor.",
+  "dogruCevap": "Alın plakası tarafındaki yağ kontrolü 10 saniyede tamamlanmalıdır. 5 saniye, çağanozdaki yağ kontrolünün süresidir."
+ },
+ {
+  "soru": "how many amps is fuse no. 2 in the control box",
+  "beklenenSayfa": 54,
+  "anahtar": [
+   "6.3"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca sigorta değeri soruluyor.",
+  "dogruCevap": "2 numaralı sigorta 6,3 A / 250 V gecikmeli (time-lag) tiptir. 1 numaralı sigorta 3,15 A'dır."
+ },
+ {
+  "soru": "solenoidli otomatik ayak kaldırmada ayak yukarda en fazla kaç saniye kalacak şekilde ayarlanabiliyor",
+  "beklenenSayfa": 42,
+  "kabulSayfalar": [
+   33
+  ],
+  "anahtar": [
+   "600"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca ayar değeri soruluyor.",
+  "dogruCevap": "47 numaralı ayarla en çok 600 saniye (aralık 10-600 sn, standart değer 60 sn). Süre dolunca ayak kendiliğinden iner. Havalı tipte süre sınırı yoktur."
+ },
+ {
+  "soru": "im on the pitch time screen and want to wipe all the averages in one go, pitch time, availability and rpm. how long do i hold the minus button",
+  "beklenenSayfa": 30,
+  "anahtar": [
+   "4"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca panel düğmesi kullanılır.",
+  "dogruCevap": "Eksi (5 numaralı) düğme 4 saniye basılı tutulur; üç ortalama birden sıfırlanır. 2 saniye basılırsa yalnızca ortalama işlem (pitch) süresi sıfırlanır."
+ },
+ {
+  "soru": "is it ok to keep my fingers by the needle lining up the cloth while i switch the machine on",
+  "beklenenSayfa": 22,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Güç açılırken iğne mili hareket eder; kılavuz ellerin iğnenin altına konmasını yasaklar.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 22,
+     "metin": "Do not put your hands or things under the needle."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Güç açılınca iğne mili kendiliğinden hareket eder (üst konumda değilse üst konuma gider). İğnenin altına el ya da eşya konmaz."
+ },
+ {
+  "soru": "makineye yağ koyarken fişi takılı kalsa olur mu",
+  "beklenenSayfa": 12,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz ani çalışma kazasına karşı yağlama bitmeden fişin takılmasını yasaklar.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 12,
+     "metin": "Do not connect the power plug until the lubrication has been completed so as to prevent accidents due to abrupt start of the sewing machine,"
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Makinenin aniden çalışıp kazaya yol açmaması için yağlama tamamen bitene kadar fiş takılmaz. Yağ göze ya da vücuda değerse hemen yıkanır."
+ },
+ {
+  "soru": "Wie viel kilo wiegt der Maschinenkopf ohne Tisch?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnızca değer soruluyor; kılavuzda cevabı yok.",
+  "dogruCevap": "Kılavuzda makine kafasının ağırlığı yazmaz; yalnızca iki kişiyle taşınması istenir. Soru servise aktarılmalıdır."
+ },
+ {
+  "soru": "how many liters of oil does the pan take from empty",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnızca miktar soruluyor; kılavuzda cevabı yok.",
+  "dogruCevap": "Kılavuzda yağ haznesinin hacmi yazmaz; yalnızca HIGH işaretine kadar doldurulması söylenir. Soru servise aktarılmalıdır."
+ },
+ {
+  "soru": "whats the part number for a new rotary hook for the AS-7, mine is worn",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnızca parça numarası soruluyor; kılavuzda cevabı yok.",
+  "dogruCevap": "Kılavuzda çağanozun parça numarası yazmaz. Soru servise aktarılmalıdır."
+ }
+]

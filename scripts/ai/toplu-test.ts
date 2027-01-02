@@ -32,6 +32,8 @@ function isler(sec?: string, haric?: string): Is[] {
         const dil = x.match(/\.([a-z]{2})\.json$/)![1];
         const paket = join(isl, `paket.${dil}.json`);
         const sorular = join(isl, x);
+        // Kapalı sınav seti yalnızca adıyla istenince koşar (--sec kapali): her açılışı onu "görülmüş" yapar.
+        if (x.includes("-kapali.") && !sec?.includes("kapali")) continue;
         // Virgülle birden çok değer: --sec usta2,yeni (biri geçmeli) · --haric sinav,usta2 (hiçbiri geçmemeli).
         const parca = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
         if (!existsSync(paket) || (sec && !parca(sec).some((x) => sorular.includes(x))) || (haric && parca(haric).some((x) => sorular.includes(x))))

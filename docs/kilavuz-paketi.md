@@ -63,6 +63,8 @@ npm run kilavuz -- yayinla --urun <slug> --dil tr --revizyon "Rev. 1.1" --onayla
 
 **`risk` etiketi (2026-12-10, dayanaklı uyarı kuralı):** cevap kullanıcıya makinede elle iş yaptırıyorsa (ayar, sökme, temizlik, boşaltma, parça değiştirme, sigorta/şalter kontrolü) ve kılavuz o iş için önlem yazıyorsa `true`. Yalnızca bilgi veren, "bunu yapmayın" diyen ya da yalnızca kumanda/menü kullandıran cevapta `false`. Canlı setlerdeki (`test-sorulari-canli.*`, `-zor`, `-usta`, `-risk`) etiketler buna göre gözden geçirildi; CI dosyaları (`test-sorulari.<dil>.json`) LLM'siz alıntı yolunu ölçer.
 
+**Kapalı sınav seti (`test-sorulari-kapali.<dil>.json`, 2027-01-02):** yalnız PDF'ten yazıldı; geliştirirken açılmaz, kurallar ona göre ayarlanmaz. Toplu ölçüm onu yalnız `--sec kapali` ile koşar. Bir kez koşulup cevapları incelenince görülmüş sayılır: sonraki bağımsız ölçüm için yenisi yazılır.
+
 ## Bilinen sınırlar
 - Veritabanı, yayının onay kaydı olmadan yapılmasını kendisi engellemez (kural bu hat ve süreçte); sıkılaştırma için trigger sonra düşünülebilir.
 - Sözcük araması; embedding sonra (model kararı açık). Çeviri paketleri her dil için ayrı dosya (`paket.en.json`, …).

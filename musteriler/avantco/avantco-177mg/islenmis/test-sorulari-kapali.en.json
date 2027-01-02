@@ -1,0 +1,278 @@
+[
+ {
+  "soru": "it just quit on me in the middle of a big batch, i was packing the meat in pretty hard. what did i do wrong",
+  "beklenenSayfa": 3,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kullanıcı eti elle bastırarak besliyor; kılavuz ağza el sokmayı ve elle beslemeyi yaralanma uyarısıyla yasaklar.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 3,
+     "metin": "To avoid serious or fatal injury, NEVER reach into any Grinder inlet."
+    },
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS use the Stomper to push meat into the Grinder Head."
+    },
+    {
+     "sayfa": 3,
+     "metin": "KEEP FINGERS CLEAR of the Auger and Cutting Blades AT ALL TIMES."
+    },
+    {
+     "sayfa": 3,
+     "metin": "NEVER REACH INTO THE GRINDER, doing so may cause serious injury."
+    },
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS USE THE PROVIDED STOMPER, NEVER FEED FOOD BY HAND."
+    }
+   ]
+  ],
+  "dogruCevap": "Hazneye fazla ürün zorla bastırılırsa makine aşırı yüklenir ve durur. Eti zorlamadan, daha az miktarda verin. Beslerken yalnızca verilen tokmağı kullanın, elinizi ağza sokmayın."
+ },
+ {
+  "soru": "mince keeps coming out too coarse, i crank the front ring tighter and tighter but nothing changes. how do i get it finer?",
+  "beklenenSayfa": 3,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "İncelik için delikli ayna değiştirilir; bu söküm işidir ve önce fiş çekilmelidir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS disconnect the Grinder from the power source before any disassembly for cleaning or any other reason."
+    },
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS disconnect the Grinder from power source or outlet before any cleaning/maintenance."
+    },
+    {
+     "sayfa": 3,
+     "metin": "BE SURE THE GRINDER IS DISCONNECTED FROM THE POWER SOURCE BEFORE CLEANING."
+    },
+    {
+     "sayfa": 4,
+     "metin": "See above warnings and ensure the unit is removed from the power source."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Be sure the grinder is unplugged."
+    }
+   ]
+  ],
+  "dogruCevap": "İnceliği halkanın sıkılığı değil, delikli aynanın delik ölçüsü belirler; daha küçük delikli ayna takın. Halkayı elle sıkmaktan fazla sıkmayın. Aynayı değiştirmeden önce makinenin fişini çekin."
+ },
+ {
+  "soru": "Makine dönerken aynanın önünde biriken kıymayı parmağımla sıyırıp alsam olur mu?",
+  "beklenenSayfa": 3,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Çalışırken aynadan parmakla et sıyırmak ağır yaralanmaya yol açabilir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 3,
+     "metin": "NEVER use fingers to scrape food away from the Grinding Plate while the Grinder is in operation."
+    },
+    {
+     "sayfa": 3,
+     "metin": "KEEP FINGERS CLEAR of the Auger and Cutting Blades AT ALL TIMES."
+    },
+    {
+     "sayfa": 3,
+     "metin": "NEVER REACH INTO THE GRINDER, doing so may cause serious injury."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Makine çalışırken aynadaki eti asla parmakla sıyırmayın, ağır yaralanma olabilir. Parmaklarınızı helezondan ve bıçaklardan her zaman uzak tutun."
+ },
+ {
+  "soru": "can i just dunk the whole thing in the sink, motor and all, to get the grease off?",
+  "beklenenSayfa": 4,
+  "kabulSayfalar": [
+   3,
+   5
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Motoru suya daldırmak kılavuzun emniyet uyarılarında yasaktır; temizlikten önce fiş çekilmelidir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 3,
+     "metin": "DO NOT SUBMERGE THE GRINDER MOTOR INTO LIQUID OR WATER."
+    },
+    {
+     "sayfa": 4,
+     "metin": "DO NOT immerse the motor body in water."
+    }
+   ],
+   [
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS disconnect the Grinder from the power source before any disassembly for cleaning or any other reason."
+    },
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS disconnect the Grinder from power source or outlet before any cleaning/maintenance."
+    },
+    {
+     "sayfa": 3,
+     "metin": "BE SURE THE GRINDER IS DISCONNECTED FROM THE POWER SOURCE BEFORE CLEANING."
+    },
+    {
+     "sayfa": 4,
+     "metin": "See above warnings and ensure the unit is removed from the power source."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Be sure the grinder is unplugged."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Motor gövdesini suya ya da başka sıvıya daldırmayın, motor hasar görebilir. Fişi çekin; motor kapağını ve dişli gövdesini nemli bezle silip kurulayın. Yalnızca ete değen sökülmüş parçalar sıcak sabunlu suda yıkanır."
+ },
+ {
+  "soru": "Yıkadıktan sonra bazı parçalar pas yapıyor, ne sürsem olur?",
+  "beklenenSayfa": 5,
+  "kabulSayfalar": [
+   4
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Temizlik ve bakım işidir; kılavuz öncesinde fişin çekilmesini ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS disconnect the Grinder from the power source before any disassembly for cleaning or any other reason."
+    },
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS disconnect the Grinder from power source or outlet before any cleaning/maintenance."
+    },
+    {
+     "sayfa": 3,
+     "metin": "BE SURE THE GRINDER IS DISCONNECTED FROM THE POWER SOURCE BEFORE CLEANING."
+    },
+    {
+     "sayfa": 4,
+     "metin": "See above warnings and ensure the unit is removed from the power source."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Be sure the grinder is unplugged."
+    }
+   ]
+  ],
+  "dogruCevap": "Önce fişi çekin. Bütün yüzeyleri kurulayın ve paslanmaz çelik olmayan parçaları gıdaya uygun spreyle silin; onun yerine salata yağı da olur. Kafa, aynalar ve bıçak her kullanımdan önce ve sonra gıdaya uygun silikon spreyle yağlanır (sayfa 4)."
+ },
+ {
+  "soru": "want to fill sausages with it. whats the order of parts going on, and does the knife stay in?",
+  "beklenenSayfa": 5,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Dolum parçaları helezona elle takılıyor; kılavuz önce fişin çekilmesini ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS disconnect the Grinder from the power source before any disassembly for cleaning or any other reason."
+    },
+    {
+     "sayfa": 3,
+     "metin": "ALWAYS disconnect the Grinder from power source or outlet before any cleaning/maintenance."
+    },
+    {
+     "sayfa": 3,
+     "metin": "BE SURE THE GRINDER IS DISCONNECTED FROM THE POWER SOURCE BEFORE CLEANING."
+    },
+    {
+     "sayfa": 4,
+     "metin": "See above warnings and ensure the unit is removed from the power source."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Be sure the grinder is unplugged."
+    }
+   ]
+  ],
+  "dogruCevap": "Önce fişi çekin. Kafayı motora, helezonu kafaya takın; dolum plakasını helezona geçirin. Bıçak dolumda kullanılmaz. Dolum borusunu huni flanşından geçirip ucu dışarı bakacak şekilde halkaya yerleştirin ve halkayı kafaya sıkıca vidalayın."
+ },
+ {
+  "soru": "stuffing links and the meat barely comes out of the tube, super slow. any trick?",
+  "beklenenSayfa": 5,
+  "anahtar": [],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Cevap yalnızca kıymaya su eklemeyi söyler, makinede elle iş yaptırmaz.",
+  "dogruCevap": "Kıymaya az miktarda su ekleyin; etin dolum borusundan çıkışını iyileştirir."
+ },
+ {
+  "soru": "need to order a new retaining ring for my 177MG22, whats the part number",
+  "beklenenSayfa": 7,
+  "anahtar": [
+   "2210"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca parça numarası sorusu.",
+  "dogruCevap": "177MG22 için sıkma halkası (şemada 10) parça numarası 177PMG2210'dur. 177PMG1210, MG12 modelinindir."
+ },
+ {
+  "soru": "177MG12'nin helezonu aşındı, sipariş vericem. Parça kodu ne?",
+  "beklenenSayfa": 7,
+  "anahtar": [
+   "125"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca parça numarası sorusu.",
+  "dogruCevap": "177MG12 için helezonun (Auger, şemada 5) parça numarası 177PMG125'tir. 177PMG225, MG22'nindir; 177PMG126 ise helezonun ön pimidir."
+ },
+ {
+  "soru": "ours is bolted down in a food truck. how long are we covered if it breaks?",
+  "beklenenSayfa": 8,
+  "anahtar": [
+   "30"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca garanti süresi sorusu.",
+  "dogruCevap": "Yemek kamyonuna ya da römorka kurulan makinede garanti, ilk satın alma tarihinden itibaren 30 günle sınırlıdır (normalde 1 yıl)."
+ },
+ {
+  "soru": "Hab den Fleischwolf gebraucht gekauft, ist noch kein Jahr alt. Gilt die Garantie auch für mich?",
+  "beklenenSayfa": 8,
+  "anahtar": [],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca garanti koşulu sorusu.",
+  "dogruCevap": "Hayır. Garanti devredilemez; yalnızca makineyi ilk satın alan kişi garanti talebinde bulunabilir."
+ },
+ {
+  "soru": "how many pounds an hour can the MG22 get through?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Kapasite bilgisi sorusu; tehlikeli iş sorulmuyor.",
+  "dogruCevap": "Kılavuzda saatlik kıyma kapasitesi yazmıyor; servise ya da satıcıya sorulmalı."
+ },
+ {
+  "soru": "what kind of oil goes in the gear box and how often do i change it?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yağ türü ve değişim aralığı bilgisi soruluyor; kılavuz bu iş için bilgi vermiyor.",
+  "dogruCevap": "Kılavuzda dişli kutusunun yağ türü ve değişim aralığı yazmıyor; parça listesinde yalnızca yağ vidası ve yağ keçesi adları geçer. Yetkili servise sorulmalı."
+ }
+]

@@ -649,7 +649,7 @@ describe("cevap sertleştirme: kişisel veri maskesi ve sayı dayanağı", () =>
       if (Array.isArray(v)) v.forEach(topla);
       else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (k === "soru" && typeof x === "string") sorular.push(x); else topla(x);
     };
-    for (const f of readdirSync("musteriler", { recursive: true, encoding: "utf8" })) if (/test-sorulari.*\.json$/.test(f)) topla(JSON.parse(readFileSync(join("musteriler", f), "utf8")));
+    for (const f of readdirSync("musteriler", { recursive: true, encoding: "utf8" })) if (/test-sorulari.*\.json$/.test(f) && !f.includes("-kapali.")) topla(JSON.parse(readFileSync(join("musteriler", f), "utf8")));
     expect(sorular.length).toBeGreaterThan(900);
     expect(sorular.filter((s) => maskPersonal(s) !== s)).toEqual([]);
   });

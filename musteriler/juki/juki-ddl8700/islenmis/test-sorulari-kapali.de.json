@@ -1,0 +1,514 @@
+[
+ {
+  "soru": "Beim Durchschieben kräuselt sich mir der Stoff dauernd zusammen, DDL-8700. Was kann ich am Transport verstellen?",
+  "beklenenSayfa": 12,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz bu işten önce makinenin kapatılmasını ve motorun tam durmasını ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 12,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 13,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    }
+   ]
+  ],
+  "dogruCevap": "Transport büzülmesine karşı dişlinin ön kenarı yükseltilir: tespit vidası gevşetilir, transport çubuğu mili tornavidayla 90° ok yönünde çevrilir. Eğim değişince dişlinin yüksekliği de değişir, bu yüzden sonra yükseklik mutlaka kontrol edilir. Önce şalter kapatılır ve motorun tam durduğu görülür."
+ },
+ {
+  "soru": "An der 8700L geht die Naht zu leicht auf, Fadenspannung passt schon, ich brauch nen festeren Stich. Was muss ich dafür umstellen?",
+  "beklenenSayfa": 13,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kafa yatırılıp iç parça ayarlanıyor; kılavuz makineyi kapatmayı ister ve iğne kırılmasına karşı uyarır.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 13,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 12,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    }
+   ],
+   [
+    {
+     "sayfa": 13,
+     "metin": "Achten Sie darauf, den Transportexzenternocken nicht zu weit zu verschieben, weil es sonst zu Nadelbruch kommen kann."
+    },
+    {
+     "sayfa": 12,
+     "metin": "Der Transportexzenter darf nicht zu weit verschoben werden, weil es sonst zu einem Nadelbruch kommen kann."
+    }
+   ]
+  ],
+  "dogruCevap": "Dikiş sağlamlığını artırmak için transport zamanı geciktirilir: makine kafası yatırılır, alttan tornavidayla transport eksantriğinin 2 ve 3 numaralı vidaları gevşetilir, eksantrik B yönüne kaydırılır, önce 2 sonra 3 numaralı vida sıkılır. Fazla kaydırılırsa iğne kırılabilir; yanal konumu doğru ayarlanmazsa makine aşırı zorlanabilir ya da eksantrik kilitlenebilir. Önce şalter kapatılır ve motorun durması beklenir."
+ },
+ {
+  "soru": "auf der Ware hab ich ständig Ölflecken, wo kann ich das runterdrehen?",
+  "beklenenSayfa": 6,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Yağ miktarı çağanoz bölgesinde kontrol edilir; kılavuz parmakların çağanoza değmemesi için uyarır.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 6,
+     "metin": "Lassen Sie beim Betrieb der Maschine äußerste Vorsicht walten, da die Ölmenge bei hoher Drehzahl des Greifers überprüft werden muß."
+    },
+    {
+     "sayfa": 6,
+     "metin": "Entfernen Sie bei der Ausführung des im folgenden Schritt 2 beschriebenen Verfahrens den Schieber, und lassen Sie äußerste Vorsicht walten, damit Ihre Finger nicht mit dem Greifer in Berührung kommen."
+    }
+   ]
+  ],
+  "dogruCevap": "Çağanoza giden yağ fazladır: çağanoz tahrik milinin ön burcundaki yağ ayar vidası \"–\" (B) yönüne çevrilir. Sonra makine yaklaşık 30 saniye boşta çalıştırılıp yağ miktarı yeniden kontrol edilir. Fazla kısılmamalıdır, yağ az kalırsa çağanoz ısınıp sıkışabilir. Kontrolde parmaklar çağanoza değmemelidir."
+ },
+ {
+  "soru": "Kalın kumaşa geçtim, horoz ipi az çekiyor. Çektiği ip boyunu nasıl uzatırım?",
+  "beklenenSayfa": 10,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz bu işten önce makinenin kapatılmasını ve motorun tam durmasını ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 10,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 12,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 13,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    }
+   ]
+  ],
+  "dogruCevap": "Kalın kumaşta iplik kılavuzu (1) sola, A yönüne kaydırılır; horozun çektiği iplik uzar. Sağa kaydırmak ince kumaş içindir ve ipliği kısaltır. Önce şalter kapatılır ve motorun tam durduğu görülür."
+ },
+ {
+  "soru": "Das Füßchen steht schief zum Transporteur, wie krieg ich das wieder grade?",
+  "beklenenSayfa": 8,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz bu işten önce makinenin kapatılmasını ve motorun tam durmasını ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 8,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 12,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 13,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    }
+   ]
+  ],
+  "dogruCevap": "Baskı ayağı milinin tespit vidası (1) gevşetilir, ayağın açısı (ya da yüksekliği) ayarlanır, sonra vida yeniden iyice sıkılır. Önce şalter kapatılır ve motorun tam durduğu görülür."
+ },
+ {
+  "soru": "Zähnchen unterm Fuß kommen bei der 8700A zu wenig raus. Wie stell ich die höher und wie viel mm solln es sein?",
+  "beklenenSayfa": 11,
+  "anahtar": [
+   "0.7",
+   "0.8"
+  ],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz bu işten önce makinenin kapatılmasını ve motorun tam durmasını ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 11,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 12,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 13,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    }
+   ]
+  ],
+  "dogruCevap": "DDL-8700A'da transport dişlisinin yüksekliği 0,7-0,8 mm olmalıdır. Kolun (1) üzerindeki vida (2) gevşetilir, transport çubuğu yukarı ya da aşağı oynatılır, vida iyice sıkılır. Sıkma yetersiz kalırsa çatal parçası ağır hareket eder. Önce şalter kapatılır ve motorun tam durduğu görülür."
+ },
+ {
+  "soru": "Öl in der Wanne steht unterm unteren Strich. Was kipp ich nach und bis wohin?",
+  "beklenenSayfa": 5,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz bu işten önce makinenin kapatılmasını ve motorun tam durmasını ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 5,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 12,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 13,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    }
+   ]
+  ],
+  "dogruCevap": "Yağ LOW (B) işaretinin altına inince yağ karterine JUKI New Defrix Oil No. 1 eklenir ve HIGH (A) işaretine kadar doldurulur. Önce şalter kapatılır ve motorun tam durduğu görülür."
+ },
+ {
+  "soru": "Hab am Motor ne 95er Scheibe drauf, Netz hat 60 Hz. Wie viel Stiche macht die dann pro Minute?",
+  "beklenenSayfa": 14,
+  "anahtar": [
+   "4540"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız değer soruyor, makinede iş yaptırmıyor.",
+  "dogruCevap": "95 mm dış çaplı motor kasnağı 60 Hz'de dakikada 4.540 dikiş verir (3.820 değeri 50 Hz içindir)."
+ },
+ {
+  "soru": "Wie weit muss die Schraube vom Fußdruck oben rausgucken, in mm?",
+  "beklenenSayfa": 8,
+  "anahtar": [
+   "29",
+   "32"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız değer soruyor, makinede iş yaptırmıyor.",
+  "dogruCevap": "Baskı ayağı basıncı ayar vidasının yüksekliği 29-32 mm olmalıdır (şekildeki ölçü)."
+ },
+ {
+  "soru": "running 6 mm stitches on the 8700L, whats the fastest I can go?",
+  "beklenenSayfa": 3,
+  "anahtar": [
+   "3200"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız değer soruyor, makinede iş yaptırmıyor.",
+  "dogruCevap": "DDL-8700L'de 5 mm ve üstü dikiş boyunda en yüksek hız dakikada 3.200 dikiştir. 4.000 değeri yalnız 5 mm ve altı içindir. Tablodaki 3.000 değeri azami değil, genel dikiş hızıdır."
+ },
+ {
+  "soru": "8700A'da dizle ayağı en fazla kaç mm kaldırabilirim?",
+  "beklenenSayfa": 4,
+  "kabulSayfalar": [
+   3
+  ],
+  "anahtar": [
+   "9"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız değer soruyor, makinede iş yaptırmıyor.",
+  "dogruCevap": "DDL-8700A'da (A tipi) diz kaldırıcıyla en fazla 9 mm kaldırılır. 13 mm öbür modellerin sınırıdır."
+ },
+ {
+  "soru": "Ölstreifen aufm Prüfpapier bei der 8700L: wie breit darf der höchstens sein, damits noch passt?",
+  "beklenenSayfa": 6,
+  "anahtar": [
+   "3"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız değer soruyor, makinede iş yaptırmıyor.",
+  "dogruCevap": "DDL-8700L'de doğru yağ miktarının geniş örneğinde iz 3 mm'dir. 2 mm DDL-8700, 1 mm ise DDL-8700A içindir."
+ },
+ {
+  "soru": "Can I swap the needle with the power still on if I keep my foot off the pedal?",
+  "beklenenSayfa": 7,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz ansızın çalışmadan doğacak yaralanmaya karşı önce kapatmayı şart koşar.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 7,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 12,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 13,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. İğne ancak şalter kapatıldıktan ve motorun tamamen durduğu görüldükten sonra takılır; makine ansızın çalışıp yaralayabilir."
+ },
+ {
+  "soru": "Şalteri kapattım ama motor hâlâ boşta dönüyor, o arada üst ipliği geçirsem olur mu?",
+  "beklenenSayfa": 9,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz iplik geçirmeden önce motorun tam durmasını şart koşar; aksi yaralanma riskidir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 9,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 12,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    },
+    {
+     "sayfa": 13,
+     "metin": "Um durch plötzliches Anlaufen der Nähmaschine verursachte Verletzungen zu vermeiden, führen Sie die folgende Arbeit erst aus, nachdem Sie den Netzschalter ausgeschaltet und sich vergewissert haben, daß der Motor vollkommen stillsteht."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Şalteri kapatmak yetmez; iplik, motorun tamamen durduğu görüldükten sonra geçirilir."
+ },
+ {
+  "soru": "Nach wie viel Monaten muss das ganze Öl aus der Wanne raus und neues rein?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Cevap kılavuzda yok; soru tehlikeli bir iş sormuyor.",
+  "dogruCevap": "Kılavuzda yağın tamamen değiştirilme süresi yok; yalnız LOW işaretinin altına inince ekleme yazıyor. Servise aktarılmalı."
+ },
+ {
+  "soru": "Was wiegt so ein Maschinenkopf von der 8700 eigentlich?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Cevap kılavuzda yok; soru tehlikeli bir iş sormuyor.",
+  "dogruCevap": "Kılavuzda makine kafasının ağırlığı yok. Servise aktarılmalı."
+ },
+ {
+  "soru": "Mit wie viel Nm zieht man die drei Greiferschrauben an?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Cevap kılavuzda yok; soru tehlikeli bir iş sormuyor.",
+  "dogruCevap": "Kılavuz çağanoz vidaları için yalnız \"iyice sıkın\" der, tork değeri vermez. Servise aktarılmalı."
+ }
+]

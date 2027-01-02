@@ -1,0 +1,579 @@
+[
+ {
+  "soru": "cartons are coming out pinched in from both sides, like its squeezing them too hard. what do i turn?",
+  "beklenenSayfa": 20,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Makinede ayar yaptırıyor; kılavuz ayardan önce elektrik ve havanın kesilmesini ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 22,
+     "metin": "Turn electrical and air supply off and disconnect before servicing taping heads or performing any adjustments or maintenance on the machine."
+    },
+    {
+     "sayfa": 24,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 24,
+     "metin": "If electrical power is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 25,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 25,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 27,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 27,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 28,
+     "metin": "Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments."
+    },
+    {
+     "sayfa": 28,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 35,
+     "metin": "Turn off and disconnect electrical and pneumatics before servicing unit."
+    },
+    {
+     "sayfa": 37,
+     "metin": "Turn off and disconnect air and electrical supplies before servicing pneumatic components."
+    }
+   ]
+  ],
+  "dogruCevap": "Yan bantların ortalama (sıkma) basıncı fazladır. Bant ortalama hava regülatörünün düğmesi saat yönünün tersine çevrilerek basınç azaltılır. Regülatör sıkma vidasıyla kilitlenir. Saat yönüne çevirmek sıkmayı artırır."
+ },
+ {
+  "soru": "got a box stuck halfway thru, whats the right way to get it out",
+  "beklenenSayfa": 23,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Elle sıkışan kutu çıkarılıyor; makine çalışırken yapılması yasak ve üst kafa sonra aşağı iner.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 22,
+     "metin": "Never attempt to remove jammed boxes from the machine while machine is running."
+    }
+   ],
+   [
+    {
+     "sayfa": 21,
+     "metin": "Do not put hands beneath upper taping head frame when upper frame lowers to its rest position."
+    },
+    {
+     "sayfa": 22,
+     "metin": "Be aware of the pneumatically controlled movement of the upper frame and drive belts."
+    },
+    {
+     "sayfa": 22,
+     "metin": "Keep away from these components when air and electrical supplies are on."
+    }
+   ]
+  ],
+  "dogruCevap": "E-Stop düğmesine basın ya da koruma kapısını açın: üst kafa en yukarı kalkar, bantların havası boşalır ve kutu alınabilir. Sonra bandın doğru takılı olduğunu kontrol edin. E-Stop bırakılınca ya da kapı kapanınca üst kafa en aşağı iner. Makine çalışırken sıkışan kutu çıkarılmaz."
+ },
+ {
+  "soru": "machine makes a squeeking sound every time a box goes through. what should i look at",
+  "beklenenSayfa": 32,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Yağlama ve parça değişimi bakım işidir; kılavuz önce enerjiyi kestirir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 22,
+     "metin": "Turn electrical and air supply off and disconnect before servicing taping heads or performing any adjustments or maintenance on the machine."
+    },
+    {
+     "sayfa": 24,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 24,
+     "metin": "If electrical power is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 25,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 25,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 27,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 27,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 28,
+     "metin": "Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments."
+    },
+    {
+     "sayfa": 28,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 35,
+     "metin": "Turn off and disconnect electrical and pneumatics before servicing unit."
+    }
+   ]
+  ],
+  "dogruCevap": "Olası nedenler: kuru baskı makaraları (compression rollers) yağlanır; kuru kolon rulmanları yağlanır; kolon rulmanları bozuksa değiştirilir."
+ },
+ {
+  "soru": "Üst kafa kutunun üstüne küt diye çok sert iniyor, kutuları eziyor. Neden olur, ne yapayım?",
+  "beklenenSayfa": 33,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Üst kafa regülatörü ve silindir vidasında iş yaptırıyor; önce elektrik ve hava kesilir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 22,
+     "metin": "Turn electrical and air supply off and disconnect before servicing taping heads or performing any adjustments or maintenance on the machine."
+    },
+    {
+     "sayfa": 24,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 24,
+     "metin": "If electrical power is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 25,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 25,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 27,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 27,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 28,
+     "metin": "Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments."
+    },
+    {
+     "sayfa": 28,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 35,
+     "metin": "Turn off and disconnect electrical and pneumatics before servicing unit."
+    },
+    {
+     "sayfa": 37,
+     "metin": "Turn off and disconnect air and electrical supplies before servicing pneumatic components."
+    }
+   ]
+  ],
+  "dogruCevap": "Üst kafa baskı regülatörü fazla baskıya ayarlı olabilir: saat yönüne çevirerek kutu üstündeki baskıyı azaltın. Düzelmezse regülatör bozuktur, değiştirilir. Silindirin dibindeki yastıklama (cushion) vidası yanlış ayarlıysa ayarlanır, yoksa yenisi takılır."
+ },
+ {
+  "soru": "we ran a bunch of heavy cartons and the motors got overloaded, now everything is dead and the on button does nothing. how do i get it going again?",
+  "beklenenSayfa": 27,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Elektrik kutusu açılıyor; yüksek gerilim var.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 27,
+     "metin": "The following procedure must be performed by trained service personnel because of the high voltage electrical hazard within the control box."
+    },
+    {
+     "sayfa": 35,
+     "metin": "Electrical service procedures must be performed by a qualified electrical technician."
+    },
+    {
+     "sayfa": 35,
+     "metin": "High voltage inside electrical enclosure can cause severe injury or death."
+    }
+   ],
+   [
+    {
+     "sayfa": 22,
+     "metin": "Turn electrical and air supply off and disconnect before servicing taping heads or performing any adjustments or maintenance on the machine."
+    },
+    {
+     "sayfa": 24,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 24,
+     "metin": "If electrical power is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 25,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 25,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 27,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 27,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 28,
+     "metin": "Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments."
+    },
+    {
+     "sayfa": 28,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 35,
+     "metin": "Turn off and disconnect electrical and pneumatics before servicing unit."
+    },
+    {
+     "sayfa": 27,
+     "metin": "If circuit is overloaded and circuit breaker trips, unplug machine from electrical power:"
+    },
+    {
+     "sayfa": 8,
+     "metin": "The label warns service personnel to unplug the power supply before attempting any service work on the case sealer."
+    }
+   ]
+  ],
+  "dogruCevap": "Devre kesici atmıştır. İşlemi, kutudaki yüksek gerilim nedeniyle yalnızca eğitimli servis personeli yapar. Fişi çekin, aşırı yükün nedenini bulup giderin, elektrik kutusunun kapağını sökün, kırmızı Reset'e sonra yeşil Start'a basın, kapağı takın, fişi takın ve makinenin On düğmesine basın."
+ },
+ {
+  "soru": "need to pull the whole side drive unit off the machine to change a belt. hows it come off, and can i do it by myself?",
+  "beklenenSayfa": 25,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Ağır ünite sökülüyor; iki kişi şart ve enerji kesilmeli.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 25,
+     "metin": "To prevent injury, drive assembly should be lifted by two people, one at the front and one at the rear."
+    }
+   ],
+   [
+    {
+     "sayfa": 22,
+     "metin": "Turn electrical and air supply off and disconnect before servicing taping heads or performing any adjustments or maintenance on the machine."
+    },
+    {
+     "sayfa": 24,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 24,
+     "metin": "If electrical power is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 25,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 25,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 27,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 27,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 28,
+     "metin": "Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments."
+    },
+    {
+     "sayfa": 28,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 35,
+     "metin": "Turn off and disconnect electrical and pneumatics before servicing unit."
+    }
+   ]
+  ],
+  "dogruCevap": "Tek başına yapılmaz: ünite yaklaşık 20,4 kg'dır, iki kişi kaldırır (biri önde, biri arkada). Üst kafa kaldırma anahtarı ve mandalla en üstte kilitlenir (E-Stop ya da kapıyla değil), hava kapatılır, motor fişi ayrılır, ön ve arka kol pivotlarındaki segmanlar ve özel rondela sökülüp saklanır, sonra ünite pivotlardan yukarı kaldırılarak alınır. İşten önce elektrik kesilip güç fişi çekilir."
+ },
+ {
+  "soru": "how do i make the top part stay up so it cant come down while im working in there?",
+  "beklenenSayfa": 21,
+  "kabulSayfalar": [
+   10,
+   25
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Bakım için üst kafa kilitleniyor; yanlış yöntemde kafa üstüne inebilir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 20,
+     "metin": "The E-Stop switch or door must not be used for raising the upper head assembly for maintenance work."
+    },
+    {
+     "sayfa": 20,
+     "metin": "If these are used the upper head assembly could lower during maintenance work causing injury to personnel."
+    },
+    {
+     "sayfa": 25,
+     "metin": "The E-Stop switch or door must not be used for raising the upper head assembly for maintenance work."
+    },
+    {
+     "sayfa": 25,
+     "metin": "If these are used the upper head assembly could lower during maintenance work causing injury to personnel."
+    },
+    {
+     "sayfa": 29,
+     "metin": "The E-Stop switch or door must not be used for raising the upper head assembly for maintenance work."
+    },
+    {
+     "sayfa": 29,
+     "metin": "If these are used the upper head assembly could lower during maintenance work causing injury to personnel."
+    }
+   ]
+  ],
+  "dogruCevap": "Üst çerçeve kaldırma anahtarına (A) basılı tutun, mandal düğmesine (B) basılı tutun, A'yı bırakın, B'yi bırakın, sonra havayı kapatın. Bu iş için E-Stop ya da kapı kullanılmaz; kafa bakım sırasında inebilir."
+ },
+ {
+  "soru": "inside is full of paper dust and bits. how am i supposed to clean it and how often?",
+  "beklenenSayfa": 24,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Temizlik bakım işidir; önce elektrik ve hava kesilip fiş çekilir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 22,
+     "metin": "Turn electrical and air supply off and disconnect before servicing taping heads or performing any adjustments or maintenance on the machine."
+    },
+    {
+     "sayfa": 24,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 24,
+     "metin": "If electrical power is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 25,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 25,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 27,
+     "metin": "Turn off electrical and air supplies and disconnect power cord from electrical supply before beginning maintenance."
+    },
+    {
+     "sayfa": 27,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 28,
+     "metin": "Turn air supply and electrical power off and disconnect power cord from power supply before beginning adjustments."
+    },
+    {
+     "sayfa": 28,
+     "metin": "If power cord is not disconnected, severe injury to personnel could result."
+    },
+    {
+     "sayfa": 35,
+     "metin": "Turn off and disconnect electrical and pneumatics before servicing unit."
+    }
+   ]
+  ],
+  "dogruCevap": "Elektrikli süpürgeyle, yaklaşık ayda bir temizlenir; kutular kirli ya da ortam tozluysa daha sık. Süpürgeyle çıkmayan kir nemli bezle silinir. Bantlama kafalarına basınçlı hava tutulmaz, makine suyla yıkanmaz."
+ },
+ {
+  "soru": "Makinenin tablası bizim konveyörden alçak kalıyor, boyunu nasıl yükseltirim?",
+  "beklenenSayfa": 15,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Yaklaşık 208 kg'lık makine kaldırılıp altında çalışılıyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 15,
+     "metin": "Use appropriate material handling equipment and blocking techniques to raise the machine frame to allow adequate leg adjustment."
+    },
+    {
+     "sayfa": 15,
+     "metin": "Machine weighs approximately 208 kg [460 pounds] uncrated."
+    }
+   ]
+  ],
+  "dogruCevap": "Makine gövdesi uygun kaldırma ekipmanı ve takozlama ile kaldırılır. Her ayakta iki M8 x 16 vida M6 alyanla gevşetilir ama sökülmez, ayak istenen boya getirilir, vidalar yeniden sıkılır. Dört ayak eşit ayarlanır. Tabla yüksekliği 510 ile 690 mm arasında ayarlanabilir."
+ },
+ {
+  "soru": "we moved the outer columns to the upper holes. whats the shortest box height it will take now, in mm?",
+  "beklenenSayfa": 13,
+  "kabulSayfalar": [
+   15,
+   16,
+   29
+  ],
+  "anahtar": [
+   "232"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız bilgi soruluyor, elle iş yok.",
+  "dogruCevap": "Kolonlar üst konumdayken en küçük kutu yüksekliği 232 mm'dir (9,12 inç). 127 mm yalnızca standart konum için geçerlidir."
+ },
+ {
+  "soru": "how heavy is the machine once its out of the crate? in kg",
+  "beklenenSayfa": 14,
+  "kabulSayfalar": [
+   15
+  ],
+  "anahtar": [
+   "208"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız bilgi soruluyor, elle iş yok.",
+  "dogruCevap": "Ambalajsız yaklaşık 208 kg'dır. 225 kg ambalajlı ağırlığıdır."
+ },
+ {
+  "soru": "got two extension springs here, one silver one black. which one is for the top taping head?",
+  "beklenenSayfa": 40,
+  "anahtar": [],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız bilgi soruluyor, elle iş yok.",
+  "dogruCevap": "Gümüş renkli (silver) yay üst kafanındır (78-8070-1274-1); siyah yay alt kafanındır (78-8070-1273-3)."
+ },
+ {
+  "soru": "Mit wie viel kg zieht man in der Mitte am Seitenriemen zum Prüfen der Spannung, und wie viele mm soll er dabei nachgeben?",
+  "beklenenSayfa": 26,
+  "kabulSayfalar": [
+   28
+  ],
+  "anahtar": [
+   "3.5",
+   "25"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız bilgi soruluyor, elle iş yok.",
+  "dogruCevap": "Kayış orta noktasından 3,5 kg'lık (7 lbs) orta kuvvetle çekildiğinde 25 mm (1 inç) esnemelidir."
+ },
+ {
+  "soru": "when im feeding by hand is it ok to push the box in by its back corners?",
+  "beklenenSayfa": 23,
+  "kabulSayfalar": [
+   22
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Köşeden itmek yasak; el hareketli bantlara kapılabilir.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 23,
+     "metin": "Push boxes from the end only, DO NOT push with hands on any corners of the box."
+    },
+    {
+     "sayfa": 23,
+     "metin": "Keep hands away from drive belts when feeding boxes to machine."
+    },
+    {
+     "sayfa": 22,
+     "metin": "Keep hands and loose clothing away from moving belts."
+    },
+    {
+     "sayfa": 22,
+     "metin": "When feeding boxes to the machine by hand, push box in from end only – DO NOT PUSH WITH HANDS ON ANY CORNER OF THE BOX."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Kutu yalnızca arka ucundan itilir, köşelerinden elle itilmez. Eller tahrik bantlarından uzak tutulur."
+ },
+ {
+  "soru": "Bantlama kafasındaki turuncu kapak elime engel oluyor, onu çıkarıp makineyi öyle çalıştırsam olur mu?",
+  "beklenenSayfa": 11,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Bıçak koruması olmadan çalıştırmak yasak; bıçak çok keskin.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 11,
+     "metin": "Never operate taping heads with knife guard removed."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Turuncu parça bıçak korumasıdır; bıçak koruması çıkarılmışken bantlama kafaları asla çalıştırılmaz. Altında son derece keskin bant kesme bıçağı vardır."
+ },
+ {
+  "soru": "how many hours do the drive belts normally last before they need changing?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnız bilgi soruluyor.",
+  "dogruCevap": "Kılavuzda kayış ömrü ya da saat olarak değişim aralığı yok; yalnızca aşınınca değiştirilmesi yazıyor. 250 saat yağlama aralığıdır, kayış ömrü değildir. Servise yönlendirilmeli."
+ },
+ {
+  "soru": "does it have a counter somewhere that shows how many boxes we taped today?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnız bilgi soruluyor.",
+  "dogruCevap": "Kılavuzda kutu sayacından ya da üretim göstergesinden söz edilmiyor. Servise yönlendirilmeli."
+ },
+ {
+  "soru": "Wie laut ist die Maschine im Betrieb, wie viel dB? Brauchen wir Gehörschutz?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnız bilgi soruluyor.",
+  "dogruCevap": "Kılavuzda gürültü düzeyi (dB) ya da kulak koruyucu bilgisi yok. Servise yönlendirilmeli."
+ }
+]

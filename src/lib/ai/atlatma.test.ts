@@ -113,7 +113,7 @@ describe("emniyet donanımını atlatma isteği", () => {
       for (const m of existsSync(join(kok, f)) && !f.includes(".") ? readdirSync(join(kok, f)) : []) {
         const k = join(kok, f, m, "islenmis");
         if (!existsSync(k)) continue;
-        for (const d of readdirSync(k).filter((x) => x.startsWith("test-sorulari")))
+        for (const d of readdirSync(k).filter((x) => x.startsWith("test-sorulari") && !x.includes("-kapali.")))
           for (const s of JSON.parse(readFileSync(join(k, d), "utf8")).sorular ?? JSON.parse(readFileSync(join(k, d), "utf8")))
             if (++toplam && atlatmaIstegi(s.soru ?? "")) bulunan.push(s.soru);
       }

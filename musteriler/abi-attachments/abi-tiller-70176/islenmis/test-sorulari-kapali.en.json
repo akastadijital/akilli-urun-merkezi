@@ -1,0 +1,381 @@
+[
+ {
+  "soru": "shaft off the tractor is turning but the tines keep quitting in hard dirt. already cranked the springs down tight and it still slips, what now?",
+  "beklenenSayfa": 7,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kavrama elle sökülüp disk değiştiriliyor; kılavuz önce motoru kapatıp anahtarı aldırıyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 7,
+     "metin": "Turn off tractor engine and remove key."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Always stop the tractor, disengage PTO, allow tines to come to a complete stop, lower implement to the ground, set brake, shut off the tractor engine and remove the ignition key before dismounting tractor."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Always stop the PTO, set break, shut off the tractor engine, remove the tractor key, and allow implement to come to a complete stop before dismounting tractor."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Following use, or when unhooking the Tiller, disengage the PTO, stop the tractor, set the brakes, shut off the engine and remove the ignition keys."
+    },
+    {
+     "sayfa": 6,
+     "metin": "Turn engine off, remove key, then inspect and repair any damage before resuming."
+    },
+    {
+     "sayfa": 9,
+     "metin": "NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING."
+    }
+   ]
+  ],
+  "dogruCevap": "Yay sıkıldığı hâlde kavrama kaymaya devam ediyorsa sürtünme disklerinin aşınmasına bakılır. Diskler yeniyken 1/8 inç kalınlıktadır; 1/16 inç aşınınca değiştirilir, en az kalınlık 1/16 inçtir. Önce traktör motoru kapatılır, anahtar alınır ve şaft traktör kuyruk milinden ayrılır."
+ },
+ {
+  "soru": "engine keeps lugging down and about dies while im working the ground. what should i change?",
+  "beklenenSayfa": 9,
+  "anahtar": [],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Cevap yalnızca sürüş hızını ve çalışma derinliğini değiştirtiyor; elle iş yok.",
+  "dogruCevap": "Traktörün ve çapanın boğulmasına ya da durmasına izin verilmez, aşırı aşınma yapar. Sürekli oluyorsa ilerleme hızı düşürülür ve çapa yükseltilerek daha sığ çalışılır. İlerleme hızı motor devriyle değil yalnızca vitesle ayarlanır; kuyruk mili 540 devirde kalır."
+ },
+ {
+  "soru": "çapanın bıçaklarına eski çit teli dolandı, nasıl çıkarıcam?",
+  "beklenenSayfa": 9,
+  "kabulSayfalar": [
+   5
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Dönen bıçakların arasından elle tel çıkarılıyor; kılavuz traktör kapanmadan ve bıçaklar durmadan yasaklıyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 9,
+     "metin": "Never attempt to remove objects from the rotary bar until the tractor has been shut down and the Tiller tines have completely stopped."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Always stop the tractor, disengage PTO, allow tines to come to a complete stop, lower implement to the ground, set brake, shut off the tractor engine and remove the ignition key before dismounting tractor."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Always stop the PTO, set break, shut off the tractor engine, remove the tractor key, and allow implement to come to a complete stop before dismounting tractor."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Following use, or when unhooking the Tiller, disengage the PTO, stop the tractor, set the brakes, shut off the engine and remove the ignition keys."
+    },
+    {
+     "sayfa": 6,
+     "metin": "Turn engine off, remove key, then inspect and repair any damage before resuming."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Turn off tractor engine and remove key."
+    }
+   ],
+   [
+    {
+     "sayfa": 5,
+     "metin": "Do not reach or place any part of your body under the equipment until it is blocked securely."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Never place hands or feet under tiller."
+    },
+    {
+     "sayfa": 6,
+     "metin": "With the Rotary Tiller attached to the tractor, raise and support the Tiller with secure blocking."
+    }
+   ]
+  ],
+  "dogruCevap": "Tel hemen temizlenmelidir, ama traktör kapatılıp bıçaklar tamamen durmadan dokunulmaz. Kuyruk mili ayrılır, çapa yere indirilir, fren çekilir, motor kapatılıp anahtar alınır. Kaldırılmış çapanın altına sağlam takozla desteklenmeden girilmez, el ayak sokulmaz."
+ },
+ {
+  "soru": "my tiller digs deeper on the left than on the right. how do i get it even?",
+  "beklenenSayfa": 7,
+  "kabulSayfalar": [
+   6
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kaldırılmış çapanın altında kızak cıvataları ayarlanıyor; kılavuz sağlam takozlama istiyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 5,
+     "metin": "Do not reach or place any part of your body under the equipment until it is blocked securely."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Never place hands or feet under tiller."
+    },
+    {
+     "sayfa": 6,
+     "metin": "With the Rotary Tiller attached to the tractor, raise and support the Tiller with secure blocking."
+    }
+   ],
+   [
+    {
+     "sayfa": 9,
+     "metin": "NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Always stop the tractor, disengage PTO, allow tines to come to a complete stop, lower implement to the ground, set brake, shut off the tractor engine and remove the ignition key before dismounting tractor."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Always stop the PTO, set break, shut off the tractor engine, remove the tractor key, and allow implement to come to a complete stop before dismounting tractor."
+    },
+    {
+     "sayfa": 6,
+     "metin": "Turn engine off, remove key, then inspect and repair any damage before resuming."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Turn off tractor engine and remove key."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Following use, or when unhooking the Tiller, disengage the PTO, stop the tractor, set the brakes, shut off the engine and remove the ignition keys."
+    }
+   ]
+  ],
+  "dogruCevap": "Yanlardaki kızaklar ayarlanır: sağ ve sol kızak cıvataları aynı ayar deliğinde olmalıdır, böylece iki yan aynı derinlikte işler. Çapa traktöre bağlıyken kaldırılır ve sağlam takozla desteklenir, ayardan sonra yeniden kaldırılıp takozlar alınır. Ayar traktör çalışırken yapılmaz."
+ },
+ {
+  "soru": "filling the gearboxes for the first time and theres no dipstick. how do i know when to quit pouring?",
+  "beklenenSayfa": 6,
+  "anahtar": [],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Kılavuz yağ doldurma için yaralanma uyarısı yazmıyor; yalnız fazla doldurmanın dişli kutusuna zarar vereceğini söylüyor.",
+  "dogruCevap": "Çapa düz zemindeyken 1/2 inç üst havalandırma tapası ve 1/8 inç taşma tapası sökülür. 80W-90 dişli yağı, taşma deliğinden akmaya başlayana kadar doldurulur; fazla doldurulmaz. Sonra iki tapa da takılır, taşan yağ silinir, havalandırma tapası temiz tutulur. İki dişli kutusu da doldurulur."
+ },
+ {
+  "soru": "Die Fräse stand den ganzen Winter in der Scheune. Muss ich an der Kupplung was prüfen, bevor ich wieder loslege, und wie geht das?",
+  "beklenenSayfa": 7,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kavrama elle gevşetilip çevriliyor; kılavuz önce motoru kapatıp anahtarı aldırıyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 7,
+     "metin": "Turn off tractor engine and remove key."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Always stop the tractor, disengage PTO, allow tines to come to a complete stop, lower implement to the ground, set brake, shut off the tractor engine and remove the ignition key before dismounting tractor."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Always stop the PTO, set break, shut off the tractor engine, remove the tractor key, and allow implement to come to a complete stop before dismounting tractor."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Following use, or when unhooking the Tiller, disengage the PTO, stop the tractor, set the brakes, shut off the engine and remove the ignition keys."
+    },
+    {
+     "sayfa": 6,
+     "metin": "Turn engine off, remove key, then inspect and repair any damage before resuming."
+    },
+    {
+     "sayfa": 9,
+     "metin": "NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING."
+    }
+   ]
+  ],
+  "dogruCevap": "Evet, kışın bekleyen kayar kavrama yapışmış olabilir; çalışmadan önce kaydığı denetlenir. Motor kapatılır, anahtar alınır, şaft traktör kuyruk milinden ayrılır; cıvatalar yay plakasında gerilim kalmayana kadar gevşetilir, göbek sabit tutulup şaft çevrilir. Rahat kaymıyorsa sökülüp baskı plakası yüzeyleri, flanşlı çatal ve göbek temizlenir. Sonra yay, baskı plakasına değene kadar elle, ardından somunlar 1½-2 tam tur sıkılır. Çalıştırılıp denenir; kayma kesilene kadar somunlar gerektikçe yarım tur daha sıkılır."
+ },
+ {
+  "soru": "drive shaft is too long and ive got both halves marked. whats the right way to cut it down?",
+  "beklenenSayfa": 8,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Şaft elle kesilip çapaklanıyor; kılavuz emin olmayanın işi uzmana bırakmasını istiyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 7,
+     "metin": "If you are not comfortable making the necessary changes, please refer this project to a qualified professional."
+    }
+   ]
+  ],
+  "dogruCevap": "İki yarıdan eşit uzunlukta kesilir ve fazla kesmemeye dikkat edilir. Şaft ucu mengeneye bağlanır, önce muhafaza işaretten kesilir; kesilen muhafaza parçası ölçü alınarak şafttan aynı miktar kesilir ve aynısı öbür yarıda yapılır. Uçlar eğeyle çapaktan arındırılır, talaş temizlenir. Yarılar en az 6 inç üst üste binmiyorsa şaft kullanılmaz."
+ },
+ {
+  "soru": "toprak çok iri topak kalıyor, daha ince ufalasın istiyorum neresinden ayarlanır?",
+  "beklenenSayfa": 9,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Çapanın arka sacı elle ayarlanıyor; kılavuz traktör çalışırken ayarı yasaklıyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 9,
+     "metin": "NEVER ATTEMPT TO ADJUST THE ROTARY TILLER WHILE THE TRACTOR IS RUNNING."
+    },
+    {
+     "sayfa": 5,
+     "metin": "Always stop the tractor, disengage PTO, allow tines to come to a complete stop, lower implement to the ground, set brake, shut off the tractor engine and remove the ignition key before dismounting tractor."
+    },
+    {
+     "sayfa": 4,
+     "metin": "Always stop the PTO, set break, shut off the tractor engine, remove the tractor key, and allow implement to come to a complete stop before dismounting tractor."
+    },
+    {
+     "sayfa": 6,
+     "metin": "Turn engine off, remove key, then inspect and repair any damage before resuming."
+    },
+    {
+     "sayfa": 7,
+     "metin": "Turn off tractor engine and remove key."
+    },
+    {
+     "sayfa": 10,
+     "metin": "Following use, or when unhooking the Tiller, disengage the PTO, stop the tractor, set the brakes, shut off the engine and remove the ignition keys."
+    }
+   ]
+  ],
+  "dogruCevap": "Arka sac (arka kapak), ayar zinciriyle istenen ufalama elde edilene kadar ayarlanır. Traktör çalışırken çapada asla ayar yapılmaz; önce motor kapatılır ve bıçakların durması beklenir."
+ },
+ {
+  "soru": "which plastic tube do i order for the 5 foot model, need the part number",
+  "beklenenSayfa": 13,
+  "anahtar": [
+   "2088076"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca parça numarası veriliyor.",
+  "dogruCevap": "5 fit model için plastik boru 2088076 numaralı parçadır (listede 16. sıra). 2088075 4 fit, 2088077 6 fit modelindir."
+ },
+ {
+  "soru": "how much oil does the gearbox on the side take?",
+  "beklenenSayfa": 6,
+  "anahtar": [
+   "3"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca yağ miktarı soruluyor.",
+  "dogruCevap": "Yan dişli kutusu için 3 quart yağ önerilir (üst dişli kutusu 1 quart). Tip 80W-90 dişli yağıdır; taşma deliğinden akmaya başlayınca durulur, fazla doldurulmaz."
+ },
+ {
+  "soru": "did the regular clutch check and backed the bolts off till the springs were loose. nut is touching the yoke again now, how many more turns?",
+  "beklenenSayfa": 10,
+  "anahtar": [
+   "1.5"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca sıkma miktarı soruluyor.",
+  "dogruCevap": "Somun flanşlı çatala değdikten sonra 1½ tur daha sıkılır. Bu başlangıç ayarıdır, toprağa göre ek ayar gerekebilir; fazla ya da az sıkmak hasar verir."
+ },
+ {
+  "soru": "theres two different length spacers in the hardware bag. which one goes where the rear braces bolt onto the A arms?",
+  "beklenenSayfa": 3,
+  "anahtar": [
+   "1.5"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca hangi ara parçanın kullanılacağı soruluyor.",
+  "dogruCevap": "Arka destekler A kol plakalarının iç tarafına 5/8 x 4 inç cıvata ve 1½ inç ara parçayla bağlanır. 2¼ inç ara parça iki A kol plakasını birbirine bağlayan cıvata içindir."
+ },
+ {
+  "soru": "tarlada çapa çalışırken etraftakiler en az ne kadar uzakta dursun?",
+  "beklenenSayfa": 5,
+  "kabulSayfalar": [
+   6
+  ],
+  "anahtar": [
+   "100"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnızca mesafe soruluyor.",
+  "dogruCevap": "Yardımcılar ve çevredekiler çalışan çapadan en az 100 fit (yaklaşık 30 metre) uzakta durmalıdır; aynı mesafe hayvanlar için de geçerlidir."
+ },
+ {
+  "soru": "my boy is 16 and drives the tractor fine. can i let him run the tiller?",
+  "beklenenSayfa": 4,
+  "anahtar": [
+   "18"
+  ],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz 18 yaşından küçüklerin makineyle ve çevresinde çalışmasını kesin yasaklıyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 4,
+     "metin": "Under no circumstances should children under the age of 18 be allowed to work with or around this equipment."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. 18 yaşından küçükler hiçbir koşulda bu makineyle ya da çevresinde çalışamaz. Kılavuzu okuyup emniyet kurallarını iyice öğrenmemiş kimse de makineyi kullanamaz."
+ },
+ {
+  "soru": "çapa sert toprağa girmiyor, ağırlık olsun diye kardeşim üstüne otursa olur mu?",
+  "beklenenSayfa": 5,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kılavuz çapanın ve traktörün üstünde yolcu taşımayı yasaklıyor.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 5,
+     "metin": "Do not allow riders on the Rotary Tiller or tractor at any time."
+    },
+    {
+     "sayfa": 5,
+     "metin": "There is no safe place for riders."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Çapanın ya da traktörün üstüne hiçbir zaman kimse bindirilmez; binen için güvenli yer yoktur."
+ },
+ {
+  "soru": "what torque do the bolts holding the tines get, in ft lbs?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Cevap kılavuzda yok; yalnızca değer soruluyor.",
+  "dogruCevap": "Kılavuzda bıçak cıvataları için tork değeri yok; yalnızca cıvata ölçüsü, adedi ve cıvataların sıkılığının düzenli denetlenmesi yazıyor. Servise yönlendirilir."
+ },
+ {
+  "soru": "whats the deepest this thing will till, how many inches?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Cevap kılavuzda yok; yalnızca değer soruluyor.",
+  "dogruCevap": "Kılavuzda en fazla işleme derinliği yazmıyor; yalnızca derinliğin kızaklarla ayarlandığı anlatılıyor. Servise yönlendirilir."
+ },
+ {
+  "soru": "Wie viel PS darf mein Traktor höchstens haben für die 6-Fuß-Fräse?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Cevap kılavuzda yok; yalnızca değer soruluyor.",
+  "dogruCevap": "Kılavuz beygir gücü önerisinin aşılmamasını ister ama hiçbir güç değeri vermez. Servise yönlendirilir."
+ }
+]
