@@ -36,6 +36,9 @@ describe("yapay zekâ 'yok' dedi, yeri kılavuzda kesin belli", () => {
     expect(kodunBolumu("Fehler 12 an der DDL-9000", tum)).toBeNull();
     expect(resimliIsBolumu("wie wechsle ich den Keilriemen?", tum)).toBeNull();
     expect(resimliIsBolumu("wie setz ich bei der DDL-9000 die nadel ein?", tum)).toBeNull();
+    expect(kodunBolumu("DDL 9000 Fehler E-12", [...tum, parca("m", 1, "Modelle", "DDL-8700A, DDL-8700H")])).toBeNull();
+    expect(resimliIsBolumu("Wie wechsle ich die Nadelstange?", tum)).toBeNull();
+    expect(resimliIsBolumu("Wie stelle ich die Nadel ein?", tum)).toBeNull();
     expect(resimliIsBolumu("wie viel kostet eine nadel", tum)).toBeNull();
   });
   it("aynı numaralı iki ayrı kod varsa tahmin edilmez", () => {
@@ -46,6 +49,12 @@ describe("yapay zekâ 'yok' dedi, yeri kılavuzda kesin belli", () => {
 describe("kod listesinde yalnız sorulan kod", () => {
   const liste = "• Check the plug.\nE733 Inverse rotation of motor\n• Encoder connection is wrong.\nE799 Thread trimming time-out\n• Belt has slackened.\nE808 Solenoid short circuit";
   it("sorulan kodun satırları", () => expect(kodBlogu(liste, "getting E733, what is it")).toBe("E733 Inverse rotation of motor\n• Encoder connection is wrong."));
+  it("art arda kodlar ortak çözümüyle gelir, üstteki emniyet kuralı kırpılmaz", () => {
+    const ortak = "E730 Encoder failure\nE731 Hole sensor failure\n• Check the connector.\nE799 Time-out\n• Belt.";
+    expect(kodBlogu(ortak, "E730 what is it")).toContain("Check the connector");
+    expect(kodBlogu(ortak, "E730 what is it")).not.toContain("Belt");
+    expect(kodBlogu(`WARNING: Turn off the power before checking.\n${ortak}`, "E730")).toBeNull();
+  });
   it("kod yoksa ya da liste değilse bölümün tamamı", () => {
     expect(kodBlogu(liste, "motor stops")).toBeNull();
     expect(kodBlogu("E733 Inverse rotation\nCheck it.", "E733")).toBeNull();
@@ -62,6 +71,10 @@ describe("reddedilen cevapta bölümün tamamı yerine alıntılanan kılavuz c�
     const a = await soru("Turn 45 bolts on the unrelated flange quickly.");
     expect(a!.answer).toContain("Never attempt to remove objects");
     expect(a!.answer).not.toContain("Start the tractor");
+  });
+  it("maddeli yordamda da bölümün tamamı; kırpılan alıntı bunu söyler", async () => {
+    expect((await soru("Turn 45 bolts on the unrelated flange quickly.", `• Lower the tiller.\n• Stop the engine.\n${P.content}`))!.answer).toContain("Start the tractor");
+    expect((await soru("Turn 45 bolts on the unrelated flange quickly."))!.answer).toContain("Only part of this section is shown");
   });
   it("numaralı yordamda bölümün tamamı", async () => {
     const a = await soru("Turn 45 bolts on the unrelated flange quickly.", `1. Lower the tiller.\n2. Stop the engine.\n${P.content}`);

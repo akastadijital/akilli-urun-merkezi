@@ -5,10 +5,11 @@
 // Tahmin yok: kod aynen eşleşmeli, başlık sorulan parçayı ve işi adlandırmalı. Soru kılavuzda geçmeyen bir model adı taşıyorsa
 // (başka makine) ikisi de çalışmaz, soru servise gider.
 import { resimliBolum } from "@/lib/manual/kalite";
+import { butunUyarilar } from "./emniyet-cumlesi";
 import { isTurleri } from "./kilavuz-uyarisi";
 import { parcaSoruKodunuTasiyor } from "./retrieve";
 import type { ChunkRecord } from "./store";
-import { normalize, stem, tokenize } from "./text";
+import { normalize, tokenize } from "./text";
 
 const bolumAdi = (t: string) => t.replace(/\s*\((?:part|teil|bölüm) \d+\)\s*$/i, "").trim();
 
@@ -19,6 +20,12 @@ const TAKMA =
 /** Kılavuzda hiç geçmeyen model/kod sözcüğü ("DDL-9000", "R4520"): soru başka makineyi soruyor olabilir. */
 function yabanciModel(soru: string, tum: ChunkRecord[], urun: string): boolean {
   const kilavuz = normalize([urun, ...tum.map((c) => `${c.sectionTitle} ${c.content}`)].join(" ")).replace(/[^\p{L}\p{N}]/gu, "");
+  // Ayrı yazılmış model: "DDL 9000", "SPK 800". Harf kısmı büyük yazılmış ya da kılavuzun model önekiyse bakılır.
+  for (const m of soru.matchAll(/(?<![\p{L}\d])(\p{L}{2,5})[ -](\d{3,5})(?![\d])(?!\s*(?:mm|cm|kg|v|w|hz|rpm|bar|psi|sti|d\/dk)(?!\p{L}))/giu)) {
+    const onek = normalize(m[1]);
+    if (/^(?:error|err|hata|fehler|alarm|code|kod|und|ve|and|no|nr)$/.test(onek) || kilavuz.includes(onek + m[2])) continue;
+    if (m[1] === m[1].toUpperCase() || new RegExp(`${onek}\\d{3}`).test(kilavuz)) return true;
+  }
   return tokenize(soru).some((t) => /^(?=.*\p{L})(?=.*\d{3})[\p{L}\d-]{4,}$/u.test(t) && !kilavuz.includes(t.replace(/-/g, "")));
 }
 
@@ -36,19 +43,23 @@ export function kodunBolumu(soru: string, tum: ChunkRecord[], urun = ""): ChunkR
 export function resimliIsBolumu(soru: string, tum: ChunkRecord[], urun = ""): ChunkRecord | null {
   const isAdi = (t: string) => isTurleri([t]).size > 0 || TAKMA.test(normalize(t));
   if (!isAdi(soru) || yabanciModel(soru, tum, urun)) return null;
-  const soruKok = new Set(tokenize(soru).map(stem));
+  const sozcukler = tokenize(soru).map(normalize);
+  const takma = TAKMA.test(normalize(soru)) || /\b(?:wechs\w*|tausch\w*|replac\w*|chang\w*|swap\w*|degis\w*|neue?n?r?|new|yeni\w*)\b/.test(normalize(soru));
+  /** Aynı ad, yalnız çekim eki farkıyla: "Nadel" ~ "Nadeln"; "Nadelstange" başka parçadır. */
+  const ayniAd = (a: string) => sozcukler.some((s) => (s.startsWith(a) || a.startsWith(s)) && s.length >= 3 && Math.abs(s.length - a.length) <= 3);
   const aday = tum.filter((c) => {
     if (!resimliBolum(c.sectionTitle, c.content)) return false;
     const ad = bolumAdi(c.sectionTitle).replace(/^\s*\d+[.)]?\s*/, "");
-    if (!isAdi(ad)) return false;
+    // Takma bölümü sökme ya da ayar sorusuna gösterilmez.
+    if (!isAdi(ad) || (TAKMA.test(normalize(ad)) && !takma)) return false;
     // Başlıktaki parça adlarının hepsi soruda: "Anbringen der Nadel" ↔ "neue nadel"; "Nadelstange" başka parçadır.
     const nesne = tokenize(ad).filter((x) => x.length >= 3 && !/^\d/.test(x) && !TAKMA.test(x) && isTurleri([x]).size === 0);
-    return nesne.length > 0 && nesne.every((x) => soruKok.has(stem(x)));
+    return nesne.length > 0 && nesne.every((x) => ayniAd(normalize(x)));
   });
   return new Set(aday.map((c) => bolumAdi(c.sectionTitle))).size === 1 ? aday[0] : null;
 }
 
-const KOD_SATIRI = /^\s*(?:[•*-]\s*)?(?:[A-Z]{1,3}[- ]?\d{1,4}|(?:error|hata|fehler|alarm)\s*(?:code|kodu)?\s*:?\s*[A-Z]{0,2}-?\d{1,4})(?![\p{L}\d])/iu;
+const KOD_SATIRI = /^\s*(?:[•*-]\s*)?(?:[A-Z]{1,3}[- ]?\d{1,4}|(?:[Ee]rror|ERROR|[Hh]ata|HATA|[Ff]ehler|FEHLER|[Aa]larm|ALARM)\s*(?:[Cc]ode|[Kk]odu)?\s*:?\s*[A-Z]{0,2}-?\d{1,4})(?![\p{L}\d])/u;
 /**
  * Arıza kodu listesinde yalnız sorulan kodun satırları ("E733 …" satırından sonraki kod satırına kadar). Liste değilse (üçten az
  * kod satırı), kod satır başında değilse ya da iki kez geçiyorsa null: bölümün tamamı gösterilir.
@@ -59,5 +70,14 @@ export function kodBlogu(icerik: string, soru: string): string | null {
   if (baslar.length < 3) return null;
   const sorulan = baslar.filter((i) => parcaSoruKodunuTasiyor({ sectionTitle: "", content: KOD_SATIRI.exec(satirlar[i])![0] }, soru));
   if (sorulan.length !== 1) return null;
-  return satirlar.slice(sorulan[0], baslar.find((i) => i > sorulan[0]) ?? satirlar.length).join("\n").trim();
+  // Listenin üstünde emniyet kuralı varsa kırpılmaz.
+  if (butunUyarilar(satirlar.slice(0, baslar[0]).join("\n")).length > 0) return null;
+  // Art arda yazılmış kodlar aynı neden ve çözümü paylaşır (JUKI "E730 … / E731 … / • Check the connector"): birlikte gösterilir.
+  const aciklama = (i: number) => i < satirlar.length && satirlar[i].trim() !== "" && !baslar.includes(i);
+  let bas = sorulan[0];
+  while (baslar.includes(bas - 1)) bas--;
+  let son = sorulan[0] + 1;
+  while (son < satirlar.length && !aciklama(son)) son++;
+  while (son < satirlar.length && !baslar.includes(son)) son++;
+  return satirlar.slice(bas, son).join("\n").trim();
 }

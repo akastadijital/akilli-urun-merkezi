@@ -12,8 +12,8 @@ type Yon = Record<string, RegExp>;
 const KARSIT: [string, Yon, Yon][] = [
   [
     "clockwise / counterclockwise",
-    { tr: s("saat yönünde|saat ibresi yönünde"), en: s("clockwise"), de: s("im uhrzeigersinn|rechtsherum"), fr: s("dans le sens (?:horaire|des aiguilles)"), it: s("in senso orario"), es: s("en (?:el )?sentido (?:horario|de las agujas)") },
-    { tr: s("saat (?:ibresi(?:nin)? )?yönünün (?:ters|aksi)|saat(?:in)? (?:ters|aksi) yön"), en: s("counter-?\\s?clockwise|anti-?\\s?clockwise"), de: s("(?:gegen|entgegen) den uhrzeigersinn|entgegen dem uhrzeigersinn|linksherum"), fr: s("antihoraire|dans le sens (?:antihoraire|inverse)"), it: s("in senso antiorario|antiorario"), es: s("(?:en )?sentido (?:antihorario|contrario)|antihorario") },
+    { tr: s("saat yönünde|saat ibresi yönünde"), en: s("clockwise"), de: s("im uhrzeigersinn|rechtsherum"), fr: s("dans le sens (?:horaire|des aiguilles)"), it: s("in senso orario"), es: s("en (?:el )?sentido (?:horario|de las agujas)"), ar: /(?<!عكس )(?:اتجاه|مع) عقارب/ },
+    { tr: s("saat (?:ibresi(?:nin)? )?yönünün (?:ters|aksi)|saat(?:in)? (?:ters|aksi) yön|saat yönü(?:n|nün)?e? (?:ters|aksi)|saatin (?:tersi|aksi)"), en: s("counter-?\\s?clockwise|anti-?\\s?clockwise"), de: s("(?:gegen|entgegen) den uhrzeigersinn|entgegen dem uhrzeigersinn|(?:im )?gegenuhrzeigersinn|linksherum"), fr: s("antihoraire|(?:dans le )?sens (?:antihoraire|inverse|contraire)"), it: s("in senso antiorario|antiorario"), es: s("(?:en )?sentido (?:antihorario|contrario)|antihorario"), ar: /عكس (?:اتجاه )?عقارب/ },
   ],
   [
     "left / right",
@@ -23,32 +23,32 @@ const KARSIT: [string, Yon, Yon][] = [
   [
     "open, switch on / close, switch off",
     {
-      tr: s("aç(?:ın|ma|ar|t[ıi]|an|ık(?!la)|ıl|ıp|ınca|abil)"),
-      en: trHarf(/(?<!\p{L})(?:open(?:s|ed|ing)?(?!\p{L})|(?:turn|switch|power)(?:s|ed|ing)? (?:(?:the|your|it) )?(?:\p{L}+ ){0,2}on(?!\p{L}))/iu),
+      tr: s("aç(?:ın(?!ın)|ma|ar|t[ıi]|an|ık(?!la| hava| alev)|ıl(?!ı)|ıp|ınca|abil)"),
+      en: trHarf(/(?<!\p{L})(?:open(?:s|ed|ing)?(?!\p{L})|(?:turn|switch|power)(?:s|ed|ing)? (?:(?:the|your|it) )?(?:\p{L}+ ){0,2}on(?!\p{L}| (?:the|a|an|your|top|this|each|either)(?!\p{L})))/iu),
       de: s("öffn|offen(?!sicht)|geöffnet|einschalt|eingeschaltet|schalten[^.;]{0,40} ein(?![\\p{L}]| \\p{L})"),
-      fr: s("ouvr|ouvert|allum"), it: s("apr(?:ire|a|i)(?!\\p{L}*ile)|apert|accend"), es: s("abr(?:a|ir|e)(?!\\p{L}*zad)|abiert|encend|encienda"),
+      fr: s("ouvr|ouvert|allum|sous tension|en marche"), it: s("apr(?:ire|a|i)(?!\\p{L}*ile)|apert|accend"), es: s("abr(?!as|az)(?:a|ir|e)|abiert|encend|encienda|conect"), ar: /(?<!\p{L})(?:افتح|فتح|شغّل|شغل)/u,
     },
     {
       tr: s("kapat|kapal[ıi]|kapan"),
       en: trHarf(/(?<!\p{L})(?:clos(?:ed|ing)(?!\p{L})|close(?! (?:to|by|attention))(?!\p{L})|shut(?!\p{L})|(?:turn|switch|power|shut)(?:s|ed|ing)? (?:(?:the|your|it) )?(?:\p{L}+ ){0,2}off(?!\p{L}))/iu),
       de: s("schließ(?!lich)|geschlossen|ausschalt|ausgeschaltet|abschalt|abgeschaltet|schalten[^.;]{0,40} (?:aus|ab)(?![\\p{L}]| \\p{L})"),
-      fr: s("ferm(?:e|é|er|ez)|éteign|éteint"), it: s("chiud|chius|spegn|spent"), es: s("cierr|cerrar|cerrad|apag"),
+      fr: s("ferm(?:e|é|er|ez)(?!\\p{L}*ment)|hors tension|coup(?:e|ez|er) l|éteign|éteint"), it: s("chiud|chius|spegn|spent"), es: s("cierr|cerrar|cerrad|apag|desconect"), ar: /أغلق|إغلاق|أطفئ|أوقف تشغيل/,
     },
   ],
   [
     "tighten / loosen",
-    { tr: s("sık(?!ış|ıntı|ça|lık|ı ?c)"), en: s("tighten|tight(?!\\p{L})"), de: s("(?:an|fest)(?:zu)?zieh|festgezogen|angezogen"), fr: s("serr(?:e|é|er|ez)(?!\\p{L}*ure)"), it: s("serr(?:are|i|a)(?!\\p{L}*tura)|string"), es: s("apriet|apret") },
-    { tr: s("gevşe"), en: s("loosen|loose(?!\\p{L})|slacken|unscrew"), de: s("lös(?:en|e|t)(?!\\p{L})|gelöst|lockern|locker"), fr: s("desserr|dévis"), it: s("allent|svit"), es: s("afloj|suelt") },
+    { tr: s("(?<!sık )sık(?!ış(?!tır(?:ın|ınız|ma)(?!\\p{L}))| sık| aralık|ıntı|ça|lık|ı ?c)"), en: s("tighten|tight(?!\\p{L})"), de: s("(?:an|fest)(?:zu)?zieh|festgezogen|angezogen|zieh\\p{L}*[^.;]{0,50} (?:fest|an)(?![\\p{L}]| \\p{L})"), fr: s("serr(?:e|é|er|ez)(?!\\p{L}*ure)"), it: s("serr(?:are|i|a)(?!\\p{L}*tura)|string"), es: s("apriet|apret"), ar: /(?<!\p{L})(?:شد|شُد|أحكم|اربط)/u },
+    { tr: s("gevşe"), en: s("loosen|loose(?!\\p{L})|slacken|unscrew"), de: s("lös(?:en|e|t)(?!\\p{L})|gelöst|lockern|locker"), fr: s("desserr|dévis"), it: s("allent|svit"), es: s("afloj|suelt"), ar: /(?<!\p{L})(?:أرخ|ارخ|فك|فُك)/u },
   ],
   [
     "raise, upper / lower",
-    { tr: s("yükselt|yukarı|üst(?!ün)"), en: s("rais(?:e|ed|ing)|lift|upper|upwards?|move[^.;]{0,20} up(?!\\p{L})"), de: s("anheb|angehoben|hochfahr|ober(?:e|er|es|en|em)(?!\\p{L})|nach oben"), fr: s("relev|soulev|supérieur|vers le haut"), it: s("sollev|superior|verso l.alto"), es: s("levant|superior|hacia arriba") },
-    { tr: s("indir|alçalt|aşağı(?!da)|alt (?:\\p{L}+)"), en: s("lower(?!\\p{L}*case)|bottom|downwards?|move[^.;]{0,20} down(?!\\p{L})"), de: s("absenk|abgesenkt|herunterfahr|unter(?:e|er|es|en|em)(?!\\p{L})|nach unten"), fr: s("abaiss|inférieur|vers le bas"), it: s("abbass|inferior|verso il basso"), es: s("baj(?:e|ar)|inferior|hacia abajo") },
+    { tr: s("yükselt|yukarı|üst(?!ün)"), en: s("rais(?:e|ed|ing)|lift|upper|upwards?|move[^.;]{0,20} up(?!\\p{L})"), de: s("anheb|angehoben|heb\\p{L}*[^.;]{0,50} an(?![\\p{L}]| \\p{L})|hochfahr|ober(?:e|er|es|en|em)(?!\\p{L})|nach oben"), fr: s("relev|soulev|supérieur|vers le haut"), it: s("sollev|superior|verso l.alto"), es: s("levant|superior|hacia arriba"), ar: /(?<!\p{L})(?:ارفع|رفع)|علوي/u },
+    { tr: s("indir|alçalt|aşağı(?!da)|alt (?:\\p{L}+)"), en: s("lower(?!\\p{L}*case)|bottom|downwards?|move[^.;]{0,20} down(?!\\p{L})"), de: s("absenk|abgesenkt|senk\\p{L}*[^.;]{0,50} ab(?![\\p{L}]| \\p{L})|herunterfahr|unter(?:e|er|es|en|em)(?!\\p{L})|nach unten"), fr: s("abaiss|inférieur|vers le bas"), it: s("abbass|inferior|verso il basso"), es: s("baj(?:e|ar)|inferior|hacia abajo"), ar: /(?<!\p{L})(?:اخفض|أخفض|أنزل|خفض)|سفلي/u },
   ],
   [
     "increase / decrease",
-    { tr: s("art[ıi]r|arttır|çoğalt"), en: s("increas"), de: s("erhöh"), fr: s("augment"), it: s("aument"), es: s("aument") },
-    { tr: s("azalt|düşür"), en: s("decreas|reduc"), de: s("verringer|reduzier|vermind"), fr: s("rédui|dimin"), it: s("riduc|diminu"), es: s("reduc|disminu") },
+    { tr: s("art[ıi]r|arttır|çoğalt|yükselt"), en: s("increas|raise (?:the )?(?:\\p{L}+ ){0,2}(?:speed|pressure|temperature|rpm)"), de: s("erhöh"), fr: s("augment"), it: s("aument"), es: s("aument"), ar: /(?<!\p{L})(?:زد|زيادة|ارفع)/u },
+    { tr: s("azalt|düşür"), en: s("decreas|reduc|lower (?:the )?(?:\\p{L}+ ){0,2}(?:speed|pressure|temperature|rpm)"), de: s("verringer|reduzier|vermind"), fr: s("rédui|dimin"), it: s("riduc|diminu"), es: s("reduc|disminu"), ar: /(?<!\p{L})(?:قلل|خفض|اخفض|تقليل)/u },
   ],
 ];
 /** "kaldırın" Türkçede hem "yükselt" hem "sök" demektir: tek başına yön sayılmaz, yalnız "indirin" çevirisine karşı bakılır. */
@@ -83,17 +83,20 @@ export const YASAK_ADI: Record<Locale, RegExp> = {
 const YETKILI_KAYNAK: Record<Locale, RegExp> = {
   tr: s("yetkili|ehliyetli|uzman|eğitimli|kalifiye|elektrikçi|teknisyen"),
   en: s("qualified|authori[sz]ed|trained|licensed|electrician|technician|competent"),
-  de: s("qualifiziert|autorisiert|befugt|geschult|fachkraft|fachkräfte|fachpersonal|elektrofach|elektriker|techniker"),
+  de: s("qualifiziert|autorisiert|befugt|geschult|fachkraft|fachkräfte|fachpersonal|elektrofach|elektriker|techniker|bevollmächtigt"),
 };
 const YETKILI_HEDEF: Yon = {
   ...YETKILI_KAYNAK,
-  tr: s("yetkili|ehliyetli|uzman|eğitimli|eğitilmiş|eğitim almış|kalifiye|nitelikli|vasıflı|elektrikçi|teknisyen|tekniker|lisanslı|ehil|servis"),
-  en: s("qualified|authori[sz]ed|trained|licensed|certified|electrician|technician|competent|specialist|expert|service|skilled|professional"),
-  de: s("qualifiziert|autorisiert|befugt|geschult|zugelassen|ausgebildet|\\p{L}*fach|elektriker|techniker|sachkundig|experte|spezialist|\\p{L}*service|kundendienst|berechtigt"),
-  fr: s("qualifi|autoris|agréé|formé|habilit|électricien|technicien|spécialis|service|compétent|professionnel|expert"),
-  it: s("qualificat|autorizzat|format|addestrat|abilitat|elettricist|tecnic|specializz|assistenza|competent|esperto"),
-  es: s("cualificad|calificad|autorizad|formad|capacitad|electricista|técnic|especialist|especializad|servicio|competent|expert|profesional"),
+  tr: s("yetkili|ehliyetli|uzman|eğitimli|eğitilmiş|eğitim almış|kalifiye|nitelikli|vasıflı|elektrikçi|teknisyen|tekniker|lisanslı|ehil|temsilci|(?:servise|servisi|servis (?:ekib|personel|merkez|teknisyen))"),
+  en: s("qualified|authori[sz]ed|trained|licensed|certified|electrician|technician|competent|specialist|expert|service (?:cent|tech|person|staff|team|provider|agent)|skilled|professional"),
+  de: s("qualifiziert|autorisiert|befugt|geschult|zugelassen|ausgebildet|\\p{L}*fach(?:kraft|kräfte|personal|mann|leute|betrieb|werkstatt|händler|kundig)|elektriker|\\p{L}*techniker|sachkundig|experte|spezialist|(?:kunden)?service|kundendienst|berechtigt|bevollmächtigt"),
+  fr: s("qualifi|autoris|agréé|formé|habilit|électricien|technicien|spécialis|service (?:après|technique|client)|mandat|compétent|professionnel|expert"),
+  ar: /مؤهل|مختص|معتمد|مخول|مفوض|فني|كهربائي|مدرب|متخصص|خبير/,
+  it: s("qualificat|autorizzat|format|addestrat|abilitat|elettricist|tecnic|specializz|assistenza|mandatari|competent|esperto"),
+  es: s("cualificad|calificad|autorizad|formad|capacitad|electricista|técnic|especialist|especializad|servicio (?:técn|autoriz|de asist)|mandatari|representante|competent|expert|profesional"),
 };
+
+const AC_KAPA = trHarf(/aç(?:ma|ık)?\s*[/–-]\s*kapa\p{L}*|(?<!\p{L})on\s*\/\s*off(?!\p{L})|ein-?\s*\/\s*aus\p{L}*|marche\s*\/\s*arrêt|encendido\s*\/\s*apagado/giu);
 
 const yalnizBiri = (t: string, a: RegExp, b: RegExp): 1 | 2 | 0 => {
   // Saat yönü: "counterclockwise" içinde "clockwise" aranmaz (kalıplar harf sınırıyla başlar); "counter clockwise" temizlenir.
@@ -131,12 +134,19 @@ export function tersAnlam(kaynak: string, hedef: string, kaynakDili: Locale, dil
   const sayi = ondalikKusuru(kaynak, hedef, kaynakDili, dil);
   if (sayi) return sayi;
   const olumsuz = OLUMSUZ[dil];
-  const kOlumsuz = OLUMSUZ[kaynakDili].test(kaynak);
-  const hOlumsuz = olumsuz?.test(hedef) ?? kOlumsuz;
+  // "Sökmeden önce", "without" yön cümlesini olumsuz yapmaz; "açma/kapama düğmesi" iki yönü de söyler, yön sayılmaz.
+  const sadele = (x: string, d: string) => {
+    const y = x.replace(AC_KAPA, " ");
+    return OLMADAN[d] ? y.replace(OLMADAN[d], " ") : y;
+  };
+  const kk = sadele(kaynak, kaynakDili);
+  const hh = sadele(hedef, dil);
+  const kOlumsuz = OLUMSUZ[kaynakDili].test(kk);
+  const hOlumsuz = olumsuz?.test(hh) ?? kOlumsuz;
   for (const [ad, a, b] of KARSIT) {
     if (!a[dil] || !b[dil]) continue;
-    const k = yalnizBiri(kaynak, a[kaynakDili], b[kaynakDili]);
-    const h = yalnizBiri(hedef, a[dil], b[dil]);
+    const k = yalnizBiri(kaynak.replace(AC_KAPA, " "), a[kaynakDili], b[kaynakDili]);
+    const h = yalnizBiri(hedef.replace(AC_KAPA, " "), a[dil], b[dil]);
     // "Kapalı tutun" = "do not open": olumsuzluk yalnız bir tarafta ise yön tersine dönmüş sayılmaz.
     if (k && h && k !== h && kOlumsuz === hOlumsuz) return `the direction was reversed (${ad})`;
     if (ad.startsWith("raise") && ((kaynakDili === "tr" && !k && KALDIR.test(kaynak) && h === 2) || (dil === "tr" && !h && KALDIR.test(hedef) && k === 2)) && kOlumsuz === hOlumsuz) return `the direction was reversed (${ad})`;
@@ -144,7 +154,7 @@ export function tersAnlam(kaynak: string, hedef: string, kaynakDili: Locale, dil
   if (ONCE[dil] && SONRA[dil]) {
     const k = yalnizBiri(kaynak, ONCE[kaynakDili], SONRA[kaynakDili]);
     const h = yalnizBiri(hedef, ONCE[dil], SONRA[dil]);
-    if (k && h && k !== h) return "the order of the steps was reversed (before / after)";
+    if (k && h && k !== h) return "the order of the steps was reversed; keep the same construction as the source (before / after)";
   }
   if (olumsuz) {
     if (YASAK_ADI[kaynakDili].test(kaynak) && !olumsuz.test(hedef)) return "the prohibition or negation was lost";

@@ -1722,8 +1722,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     const satirlar: string[] = [];
     for (const p of parsed.parcalar) {
       const c = p.alinti ? loaded.chunks.find((x) => x.id === p.id) : undefined;
-      // Numaralı yordamda cümle seçmek adım düşürür: orada bölümün tamamı gösterilir.
-      const cumle = c && !/^\s*\(?\d{1,2}[.)]\s/m.test(c.content) ? kilavuzCumlesi(p.alinti!, c) : null;
+      // Numaralı ya da maddeli yordamda cümle seçmek adım düşürür: orada bölümün tamamı gösterilir.
+      const cumle = c && !/(?:^|\n)\s*(?:\(?(?:\d{1,2}|[a-z])[.)]\s|[•*\-–]\s|(?:step|adım|schritt)\s+\d)/iu.test(c.content) ? kilavuzCumlesi(p.alinti!, c) : null;
       if (!c || !cumle) return null;
       if (!parcalar.includes(c)) parcalar.push(c);
       if (!satirlar.includes(cumle)) satirlar.push(cumle);
@@ -1742,13 +1742,15 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     if (cumleler) {
       used = cumleler.parcalar;
       alintiUyarilari = tekil(used.flatMap((c) => parcaUyarilari(c, loaded.chunks)));
-      body = `${msg.quote(Math.min(...used.map((c) => c.pageStart)), Math.max(...used.map((c) => c.pageEnd ?? c.pageStart)))}\n${cumleler.metin}`;
+      alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(cumleler.metin, loaded.manualLocale).length > 0;
+      const [bas, son] = [Math.min(...used.map((c) => c.pageStart)), Math.max(...used.map((c) => c.pageEnd ?? c.pageStart))];
+      // Bölümün kalanında başka adım olabilir: yalnız bir kısmının gösterildiği ve sayfası yazılır.
+      body = `${msg.quote(bas, son)}\n${cumleler.metin}\n${msg.alintiKesik(bas, son)}`;
       deps.izle?.("cumle_alintisi");
-      return;
     }
     const [tablo] = used;
     // Yalnız tam alıntıda (riskli ya da uyarı taşıyan parça kesilmez): emniyet kararları gösterilen bütün satırları görmüş olur.
-    if (used.length === 1 && tablo.content.length > MAX_ALINTI && (tablo.isRisk || alintiUyarilari.length > 0)) {
+    if (!cumleler && used.length === 1 && tablo.content.length > MAX_ALINTI && (tablo.isRisk || alintiUyarilari.length > 0)) {
       const diger = loaded.chunks.filter((c) => c.id !== tablo.id);
       // Başka bölümden birebir kopyalanmış alıntı tabloyu ilgilendirmez; kimliği yanlış ya da uydurma alıntı ilgilendirir (Ö1).
       const alintilar = llmParcalari.flatMap((p) => {
@@ -2395,7 +2397,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       tum: loaded.chunks,
       isVar: isAnlatiyor(req.question) || cevapTalimatlari.length > 0,
       gosterilen: [...gosterilen, ...(isinUyarisi ? [isinUyarisi] : [])].map((u) => u.metin),
-    }).filter((x) => !gosterilen.some((g) => yaz(g).includes(yaz(x.uyari)) || yaz(x.uyari).includes(yaz(g))));
+    }).filter((x) => ![...gosterilen, ...(isinUyarisi ? [isinUyarisi] : [])].some((g) => yaz(g).includes(yaz(x.uyari)) || yaz(x.uyari).includes(yaz(g))));
     // En ilgili cümle; durumun ikinci, başka türden tehlikesi varsa o da ("fişi çekin" ve "elinizi sokmayın").
     const ilk = adaylar[0];
     const ikinci = ilk && adaylar.find((x) => x.tur !== ilk.tur && x.puan >= IKINCI_TEHLIKE);
@@ -2407,6 +2409,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   const seritSecimi = seritUyarilari(gosterilen, serit, ayniDil && llmYazdi ? body : "");
   // İşin uyarısı seçimden sonra başa eklenir: gösterilecek uyarıların hiçbirinin yerini almaz.
   gosterilen = isinUyarisi ? [isinUyarisi, ...seritSecimi.secilen] : seritSecimi.secilen;
+  const yalnizIkinci = gosterilen.length === 0 && isinEmniyeti.length > 0;
   if (isinEmniyeti.length > 0) gosterilen = [...gosterilen, ...isinEmniyeti];
   if (beklemeli) {
     const b = beklemeli;
@@ -2433,7 +2436,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         gosterilen.map(uyariAlintisi),
         ceviri,
         turler.some((t) => TEKNISYEN.includes(t)) || questionRisk || isinUyarisi !== null,
-        digerSayfalar(seritSecimi.kalan),
+        // Şeritte yalnız ikinci katmanın cümlesi varsa bölümün öbür uyarılarının sayfası yine söylenir.
+        digerSayfalar(yalnizIkinci ? kullanilanUyarilar.filter(satirUygun) : seritSecimi.kalan),
       );
     } else if (eksikUyari) {
       // Bölümde başka uyarı varsa "ayrı uyarı yok" demek yanlış güven verir: sayfası söylenir.

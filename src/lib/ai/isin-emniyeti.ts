@@ -152,7 +152,8 @@ export function isinEmniyetCumleleri(o: { soru: string; cevap: string; talimatla
   const isler = isTurleri(o.talimatlar);
   const sokuyor = SOKME.test(adimN);
   const durdu = /\b(?:jam\w*|stuck|clog\w*|stop(?:s|p?ed|p?ing)|sikis\w*|tikan\w*|durdu\w*|duruyo\w*|klemm\w*|stopf\w*|blockier\w*)\b/.test(soruN);
-  const enerjiVar = KAYNAKTAN_AYIR.test(soruN) || [o.cevap, ...(o.gosterilen ?? [])].some((x) => KAYNAKTAN_AYIR.test(` ${normalize(x)} `) || FIS_CEK.test(normalize(x)));
+  // Yalnız cevap ve şerit: "fişi çekmeden değiştirsem" diyen soru önlemi almış sayılmaz.
+  const enerjiVar = [o.cevap, ...(o.gosterilen ?? [])].some((x) => KAYNAKTAN_AYIR.test(` ${normalize(x)} `) || FIS_CEK.test(normalize(x)));
   const alintilar = o.alinti.map(duz).filter((x) => x.split(" ").length >= 5);
   const soruKok = koklar(o.soru);
   const cevapKok = koklar(`${o.cevap} ${o.alinti.join(" ")}`);
