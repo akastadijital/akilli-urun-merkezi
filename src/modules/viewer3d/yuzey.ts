@@ -58,7 +58,7 @@ export function vernikEkle(doc: Document, m: Material, guc: number, doku = false
 
 const srgb = (v: number) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(v, 1) ** (1 / 2.4) - 0.055));
 
-function png(kenar: number, piksel: Uint8Array): Uint8Array<ArrayBuffer> {
+export function png(kenar: number, piksel: Uint8Array, boy = kenar): Uint8Array<ArrayBuffer> {
   const parca = (tur: string, veri: Uint8Array) => {
     const govde = Buffer.concat([Buffer.from(tur, "latin1"), veri]);
     const b = Buffer.alloc(govde.length + 8);
@@ -69,10 +69,10 @@ function png(kenar: number, piksel: Uint8Array): Uint8Array<ArrayBuffer> {
   };
   const bas = Buffer.alloc(13);
   bas.writeUInt32BE(kenar, 0);
-  bas.writeUInt32BE(kenar, 4);
+  bas.writeUInt32BE(boy, 4);
   bas.set([8, 2], 8); // 8 bit RGB
-  const satir = Buffer.alloc(kenar * (kenar * 3 + 1));
-  for (let y = 0; y < kenar; y++) satir.set(piksel.subarray(y * kenar * 3, (y + 1) * kenar * 3), y * (kenar * 3 + 1) + 1);
+  const satir = Buffer.alloc(boy * (kenar * 3 + 1));
+  for (let y = 0; y < boy; y++) satir.set(piksel.subarray(y * kenar * 3, (y + 1) * kenar * 3), y * (kenar * 3 + 1) + 1);
   return new Uint8Array(
     Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), parca("IHDR", bas), parca("IDAT", deflateSync(satir, { level: 9 })), parca("IEND", Buffer.alloc(0))]),
   );

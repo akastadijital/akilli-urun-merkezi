@@ -27,7 +27,7 @@ import {
   ozetCikar,
   UCGEN_UYARI,
 } from "../../src/modules/viewer3d/hazirlik";
-import { golgeyiYaz } from "../../src/modules/viewer3d/golge";
+import { golgeyiYaz, koseGolgesiniYaz } from "../../src/modules/viewer3d/golge";
 import { type EtiketDosyasi, modeliEtiketle } from "../../src/modules/viewer3d/etiketle";
 
 // meshopt sıkıştırmalı girdi de okunur; çıktı sıkıştırmasız (quantize) yazılır.
@@ -151,7 +151,7 @@ async function golge(rest: string[], etiketler?: string[]) {
       // İki kat büyük hesaplanıp küçültülür: kumlanma gider, dosya küçük kalır, gözle fark yoktur.
       const jpeg = await sharp(resim).resize(1024, 1024, { kernel: "lanczos3" }).grayscale().jpeg({ quality: 70, mozjpeg: true }).toBuffer();
       if (golgeyiYaz(doc, new Uint8Array(jpeg), "image/jpeg") === 0) cik("Gölge hiçbir parçaya yazılamadı.");
-    }
+    } else if (koseGolgesiniYaz(doc) === 0) cik("Gölge hiçbir parçaya yazılamadı.");
     await modeliHazirla(doc);
     const sonra = ozetCikar(doc);
     if (once.parcalar.join() !== sonra.parcalar.join()) cik(`Parça listesi değişti (${once.parcalar.join(", ")} → ${sonra.parcalar.join(", ")}); dosya yazılmadı.`);

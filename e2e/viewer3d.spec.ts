@@ -350,4 +350,53 @@ test.describe("3D sağlamlık", () => {
       await ctx.close();
     }
   });
+
+  test("AR'a bütün makine gider: seçim, gizleme ve ayırma AR açılırken kalkar, sonra geri gelir", async ({ page }) => {
+    await page.goto("/demo/ornek-makine/pk-200?sekme=3d&dil=tr");
+    const mv = page.locator("model-viewer");
+    await expect.poll(() => mv.evaluate((el) => (el as unknown as { loaded: boolean }).loaded), { timeout: 20_000 }).toBe(true);
+    await expect(mv).toHaveAttribute("xr-environment", "");
+    await page.getByRole("button", { name: "Acil stop" }).click();
+    await page.getByRole("button", { name: "Gizle", exact: true }).click();
+    await page.getByRole("button", { name: "Konveyör", exact: true }).first().click();
+    await page.getByRole("slider").fill("100");
+
+    type Mesh = { isMesh?: boolean; visible: boolean; position: { length(): number }; material: { name: string; transparent: boolean; emissive: { getHex(): number } } };
+    const durumOku = () =>
+      mv.evaluate((el) => {
+        const oku = () => {
+          const s = Object.getOwnPropertySymbols(el).find((x) => x.description === "scene")!;
+          const r = { gizli: 0, soluk: 0, parlak: 0, yer: [] as string[] };
+          (el as unknown as Record<symbol, { model: { traverse(f: (n: Mesh & { position: { x: number; y: number; z: number } }) => void): void } }>)[s].model.traverse((n) => {
+            if (!n.isMesh) return;
+            if (!n.visible) r.gizli++;
+            if (n.material.transparent) r.soluk++;
+            if (n.material.emissive.getHex() > 0) r.parlak++;
+            r.yer.push([n.position.x, n.position.y, n.position.z].map((v) => v.toFixed(3)).join());
+          });
+          return r;
+        };
+        const w = window as unknown as { oku: typeof oku };
+        w.oku = oku;
+        return oku();
+      });
+    await expect.poll(async () => (await durumOku()).gizli).toBe(1);
+    const once = await durumOku();
+    expect(once.soluk).toBeGreaterThan(0);
+    expect(once.parlak).toBe(1);
+
+    // Düğmenin kendi tıklama olayı, model-viewer'ın AR'ı başlattığı andır: sahne o an temiz olmalı.
+    const anda = await page.getByTestId("ar-dugmesi").evaluate(
+      (d) =>
+        new Promise<ReturnType<typeof Object>>((coz) => {
+          d.addEventListener("click", () => coz((window as unknown as { oku: () => object }).oku()), { once: true });
+          (d as HTMLElement).click();
+        }),
+    );
+    expect(anda).toMatchObject({ gizli: 0, soluk: 0, parlak: 0 });
+    expect((anda as typeof once).yer).not.toEqual(once.yer);
+
+    await mv.evaluate((el) => el.dispatchEvent(new CustomEvent("ar-status", { detail: { status: "not-presenting" } })));
+    expect(await durumOku()).toEqual(once);
+  });
 });

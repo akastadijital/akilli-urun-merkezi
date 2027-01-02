@@ -61,6 +61,7 @@ declare module "react" {
         "min-camera-orbit"?: string;
         "max-camera-orbit"?: string;
         "ar-scale"?: string;
+        "xr-environment"?: boolean;
         a11y?: string;
         ref?: Ref<HTMLElement>;
       };
@@ -293,6 +294,8 @@ export function Viewer3DIskelet({ locale }: { locale: SayfaDili }) {
 
 const IKINCIL =
   "min-h-11 rounded-md border border-white/25 px-3 text-sm font-medium hover:border-white/50";
+/** iPhone AR dosyası bu sürede üretilir (151 bin üçgenli CAD, yavaş işlemcide ~0,5 sn). */
+const AR_HAZIRLIK_MS = 6000;
 const VURGU: RGB = [0, 0.05, 0.22];
 const SIFIR: RGB = [0, 0, 0];
 const ILK_YORUNGE = ACILAR.izo;
@@ -602,10 +605,42 @@ export function ModelViewer3D({
     el.cameraOrbit = `${theta}rad ${phi}rad ${Math.max(c.kosegen * 1.2, 0.05)}m`;
   }
 
-  const seciliRef = useRef<PartTag | null>(null);
+  const gorunum = useRef({ secili, gizli, ayirma });
   useEffect(() => {
-    seciliRef.current = secili;
-  }, [secili]);
+    gorunum.current = { secili, gizli, ayirma };
+  }, [secili, gizli, ayirma]);
+
+  /**
+   * AR'a bütün makine gider: vurgu, gizlenen ve ayrılan parçalar AR süresince özgün hâline döner. iPhone dosyası ve
+   * WebXR ekrandaki sahneyi kullanır (Scene Viewer modeli adresinden okur, etkilenmez).
+   */
+  function arIcinSadelestir() {
+    const el = ref.current;
+    const sahne = el && sahneBul(el);
+    if (!el || !sahne) return;
+    const tumu = new Set(etiketlerListesi);
+    const uygula = (g: { secili: PartTag | null; gizli: ReadonlySet<string>; ayirma: number }) => {
+      for (const m of el.model?.materials ?? []) m.setEmissiveFactor(m.name === g.secili ? VURGU : (ozgun.current?.get(m.name) ?? SIFIR));
+      vurguUygula(sahne, tumu, g.secili);
+      gorunurlukUygula(sahne, tumu, g.gizli);
+      ayirmaUygula(sahne, tumu, g.ayirma / 100);
+    };
+    uygula({ secili: null, gizli: new Set(), ayirma: 0 });
+    let acik = false;
+    const bitir = () => {
+      clearTimeout(sure);
+      el.removeEventListener("ar-status", durum);
+      uygula(gorunum.current);
+    };
+    const durum = (e: Event) => {
+      const s = (e as CustomEvent<{ status: string }>).detail.status;
+      if (s === "session-started") acik = true;
+      else if (s === "not-presenting" || s === "failed") bitir();
+    };
+    // WebXR oturumu kapanınca döner. Quick Look ve Scene Viewer olay göndermez: dosya hazırlanacak kadar beklenir.
+    const sure = setTimeout(() => !acik && bitir(), AR_HAZIRLIK_MS);
+    el.addEventListener("ar-status", durum);
+  }
   const seciliParca = secili ? model.parts.find((p) => p.tag === secili) : undefined;
   const teklifHref = seciliParca ? teklifBaglantisi(model.iletisim, locale, model.urun, { ad: seciliParca.label, no: seciliParca.no }) : null;
 
@@ -691,6 +726,8 @@ export function ModelViewer3D({
               ar-modes="webxr scene-viewer quick-look"
               // Gerçek ölçek kilitli: AR'ın amacı "makine buraya sığar mı"; kullanıcı modeli büyütüp küçültemez.
               ar-scale="fixed"
+              // Android (WebXR): model odanın ışığıyla aydınlanır. Telefon ışığı ölçemezse stüdyo ışığı kalır.
+              xr-environment
               style={{ width: "100%", height: "100%", background: "transparent", "--progress-bar-color": "#2563d9", "--min-hotspot-opacity": "1" } as CSSProperties}
               // Yakalama aşaması: kütüphane işlediği tuşu yukarı bırakmaz.
               onWheelCapture={() => {
@@ -742,15 +779,10 @@ export function ModelViewer3D({
                 type="button"
                 slot="ar-button"
                 data-testid="ar-dugmesi"
+                // Capture: model-viewer AR'ı düğmenin kendi tıklama olayında başlatır, onClick ona yetişemez.
+                onClickCapture={arIcinSadelestir}
                 onClick={(e) => {
                   e.stopPropagation();
-                  // iPhone AR dosyasını ekrandaki sahneden üretir: vurgu ve soluk parçalar gerçek makineye taşınmasın.
-                  const el = ref.current;
-                  const sahne = el && sahneBul(el);
-                  if (sahne) {
-                    vurguUygula(sahne, new Set(etiketlerListesi), null);
-                    setTimeout(() => vurguUygula(sahne, new Set(etiketlerListesi), seciliRef.current), 4000);
-                  }
                   if (arSayildi.current) return;
                   arSayildi.current = true;
                   if (olcum) track({ event: "view_ar", productSlug, locale });

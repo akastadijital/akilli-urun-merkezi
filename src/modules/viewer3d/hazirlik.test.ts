@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import sharp from "sharp";
+import { getBounds } from "@gltf-transform/functions";
 import { describe, expect, it } from "vitest";
 import { EXTMeshoptCompression } from "@gltf-transform/extensions";
 import { AZAMI_BAYT, ciktiDenetle, modelDenetle, modeliHazirla, modeliOlcekle, ozetCikar } from "./hazirlik";
@@ -76,6 +77,18 @@ describe("modeliHazirla", () => {
     const geri = await io().readBinary(glb);
     expect(modelDenetle(geri).hatalar).toEqual([]);
     expect(ozetCikar(geri).parcalar).toEqual(["govde", "kapak"]);
+  });
+
+  it("tabanı zemine, ortayı başlangıç noktasına getirir; ölçü değişmez", async () => {
+    const doc = ornekBelge();
+    const olcu = ozetCikar(doc).boyut!;
+    for (const n of doc.getRoot().listScenes()[0].listChildren()) n.setTranslation([3, -0.4, 1]);
+    await modeliHazirla(doc);
+    const { min, max } = getBounds(doc.getRoot().listScenes()[0]);
+    expect(min[1]).toBeCloseTo(0, 3);
+    expect((min[0] + max[0]) / 2).toBeCloseTo(0, 3);
+    expect((min[2] + max[2]) / 2).toBeCloseTo(0, 3);
+    ozetCikar(doc).boyut!.forEach((v, i) => expect(v).toBeCloseTo(olcu[i], 3));
   });
 
   it("sadeleştirme üçgen sayısını düşürür; geçersiz oranı reddeder", async () => {
