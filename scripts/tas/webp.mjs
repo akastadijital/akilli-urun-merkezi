@@ -1,11 +1,11 @@
 // Ham dokuları (scripts/tas/doku.py) ve mekân görsellerini (scripts/tas/mekan.py) web boyutuna çevirir.
-// Kullanım: node scripts/tas/webp.mjs doku <ham klasör>  |  node scripts/tas/webp.mjs mekan <ham klasör>
+// Kullanım: node scripts/tas/webp.mjs doku <ham klasör>  |  node scripts/tas/webp.mjs mekan <ham klasör> [hedef klasör]
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 
-const [tur, klasor] = process.argv.slice(2);
-const hedef = path.join(import.meta.dirname, "../../public/tas", tur);
+const [tur, klasor, baska] = process.argv.slice(2);
+const hedef = baska ?? path.join(import.meta.dirname, "../../public/tas", tur);
 if (tur === "doku") {
   await Promise.all(
     readdirSync(klasor).filter((f) => f.endsWith(".rgb")).map(async (f) => {
@@ -19,9 +19,10 @@ if (tur === "doku") {
   // Sahnede saydam bölgenin rengi önemsiz; ışık haritasında bantlaşma görünür, o yüzden kalite yüksek.
   await Promise.all(
     readdirSync(klasor).filter((f) => f.endsWith(".rgba")).map((f) => {
-      const g = sharp(readFileSync(path.join(klasor, f)), { raw: { width: 960, height: 1200, channels: 4 } });
+      const { en, boy } = JSON.parse(readFileSync(path.join(klasor, `${f.split("-")[0]}.json`), "utf8"));
+      const g = sharp(readFileSync(path.join(klasor, f)), { raw: { width: en, height: boy, channels: 4 } });
       const alfa = f.includes("-sahne");
-      return (alfa ? g : g.removeAlpha()).webp({ quality: 86, alphaQuality: 100, smartSubsample: true }).toFile(path.join(hedef, f.replace(".rgba", ".webp")));
+      return (alfa ? g : g.removeAlpha()).webp({ quality: alfa ? 84 : 82, alphaQuality: 100, smartSubsample: true, effort: 6 }).toFile(path.join(hedef, f.replace(".rgba", ".webp")));
     }),
   );
 }

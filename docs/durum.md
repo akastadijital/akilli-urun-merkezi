@@ -3,7 +3,7 @@
 Her oturumun sonunda kendi bölümünü güncelle. Eski girdileri silme, "Bitti"ye taşı. Kısa yaz.
 
 **Aşama:** 1. Temel (bkz. `docs/kulvarlar.md` aşama tablosu)
-**Son güncelleme:** 2027-01-01
+**Son güncelleme:** 2027-01-02
 
 ## 📌 Sıradaki adım önerisi (B → A, 2026-12-08): anahtarsız kısım yapıldı (2026-12-09)
 Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kararlar.md` 2026-12-09. **Anahtar gerektirenler açık:** sağlayıcı seçimi (günlük dil soruları pk-200 test paketine eklendi; `npm run ai-test` ile Claude/Gemini koşulacak), embedding, canlı LLM ile sorgu yeniden yazma ve cevap denemesi.
@@ -22,7 +22,6 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
-| A | Taş showroom'u ve 3D/AR gerçekçiliği, aşama 4: AR kalitesi (sırada: aşama 2, hazır odalar) | a/ar-gercekci | `src/modules/viewer3d`, `scripts/3d`, `public/3d` | 2027-01-01 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |
@@ -122,6 +121,7 @@ B'nin kalanı A sürdürür. Yapan, satırın başına `[x]` ve adını yazar.
 - Ölçüm olaylarının hepsi bağlandı: `chat_question`/`chat_escalation` (A, #13), `view_3d`/`view_ar`/`quote_click` (B)
 
 ## Bitti
+- 2027-01-02 A: **Taş showroom'unun hazır odaları fotoğraf gibi** (PR a/tas-odalar; karar 2027-01-02). Banyo, lobi ve mutfak baştan kuruldu: gerçek malzeme ve eşya, pencereden gün ışığı, kalınlığı ve pahlı kenarı görünen taş; tabla kenarında damar üst yüzeyden sürer. Honlu taş bulanık, cilalı taş net yansıtır. Görsel 960×1200'den 1440×1800'e çıktı. Mermer ve 3D/AR gerçekçilik işinin dört aşaması da bitti. **Açık:** örnek taş dokuları hâlâ koddan üretilmiş; gerçek plaka fotoğrafı gelince değişmeli. Gerçek telefonda denenmedi
 - 2027-01-01 A: **AR'da makine bütün, gölgeli ve odanın ışığında** (PR a/ar-gercekci; karar 2027-01-01). (1) iPhone AR dosyası yeni gölgeyi ve verniği taşır, yoğun CAD'de de; ölçüsü Blender'da ekrandakiyle aynı çıktı. (2) **Bulunan ve düzelen hata:** parça seçili, gizli ya da ayrılmışken AR açılınca makine yarı saydam, eksik ya da dağınık gidebiliyordu. (3) Android'de tarayıcı içi AR odanın ışığını kullanır, telefon ölçemezse stüdyo ışığı kalır. (4) Hazırlama aracı modelin tabanını yere oturtur; Voron'un tabanı 14 cm aşağıdaydı, AR'da zemine gömülebilirdi. **Açık:** hiçbiri gerçek telefonda denenmedi (`docs/ar-telefon-denemesi.md`, 12–14. satırlar). Büyük CAD'de iPhone dosyası telefonun belleğinde ~20 MB'a çıkar (Voron); indirilen dosya 3,6 MB kalır
 - 2027-01-01 A: **Makine 3D'si ürün fotoğrafı gibi görünür** (PR a/3d-gercekci; karar 2027-01-01). Yandan gelen stüdyo ışığı gövdeye hacim verir, parçalar birbirine gölge düşürür, çelikte fırça izi, boyada vernik var. Ölçüler değişmedi; seçim mavisi, gizleme ve ayırma aynı çalışır. Örnek PK-200 334 → 490 KB; gerçek CAD (Voron, 151 bin üçgen) 3,1 → 3,6 MB. Yeni ışık bütün modellerde kendiliğinden görünür; gölge ve vernik için modelin `npm run 3d -- golge` ile işlenip panelden yeniden yüklenmesi ve üretici onayı gerekir (TEST'teki modeller işlenmedi). Parçalar ayrılınca ya da gizlenince modele yazılı gölge yerinde kalır. **Açık:** gerçek telefonda denenmedi
 - 2027-01-01 A: **Canlı sınav v0.1.127** (Haiku 5.5, 377 soru, API hatası 0). Ana sınav, 328 soru: yanlış işaretlenen 2, doğru sayfa 222/225, aktarma 327/328, uydurma 0, hiç uyarı yok 15, beklenen uyarı eksik 26, gereksiz uyarı 39. Kılavuzdan yeniden yazılan etiketlerle v0.1.116'nın 279 kayıtlı cevabında bu sayılar 17, 32 ve 30'du; soru sayısı aynı olmadığı için karşılaştırma kesin değil. Yanlışlar: EMAX düşük basınç s.34–35'ten cevaplandı, beklenen s.37; RIDGID geri tepmede bıçağın gönye kanalına paralelliği (s.20) yok. PK-200, 49 soru: yanlış 0, sayfa 32/33, uydurma 0; tek kusur "Fehler 12 auf dem Display": doğru bölüm (E-12) bulundu ama yapay zekâ "yok" dedi, soru uyarısız servise gitti. **Açık:** uyarısı eksik 41 cevap tek tek incelenmedi; cevaplar kılavuzla karşılaştırılmadı (`/cevap-denetle`)

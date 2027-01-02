@@ -4,18 +4,19 @@ import type { Harita, MekanResimleri } from "../cizim";
 import { boya, haritaCikar } from "../cizim";
 import { MEKANLAR, type MekanAdi } from "../mekan";
 import { METIN } from "../metin";
-import type { Dizilim, Plaka, TasDili } from "../tip";
+import type { Dizilim, Plaka, TasDili, Yuzey } from "../tip";
 import { dokuAl, resimOku, sakla } from "./resim";
 
 type Hazir = { resimler: MekanResimleri; harita: Harita };
 const mekanlar = new Map<string, Promise<Hazir>>();
-const mekanAl = (ad: MekanAdi) =>
-  sakla(mekanlar, ad, async () => {
-    const [sahne, isik, parlak] = await Promise.all(["sahne", "isik", "parlak"].map((k) => resimOku(`/tas/mekan/${ad}-${k}.webp`)));
+// Cilalı taş odayı net, honlu taş bulanık yansıtır: ikisi ayrı çizilmiş yansımadır, yalnız gereken iner.
+const mekanAl = (ad: MekanAdi, yuzey: Yuzey) => {
+  const yansima = yuzey === "cilali" ? "parlak" : "honlu";
+  return sakla(mekanlar, `${ad}-${yansima}`, async () => {
+    const [sahne, isik, parlak] = await Promise.all(["sahne", "isik", yansima].map((k) => resimOku(`/tas/mekan/${ad}-${k}.webp`)));
     return { resimler: { sahne, isik, parlak }, harita: haritaCikar(sahne, MEKANLAR[ad]) };
   });
-
-const PARLAKLIK = { cilali: 1, honlu: 0.3, dolgulu: 0.3 } as const;
+};
 
 export function Mekan({ mekan, plaka, dizilim, dil }: { mekan: MekanAdi; plaka: Plaka; dizilim: Dizilim; dil: TasDili }) {
   const t = METIN[dil];
@@ -27,7 +28,7 @@ export function Mekan({ mekan, plaka, dizilim, dil }: { mekan: MekanAdi; plaka: 
 
   useEffect(() => {
     let gecerli = true;
-    Promise.all([mekanAl(mekan), dokuAl(plaka.doku.buyuk, 1200)])
+    Promise.all([mekanAl(mekan, plaka.yuzey), dokuAl(plaka.doku.buyuk, 1600)])
       .then(([m, katlar]) => {
         const x = gecerli && tuval.current?.getContext("2d");
         if (!x) return;
@@ -35,7 +36,7 @@ export function Mekan({ mekan, plaka, dizilim, dil }: { mekan: MekanAdi; plaka: 
         x.canvas.width = width;
         x.canvas.height = height;
         const kare = x.createImageData(width, height);
-        boya(kare.data, m.resimler, m.harita, MEKANLAR[mekan], katlar, plaka, dizilim, PARLAKLIK[plaka.yuzey]);
+        boya(kare.data, m.resimler, m.harita, MEKANLAR[mekan], katlar, plaka, dizilim);
         x.putImageData(kare, 0, 0);
         setCizilen({ anahtar, hata: false });
       })
