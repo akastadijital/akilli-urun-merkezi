@@ -33,7 +33,7 @@ import { degerSorusu } from "./deger-sorusu";
 import { emniyetCumleleri } from "./emniyet-cumlesi";
 import { isAnlatiyor, isUyarilari } from "./is-uyarisi";
 import { isinEmniyetCumleleri } from "./isin-emniyeti";
-import { kodunBolumu, resimliIsBolumu } from "./yok-cevabi";
+import { kodBlogu, kodunBolumu, resimliIsBolumu } from "./yok-cevabi";
 import { sohbetCumlesi } from "./sohbet";
 import { atlatmaIsrari, atlatmaIstegi, elektrikDogaclama } from "./atlatma";
 import { denendiBildirimi } from "./denendi";
@@ -82,8 +82,7 @@ import {
   tasmaEkle,
   type CevapParcasi,
   type DayanakSonucu,
-  type ParcaSonucu,
-} from "./dayanak";
+  type ParcaSonucu, kilavuzCumlesi } from "./dayanak";
 
 export interface AnswerDeps {
   store: ChunkStore;
@@ -188,6 +187,7 @@ export type TamOlay =
   | "is_uyarisi"
   | "yok_kod_bolumu"
   | "yok_resimli_bolum"
+  | "cumle_alintisi"
   | "isin_emniyeti"
   | "el_temas_uyarisi"
   | "el_temas_nesne_uyarisi"
@@ -1697,6 +1697,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     // Pencere soruyla en çok örtüşen kısımdan (sorulan satır kesilmesin); karışık sayı tablosu ham gösterilmez (alinti-pencere.ts).
     const gosterilen = parcalar
       .map((c) =>
+        (!yordam && kodBlogu(c.content, req.question)) ||
         alintiMetni(c.content, req.question, yordam || c.isRisk || alintiUyarilari.length > 0, msg.tabloNotu(c.pageStart, c.pageEnd)),
       )
       .map((t, i) => (/^…|…$/.test(t) ? `${t}\n${msg.alintiKesik(parcalar[i].pageStart, parcalar[i].pageEnd)}` : t))
@@ -1715,12 +1716,36 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    * Emniyet incelemesi 2026-12-14: LLM arama birincisini atlayıp uyarısız bir parçaya atıf yaparak uyarıyı düşüremesin. Atıf
    * farklı parçaysa arama birincisinin kılavuz uyarıları da gösterilir (şüphede uyar; parça ve tam modda aynı, Ö2).
    */
+  const cumleAlintisi = (parsed: CevapAyrik): { metin: string; parcalar: ChunkRecord[] } | null => {
+    if (parsed.parcalar.length === 0) return null;
+    const parcalar: ChunkRecord[] = [];
+    const satirlar: string[] = [];
+    for (const p of parsed.parcalar) {
+      const c = p.alinti ? loaded.chunks.find((x) => x.id === p.id) : undefined;
+      // Numaralı yordamda cümle seçmek adım düşürür: orada bölümün tamamı gösterilir.
+      const cumle = c && !/^\s*\(?\d{1,2}[.)]\s/m.test(c.content) ? kilavuzCumlesi(p.alinti!, c) : null;
+      if (!c || !cumle) return null;
+      if (!parcalar.includes(c)) parcalar.push(c);
+      if (!satirlar.includes(cumle)) satirlar.push(cumle);
+    }
+    return { metin: satirlar.join("\n"), parcalar };
+  };
   const reddedildi = (parsed: CevapAyrik) => {
     hamaEkle(parsed.answer);
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
     alinti(enYakinParca(parsed.used, parsed.answer, parsed.parcalar.map((p) => p.alinti ?? "")));
     llmUyarilari = parsed.warnings;
     // Uzun arıza tablosunda yalnızca LLM'in alıntıladığı belirtinin satırları gösterilir (ariza-tablosu.ts); uyarılar değişmez.
+    // Yordam olmayan bölümde LLM'in bütün alıntıları kılavuzda birebir ve kendi başına okunur cümleyse bölümün tamamı değil o
+    // cümleler gösterilir: "bıçaklara tel dolandı" sorusuna çalıştırma talimatının tümü ("Start the tractor …") geliyordu.
+    const cumleler = cumleAlintisi(parsed);
+    if (cumleler) {
+      used = cumleler.parcalar;
+      alintiUyarilari = tekil(used.flatMap((c) => parcaUyarilari(c, loaded.chunks)));
+      body = `${msg.quote(Math.min(...used.map((c) => c.pageStart)), Math.max(...used.map((c) => c.pageEnd ?? c.pageStart)))}\n${cumleler.metin}`;
+      deps.izle?.("cumle_alintisi");
+      return;
+    }
     const [tablo] = used;
     // Yalnız tam alıntıda (riskli ya da uyarı taşıyan parça kesilmez): emniyet kararları gösterilen bütün satırları görmüş olur.
     if (used.length === 1 && tablo.content.length > MAX_ALINTI && (tablo.isRisk || alintiUyarilari.length > 0)) {
@@ -2369,6 +2394,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       used,
       tum: loaded.chunks,
       isVar: isAnlatiyor(req.question) || cevapTalimatlari.length > 0,
+      gosterilen: [...gosterilen, ...(isinUyarisi ? [isinUyarisi] : [])].map((u) => u.metin),
     }).filter((x) => !gosterilen.some((g) => yaz(g).includes(yaz(x.uyari)) || yaz(x.uyari).includes(yaz(g))));
     // En ilgili cümle; durumun ikinci, başka türden tehlikesi varsa o da ("fişi çekin" ve "elinizi sokmayın").
     const ilk = adaylar[0];

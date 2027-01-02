@@ -54,6 +54,10 @@ describe("kılavuz paketleri", () => {
         expect(d.hatalar).toEqual([]);
       });
 
+      it("eklenen uyarı adım numarasını metninden ayırmaz", () => {
+        expect(d.paket?.parcalar.filter((c) => /(?:^|\s)\d{1,2}[.)]\n⚠/.test(c.metin)).map((c) => c.baslik)).toEqual([]);
+      });
+
       it("test soruları dosyası var ve boş değil", () => {
         expect(existsSync(p.sorular), `${p.sorular} yok: /kilavuz-isle adım 8`).toBe(true);
         expect((JSON.parse(readFileSync(p.sorular, "utf8")) as Soru[]).length).toBeGreaterThan(0);

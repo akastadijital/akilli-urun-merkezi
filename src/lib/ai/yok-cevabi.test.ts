@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { answerQuestion } from "./answer";
 import type { LlmProvider } from "./provider";
 import type { ChunkRecord } from "./store";
-import { kodunBolumu, resimliIsBolumu } from "./yok-cevabi";
+import { kodBlogu, kodunBolumu, resimliIsBolumu } from "./yok-cevabi";
 
 const parca = (id: string, sayfa: number, baslik: string, metin: string): ChunkRecord => ({ id, pageStart: sayfa, sectionTitle: baslik, partTag: null, isRisk: true, content: `${baslik} ${metin}` });
 const E12 = parca("a", 20, "Bandstau (E-12)", "E-12: Bandstau. Stoppen Sie die Maschine und sperren Sie die Energie (LOTO). Entfernen Sie die Produktreste.");
@@ -40,5 +40,31 @@ describe("yapay zekâ 'yok' dedi, yeri kılavuzda kesin belli", () => {
   });
   it("aynı numaralı iki ayrı kod varsa tahmin edilmez", () => {
     expect(kodunBolumu("Fehler 12", [E12, parca("d", 21, "Motor (F-12)", "F-12: Motor überhitzt.")])).toBeNull();
+  });
+});
+
+describe("kod listesinde yalnız sorulan kod", () => {
+  const liste = "• Check the plug.\nE733 Inverse rotation of motor\n• Encoder connection is wrong.\nE799 Thread trimming time-out\n• Belt has slackened.\nE808 Solenoid short circuit";
+  it("sorulan kodun satırları", () => expect(kodBlogu(liste, "getting E733, what is it")).toBe("E733 Inverse rotation of motor\n• Encoder connection is wrong."));
+  it("kod yoksa ya da liste değilse bölümün tamamı", () => {
+    expect(kodBlogu(liste, "motor stops")).toBeNull();
+    expect(kodBlogu("E733 Inverse rotation\nCheck it.", "E733")).toBeNull();
+  });
+});
+
+describe("reddedilen cevapta bölümün tamamı yerine alıntılanan kılavuz cümleleri", () => {
+  const P = { ...parca("t", 9, "Operating", ""), content: "Start the tractor and engage the PTO. Never attempt to remove objects from the rotary bar until the tractor has been shut down and the tines have completely stopped. Select a low gear." };
+  const soru = async (metin: string, icerik = P.content) => {
+    const provider: LlmProvider = { name: "sahte", complete: async () => JSON.stringify({ mode: "answer", kind: "steps", parts: [{ text: metin, quote: "Never attempt to remove objects from the rotary bar until the tractor has been shut down and the tines have completely stopped.", id: "t", check: 0 }], sourceIds: ["t"], warnings: [], question: "", options: [] }) };
+    return answerQuestion({ productSlug: "x", locale: "en", sessionId: "yok-cevabi-2", question: "wire wrapped around the tines, how do i get it out" }, { store: { load: async () => ({ productId: null, manualLocale: "en", chunks: [{ ...P, content: icerik }] }) }, provider, mod: "tam", sayfaDili: "en" });
+  };
+  it("düz yazıda yalnız o cümle", async () => {
+    const a = await soru("Turn 45 bolts on the unrelated flange quickly.");
+    expect(a!.answer).toContain("Never attempt to remove objects");
+    expect(a!.answer).not.toContain("Start the tractor");
+  });
+  it("numaralı yordamda bölümün tamamı", async () => {
+    const a = await soru("Turn 45 bolts on the unrelated flange quickly.", `1. Lower the tiller.\n2. Stop the engine.\n${P.content}`);
+    expect(a!.answer).toContain("Start the tractor");
   });
 });

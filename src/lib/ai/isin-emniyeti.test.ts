@@ -22,3 +22,19 @@ describe("ilgisiz soruda hiçbir şey eklenmez", () => {
   it.each(["what kind of oil goes in", "how fast can i run it before it jams", "i need the part number, blade is damaged"])("%s", (q) => expect(sec(q)).toEqual([]));
   it("genel öğüt hiç çıkmaz", () => expect(sec("can i use this tool at night").join(" ")).not.toContain("tired"));
 });
+describe("bakım kuralı ve bölümün el uyarısı", () => {
+  const kilavuz = [
+    parca("g", "General", "The device must be disconnected from the power supply before performing any kind of service."),
+    parca("b", "Hook oil", "Adjust the oil amount with the screw. Take care not to bring your fingers into contact with the hook."),
+    ...Array.from({ length: 10 }, (_, i) => parca(`x${i}`, "Misc", "Tabular data about colours and labels.")),
+  ];
+  const sor = (soru: string, talimatlar: string[], ek: { gosterilen?: string[] } = {}) =>
+    isinEmniyetCumleleri({ soru, cevap: talimatlar.join(" "), talimatlar, alinti: [], used: [kilavuz[1]], tum: kilavuz, isVar: true, ...ek }).map((x) => x.uyari.metin).join(" ");
+  it("parça söktüren cevapta enerji kesme yoksa genel bakım kuralı gelir", () => expect(sor("leveling fails", ["Loosen the three screws."])).toContain("disconnected from the power supply"));
+  it("enerji kesme zaten yazıyorsa yinelenmez", () => {
+    expect(sor("leveling fails", ["Turn off the power.", "Loosen the three screws."])).not.toContain("disconnected");
+    expect(sor("leveling fails", ["Loosen the three screws."], { gosterilen: ["Unplug the machine before service."] })).not.toContain("disconnected");
+  });
+  it("menü adımı bakım sayılmaz", () => expect(sor("how do i set the speed", ["Press the M key."])).toBe(""));
+  it("dayanılan bölümün parmak uyarısı", () => expect(sor("the hook gets hot", ["Turn the oil screw clockwise."])).toContain("fingers"));
+});

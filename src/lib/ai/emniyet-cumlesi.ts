@@ -102,7 +102,7 @@ export function tehlikeTuru(cumle: string): TehlikeTuru | null {
   const yasak = YASAK.test(n);
   if (KISI.test(n) && (yasak || UZAK.test(n))) return "kisi";
   if (KAYNAKTAN_AYIR.test(n) && ISE_BAGLI.test(n)) return "enerji";
-  if (EL.test(n) && (yasak || UZAK.test(n) || ZORUNLU.test(n))) return YUK.test(n) ? "alti" : "el";
+  if (EL.test(n) && (yasak || UZAK.test(n) || ZORUNLU.test(n) || OZEN.test(n))) return YUK.test(n) ? "alti" : "el";
   if (EL_YARDIMCISI.test(n)) return "el";
   if (yasak && CALISIRKEN.test(n)) return "calisirken";
   if (yasak && YUK.test(n) && DAYAMA.test(n)) return "alti";

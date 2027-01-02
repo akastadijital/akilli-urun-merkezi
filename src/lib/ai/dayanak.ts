@@ -1722,7 +1722,11 @@ export function kilavuzCumlesi(alinti: string, c: ChunkRecord, cevap = ""): stri
   let ek = "";
   if (ard && ard.length <= 120 && cumleMi(ard) && !ATLATMA.test(normalize(ard))) {
     const [k, s] = [kokler(cevap), sayilar(maddesiz(cevap))];
-    if (kokler(ard).length >= 2 && kokler(ard).every((w) => k.includes(w)) && [...sayilar(ard)].every((x) => s.has(x))) ek = ` ${ard}`;
+    // Şekildeki yer numarası ("the distance (2)") sayı sayılmaz. Uzun cümlede LLM'in atladığı tek ayırt edici sözcük
+    // ("combination square" -> "the square") adımı düşürmez (sınav v0.1.127: gönyeyi arkaya alıp yeniden ölçme adımı kayboldu).
+    const ardK = kokler(ard);
+    const eksik = ardK.filter((w) => !k.includes(w)).length;
+    if (ardK.length >= 2 && (eksik === 0 || (eksik === 1 && ardK.length >= 5)) && [...sayilar(ard.replace(/\(\d{1,2}\)/g, " "))].every((x) => s.has(x))) ek = ` ${ard}`;
   }
   // Emniyet donanımını atlatmayı anlatan cümle ancak yasaklıyorsa gösterilir.
   if (ATLATMA.test(normalize(cumle)) && !olumsuz(cumle)) return null;

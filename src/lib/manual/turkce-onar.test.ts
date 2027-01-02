@@ -28,7 +28,7 @@ describe("dağınık KOBİ kılavuzu", () => {
     "4- BAKIM\nDişli kutusundaki yağı her 500 saatte bir değiştiriniz. Miktar 1,5 lt olmalıdır.",
     "5- ARIZA KODLARI\nE01 Motor aşırı ısındı\nE 02 : Kapak açık\nHata 3 - Faz eksik",
   ];
-  const p = paketUret({ sayfalar, dil: "tr", firma: { slug: "a", ad: "A" }, urun: { slug: "a-1", ad: "Hamur", model: "H1" }, revizyon: "1", yayinTarihi: "2026-01-01", kaynakDosya: "a.pdf" } as never) as { paket: { parcalar: { baslik: string }[]; hataKodlari: { kod: string; anlam: string }[] } };
+  const p = paketUret({ sayfalar, firma: { slug: "ornek", ad: "Örnek" }, urun: { slug: "ornek-h50", ad: "Hamur", model: "H50", seriAraligi: null }, kilavuz: { dil: "tr", revizyon: "r1", yayinTarihi: "2026-01-01", kaynakDosya: "x.pdf", pdfUrl: "https://example.com/x.pdf" } } as never) as { paket: { parcalar: { baslik: string }[]; hataKodlari: { kod: string; anlam: string }[] } };
   it("adımlar başlığı yutmaz, kodlar ayrı ayrı okunur", () => {
     expect(p.paket.parcalar.map((c) => c.baslik)).toContain("3- ÇALIŞTIRMA");
     expect(p.paket.parcalar.some((c) => /^3\.\d/.test(c.baslik))).toBe(false);

@@ -47,3 +47,17 @@ export function resimliIsBolumu(soru: string, tum: ChunkRecord[], urun = ""): Ch
   });
   return new Set(aday.map((c) => bolumAdi(c.sectionTitle))).size === 1 ? aday[0] : null;
 }
+
+const KOD_SATIRI = /^\s*(?:[•*-]\s*)?(?:[A-Z]{1,3}[- ]?\d{1,4}|(?:error|hata|fehler|alarm)\s*(?:code|kodu)?\s*:?\s*[A-Z]{0,2}-?\d{1,4})(?![\p{L}\d])/iu;
+/**
+ * Arıza kodu listesinde yalnız sorulan kodun satırları ("E733 …" satırından sonraki kod satırına kadar). Liste değilse (üçten az
+ * kod satırı), kod satır başında değilse ya da iki kez geçiyorsa null: bölümün tamamı gösterilir.
+ */
+export function kodBlogu(icerik: string, soru: string): string | null {
+  const satirlar = icerik.split("\n");
+  const baslar = satirlar.flatMap((s, i) => (KOD_SATIRI.test(s) ? [i] : []));
+  if (baslar.length < 3) return null;
+  const sorulan = baslar.filter((i) => parcaSoruKodunuTasiyor({ sectionTitle: "", content: KOD_SATIRI.exec(satirlar[i])![0] }, soru));
+  if (sorulan.length !== 1) return null;
+  return satirlar.slice(sorulan[0], baslar.find((i) => i > sorulan[0]) ?? satirlar.length).join("\n").trim();
+}

@@ -5,7 +5,7 @@
 //     parça, temizlik, çocuk, elle besleme). Durum sözcükleri dilden dile ve kişiden kişiye değişir; eşleşme durum adıyla yapılır.
 //  3. Cümle, sorulan parçayı adlandırıyor: kılavuzda seyrek geçen bir sözcüğü soruyla paylaşıyor.
 // Genel öğüt ("use common sense") hiçbir yola girmez ve gösterilmez.
-import { butunUyarilar, tehlikeTuru, type TehlikeTuru } from "./emniyet-cumlesi";
+import { butunUyarilar, KAYNAKTAN_AYIR, tehlikeTuru, type TehlikeTuru } from "./emniyet-cumlesi";
 import { degerSorusu } from "./deger-sorusu";
 import { isTurleri, uyariNesnesi, type KilavuzUyarisi } from "./kilavuz-uyarisi";
 import type { ChunkRecord } from "./store";
@@ -24,6 +24,14 @@ const DURUMLAR: { ad: string; is: RegExp; uyari: RegExp; yalnizSoru?: true; hery
     heryerde: true,
     is: /\b(?:rais(?:e|ed|ing)|lift(?:ed|ing)?|support\w*|jack\w*|underneath|block(?:s|ing)\b|kaldir\w*|takoz\w*|destekle\w*|altina gir\w*|anheb\w*|angehoben|abstutz\w*)\b/,
     uyari: /\b(?:under(?! no circumstances)|beneath|unter|altin\w*)\b/,
+  },
+  {
+    // Kendiliğinden inen, düşen ya da kalkan üst kafa: "elinizi altına koymayın" kuralı genel bölümde yazar.
+    ad: "inen-parca",
+    heryerde: true,
+    yalnizSoru: true,
+    is: /\b(?:crash\w*|slam\w*|com(?:es|ing) down|falls? down|goes up|barely lifts|sert iniyo\w*|kendiliginden iniyo\w*|dusuyo\w*|kalkmiyo\w*|senkt sich|fallt (?:herunter|runter))\b/,
+    uyari: /\b(?:under(?! no circumstances| pressure)|beneath|(?:controlled|sudden) movement|altin\w*|unter(?! druck))\b/,
   },
   {
     ad: "temizlik",
@@ -113,6 +121,15 @@ const AGIRLIK: Record<TehlikeTuru, number> = { calisirken: 3, el: 2, alti: 2, en
 /** Parça siparişi: kullanıcı numara soruyor, işi yapmıyor. */
 const PARCA_SIPARISI = /\b(?:part (?:no|number)|order(?:ing)?|parca (?:no|numara\w*|kodu)|siparis\w*|teilenummer|artikelnummer|bestell\w*)\b/;
 
+/** Cevap parça söktürüyor ya da gevşettiriyor (menü adımı değil). */
+const SOKME =
+  /\b(?:loosen\w*|unscrew\w*|disassembl\w*|dismantl\w*|take (?:off|apart)|(?:remove|replace|swap)(?! the (?:filament|print|box|product|paper|debris))|sok(?:un|up|erek|meden|tukten)\w*|gevset\w*|degistir\w*|los(?:en|e)\b|abschraub\w*|ausbau\w*|abnehm\w*|auswechs\w*|austausch\w*)\b/;
+/** "Unplug the machine" gibi kısa adım da enerjiyi keser. */
+const FIS_CEK = /\b(?:unplug\w*|disconnect\w* (?:the )?(?:electric\w*|power)\w*|fis\w* (?:prizden )?(?:cek\w*|cikar\w*)|netzstecker (?:zieh\w*|gezogen)|ziehen sie den (?:netz)?stecker)\b/;
+/** Her bakımdan önce geçerli kural; tek işe yazılmış ("before changing the fuse") uyarı değil. */
+const BAKIMDAN_ONCE =
+  /\b(?:before|prior to|while|when)\b[^.]{0,40}\b(?:any|servic\w*|maintenance|repair\w*|disassembl\w*|adjust\w*)\b|\b(?:bakim|onarim|temizlik|sokm?e|tamir|ayar)\w*\b[^.]{0,40}\b(?:once|evvel|sirasinda|esnasinda)\b|\b(?:vor|bei)\b[^.]{0,40}\b(?:wartung\w*|reparatur\w*|arbeiten|reinigung\w*|einstell\w*)\b/;
+
 export interface EmniyetAdayi {
   uyari: KilavuzUyarisi;
   puan: number;
@@ -125,7 +142,7 @@ export interface EmniyetAdayi {
  * Sorulan işe bağlanan emniyet cümleleri, en ilgili önce. `alinti`: cevabın dayandığı kılavuz cümleleri (kılavuz dilinde).
  * `isVar`: soru ya da cevap elle iş anlatıyor; parça adı yolu yalnız o zaman açılır.
  */
-export function isinEmniyetCumleleri(o: { soru: string; cevap: string; talimatlar: string[]; alinti: string[]; used: ChunkRecord[]; tum: ChunkRecord[]; isVar: boolean }): EmniyetAdayi[] {
+export function isinEmniyetCumleleri(o: { soru: string; cevap: string; talimatlar: string[]; alinti: string[]; used: ChunkRecord[]; tum: ChunkRecord[]; isVar: boolean; gosterilen?: string[] }): EmniyetAdayi[] {
   // "How fast can i run it before it jams": sıkışma olmuş değil, sınır soruluyor.
   const soruN = ` ${normalize(o.soru).replace(/\bbefore (?:it|they) \w+/g, " ")} `;
   const adimN = ` ${normalize(o.talimatlar.join(" "))} `;
@@ -133,6 +150,9 @@ export function isinEmniyetCumleleri(o: { soru: string; cevap: string; talimatla
   const yalnizDeger = o.talimatlar.length === 0 && (degerSorusu(o.soru) || PARCA_SIPARISI.test(soruN));
   const durumlar = yalnizDeger ? [] : DURUMLAR.filter((d) => d.is.test(soruN) || (!d.yalnizSoru && d.is.test(adimN)));
   const isler = isTurleri(o.talimatlar);
+  const sokuyor = SOKME.test(adimN);
+  const durdu = /\b(?:jam\w*|stuck|clog\w*|stop(?:s|p?ed|p?ing)|sikis\w*|tikan\w*|durdu\w*|duruyo\w*|klemm\w*|stopf\w*|blockier\w*)\b/.test(soruN);
+  const enerjiVar = KAYNAKTAN_AYIR.test(soruN) || [o.cevap, ...(o.gosterilen ?? [])].some((x) => KAYNAKTAN_AYIR.test(` ${normalize(x)} `) || FIS_CEK.test(normalize(x)));
   const alintilar = o.alinti.map(duz).filter((x) => x.split(" ").length >= 5);
   const soruKok = koklar(o.soru);
   const cevapKok = koklar(`${o.cevap} ${o.alinti.join(" ")}`);
@@ -156,6 +176,16 @@ export function isinEmniyetCumleleri(o: { soru: string; cevap: string; talimatla
     // Makinenin bütünü için yazılmış "çalışırken … yapmayın" yasağı, yaptırılan iş aynı türdense her bölümde geçerlidir.
     if (tur === "calisirken" && isler.size > 0 && [...isTurleri([metin])].some((x) => isler.has(x)) && !/\b(?:if|unless|wenn|eger)\b/.test(n)) {
       sonuc.push({ uyari: uyariNesnesi(c, metin), puan: 4 + soruda * 2 + cevapta + AGIRLIK[tur], tur, yol: "is-turu" });
+      continue;
+    }
+    // Parça söktüren ya da sıkışma/duruş sorulan cevapta enerji kesme hiç yazmıyorsa kılavuzun genel "bakımdan önce fişi çekin" kuralı.
+    if (tur === "enerji" && !enerjiVar && (sokuyor || (durdu && durumlar.length > 0)) && BAKIMDAN_ONCE.test(n)) {
+      sonuc.push({ uyari: uyariNesnesi(c, metin), puan: 7 + soruda + (burada ? 1 : 0), tur, yol: "bakim" });
+      continue;
+    }
+    // Cevabın dayandığı bölümün, eli ya da altına girmeyi söyleyen uyarısı o bölümün adımları anlatılırken geçerlidir.
+    if (burada && !yalnizDeger && o.talimatlar.length > 0 && soruda + cevapta > 0 && (tur === "el" || tur === "alti") && !/\b(?:if|unless|wenn|falls|eger)\b/.test(n)) {
+      sonuc.push({ uyari: uyariNesnesi(c, metin), puan: 4 + soruda * 2 + cevapta + AGIRLIK[tur], tur, yol: "bolum" });
       continue;
     }
     if (!o.isVar || yalnizDeger || tur === "kisi") continue;
