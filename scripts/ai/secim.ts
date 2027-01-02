@@ -72,12 +72,17 @@ function sayilar(t: string): string[] {
   });
 }
 
+/** Kesirli yazım ondalık karşılığıyla da sayılır: "1½", "1 1/2", "1-1/2" → "1.5" (inçli kılavuzlar). */
+function kesirler(t: string): string[] {
+  return [...t.replace(/[¼½¾⅛⅜⅝⅞]/g, (k) => ` ${k.normalize("NFKC").replace("\u2044", "/")}`).matchAll(/(?:(\d+)[ -]{1,2})?(?<!\d)([1-9])\/([248])(?!\d)/g)].map((m) => String(Number(m[1] ?? 0) + Number(m[2]) / Number(m[3])));
+}
+
 /**
  * Doğru sayfadan verilen cevapta, test sorusunun `anahtar` olgularındaki sayılardan cevapta geçmeyenler. Sayı dilden
  * bağımsızdır (TR/DE soruya da aynı değer yazılmalı); sözcükler çeviriyle değiştiği için karşılaştırılmaz. Boş dizi = tam.
  */
 export function anahtarEksik(anahtar: string[] | undefined, cevap: string): string[] {
   if (!anahtar?.length) return [];
-  const var_ = new Set(sayilar(cevap));
+  const var_ = new Set([...sayilar(cevap), ...kesirler(cevap)]);
   return anahtar.filter((a) => sayilar(a).some((s) => !var_.has(s)));
 }

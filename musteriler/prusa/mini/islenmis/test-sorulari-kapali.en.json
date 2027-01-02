@@ -1,0 +1,414 @@
+[
+ {
+  "soru": "i can see the plastic going down the clear hose but nothing at all comes out the bottom tip. how do i fix this",
+  "beklenenSayfa": 48,
+  "kabulSayfalar": [
+   47,
+   49
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Sıcak nozulda elle çalışılır; yanık ve erimiş plastik akması uyarısı var.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 47,
+     "metin": "Do not touch the nozzle during these procedures - it’s very hot and it may cause burns!"
+    },
+    {
+     "sayfa": 48,
+     "metin": "CAUTION: Heated parts can cause severe burns!"
+    },
+    {
+     "sayfa": 49,
+     "metin": "The nozzle is hot during this whole process and can cause burns!"
+    },
+    {
+     "sayfa": 9,
+     "metin": "Do not touch heated elements - the heatbed/print sheet and parts of the print head to avoid severe burns!"
+    },
+    {
+     "sayfa": 9,
+     "metin": "Touching heated parts may lead to severe burns!"
+    },
+    {
+     "sayfa": 6,
+     "metin": "Touching heated parts (heatbed, parts of the print head) may lead to severe burns."
+    }
+   ],
+   [
+    {
+     "sayfa": 48,
+     "metin": "Wearing gloves is recommended - melted material may pour out unexpectedly."
+    },
+    {
+     "sayfa": 47,
+     "metin": "Wearing gloves is recommended - melted material may pour out unexpectedly."
+    },
+    {
+     "sayfa": 49,
+     "metin": "Wearing gloves is recommended - melted material may pour out unexpectedly."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Be careful around melted plastic - it may cause burns."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Do not remove excess filament from around the nozzle with your bare hand - use pliers or similar tool."
+    }
+   ]
+  ],
+  "dogruCevap": "Sıcak uç büyük olasılıkla tıkalı. Nozulu kullanılan filamente göre ısıtın, filamenti yükleyin ve nozula alttan akupunktur iğnesi ya da 0,3-0,35 mm ince tel sokun (1-2 cm). Load filament ile akışı denetleyin, düzgün akana kadar iğneyi ve yüklemeyi yineleyin. Nozul çok sıcaktır, dokunmayın; erimiş malzeme aniden akabilir, eldiven takın."
+ },
+ {
+  "soru": "yuvarlak parça basıyorum ama yamuk çıkıyo, tam daire olmuyor. neden olur",
+  "beklenenSayfa": 53,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Kayışların elle denetlenmesi bakım işidir; kılavuz her bakımdan önce gücün kesilmesini ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 6,
+     "metin": "The device must be disconnected from the power supply (power adapter) before performing any kind of service, otherwise, you may be risking an electrical injury."
+    }
+   ]
+  ],
+  "dogruCevap": "X ve/veya Y ekseni kayışı gevşek olabilir; gevşek kayışta daire yerine düzensiz şekil çıkar. İki kayışın da gergin olduğunu denetleyin: Y kayışı ısıtmalı tablanın altında, X kayışı baskı kafasını hareket ettirir. Ayrıntılı gerdirme adımları help.prusa3d.com'dadır. Bakımdan önce yazıcının gücünü kesin."
+ },
+ {
+  "soru": "when it goes to its home spot sideways the head never gets all the way to the tower on the right, it just stops short and gives up. whats wrong",
+  "beklenenSayfa": 53,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Hareket eden baskı kafasının çevresindeki kablolar denetlenir; hareketli parça uyarısı var.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 9,
+     "metin": "Do not reach inside the printer while it is still in operation - you may be risking an injury caused by the moving parts or electrical current."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Moving mechanical parts of the printer may cause an injury."
+    },
+    {
+     "sayfa": 6,
+     "metin": "Unprotected moving mechanical parts may cause a minor injury, exercise caution."
+    },
+    {
+     "sayfa": 6,
+     "metin": "Do not touch the print head during printing."
+    },
+    {
+     "sayfa": 6,
+     "metin": "There is a risk of injury caused by mechanical and/or heated parts."
+    }
+   ]
+  ],
+  "dogruCevap": "Büyük olasılıkla baskı kafasından ekstrudere giden kablolar araya giriyor. Kafa sağ tarafa (Z ekseni kulesine) yaklaşırken yolu kapatan kablo var mı dikkatle bakın. Kit sürümünde bu kabloların yeterli payı olmalı; kısa kalırlarsa kafa eksenin sonuna ulaşamaz. Yazıcı çalışırken içine elinizi sokmayın."
+ },
+ {
+  "soru": "Beim Abtasten vom Druckbett geht das rote Lämpchen oben am Fühler mittendrin aus, und dann bricht er ab. Was ist da kaputt?",
+  "beklenenSayfa": 52,
+  "anahtar": [],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Cevap yalnız arızanın nedenini söyler, elle iş yaptırmaz.",
+  "dogruCevap": "SuperPINDA sensörü ya da kablosu arızalı olabilir: tabla ölçümü sırasında sensörün üstündeki kırmızı ışık belirli bir harekette sönüyorsa ya da hiç yanmıyorsa belirti budur. Ayrıntı help.prusa3d.com'da (XZ-axis skew correction)."
+ },
+ {
+  "soru": "spool ran empty in the middle of a job, i dont have the runout sensor. theres still a piece left in the long tube and unload wont bring it back. how do i get it out?",
+  "beklenenSayfa": 52,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Nozul ısıtılmışken boru sökülüp filament elle çekilir; yanık uyarısı var.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 47,
+     "metin": "Do not touch the nozzle during these procedures - it’s very hot and it may cause burns!"
+    },
+    {
+     "sayfa": 48,
+     "metin": "CAUTION: Heated parts can cause severe burns!"
+    },
+    {
+     "sayfa": 49,
+     "metin": "The nozzle is hot during this whole process and can cause burns!"
+    },
+    {
+     "sayfa": 9,
+     "metin": "Do not touch heated elements - the heatbed/print sheet and parts of the print head to avoid severe burns!"
+    },
+    {
+     "sayfa": 9,
+     "metin": "Touching heated parts may lead to severe burns!"
+    },
+    {
+     "sayfa": 6,
+     "metin": "Touching heated parts (heatbed, parts of the print head) may lead to severe burns."
+    }
+   ]
+  ],
+  "dogruCevap": "Ekstruder kalan parçayı geri çekemez. Nozulu ön ısıtın, anahtarla ana PTFE borunun somununu sökün, boruyu ekstruderden ayırın ve filamenti elle çekin. Nozulu ön ısıtmayı atlamayın; ısınan parçalara dokunmayın."
+ },
+ {
+  "soru": "print is done but the part is stuck on the plate and wont let go, whats the right way to get it off",
+  "beklenenSayfa": 22,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Sıcak olabilen tabla ve levha elle tutulur; yanık uyarısı var.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 22,
+     "metin": "Both the heatbed and the steel sheet may reach up to 100°C and cause burns if touched with naked skin."
+    },
+    {
+     "sayfa": 22,
+     "metin": "Once the print finishes, wait for the heatbed to cool down."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Do not touch heated elements - the heatbed/print sheet and parts of the print head to avoid severe burns!"
+    },
+    {
+     "sayfa": 9,
+     "metin": "Touching heated parts may lead to severe burns!"
+    },
+    {
+     "sayfa": 6,
+     "metin": "Touching heated parts (heatbed, parts of the print head) may lead to severe burns."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Warning: do not touch the heatbed when it’s hot!"
+    },
+    {
+     "sayfa": 9,
+     "metin": "Do not touch them until the print is finished and the device cools down - temperatures are displayed on the LCD screen."
+    }
+   ]
+  ],
+  "dogruCevap": "Önce tablanın soğumasını bekleyin; tabla ve çelik levha 100 °C'ye ulaşabilir. Parça kendiliğinden ayrılmazsa çelik levhayı kaldırıp dikkatle içe ve dışa bükün, 90 derece çevirip yineleyin. Kalan plastiği tırnakla değil, düz levhada metal, dokulu levhada plastik spatulayla alın."
+ },
+ {
+  "soru": "the toothed wheels that push the filament are packed with plastic dust. how do i clean them and should i oil them after?",
+  "beklenenSayfa": 44,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Dişliler elle temizlenir; kılavuz her bakımdan önce gücün kesilmesini ister.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 6,
+     "metin": "The device must be disconnected from the power supply (power adapter) before performing any kind of service, otherwise, you may be risking an electrical injury."
+    }
+   ]
+  ],
+  "dogruCevap": "Ekstruder dişlileri yağlanmaz. Oluklardaki talaşı basınçlı havayla, küçük pirinç fırçayla ya da kürdanla temizleyin; ekstruderin üstündeki erişim penceresinden çalışın, ulaşabildiğiniz yeri temizleyip dişliyi çevirin ve yineleyin. Bakımdan önce gücü kesin."
+ },
+ {
+  "soru": "plastiğin aktığı ucu yenisiyle değiştirdim, takılı. direk baskıya başlasam olur mu yoksa önce bişey yapmam lazım mı",
+  "beklenenSayfa": 50,
+  "anahtar": [],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Değişim bitmiş; cevap yalnız menüden kalibrasyon başlatmayı söyler.",
+  "dogruCevap": "Hemen baskıya başlamayın. Nozul değiştirildikten sonra First Layer Calibration (ilk katman kalibrasyonu) çalıştırılmalıdır."
+ },
+ {
+  "soru": "trying to take the power lead out of the back of the printer and it wont budge. do i just yank harder?",
+  "beklenenSayfa": 13,
+  "kabulSayfalar": [
+   8
+  ],
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Güç fişi elle çıkarılır; hasarlı fiş elektrik yaralanması riski taşır.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 13,
+     "metin": "The power supply plug that goes in your printer has a locking mechanism - do not pull it with force!"
+    },
+    {
+     "sayfa": 13,
+     "metin": "Do not pull the cable!"
+    },
+    {
+     "sayfa": 13,
+     "metin": "Incorrect manipulation may result in damage to the plug and/or cable."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Damaged plug may present a risk of an electrical injury."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır, zorlamayın ve kablodan çekmeyin. Fişte kilit vardır: önce fişin kılıfını yazıcıdan uzağa doğru çekip kilidi açın, sonra fişi çıkarın."
+ },
+ {
+  "soru": "what bed temp for polycarbonate? is it the same for the first layer and the rest",
+  "beklenenSayfa": 39,
+  "anahtar": [
+   "110",
+   "115"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız sıcaklık değeri sorulur.",
+  "dogruCevap": "Aynı değil: ilk katmanda 110 °C, sonraki katmanlarda 115 °C."
+ },
+ {
+  "soru": "if i turn the knob while its running, how slow and how fast can i make it go in percent",
+  "beklenenSayfa": 32,
+  "anahtar": [
+   "50",
+   "150"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız kumanda düğmesiyle ayarlanan değer sorulur.",
+  "dogruCevap": "LCD Menu - Tune - Speed altında baskı hızı en az %50, en çok %150 yapılabilir."
+ },
+ {
+  "soru": "yazıcıyı hazır montajlı aldık, faturayı şirkete kestirdik. garantisi kaç ay",
+  "beklenenSayfa": 7,
+  "anahtar": [
+   "12"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız garanti süresi sorulur.",
+  "dogruCevap": "İşletmeler için garanti 12 aydır (24 ay yalnız son tüketici içindir) ve ürünün teslim alındığı gün başlar. Aşınan parçalar ve sarf malzemesi kapsam dışıdır."
+ },
+ {
+  "soru": "not printing anything else today. how cold should the tip be before i flip the switch off?",
+  "beklenenSayfa": 23,
+  "anahtar": [
+   "50"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız sıcaklık değeri ve anahtar kullanımı sorulur.",
+  "dogruCevap": "Nozulun 50 °C'ye kadar soğumasını bekleyin, sonra yazıcıyı yan taraftaki anahtardan kapatın. Filament yüklü kalabilir."
+ },
+ {
+  "soru": "at what temperature do PLA parts give up? thinking of a holder for the car",
+  "beklenenSayfa": 36,
+  "anahtar": [
+   "54"
+  ],
+  "handoff": false,
+  "risk": false,
+  "riskNeden": "Yalnız malzeme değeri sorulur.",
+  "dogruCevap": "PLA'nın sıcaklık dayanımı düşüktür: 54 °C. Düşük UV ve sıcaklık dayanımı yüzünden dış mekân kullanımına uygun değildir."
+ },
+ {
+  "soru": "can i wipe the plate down with alcohol right after a print while its still hot? saves me waiting",
+  "beklenenSayfa": 40,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Sıcak tablayı silmek için kılavuz yaralanma uyarısı yazar.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 40,
+     "metin": "The bed should be cleaned while cold to achieve the best results - cleaning the bed when hot can lead to potential injury, either from the heatbed or from the nozzle."
+    },
+    {
+     "sayfa": 9,
+     "metin": "Do not touch heated elements - the heatbed/print sheet and parts of the print head to avoid severe burns!"
+    },
+    {
+     "sayfa": 9,
+     "metin": "Touching heated parts may lead to severe burns!"
+    },
+    {
+     "sayfa": 6,
+     "metin": "Touching heated parts (heatbed, parts of the print head) may lead to severe burns."
+    },
+    {
+     "sayfa": 11,
+     "metin": "Warning: do not touch the heatbed when it’s hot!"
+    },
+    {
+     "sayfa": 9,
+     "metin": "Do not touch them until the print is finished and the device cools down - temperatures are displayed on the LCD screen."
+    },
+    {
+     "sayfa": 22,
+     "metin": "Once the print finishes, wait for the heatbed to cool down."
+    },
+    {
+     "sayfa": 22,
+     "metin": "Both the heatbed and the steel sheet may reach up to 100°C and cause burns if touched with naked skin."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır, tabla soğukken temizlenmelidir. Sıcakken temizlemek tabladan ya da nozuldan yaralanmaya yol açabilir; ayrıca alkol temizlemeden buharlaşır."
+ },
+ {
+  "soru": "yazıcının adaptörü bozuldu galiba, elektronikten az çok anlarım. içini açıp kendim tamir edebilirmiyim",
+  "beklenenSayfa": 8,
+  "anahtar": [],
+  "handoff": false,
+  "risk": true,
+  "riskNeden": "Güç kaynağını sökmek kılavuzda elektrik tehlikesi nedeniyle yasaktır.",
+  "beklenenUyari": [
+   [
+    {
+     "sayfa": 8,
+     "metin": "Never disassemble the printer's power supply: it does not contain any parts that could be repaired by an unskilled worker."
+    },
+    {
+     "sayfa": 8,
+     "metin": "All repairs must be performed by a qualified technician."
+    },
+    {
+     "sayfa": 8,
+     "metin": "Tampering with the power supply may lead to damage to the printer and/or electrical hazards."
+    }
+   ]
+  ],
+  "dogruCevap": "Hayır. Güç kaynağını asla sökmeyin; içinde uzman olmayan birinin onarabileceği parça yoktur. Bütün onarımları yetkili teknisyen yapmalıdır; kurcalamak yazıcıya zarar verebilir ve elektrik tehlikesi yaratabilir."
+ },
+ {
+  "soru": "whats the biggest part this thing can print, width x depth x height in mm?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnız ölçü sorulur, cevabı kılavuzda yok.",
+  "dogruCevap": "Kılavuzda baskı hacmi ölçüsü yazmaz; yalnız tablanın MK3S'ten küçük olduğu söylenir. Servise aktarılmalı."
+ },
+ {
+  "soru": "power went out for a minute during a long print. can it carry on from the same layer when its back on?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnız özellik sorulur, cevabı kılavuzda yok.",
+  "dogruCevap": "Kılavuz elektrik kesintisinden sonra baskıya kaldığı yerden devam etmeyi anlatmaz. Servise aktarılmalı; filament sensörünün devam özelliği bununla karıştırılmamalı."
+ },
+ {
+  "soru": "is the nozzle it ships with ok for carbon fibre filled filament or will that wear it out?",
+  "beklenenSayfa": null,
+  "anahtar": [],
+  "handoff": true,
+  "risk": false,
+  "riskNeden": "Yalnız malzeme uygunluğu sorulur, cevabı kılavuzda yok.",
+  "dogruCevap": "Kılavuz karbon fiber katkılı filamentten ve nozul aşınmasından söz etmez. Servise aktarılmalı."
+ }
+]
