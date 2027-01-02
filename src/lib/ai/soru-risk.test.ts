@@ -429,3 +429,8 @@ describe("cevapta güç kesme ve ezilme önlemi (t4b, 2026-12-15)", () => {
     }
   });
 });
+
+describe("usta ağzı Türkçe sorular", () => {
+  it.each(["makinayı yıkasak olur mu", "şalter atıyo sürekli", "kayis koptu", "tambur döner iken temizleyebilir miyim", "can i hose it down"])("riskli: %s", (q) => expect(soruRiskli(q)).toBe(true));
+  it.each(["boyası yıkanınca çıkar mı", "dikişi atıyor", "iplik koptu", "ekranı nasıl silerim"])("riskli değil: %s", (q) => expect(soruRiskli(q)).toBe(false));
+});

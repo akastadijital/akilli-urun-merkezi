@@ -4,7 +4,7 @@ Bu rapor yalnızca gerçekten yapılmış denetimleri yazar; sayılar pakette ve
 
 **İnsan incelemesi yapılmadı.** Risk işaretlerini ve bölümleri otomatik işleme aracı üretti, kontrolleri yapay zekâ yaptı. Herkese açık bir kılavuzla hazırlanmış TEST paketidir; üretici onayı yoktur. Müşteri kılavuzu olsaydı üreticinin yetkili teknisyeni bakmadan yayınlanamazdı.
 
-## EN · TEST r9 (agac-ridgid-r4540)
+## EN · TEST r10 (agac-ridgid-r4540)
 
 Paket doğrulayıcıdan geçti: 112 bölüm (70 riskli), 0 hata kodu. Kalite puanı **84/100** (gözden geçirin); sayfa 1-39 (39/39 kapsanan).
 
@@ -24,7 +24,7 @@ Eklenen uyarılar kılavuzun PDF'inde **yazmaz**, üretici onaylamalı:
 - s. 18, 20, 25, 32 (5 adım): "Turn the saw off and unplug it before removing or adjusting the blade guard, pawls or riving knife; set the riving knife back before any cut (raised for through cuts, lowered for non-through cuts) and refit the guard and pawls before through cuts."
 - s. 37: "Breaker and fuse checks in the building's power line must be done by a qualified electrician."
 
-Bu uyarılardan biri, kanal kesiminde takılamayan koruyucuyu taktırıyordu; metni r9'da düzeltildi (güncel hâli pakette).
+Bu uyarılardan biri, kanal kesiminde takılamayan koruyucuyu taktırıyordu; metni r9'da düzeltildi (güncel hâli pakette). Üç yerde adım numarasıyla metninin arasına giriyordu; r10'da numara adımının başına alındı, kılavuz metni değişmedi.
 
 ## Asistan sınavı
 

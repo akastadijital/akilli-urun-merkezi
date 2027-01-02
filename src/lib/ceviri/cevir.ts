@@ -4,7 +4,7 @@
 // insan düzeltmeden kılavuz yayına hazırlanmaz.
 import { belirsizGider, CIKIS_SYSTEM, satirlariCevir, type SatirKusuru } from "@/lib/ai/cok-dilli";
 import { KAYNAK_YASAK, OLUMSUZ } from "@/lib/ai/diller";
-import { trHarf } from "@/lib/ai/text";
+import { YASAK_ADI } from "@/lib/ai/ters-anlam";
 import type { LlmProvider } from "@/lib/ai/provider";
 import { DEVAM } from "@/lib/manual/okuyucu";
 import { EK_UYARI_ISARETI, ekUyariAyir } from "@/lib/manual/eksik-uyari";
@@ -39,12 +39,6 @@ const HARF = /\p{L}/u;
 const CUMLE_SONU =
   /(?<=[\p{Ll}\p{Script=Arabic}][.!?؟]|[)”"»][.!?؟]|\d[.!?؟])(?<!(?<!\p{L})(?:[Mm]ax|[Mm]in|[Mm]aks|[Cc]a|[Ii]nkl|[Ee]xkl|[Ee]vtl|[Gg]gf|[Bb]zw|[Uu]sw|[Vv]gl|[Nn]r|[Aa]bb|[Aa]bs|[Nn]o|[Ff]ig|[Rr]ef|[Aa]pprox|[Ii]ncl|[Ee]xcl|[Ee]tc|[Vv]s|[Öö]rn|[Bb]kz|[Yy]ak)\.)\s+(?=[\p{Lu}\p{Script=Arabic}¿¡«])/u;
 export const cumleleri = (satir: string): string[] => satir.split(CUMLE_SONU).map((c) => c.trim()).filter(Boolean);
-/** Denetim kalıplarının (KAYNAK_YASAK) görmediği yasak adları; çeviride olumsuzluk izi aranır. */
-const YASAK_ADI: Record<Locale, RegExp> = {
-  tr: trHarf(/(?<!\p{L})(?:yasak|içilmez|girilmez|dokunulmaz)\p{L}*/iu),
-  en: /\b(?:prohibited|forbidden|no (?:smoking|entry|access|open flames?|naked flames?|touching))\b/i,
-  de: /(?<!\p{L})(?:verboten|untersagt|unzulässig)(?!\p{L})/iu,
-};
 /** Satır başındaki madde ya da parça numarası ("39 Hex Head Bolt", "3. Remove …") yerinde kalmalı: parça listesinde numara resimdeki yeridir. */
 const numaraKusuru = (kaynak: string, hedef: string): string | null => {
   const no = kaynak.match(/^(\d+)[.)]?\s+(?=\p{Lu})/u)?.[1];

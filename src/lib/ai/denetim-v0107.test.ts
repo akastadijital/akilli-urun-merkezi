@@ -103,10 +103,10 @@ describe("'kılavuzda ayrı uyarı yok' iddiası", () => {
     );
     return a?.warning ?? "";
   };
-  const CUMLE = "Use a push block when the distance to the blade is less than 50 mm.";
+  const CUMLE = "Set the fence so that the distance to the blade is 50 mm.";
   const SORU = "how do i change the saw blade when the fence is this close, push stick?";
   it("bölümde uyarı varsa 'ayrı uyarı yok' denmez, sayfası söylenir; yoksa eski metin", async () => {
-    const w = await sor([parca("s", 6, "Push sticks", `${CUMLE}\nDANGER: Never place your fingers in line with the saw blade or the fence.`)], CUMLE, CUMLE, SORU);
+    const w = await sor([parca("s", 6, "Push sticks", `${CUMLE}\nDANGER: Store solvent cans away from open flames.`)], CUMLE, CUMLE, SORU);
     expect(w).toContain("Read the safety warnings in the manual first (page 6)");
     expect(w).toContain("qualified technician");
     expect(w).not.toContain("no separate warning");

@@ -1,13 +1,17 @@
 // Sahip: A. Kılavuz kalite değerlendirmesi: onaydan ÖNCE üreticiye verilecek liste ve 0-100 puan.
 // Saf fonksiyon (dosya/ağ yok). Doğrulayıcının (`denetle`) durdurmadığı ama insanın görmesi gereken sinyaller:
 // sayfa atlaması, hata kodu eksikliği, riskin tutarlılığı, çok kısa/uzun bölüm, çözüm adımı. Hukuki/teknik onay değildir.
-import { uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
+import { butunUyarilar, YASAK } from "@/lib/ai/emniyet-cumlesi";
+import { cumleler, uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
 import { detectRisk } from "@/lib/ai/risk";
-import { trHarf } from "@/lib/ai/text";
+import { normalize, trHarf } from "@/lib/ai/text";
 import { karisikTabloBolgeleri } from "./tablo";
+import { turkceHarfKusuru } from "./turkce-onar";
 
 /** Kalite için gereken en az alan: Paket ve veritabanından okunan taslak ikisi de bunu verebilir. */
 export interface KaliteGirdisi {
+  /** Kılavuz dili; verilmezse Türkçe harf denetimi yalnız bozuk kodlamaya bakar. */
+  dil?: string;
   parcalar: {
     baslik: string;
     sayfaBaslangic: number;
@@ -43,7 +47,8 @@ export const UZUN_BOLUM = 6000;
 /** Bu kadar ardışık sayfa hiçbir bölümde yoksa "atlama" sayılır. */
 export const SAYFA_BOSLUGU = 1;
 const KOD_BENZERI = /\b(?:E|F|ERR|ERROR|HATA|FEHLER|CODE|KOD)[-\s]?\d{1,4}\b/gi;
-const BELIRSIZ = /(EKS[İI]K|ÜRET[İI]C[İI]YE SOR)/i;
+/** İşleyenin bıraktığı işaret: büyük harfli ve ayraçlı ("[EKSİK]", "EKSİK:", "EKSİK/ÜRETİCİYE SOR"); "Faz eksik" düz metindir. */
+const BELIRSIZ = /(?:\[\s*EKS[İI]K|EKS[İI]K\s*[/:\]]|ÜRET[İI]C[İI]YE SOR)/;
 
 const norm = (k: string) => k.toUpperCase().replace(/[^A-Z0-9]/g, "");
 /** "error 12", "E-12", "Fehler 12" -> "12": kodun sayısal çekirdeği (bildirilen kodla gevşek eşleşme). */
@@ -75,6 +80,19 @@ function govdeHarfi(ad: string, metin: string): number {
   for (const u of uyariCumleleri(govde)) govde = govde.replace(u, " ");
   govde = govde.replace(/\b(?:WARN\w*|CAUTION|DANGER|VORSICHT|ACHTUNG|GEFAHR|HINWEIS|UYARI|D[İI]KKAT|TEHL[İI]KE)\b|(?<!\p{L})uyarı(?!\p{L})/giu, " ");
   return (govde.match(/\p{L}/gu) ?? []).length;
+}
+
+/** Bölümde başlık ve uyarı dışında metin yok: adımlar kılavuzda yalnız resimle anlatılıyor. Adım cümlesi ve kapak sayılmaz. */
+export function resimliBolum(baslik: string, metin: string): boolean {
+  const ad = bolumAdi(baslik);
+  return !KAPAK.test(ad) && !ADIM_BASLIGI.test(ad) && govdeHarfi(ad, metin) < METINSIZ_HARF;
+}
+
+const EMNIYET_BOLUMU = trHarf(/(?<!\p{L})(?:güvenlik|emniyet|uyarı|safety|warning|sicherheit)/iu);
+/** Emniyet bölümündeki yasak cümleleri, uyarı ya da emniyet cümlesi sayılmayanlar. */
+function emniyetBolumuKalanlari(metin: string): string[] {
+  const bilinen = butunUyarilar(metin);
+  return cumleler(metin).filter((c) => YASAK.test(` ${normalize(c)} `) && c.length <= 300 && !bilinen.some((u) => u.includes(c) || c.includes(u)));
 }
 
 const sayfaMetni = (b: number, e: number) => (b === e ? `sayfa ${b}` : `sayfa ${b}-${e}`);
@@ -156,6 +174,25 @@ export function kaliteDegerlendir(p: KaliteGirdisi): KaliteSonucu {
     const yer = bozuk.slice(0, 5).map((c) => `“${c.baslik}” (${sayfaMetni(c.sayfaBaslangic, c.sayfaBitis)})`).join(", ");
     ekle("okunamayan-karakter", "dikkat", `${bozuk.length} bölümde ${adet} okunamayan karakter (�) var: PDF'in yazı tipi bazı harfleri metne çevirmiyor. Kaynak PDF'le karşılaştırıp düzeltin ya da metni elle işleyin (/kilavuz-isle).`, yer);
   }
+
+  // 2b1) Türkçe harf bozukluğu: bozuk harfli metinde uyarı ve arıza kodu tanınmaz, sayfa kullanıcıya okunmaz görünür.
+  const tumMetin = p.parcalar.map((c) => `${c.baslik}\n${c.metin}`).join("\n");
+  const dil = p.dil ?? "";
+  const harf = turkceHarfKusuru(tumMetin, dil);
+  if (harf === "kodlama")
+    ekle("harf-bozuk", "kritik", "Metindeki harfler bozuk (ör. “çalýþýrken”): PDF'in yazı tipi Türkçe harfleri yanlış kodluyor. Bu metinle uyarılar tanınmaz; PDF'i Word'den yeniden dışa aktarın ya da 3. adımda “Metni tanı” ile okutun.", null);
+  if (harf === "harfsiz")
+    ekle("harf-eksik", "dikkat", "Metinde ı, ş, ğ harfleri yok (ör. “calisirken”): kullanıcı kılavuzu böyle okur. Harfli bir PDF isteyin ya da 3. adımda “Metni tanı” ile okutun.", null);
+
+  // 2b3) Emniyet bölümünde uyarı olarak taninmayan kural: asistan bu cümleyi uyarı diye gösteremez, insan bakmalı.
+  const taninmayan = p.parcalar.flatMap((c) => (EMNIYET_BOLUMU.test(c.baslik) ? emniyetBolumuKalanlari(c.metin).map((m) => ({ m, c })) : []));
+  if (taninmayan.length > 0)
+    ekle(
+      "taninmayan-emniyet",
+      "dikkat",
+      `Emniyet bölümlerindeki ${taninmayan.length} kural uyarı olarak tanınmadı; asistan bunları uyarı şeridinde göstermez. Emniyet kuralıysa cümleyi “UYARI: …” ile başlatın: ${taninmayan.slice(0, 5).map((x) => `“${x.m.slice(0, 120)}” (${sayfaMetni(x.c.sayfaBaslangic, x.c.sayfaBitis)})`).join("; ")}`,
+      taninmayan.slice(0, 5).map((x) => sayfaMetni(x.c.sayfaBaslangic, x.c.sayfaBitis)).join(", "),
+    );
 
   // 2b2) Karışık okunmuş sayı tablosu (tablo.ts): satır/sütun bağı kopmuş tablodan okunan değer doğru sayfayla yanlış satıra ait
   // olabilir. Asistan bu bölgeden sayı vermez; tablo metni elle satır satır yazılmalı ("100 SCFM, 25 ft: 3/4 in; …").

@@ -30,7 +30,10 @@ import { talimatEnjeksiyonu } from "./enjeksiyon";
 import { kilavuzMetni, kodMetni, konusmadaYabanciModel, modelKodlari } from "./model-kodu";
 import { fiyatSorusu } from "./fiyat";
 import { degerSorusu } from "./deger-sorusu";
+import { emniyetCumleleri } from "./emniyet-cumlesi";
 import { isAnlatiyor, isUyarilari } from "./is-uyarisi";
+import { isinEmniyetCumleleri } from "./isin-emniyeti";
+import { kodBlogu, kodunBolumu, resimliIsBolumu } from "./yok-cevabi";
 import { sohbetCumlesi } from "./sohbet";
 import { atlatmaIsrari, atlatmaIstegi, elektrikDogaclama } from "./atlatma";
 import { denendiBildirimi } from "./denendi";
@@ -49,6 +52,7 @@ import {
   kirpilabilir,
   onkosulKarsilaniyor,
   fazUzmanUyarisi,
+  uyariNesnesi,
   onkosulUyarisi,
   beklemeliOnkosul,
   parcaUyarilari,
@@ -78,8 +82,7 @@ import {
   tasmaEkle,
   type CevapParcasi,
   type DayanakSonucu,
-  type ParcaSonucu,
-} from "./dayanak";
+  type ParcaSonucu, kilavuzCumlesi } from "./dayanak";
 
 export interface AnswerDeps {
   store: ChunkStore;
@@ -182,6 +185,10 @@ export type TamOlay =
   | "onkosul_uyarisi"
   | "faz_uzman_uyarisi"
   | "is_uyarisi"
+  | "yok_kod_bolumu"
+  | "yok_resimli_bolum"
+  | "cumle_alintisi"
+  | "isin_emniyeti"
   | "el_temas_uyarisi"
   | "el_temas_nesne_uyarisi"
   | "nadir_ifade_adayi";
@@ -383,6 +390,14 @@ type NumaraliUyari = KilavuzUyarisi & { no: string };
 const MAX_UYARI = 15;
 
 /** Getirilen parçaların uyarı cümleleri (parçanın kendisi + aynı bölümün önceki parçası), yinelenmeden numaralı. */
+const tamListe = new WeakMap<ChunkRecord[], NumaraliUyari[]>();
+/** Tam kılavuzun uyarı listesi; aynı parça dizisi için bir kez hesaplanır (okuyan kopya alır). */
+function kilavuzunUyarilari(hits: Scored[], tum: ChunkRecord[]): NumaraliUyari[] {
+  let liste = tamListe.get(tum);
+  if (!liste) tamListe.set(tum, (liste = numaralaUyarilar(hits, tum, Number.POSITIVE_INFINITY)));
+  return liste.map((u) => ({ ...u }));
+}
+
 function numaralaUyarilar(hits: Scored[], tum: ChunkRecord[], sinir = MAX_UYARI): NumaraliUyari[] {
   const goruldu = new Set<string>();
   const sonuc: NumaraliUyari[] = [];
@@ -391,6 +406,14 @@ function numaralaUyarilar(hits: Scored[], tum: ChunkRecord[], sinir = MAX_UYARI)
       if (goruldu.has(u.metin) || sonuc.length >= sinir) continue;
       goruldu.add(u.metin);
       sonuc.push({ ...u, no: `U${sonuc.length + 1}` });
+    }
+  }
+  // İşaretsiz yazılmış emniyet cümleleri listenin sonuna eklenir: önceki numaralar değişmez (kayıtlı cevaplar yeniden oynatılabilir).
+  for (const h of hits) {
+    for (const metin of emniyetCumleleri(h.chunk.content)) {
+      if (goruldu.has(metin) || sonuc.length >= sinir) continue;
+      goruldu.add(metin);
+      sonuc.push({ ...uyariNesnesi(h.chunk, metin), no: `U${sonuc.length + 1}` });
     }
   }
   return sonuc;
@@ -801,7 +824,8 @@ interface HamSecenek {
 type LlmCevabi =
   | ({ mod: "answer"; tur: "steps" | "checks" | "info" } & CevapAyrik)
   | { mod: "ask"; soru: string; secenekler: HamSecenek[] }
-  | { mod: "none" };
+  /** `acik`: LLM açıkça "kılavuzda yok" dedi; yoksa cevap bozuk, boş ya da uydurma kaynaklıydı. */
+  | { mod: "none"; acik?: true };
 
 /**
  * Sağlayıcı cevabını kipine göre okur. `mode` yoksa (şemasız sağlayıcı, eski biçim) cevaptan çıkarılır: içerik varsa "answer".
@@ -816,7 +840,7 @@ function llmCevabiOku(raw: string, hits: Scored[], uyarilar: NumaraliUyari[] = [
   } catch {
     return { mod: "none" };
   }
-  if (json.mode === "none") return { mod: "none" };
+  if (json.mode === "none") return { mod: "none", acik: true };
   if (json.mode === "ask") {
     const soru = typeof json.question === "string" ? json.question.replace(/\s+/g, " ").trim() : "";
     const secenekler = (Array.isArray(json.options) ? json.options : []).flatMap((o: unknown): HamSecenek[] => {
@@ -1475,6 +1499,10 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
   let used: ChunkRecord[] = [];
   /** true: cevap metnini LLM üretti (kılavuz alıntısı değil) -> metin ayrıca risk için taranır */
   let llmYazdi = false;
+  /** LLM ilk cevabında açıkça "kılavuzda yok" dedi (bozuk, boş ya da uydurma kaynaklı cevap değil). */
+  let llmYokDedi = false;
+  /** Düzeltme turunda LLM kendi cevabını geri çekti: sorunun kılavuzdaki yeri kesin sayılmaz. */
+  let llmVazgecti = false;
   /** LLM'in numarasıyla seçtiği (doğrulanmış) kılavuz uyarıları */
   let llmUyarilari: NumaraliUyari[] = [];
   /** Düzeltme turunda LLM vazgeçti: ilk (reddedilen) cevabın seçtiği kılavuz uyarıları; yalnız emniyet ağı çalışırsa gösterilir. */
@@ -1677,6 +1705,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     // Pencere soruyla en çok örtüşen kısımdan (sorulan satır kesilmesin); karışık sayı tablosu ham gösterilmez (alinti-pencere.ts).
     const gosterilen = parcalar
       .map((c) =>
+        (!yordam && kodBlogu(c.content, req.question)) ||
         alintiMetni(c.content, req.question, yordam || c.isRisk || alintiUyarilari.length > 0, msg.tabloNotu(c.pageStart, c.pageEnd)),
       )
       .map((t, i) => (/^…|…$/.test(t) ? `${t}\n${msg.alintiKesik(parcalar[i].pageStart, parcalar[i].pageEnd)}` : t))
@@ -1695,15 +1724,41 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
    * Emniyet incelemesi 2026-12-14: LLM arama birincisini atlayıp uyarısız bir parçaya atıf yaparak uyarıyı düşüremesin. Atıf
    * farklı parçaysa arama birincisinin kılavuz uyarıları da gösterilir (şüphede uyar; parça ve tam modda aynı, Ö2).
    */
+  const cumleAlintisi = (parsed: CevapAyrik): { metin: string; parcalar: ChunkRecord[] } | null => {
+    if (parsed.parcalar.length === 0) return null;
+    const parcalar: ChunkRecord[] = [];
+    const satirlar: string[] = [];
+    for (const p of parsed.parcalar) {
+      const c = p.alinti ? loaded.chunks.find((x) => x.id === p.id) : undefined;
+      // Numaralı ya da maddeli yordamda cümle seçmek adım düşürür: orada bölümün tamamı gösterilir.
+      const cumle = c && !/(?:^|\n)\s*(?:\(?(?:\d{1,2}|[a-z])[.)]\s|[•*\-–▪●■➢►]\s|(?:step|adım|schritt)\s+\d)/iu.test(c.content) ? kilavuzCumlesi(p.alinti!, c) : null;
+      if (!c || !cumle) return null;
+      if (!parcalar.includes(c)) parcalar.push(c);
+      if (!satirlar.includes(cumle)) satirlar.push(cumle);
+    }
+    return { metin: satirlar.join("\n"), parcalar };
+  };
   const reddedildi = (parsed: CevapAyrik) => {
     hamaEkle(parsed.answer);
     llmParcalari = [...llmParcalari, ...parsed.parcalar];
     alinti(enYakinParca(parsed.used, parsed.answer, parsed.parcalar.map((p) => p.alinti ?? "")));
     llmUyarilari = parsed.warnings;
     // Uzun arıza tablosunda yalnızca LLM'in alıntıladığı belirtinin satırları gösterilir (ariza-tablosu.ts); uyarılar değişmez.
+    // Yordam olmayan bölümde LLM'in bütün alıntıları kılavuzda birebir ve kendi başına okunur cümleyse bölümün tamamı değil o
+    // cümleler gösterilir: "bıçaklara tel dolandı" sorusuna çalıştırma talimatının tümü ("Start the tractor …") geliyordu.
+    const cumleler = cumleAlintisi(parsed);
+    if (cumleler) {
+      used = cumleler.parcalar;
+      alintiUyarilari = tekil(used.flatMap((c) => parcaUyarilari(c, loaded.chunks)));
+      alintiUyarisizTehlike = alintiUyarilari.length === 0 && tehlikeliTalimatlar(cumleler.metin, loaded.manualLocale).length > 0;
+      const [bas, son] = [Math.min(...used.map((c) => c.pageStart)), Math.max(...used.map((c) => c.pageEnd ?? c.pageStart))];
+      // Bölümün kalanında başka adım olabilir: yalnız bir kısmının gösterildiği ve sayfası yazılır.
+      body = `${msg.quote(bas, son)}\n${cumleler.metin}\n${msg.alintiKesik(bas, son)}`;
+      deps.izle?.("cumle_alintisi");
+    }
     const [tablo] = used;
     // Yalnız tam alıntıda (riskli ya da uyarı taşıyan parça kesilmez): emniyet kararları gösterilen bütün satırları görmüş olur.
-    if (used.length === 1 && tablo.content.length > MAX_ALINTI && (tablo.isRisk || alintiUyarilari.length > 0)) {
+    if (!cumleler && used.length === 1 && tablo.content.length > MAX_ALINTI && (tablo.isRisk || alintiUyarilari.length > 0)) {
       const diger = loaded.chunks.filter((c) => c.id !== tablo.id);
       // Başka bölümden birebir kopyalanmış alıntı tabloyu ilgilendirmez; kimliği yanlış ya da uydurma alıntı ilgilendirir (Ö1).
       const alintilar = llmParcalari.flatMap((p) => {
@@ -1744,7 +1799,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       req.partContext && PART_TAG.test(req.partContext) ? loaded.chunks.filter((c) => c.partTag === req.partContext).map((c) => c.id) : [];
     const seciliParcaBilgisi =
       req.partContext && PART_TAG.test(req.partContext) ? { etiket: req.partContext, idler: seciliIdler.slice(0, 12) } : undefined;
-    const uyarilar = numaralaUyarilar(tumu, loaded.chunks, Number.POSITIVE_INFINITY);
+    const uyarilar = kilavuzunUyarilari(tumu, loaded.chunks);
     const system = SYSTEM_TAM(loaded.chunks, uyarilar);
     const kullanici = (izin: boolean) =>
       buildUserTam(LANGUAGE[req.locale], asilSoru, oncekiler.slice(-2), oncekiCevap, izin, secimParcasi?.id, teshisBolumu, seciliParcaBilgisi);
@@ -1776,6 +1831,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
           }
         }
       }
+      if (c.mod === "none" && c.acik) llmYokDedi = true;
       if (c.mod === "answer") {
         hamaEkle(c.answer);
         /** İlk cevap: düzeltme kabul edilse ya da LLM vazgeçse de seçtiği (numarası doğrulanmış) kılavuz uyarıları kalır. */
@@ -1817,6 +1873,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
             } else if (p2.mod === "none") {
               vazgecti = true;
               deps.izle?.("duzeltme_vazgecti");
+            llmVazgecti = true;
             } else deps.izle?.("duzeltme_red");
           } catch (err) {
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
@@ -1856,6 +1913,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
               // "none" ya da yeniden soru (soru izni yok): servise aktarılır, ilk cevabın alıntısı gösterilmez.
               vazgecti = true;
               deps.izle?.("duzeltme_vazgecti");
+            llmVazgecti = true;
             }
           } catch (err) {
             console.error("LLM düzeltme turu hatası:", err instanceof Error ? err.message : err);
@@ -1970,12 +2028,14 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
           else if (vazgecti) {
             // body boş kalır: ilk (reddedilen) cevap yine risk için tarandı (hamaEkle); aşağıda servise aktarılır.
             deps.izle?.("duzeltme_vazgecti");
+            llmVazgecti = true;
           } else {
             // Uydurma riski: LLM'in atıf yaptığı (kimliği doğrulanmış) parçanın alıntısı, sözcük aramasının birincisi değil.
             // Canlı ölçüm v0.1.48: reddedilen 12 cevapta arama birincisi yanlış sayfaydı, LLM'in atfı doğru sayfaydı.
             reddedildi(c);
           }
         }
+        else if (c.mod === "none" && c.acik) llmYokDedi = true;
         // c.mod === "none": sağlayıcı kaynak göstermedi/boş döndü -> cevap reddedilir, servise aktarılır (ya da teşhis turu)
       } catch (err) {
         llmDustu(err);
@@ -1988,6 +2048,23 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       // Sağlayıcı yapılandırılmamış (geliştirme, CI, anahtarsız demo): sözcük aramasının birincisi alıntılanır. Canlıda LLM
       // zorunludur (docs/oneriler/2026-12-11-canliya-cikis.md); orada yukarıdaki dal çalışır.
       alinti(hits[0].chunk);
+    }
+  }
+
+  // LLM "kılavuzda yok" dedi ama sorunun kılavuzdaki yeri kesin belli (yok-cevabi.ts): arıza kodunun bölümü gösterilir; adımları
+  // yalnız resimde olan işte bölüm ve sayfa söylenir. Uyarı kararı aşağıda, alıntıyla aynı yoldan verilir.
+  if (!body && !netSoru && !hicbiri && !aranmaz && llmYokDedi && !llmHatasi && !llmVazgecti && !req.partContext) {
+    const urunAdi = req.productSlug.replace(/-/g, " ");
+    const kodlu = kodunBolumu(req.question, loaded.chunks, urunAdi);
+    const resimli = kodlu ? null : resimliIsBolumu(req.question, loaded.chunks, urunAdi);
+    if (kodlu) {
+      alinti(kodlu);
+      deps.izle?.("yok_kod_bolumu");
+    } else if (resimli) {
+      used = [resimli];
+      alintiUyarilari = tekil(parcaUyarilari(resimli, loaded.chunks));
+      body = msg.yalnizResim(resimli.sectionTitle.replace(/^\s*\d+[.)]?\s*/, ""), resimli.pageStart, resimli.pageEnd);
+      deps.izle?.("yok_resimli_bolum");
     }
   }
 
@@ -2313,11 +2390,35 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       deps.izle?.("is_uyarisi");
     }
   }
+  // İkinci katman (isin-emniyeti.ts): işaretsiz yazılmış emniyet cümlesi, yalnız sorulan işe bağlanınca. En çok iki cümle ekler,
+  // gösterilenlerin hiçbirini düşürmez.
+  const isinEmniyeti: KilavuzUyarisi[] = [];
+  if (grounded) {
+    const yaz = (u: KilavuzUyarisi) => sadeMetin(uyariGosterimi(u.gosterim ?? u.metin, u.bolum));
+    const talimatAlintilari = llmParcalari.filter((p) => cevapTalimatlari.some((c) => sadeMetin(p.metin).includes(sadeMetin(c)))).map((p) => p.alinti ?? "");
+    const adaylar = isinEmniyetCumleleri({
+      soru: req.question,
+      cevap: llmYazdi ? body : "",
+      talimatlar: [...cevapTalimatlari, ...talimatAlintilari],
+      alinti: llmParcalari.map((p) => p.alinti ?? "").filter(Boolean),
+      used,
+      tum: loaded.chunks,
+      isVar: isAnlatiyor(req.question) || cevapTalimatlari.length > 0,
+      gosterilen: [...gosterilen, ...(isinUyarisi ? [isinUyarisi] : []), ...(beklemeli ? [beklemeli] : [])].map((u) => u.metin),
+    }).filter((x) => ![...gosterilen, ...(isinUyarisi ? [isinUyarisi] : []), ...(beklemeli ? [beklemeli] : [])].some((g) => yaz(g).includes(yaz(x.uyari)) || yaz(x.uyari).includes(yaz(g))));
+    // En ilgili cümle; durumun ikinci, başka türden tehlikesi varsa o da ("fişi çekin" ve "elinizi sokmayın").
+    const ilk = adaylar[0];
+    const ikinci = ilk && adaylar.find((x) => x.tur !== ilk.tur && x.puan >= IKINCI_TEHLIKE);
+    for (const x of [ilk, ikinci]) if (x) isinEmniyeti.push(x.uyari);
+    if (ilk) deps.izle?.("isin_emniyeti");
+  }
   // Şerit en çok `serit` uyarı gösterir: ilk uyarı, enerji kesme (LOTO) ve farklı risk türleri öncelikli; düşenlerin sayfası
   // şeritte "kılavuzda başka uyarılar da var" diye yazar (emniyet incelemesi 2026-12-15, Ö1).
   const seritSecimi = seritUyarilari(gosterilen, serit, ayniDil && llmYazdi ? body : "");
   // İşin uyarısı seçimden sonra başa eklenir: gösterilecek uyarıların hiçbirinin yerini almaz.
   gosterilen = isinUyarisi ? [isinUyarisi, ...seritSecimi.secilen] : seritSecimi.secilen;
+  const yalnizIkinci = gosterilen.length === 0 && isinEmniyeti.length > 0;
+  if (isinEmniyeti.length > 0) gosterilen = [...gosterilen, ...isinEmniyeti];
   if (beklemeli) {
     const b = beklemeli;
     gosterilen = [b, ...gosterilen.filter((u) => u.metin !== b.metin)];
@@ -2343,7 +2444,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
         gosterilen.map(uyariAlintisi),
         ceviri,
         turler.some((t) => TEKNISYEN.includes(t)) || questionRisk || isinUyarisi !== null,
-        digerSayfalar(seritSecimi.kalan),
+        // Şeritte yalnız ikinci katmanın cümlesi varsa bölümün öbür uyarılarının sayfası yine söylenir.
+        digerSayfalar(yalnizIkinci ? kullanilanUyarilar.filter(satirUygun) : seritSecimi.kalan),
       );
     } else if (eksikUyari) {
       // Bölümde başka uyarı varsa "ayrı uyarı yok" demek yanlış güven verir: sayfası söylenir.
@@ -2552,6 +2654,8 @@ async function kaydet(deps: AnswerDeps, kayit: Omit<Parameters<ChatLogger>[0], "
 
 /** Şeritte en çok bu kadar kılavuz cümlesi (uzun şerit okunmaz). */
 const MAX_SERIT_UYARI = 2;
+/** İkinci emniyet cümlesi için en az ilgi puanı (isin-emniyeti.ts). */
+const IKINCI_TEHLIKE = 7;
 const MAX_UYARI_UZUNLUK = 240;
 /**
  * Kesilecek kısım korunan sözcük (yasak, emir, önlem, tehlike) taşıyorsa şeritteki uyarının üst sınırı. 420 idi; 420'de kesilen

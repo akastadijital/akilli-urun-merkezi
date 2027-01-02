@@ -84,7 +84,7 @@ update products set demo_until = '${demoBitis}' where slug = '${paket.urun.slug.
   cikti(sql, arg(rest, "cikti"));
 } else if (komut === "kalite") {
   const p = paketOku(rest[0]);
-  const k = kaliteDegerlendir(p);
+  const k = kaliteDegerlendir({ ...p, dil: p.kilavuz.dil });
   cikti(kaliteMarkdown(`${p.urun.ad} ${p.urun.model} · ${p.kilavuz.dil} · ${p.kilavuz.revizyon}`, k), arg(rest, "cikti"));
   if (k.bulgular.some((b) => b.onem === "kritik")) process.exitCode = 3;
 } else if (komut === "karne") {

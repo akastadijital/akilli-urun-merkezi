@@ -39,7 +39,7 @@ if (existsSync(kok)) {
  * Sağlayıcısız alıntı yolunda uyarısı eksik, bilinen sorular (2026-12-31'de etiketler kılavuzdan yeniden yazılınca çıktı): alıntı
  * ne iş ne tehlike sözcüğü taşıyor, uyarı kılavuzun başka bölümünde. Canlıda LLM zorunlu; liste büyütülmez.
  */
-const BILINEN_ACIK = new Set(["filament stuck in the PTFE tube", "X-axis homing fails", "how do I load filament"]);
+const BILINEN_ACIK = new Set(["X-axis homing fails", "how do I load filament"]);
 
 describe("kılavuz paketleri", () => {
   it("en az bir paket var (örnek)", () => {
@@ -52,6 +52,10 @@ describe("kılavuz paketleri", () => {
 
       it("paket geçerli (risk işaretleri, sayfa numaraları, kodlar)", () => {
         expect(d.hatalar).toEqual([]);
+      });
+
+      it("eklenen uyarı adım numarasını metninden ayırmaz", () => {
+        expect(d.paket?.parcalar.filter((c) => /(?:^|\s)\d{1,2}[.)]\n⚠/.test(c.metin)).map((c) => c.baslik)).toEqual([]);
       });
 
       it("test soruları dosyası var ve boş değil", () => {

@@ -3,6 +3,7 @@
 // insan/LLM işi (/kilavuz-isle). Çıktı her zaman denetle() ile doğrulanır; 5. adımda üreticiye sorulacak
 // maddeleri `uyarilar` taşır. Saf fonksiyonlar: dosya/ağ yok (PDF okuma: pdf-oku.ts).
 import { detectRisk } from "@/lib/ai/risk";
+import { turkceHarfOnar } from "@/lib/manual/turkce-onar";
 import { denetle, type Paket, type PaketHataKodu, type PaketParca, PAKET_SURUMU } from "@/lib/manual/paket";
 
 export interface IsleGirdisi {
@@ -127,6 +128,9 @@ const ASILI_SON =
 /** Yardımcı fiil/kip içeren BÜYÜK HARF satır uyarı cümlesidir ("FAILURE TO DO SO COULD RESULT…"). */
 const CUMLE_FIIL = /(?<!\p{L})(is|are|was|were|should|must|could|may|will|can|cannot|shall)(?!\p{L})/iu;
 
+/** Noktayla biten Türkçe emir/zorunluluk ("3.1. Kazana önce suyu koyunuz."): numaralı adımdır, başlık değil. */
+const TR_ADIM = /\p{L}{2,}(?:[ıiuü]n[ıiuü]z|[ıiuü]nız|mal[ıi](?:d[ıi]r)?|meli(?:dir)?|m[ae]y[ıi]n)\.$/u;
+
 export function baslikMi(satir: string): { seviye: number; metin: string } | null {
   const t = bosluk(satir);
   if (t.length < 3 || t.length > 90) return null;
@@ -142,6 +146,7 @@ export function baslikMi(satir: string): { seviye: number; metin: string } | nul
   const n = NUMARALI.exec(t);
   if (n) {
     if (OLCU.test(t)) return null;
+    if (TR_ADIM.test(t)) return null;
     const metin = t.replace(/\.$/, "");
     if (/[,;:]$/.test(metin)) return null;
     if (n[2].split(/\s+/).length > 12) return null;
@@ -186,7 +191,7 @@ export function yaziBasligi(satir: string): { seviye: number; metin: string } | 
 const MADDE = /^([•·▪◦●■]|[-–*]\s|\d+[.)]\s)/;
 /** Hata kodu ile başlayan satır (tablo satırı) ayrı paragraf olur: anlam yanındaki koda karışmaz. */
 const KOD_BASI =
-  /^(?:(?:Error|ERROR|Err|ERR|Fault|FAULT|Alarm|ALARM|Hata|HATA|Fehler|FEHLER)[ -]?(?:No\.?\s*|Code\s*|Kodu\s*)?[A-Z]?-?\d|[EFA]-?\d{2,4}\b|#\d{5}\b)/;
+  /^(?:(?:Error|ERROR|Err|ERR|Fault|FAULT|Alarm|ALARM|Hata|HATA|Fehler|FEHLER)[ -]?(?:No\.?\s*|Code\s*|Kodu\s*)?[A-Z]?-?\d|[EFA]-?\d{2,4}\b|[EFA] \d{2,4}(?=\s*[:=–—-])|#\d{5}\b)/;
 
 /** Satırları paragraflara birleştirir: boş satır paragraf ayırır, madde işareti yeni paragraf açar, satır sonu tire birleşir. */
 function paragrafla(satirlar: Satir[]): Paragraf[] {
@@ -583,7 +588,8 @@ const HATA_BAGLAMI =
   /\b(error|errors|fault|alarm|warning|err|hata|ar[ıi]za|fehler|st[öo]rung|alarm|code|kod)\b|\buyar[ıi](?!\p{L})/iu;
 const SOZCUKLU =
   /\b(?:Error|ERROR|Err|ERR|Fault|FAULT|Alarm|ALARM|Hata|HATA|Fehler|FEHLER|Störung)[ -]?(?:No\.?\s*|Code\s*|Kodu\s*)?[A-Z]?-?\d{1,5}\b/g;
-const HARFLI = /\b[EFA]-?\d{2,4}\b/g;
+/** "E 02 :" da koddur; boşluklu biçim yalnız ardında ayraç varsa ("A 10 mm" değil). */
+const HARFLI = /\b(?:[EFA]-?\d{2,4}\b|[EFA] \d{2,4}(?=\s*[:=–—-]))/g;
 const DIYEZ = /(?<![\w&])#\d{5}\b/g;
 
 interface Aday {
@@ -741,7 +747,7 @@ export function paketUret(g: IsleGirdisi): IsleSonucu {
     );
   }
 
-  g = { ...g, sayfalar: bozukGlifOnar(g.sayfalar) };
+  g = { ...g, sayfalar: bozukGlifOnar(turkceHarfOnar(g.sayfalar)) };
   const ortak = ortakSatirlar(g.sayfalar);
   const { bolumler, metinsiz, icindekiler } = bolumle(g.sayfalar, ortak);
   ozet.metinsizSayfa = metinsiz.length;

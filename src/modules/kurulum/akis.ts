@@ -157,12 +157,13 @@ export interface KontrolMaddesi {
 }
 
 /** Veritabanından okunan taslağı kalite değerlendiricisinin girdisine çevirir (sayfa metni "3–4" değil, sayısal alanlar). */
-export function kaliteGirdisi(icerik: TaslakIcerik): KaliteGirdisi {
+export function kaliteGirdisi(icerik: TaslakIcerik, dil?: string): KaliteGirdisi {
   const sayi = (s: string) => {
     const n = Number(/\d+/.exec(s)?.[0] ?? 0);
     return n >= 1 ? n : 1;
   };
   return {
+    ...(dil ? { dil } : {}),
     parcalar: icerik.parcalar.map((p) => ({
       baslik: p.baslik,
       sayfaBaslangic: p.sayfaBaslangic ?? sayi(p.sayfa),
