@@ -390,6 +390,14 @@ type NumaraliUyari = KilavuzUyarisi & { no: string };
 const MAX_UYARI = 15;
 
 /** Getirilen parçaların uyarı cümleleri (parçanın kendisi + aynı bölümün önceki parçası), yinelenmeden numaralı. */
+const tamListe = new WeakMap<ChunkRecord[], NumaraliUyari[]>();
+/** Tam kılavuzun uyarı listesi; aynı parça dizisi için bir kez hesaplanır (okuyan kopya alır). */
+function kilavuzunUyarilari(hits: Scored[], tum: ChunkRecord[]): NumaraliUyari[] {
+  let liste = tamListe.get(tum);
+  if (!liste) tamListe.set(tum, (liste = numaralaUyarilar(hits, tum, Number.POSITIVE_INFINITY)));
+  return liste.map((u) => ({ ...u }));
+}
+
 function numaralaUyarilar(hits: Scored[], tum: ChunkRecord[], sinir = MAX_UYARI): NumaraliUyari[] {
   const goruldu = new Set<string>();
   const sonuc: NumaraliUyari[] = [];
@@ -1791,7 +1799,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       req.partContext && PART_TAG.test(req.partContext) ? loaded.chunks.filter((c) => c.partTag === req.partContext).map((c) => c.id) : [];
     const seciliParcaBilgisi =
       req.partContext && PART_TAG.test(req.partContext) ? { etiket: req.partContext, idler: seciliIdler.slice(0, 12) } : undefined;
-    const uyarilar = numaralaUyarilar(tumu, loaded.chunks, Number.POSITIVE_INFINITY);
+    const uyarilar = kilavuzunUyarilari(tumu, loaded.chunks);
     const system = SYSTEM_TAM(loaded.chunks, uyarilar);
     const kullanici = (izin: boolean) =>
       buildUserTam(LANGUAGE[req.locale], asilSoru, oncekiler.slice(-2), oncekiCevap, izin, secimParcasi?.id, teshisBolumu, seciliParcaBilgisi);
