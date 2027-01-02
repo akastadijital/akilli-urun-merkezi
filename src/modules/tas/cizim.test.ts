@@ -57,12 +57,13 @@ describe("boya", () => {
   };
   // Ortadaki dikdörtgen taş, dışı sahne. Işık 1.0 = 255 * sqrt(1/4)
   const tasMi = (i: number) => i % G >= 20 && i % G < 60 && i / G >= 10 && i / G < 30;
-  const yuzey: TasYuzeyi = { enCm: 600, boyCm: 200, dik: false, kose: [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]] };
+  const tamYuzey: TasYuzeyi = { enCm: 600, boyCm: 200, dik: false, kose: [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]] };
   const doku: Resim = { width: 300, height: 200, data: Uint8ClampedArray.from({ length: 300 * 200 * 4 }, (_, i) => (i % 4 === 3 ? 255 : i % 4 === 0 && (i >> 2) % 300 < 150 ? 120 : 40)) };
-  const ciz = (dizilim: "duz" | "ikili", isik = 127.5) => {
+  const ciz = (dizilim: "duz" | "ikili", isik = 127.5, y: Partial<TasYuzeyi> = {}) => {
+    const yuzey = { ...tamYuzey, ...y };
     const sahne = dolu(60, 60, 60, (i) => (tasMi(i) ? 0 : 255));
     const c = new Uint8ClampedArray(G * Y * 4);
-    boya(c, { sahne, isik: dolu(isik, isik, isik), parlak: dolu(0, 0, 0) }, haritaCikar(sahne, [yuzey]), [yuzey], dokuKatlari(doku), plaka, dizilim, 1);
+    boya(c, { sahne, isik: dolu(isik, isik, isik), parlak: dolu(0, 0, 0) }, haritaCikar(sahne, [yuzey]), [yuzey], dokuKatlari(doku), plaka, dizilim);
     return (x: number, y = 20) => [...c.slice((y * G + x) * 4, (y * G + x) * 4 + 4)];
   };
   it("tam ışıkta taşın rengi değişmez, sahne taşın altında kalmaz", () => {
@@ -80,6 +81,12 @@ describe("boya", () => {
     for (let d = 2; d < 18; d++) expect(k(40 + d)).toEqual(k(39 - d));
     const d = ciz("duz");
     expect(d(44)).not.toEqual(d(35));
+  });
+  it("tablanın kalınlığında desen üst yüzeyin kaldığı yerden sürer", () => {
+    // 600 cm'lik yüzeyin sağ yarısı tek başına çizilince bütünün sağ yarısıyla aynı olmalı (ölçek 1/2).
+    const butun = ciz("ikili"), yarim = ciz("ikili", 127.5, { enCm: 300, devam: { x: 300, y: 0, enCm: 600, boyCm: 200 } });
+    for (const x of [24, 30, 50, 56]) expect(Math.abs(yarim(x)[0] - butun(40 + (x - 20) / 2)[0])).toBeLessThanOrEqual(3);
+    expect(ciz("ikili", 127.5, { enCm: 300 })(50)).not.toEqual(yarim(50));
   });
   it("az ışık taşı koyulaştırır", () => {
     expect(ciz("ikili", 60)(44)[0]).toBeLessThan(ciz("ikili")(44)[0] - 30);

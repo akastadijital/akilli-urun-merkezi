@@ -137,6 +137,19 @@ test("örnek firma ölçülmez; ölçüm ucu bozuk isteği reddeder", async ({ p
   expect((await request.post("/api/tas-olcum", { headers, data: { company: "tas-a", slab: "p1", event: "open", locale: "en", sessionId: "abcd1234-ef" } })).status()).toBe(204);
 });
 
+test("cilalı taş net, honlu taş bulanık yansımayı indirir; görsel 375px'te taşmaz", async ({ page }) => {
+  const inen: string[] = [];
+  page.on("request", (r) => /tas\/mekan\//.test(r.url()) && inen.push(r.url().split("/").at(-1)!));
+  for (const [plaka, olan, olmayan] of [["al-1187", "mutfak-parlak.webp", "mutfak-honlu.webp"], ["gr-2266", "mutfak-honlu.webp", "mutfak-parlak.webp"]]) {
+    inen.length = 0;
+    await page.goto(`/tas/ornek-tas/${plaka}?gorunum=mutfak`);
+    await expect(page.getByTestId("tas-mekan")).toHaveAttribute("data-hazir", new RegExp(`^mutfak\\|${plaka}`));
+    expect(inen).toContain(olan);
+    expect(inen).not.toContain(olmayan);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 test("mekân görseli yüklenemezse açıklama çıkar, hesap çalışır", async ({ page }) => {
   await page.route("**/tas/mekan/banyo-isik.webp", (r) => r.abort());
   await page.goto(`${PLAKA}?dil=tr&gorunum=banyo`);

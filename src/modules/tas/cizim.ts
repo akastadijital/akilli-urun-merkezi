@@ -12,6 +12,8 @@ export interface TasYuzeyi {
   dik: boolean;
   /** Görsele göre 0..1: sol üst, sağ üst, sağ alt, sol alt */
   kose: [Nokta, Nokta, Nokta, Nokta];
+  /** Komşu yüzeyin deseni burada sürer (tablanın kalınlığı): komşunun ölçüsü ve bu yüzeyin onun içindeki başlangıcı (cm) */
+  devam?: { x: number; y: number; enCm: number; boyCm: number };
 }
 export interface Resim {
   data: Uint8ClampedArray | Uint8Array;
@@ -21,6 +23,7 @@ export interface Resim {
 export interface MekanResimleri {
   sahne: Resim;
   isik: Resim;
+  /** Yüzeyin yansıması: cilalıda net, honluda bulanık */
   parlak: Resim;
 }
 
@@ -66,6 +69,9 @@ export function plakadakiYer(
   if (dizilim === "dortlu" && j & 1) b = 1 - b;
   return yuzey.dik ? { u: b, v: 1 - a, ek: Math.min(ek, ekY) } : { u: a, v: b, ek: Math.min(ek, ekY) };
 }
+
+const yuzeydekiYer = (x: number, y: number, s: TasYuzeyi, plaka: { enCm: number; boyCm: number }, dizilim: Dizilim) =>
+  s.devam ? plakadakiYer(x + s.devam.x, y + s.devam.y, { ...s.devam, dik: s.dik }, plaka, dizilim) : plakadakiYer(x, y, s, plaka, dizilim);
 
 export interface Harita {
   /** Taş görünen pikseller */
@@ -150,7 +156,6 @@ export function boya(
   katlar: Resim[],
   plaka: { enCm: number; boyCm: number },
   dizilim: Dizilim,
-  parlaklik: number,
 ): void {
   const { data: S } = r.sahne;
   for (let i = 0; i < S.length; i += 4) {
@@ -163,7 +168,7 @@ export function boya(
   const cmBasina = katlar[0].width / plaka.enCm;
   const L = r.isik.data, P = r.parlak.data;
   for (let n = 0; n < harita.piksel.length; n++) {
-    const y = plakadakiYer(harita.x[n], harita.y[n], yuzeyler[harita.yuzey[n]], plaka, dizilim);
+    const y = yuzeydekiYer(harita.x[n], harita.y[n], yuzeyler[harita.yuzey[n]], plaka, dizilim);
     const iz = harita.iz[n];
     const kat = katlar[Math.min(katlar.length - 1, Math.max(0, Math.round(Math.log2(Math.max(iz * cmBasina, 1)))))];
     const { width: g, height: h, data: D } = kat;
@@ -176,7 +181,7 @@ export function boya(
     const al = S[i + 3] / 255;
     for (let c = 0; c < 3; c++) {
       const t = (D[a + c] * (1 - ax) + D[a + 4 + c] * ax) * (1 - ay) + (D[b + c] * (1 - ax) + D[b + 4 + c] * ax) * ay;
-      const tas = dogrusal[(t + 0.5) | 0] * derz * isiktan[L[i + c]] + parlaklik * isiktan[P[i + c]];
+      const tas = dogrusal[(t + 0.5) | 0] * derz * isiktan[L[i + c]] + isiktan[P[i + c]];
       cikti[i + c] = kodla(tas * (1 - al) + isiktan[S[i + c]] * al);
     }
     cikti[i + 3] = 255;

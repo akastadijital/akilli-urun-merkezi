@@ -1,0 +1,32 @@
+{
+  "kaynak": "https://polyhaven.com",
+  "lisans": "CC0",
+  "isik": [
+    "hotel_room",
+    "modern_bathroom"
+  ],
+  "yuzey": [
+    "herringbone_parquet",
+    "natural_walnut_veneer",
+    "oak_veneer_01",
+    "rough_linen",
+    "smooth_concrete_floor",
+    "terrazzo_tiles",
+    "white_plaster_02"
+  ],
+  "esya": [
+    "bar_chair_round_01",
+    "brass_vase_01",
+    "ceramic_vase_01",
+    "ceramic_vase_03",
+    "lemon",
+    "modern_arm_chair_01",
+    "modern_ceiling_lamp_01",
+    "pachira_aquatica_01",
+    "potted_plant_02",
+    "tea_set_01",
+    "wooden_bowl_01",
+    "wooden_cutting_board",
+    "wooden_stool_01"
+  ]
+}

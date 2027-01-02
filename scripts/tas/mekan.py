@@ -1,13 +1,17 @@
-# Showroom'un mekân görselleri: banyo, otel lobisi, mutfak adası. Bütün sahne burada kurulur, hazır model/fotoğraf yok.
-# Çalıştırma: blender --background --factory-startup --python scripts/tas/mekan.py -- <çıktı klasörü> <banyo|lobi|mutfak> [örnek sayısı]
+# Showroom'un mekân görselleri: banyo, otel lobisi, mutfak adası. Odalar burada kurulur; yüzey dokusu, eşya ve ortam
+# ışığı Poly Haven'dan (CC0) gelir, listesi scripts/tas/varlik.json. Ham dosyalar depoda durmaz: önce varlik-indir.mjs.
+# Çalıştırma: blender --background --factory-startup --python scripts/tas/mekan.py -- <varlık klasörü> <çıktı klasörü>
+#   <banyo|lobi|mutfak> [örnek sayısı] [boyut %]
 #
-# Her mekândan üç görsel çıkar:
-#   <ad>-sahne    taş yüzeyleri saydam (delik) sahne
+# Her mekândan dört görsel çıkar:
 #   <ad>-isik      taş yüzeylere düşen ışık (beyaz mat taşla)
-#   <ad>-parlak  cilalı yüzeyin yansıması (siyah parlak taşla)
-# Üçü de doğrusal ışık değerinin karekökü / TAVAN olarak yazılır; tarayıcı (cizim.ts) dokuyla çarpıp aynı ton eğrisinden geçirir.
+#   <ad>-parlak    cilalı yüzeyin yansıması (siyah, net yansıtan taşla)
+#   <ad>-honlu     honlu yüzeyin yansıması (siyah, bulanık yansıtan taşla)
+#   <ad>-sahne     taş yüzeyleri saydam (delik) sahne
+# Dördü de doğrusal ışık değerinin karekökü / TAVAN olarak yazılır; tarayıcı (cizim.ts) dokuyla çarpıp aynı ton eğrisinden geçirir.
 # Taş yüzeylerin köşeleri de <ad>.json olarak yazılır (görsele göre 0..1; sol üst, sağ üst, sağ alt, sol alt).
 import json
+import math
 import sys
 
 import bpy
@@ -15,23 +19,30 @@ import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
-GEN, YUK = 960, 1200
 TAVAN = 4.0  # cizim.ts ile aynı
-POZ = {"banyo": 0.5, "lobi": 1.0, "mutfak": 1.35}  # pozlama: açık renk taşın damarı parlamada kaybolmasın
 
 arg = sys.argv[sys.argv.index("--") + 1 :]
-CIKTI, AD = arg[0], arg[1]
-ORNEK = int(arg[2]) if len(arg) > 2 else 256
+VARLIK, CIKTI, AD = arg[0], arg[1], arg[2]
+ORNEK = int(arg[3]) if len(arg) > 3 else 384  # 0: yalnız yeniden kodla
+ORAN = int(arg[4]) / 100 if len(arg) > 4 else 1
+GEN, YUK = round(1440 * ORAN), round(1800 * ORAN)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sahne = bpy.context.scene
-TAS = []  # (nesne, en cm, boy cm, köşeler)
+TAS = []  # taş malzemesi alacak nesneler
+YUZEY = []  # kaplanacak düz yüzeyler
+rast = np.random.default_rng(7)
+
+
+# ---- Malzeme ----
+def ana(m):
+    return next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 
 
 def malzeme(ad, renk, puruz=0.5, metal=0.0, isima=0.0):
     m = bpy.data.materials.new(ad)
     m.use_nodes = True
-    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b = ana(m)
     b.inputs["Base Color"].default_value = (*renk, 1)
     b.inputs["Roughness"].default_value = puruz
     b.inputs["Metallic"].default_value = metal
@@ -41,61 +52,134 @@ def malzeme(ad, renk, puruz=0.5, metal=0.0, isima=0.0):
     return m
 
 
-def ahsap(ad, a, b, olcek=(1, 14, 14)):
-    m = malzeme(ad, a, 0.45)
-    t = m.node_tree
-    p = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
-    k = t.nodes.new("ShaderNodeTexCoord")
-    e = t.nodes.new("ShaderNodeMapping")
-    e.inputs["Scale"].default_value = olcek
-    g = t.nodes.new("ShaderNodeTexNoise")
-    g.inputs["Scale"].default_value = 3
-    g.inputs["Detail"].default_value = 8
-    g.inputs["Distortion"].default_value = 0.8
-    r = t.nodes.new("ShaderNodeValToRGB")
-    r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = 0.35, 0.68
-    r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = (*a, 1), (*b, 1)
-    t.links.new(k.outputs["Object"], e.inputs["Vector"])
-    t.links.new(e.outputs["Vector"], g.inputs["Vector"])
-    t.links.new(g.outputs[0], r.inputs[0])
-    t.links.new(r.outputs[0], p.inputs["Base Color"])
+def dokulu(ad, boy, carpan=(1, 1, 1), puruz=(0, 1), yon=0, kabart=1.0, solgun=1.0, duz=None):
+    """Taranmış yüzey. boy: karonun gerçek kenarı (m); puruz: pürüz haritasının eşlendiği aralık; yon: derece; duz: dokunun çoğunun yerini
+    alan düz renk (boyalı sıva: lekesi az, kabartısı tam)."""
+    m = bpy.data.materials.new(ad)
+    m.use_nodes = True
+    t, b = m.node_tree, ana(m)
+    uv, e = t.nodes.new("ShaderNodeUVMap"), t.nodes.new("ShaderNodeMapping")
+    e.inputs["Scale"].default_value = (1 / boy, 1 / boy, 1)
+    e.inputs["Rotation"].default_value = (0, 0, math.radians(yon))
+    t.links.new(uv.outputs[0], e.inputs[0])
+
+    def resim(tur, renk):
+        n = t.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(f"{VARLIK}/{ad}/{ad}_{tur}_2k.jpg")
+        if not renk:
+            n.image.colorspace_settings.name = "Non-Color"
+        t.links.new(e.outputs[0], n.inputs[0])
+        return n.outputs[0]
+
+    k = t.nodes.new("ShaderNodeVectorMath")
+    k.operation = "MULTIPLY"
+    k.inputs[1].default_value = carpan
+    h = t.nodes.new("ShaderNodeHueSaturation")
+    h.inputs["Saturation"].default_value = solgun
+    t.links.new(resim("diff", True), h.inputs["Color"])
+    if duz:
+        x = t.nodes.new("ShaderNodeMixRGB")
+        x.inputs[0].default_value = 0.88
+        x.inputs[2].default_value = (*duz, 1)
+        t.links.new(h.outputs[0], x.inputs[1])
+        t.links.new(x.outputs[0], k.inputs[0])
+    else:
+        t.links.new(h.outputs[0], k.inputs[0])
+    t.links.new(k.outputs[0], b.inputs["Base Color"])
+    r = t.nodes.new("ShaderNodeMapRange")
+    r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = puruz
+    t.links.new(resim("rough", False), r.inputs[0])
+    t.links.new(r.outputs[0], b.inputs["Roughness"])
+    n = t.nodes.new("ShaderNodeNormalMap")
+    n.inputs["Strength"].default_value = kabart
+    t.links.new(resim("nor_gl", False), n.inputs["Color"])
+    t.links.new(n.outputs[0], b.inputs["Normal"])
     return m
 
 
-def kutu(x0, x1, y0, y1, z0, z1, m, pah=0.004):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
-    o = bpy.context.object
-    o.scale = (x1 - x0, y1 - y0, z1 - z0)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    o.data.materials.append(m)
+def firca(m, guc=0.12):
+    """Metalde ince pürüz dalgası: ayna gibi kusursuz durmasın."""
+    t, b = m.node_tree, ana(m)
+    g, r = t.nodes.new("ShaderNodeTexNoise"), t.nodes.new("ShaderNodeMapRange")
+    g.inputs["Scale"].default_value, g.inputs["Detail"].default_value = 18, 6
+    p = b.inputs["Roughness"].default_value
+    r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = p - guc / 2, p + guc
+    t.links.new(g.outputs[0], r.inputs[0])
+    t.links.new(r.outputs[0], b.inputs["Roughness"])
+    return m
+
+
+# ---- Nesne ----
+def uv_ver(o):
+    """Doku metre ölçüsünde, yüzün baktığı yöne göre serilir; her nesne dokunun başka yerinden başlar."""
+    ag = o.data
+    uv = ag.uv_layers.active or ag.uv_layers.new()
+    kx, ky = rast.uniform(0, 3, 2)
+    for p in ag.polygons:
+        n = p.normal
+        eks = max(range(3), key=lambda i: abs(n[i]))
+        for i in p.loop_indices:
+            v = o.matrix_world @ ag.vertices[ag.loops[i].vertex_index].co
+            uv.data[i].uv = ((v.y, v.z) if eks == 0 else (v.x, v.z) if eks == 1 else (v.x, v.y))
+            uv.data[i].uv += Vector((kx, ky))
+
+
+def pahla(o, pah, adim=3):
     if pah:
         p = o.modifiers.new("pah", "BEVEL")
-        p.width, p.segments = pah, 3
+        p.width, p.segments, p.harden_normals = pah, adim, False
+        for f in o.data.polygons:
+            f.use_smooth = True
+        o.modifiers.new("normal", "WEIGHTED_NORMAL").keep_sharp = True
+
+
+def kutu(x0, x1, y0, y1, z0, z1, m, pah=0.003):
+    ag = bpy.data.meshes.new("kutu")
+    k = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]
+    ag.from_pydata(k, [], [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)])
+    o = bpy.data.objects.new("kutu", ag)
+    sahne.collection.objects.link(o)
+    uv_ver(o)
+    if m:
+        ag.materials.append(m)
+    pahla(o, pah)
     return o
 
 
-def silindir(x, y, z0, z1, r, m, r2=None, kose=64, yon=None):
-    bpy.ops.mesh.primitive_cone_add(radius1=r, radius2=r if r2 is None else r2, depth=z1 - z0, vertices=kose, location=(x, y, (z0 + z1) / 2))
-    o = bpy.context.object
-    if yon:
-        o.rotation_euler = yon
-    bpy.ops.object.shade_smooth_by_angle(angle=0.7)
-    o.data.materials.append(m)
+def donel(x, y, kesit, m, en=1.0, boy=1.0, us=2.0, kose=96, don=0):
+    """Kesiti (yarıçap, yükseklik) döndürür; us > 2 köşeleri dolgun elips yapar."""
+    ag = bpy.data.meshes.new("donel")
+    nk, n = [], len(kesit)
+    for r, z in kesit:
+        for i in range(kose):
+            a = 2 * math.pi * i / kose
+            c, s = math.cos(a), math.sin(a)
+            nk.append((math.copysign(abs(c) ** (2 / us), c) * r * en, math.copysign(abs(s) ** (2 / us), s) * r * boy, z))
+    yz = [(j * kose + i, j * kose + (i + 1) % kose, (j + 1) * kose + (i + 1) % kose, (j + 1) * kose + i) for j in range(n - 1) for i in range(kose)]
+    ag.from_pydata(nk, [], yz)
+    o = bpy.data.objects.new("donel", ag)
+    o.location, o.rotation_euler = (x, y, 0), (0, 0, don)
+    sahne.collection.objects.link(o)
+    for f in ag.polygons:
+        f.use_smooth = True
+    uv_ver(o)
+    ag.materials.append(m)
     return o
 
 
-def kure(x, y, z, r, m, olcek=(1, 1, 1)):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=(x, y, z), segments=64, ring_count=32)
-    o = bpy.context.object
-    o.scale = olcek
-    bpy.ops.object.shade_smooth()
-    o.data.materials.append(m)
-    return o
+def silindir(x, y, z0, z1, r, m, r2=None, pah=0.003):
+    r2 = r if r2 is None else r2
+    return donel(x, y, [(0.0001, z0), (r - pah, z0), (r, z0 + pah), (r2, z1 - pah), (r2 - pah, z1), (0.0001, z1)], m)
 
 
-def boru(noktalar, r, m):
+def kure(x, y, z, r, m):
+    return donel(x, y, [(max(1e-4, r * math.sin(a)), z - r * math.cos(a)) for a in np.linspace(0, math.pi, 33)], m)
+
+
+def boru(noktalar, r, m, kapali=True):
     e = bpy.data.curves.new("boru", "CURVE")
-    e.dimensions, e.bevel_depth, e.bevel_resolution = "3D", r, 8
+    e.dimensions, e.bevel_depth, e.bevel_resolution, e.use_fill_caps = "3D", r, 8, kapali
+    e.resolution_u = 24
     s = e.splines.new("BEZIER")
     s.bezier_points.add(len(noktalar) - 1)
     for p, n in zip(s.bezier_points, noktalar):
@@ -107,6 +191,71 @@ def boru(noktalar, r, m):
     return o
 
 
+def model(ad, x, y, z, don=0, olcek=1.0, sec="", yatik=(0, 0)):
+    """Poly Haven eşyası: tabanının ortası verilen noktaya gelir. sec: dosyadaki parçalardan yalnız adı böyle biten."""
+    once = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=f"{VARLIK}/{ad}/{ad}.gltf")
+    gelen = [o for o in bpy.data.objects if o not in once]
+    bpy.context.view_layer.update()
+    kalan = [o for o in gelen if o.type == "MESH" and o.name.split(".")[0].endswith(sec)]
+    for o in kalan:
+        d = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = d
+    for o in gelen:
+        if o not in kalan:
+            bpy.data.objects.remove(o)
+    k = np.array([o.matrix_world @ Vector(c) for o in kalan for c in o.bound_box])
+    orta = Vector(((k[:, 0].min() + k[:, 0].max()) / 2, (k[:, 1].min() + k[:, 1].max()) / 2, k[:, 2].min()))
+    b = bpy.data.objects.new(ad, None)
+    sahne.collection.objects.link(b)
+    for o in kalan:
+        o.location = o.location - orta
+        o.parent = b
+    b.location, b.scale = (x, y, z), (olcek,) * 3
+    b.rotation_euler = (math.radians(yatik[0]), math.radians(yatik[1]), math.radians(don))
+    return kalan
+
+
+def saksi(x, y, r, h, m, bitki, don=0, olcek=1.0):
+    donel(x, y, [(0.0001, 0), (r * 0.72, 0), (r * 0.76, 0.01), (r, h - 0.006), (r - 0.006, h), (r - 0.018, h), (r - 0.022, h - 0.01), (r - 0.03, h - 0.05)], m)
+    silindir(x, y, h - 0.06, h - 0.045, r - 0.02, TOPRAK)
+    model("pachira_aquatica_01", x, y, h - 0.06, don, olcek, bitki)
+
+
+def havlu(x, y, z, en, boy, adet, don=0):
+    """Katlı havlu: her kat hafif kaymış, kenarı yuvarlak."""
+    for i in range(adet):
+        h = 0.034
+        o = kutu(-en / 2, en / 2, -boy / 2, boy / 2, 0, h, KETEN if i % 3 else KETEN2, 0)
+        b = o.modifiers.new("b", "BEVEL")
+        b.width, b.segments = 0.0155, 6
+        alt = o.modifiers.new("s", "SUBSURF")
+        alt.levels = alt.render_levels = 3
+        d = o.modifiers.new("d", "DISPLACE")
+        d.strength, d.mid_level = 0.012, 0.5
+        g = bpy.data.textures.new("g", "CLOUDS")
+        g.noise_scale = 0.12
+        d.texture, d.texture_coords = g, "GLOBAL"
+        for f in o.data.polygons:
+            f.use_smooth = True
+        o.location = (x + rast.uniform(-0.006, 0.006), y + rast.uniform(-0.006, 0.006), z + i * h)
+        o.rotation_euler = (0, 0, math.radians(don + rast.uniform(-2.5, 2.5)))
+
+
+# ---- Taş ----
+def tas(sol_ust, sag_ust, sag_alt, sol_alt, kay=None):
+    """Kaplanacak düz yüzey. Köşeler metre, sıra dokunun köşe sırasıdır. kay: komşu yüzeyin deseninin devamıysa
+    (yüzeyin cm olarak kayması, komşunun en/boyu). Öndeki yüzey önce yazılır: görselde üst üste binerse o geçer."""
+    k = [Vector(p) for p in (sol_ust, sag_ust, sag_alt, sol_alt)]
+    YUZEY.append((round((k[1] - k[0]).length * 100), round((k[3] - k[0]).length * 100), k, kay))
+
+
+def tas_kutu(x0, x1, y0, y1, z0, z1, pah=0.003):
+    TAS.append(kutu(x0, x1, y0, y1, z0, z1, None, pah))
+
+
+# ---- Işık ve kamera ----
 def isik(konum, hedef, en, boy, guc, renk=(1, 1, 1), yansir=False):
     v = bpy.data.lights.new("isik", "AREA")
     v.shape, v.size, v.size_y, v.energy, v.color = "RECTANGLE", en, boy, guc, renk
@@ -116,224 +265,232 @@ def isik(konum, hedef, en, boy, guc, renk=(1, 1, 1), yansir=False):
     o.visible_camera = False
     o.visible_glossy = yansir  # dolgu ışığı cilalı taşta dikdörtgen leke bırakmasın
     sahne.collection.objects.link(o)
-    return o
 
 
-def tas(sol_ust, sag_ust, sag_alt, sol_alt):
-    """Taş kaplanacak düz yüzey; köşeler metre, sıra dokunun köşe sırasıdır."""
-    k = [Vector(p) for p in (sol_ust, sag_ust, sag_alt, sol_alt)]
-    ag = bpy.data.meshes.new("tas")
-    ag.from_pydata([sol_alt, sag_alt, sag_ust, sol_ust], [], [(0, 1, 2, 3)])
-    o = bpy.data.objects.new("tas", ag)
+def gunes(yon, guc, yumusak=1.5, renk=(1, 0.90, 0.76)):
+    v = bpy.data.lights.new("gunes", "SUN")
+    v.energy, v.angle, v.color = guc, math.radians(yumusak), renk
+    o = bpy.data.objects.new("gunes", v)
+    o.rotation_euler = Vector(yon).to_track_quat("-Z", "Y").to_euler()
     sahne.collection.objects.link(o)
-    TAS.append((o, round((k[1] - k[0]).length * 100), round((k[3] - k[0]).length * 100), k))
 
 
-def kamera(konum, hedef, odak):
+def pencere(x, y0, y1, z0, z1, bolme, guc, sira=1):
+    """Sol duvardaki pencere: dışarının aydınlığı, ince koyu doğrama. Cilalı taşta pencere olarak yansır."""
+    m = malzeme("disari", (0.88, 0.94, 1.0), 1, 0, guc)
+    d = kutu(x - 1.3, x - 1.28, y0 - 1.2, y1 + 1.2, z0 - 1, z1 + 1, m, 0)
+    d.visible_shadow = False  # güneşi kesmesin
+    for i in range(bolme + 1):
+        y = y0 + (y1 - y0) * i / bolme
+        kutu(x - 0.09, x - 0.03, y - 0.022, y + 0.022, z0, z1, KOYU)
+    for i in range(sira + 1):
+        z = z0 + (z1 - z0) * i / sira
+        kutu(x - 0.09, x - 0.03, y0, y1, z - 0.022, z + 0.022, KOYU)
+
+
+def sol_duvar(x, y_arka, y_on, tavan, p, m):
+    """Pencere boşluğu bırakılmış sol duvar; p = (y0, y1, z0, z1)."""
+    y0, y1, z0, z1 = p
+    for a, b, c, d in ((y_on, y0, 0, tavan), (y1, y_arka, 0, tavan), (y0, y1, 0, z0), (y0, y1, z1, tavan)):
+        if b > a and d > c:
+            kutu(x - 0.16, x, a, b, c, d, m, 0)
+
+
+def ortam(ad, guc, don):
+    w = bpy.data.worlds.new("dunya")
+    sahne.world = w
+    w.use_nodes = True
+    t = w.node_tree
+    b = next(n for n in t.nodes if n.type == "BACKGROUND")
+    r, e, k = (t.nodes.new(f"ShaderNode{n}") for n in ("TexEnvironment", "Mapping", "TexCoord"))
+    r.image = bpy.data.images.load(f"{VARLIK}/{ad}/{ad}_4k.hdr")
+    e.inputs["Rotation"].default_value = (0, 0, math.radians(don))
+    t.links.new(k.outputs["Generated"], e.inputs[0])
+    t.links.new(e.outputs[0], r.inputs[0])
+    # Ortamın kendi renkleri (renkli eşya, mavi gölge) taşa bulaşmasın
+    h = t.nodes.new("ShaderNodeHueSaturation")
+    h.inputs["Saturation"].default_value = 0.35
+    t.links.new(r.outputs[0], h.inputs["Color"])
+    t.links.new(h.outputs[0], b.inputs[0])
+    b.inputs[1].default_value = guc
+
+
+def kamera(konum, hedef, odak, kaydir=0.0, net=None, diyafram=5.6):
+    """Kamera düz bakar, kadraj kaydırılır (mimari çekim): düşey çizgiler paralel kalır."""
     c = bpy.data.cameras.new("kamera")
-    c.lens, c.sensor_fit, c.sensor_width, c.sensor_height = odak, "VERTICAL", 24, 36
+    c.lens, c.sensor_fit, c.sensor_width, c.sensor_height, c.shift_y = odak, "VERTICAL", 24, 36, kaydir
+    if net:
+        c.dof.use_dof, c.dof.focus_distance, c.dof.aperture_fstop = True, net, diyafram
     o = bpy.data.objects.new("kamera", c)
     o.location = konum
-    o.rotation_euler = (Vector(hedef) - Vector(konum)).to_track_quat("-Z", "Y").to_euler()
+    o.rotation_euler = Vector((hedef[0] - konum[0], hedef[1] - konum[1], 0)).to_track_quat("-Z", "Y").to_euler()
     sahne.collection.objects.link(o)
     sahne.camera = o
 
 
-def ortam(renk, guc):
-    w = bpy.data.worlds.new("dunya")
-    sahne.world = w
-    w.use_nodes = True
-    b = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
-    b.inputs[0].default_value, b.inputs[1].default_value = (*renk, 1), guc
-
-
-SIVA = malzeme("siva", (0.72, 0.70, 0.67), 0.9)
-KOYU = malzeme("koyu", (0.03, 0.032, 0.035), 0.45)
-PIRINC = malzeme("pirinc", (0.72, 0.50, 0.24), 0.22, 1)
-KROM = malzeme("krom", (0.75, 0.76, 0.78), 0.12, 1)
-SERAMIK = malzeme("seramik", (0.86, 0.86, 0.84), 0.12)
-CEVIZ = ahsap("ceviz", (0.10, 0.045, 0.02), (0.26, 0.13, 0.06))
-MESE = ahsap("mese", (0.36, 0.23, 0.12), (0.55, 0.38, 0.22))
-YAPRAK = malzeme("yaprak", (0.05, 0.13, 0.04), 0.5)
-KUMAS = malzeme("kumas", (0.42, 0.39, 0.34), 0.95)
-
-
-def dal(x, y, z, tohum, boy=0.5, adet=22):
-    """Vazoda ince dallar ve yaprak: sahneye ölçek verir."""
-    r = np.random.default_rng(tohum)
-    for _ in range(5):
-        dx, dy = r.uniform(-0.32, 0.32, 2) * boy * 1.4
-        h = boy * r.uniform(0.75, 1.15)
-        boru([(x, y, z), (x + dx * 0.3, y + dy * 0.3, z + h * 0.55), (x + dx, y + dy, z + h)], 0.0025, YAPRAK)
-        for i in range(adet // 5):
-            t = 0.45 + 0.55 * i / (adet // 5 - 1)
-            o = kure(x + dx * t * t, y + dy * t * t, z + h * t, 0.035 * boy * 2, YAPRAK, (1, 0.45, 0.08))
-            o.rotation_euler = r.uniform(0, 3, 3)
+SIVA = dokulu("white_plaster_02", 2.2, (1, 1, 1), (0.8, 1), kabart=0.25, solgun=0.3, duz=(0.80, 0.775, 0.735))
+CEVIZ = dokulu("natural_walnut_veneer", 1.4, (0.80, 0.76, 0.72), (0.30, 0.62), kabart=0.5)
+MESE = dokulu("oak_veneer_01", 1.4, (0.92, 0.90, 0.88), (0.35, 0.68), kabart=0.5)
+KETEN = dokulu("rough_linen", 0.45, (1.9, 1.8, 1.65), (0.85, 1), kabart=0.9, solgun=0)
+KETEN2 = dokulu("rough_linen", 0.45, (1.05, 0.92, 0.76), (0.85, 1), kabart=0.9, solgun=0)
+KOYU = malzeme("koyu", (0.022, 0.022, 0.023), 0.42)
+PIRINC = firca(malzeme("pirinc", (0.70, 0.49, 0.25), 0.26, 1))
+SERAMIK = malzeme("seramik", (0.80, 0.79, 0.76), 0.22)
+ana(SERAMIK).inputs["Coat Weight"].default_value = 0.5
+TOPRAK = malzeme("toprak", (0.035, 0.025, 0.018), 1)
+SAKSI = dokulu("smooth_concrete_floor", 1.2, (1.0, 0.95, 0.88), (0.6, 0.9), kabart=0.8, solgun=0.15)
 
 
 if AD == "banyo":
-    # Arka duvar taş (400 x 300), önünde küvet; yan duvar pencereden ışık alır.
-    tas((-2, 0, 3), (2, 0, 3), (2, 0, 0), (-2, 0, 0))
-    kutu(-2.05, 2.05, -5, 0.02, -0.05, 0, malzeme("zemin", (0.40, 0.385, 0.36), 0.35), 0)
-    kutu(2, 2.05, -6, 0, 0, 3, SIVA, 0)
-    kutu(-2.05, 2.05, -6, 0.02, 3, 3.05, SIVA, 0)
-    kutu(-2.05, -2, -5, 0, 0, 0.25, SIVA, 0)
-    kutu(-2.05, -2, -0.45, 0, 0, 3, SIVA, 0)
-    kutu(-2.05, -2, -5, 0, 2.6, 3, SIVA, 0)
-    kutu(-2.6, -2.55, -5.2, 0.3, 0, 3, malzeme("gok", (0.86, 0.93, 1.0), 1, 0, 2.6), 0)
-    # Küvet: dış kabuk + iç oyuk
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=96, ring_count=48, location=(0.12, -0.85, 0.58))
-    k = bpy.context.object
-    k.scale = (0.82, 0.40, 0.56)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    for v in k.data.vertices:
-        if v.co.z > 0:
-            v.co.z = 0
-        else:
-            # Yuvarlak dip yerine dolgun gövde
-            v.co.z = -0.56 * (min(1, -v.co.z / 0.56)) ** 0.55 if v.co.z < -1e-5 else 0
-    bpy.ops.object.shade_smooth()
-    # Üst kapak yüzünü at, kalınlık ver
-    import bmesh
-
-    bm = bmesh.new()
-    bm.from_mesh(k.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(abs(v.co.z) < 1e-4 for v in f.verts)], context="FACES")
-    bm.to_mesh(k.data)
-    bm.free()
-    kal = k.modifiers.new("k", "SOLIDIFY")
-    kal.thickness, kal.offset = 0.035, 1
-    p = k.modifiers.new("p", "BEVEL")
-    p.width, p.segments = 0.012, 4
-    k.data.materials.append(SERAMIK)
+    # Arka duvar taş (420 x 280); önünde taş kaplı alçak tesisat duvarı, önünde küvet. Gün ışığı soldaki pencereden.
+    X0, X1, T, RY, RZ = -2.1, 2.1, 2.8, -0.20, 0.98
+    tas((X0, RY, RZ), (X1, RY, RZ), (X1, RY, 0), (X0, RY, 0))
+    tas((X0, 0, RZ), (X1, 0, RZ), (X1, RY, RZ), (X0, RY, RZ), ((0, -20), (420, 98)))
+    tas((X0, 0, T), (X1, 0, T), (X1, 0, 0), (X0, 0, 0))
+    tas_kutu(X0, X1, 0, 0.03, 0, T, 0)
+    tas_kutu(X0, X1, RY, 0, 0, RZ, 0.004)
+    kutu(X0, X1, -7, 0.02, -0.05, 0, dokulu("smooth_concrete_floor", 2.6, (1, 1, 1), (0.30, 0.60), kabart=0.06, solgun=0.3, duz=(0.40, 0.375, 0.34)), 0)
+    kutu(X0 - 0.2, X1 + 0.2, -7, 0.02, T, T + 0.05, SIVA, 0)
+    kutu(X1, X1 + 0.1, -7, 0.02, 0, T, SIVA, 0)
+    p = (-3.5, -0.75, 0.30, 2.45)
+    sol_duvar(X0, 0.02, -7, T, p, SIVA)
+    pencere(X0, *p, 3, 5)
+    # Küvet: dışı dolgun elips, ince yuvarlak ağız, içi oyuk
+    ag = [(0.0001, 0.0), (0.70, 0.0), (0.735, 0.012), (0.79, 0.10), (0.87, 0.28), (0.95, 0.46), (0.985, 0.555), (0.992, 0.572), (0.988, 0.585),
+          (0.975, 0.590), (0.960, 0.586), (0.950, 0.570), (0.915, 0.46), (0.84, 0.28), (0.76, 0.16), (0.66, 0.125), (0.0001, 0.12)]
+    k = donel(-0.06, -0.98, ag, malzeme("kuvet", (0.82, 0.815, 0.80), 0.30), 0.84, 0.41, 2.35, 128)
+    k.modifiers.new("s", "SUBSURF").render_levels = 2
     # Yer bataryası
-    boru([(-0.88, -0.66, 0), (-0.88, -0.66, 0.95), (-0.79, -0.69, 1.03), (-0.60, -0.76, 0.94)], 0.014, PIRINC)
-    silindir(-0.88, -0.66, 0, 0.012, 0.05, PIRINC)
-    boru([(-0.96, -0.66, 0.78), (-0.88, -0.66, 0.78), (-0.80, -0.66, 0.78)], 0.009, PIRINC)
-    # Tabure, havlu, vazo
-    silindir(1.20, -0.75, 0.40, 0.44, 0.19, CEVIZ)
-    for a in (0.6, 2.7, 4.8):
-        silindir(1.20 + 0.13 * np.cos(a), -0.75 + 0.13 * np.sin(a), 0, 0.40, 0.014, CEVIZ)
-    kutu(1.08, 1.32, -0.86, -0.66, 0.44, 0.49, malzeme("havlu", (0.75, 0.73, 0.68), 1), 0.02)
-    kutu(1.09, 1.31, -0.85, -0.67, 0.49, 0.535, malzeme("havlu2", (0.45, 0.42, 0.37), 1), 0.02)
-    silindir(-1.42, -0.28, 0, 0.42, 0.13, malzeme("vazo", (0.10, 0.095, 0.09), 0.6), 0.09)
-    dal(-1.42, -0.28, 0.40, 4, 0.95, 40)
-    isik((-2.45, -2.0, 1.6), (0.4, -0.6, 0.9), 2.4, 2.0, 150, (1, 0.97, 0.92))
-    isik((0.4, -4.6, 2.6), (0, 0, 1.2), 2.5, 1.2, 60, (1, 0.98, 0.95))
-    ortam((0.80, 0.88, 1.0), 0.35)
-    kamera((0.16, -5.6, 1.40), (0.0, 0, 1.36), 44)
+    bx, by = -0.16, -0.40
+    silindir(bx, by, 0, 0.010, 0.045, PIRINC, pah=0.002)
+    boru([(bx, by, 0), (bx, by, 0.5), (bx, by, 0.92), (bx + 0.005, by - 0.05, 1.005), (bx + 0.01, by - 0.13, 1.025), (bx + 0.015, by - 0.22, 1.01), (bx + 0.017, by - 0.255, 0.965)], 0.0125, PIRINC)
+    silindir(bx, by, 0.70, 0.78, 0.021, PIRINC)
+    boru([(bx, by, 0.74), (bx + 0.075, by, 0.74)], 0.007, PIRINC)
+    # Tabure ve havlular, duvar üstü, bitki
+    model("wooden_stool_01", 0.92, -1.72, 0, 20, 1.0)
+    havlu(0.92, -1.72, 0.44, 0.27, 0.20, 4, 12)
+    model("ceramic_vase_01", 0.98, -0.10, RZ, 30, 0.62)
+    model("ceramic_vase_03", 1.17, -0.11, RZ, 15, 0.55)
+    model("brass_vase_01", 0.55, -0.10, RZ, 0, 0.34)
+    saksi(-1.17, -0.47, 0.17, 0.34, SAKSI, "_c", 70, 0.85)
+    gunes((0.80, 0.42, -0.50), 5, 2.5)
+    isik((X0 - 0.3, -2.1, 1.4), (0.3, -0.6, 0.8), 2.6, 2.1, 60, (0.95, 0.975, 1))
+    ortam("modern_bathroom", 0.9, 90)
+    kamera((0.10, -4.85, 1.18), (0.10, 0), 44, 0.03, 4.3, 4)
 
 elif AD == "lobi":
-    # Büyük arka duvar (700 x 420) ve resepsiyon bankosunun önü (360 x 105).
-    tas((-3.5, 0, 4.2), (3.5, 0, 4.2), (3.5, 0, 0), (-3.5, 0, 0))
-    tas((-1.8, -1.60, 1.05), (1.8, -1.60, 1.05), (1.8, -1.60, 0.0), (-1.8, -1.60, 0.0))
-    kutu(-3.6, 3.6, -9, 0.02, -0.05, 0, malzeme("zemin", (0.16, 0.15, 0.14), 0.16), 0)
-    kutu(-3.6, 3.6, -9, 0.02, 4.2, 4.3, SIVA, 0)
-    # Yan duvarlar: ahşap lamel
-    for i in range(46):
-        y = -0.06 - i * 0.12
-        kutu(-3.5, -3.42, y - 0.08, y, 0, 4.2, CEVIZ, 0.003)
-        kutu(3.42, 3.5, y - 0.08, y, 0, 4.2, CEVIZ, 0.003)
-    kutu(-3.56, -3.5, -9, 0, 0, 4.2, KOYU, 0)
-    kutu(3.5, 3.56, -9, 0, 0, 4.2, KOYU, 0)
-    # Banko gövdesi, üst tabla, süpürgelik ışığı
-    kutu(-1.79, 1.79, -1.59, -0.95, 0.0, 1.04, KOYU, 0)
-    kutu(-1.86, 1.86, -1.66, -0.90, 1.05, 1.10, PIRINC, 0.004)
-    # Sarkıt aydınlatma
-    r = np.random.default_rng(2)
-    AMPUL = malzeme("ampul", (1.0, 0.78, 0.50), 0.3, 0, 9)
-    for x, z in ((-1.15, 2.55), (-0.38, 2.95), (0.38, 2.65), (1.15, 3.05)):
-        silindir(x, -1.3, z + 0.34, 4.2, 0.004, KOYU)
-        silindir(x, -1.3, z + 0.04, z + 0.34, 0.075, PIRINC, 0.03)
-        kure(x, -1.3, z, 0.085, AMPUL)
-    # Banko üstü: vazo, zil, ekran
-    silindir(1.35, -1.28, 1.10, 1.36, 0.075, SERAMIK, 0.05)
-    dal(1.35, -1.28, 1.34, 9, 0.62, 35)
-    kutu(-1.25, -0.80, -1.22, -1.20, 1.22, 1.50, KOYU, 0.004)
-    kutu(-1.05, -1.00, -1.21, -1.18, 1.10, 1.24, KOYU, 0.002)
-    # Ön planda koltuk ve sehpa
-    kutu(1.40, 2.40, -4.05, -3.15, 0.14, 0.42, KUMAS, 0.05)
-    kutu(2.20, 2.43, -4.05, -3.15, 0.30, 0.80, KUMAS, 0.06)
-    kutu(1.40, 2.40, -4.10, -3.95, 0.30, 0.62, KUMAS, 0.05)
-    kutu(1.40, 2.40, -3.25, -3.10, 0.30, 0.62, KUMAS, 0.05)
-    for x in (1.50, 2.30):
-        for y in (-3.95, -3.25):
-            silindir(x, y, 0, 0.15, 0.014, PIRINC)
-    silindir(-1.75, -3.4, 0.40, 0.43, 0.38, PIRINC)
-    silindir(-1.75, -3.4, 0.0, 0.40, 0.03, KOYU)
-    silindir(-1.75, -3.4, 0.0, 0.015, 0.22, KOYU)
-    silindir(-1.80, -3.4, 0.43, 0.62, 0.05, malzeme("vazo2", (0.12, 0.11, 0.10), 0.5), 0.035)
-    dal(-1.80, -3.4, 0.60, 12, 0.5, 30)
-    # Duvarı yukarıdan yıkayan ışık + genel
-    isik((0, -0.75, 4.12), (0, 0.05, 1.4), 6.6, 0.12, 330, (1, 0.90, 0.76))
-    isik((0, -4.2, 4.1), (0, -1.6, 0.3), 3.5, 1.5, 260, (1, 0.94, 0.86))
-    isik((-1.5, -8.6, 2.2), (0, -1.0, 1.4), 4, 2.6, 150, (0.86, 0.93, 1))
-    ortam((0.8, 0.88, 1), 0.10)
-    kamera((-0.55, -8.3, 1.62), (0.0, -0.4, 1.86), 37)
+    # Arka duvar taş (640 x 340), resepsiyon bankosu taş (240 x 106, 4 cm tabla). Sol cephe cam, sağ duvar ceviz lamel.
+    X0, X1, T = -3.2, 3.2, 3.4
+    BX0, BX1, BY0, BY1, BZ, K = -1.15, 1.25, -1.75, -1.05, 1.06, 0.04
+    tas((BX0, BY0, BZ), (BX1, BY0, BZ), (BX1, BY0, BZ - K), (BX0, BY0, BZ - K), ((0, 70), (240, 70)))
+    tas((BX0, BY1, BZ), (BX1, BY1, BZ), (BX1, BY0, BZ), (BX0, BY0, BZ))
+    tas((BX0 + 0.03, BY0 + 0.035, BZ - K), (BX1 - 0.03, BY0 + 0.035, BZ - K), (BX1 - 0.03, BY0 + 0.035, 0.07), (BX0 + 0.03, BY0 + 0.035, 0.07))
+    tas((X0, 0, T), (X1, 0, T), (X1, 0, 0), (X0, 0, 0))
+    tas_kutu(X0, X1, 0, 0.03, 0, T, 0)
+    tas_kutu(BX0, BX1, BY0, BY1, BZ - K, BZ, 0.004)
+    tas_kutu(BX0 + 0.03, BX1 - 0.03, BY0 + 0.035, BY1, 0.07, BZ - K, 0.003)
+    kutu(BX0 + 0.08, BX1 - 0.08, BY0 + 0.09, BY1, 0, 0.07, PIRINC, 0)
+    kutu(X0, X1, -9, 0.02, -0.05, 0, dokulu("terrazzo_tiles", 2.4, (0.62, 0.585, 0.54), (0.10, 0.34), kabart=0.35, solgun=0.7), 0)
+    # Tavan: duvar dibinde gizli ışık oluğu
+    kutu(X0 - 0.3, X1 + 0.3, -9, -0.34, T - 0.14, T + 0.05, SIVA, 0.002)
+    kutu(X0 - 0.3, X1 + 0.3, -0.34, 0.03, T + 0.10, T + 0.15, SIVA, 0)
+    isik((0, -0.25, T + 0.05), (0, -0.02, 0.9), 6.2, 0.05, 32, (1, 0.80, 0.58))
+    for i in range(70):
+        y = -0.03 - i * 0.075
+        kutu(X1 - 0.035, X1, y - 0.045, y, 0, T - 0.14, CEVIZ, 0.002)
+    kutu(X1, X1 + 0.05, -9, 0, 0, T, KOYU, 0)
+    p = (-7.2, -0.9, 0.08, 3.1)
+    sol_duvar(X0, 0.02, -9, T, p, SIVA)
+    pencere(X0, *p, 5, 4)
+    # Sarkıtlar
+    for x in (-0.60, 0.05, 0.70):
+        model("modern_ceiling_lamp_01", x, -1.4, T - 0.14 - 0.95 * 0.95, 0, 0.95)
+        kure(x, -1.4, T - 0.14 - 0.95 * 0.95 + 0.16, 0.05, malzeme("ampul", (1.0, 0.72, 0.42), 0.3, 0, 14))
+    # Banko üstü
+    model("ceramic_vase_01", 0.92, -1.32, BZ, 40, 0.75)
+    model("pachira_aquatica_01", 0.92, -1.32, BZ + 0.25, 10, 0.62, "_b")
+    model("tea_set_01", -0.72, -1.38, BZ, 0, 0.9, "cup_small_01")
+    kutu(-0.35, -0.02, -1.52, -1.29, BZ, BZ + 0.018, KOYU, 0.003)
+    kutu(-0.33, -0.05, -1.51, -1.31, BZ + 0.018, BZ + 0.034, KETEN2, 0.002)
+    # Ön planda koltuk, kilimin üstünde
+    kutu(0.05, 2.2, -4.6, -2.75, 0, 0.012, KETEN2, 0.004)
+    model("modern_arm_chair_01", 0.74, -3.45, 0.012, -38)
+    saksi(-1.62, -1.25, 0.22, 0.40, SAKSI, "_d", 30, 0.95)
+    gunes((0.72, 0.62, -0.52), 6, 2.0)
+    isik((X0 - 0.4, -4, 1.7), (0.4, -1.2, 1.0), 5, 2.9, 130, (0.95, 0.975, 1))
+    ortam("hotel_room", 1.0, 0)
+    kamera((-0.50, -7.0, 1.40), (0.02, 0), 47, 0.0, 5.3, 4)
 
 else:
-    # Mutfak adası: üst tabla (280 x 110), şelale yan (sol) ve ön yüz.
-    X0, X1, Y0, Y1, Z = -1.4, 1.4, -0.55, 0.55, 0.92
+    # Mutfak adası: 4 cm üst tabla ve iki şelale yan, içeride taş ön yüz. Sol duvarda pencere, arkada meşe dolap.
+    X0, X1, Y0, Y1, Z, K = -1.35, 1.35, -0.55, 0.55, 0.92, 0.04
+    en, boy = 270, 110
+    tas((X0, Y0, Z), (X1, Y0, Z), (X1, Y0, Z - K), (X0, Y0, Z - K), ((0, boy), (en, boy)))
+    tas((X0, Y0, Z - K), (X0 + K, Y0, Z - K), (X0 + K, Y0, 0), (X0, Y0, 0), ((boy, 4), (boy, 92)))
+    tas((X1 - K, Y0, Z - K), (X1, Y0, Z - K), (X1, Y0, 0), (X1 - K, Y0, 0), ((-4, 4), (boy, 92)))
+    tas((X1 - K, Y0 + 0.05, Z - K), (X1 - K, Y0, Z - K), (X1 - K, Y0, 0), (X1 - K, Y0 + 0.05, 0), ((-9, 4), (boy, 92)))
     tas((X0, Y1, Z), (X1, Y1, Z), (X1, Y0, Z), (X0, Y0, Z))
-    tas((X0, Y0, Z), (X1, Y0, Z), (X1, Y0, 0), (X0, Y0, 0))
     tas((X0, Y1, Z), (X0, Y0, Z), (X0, Y0, 0), (X0, Y1, 0))
-    kutu(X0 + 0.002, X1 - 0.002, Y0 + 0.002, Y1 - 0.002, 0, Z - 0.002, KOYU, 0)
-    # Zemin: ahşap parke
-    parke = [ahsap(f"parke{i}", (0.30 + i * 0.03, 0.19 + i * 0.02, 0.10 + i * 0.012), (0.47 + i * 0.03, 0.32 + i * 0.02, 0.19 + i * 0.015), (2, 22, 22)) for i in range(3)]
-    r = np.random.default_rng(5)
-    for i in range(44):
-        y = -4.4 + i * 0.16
-        x = -4 - r.uniform(0, 1.6)
-        while x < 4:
-            u = r.uniform(1.3, 2.1)
-            kutu(x, x + u - 0.002, y, y + 0.158, -0.02, 0, parke[r.integers(3)], 0.0012)
-            x += u
-    # Arka: dolap duvarı, tezgâh nişi, raf
-    kutu(-4, 4, 2.6, 2.7, 0, 2.9, SIVA, 0)
-    kutu(-4, 4, -5, 2.7, 2.9, 2.95, SIVA, 0)
-    kutu(4, 4.05, -5, 2.7, 0, 2.9, SIVA, 0)
-    DOLAP = malzeme("dolap", (0.17, 0.19, 0.175), 0.5)
+    tas((X0 + K, Y0 + 0.05, Z - K), (X1 - K, Y0 + 0.05, Z - K), (X1 - K, Y0 + 0.05, 0), (X0 + K, Y0 + 0.05, 0))
+    tas_kutu(X0, X1, Y0, Y1, Z - K, Z, 0.003)
+    tas_kutu(X0, X0 + K, Y0, Y1, 0, Z - K, 0.0015)
+    tas_kutu(X1 - K, X1, Y0, Y1, 0, Z - K, 0.0015)
+    tas_kutu(X0 + K, X1 - K, Y0 + 0.05, Y0 + 0.07, 0, Z - K, 0)
+    kutu(X0 + K, X1 - K, Y0 + 0.07, Y1 - 0.25, 0, Z - K, KOYU, 0)
+    AY, T, DX0, DX1 = 2.55, 2.75, -2.9, 3.3
+    kutu(DX0, DX1, -6, AY, -0.05, 0, dokulu("herringbone_parquet", 2.4, (0.86, 0.80, 0.73), (0.30, 0.62), yon=0, kabart=0.6), 0)
+    kutu(DX0 - 0.2, DX1, AY, AY + 0.1, 0, T, SIVA, 0)
+    kutu(DX0 - 0.2, DX1 + 0.1, -6, AY + 0.1, T, T + 0.05, SIVA, 0)
+    kutu(DX1, DX1 + 0.1, -6, AY, 0, T, SIVA, 0)
+    p = (-2.9, 1.35, 0.95, 2.45)
+    sol_duvar(DX0, AY, -6, T, p, SIVA)
+    pencere(DX0, *p, 4, 5.5)
+    # Arka sıra: alt dolap, ince tezgâh, raf; sağda boy dolap
     for i in range(6):
-        kutu(-2.7 + i * 0.75, -1.955 + i * 0.75, 1.98, 2.6, 0.10, 0.88, DOLAP, 0.004)
-        boru([(-2.55 + i * 0.75, 1.955, 0.82), (-2.1 + i * 0.75, 1.955, 0.82)], 0.006, PIRINC)
-    kutu(-2.72, 1.82, 1.95, 2.6, 0.89, 0.925, malzeme("arka tezgah", (0.62, 0.60, 0.56), 0.3), 0.003)
-    for i in range(2):
-        kutu(1.85 + i * 0.75, 2.595 + i * 0.75, 1.96, 2.6, 0.10, 2.45, DOLAP, 0.004)
-        boru([(1.98 + i * 0.75, 1.93, 1.0), (1.98 + i * 0.75, 1.93, 1.5)], 0.006, PIRINC)
-    kutu(-2.6, 1.6, 2.35, 2.6, 1.62, 1.66, MESE, 0.003)
-    for x, h, rr in ((-2.2, 0.24, 0.06), (-1.95, 0.16, 0.075), (-1.1, 0.20, 0.05), (-0.95, 0.26, 0.045), (0.2, 0.13, 0.085), (0.95, 0.22, 0.055), (1.2, 0.15, 0.06)):
-        silindir(x, 2.47, 1.66, 1.66 + h, rr, SERAMIK if h < 0.22 else KUMAS, rr * 0.75)
-    boru([(-0.4, 2.35, 0.92), (-0.4, 2.35, 1.22), (-0.4, 2.25, 1.30), (-0.4, 2.14, 1.20)], 0.012, PIRINC)
-    # Ada üstü: kesme tahtası, kâse, meyve, vazo
-    silindir(0.62, 0.12, Z + 0.055, Z + 0.13, 0.09, SERAMIK, 0.17)
-    silindir(0.62, 0.12, Z, Z + 0.055, 0.06, SERAMIK, 0.09)
-    LIMON = malzeme("limon", (0.80, 0.52, 0.05), 0.45)
-    for dx, dy, dz in ((0.05, 0.02, 0.15), (-0.06, 0.04, 0.15), (0, -0.06, 0.15), (0.01, 0.01, 0.20)):
-        kure(0.62 + dx, 0.12 + dy, Z + dz, 0.037, LIMON, (1.2, 1, 1))
-    silindir(1.08, 0.28, Z, Z + 0.26, 0.06, malzeme("cam vazo", (0.07, 0.075, 0.07), 0.15), 0.045)
-    dal(1.08, 0.28, Z + 0.24, 21, 0.6, 35)
-    # Tabureler (arka tarafta) ve sarkıtlar
-    for x in (-0.75, 0.05, 0.85):
-        silindir(x, 0.98, 0.64, 0.69, 0.18, CEVIZ)
-        for a in (0.8, 2.36, 3.93, 5.5):
-            boru([(x + 0.12 * np.cos(a), 0.98 + 0.12 * np.sin(a), 0.64), (x + 0.19 * np.cos(a), 0.98 + 0.19 * np.sin(a), 0)], 0.010, KOYU)
-    for x in (-0.7, 0.7):
-        silindir(x, 0, 2.12, 2.9, 0.004, KOYU)
-        silindir(x, 0, 1.90, 2.12, 0.19, PIRINC, 0.03)
-        kure(x, 0, 1.93, 0.05, malzeme("ampul", (1, 0.80, 0.55), 0.3, 0, 10))
-    isik((-4.6, -0.6, 1.9), (0, 0.2, 0.7), 3.2, 2.2, 120, (1, 0.97, 0.92))
-    isik((0.5, -4.6, 2.6), (0, 0.5, 0.8), 3.5, 1.4, 105, (1, 0.96, 0.9))
-    isik((0, 1.2, 2.85), (0, 2.4, 1.0), 4.5, 0.3, 26, (1, 0.90, 0.78))
-    ortam((0.80, 0.88, 1.0), 0.30)
-    kamera((-1.9, -4.3, 2.0), (0.06, 0.22, 1.02), 38)
+        a = DX0 + 0.02 + i * 0.66
+        kutu(a, a + 0.655, AY - 0.58, AY, 0.09, 0.86, MESE, 0.0015)
+        kutu(a + 0.18, a + 0.475, AY - 0.598, AY - 0.58, 0.815, 0.823, PIRINC, 0.001)
+    kutu(DX0, DX0 + 3.98, AY - 0.52, AY, 0, 0.09, KOYU, 0)
+    TEZGAH = dokulu("terrazzo_tiles", 3.0, (1.0, 0.97, 0.92), (0.25, 0.5), kabart=0.1, solgun=0.5)
+    kutu(DX0, DX0 + 3.98, AY - 0.60, AY, 0.875, 0.905, TEZGAH, 0.002)
+    for i in range(4):
+        a = DX0 + 4.0 + i * 0.55
+        kutu(a, a + 0.545, AY - 0.62, AY, 0.09, 2.45, MESE, 0.0015)
+        kutu(a + (0.505 if i % 2 == 0 else 0.03), a + (0.515 if i % 2 == 0 else 0.04), AY - 0.645, AY - 0.62, 0.95, 1.50, PIRINC, 0.001)
+    kutu(DX0 + 4.0, DX1, AY - 0.58, AY, 0, 0.09, KOYU, 0)
+    kutu(DX0 + 4.0, DX1, AY - 0.60, AY, 2.45, T, SIVA, 0)
+    kutu(-2.3, 0.85, AY - 0.24, AY, 1.52, 1.555, CEVIZ, 0.002)
+    for ad, x, o in (("ceramic_vase_01", -1.72, 0.7), ("ceramic_vase_03", -1.48, 0.62), ("wooden_bowl_01", -0.72, 0.75), ("brass_vase_01", -0.28, 0.42), ("ceramic_vase_01", 0.42, 0.55)):
+        model(ad, x, AY - 0.13, 1.555, x * 70, o)
+    boru([(-0.55, AY - 0.13, 0.9), (-0.55, AY - 0.13, 1.18), (-0.55, AY - 0.17, 1.26), (-0.55, AY - 0.26, 1.27), (-0.55, AY - 0.32, 1.20)], 0.011, PIRINC)
+    model("wooden_cutting_board", -1.35, AY - 0.06, 0.905, 0, 1.0, yatik=(80, 0))
+    model("potted_plant_02", 0.62, AY - 0.30, 0.905, 120, 0.5)
+    # Ada üstü
+    model("wooden_bowl_01", 0.42, 0.10, Z, 40, 1.05)
+    for i, (dx, dy, dz) in enumerate(((0.045, 0.02, 0.035), (-0.05, 0.035, 0.035), (-0.005, -0.055, 0.035), (0.0, 0.01, 0.085))):
+        model("lemon", 0.42 + dx, 0.10 + dy, Z + dz, i * 77, 0.92, yatik=(80, i * 40))
+    model("ceramic_vase_01", 0.92, 0.22, Z, 10, 0.85)
+    model("pachira_aquatica_01", 0.92, 0.22, Z + 0.28, 200, 0.75, "_b")
+    model("wooden_cutting_board", -0.42, -0.02, Z, 24, 0.95)
+    model("tea_set_01", -0.44, -0.02, Z + 0.037, 20, 1.0, "cup_small_01")
+    for x in (-0.62, 0.62):
+        model("modern_ceiling_lamp_01", x, 0, T - 0.95, 0, 1.0)
+        kure(x, 0, T - 0.95 + 0.17, 0.05, malzeme("ampul", (1, 0.74, 0.45), 0.3, 0, 9))
+    model("bar_chair_round_01", 1.78, -0.15, 0, -70, 1.0)
+    gunes((0.76, 0.34, -0.55), 4.5, 2.0)
+    isik((DX0 - 0.3, -0.8, 1.7), (0.2, 0.1, 0.6), 4.1, 1.5, 70, (0.95, 0.975, 1))
+    ortam("hotel_room", 1.1, 0)
+    kamera((-2.0, -4.7, 1.62), (0.02, 0.2), 43, -0.125, 4.6, 5.6)
+
 
 # ---- Çizim ----
 sahne.render.engine = "CYCLES"
 c = sahne.cycles
 c.samples, c.use_denoising, c.use_adaptive_sampling = ORNEK, True, True
-c.sample_clamp_indirect = 6
-c.max_bounces = 8
+c.sample_clamp_indirect = 8
+c.max_bounces = 10
+c.diffuse_bounces = 5
+c.caustics_reflective = c.caustics_refractive = False
 tercih = bpy.context.preferences.addons["cycles"].preferences
 for tur in ("OPTIX", "CUDA"):
     try:
@@ -346,60 +503,97 @@ for tur in ("OPTIX", "CUDA"):
     except TypeError:
         continue
 sahne.render.resolution_x, sahne.render.resolution_y, sahne.render.resolution_percentage = GEN, YUK, 100
-sahne.render.film_transparent = True
+sahne.render.use_persistent_data = True
+sahne.render.film_transparent = False
 sahne.render.image_settings.file_format = "OPEN_EXR"
 sahne.render.image_settings.color_depth = "32"
 sahne.render.image_settings.color_mode = "RGBA"
 
 
 def tas_malzemesi(tur):
+    """Kameranın gördüğü taş türe göre değişir; odanın geri kalanı hep orta tonlu taş görür (ışık sekmesi dört görselde aynı kalsın)."""
     m = bpy.data.materials.new(tur)
     m.use_nodes = True
     t = m.node_tree
     t.nodes.clear()
-    c_ = t.nodes.new("ShaderNodeOutputMaterial")
-    if tur == "parlak":
+    son, d, k, yol = (t.nodes.new(f"ShaderNode{n}") for n in ("OutputMaterial", "BsdfDiffuse", "MixShader", "LightPath"))
+    d.inputs["Color"].default_value = (0.45, 0.44, 0.42, 1)
+    if tur == "sahne":
+        y = t.nodes.new("ShaderNodeHoldout")
+    elif tur == "isik":
+        y = t.nodes.new("ShaderNodeBsdfDiffuse")
+        y.inputs["Color"].default_value = (1, 1, 1, 1)
+    else:
         y = t.nodes.new("ShaderNodeBsdfPrincipled")
         y.inputs["Base Color"].default_value = (0, 0, 0, 1)
-        y.inputs["Roughness"].default_value = 0.09
-    else:
-        y = t.nodes.new("ShaderNodeBsdfDiffuse")
-        y.inputs["Color"].default_value = (1, 1, 1, 1) if tur == "isik" else (0.5, 0.5, 0.5, 1)
-    son = y
-    if tur == "sahne":
-        # Kameraya delik, sahnenin geri kalanına orta tonlu taş (yansıma ve renk sekmesi doğal kalsın).
-        d, k_, yol = t.nodes.new("ShaderNodeHoldout"), t.nodes.new("ShaderNodeMixShader"), t.nodes.new("ShaderNodeLightPath")
-        t.links.new(yol.outputs["Is Camera Ray"], k_.inputs[0])
-        t.links.new(y.outputs[0], k_.inputs[1])
-        t.links.new(d.outputs[0], k_.inputs[2])
-        son = k_
-    t.links.new(son.outputs[0], c_.inputs[0])
+        y.inputs["Roughness"].default_value = 0.06 if tur == "parlak" else 0.36
+    t.links.new(yol.outputs["Is Camera Ray"], k.inputs[0])
+    t.links.new(d.outputs[0], k.inputs[1])
+    t.links.new(y.outputs[0], k.inputs[2])
+    t.links.new(k.outputs[0], son.inputs[0])
     return m
 
 
-for tur in ("sahne", "isik", "parlak"):
+cikan = {}
+for tur in ("isik", "parlak", "honlu", "sahne"):
     m = tas_malzemesi(tur)
-    for o, *_ in TAS:
+    for o in TAS:
         o.data.materials.clear()
         o.data.materials.append(m)
+    sahne.render.film_transparent = tur == "sahne"
     yol = f"{CIKTI}/{AD}-{tur}.exr"
     sahne.render.filepath = yol
-    bpy.ops.render.render(write_still=True)
+    if ORNEK:  # 0: çizilmiş EXR'ler yeniden kodlanır
+        bpy.ops.render.render(write_still=True)
     g = bpy.data.images.load(yol)
     p = np.empty(GEN * YUK * 4, np.float32)
     g.pixels.foreach_get(p)
-    p = p.reshape(YUK, GEN, 4)
-    a = np.clip(p[..., 3:], 0, 1)
-    renk = p[..., :3] / np.maximum(a, 1e-4) if tur == "sahne" else p[..., :3]
+    cikan[tur] = p.reshape(YUK, GEN, 4)
+
+# Pozlama taşa göre: taşa düşen ışığın orta değeri 0,8 olur (damar parlamada kaybolmaz). Işığın renk sapmasının
+# çoğu alınır, yoksa beyaz mermer sarı görünür; kalan pay odanın sıcaklığıdır.
+a = np.clip(cikan["sahne"][..., 3:], 0, 1)
+t = cikan["isik"][..., :3][a[..., 0] < 0.02]
+parlaklik = t @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+orta = np.median(t, 0)
+kazanc = (orta.mean() / orta) ** 0.75 * 0.8 / np.percentile(parlaklik, 55)
+print("POZ", AD, kazanc.round(3), "isik %5/50/95:", (np.percentile(parlaklik, [5, 50, 95]) * kazanc.mean()).round(2))
+
+
+def yay(p):
+    """3x3 toplam: taş kenarında rengi en yakın sahne pikselinden almak için."""
+    for e in (0, 1):
+        p = np.roll(p, 1, e) + p + np.roll(p, -1, e)
+    return p
+
+
+for tur, p in cikan.items():
+    renk = p[..., :3]
+    if tur == "sahne":
+        # Yarı saydam kenarda renk / alfa bölümü gürültüyü büyütür (renkli çizgi); dolu komşuların rengi kullanılır.
+        dolu = (a > 0.98).astype(np.float32)
+        komsu, adet = renk * dolu, dolu
+        for _ in range(2):
+            komsu, adet = yay(komsu), yay(adet)
+        renk = np.where(a > 0.98, renk, np.where(adet > 0, komsu / np.maximum(adet, 1e-6), renk / np.maximum(a, 1e-2)))
+    renk = renk * kazanc
+    if tur == "isik":
+        # Güneş vuran taşta damar yanmasın: 0,9 üstü yumuşakça 1,3'e sıkışır.
+        l = np.maximum(renk @ np.array([0.2126, 0.7152, 0.0722], np.float32), 1e-4)[..., None]
+        renk = renk * np.where(l > 0.9, 0.9 + 0.4 * np.tanh((l - 0.9) / 0.8), l) / l
     # Doğrusal değer → karekök kodlama (koyu tonlarda yeterli ayrıntı).
-    kod = np.sqrt(np.clip(renk * POZ[AD] / TAVAN, 0, 1))
+    kod = np.sqrt(np.clip(renk / TAVAN, 0, 1))
     son = np.concatenate([kod, a if tur == "sahne" else np.ones_like(a)], 2)
     np.flipud((son * 255 + 0.5).astype(np.uint8)).tofile(f"{CIKTI}/{AD}-{tur}.rgba")
 
+bpy.context.view_layer.update()  # çizim atlandığında kameranın yeri henüz işlenmemiştir
 yuzeyler = []
-for o, en, boy, k in TAS:
+for en, boy, k, kay in YUZEY:
     n = [world_to_camera_view(sahne, sahne.camera, p) for p in k]
-    yuzeyler.append({"enCm": en, "boyCm": boy, "kose": [[round(v.x, 5), round(1 - v.y, 5)] for v in n]})
+    y = {"enCm": en, "boyCm": boy, "dik": boy > 200, "kose": [[round(v.x, 5), round(1 - v.y, 5)] for v in n]}
+    if kay:
+        y["devam"] = {"x": kay[0][0], "y": kay[0][1], "enCm": kay[1][0], "boyCm": kay[1][1]}
+    yuzeyler.append(y)
 with open(f"{CIKTI}/{AD}.json", "w") as f:
-    json.dump(yuzeyler, f)
-print("TAMAM", AD, json.dumps(yuzeyler))
+    json.dump({"en": GEN, "boy": YUK, "yuzeyler": yuzeyler}, f)
+print("TAMAM", AD)
