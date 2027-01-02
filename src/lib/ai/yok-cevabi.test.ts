@@ -38,7 +38,10 @@ describe("yapay zekâ 'yok' dedi, yeri kılavuzda kesin belli", () => {
     expect(resimliIsBolumu("wie setz ich bei der DDL-9000 die nadel ein?", tum)).toBeNull();
     expect(kodunBolumu("DDL 9000 Fehler E-12", [...tum, parca("m", 1, "Modelle", "DDL-8700A, DDL-8700H")])).toBeNull();
     expect(resimliIsBolumu("Wie wechsle ich die Nadelstange?", tum)).toBeNull();
-    expect(resimliIsBolumu("Wie stelle ich die Nadel ein?", tum)).toBeNull();
+    expect(resimliIsBolumu("Wie stelle ich die neue Nadel ein?", tum)).toBeNull();
+    const en = [parca("n", 7, "Attaching the needle", "WARNING: Turn off the power before starting this work.")];
+    expect(resimliIsBolumu("how do I replace the needle", en)).not.toBeNull();
+    expect(resimliIsBolumu("how do I replace the needle bar", en)).toBeNull();
     expect(resimliIsBolumu("wie viel kostet eine nadel", tum)).toBeNull();
   });
   it("aynı numaralı iki ayrı kod varsa tahmin edilmez", () => {

@@ -185,7 +185,7 @@ export function isinEmniyetCumleleri(o: { soru: string; cevap: string; talimatla
       continue;
     }
     // Cevabın dayandığı bölümün, eli ya da altına girmeyi söyleyen uyarısı o bölümün adımları anlatılırken geçerlidir.
-    if (burada && !yalnizDeger && o.talimatlar.length > 0 && soruda + cevapta > 0 && (tur === "el" || tur === "alti") && !/\b(?:if|unless|wenn|falls|eger)\b/.test(n)) {
+    if (burada && !yalnizDeger && isler.size > 0 && soruda + cevapta > 0 && (tur === "el" || tur === "alti") && !/\b(?:if|unless|wenn|falls|eger)\b/.test(n)) {
       sonuc.push({ uyari: uyariNesnesi(c, metin), puan: 4 + soruda * 2 + cevapta + AGIRLIK[tur], tur, yol: "bolum" });
       continue;
     }

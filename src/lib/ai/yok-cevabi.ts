@@ -5,7 +5,7 @@
 // Tahmin yok: kod aynen eşleşmeli, başlık sorulan parçayı ve işi adlandırmalı. Soru kılavuzda geçmeyen bir model adı taşıyorsa
 // (başka makine) ikisi de çalışmaz, soru servise gider.
 import { resimliBolum } from "@/lib/manual/kalite";
-import { butunUyarilar } from "./emniyet-cumlesi";
+import { butunUyarilar, emniyetCumleleri } from "./emniyet-cumlesi";
 import { isTurleri } from "./kilavuz-uyarisi";
 import { parcaSoruKodunuTasiyor } from "./retrieve";
 import type { ChunkRecord } from "./store";
@@ -17,13 +17,16 @@ const bolumAdi = (t: string) => t.replace(/\s*\((?:part|teil|bölüm) \d+\)\s*$/
 const TAKMA =
   /\b(?:attach\w*|insert\w*|fit(?:ting)?|mount\w*|put (?:in|on)|plac(?:e|ing)|thread\w*|anbring\w*|einsetz\w*|setz\w*|einleg\w*|einfadel\w*|einfuhr\w*|aufsetz\w*|tak(?:ma\w*|il\w*|ar\w*|aca\w*|ay\w*|im|sam)|yerlestir\w*|gecir\w*)\b/;
 
+/** Birleşik parça adının ikinci sözcüğü (tr/en). */
+const BASKA_PARCA = /^(?:bar|plate|holder|clamp|screw|shaft|guard|cover|housing|block|arm|lever|thread\w*|mil\w*|plaka\w*|tutucu\w*|vida\w*|kapa[gk]\w*|kol\w*|govde\w*|yata[gk]\w*)$/;
+
 /** Kılavuzda hiç geçmeyen model/kod sözcüğü ("DDL-9000", "R4520"): soru başka makineyi soruyor olabilir. */
 function yabanciModel(soru: string, tum: ChunkRecord[], urun: string): boolean {
   const kilavuz = normalize([urun, ...tum.map((c) => `${c.sectionTitle} ${c.content}`)].join(" ")).replace(/[^\p{L}\p{N}]/gu, "");
   // Ayrı yazılmış model: "DDL 9000", "SPK 800". Harf kısmı büyük yazılmış ya da kılavuzun model önekiyse bakılır.
-  for (const m of soru.matchAll(/(?<![\p{L}\d])(\p{L}{2,5})[ -](\d{3,5})(?![\d])(?!\s*(?:mm|cm|kg|v|w|hz|rpm|bar|psi|sti|d\/dk)(?!\p{L}))/giu)) {
+  for (const m of soru.matchAll(/(?<![\p{L}\d])(\p{Lu}|\p{L}{2,5})[ -](\d{3,5})(?![\d])(?!\s*(?:mm|cm|kg|v|w|hz|rpm|bar|psi|sti|d\/dk|V|W|Hz)(?!\p{L}))/gu)) {
     const onek = normalize(m[1]);
-    if (/^(?:error|err|hata|fehler|alarm|code|kod|und|ve|and|no|nr)$/.test(onek) || kilavuz.includes(onek + m[2])) continue;
+    if (/^(?:error|err|hata|fehler|alarm|code|kod|und|ve|and|no|nr|e|f|a)$/.test(onek) || kilavuz.includes(onek + m[2])) continue;
     if (m[1] === m[1].toUpperCase() || new RegExp(`${onek}\\d{3}`).test(kilavuz)) return true;
   }
   return tokenize(soru).some((t) => /^(?=.*\p{L})(?=.*\d{3})[\p{L}\d-]{4,}$/u.test(t) && !kilavuz.includes(t.replace(/-/g, "")));
@@ -44,7 +47,7 @@ export function resimliIsBolumu(soru: string, tum: ChunkRecord[], urun = ""): Ch
   const isAdi = (t: string) => isTurleri([t]).size > 0 || TAKMA.test(normalize(t));
   if (!isAdi(soru) || yabanciModel(soru, tum, urun)) return null;
   const sozcukler = tokenize(soru).map(normalize);
-  const takma = TAKMA.test(normalize(soru)) || /\b(?:wechs\w*|tausch\w*|replac\w*|chang\w*|swap\w*|degis\w*|neue?n?r?|new|yeni\w*)\b/.test(normalize(soru));
+  const takma = TAKMA.test(normalize(soru)) || /\b(?:wechs\w*|tausch\w*|replac\w*|chang\w*|swap\w*|degis\w*)\b/.test(normalize(soru));
   /** Aynı ad, yalnız çekim eki farkıyla: "Nadel" ~ "Nadeln"; "Nadelstange" başka parçadır. */
   const ayniAd = (a: string) => sozcukler.some((s) => (s.startsWith(a) || a.startsWith(s)) && s.length >= 3 && Math.abs(s.length - a.length) <= 3);
   const aday = tum.filter((c) => {
@@ -54,6 +57,8 @@ export function resimliIsBolumu(soru: string, tum: ChunkRecord[], urun = ""): Ch
     if (!isAdi(ad) || (TAKMA.test(normalize(ad)) && !takma)) return false;
     // Başlıktaki parça adlarının hepsi soruda: "Anbringen der Nadel" ↔ "neue nadel"; "Nadelstange" başka parçadır.
     const nesne = tokenize(ad).filter((x) => x.length >= 3 && !/^\d/.test(x) && !TAKMA.test(x) && isTurleri([x]).size === 0);
+    // "Needle bar", "iğne mili": ardındaki sözcük başka bir parçayı adlandırıyorsa bu bölüm onun değildir.
+    if (nesne.some((x) => sozcukler.some((s, i) => s.startsWith(normalize(x)) && BASKA_PARCA.test(sozcukler[i + 1] ?? "")))) return false;
     return nesne.length > 0 && nesne.every((x) => ayniAd(normalize(x)));
   });
   return new Set(aday.map((c) => bolumAdi(c.sectionTitle))).size === 1 ? aday[0] : null;
@@ -79,5 +84,7 @@ export function kodBlogu(icerik: string, soru: string): string | null {
   let son = sorulan[0] + 1;
   while (son < satirlar.length && !aciklama(son)) son++;
   while (son < satirlar.length && !baslar.includes(son)) son++;
+  // Kesilen kısımda işaretsiz emniyet kuralı varsa (şeritte kendiliğinden çıkmaz) liste kırpılmaz.
+  if (emniyetCumleleri([...satirlar.slice(0, bas), "", ...satirlar.slice(son)].join("\n")).length > 0) return null;
   return satirlar.slice(bas, son).join("\n").trim();
 }

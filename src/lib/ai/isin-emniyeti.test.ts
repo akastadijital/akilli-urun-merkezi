@@ -36,5 +36,5 @@ describe("bakım kuralı ve bölümün el uyarısı", () => {
     expect(sor("leveling fails", ["Loosen the three screws."], { gosterilen: ["Unplug the machine before service."] })).not.toContain("disconnected");
   });
   it("menü adımı bakım sayılmaz", () => expect(sor("how do i set the speed", ["Press the M key."])).toBe(""));
-  it("dayanılan bölümün parmak uyarısı", () => expect(sor("the hook gets hot", ["Turn the oil screw clockwise."])).toContain("fingers"));
+  it("dayanılan bölümün parmak uyarısı", () => expect(sor("the hook gets hot", ["Adjust the oil amount with the screw."])).toContain("fingers"));
 });

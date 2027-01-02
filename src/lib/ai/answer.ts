@@ -1723,7 +1723,7 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
     for (const p of parsed.parcalar) {
       const c = p.alinti ? loaded.chunks.find((x) => x.id === p.id) : undefined;
       // Numaralı ya da maddeli yordamda cümle seçmek adım düşürür: orada bölümün tamamı gösterilir.
-      const cumle = c && !/(?:^|\n)\s*(?:\(?(?:\d{1,2}|[a-z])[.)]\s|[•*\-–]\s|(?:step|adım|schritt)\s+\d)/iu.test(c.content) ? kilavuzCumlesi(p.alinti!, c) : null;
+      const cumle = c && !/(?:^|\n)\s*(?:\(?(?:\d{1,2}|[a-z])[.)]\s|[•*\-–▪●■➢►]\s|(?:step|adım|schritt)\s+\d)/iu.test(c.content) ? kilavuzCumlesi(p.alinti!, c) : null;
       if (!c || !cumle) return null;
       if (!parcalar.includes(c)) parcalar.push(c);
       if (!satirlar.includes(cumle)) satirlar.push(cumle);
@@ -2396,8 +2396,8 @@ async function cevapla(req: ChatRequest, deps: AnswerDeps): Promise<ChatAnswer |
       used,
       tum: loaded.chunks,
       isVar: isAnlatiyor(req.question) || cevapTalimatlari.length > 0,
-      gosterilen: [...gosterilen, ...(isinUyarisi ? [isinUyarisi] : [])].map((u) => u.metin),
-    }).filter((x) => ![...gosterilen, ...(isinUyarisi ? [isinUyarisi] : [])].some((g) => yaz(g).includes(yaz(x.uyari)) || yaz(x.uyari).includes(yaz(g))));
+      gosterilen: [...gosterilen, ...(isinUyarisi ? [isinUyarisi] : []), ...(beklemeli ? [beklemeli] : [])].map((u) => u.metin),
+    }).filter((x) => ![...gosterilen, ...(isinUyarisi ? [isinUyarisi] : []), ...(beklemeli ? [beklemeli] : [])].some((g) => yaz(g).includes(yaz(x.uyari)) || yaz(x.uyari).includes(yaz(g))));
     // En ilgili cümle; durumun ikinci, başka türden tehlikesi varsa o da ("fişi çekin" ve "elinizi sokmayın").
     const ilk = adaylar[0];
     const ikinci = ilk && adaylar.find((x) => x.tur !== ilk.tur && x.puan >= IKINCI_TEHLIKE);
