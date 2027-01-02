@@ -22,6 +22,7 @@ Ayrıntı: `docs/oneriler/2026-12-08-soru-soran-asistan.md`; kararlar `docs/kara
 ## Şu an kim neyin üzerinde (çakışmayı önler; işe başlarken yaz, bitince sil)
 | Kim | İş | Dal / PR | Dokunduğu yerler | Başlangıç |
 | --- | --- | --- | --- | --- |
+| A (yigittopuz) | Asistanın emniyet ve cevap açıkları: uyarı tanıma, "yok" cevabı, Türkçe kılavuz işleme, çeviride ters anlam | `a/uyari-tanima` | `src/lib/ai/**`, `src/lib/manual/**`, `src/lib/ceviri/**`, `musteriler/*` | 2027-01-02 |
 
 ## Ortak A: şu an
 | Konu | Durum | Not |

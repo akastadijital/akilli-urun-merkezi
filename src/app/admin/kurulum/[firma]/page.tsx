@@ -303,7 +303,7 @@ async function KontrolBolumu({ t, u }: { t: KurulumTaslagi; u: UrunTaslagi }) {
   const r = await taslakIcerik(t.firmaSlug, u.slug, u.kilavuz.dil, u.kilavuz.revizyon);
   if (r.durum === "yok") return <Yok neden={r.neden} />;
   const maddeler = kontrolMaddeleri(r.veri, u.paketUyarilari ?? [], { dil: u.kilavuz.dil, oneriler: u.uyariOnerileri });
-  const kalite = kaliteDegerlendir(kaliteGirdisi(r.veri));
+  const kalite = kaliteDegerlendir(kaliteGirdisi(r.veri, u.kilavuz.dil));
   return (
     <div className="flex flex-col gap-8">
       <KaliteKutusu kalite={kalite} />

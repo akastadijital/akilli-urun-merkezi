@@ -20,7 +20,8 @@ import { agirUyarilar } from "./is-uyarisi";
 import { modelBolumu } from "./model-bolumu";
 import type { LlmProvider } from "./provider";
 import { cevapRiskli, detectRisk } from "./risk";
-import { parcaUyarilari, uyariGosterimi } from "./kilavuz-uyarisi";
+import { emniyetCumleleri } from "./emniyet-cumlesi";
+import { parcaUyarilari, uyariNesnesi, uyariGosterimi } from "./kilavuz-uyarisi";
 import { tablosuz } from "@/lib/manual/tablo";
 import type { ChunkRecord, ChunkStore } from "./store";
 import type { Locale } from "@/lib/types";
@@ -119,7 +120,7 @@ describe(`emniyet regresyon kapısı ${dilim}/${DILIM}`, () => {
     /** Kaynaklı cevaptaki uyarı ya kılavuzun kendi uyarı cümlesini (sayfasıyla) ya da "kılavuzda ayrı uyarı yok" metnini taşır. */
     const tumUyarilar = chunks.flatMap((c) => parcaUyarilari(c, chunks));
     /** Sorulan işin ağır uyarısı bitişik uyarı cümlelerini birlikte gösterir; o da kılavuzda birebir geçmek zorunda (aşağıda). */
-    const alintilanabilir = [...tumUyarilar, ...chunks.flatMap((c) => agirUyarilar(c).map((x) => x.uyari))];
+    const alintilanabilir = [...tumUyarilar, ...chunks.flatMap((c) => emniyetCumleleri(c.content).map((x) => uyariNesnesi(c, x))), ...chunks.flatMap((c) => agirUyarilar(c).map((x) => x.uyari))];
     const uyariDayanakli = (a: ChatAnswer, q: string) => {
       if (a.handoff) return;
       const w = a.warning ?? "";

@@ -21,6 +21,7 @@ import { soruDiliPuani } from "./soru-dili";
 import { bolumBasliklari } from "./rewrite";
 import type { ChatLogEntry, ChunkRecord, ChunkStore } from "./store";
 import { maskPersonal, trHarf } from "./text";
+import { tersAnlam } from "./ters-anlam";
 
 const SAYFA_DILLERI: Locale[] = ["tr", "en", "de"];
 const sayfaDiliMi = (d: string): d is Locale => (SAYFA_DILLERI as string[]).includes(d);
@@ -247,6 +248,8 @@ export function ceviriKusuru(kaynak: string, hedef: string, kaynakDili: Locale, 
     return 'the source only says that something is possibly not the case ("might not"); the translation forbids it';
   // Yasak eklenmiş: kaynakta hiçbir olumsuzluk ya da sınırlama yokken çeviri yasaklıyor ("Turn off" -> "Do not turn off").
   if (sayfaDiliMi(dil) && KAYNAK_YASAK[dil].test(h) && !OLUMSUZ[kaynakDili].test(kaynak) && !OLASILIK[kaynakDili].test(kaynak) && !SINIRLAMA.test(kaynak)) return "a prohibition that is not in the source was added";
+  const ters = tersAnlam(kaynak, h, kaynakDili, dil);
+  if (ters) return ters;
   const yazi = YAZI_DENETIMI[dil];
   if (yazi) {
     const harf = h.match(/\p{L}/gu)?.length ?? 0;

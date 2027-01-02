@@ -1,7 +1,7 @@
 // Sahip: A. İki kılavuz revizyonu arasındaki fark: üreticiye onay öncesi "ne değişti" özeti.
 // Risk işaretinin KALDIRILMASI en kritik değişikliktir: ayrıca öne çıkarılır (emniyet). Kırmızı uyarı kılavuzun
 // kendi uyarı cümlesinden geldiği için (dayanaklı uyarı) yeni revizyonda hiçbir yerde kalmayan uyarı cümlesi de kritiktir.
-import { uyariCumleleri } from "@/lib/ai/kilavuz-uyarisi";
+import { butunUyarilar } from "@/lib/ai/emniyet-cumlesi";
 import type { Paket, PaketHataKodu, PaketParca } from "./paket";
 
 export type DegisimTuru = "eklendi" | "silindi" | "degisti" | "tasindi";
@@ -122,10 +122,10 @@ export function farkHesapla(eski: Paket, yeni: Paket): Fark {
   }
 
   // Uyarı cümlesi: yeni revizyonun herhangi bir bölümünde kalıyorsa (taşınmış) sorun değil; hiçbir yerde yoksa kritik.
-  const yeniUyarilar = new Set(yeni.parcalar.flatMap((p) => uyariCumleleri(p.metin).map(norm)));
+  const yeniUyarilar = new Set(yeni.parcalar.flatMap((p) => butunUyarilar(p.metin).map(norm)));
   const bildirilen = new Set<string>();
   for (const o of eski.parcalar) {
-    for (const c of uyariCumleleri(o.metin)) {
+    for (const c of butunUyarilar(o.metin)) {
       const n = norm(c);
       if (yeniUyarilar.has(n) || bildirilen.has(n)) continue;
       bildirilen.add(n);

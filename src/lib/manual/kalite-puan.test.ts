@@ -74,8 +74,20 @@ describe("kaliteDegerlendir", () => {
     expect(kodlar(paket([parca(1, 2), parca(3, 4)]))).toContain("risk-yok");
   });
   it("kısa bölüm, uzun bölüm, belirsiz işaret", () => {
-    const k = kodlar(paket([parca(1, 1, { risk: true, metin: "kısa" }), parca(2, 2, { metin: "x".repeat(6001) }), parca(3, 3, { metin: "Bu kısım EKSİK ve üreticiye sorulacak ayrıntı." })]));
+    const k = kodlar(paket([parca(1, 1, { risk: true, metin: "kısa" }), parca(2, 2, { metin: "x".repeat(6001) }), parca(3, 3, { metin: "Sıkma torku: [EKSİK: üreticiye sor] Nm olmalıdır." })]));
     expect(k).toEqual(expect.arrayContaining(["kisa-bolum", "uzun-bolum", "belirsiz"]));
+  });
+  it("düz metindeki 'eksik' işaret sayılmaz", () => {
+    expect(kodlar(paket([parca(1, 1, { risk: true, metin: "Hata 3: Faz eksik. Parçası eksik makineyi çalıştırmayınız." })]))).not.toContain("belirsiz");
+  });
+  it("bozuk ya da eksik Türkçe harf ve tanınmayan emniyet kuralı bildirilir", () => {
+    const bozuk = "Makina çalýþýrken kapaðý açmayýnýz. Þalteri kapatýnýz.";
+    expect(kaliteDegerlendir(paket([parca(1, 1, { risk: true, metin: bozuk })])).bulgular.find((b) => b.kod === "harf-bozuk")?.onem).toBe("kritik");
+    const harfsiz = "Makine calisirken kapagi acmayiniz ve salteri kapatiniz. ".repeat(14);
+    expect(kaliteDegerlendir({ ...paket([parca(1, 1, { risk: true, metin: harfsiz })]), dil: "tr" }).bulgular.map((b) => b.kod)).toContain("harf-eksik");
+    const g = kaliteDegerlendir(paket([parca(1, 1, { baslik: "1 GÜVENLİK", risk: true, metin: "Makine çalışırken elinizi sokmayınız. Hazneyi kapasitesinden fazla doldurmayınız." })])).bulgular.find((b) => b.kod === "taninmayan-emniyet");
+    expect(g?.mesaj).toContain("fazla doldurmayınız");
+    expect(g?.mesaj).not.toContain("elinizi");
   });
   it("metinde geçen kod tabloda yoksa dikkat; farklı yazım aynı kod sayılır", () => {
     const p = paket([parca(1, 1, { risk: true, metin: "Ekranda E-12 görünürse bandı durdurun. Error 07 için servisi arayın." })], [

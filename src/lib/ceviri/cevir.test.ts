@@ -61,7 +61,7 @@ describe("kılavuz çevirisi", () => {
   it("yasak düşerse ya da ikinci denetçi anlam farkı bulursa kontrole düşer", async () => {
     const yasak = sahte(() => "Ouvrez le capot pendant la marche.");
     expect((await metinleriCevir(yasak.provider, ["Do not open the cover while running."], "en", "fr"))[0].kusurlar[0].neden).toMatch(/prohibition/);
-    const yon = sahte(() => "Ouvrez la vanne.", (_k, c) => (c.startsWith("Ouvrez") ? "open instead of close" : null));
+    const yon = sahte(() => "Graissez la vanne.", (_k, c) => (c.startsWith("Graissez") ? "open instead of close" : null));
     expect((await metinleriCevir(yon.provider, ["Close the valve."], "en", "fr"))[0].kusurlar[0].neden).toMatch(/meaning changed: open instead/);
   });
 
